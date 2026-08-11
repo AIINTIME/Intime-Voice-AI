@@ -1,13 +1,10 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { organizations, type IndustryType, type Organization } from "@/lib/mock-data";
 
 interface SettingsContextValue {
-  orgs: Organization[];
-  activeOrgId: string;
   activeOrg: Organization;
-  setActiveOrgId: (id: string) => void;
   setActiveOrgIndustry: (industry: IndustryType) => void;
   bannerVisible: boolean;
 }
@@ -15,25 +12,14 @@ interface SettingsContextValue {
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
-  const [orgs, setOrgs] = useState<Organization[]>(organizations);
-  const [activeOrgId, setActiveOrgId] = useState(organizations[0].id);
-
-  const activeOrg = useMemo(
-    () => orgs.find((o) => o.id === activeOrgId) ?? orgs[0],
-    [orgs, activeOrgId]
-  );
+  const [activeOrg, setActiveOrg] = useState<Organization>(organizations[0]);
 
   const setActiveOrgIndustry = (industry: IndustryType) => {
-    setOrgs((prev) =>
-      prev.map((o) => (o.id === activeOrgId ? { ...o, industryType: industry } : o))
-    );
+    setActiveOrg((prev) => ({ ...prev, industryType: industry }));
   };
 
   const value: SettingsContextValue = {
-    orgs,
-    activeOrgId,
     activeOrg,
-    setActiveOrgId,
     setActiveOrgIndustry,
     bannerVisible: !!activeOrg.industryType,
   };

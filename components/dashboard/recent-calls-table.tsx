@@ -40,7 +40,7 @@ export function RecentCallsTable() {
             {recentCalls.map((call) => (
               <tr
                 key={call.id}
-                className="border-t border-ink/5 transition-colors duration-150 hover:bg-accent-blue-50/50 dark:border-white/5 dark:hover:bg-white/5"
+                className="border-t border-ink/10 transition-colors duration-150 hover:bg-accent-blue-50/50 dark:border-white/10 dark:hover:bg-white/5"
               >
                 <td className="py-2.5 pr-4 font-medium text-ink dark:text-ink-dark">
                   {call.caller}

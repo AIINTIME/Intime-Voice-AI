@@ -129,11 +129,11 @@ export function ImportCsvModal({ open, onClose }: { open: boolean; onClose: () =
                 </tr>
               </thead>
               <tbody>
-                <tr className="border-t border-ink/5 dark:border-white/5">
+                <tr className="border-t border-ink/10 dark:border-white/10">
                   <td className="px-3 py-2 text-ink dark:text-ink-dark">Row 14</td>
                   <td className="px-3 py-2 text-status-danger-text dark:text-status-danger">Phone number missing country code</td>
                 </tr>
-                <tr className="border-t border-ink/5 dark:border-white/5">
+                <tr className="border-t border-ink/10 dark:border-white/10">
                   <td className="px-3 py-2 text-ink dark:text-ink-dark">Row 29</td>
                   <td className="px-3 py-2 text-status-danger-text dark:text-status-danger">Duplicate phone number (matches ct_7)</td>
                 </tr>

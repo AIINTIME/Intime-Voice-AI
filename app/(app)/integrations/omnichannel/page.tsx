@@ -259,7 +259,7 @@ function TemplateRow({ template }: { template: MessageTemplate }) {
   const sm = templateStatusMeta[template.status];
   return (
     <tr
-      className="border-t border-ink/5 dark:border-white/5"
+      className="border-t border-ink/10 dark:border-white/10"
       title={template.status === "rejected" ? template.rejectionReason : undefined}
     >
       <td className="truncate px-4 py-2.5 font-mono text-ink dark:text-ink-dark" title={template.name}>

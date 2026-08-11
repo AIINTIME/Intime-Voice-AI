@@ -1,6 +1,5 @@
 import { Calendar, ChevronDown } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { OrgSwitcher } from "@/components/settings/org-switcher";
 
 export function TopBar({
   title,
@@ -25,8 +24,6 @@ export function TopBar({
       </div>
 
       <div className="flex items-center gap-3">
-        <OrgSwitcher />
-
         {showDateRange && (
           <button className="flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft active:shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark">
             <Calendar size={15} />

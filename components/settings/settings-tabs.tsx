@@ -28,7 +28,7 @@ export function SettingsTabs({
           </button>
         ))}
       </div>
-      <div className="mt-4 min-h-0 flex-1">{tabs[active].content}</div>
+      <div className="mt-4 flex min-h-0 flex-1 flex-col">{tabs[active].content}</div>
     </div>
   );
 }

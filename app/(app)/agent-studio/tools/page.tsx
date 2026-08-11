@@ -70,7 +70,7 @@ export default function ToolsPage() {
               {filtered.map((t) => (
                 <tr
                   key={t.id}
-                  className="cursor-pointer border-b border-ink/5 transition-colors hover:bg-accent-purple-50/40 dark:border-white/5 dark:hover:bg-accent-purple-500/[0.06]"
+                  className="cursor-pointer border-b border-ink/10 transition-colors hover:bg-accent-purple-50/40 dark:border-white/10 dark:hover:bg-accent-purple-500/[0.06]"
                   onClick={() => setDetail(t)}
                 >
                   <td className="truncate px-4 py-3 font-medium text-ink dark:text-ink-dark">{t.name}</td>

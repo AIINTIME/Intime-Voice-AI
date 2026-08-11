@@ -165,7 +165,7 @@ export default function WebhooksPage() {
               <tr
                 key={s.id}
                 onClick={() => openDetail(s)}
-                className="cursor-pointer border-b border-ink/5 transition-colors duration-150 hover:bg-accent-cyan-50/40 dark:border-white/5 dark:hover:bg-white/5"
+                className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-accent-cyan-50/40 dark:border-white/10 dark:hover:bg-white/5"
               >
                 <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={s.name}>
                   {s.name}
@@ -305,7 +305,7 @@ export default function WebhooksPage() {
                 </thead>
                 <tbody>
                   {deliveries.map((d) => (
-                    <tr key={d.id} className="border-b border-ink/5 dark:border-white/5">
+                    <tr key={d.id} className="border-b border-ink/10 dark:border-white/10">
                       <td className="truncate px-2 py-2 text-ink dark:text-ink-dark" title={d.eventType}>
                         {d.eventType}
                       </td>

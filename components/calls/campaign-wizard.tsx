@@ -290,7 +290,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function ReviewRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between border-b border-ink/5 py-2 text-sm dark:border-white/5">
+    <div className="flex items-center justify-between border-b border-ink/10 py-2 text-sm dark:border-white/10">
       <span className="text-ink-muted dark:text-ink-dark-muted">{label}</span>
       <span className="font-medium text-ink dark:text-ink-dark">{value}</span>
     </div>

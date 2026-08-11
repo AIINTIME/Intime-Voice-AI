@@ -118,7 +118,7 @@ function SuiteTable({
             <tr
               key={s.id}
               onClick={() => onRowClick(s)}
-              className="cursor-pointer border-b border-ink/5 transition-colors hover:bg-accent-purple-50/40 dark:border-white/5 dark:hover:bg-accent-purple-500/[0.06]"
+              className="cursor-pointer border-b border-ink/10 transition-colors hover:bg-accent-purple-50/40 dark:border-white/10 dark:hover:bg-accent-purple-500/[0.06]"
             >
               <td className="truncate px-4 py-3 font-medium text-ink dark:text-ink-dark">{s.name}</td>
               <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{s.inputSummary}</td>
@@ -158,7 +158,7 @@ function HistoryTable({ runs, onRowClick }: { runs: RegressionRun[]; onRowClick:
             <tr
               key={r.id}
               onClick={() => onRowClick(r)}
-              className="cursor-pointer border-b border-ink/5 transition-colors hover:bg-accent-purple-50/40 dark:border-white/5 dark:hover:bg-accent-purple-500/[0.06]"
+              className="cursor-pointer border-b border-ink/10 transition-colors hover:bg-accent-purple-50/40 dark:border-white/10 dark:hover:bg-accent-purple-500/[0.06]"
             >
               <td className="px-4 py-3 font-mono text-xs text-ink dark:text-ink-dark">{r.versionTested}</td>
               <td className="px-4 py-3">

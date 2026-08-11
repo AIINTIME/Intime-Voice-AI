@@ -99,7 +99,7 @@ export default function AgentsPage() {
 function AgentRow({ agent }: { agent: Agent }) {
   const TypeIcon = agent.type === "inbound" ? PhoneIncoming : PhoneOutgoing;
   return (
-    <tr className="border-b border-ink/5 transition-colors hover:bg-accent-purple-50/40 dark:border-white/5 dark:hover:bg-accent-purple-500/[0.06]">
+    <tr className="border-b border-ink/10 transition-colors hover:bg-accent-purple-50/40 dark:border-white/10 dark:hover:bg-accent-purple-500/[0.06]">
       <td className="truncate px-4 py-3">
         <Link href={`/agent-studio/agents/${agent.id}`} className="font-medium text-ink hover:text-accent-purple-600 dark:text-ink-dark dark:hover:text-accent-purple-300">
           {agent.name}

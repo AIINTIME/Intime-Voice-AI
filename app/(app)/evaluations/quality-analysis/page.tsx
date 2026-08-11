@@ -90,7 +90,7 @@ export default function QualityAnalysisPage() {
               {breachBreakdown.map((b) => (
                 <tr
                   key={b.breachType}
-                  className="border-b border-ink/5 transition-colors duration-150 dark:border-white/5"
+                  className="border-b border-ink/10 transition-colors duration-150 dark:border-white/10"
                 >
                   <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={b.breachType}>
                     <Link href={`/calls/history?breach=${encodeURIComponent(b.breachType)}`} className="hover:underline">
@@ -137,7 +137,7 @@ export default function QualityAnalysisPage() {
             </thead>
             <tbody>
               {agentComparison.map((a) => (
-                <tr key={a.agentId} className="border-b border-ink/5 transition-colors duration-150 dark:border-white/5">
+                <tr key={a.agentId} className="border-b border-ink/10 transition-colors duration-150 dark:border-white/10">
                   <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={a.agentName}>
                     <Link href="/agent-studio/agents" className="hover:underline">
                       {a.agentName}

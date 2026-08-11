@@ -82,7 +82,7 @@ export default function McpPage() {
 
           <div>
             <p className="mb-2 text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Exposed tool groups</p>
-            <div className="flex flex-col divide-y divide-ink/5 rounded-xl border border-ink/10 dark:divide-white/5 dark:border-white/10">
+            <div className="flex flex-col divide-y divide-ink/10 rounded-xl border border-ink/10 dark:divide-white/10 dark:border-white/10">
               {toolGroups.map((g) => (
                 <div key={g.key} className="flex items-center justify-between gap-4 px-4 py-3">
                   <div>
@@ -98,8 +98,8 @@ export default function McpPage() {
                     }`}
                   >
                     <span
-                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ease-soft ${
-                        g.enabled ? "translate-x-[22px]" : "translate-x-0.5"
+                      className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ease-soft ${
+                        g.enabled ? "translate-x-5" : "translate-x-0"
                       }`}
                     />
                   </button>
@@ -133,7 +133,7 @@ export default function McpPage() {
               </thead>
               <tbody>
                 {mcpConnectedClients.map((c) => (
-                  <tr key={c.id} className="border-b border-ink/5 dark:border-white/5">
+                  <tr key={c.id} className="border-b border-ink/10 dark:border-white/10">
                     <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={c.clientLabel}>
                       {c.clientLabel}
                     </td>

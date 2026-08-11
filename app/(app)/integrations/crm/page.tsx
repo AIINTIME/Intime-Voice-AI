@@ -219,7 +219,7 @@ function CRMDetailDrawer({ conn, onClose }: { conn: CRMConnection | null; onClos
                 </thead>
                 <tbody>
                   {conn.fieldMapping.map((fm, i) => (
-                    <tr key={i} className="border-t border-ink/5 dark:border-white/5">
+                    <tr key={i} className="border-t border-ink/10 dark:border-white/10">
                       <td className="truncate px-4 py-2.5 font-mono text-ink dark:text-ink-dark" title={fm.crmField}>
                         {fm.crmField}
                       </td>
@@ -307,7 +307,7 @@ function SyncRunRow({
       <tr
         onClick={failed ? onToggle : undefined}
         className={cn(
-          "border-t border-ink/5 dark:border-white/5",
+          "border-t border-ink/10 dark:border-white/10",
           failed && "cursor-pointer hover:bg-status-danger-bg/40 dark:hover:bg-status-danger/10"
         )}
       >
@@ -320,7 +320,7 @@ function SyncRunRow({
         </td>
       </tr>
       {expanded && failed && (
-        <tr className="border-t border-ink/5 bg-status-danger-bg/30 dark:border-white/5 dark:bg-status-danger/5">
+        <tr className="border-t border-ink/10 bg-status-danger-bg/30 dark:border-white/10 dark:bg-status-danger/5">
           <td colSpan={5} className="px-4 py-3 text-xs text-status-danger-text dark:text-status-danger">
             {run.errorSummary}
           </td>

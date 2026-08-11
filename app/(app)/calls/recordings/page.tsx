@@ -100,7 +100,7 @@ export default function RecordingsPage() {
               {filtered.map((r) => {
                 const tone = retentionTone(r.retentionExpiresAt);
                 return (
-                  <tr key={r.id} className="border-b border-ink/5 dark:border-white/5">
+                  <tr key={r.id} className="border-b border-ink/10 dark:border-white/10">
                     <td className="px-6 py-2.5" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"

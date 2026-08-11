@@ -38,7 +38,7 @@ export function SettingsTable({
 
 export function SettingsTableRow({ children }: { children: ReactNode }) {
   return (
-    <tr className="border-t border-ink/5 transition-colors duration-150 hover:bg-accent-deepblue-50/50 dark:border-white/5 dark:hover:bg-white/5">
+    <tr className="border-t border-ink/10 transition-colors duration-150 hover:bg-accent-deepblue-50/50 dark:border-white/10 dark:hover:bg-white/5">
       {children}
     </tr>
   );

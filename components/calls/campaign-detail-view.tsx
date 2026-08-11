@@ -106,7 +106,7 @@ export function CampaignDetailView({ campaign, onBack }: { campaign: Campaign; o
             </thead>
             <tbody>
               {scopedContacts.map((c) => (
-                <tr key={c.id} className="border-b border-ink/5 dark:border-white/5">
+                <tr key={c.id} className="border-b border-ink/10 dark:border-white/10">
                   <td className="py-2 pr-4 font-medium text-ink dark:text-ink-dark">{c.name}</td>
                   <td className="py-2 pr-4 text-ink-muted dark:text-ink-dark-muted">{c.phone}</td>
                   <td className="py-2">
@@ -137,7 +137,7 @@ export function CampaignDetailView({ campaign, onBack }: { campaign: Campaign; o
                 </tr>
               ) : (
                 scopedCalls.map((c) => (
-                  <tr key={c.id} className="border-b border-ink/5 dark:border-white/5">
+                  <tr key={c.id} className="border-b border-ink/10 dark:border-white/10">
                     <td className="py-2 pr-4 font-medium text-ink dark:text-ink-dark">{c.contactName}</td>
                     <td className="py-2 pr-4">
                       {c.direction === "inbound" ? (
@@ -186,7 +186,7 @@ function StatBlock({ label, value }: { label: string; value: string }) {
 
 function SettingRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between border-b border-ink/5 py-2 text-sm dark:border-white/5">
+    <div className="flex items-center justify-between border-b border-ink/10 py-2 text-sm dark:border-white/10">
       <span className="text-ink-muted dark:text-ink-dark-muted">{label}</span>
       <span className="font-medium text-ink dark:text-ink-dark">{value}</span>
     </div>

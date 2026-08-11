@@ -3,15 +3,10 @@
 import { useState } from "react";
 import { Building2, CheckCircle2, ImageUp } from "lucide-react";
 import { StatusPill } from "@/components/ui/status-pill";
-import {
-  SettingsTable,
-  SettingsTableRow,
-  SettingsTableCell,
-} from "@/components/settings/settings-table";
-import { FormField, TextInput, Select } from "@/components/settings/form-field";
+import { FormField, TextInput } from "@/components/settings/form-field";
 import { SettingsSection, SaveButton } from "@/components/settings/settings-section";
 import { useSettings } from "@/lib/settings-context";
-import { industryTypes, type IndustryType, type OrgStatus } from "@/lib/mock-data";
+import type { IndustryType, OrgStatus } from "@/lib/mock-data";
 
 const statusVariant: Record<OrgStatus, "success" | "warning" | "neutral"> = {
   active: "success",
@@ -20,9 +15,7 @@ const statusVariant: Record<OrgStatus, "success" | "warning" | "neutral"> = {
 };
 
 export function OrganizationTab() {
-  const { orgs, activeOrgId, setActiveOrgId, activeOrg, setActiveOrgIndustry } = useSettings();
-  const multiOrg = orgs.length > 1;
-  const [viewingList, setViewingList] = useState(multiOrg);
+  const { activeOrg, setActiveOrgIndustry } = useSettings();
 
   const [name, setName] = useState(activeOrg.name);
   const [industry, setIndustry] = useState<string>(activeOrg.industryType ?? "");
@@ -33,11 +26,6 @@ export function OrganizationTab() {
   const [registeredAddress, setRegisteredAddress] = useState(activeOrg.registeredAddress);
   const [confirmation, setConfirmation] = useState(false);
 
-  const openOrg = (id: string) => {
-    setActiveOrgId(id);
-    setViewingList(false);
-  };
-
   const handleSave = () => {
     const changed = industry && industry !== (activeOrg.industryType ?? "");
     if (changed) setActiveOrgIndustry(industry as IndustryType);
@@ -45,56 +33,10 @@ export function OrganizationTab() {
     setTimeout(() => setConfirmation(false), 4000);
   };
 
-  if (viewingList) {
-    return (
-      <SettingsSection
-        title="Organizations"
-        description="Every client org in the platform — HIT, PS Voice AI, AI For Everyone, and pending clients. Select one to edit."
-      >
-        <SettingsTable
-          columns={[
-            { key: "org", label: "Organization", width: "34%" },
-            { key: "industry", label: "Industry", width: "22%" },
-            { key: "status", label: "Status", width: "18%" },
-            { key: "created", label: "Created", width: "26%" },
-          ]}
-        >
-          {orgs.map((o) => (
-            <SettingsTableRow key={o.id}>
-              <SettingsTableCell>
-                <button
-                  onClick={() => openOrg(o.id)}
-                  className="text-left font-medium text-ink hover:text-accent-deepblue-600 dark:text-ink-dark dark:hover:text-accent-deepblue-400"
-                >
-                  {o.name}
-                </button>
-              </SettingsTableCell>
-              <SettingsTableCell muted>{o.industryType ?? "—"}</SettingsTableCell>
-              <SettingsTableCell>
-                <StatusPill status={statusVariant[o.status]}>{o.status}</StatusPill>
-              </SettingsTableCell>
-              <SettingsTableCell muted>{o.createdAt}</SettingsTableCell>
-            </SettingsTableRow>
-          ))}
-        </SettingsTable>
-      </SettingsSection>
-    );
-  }
-
   return (
     <SettingsSection
       title="Organization"
       description="Your organization's identity and statutory registration. Appears on invoices and every record generated in the platform."
-      action={
-        multiOrg && (
-          <button
-            onClick={() => setViewingList(true)}
-            className="text-xs font-medium text-accent-deepblue-600 hover:underline dark:text-accent-deepblue-400"
-          >
-            ← All organizations
-          </button>
-        )
-      }
       bodyClassName="overflow-y-auto scrollbar-thin"
     >
       <div className="max-w-2xl">
@@ -137,16 +79,9 @@ export function OrganizationTab() {
 
           <FormField
             label="Industry"
-            hint="Selecting this surfaces a platform-wide banner for whoever is working in this org."
+            hint="Surfaces a platform-wide banner for whoever is working in this org."
           >
-            <Select
-              value={industry}
-              onChange={setIndustry}
-              options={[
-                { label: "Select industry…", value: "" },
-                ...industryTypes.map((i) => ({ label: i, value: i })),
-              ]}
-            />
+            <TextInput value={industry} onChange={setIndustry} placeholder="e.g. Education" />
           </FormField>
 
           <FormField label="Timezone">

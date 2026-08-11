@@ -163,7 +163,7 @@ export default function TemplateBuildersPage() {
               <tr
                 key={t.id}
                 onClick={() => setDetail(t)}
-                className="cursor-pointer border-b border-ink/5 transition-colors duration-150 hover:bg-accent-fuchsia-50/40 dark:border-white/5 dark:hover:bg-white/5"
+                className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-accent-fuchsia-50/40 dark:border-white/10 dark:hover:bg-white/5"
               >
                 <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={t.name}>
                   {t.name}

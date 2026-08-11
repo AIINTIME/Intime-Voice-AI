@@ -145,7 +145,7 @@ export default function LeadCostCalculatorPage() {
           </thead>
           <tbody>
             {scenarios.map((s) => (
-              <tr key={s.id} className="border-b border-ink/5 dark:border-white/5">
+              <tr key={s.id} className="border-b border-ink/10 dark:border-white/10">
                 <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={s.name}>
                   {s.name}
                 </td>

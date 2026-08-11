@@ -32,7 +32,7 @@ export function RoutingTab({ agentId }: { agentId: string }) {
           </thead>
           <tbody>
             {rules.map((r) => (
-              <tr key={r.did} className="border-b border-ink/5 last:border-0 dark:border-white/5">
+              <tr key={r.did} className="border-b border-ink/10 last:border-0 dark:border-white/10">
                 <td className="truncate px-3 py-2.5 font-mono text-xs text-ink dark:text-ink-dark">{r.did}</td>
                 <td className="truncate px-3 py-2.5 text-ink dark:text-ink-dark">{r.agent}</td>
                 <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{r.note}</td>

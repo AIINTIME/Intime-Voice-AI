@@ -71,7 +71,7 @@ function CollectionList({ onOpen }: { onOpen: (c: KnowledgeCollection) => void }
                 <tr
                   key={c.id}
                   onClick={() => onOpen(c)}
-                  className="cursor-pointer border-b border-ink/5 transition-colors hover:bg-accent-purple-50/40 dark:border-white/5 dark:hover:bg-accent-purple-500/[0.06]"
+                  className="cursor-pointer border-b border-ink/10 transition-colors hover:bg-accent-purple-50/40 dark:border-white/10 dark:hover:bg-accent-purple-500/[0.06]"
                 >
                   <td className="truncate px-4 py-3 font-medium text-ink dark:text-ink-dark">{c.name}</td>
                   <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{c.client}</td>
@@ -204,7 +204,7 @@ function CollectionDetail({ collection, onBack }: { collection: KnowledgeCollect
             </thead>
             <tbody>
               {Object.entries(uploadProgress).map(([filename, pct]) => (
-                <tr key={filename} className="border-b border-ink/5 dark:border-white/5">
+                <tr key={filename} className="border-b border-ink/10 dark:border-white/10">
                   <td className="truncate px-4 py-3 text-ink dark:text-ink-dark">
                     <span className="flex items-center gap-2">
                       <FileText size={14} className="text-ink-muted dark:text-ink-dark-muted" />
@@ -229,7 +229,7 @@ function CollectionDetail({ collection, onBack }: { collection: KnowledgeCollect
                 </tr>
               ))}
               {docs.map((d) => (
-                <tr key={d.id} className="border-b border-ink/5 last:border-0 dark:border-white/5">
+                <tr key={d.id} className="border-b border-ink/10 last:border-0 dark:border-white/10">
                   <td className="truncate px-4 py-3 text-ink dark:text-ink-dark">
                     <span className="flex items-center gap-2">
                       <FileText size={14} className="text-ink-muted dark:text-ink-dark-muted" />
