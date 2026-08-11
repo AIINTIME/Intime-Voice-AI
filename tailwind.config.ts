@@ -58,6 +58,16 @@ const config: Config = {
             600: "#7C3AED",
             700: "#6D28D9",
           },
+          amber: {
+            50: "#FFFBEB",
+            100: "#FEF3C7",
+            200: "#FDE68A",
+            300: "#FCD34D",
+            400: "#FBBF24",
+            500: "#F59E0B",
+            600: "#D97706",
+            700: "#B45309",
+          },
         },
         status: {
           success: "#4ADE80",
@@ -104,6 +114,7 @@ const config: Config = {
         "gradient-accent-soft":
           "linear-gradient(135deg, rgba(110,193,255,0.18) 0%, rgba(124,92,252,0.18) 100%)",
         "gradient-orchestration": "linear-gradient(135deg, #A78BFA 0%, #7C3AED 100%)",
+        "gradient-bridge": "linear-gradient(135deg, #FBBF24 0%, #D97706 100%)",
         "gradient-hero":
           "radial-gradient(circle at 20% 20%, rgba(110,193,255,0.35), transparent 50%), radial-gradient(circle at 80% 30%, rgba(124,92,252,0.30), transparent 50%), radial-gradient(circle at 50% 90%, rgba(110,193,255,0.20), transparent 50%)",
         "gradient-hero-dark":
