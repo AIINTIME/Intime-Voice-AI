@@ -2,6 +2,7 @@
 
 import { ChevronDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
 export function ToolbarSelect({
   value,
@@ -111,6 +112,7 @@ export function MultiSelectPopover({
   onToggle: (v: string) => void;
   onClear: () => void;
 }) {
+  const t = useT();
   return (
     <details className="relative">
       <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl bg-base px-3 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">
@@ -132,7 +134,7 @@ export function MultiSelectPopover({
               onClick={onClear}
               className="text-[11px] font-medium text-accent-blue-600 hover:underline dark:text-accent-blue-400"
             >
-              Clear
+              {t("calls.formControls.clear", "Clear")}
             </button>
           )}
         </div>

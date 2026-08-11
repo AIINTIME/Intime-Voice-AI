@@ -1,6 +1,9 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { GlassCard } from "@/components/ui/glass-card";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
 export function SettingsSection({
   title,
@@ -40,18 +43,23 @@ export function SettingsSection({
 export function SaveButton({
   onClick,
   saved,
-  label = "Save changes",
+  label,
+  savedLabel,
 }: {
   onClick: () => void;
   saved?: boolean;
   label?: string;
+  savedLabel?: string;
 }) {
+  const t = useT();
+  const resolvedLabel = label ?? t("common.save", "Save changes");
+  const resolvedSavedLabel = savedLabel ?? t("common.saved", "Saved") + " ✓";
   return (
     <button
       onClick={onClick}
       className="rounded-xl bg-gradient-settings px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft active:shadow-neu-pressed"
     >
-      {saved ? "Saved ✓" : label}
+      {saved ? resolvedSavedLabel : resolvedLabel}
     </button>
   );
 }

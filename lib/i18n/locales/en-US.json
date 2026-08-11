@@ -1,0 +1,32 @@
+{
+  "common": {
+    "save": "Save changes",
+    "saved": "Saved",
+    "cancel": "Cancel",
+    "add": "Add",
+    "remove": "Remove",
+    "edit": "Edit",
+    "delete": "Delete",
+    "search": "Search",
+    "loading": "Loading…"
+  },
+  "settings": {
+    "personalization": {
+      "title": "Personalization",
+      "description": "Workspace behavior, appearance, and locale — scoped to you.",
+      "landingTab": "Default Landing Tab Group",
+      "landingTabHint": "Where you land after login.",
+      "density": "Default Table Density",
+      "densityHint": "Applies platform-wide for this user.",
+      "savedFilters": "Saved Default Filters",
+      "savedFiltersHint": "Set as the default view when opening a given page.",
+      "newFilterPlaceholder": "Name a saved filter…",
+      "theme": "Theme",
+      "themeHint": "Applies immediately across the platform.",
+      "language": "Language",
+      "languageHint": "Applies immediately across the entire platform.",
+      "dateFormat": "Date Format",
+      "timeFormat": "Time Format"
+    }
+  }
+}

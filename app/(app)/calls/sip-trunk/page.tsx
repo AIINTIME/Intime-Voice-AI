@@ -7,21 +7,23 @@ import { ToolbarButton } from "@/components/calls/form-controls";
 import { GlassCard } from "@/components/ui/glass-card";
 import { trunks, type Trunk, type TrunkStatus } from "@/lib/calls-data";
 import { cn } from "@/lib/utils";
-
-const statusMeta: Record<TrunkStatus, { label: string; dot: string; text: string }> = {
-  healthy: { label: "Healthy", dot: "bg-accent-blue-500", text: "text-accent-blue-600 dark:text-accent-blue-400" },
-  degraded: { label: "Degraded", dot: "bg-status-warning", text: "text-status-warning-text dark:text-status-warning" },
-  down: { label: "Down", dot: "bg-status-danger", text: "text-status-danger-text dark:text-status-danger" },
-  not_configured: { label: "Not configured — Phase 2", dot: "bg-ink/20 dark:bg-white/20", text: "text-ink-muted dark:text-ink-dark-muted" },
-};
+import { useT } from "@/lib/i18n/language-provider";
 
 export default function SipTrunkPage() {
+  const t = useT();
+  const statusMeta: Record<TrunkStatus, { label: string; dot: string; text: string }> = {
+    healthy: { label: t("calls.sipTrunk.status.healthy", "Healthy"), dot: "bg-accent-blue-500", text: "text-accent-blue-600 dark:text-accent-blue-400" },
+    degraded: { label: t("calls.sipTrunk.status.degraded", "Degraded"), dot: "bg-status-warning", text: "text-status-warning-text dark:text-status-warning" },
+    down: { label: t("calls.sipTrunk.status.down", "Down"), dot: "bg-status-danger", text: "text-status-danger-text dark:text-status-danger" },
+    not_configured: { label: t("calls.sipTrunk.status.notConfigured", "Not configured — Phase 2"), dot: "bg-ink/20 dark:bg-white/20", text: "text-ink-muted dark:text-ink-dark-muted" },
+  };
+
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [testCallSent, setTestCallSent] = useState<Record<string, boolean>>({});
 
   return (
     <>
-      <CallsPageHeader title="SIP Trunk" subtitle="Calls" />
+      <CallsPageHeader title={t("calls.sipTrunk.title", "SIP Trunk")} subtitle={t("calls.sectionLabel", "Calls")} />
 
       <ContentRegion className="p-6">
         <div className="flex flex-col gap-5">
@@ -54,6 +56,13 @@ function TrunkCard({
   testCallSent: boolean;
   onSendTestCall: () => void;
 }) {
+  const t = useT();
+  const statusMeta: Record<TrunkStatus, { label: string; dot: string; text: string }> = {
+    healthy: { label: t("calls.sipTrunk.status.healthy", "Healthy"), dot: "bg-accent-blue-500", text: "text-accent-blue-600 dark:text-accent-blue-400" },
+    degraded: { label: t("calls.sipTrunk.status.degraded", "Degraded"), dot: "bg-status-warning", text: "text-status-warning-text dark:text-status-warning" },
+    down: { label: t("calls.sipTrunk.status.down", "Down"), dot: "bg-status-danger", text: "text-status-danger-text dark:text-status-danger" },
+    not_configured: { label: t("calls.sipTrunk.status.notConfigured", "Not configured — Phase 2"), dot: "bg-ink/20 dark:bg-white/20", text: "text-ink-muted dark:text-ink-dark-muted" },
+  };
   const meta = statusMeta[trunk.status];
   const notConfigured = trunk.status === "not_configured";
 
@@ -73,7 +82,7 @@ function TrunkCard({
           </div>
         </div>
         <span className="text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
-          Single-carrier risk: no failover trunk configured
+          {t("calls.sipTrunk.singleCarrierRisk", "Single-carrier risk: no failover trunk configured")}
         </span>
       </GlassCard>
     );
@@ -91,7 +100,7 @@ function TrunkCard({
               <p className="font-display text-base font-bold text-ink dark:text-ink-dark">{trunk.label}</p>
               {trunk.isPrimary && (
                 <span className="rounded-full bg-accent-blue-500 px-2 py-0.5 text-[10px] font-semibold text-white">
-                  PRIMARY
+                  {t("calls.sipTrunk.primary", "PRIMARY")}
                 </span>
               )}
             </div>
@@ -102,26 +111,26 @@ function TrunkCard({
           </div>
         </div>
         <ToolbarButton variant="primary" onClick={onSendTestCall}>
-          <PhoneCall size={14} /> Send Test Call
+          <PhoneCall size={14} /> {t("calls.sipTrunk.sendTestCall", "Send Test Call")}
         </ToolbarButton>
       </div>
 
       {testCallSent && (
         <div className="flex items-center gap-2 rounded-xl bg-status-success-bg px-4 py-2.5 text-sm text-status-success-text dark:bg-status-success/15 dark:text-status-success">
-          <ShieldCheck size={15} /> Test call placed via {trunk.label} — check agent console for connection status.
+          <ShieldCheck size={15} /> {t("calls.sipTrunk.testCallPlaced", `Test call placed via ${trunk.label} — check agent console for connection status.`)}
         </div>
       )}
 
       {/* CPS / Concurrency bars */}
       <div className="grid grid-cols-2 gap-4">
-        <UsageBar label="CPS" current={trunk.cpsCurrent} limit={trunk.cpsLimit} />
-        <UsageBar label="Concurrency" current={trunk.concurrencyCurrent} limit={trunk.concurrencyLimit} />
+        <UsageBar label={t("calls.sipTrunk.cps", "CPS")} current={trunk.cpsCurrent} limit={trunk.cpsLimit} />
+        <UsageBar label={t("calls.sipTrunk.concurrency", "Concurrency")} current={trunk.concurrencyCurrent} limit={trunk.concurrencyLimit} />
       </div>
 
       {/* Credentials */}
       <div className="flex items-center justify-between rounded-xl bg-base px-4 py-3 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
         <div>
-          <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">Credentials</p>
+          <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.sipTrunk.credentials", "Credentials")}</p>
           <p className="font-mono text-sm text-ink dark:text-ink-dark">
             {trunk.credentialUser} · {revealed ? trunk.credentialSecretFull : trunk.credentialSecretMasked}
           </p>
@@ -131,14 +140,14 @@ function TrunkCard({
           className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10"
         >
           {revealed ? <EyeOff size={13} /> : <Eye size={13} />}
-          {revealed ? "Hide" : "Reveal"}
+          {revealed ? t("calls.sipTrunk.hide", "Hide") : t("calls.sipTrunk.reveal", "Reveal")}
         </button>
       </div>
 
       {/* IP ACL */}
       <div>
         <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-          IP ACL
+          {t("calls.sipTrunk.ipAcl", "IP ACL")}
         </p>
         <div className="flex flex-wrap gap-1.5">
           {trunk.ipAcl.map((ip) => (
@@ -152,7 +161,7 @@ function TrunkCard({
       {/* Origination URIs */}
       <div>
         <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-          Origination URIs — failover order (top = first)
+          {t("calls.sipTrunk.originationUris", "Origination URIs — failover order (top = first)")}
         </p>
         <ol className="flex flex-col gap-1.5">
           {trunk.originationUris.map((o, i) => (
@@ -165,7 +174,7 @@ function TrunkCard({
               </span>
               <span className="flex-1 font-mono text-ink dark:text-ink-dark">{o.uri}</span>
               <span className="text-xs text-ink-muted dark:text-ink-dark-muted">
-                priority {o.priority} · weight {o.weight}
+                {t("calls.sipTrunk.priority", "priority")} {o.priority} · {t("calls.sipTrunk.weight", "weight")} {o.weight}
               </span>
             </li>
           ))}
@@ -175,7 +184,7 @@ function TrunkCard({
   );
 }
 
-function UsageBar({ label, current, limit }: { label: string; current: number; limit: number }) {
+function UsageBar({ label, current, limit }: { label: React.ReactNode; current: number; limit: number }) {
   const pct = limit ? Math.min(100, Math.round((current / limit) * 100)) : 0;
   const danger = pct >= 90;
   return (

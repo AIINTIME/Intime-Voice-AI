@@ -4,14 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { TopBar } from "@/components/top-bar";
+import { useT } from "@/lib/i18n/language-provider";
 
 const subTabs = [
-  { label: "Quality & Analysis", href: "/evaluations/quality-analysis" },
-  { label: "Compliance & Audit", href: "/evaluations/compliance-audit" },
-  { label: "Audit Logs", href: "/evaluations/audit-logs" },
+  { key: "qualityAnalysis", label: "Quality & Analysis", href: "/evaluations/quality-analysis" },
+  { key: "complianceAudit", label: "Compliance & Audit", href: "/evaluations/compliance-audit" },
+  { key: "auditLogs", label: "Audit Logs", href: "/evaluations/audit-logs" },
 ];
 
 export function EvaluationsSubTabs() {
+  const t = useT();
   const pathname = usePathname();
   const activeIdx = subTabs.findIndex((tab) => pathname?.startsWith(tab.href));
   const activeHref = activeIdx === -1 ? subTabs[0].href : subTabs[activeIdx].href;
@@ -30,7 +32,7 @@ export function EvaluationsSubTabs() {
               "group"
             )}
           >
-            {tab.label}
+            {t(`evaluations.shell.tabs.${tab.key}`, tab.label)}
             <span
               className={cn(
                 "absolute inset-x-0 bottom-0 h-0.5 bg-white transition-opacity duration-150 ease-soft",
@@ -51,9 +53,10 @@ export function EvaluationsPageHeader({
   title: string;
   subtitle?: string;
 }) {
+  const t = useT();
   return (
     <div className="flex shrink-0 flex-col">
-      <TopBar title={title} subtitle={subtitle ?? "Evaluations"} />
+      <TopBar title={title} subtitle={subtitle ?? t("evaluations.shell.defaultSubtitle", "Evaluations")} />
       <EvaluationsSubTabs />
     </div>
   );

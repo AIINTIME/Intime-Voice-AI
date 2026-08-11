@@ -8,16 +8,18 @@ import {
   type NotificationChannel,
   type NotificationEvent,
 } from "@/lib/mock-data";
+import { useT } from "@/lib/i18n/language-provider";
 
-const channels: { key: NotificationChannel; label: string }[] = [
-  { key: "email", label: "Email" },
-  { key: "inApp", label: "In-app" },
-  { key: "slack", label: "Slack" },
+const channels: { key: NotificationChannel; labelKey: string; label: string }[] = [
+  { key: "email", labelKey: "settings.notifications.channels.email", label: "Email" },
+  { key: "inApp", labelKey: "settings.notifications.channels.inApp", label: "In-app" },
+  { key: "slack", labelKey: "settings.notifications.channels.slack", label: "Slack" },
 ];
 
 const groups = ["Calls", "Agent Studio", "Evaluations", "Campaigns"] as const;
 
 export function NotificationsTab() {
+  const t = useT();
   const [events, setEvents] = useState<NotificationEvent[]>(notificationEvents);
 
   const toggle = (eventType: string, channel: NotificationChannel) => {
@@ -36,26 +38,29 @@ export function NotificationsTab() {
 
   return (
     <SettingsSection
-      title="Notification preferences"
-      description="Event types reuse the same taxonomy as Webhooks — this is the human-facing counterpart."
+      title={t("settings.notifications.title", "Notification preferences")}
+      description={t(
+        "settings.notifications.description",
+        "Event types reuse the same taxonomy as Webhooks — this is the human-facing counterpart."
+      )}
       bodyClassName="flex min-h-0 flex-col overflow-y-auto scrollbar-thin"
     >
       <div className="flex shrink-0 items-center justify-end gap-4 pb-3">
         {channels.map((c) => (
           <div key={c.key} className="flex items-center gap-2 text-xs text-ink-muted dark:text-ink-dark-muted">
-            <span className="w-12 text-right font-medium">{c.label}</span>
+            <span className="w-12 text-right font-medium">{t(c.labelKey, c.label)}</span>
             <button
               onClick={() => bulkSet(c.key, true)}
               className="font-medium text-accent-deepblue-600 hover:underline dark:text-accent-deepblue-400"
             >
-              All
+              {t("settings.notifications.all", "All")}
             </button>
             <span>/</span>
             <button
               onClick={() => bulkSet(c.key, false)}
               className="font-medium hover:underline"
             >
-              None
+              {t("settings.notifications.none", "None")}
             </button>
           </div>
         ))}
@@ -68,7 +73,7 @@ export function NotificationsTab() {
           return (
             <div key={group}>
               <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-                {group}
+                {t(`settings.notifications.groups.${group}`, group)}
               </h4>
               <div className="flex flex-col divide-y divide-ink/5 rounded-xl bg-base shadow-neu-pressed dark:divide-white/5 dark:bg-base-dark dark:shadow-neu-pressed-dark">
                 {groupEvents.map((e) => (

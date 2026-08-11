@@ -4,16 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { TopBar } from "@/components/top-bar";
+import { useT } from "@/lib/i18n/language-provider";
 
 const subTabs = [
-  { label: "Agents", href: "/agent-studio/agents" },
-  { label: "Tools", href: "/agent-studio/tools" },
-  { label: "MCPs", href: "/agent-studio/mcps" },
-  { label: "Knowledge Base", href: "/agent-studio/knowledge-base" },
-  { label: "Regression Tests", href: "/agent-studio/regression-tests" },
+  { label: "Agents", href: "/agent-studio/agents", key: "agentStudio.shell.tabs.agents" },
+  { label: "Tools", href: "/agent-studio/tools", key: "agentStudio.shell.tabs.tools" },
+  { label: "MCPs", href: "/agent-studio/mcps", key: "agentStudio.shell.tabs.mcps" },
+  { label: "Knowledge Base", href: "/agent-studio/knowledge-base", key: "agentStudio.shell.tabs.knowledgeBase" },
+  { label: "Regression Tests", href: "/agent-studio/regression-tests", key: "agentStudio.shell.tabs.regressionTests" },
 ];
 
 export function AgentStudioSubTabs() {
+  const t = useT();
   const pathname = usePathname();
   const activeIdx = subTabs.findIndex((tab) => pathname?.startsWith(tab.href));
   const activeHref = activeIdx === -1 ? subTabs[0].href : subTabs[activeIdx].href;
@@ -32,7 +34,7 @@ export function AgentStudioSubTabs() {
               active ? "text-white" : "text-white/60 hover:text-white/90"
             )}
           >
-            {tab.label}
+            {t(tab.key, tab.label)}
             {active && (
               <span className="absolute inset-x-6 -bottom-[1px] h-0.5 rounded-full bg-white" />
             )}
@@ -50,9 +52,10 @@ export function AgentStudioPageHeader({
   title: string;
   subtitle?: string;
 }) {
+  const t = useT();
   return (
     <div className="flex shrink-0 flex-col">
-      <TopBar title={title} subtitle={subtitle ?? "Agent Studio"} />
+      <TopBar title={title} subtitle={subtitle ?? t("agentStudio.shell.title", "Agent Studio")} />
       <AgentStudioSubTabs />
     </div>
   );

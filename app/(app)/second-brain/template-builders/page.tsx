@@ -24,15 +24,17 @@ import {
   type FlowTemplate,
   type FlowTemplateCategory,
 } from "@/lib/second-brain-data";
+import { useT } from "@/lib/i18n/language-provider";
 
-const categoryLabel: Record<FlowTemplateCategory, string> = {
-  "inbound-admissions": "Inbound Admissions",
-  "outbound-admissions": "Outbound Admissions",
-  "fee-reminder": "Fee Reminder",
-  "support-concierge": "Support Concierge",
+const categoryLabelMeta: Record<FlowTemplateCategory, { key: string; fallback: string }> = {
+  "inbound-admissions": { key: "secondBrain.templateBuilders.category.inboundAdmissions", fallback: "Inbound Admissions" },
+  "outbound-admissions": { key: "secondBrain.templateBuilders.category.outboundAdmissions", fallback: "Outbound Admissions" },
+  "fee-reminder": { key: "secondBrain.templateBuilders.category.feeReminder", fallback: "Fee Reminder" },
+  "support-concierge": { key: "secondBrain.templateBuilders.category.supportConcierge", fallback: "Support Concierge" },
 };
 
 export default function TemplateBuildersPage() {
+  const t = useT();
   const router = useRouter();
   const [templates, setTemplates] = useState<FlowTemplate[]>(initialTemplates);
   const [categoryFilter, setCategoryFilter] = useState<FlowTemplateCategory | "all">("all");
@@ -83,18 +85,18 @@ export default function TemplateBuildersPage() {
   if (detail) {
     return (
       <>
-        <SecondBrainPageHeader title={detail.name} subtitle="Second Brain · Template Builders" />
+        <SecondBrainPageHeader title={detail.name} subtitle={t("secondBrain.templateBuilders.editorSubtitle", "Second Brain · Template Builders")} />
         <ToolbarRow>
           <button
             onClick={() => setDetail(null)}
             className="flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
           >
-            <ArrowLeft size={15} /> Back to Template Builders
+            <ArrowLeft size={15} /> {t("secondBrain.templateBuilders.backToList", "Back to Template Builders")}
           </button>
-          <StatusPill status="neutral">{categoryLabel[detail.category]}</StatusPill>
+          <StatusPill status="neutral">{t(categoryLabelMeta[detail.category].key, categoryLabelMeta[detail.category].fallback)}</StatusPill>
           <div className="ml-auto">
             <FuchsiaButton onClick={() => openCreate(detail)} className="text-[15px] px-5 py-2.5 shadow-lg">
-              <Sparkles size={15} /> Create Agent from Template
+              <Sparkles size={15} /> {t("secondBrain.templateBuilders.createAgentFromTemplate", "Create Agent from Template")}
             </FuchsiaButton>
           </div>
         </ToolbarRow>
@@ -125,17 +127,17 @@ export default function TemplateBuildersPage() {
   // --- List view ---
   return (
     <>
-      <SecondBrainPageHeader title="Template Builders" subtitle="Second Brain" />
+      <SecondBrainPageHeader title={t("secondBrain.templateBuilders.title", "Template Builders")} subtitle={t("secondBrain.title", "Second Brain")} />
 
       <ToolbarRow>
         <ToolbarSelect
           value={categoryFilter}
           onChange={(v) => setCategoryFilter(v as FlowTemplateCategory | "all")}
-          options={[{ label: "All categories", value: "all" }, ...flowTemplateCategories.map((c) => ({ label: c.label, value: c.value }))]}
+          options={[{ label: t("secondBrain.templateBuilders.allCategories", "All categories"), value: "all" }, ...flowTemplateCategories.map((c) => ({ label: c.label, value: c.value }))]}
         />
         <div className="ml-auto">
           <FuchsiaButton onClick={() => {}}>
-            <Plus size={14} /> New Template
+            <Plus size={14} /> {t("secondBrain.templateBuilders.newTemplate", "New Template")}
           </FuchsiaButton>
         </div>
       </ToolbarRow>
@@ -151,40 +153,40 @@ export default function TemplateBuildersPage() {
           </colgroup>
           <thead>
             <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-              <th className="px-3 py-3 font-medium">Name</th>
-              <th className="px-3 py-3 font-medium">Category</th>
-              <th className="px-3 py-3 font-medium">Used By</th>
-              <th className="px-3 py-3 font-medium">Last Edited</th>
+              <th className="px-3 py-3 font-medium">{t("secondBrain.templateBuilders.table.name", "Name")}</th>
+              <th className="px-3 py-3 font-medium">{t("secondBrain.templateBuilders.table.category", "Category")}</th>
+              <th className="px-3 py-3 font-medium">{t("secondBrain.templateBuilders.table.usedBy", "Used By")}</th>
+              <th className="px-3 py-3 font-medium">{t("secondBrain.templateBuilders.table.lastEdited", "Last Edited")}</th>
               <th className="px-3 py-3 font-medium"></th>
             </tr>
           </thead>
           <tbody>
-            {filtered.map((t) => (
+            {filtered.map((tpl) => (
               <tr
-                key={t.id}
-                onClick={() => setDetail(t)}
+                key={tpl.id}
+                onClick={() => setDetail(tpl)}
                 className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-accent-fuchsia-50/40 dark:border-white/10 dark:hover:bg-white/5"
               >
-                <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={t.name}>
-                  {t.name}
+                <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={tpl.name}>
+                  {tpl.name}
                 </td>
                 <td className="px-3 py-2.5">
-                  <StatusPill status="neutral">{categoryLabel[t.category]}</StatusPill>
+                  <StatusPill status="neutral">{t(categoryLabelMeta[tpl.category].key, categoryLabelMeta[tpl.category].fallback)}</StatusPill>
                 </td>
                 <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
-                  <UsedByChip count={t.usedByAgentIds.length} onClick={() => setUsedByTarget(t)} />
+                  <UsedByChip count={tpl.usedByAgentIds.length} onClick={() => setUsedByTarget(tpl)} />
                 </td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{fmtRelative(t.updatedAt)}</td>
+                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{fmtRelative(tpl.updatedAt)}</td>
                 <td className="px-3 py-2.5 text-right">
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      setDetail(t);
-                      openCreate(t);
+                      setDetail(tpl);
+                      openCreate(tpl);
                     }}
                     className="rounded-lg px-2 py-1 text-xs font-medium text-accent-fuchsia-700 transition-colors hover:bg-accent-fuchsia-50 dark:text-accent-fuchsia-300 dark:hover:bg-accent-fuchsia-500/10"
                   >
-                    Create Agent
+                    {t("secondBrain.templateBuilders.createAgent", "Create Agent")}
                   </button>
                 </td>
               </tr>
@@ -192,7 +194,7 @@ export default function TemplateBuildersPage() {
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                  No templates match this filter.
+                  {t("secondBrain.templateBuilders.noResults", "No templates match this filter.")}
                 </td>
               </tr>
             )}
@@ -200,11 +202,11 @@ export default function TemplateBuildersPage() {
         </table>
       </ContentRegion>
 
-      <Drawer open={!!usedByTarget} onClose={() => setUsedByTarget(null)} title="Used By" subtitle={usedByTarget?.name} width="w-[420px]">
+      <Drawer open={!!usedByTarget} onClose={() => setUsedByTarget(null)} title={t("secondBrain.templateBuilders.usedByTitle", "Used By")} subtitle={usedByTarget?.name} width="w-[420px]">
         {usedByTarget && (
           <div className="flex flex-col gap-2 px-6 py-5">
             {usedByAgentNames(usedByTarget.usedByAgentIds).length === 0 ? (
-              <p className="text-sm text-ink-muted dark:text-ink-dark-muted">Not yet used to seed any agent.</p>
+              <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.templateBuilders.noAgentsSeeded", "Not yet used to seed any agent.")}</p>
             ) : (
               usedByAgentNames(usedByTarget.usedByAgentIds).map((name) => (
                 <div key={name} className="rounded-xl border border-ink/10 px-3 py-2.5 text-sm text-ink dark:border-white/10 dark:text-ink-dark">
@@ -246,11 +248,12 @@ function CreateAgentModal({
   onSubmit: () => void;
   onOpenInAgentStudio: () => void;
 }) {
+  const t = useT();
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={createdInfo ? "Agent Created" : "Create Agent from Template"}
+      title={createdInfo ? t("secondBrain.templateBuilders.agentCreated", "Agent Created") : t("secondBrain.templateBuilders.createAgentFromTemplate", "Create Agent from Template")}
       subtitle={template.name}
       width="max-w-md"
       footer={
@@ -260,9 +263,9 @@ function CreateAgentModal({
               onClick={onClose}
               className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted"
             >
-              Stay Here
+              {t("secondBrain.templateBuilders.stayHere", "Stay Here")}
             </button>
-            <FuchsiaButton onClick={onOpenInAgentStudio}>Open in Agent Studio</FuchsiaButton>
+            <FuchsiaButton onClick={onOpenInAgentStudio}>{t("secondBrain.templateBuilders.openInAgentStudio", "Open in Agent Studio")}</FuchsiaButton>
           </>
         ) : (
           <>
@@ -270,10 +273,10 @@ function CreateAgentModal({
               onClick={onClose}
               className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted"
             >
-              Cancel
+              {t("common.cancel", "Cancel")}
             </button>
             <FuchsiaButton onClick={onSubmit} disabled={!name.trim()}>
-              Create Agent
+              {t("secondBrain.templateBuilders.createAgent", "Create Agent")}
             </FuchsiaButton>
           </>
         )
@@ -281,22 +284,22 @@ function CreateAgentModal({
     >
       {createdInfo ? (
         <p className="text-sm text-ink dark:text-ink-dark">
-          <span className="font-semibold">{createdInfo.agentName}</span> was created as a new draft, pre-populated from this template&apos;s flow. Open it in Agent Studio to customize and run through the regression → publish flow.
+          <span className="font-semibold">{createdInfo.agentName}</span> {t("secondBrain.templateBuilders.createdInfoText", "was created as a new draft, pre-populated from this template's flow. Open it in Agent Studio to customize and run through the regression → publish flow.")}
         </p>
       ) : (
         <div className="flex flex-col gap-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Agent name</label>
+            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.templateBuilders.agentName", "Agent name")}</label>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Sunrise College Inbound Admissions"
+              placeholder={t("secondBrain.templateBuilders.agentNamePlaceholder", "e.g. Sunrise College Inbound Admissions")}
               className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Client</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.templateBuilders.client", "Client")}</label>
               <ToolbarSelect
                 value={client}
                 onChange={(v) => setClient(v as Client)}
@@ -305,13 +308,13 @@ function CreateAgentModal({
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Type</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.templateBuilders.type", "Type")}</label>
               <ToolbarSelect
                 value={type}
                 onChange={(v) => setType(v as "inbound" | "outbound")}
                 options={[
-                  { label: "Inbound", value: "inbound" },
-                  { label: "Outbound", value: "outbound" },
+                  { label: t("secondBrain.templateBuilders.inbound", "Inbound"), value: "inbound" },
+                  { label: t("secondBrain.templateBuilders.outbound", "Outbound"), value: "outbound" },
                 ]}
                 className="w-full [&>select]:w-full"
               />

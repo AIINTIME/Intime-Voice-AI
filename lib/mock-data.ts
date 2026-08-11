@@ -356,7 +356,6 @@ export const notificationEvents: NotificationEvent[] = [
 export const personalizationPreference = {
   defaultLandingTabGroup: "Dashboard",
   defaultTableDensity: "comfortable" as "comfortable" | "dense",
-  language: "English (US)",
   dateFormat: "DD/MM/YYYY",
   timeFormat: "24-hour" as "12-hour" | "24-hour",
   savedFilterDefaults: [
@@ -374,19 +373,6 @@ export const tabGroupOptions = [
   "Developers",
   "Second Brain",
   "Widgets",
-];
-
-export const languageOptions = [
-  "English (US)",
-  "English (UK)",
-  "Hindi",
-  "Bengali",
-  "Tamil",
-  "Telugu",
-  "Marathi",
-  "Spanish",
-  "French",
-  "German",
 ];
 
 export const dateFormatOptions = ["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"];

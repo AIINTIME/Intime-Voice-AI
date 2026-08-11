@@ -7,6 +7,7 @@ import type { Agent } from "@/lib/agent-studio-data";
 import { agentVersions, regressionScenarios } from "@/lib/agent-studio-data";
 import { RegressionResultPill } from "@/components/agent-studio/badges";
 import { PurpleButton, TealButton } from "@/components/agent-studio/agent-studio-shell";
+import { useT } from "@/lib/i18n/language-provider";
 
 import { PromptTab } from "./tabs/prompt-tab";
 import { FlowTab } from "./tabs/flow-tab";
@@ -35,7 +36,22 @@ const internalTabs = [
 ] as const;
 type InternalTab = (typeof internalTabs)[number];
 
+const internalTabKeys: Record<InternalTab, string> = {
+  "Prompt": "agentStudio.builder.tabs.prompt.tabLabel",
+  "Conversation Flow": "agentStudio.builder.tabs.flow.tabLabel",
+  "LLM": "agentStudio.builder.tabs.llm.tabLabel",
+  "Audio (STT)": "agentStudio.builder.tabs.stt.tabLabel",
+  "Audio (TTS)": "agentStudio.builder.tabs.tts.tabLabel",
+  "Engine": "agentStudio.builder.tabs.engine.tabLabel",
+  "Call": "agentStudio.builder.tabs.call.tabLabel",
+  "Tools & Integrations": "agentStudio.builder.tabs.tools.tabLabel",
+  "Knowledge Base": "agentStudio.builder.tabs.knowledge.tabLabel",
+  "Extractions": "agentStudio.builder.tabs.extractions.tabLabel",
+  "Inbound Routing": "agentStudio.builder.tabs.routing.tabLabel",
+};
+
 export function AgentBuilder({ agent }: { agent: Agent }) {
+  const t = useT();
   const versions = agentVersions[agent.id] ?? [];
   const [selectedVersion, setSelectedVersion] = useState(versions[0]?.versionNumber ?? agent.latestDraftVersion);
   const [activeTab, setActiveTab] = useState<InternalTab>("Prompt");
@@ -52,7 +68,7 @@ export function AgentBuilder({ agent }: { agent: Agent }) {
 
   const regressionPassed = currentVersion?.regressionResult === "pass";
   const publishBlockedReason = !regressionPassed
-    ? `Blocked: regression suite has not passed for ${selectedVersion}`
+    ? `${t("agentStudio.builder.publishBlockedReasonPrefix", "Blocked: regression suite has not passed for")} ${selectedVersion}`
     : undefined;
 
   function runSuite() {
@@ -89,7 +105,7 @@ export function AgentBuilder({ agent }: { agent: Agent }) {
             <button
               onClick={() => setNameEditing(true)}
               className="flex items-center gap-1.5 truncate font-display text-sm font-bold text-ink hover:text-accent-purple-600 dark:text-ink-dark dark:hover:text-accent-purple-300"
-              title="Click to rename"
+              title={t("agentStudio.builder.clickToRename", "Click to rename")}
             >
               {name}
               <Pencil size={12} className="shrink-0 text-ink-muted dark:text-ink-dark-muted" />
@@ -104,21 +120,23 @@ export function AgentBuilder({ agent }: { agent: Agent }) {
         />
 
         <span className="text-xs text-ink-muted dark:text-ink-dark-muted">
-          {saveStatus === "saved" ? "All changes saved" : "Saving…"}
+          {saveStatus === "saved"
+            ? t("agentStudio.builder.allChangesSaved", "All changes saved")
+            : t("agentStudio.builder.saving", "Saving…")}
         </span>
 
         <div className="ml-auto flex items-center gap-2">
           {runInProgress && (
             <span className="flex items-center gap-2 rounded-full bg-accent-teal-50 px-3 py-1.5 text-xs font-medium text-accent-teal-700 dark:bg-accent-teal-500/15 dark:text-accent-teal-300">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-teal-500" />
-              Running suite — {runProgress}%
+              {t("agentStudio.builder.runningSuite", "Running suite —")} {runProgress}%
             </span>
           )}
           <TealButton onClick={runSuite} disabled={runInProgress}>
-            <FlaskConical size={14} /> Run Regression Suite
+            <FlaskConical size={14} /> {t("agentStudio.builder.runRegressionSuite", "Run Regression Suite")}
           </TealButton>
           <PurpleButton disabled={!regressionPassed} title={publishBlockedReason}>
-            <Rocket size={14} /> Publish Version
+            <Rocket size={14} /> {t("agentStudio.builder.publishVersion", "Publish Version")}
           </PurpleButton>
         </div>
       </div>
@@ -138,7 +156,7 @@ export function AgentBuilder({ agent }: { agent: Agent }) {
                   : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
               )}
             >
-              {tab}
+              {t(internalTabKeys[tab], tab)}
               {activeTab === tab && (
                 <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-accent-purple-500" />
               )}
@@ -180,6 +198,7 @@ function VersionSelector({
   selected: string;
   onSelect: (v: string) => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const current = versions.find((v) => v.version === selected);
 
@@ -191,7 +210,7 @@ function VersionSelector({
       >
         <span className="font-mono">{selected}</span>
         {current?.published && (
-          <span className="rounded-full bg-accent-purple-500 px-1.5 py-0.5 text-[9px] font-semibold text-white">LIVE</span>
+          <span className="rounded-full bg-accent-purple-500 px-1.5 py-0.5 text-[9px] font-semibold text-white">{t("agentStudio.builder.liveBadge", "LIVE")}</span>
         )}
         <ChevronDown size={13} />
       </button>
@@ -212,7 +231,7 @@ function VersionSelector({
                   {v.version === selected && <Check size={13} className="text-accent-purple-600 dark:text-accent-purple-300" />}
                   {v.version}
                   {v.published && (
-                    <span className="rounded-full bg-accent-purple-500 px-1.5 py-0.5 text-[9px] font-semibold text-white">LIVE</span>
+                    <span className="rounded-full bg-accent-purple-500 px-1.5 py-0.5 text-[9px] font-semibold text-white">{t("agentStudio.builder.liveBadge", "LIVE")}</span>
                   )}
                 </span>
                 <RegressionResultPill result={v.result} />

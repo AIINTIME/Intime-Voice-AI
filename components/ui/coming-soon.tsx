@@ -1,7 +1,11 @@
+"use client";
+
 import { Sparkles } from "lucide-react";
 import { GlassCard } from "@/components/ui/glass-card";
+import { useT } from "@/lib/i18n/language-provider";
 
 export function ComingSoon({ label }: { label: string }) {
+  const t = useT();
   return (
     <GlassCard className="flex h-full flex-col items-center justify-center gap-4 text-center">
       <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-accent-soft shadow-neu-raised-sm dark:shadow-neu-raised-dark">
@@ -12,8 +16,10 @@ export function ComingSoon({ label }: { label: string }) {
           {label}
         </h2>
         <p className="mt-1 max-w-sm text-sm text-ink-muted dark:text-ink-dark-muted">
-          This module is on the roadmap. We&apos;re building it out in a
-          coming pass — check back soon.
+          {t(
+            "ui.comingSoon.body",
+            "This module is on the roadmap. We're building it out in a coming pass — check back soon."
+          )}
         </p>
       </div>
     </GlassCard>

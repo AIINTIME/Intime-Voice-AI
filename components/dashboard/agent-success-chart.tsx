@@ -11,10 +11,12 @@ import {
   Cell,
 } from "recharts";
 import { agentSuccessData } from "@/lib/mock-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 const colors = ["#3B9EFF", "#5EA9F5", "#7C5CFC", "#9C87FA", "#5EEAD4"];
 
 export function AgentSuccessChart() {
+  const t = useT();
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart
@@ -42,7 +44,7 @@ export function AgentSuccessChart() {
             fontSize: 12,
           }}
         />
-        <Bar dataKey="rate" radius={[0, 8, 8, 0]} barSize={16} name="Success Rate %">
+        <Bar dataKey="rate" radius={[0, 8, 8, 0]} barSize={16} name={t("dashboard.agentSuccessChart.successRate", "Success Rate %")}>
           {agentSuccessData.map((entry, i) => (
             <Cell key={entry.agent} fill={colors[i % colors.length]} />
           ))}

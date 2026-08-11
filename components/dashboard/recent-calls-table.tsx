@@ -1,6 +1,9 @@
+"use client";
+
 import { GlassCard } from "@/components/ui/glass-card";
 import { StatusPill } from "@/components/ui/status-pill";
 import { recentCalls, type Disposition } from "@/lib/mock-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 const dispositionStatus: Record<
   Disposition,
@@ -14,14 +17,18 @@ const dispositionStatus: Record<
 };
 
 export function RecentCallsTable() {
+  const t = useT();
   return (
     <GlassCard className="flex min-h-0 flex-1 flex-col p-0">
       <div className="flex shrink-0 items-center justify-between px-6 pt-5">
         <h3 className="font-display text-base font-bold text-ink dark:text-ink-dark">
-          Recent Calls
+          {t("dashboard.recentCallsTable.title", "Recent Calls")}
         </h3>
         <span className="text-xs text-ink-muted dark:text-ink-dark-muted">
-          {recentCalls.length} calls
+          {t("dashboard.recentCallsTable.callsCount", "{count} calls").replace(
+            "{count}",
+            String(recentCalls.length)
+          )}
         </span>
       </div>
 
@@ -29,11 +36,11 @@ export function RecentCallsTable() {
         <table className="w-full border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-white/85 backdrop-blur dark:bg-[#161B2E]/90">
             <tr className="text-left text-xs text-ink-muted dark:text-ink-dark-muted">
-              <th className="pb-2 pr-4 font-medium">Caller</th>
-              <th className="pb-2 pr-4 font-medium">Agent</th>
-              <th className="pb-2 pr-4 font-medium">Duration</th>
-              <th className="pb-2 pr-4 font-medium">Disposition</th>
-              <th className="pb-2 font-medium">Time</th>
+              <th className="pb-2 pr-4 font-medium">{t("dashboard.recentCallsTable.caller", "Caller")}</th>
+              <th className="pb-2 pr-4 font-medium">{t("dashboard.recentCallsTable.agent", "Agent")}</th>
+              <th className="pb-2 pr-4 font-medium">{t("dashboard.recentCallsTable.duration", "Duration")}</th>
+              <th className="pb-2 pr-4 font-medium">{t("dashboard.recentCallsTable.disposition", "Disposition")}</th>
+              <th className="pb-2 font-medium">{t("dashboard.recentCallsTable.time", "Time")}</th>
             </tr>
           </thead>
           <tbody>

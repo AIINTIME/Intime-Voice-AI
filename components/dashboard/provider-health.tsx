@@ -1,12 +1,16 @@
+"use client";
+
 import { GlassCard } from "@/components/ui/glass-card";
 import { StatusPill } from "@/components/ui/status-pill";
 import { providerHealth } from "@/lib/mock-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 export function ProviderHealth() {
+  const t = useT();
   return (
     <GlassCard className="flex h-full flex-col p-5">
       <h3 className="font-display text-base font-bold text-ink dark:text-ink-dark">
-        Provider &amp; Fallback Health
+        {t("dashboard.providerHealth.title", "Provider & Fallback Health")}
       </h3>
       <div className="mt-4 flex flex-1 flex-col justify-between gap-3">
         {providerHealth.map((p) => (
@@ -24,10 +28,12 @@ export function ProviderHealth() {
             </div>
             <div className="flex flex-col items-end gap-1">
               <StatusPill status={p.status === "primary" ? "success" : "warning"}>
-                {p.status === "primary" ? "Primary Active" : "Fallback Active"}
+                {p.status === "primary"
+                  ? t("dashboard.providerHealth.primaryActive", "Primary Active")
+                  : t("dashboard.providerHealth.fallbackActive", "Fallback Active")}
               </StatusPill>
               <span className="text-[11px] text-ink-muted dark:text-ink-dark-muted">
-                {p.latency} · {p.uptime} uptime
+                {p.latency} · {p.uptime} {t("dashboard.providerHealth.uptime", "uptime")}
               </span>
             </div>
           </div>

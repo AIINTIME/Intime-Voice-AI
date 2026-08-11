@@ -14,11 +14,20 @@ import {
   fmtDuration,
   type Campaign,
 } from "@/lib/calls-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 const tabs = ["Overview", "Contacts", "Call Log", "Settings"] as const;
 type Tab = (typeof tabs)[number];
 
+const tabKeys: Record<Tab, string> = {
+  "Overview": "calls.campaignDetail.tabs.overview",
+  "Contacts": "calls.campaignDetail.tabs.contacts",
+  "Call Log": "calls.campaignDetail.tabs.callLog",
+  "Settings": "calls.campaignDetail.tabs.settings",
+};
+
 export function CampaignDetailView({ campaign, onBack }: { campaign: Campaign; onBack: () => void }) {
+  const t = useT();
   const [tab, setTab] = useState<Tab>("Overview");
 
   const scopedContacts = contacts.filter((c) => c.client === campaign.client).slice(0, campaign.contactsTotal > 20 ? 15 : campaign.contactsTotal);
@@ -43,27 +52,27 @@ export function CampaignDetailView({ campaign, onBack }: { campaign: Campaign; o
         </div>
         {campaign.status === "running" && (
           <ToolbarButton variant="secondary">
-            <Pause size={14} /> Pause
+            <Pause size={14} /> {t("calls.campaignDetail.pause", "Pause")}
           </ToolbarButton>
         )}
         {campaign.status === "paused" && (
           <ToolbarButton variant="primary">
-            <Play size={14} /> Resume
+            <Play size={14} /> {t("calls.campaignDetail.resume", "Resume")}
           </ToolbarButton>
         )}
       </div>
 
       <div className="flex shrink-0 gap-1 border-b border-ink/10 px-6 dark:border-white/10">
-        {tabs.map((t) => (
+        {tabs.map((tabItem) => (
           <button
-            key={t}
-            onClick={() => setTab(t)}
+            key={tabItem}
+            onClick={() => setTab(tabItem)}
             className={`relative px-3 py-2.5 text-sm font-medium transition-colors ${
-              tab === t ? "text-accent-blue-600 dark:text-accent-blue-400" : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+              tab === tabItem ? "text-accent-blue-600 dark:text-accent-blue-400" : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
             }`}
           >
-            {t}
-            {tab === t && <span className="absolute inset-x-3 -bottom-[1px] h-0.5 rounded-full bg-accent-blue-500" />}
+            {t(tabKeys[tabItem], tabItem)}
+            {tab === tabItem && <span className="absolute inset-x-3 -bottom-[1px] h-0.5 rounded-full bg-accent-blue-500" />}
           </button>
         ))}
       </div>
@@ -72,14 +81,14 @@ export function CampaignDetailView({ campaign, onBack }: { campaign: Campaign; o
         {tab === "Overview" && (
           <div className="flex flex-col gap-6">
             <div className="grid grid-cols-4 gap-4">
-              <StatBlock label="Contacts" value={String(campaign.contactsTotal)} />
-              <StatBlock label="Calls Placed" value={String(campaign.callsPlaced)} />
-              <StatBlock label="Connect Rate" value={`${campaign.connectRate}%`} />
-              <StatBlock label="Calling Hours" value={campaign.callingHours} />
+              <StatBlock label={t("calls.campaignDetail.contacts", "Contacts")} value={String(campaign.contactsTotal)} />
+              <StatBlock label={t("calls.campaignDetail.callsPlaced", "Calls Placed")} value={String(campaign.callsPlaced)} />
+              <StatBlock label={t("calls.campaignDetail.connectRate", "Connect Rate")} value={`${campaign.connectRate}%`} />
+              <StatBlock label={t("calls.campaignDetail.callingHours", "Calling Hours")} value={campaign.callingHours} />
             </div>
             <div>
               <div className="mb-1.5 flex items-center justify-between text-xs">
-                <span className="font-medium text-ink dark:text-ink-dark">Progress</span>
+                <span className="font-medium text-ink dark:text-ink-dark">{t("calls.campaignDetail.progress", "Progress")}</span>
                 <span className="text-ink-muted dark:text-ink-dark-muted">{progress}%</span>
               </div>
               <div className="h-2 w-full rounded-full bg-ink/10 dark:bg-white/10">
@@ -89,7 +98,7 @@ export function CampaignDetailView({ campaign, onBack }: { campaign: Campaign; o
                 />
               </div>
               {campaign.status === "running" && (
-                <p className="mt-1 text-[11px] text-ink-muted dark:text-ink-dark-muted">Live · updates via WebSocket</p>
+                <p className="mt-1 text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.campaignDetail.liveUpdates", "Live · updates via WebSocket")}</p>
               )}
             </div>
           </div>
@@ -99,9 +108,9 @@ export function CampaignDetailView({ campaign, onBack }: { campaign: Campaign; o
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-                <th className="py-2 pr-4 font-medium">Name</th>
-                <th className="py-2 pr-4 font-medium">Phone</th>
-                <th className="py-2 font-medium">DND</th>
+                <th className="py-2 pr-4 font-medium">{t("calls.campaignDetail.name", "Name")}</th>
+                <th className="py-2 pr-4 font-medium">{t("calls.campaignDetail.phone", "Phone")}</th>
+                <th className="py-2 font-medium">{t("calls.campaignDetail.dnd", "DND")}</th>
               </tr>
             </thead>
             <tbody>
@@ -122,17 +131,17 @@ export function CampaignDetailView({ campaign, onBack }: { campaign: Campaign; o
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-                <th className="py-2 pr-4 font-medium">Contact</th>
-                <th className="py-2 pr-4 font-medium">Direction</th>
-                <th className="py-2 pr-4 font-medium">Duration</th>
-                <th className="py-2 font-medium">Disposition</th>
+                <th className="py-2 pr-4 font-medium">{t("calls.campaignDetail.contact", "Contact")}</th>
+                <th className="py-2 pr-4 font-medium">{t("calls.campaignDetail.direction", "Direction")}</th>
+                <th className="py-2 pr-4 font-medium">{t("calls.campaignDetail.duration", "Duration")}</th>
+                <th className="py-2 font-medium">{t("calls.campaignDetail.dispositionColumn", "Disposition")}</th>
               </tr>
             </thead>
             <tbody>
               {scopedCalls.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="py-6 text-center text-ink-muted dark:text-ink-dark-muted">
-                    No calls placed yet for this campaign.
+                    {t("calls.campaignDetail.noCallsPlaced", "No calls placed yet for this campaign.")}
                   </td>
                 </tr>
               ) : (
@@ -159,13 +168,16 @@ export function CampaignDetailView({ campaign, onBack }: { campaign: Campaign; o
 
         {tab === "Settings" && (
           <div className="flex max-w-lg flex-col gap-3">
-            <SettingRow label="Agent" value={campaign.agent} />
-            <SettingRow label="Prompt Version" value={campaign.promptVersion} />
-            <SettingRow label="Calling Hours" value={campaign.callingHours} />
-            <SettingRow label="DND Scrub" value={campaign.ddndScrubbed ? "Confirmed" : "Not confirmed"} />
+            <SettingRow label={t("calls.campaignDetail.agent", "Agent")} value={campaign.agent} />
+            <SettingRow label={t("calls.campaignDetail.promptVersion", "Prompt Version")} value={campaign.promptVersion} />
+            <SettingRow label={t("calls.campaignDetail.callingHoursSetting", "Calling Hours")} value={campaign.callingHours} />
+            <SettingRow
+              label={t("calls.campaignDetail.dndScrub", "DND Scrub")}
+              value={campaign.ddndScrubbed ? t("calls.campaignDetail.confirmed", "Confirmed") : t("calls.campaignDetail.notConfirmed", "Not confirmed")}
+            />
             {campaign.status !== "draft" && (
               <p className="mt-2 text-xs text-ink-muted dark:text-ink-dark-muted">
-                Settings are read-only after launch. Pause the campaign to make changes.
+                {t("calls.campaignDetail.readOnlyAfterLaunch", "Settings are read-only after launch. Pause the campaign to make changes.")}
               </p>
             )}
           </div>

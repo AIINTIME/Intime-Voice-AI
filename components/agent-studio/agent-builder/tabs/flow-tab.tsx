@@ -3,6 +3,7 @@
 import { useRef, useState, type WheelEvent, type MouseEvent } from "react";
 import { ZoomIn, ZoomOut, Maximize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
 type NodeKind = "start" | "llm" | "tool" | "transfer" | "end";
 
@@ -57,6 +58,7 @@ export function FlowTab({
   edges?: FlowEdge[];
   mode?: "agent" | "template";
 }) {
+  const t = useT();
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const dragRef = useRef<{ startX: number; startY: number; panX: number; panY: number } | null>(null);
@@ -107,11 +109,11 @@ export function FlowTab({
             const from = nodes.find((n) => n.id === fromId)!;
             const to = nodes.find((n) => n.id === toId)!;
             const f = centerOf(from);
-            const t = centerOf(to);
+            const toCenter = centerOf(to);
             return (
               <path
                 key={`${fromId}-${toId}`}
-                d={`M ${from.x + NODE_W} ${f.y} C ${from.x + NODE_W + 60} ${f.y}, ${to.x - 60} ${t.y}, ${to.x} ${t.y}`}
+                d={`M ${from.x + NODE_W} ${f.y} C ${from.x + NODE_W + 60} ${f.y}, ${to.x - 60} ${toCenter.y}, ${to.x} ${toCenter.y}`}
                 stroke="rgba(167,139,250,0.55)"
                 strokeWidth={1.5}
                 fill="none"
@@ -139,7 +141,7 @@ export function FlowTab({
         <button
           onClick={() => setZoom((z) => Math.max(0.4, z - 0.15))}
           className="rounded-lg p-2 text-ink-dark-muted hover:bg-white/10 hover:text-ink-dark"
-          aria-label="Zoom out"
+          aria-label={t("agentStudio.builder.tabs.flow.zoomOut", "Zoom out")}
         >
           <ZoomOut size={15} />
         </button>
@@ -147,7 +149,7 @@ export function FlowTab({
         <button
           onClick={() => setZoom((z) => Math.min(1.8, z + 0.15))}
           className="rounded-lg p-2 text-ink-dark-muted hover:bg-white/10 hover:text-ink-dark"
-          aria-label="Zoom in"
+          aria-label={t("agentStudio.builder.tabs.flow.zoomIn", "Zoom in")}
         >
           <ZoomIn size={15} />
         </button>
@@ -158,7 +160,7 @@ export function FlowTab({
             setPan({ x: 0, y: 0 });
           }}
           className="rounded-lg p-2 text-ink-dark-muted hover:bg-white/10 hover:text-ink-dark"
-          aria-label="Fit to screen"
+          aria-label={t("agentStudio.builder.tabs.flow.fitToScreen", "Fit to screen")}
         >
           <Maximize2 size={15} />
         </button>
@@ -166,8 +168,8 @@ export function FlowTab({
 
       <div className="absolute left-4 top-4 rounded-lg border border-white/10 bg-[#161B2E]/90 px-3 py-1.5 text-[11px] text-ink-dark-muted backdrop-blur">
         {mode === "template"
-          ? "Editing a reusable flow skeleton — drag to pan · scroll to zoom"
-          : "Drag to pan · scroll to zoom — bounded canvas, not a scrolling document"}
+          ? t("agentStudio.builder.tabs.flow.hintTemplate", "Editing a reusable flow skeleton — drag to pan · scroll to zoom")
+          : t("agentStudio.builder.tabs.flow.hintAgent", "Drag to pan · scroll to zoom — bounded canvas, not a scrolling document")}
       </div>
     </div>
   );

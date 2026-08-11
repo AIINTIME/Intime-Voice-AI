@@ -1,6 +1,9 @@
+"use client";
+
 import { AlertTriangle, ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { breachSeverity, type BreachType } from "@/lib/calls-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 export function BreachChip({ type }: { type: BreachType }) {
   const severity = breachSeverity[type];
@@ -21,8 +24,9 @@ export function BreachChip({ type }: { type: BreachType }) {
 }
 
 export function BreachTagRow({ tags }: { tags: BreachType[] }) {
+  const t = useT();
   if (tags.length === 0) {
-    return <span className="text-ink-muted dark:text-ink-dark-muted">—</span>;
+    return <span className="text-ink-muted dark:text-ink-dark-muted">{t("calls.breachChip.none", "—")}</span>;
   }
   return (
     <div className="flex flex-wrap gap-1">

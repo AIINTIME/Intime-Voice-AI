@@ -8,6 +8,7 @@ import { Modal } from "@/components/ui/modal";
 import { ToolbarButton } from "@/components/calls/form-controls";
 import { mcpConnections, type MCPConnection } from "@/lib/agent-studio-data";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
 function maskUrl(url: string) {
   try {
@@ -19,6 +20,7 @@ function maskUrl(url: string) {
 }
 
 export default function MCPsPage() {
+  const t = useT();
   const [addOpen, setAddOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(mcpConnections[0]?.id ?? null);
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
@@ -31,12 +33,12 @@ export default function MCPsPage() {
 
   return (
     <>
-      <AgentStudioPageHeader title="MCPs" />
+      <AgentStudioPageHeader title={t("agentStudio.mcps.title", "MCPs")} />
 
       <ToolbarRow>
         <div className="ml-auto">
           <PurpleButton onClick={() => setAddOpen(true)}>
-            <Plug size={15} /> Add MCP Connection
+            <Plug size={15} /> {t("agentStudio.mcps.addConnection", "Add MCP Connection")}
           </PurpleButton>
         </div>
       </ToolbarRow>
@@ -80,6 +82,7 @@ function MCPCard({
   testState: "idle" | "testing" | "done";
   onTest: () => void;
 }) {
+  const t = useT();
   return (
     <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
       <button onClick={onToggleExpand} className="flex w-full items-center justify-between p-5 text-left">
@@ -95,7 +98,7 @@ function MCPCard({
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-xs text-ink-muted dark:text-ink-dark-muted">{mcp.exposedTools.length} tools exposed</span>
+          <span className="text-xs text-ink-muted dark:text-ink-dark-muted">{mcp.exposedTools.length} {t("agentStudio.mcps.toolsExposed", "tools exposed")}</span>
           <MCPAuthPill status={mcp.authStatus} />
         </div>
       </button>
@@ -108,35 +111,35 @@ function MCPCard({
               className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10"
             >
               {revealed ? <EyeOff size={13} /> : <Eye size={13} />}
-              {revealed ? "Hide full URL" : "Reveal full URL"}
+              {revealed ? t("agentStudio.mcps.hideFullUrl", "Hide full URL") : t("agentStudio.mcps.revealFullUrl", "Reveal full URL")}
             </button>
             <TealButton onClick={onTest} disabled={testState === "testing"}>
-              <Wifi size={14} /> {testState === "testing" ? "Testing…" : "Test Connection"}
+              <Wifi size={14} /> {testState === "testing" ? t("agentStudio.mcps.testing", "Testing…") : t("agentStudio.mcps.testConnection", "Test Connection")}
             </TealButton>
           </div>
 
           {testState === "done" && (
             <div className="rounded-xl bg-status-success-bg px-4 py-2.5 text-sm text-status-success-text dark:bg-status-success/15 dark:text-status-success">
-              Connection healthy — handshake completed in 210ms.
+              {t("agentStudio.mcps.connectionHealthy", "Connection healthy — handshake completed in 210ms.")}
             </div>
           )}
 
           <div>
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-              Exposed Tools
+              {t("agentStudio.mcps.exposedTools", "Exposed Tools")}
             </p>
             <div className="flex flex-col gap-1.5">
-              {mcp.exposedTools.map((t) => (
+              {mcp.exposedTools.map((tool) => (
                 <div
-                  key={t.name}
+                  key={tool.name}
                   className="flex items-center justify-between rounded-xl bg-base px-4 py-2.5 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark"
                 >
                   <div>
-                    <p className="font-mono text-sm text-ink dark:text-ink-dark">{t.name}</p>
-                    <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{t.description}</p>
+                    <p className="font-mono text-sm text-ink dark:text-ink-dark">{tool.name}</p>
+                    <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{tool.description}</p>
                   </div>
                   <button className="text-xs font-medium text-accent-purple-600 hover:underline dark:text-accent-purple-300">
-                    Attach to agent
+                    {t("agentStudio.mcps.attachToAgent", "Attach to agent")}
                   </button>
                 </div>
               ))}
@@ -149,43 +152,44 @@ function MCPCard({
 }
 
 function AddMCPModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useT();
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Add MCP Connection"
-      subtitle="Connect an external MCP server as a tool source"
+      title={t("agentStudio.mcps.addModal.title", "Add MCP Connection")}
+      subtitle={t("agentStudio.mcps.addModal.subtitle", "Connect an external MCP server as a tool source")}
       footer={
         <>
           <ToolbarButton variant="secondary" onClick={onClose}>
-            Cancel
+            {t("common.cancel", "Cancel")}
           </ToolbarButton>
-          <PurpleButton onClick={onClose}>Connect</PurpleButton>
+          <PurpleButton onClick={onClose}>{t("agentStudio.mcps.addModal.connect", "Connect")}</PurpleButton>
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Connection Name">
+        <Field label={t("agentStudio.mcps.addModal.connectionName", "Connection Name")}>
           <input
-            placeholder="e.g. HIT Admissions CRM MCP"
+            placeholder={t("agentStudio.mcps.addModal.connectionNamePlaceholder", "e.g. HIT Admissions CRM MCP")}
             className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
           />
         </Field>
-        <Field label="Endpoint URL">
+        <Field label={t("agentStudio.mcps.addModal.endpointUrl", "Endpoint URL")}>
           <input
             placeholder="https://mcp.example.com/v1/sse"
             className="rounded-xl bg-base px-3 py-2 font-mono text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
           />
         </Field>
-        <Field label="Auth Method">
+        <Field label={t("agentStudio.mcps.addModal.authMethod", "Auth Method")}>
           <select className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark">
-            <option>Bearer Token</option>
-            <option>API Key Header</option>
-            <option>OAuth 2.0</option>
-            <option>None</option>
+            <option>{t("agentStudio.mcps.addModal.authMethods.bearerToken", "Bearer Token")}</option>
+            <option>{t("agentStudio.mcps.addModal.authMethods.apiKeyHeader", "API Key Header")}</option>
+            <option>{t("agentStudio.mcps.addModal.authMethods.oauth2", "OAuth 2.0")}</option>
+            <option>{t("agentStudio.mcps.addModal.authMethods.none", "None")}</option>
           </select>
         </Field>
-        <Field label="Credential">
+        <Field label={t("agentStudio.mcps.addModal.credential", "Credential")}>
           <input
             type="password"
             placeholder="••••••••••••••••"

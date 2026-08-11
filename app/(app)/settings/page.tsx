@@ -1,3 +1,5 @@
+"use client";
+
 import { TopBar } from "@/components/top-bar";
 import { SettingsTabs } from "@/components/settings/settings-tabs";
 import { ProfileTab } from "@/components/settings/tabs/profile-tab";
@@ -9,23 +11,28 @@ import { PersonalizationTab } from "@/components/settings/tabs/personalization-t
 import { ModelAiTab } from "@/components/settings/tabs/model-ai-tab";
 import { ConnectorsPluginsTab } from "@/components/settings/tabs/connectors-plugins-tab";
 import { BillingUsageTab } from "@/components/settings/tabs/billing-usage-tab";
+import { useT } from "@/lib/i18n/language-provider";
 
 export default function SettingsPage() {
+  const t = useT();
   return (
     <>
-      <TopBar title="Settings" subtitle="Organization, security, and platform configuration" />
+      <TopBar
+        title={t("settings.page.title", "Settings")}
+        subtitle={t("settings.page.subtitle", "Organization, security, and platform configuration")}
+      />
       <div className="flex min-h-0 flex-1 flex-col p-6">
         <SettingsTabs
           tabs={[
-            { label: "Profile", content: <ProfileTab /> },
-            { label: "Organization", content: <OrganizationTab /> },
-            { label: "Security", content: <SecurityTab /> },
-            { label: "Data Compliance", content: <DataComplianceTab /> },
-            { label: "Notifications", content: <NotificationsTab /> },
-            { label: "Personalization", content: <PersonalizationTab /> },
-            { label: "Model & AI Preferences", content: <ModelAiTab /> },
-            { label: "Connectors & Plugins", content: <ConnectorsPluginsTab /> },
-            { label: "Billing & Usage", content: <BillingUsageTab /> },
+            { label: t("settings.tabs.profile", "Profile"), content: <ProfileTab /> },
+            { label: t("settings.tabs.organization", "Organization"), content: <OrganizationTab /> },
+            { label: t("settings.tabs.security", "Security"), content: <SecurityTab /> },
+            { label: t("settings.tabs.dataCompliance", "Data Compliance"), content: <DataComplianceTab /> },
+            { label: t("settings.tabs.notifications", "Notifications"), content: <NotificationsTab /> },
+            { label: t("settings.tabs.personalization", "Personalization"), content: <PersonalizationTab /> },
+            { label: t("settings.tabs.modelAi", "Model & AI Preferences"), content: <ModelAiTab /> },
+            { label: t("settings.tabs.connectorsPlugins", "Connectors & Plugins"), content: <ConnectorsPluginsTab /> },
+            { label: t("settings.tabs.billingUsage", "Billing & Usage"), content: <BillingUsageTab /> },
           ]}
         />
       </div>

@@ -1,3 +1,5 @@
+"use client";
+
 import { Download } from "lucide-react";
 import { GlassCard } from "@/components/ui/glass-card";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -12,36 +14,46 @@ import {
   billingUsageByProvider,
   invoices,
 } from "@/lib/mock-data";
-
-const strip = [
-  { label: "Total Minutes", value: billingUsageStrip.totalMinutes },
-  { label: "Estimated Cost", value: billingUsageStrip.estimatedCost },
-  { label: "Days Left in Period", value: String(billingUsageStrip.daysLeftInPeriod) },
-];
+import { useT } from "@/lib/i18n/language-provider";
 
 export function BillingUsageTab() {
+  const t = useT();
+
+  const strip = [
+    { labelKey: "settings.billingUsage.totalMinutes", label: "Total Minutes", value: billingUsageStrip.totalMinutes },
+    { labelKey: "settings.billingUsage.estimatedCost", label: "Estimated Cost", value: billingUsageStrip.estimatedCost },
+    {
+      labelKey: "settings.billingUsage.daysLeftInPeriod",
+      label: "Days Left in Period",
+      value: String(billingUsageStrip.daysLeftInPeriod),
+    },
+  ];
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto scrollbar-thin">
       <div className="grid shrink-0 grid-cols-3 gap-4">
         {strip.map((s) => (
-          <GlassCard key={s.label} className="p-5">
-            <p className="text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{s.label}</p>
+          <GlassCard key={s.labelKey} className="p-5">
+            <p className="text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t(s.labelKey, s.label)}</p>
             <p className="mt-1 font-display text-2xl font-bold text-ink dark:text-ink-dark">{s.value}</p>
           </GlassCard>
         ))}
       </div>
 
       <SettingsSection
-        title="Usage by provider"
-        description="Current period — Vobiz, Sarvam, ElevenLabs, and LLM providers billed separately."
+        title={t("settings.billingUsage.usageByProvider", "Usage by provider")}
+        description={t(
+          "settings.billingUsage.usageByProviderDescription",
+          "Current period — Vobiz, Sarvam, ElevenLabs, and LLM providers billed separately."
+        )}
         bodyClassName="flex min-h-0 flex-col"
       >
         <SettingsTable
           columns={[
-            { key: "provider", label: "Provider", width: "34%" },
-            { key: "metric", label: "Metric", width: "18%" },
-            { key: "usage", label: "Usage", width: "24%" },
-            { key: "cost", label: "Estimated Cost", width: "24%", align: "right" },
+            { key: "provider", label: t("settings.billingUsage.columns.provider", "Provider"), width: "34%" },
+            { key: "metric", label: t("settings.billingUsage.columns.metric", "Metric"), width: "18%" },
+            { key: "usage", label: t("settings.billingUsage.columns.usage", "Usage"), width: "24%" },
+            { key: "cost", label: t("settings.billingUsage.columns.estimatedCost", "Estimated Cost"), width: "24%", align: "right" },
           ]}
         >
           {billingUsageByProvider.map((row) => (
@@ -55,12 +67,12 @@ export function BillingUsageTab() {
         </SettingsTable>
       </SettingsSection>
 
-      <SettingsSection title="Invoice history" bodyClassName="flex min-h-0 flex-col">
+      <SettingsSection title={t("settings.billingUsage.invoiceHistory", "Invoice history")} bodyClassName="flex min-h-0 flex-col">
         <SettingsTable
           columns={[
-            { key: "period", label: "Period", width: "34%" },
-            { key: "amount", label: "Amount", width: "22%" },
-            { key: "status", label: "Status", width: "22%" },
+            { key: "period", label: t("settings.billingUsage.columns.period", "Period"), width: "34%" },
+            { key: "amount", label: t("settings.billingUsage.columns.amount", "Amount"), width: "22%" },
+            { key: "status", label: t("settings.billingUsage.columns.status", "Status"), width: "22%" },
             { key: "action", label: "", width: "22%", align: "right" },
           ]}
         >
@@ -70,7 +82,7 @@ export function BillingUsageTab() {
               <SettingsTableCell muted>{inv.amount}</SettingsTableCell>
               <SettingsTableCell>
                 <StatusPill status={inv.status === "paid" ? "success" : "warning"}>
-                  {inv.status}
+                  {t(`settings.billingUsage.invoiceStatus.${inv.status}`, inv.status)}
                 </StatusPill>
               </SettingsTableCell>
               <SettingsTableCell align="right">
@@ -78,7 +90,7 @@ export function BillingUsageTab() {
                   href={inv.pdfUrl}
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-deepblue-600 hover:underline dark:text-accent-deepblue-400"
                 >
-                  <Download size={13} /> Download
+                  <Download size={13} /> {t("settings.billingUsage.download", "Download")}
                 </a>
               </SettingsTableCell>
             </SettingsTableRow>

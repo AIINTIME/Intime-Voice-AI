@@ -5,8 +5,10 @@ import { BookOpen, Search } from "lucide-react";
 import { knowledgeCollections, mockRetrieval } from "@/lib/agent-studio-data";
 import { TabPanel } from "./shared";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
 export function KnowledgeTab({ agentId }: { agentId: string }) {
+  const t = useT();
   const [attached, setAttached] = useState<string[]>(["kb_hit_admissions_faq"]);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ReturnType<typeof mockRetrieval>>([]);
@@ -23,7 +25,7 @@ export function KnowledgeTab({ agentId }: { agentId: string }) {
     <TabPanel>
       <div className="flex items-center gap-2 border-b border-accent-teal-200/50 pb-2 text-accent-teal-700 dark:border-accent-teal-500/20 dark:text-accent-teal-300">
         <BookOpen size={15} />
-        <h3 className="text-sm font-bold">Attached Collections</h3>
+        <h3 className="text-sm font-bold">{t("agentStudio.builder.tabs.knowledge.attachedCollections", "Attached Collections")}</h3>
       </div>
       <div className="flex flex-wrap gap-2">
         {knowledgeCollections.map((c) => {
@@ -47,7 +49,7 @@ export function KnowledgeTab({ agentId }: { agentId: string }) {
 
       <div className="mt-2 flex flex-col gap-2">
         <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-          Test Retrieval — sanity-check grounding without leaving the builder
+          {t("agentStudio.builder.tabs.knowledge.testRetrieval", "Test Retrieval — sanity-check grounding without leaving the builder")}
         </label>
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
@@ -56,7 +58,7 @@ export function KnowledgeTab({ agentId }: { agentId: string }) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && runQuery()}
-              placeholder="e.g. What is the application fee?"
+              placeholder={t("agentStudio.builder.tabs.knowledge.queryPlaceholder", "e.g. What is the application fee?")}
               className="w-full rounded-xl bg-base py-2 pl-8 pr-3 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
             />
           </div>
@@ -64,7 +66,7 @@ export function KnowledgeTab({ agentId }: { agentId: string }) {
             onClick={runQuery}
             className="rounded-xl bg-accent-teal-50 px-4 py-2 text-sm font-medium text-accent-teal-700 hover:brightness-95 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
           >
-            Query
+            {t("agentStudio.builder.tabs.knowledge.query", "Query")}
           </button>
         </div>
 

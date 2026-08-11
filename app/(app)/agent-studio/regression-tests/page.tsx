@@ -9,6 +9,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { SyncedDiff } from "@/components/ui/synced-diff";
 import { agents, regressionScenarios, regressionRuns, type RegressionScenario, type RegressionRun, type ScenarioResult } from "@/lib/agent-studio-data";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
@@ -17,6 +18,7 @@ function fmtDate(iso: string) {
 type View = "suite" | "history";
 
 export default function RegressionTestsPage() {
+  const t = useT();
   const [agentFilter, setAgentFilter] = useState(agents[0].id);
   const [view, setView] = useState<View>("suite");
   const [drawerScenario, setDrawerScenario] = useState<RegressionScenario | null>(null);
@@ -29,7 +31,7 @@ export default function RegressionTestsPage() {
 
   return (
     <>
-      <AgentStudioPageHeader title="Regression Tests" />
+      <AgentStudioPageHeader title={t("agentStudio.regressionTests.title", "Regression Tests")} />
 
       <ToolbarRow>
         <ToolbarSelect
@@ -50,14 +52,14 @@ export default function RegressionTestsPage() {
                   : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
               )}
             >
-              {v === "suite" ? "Suite View" : "Run History"}
+              {v === "suite" ? t("agentStudio.regressionTests.suiteView", "Suite View") : t("agentStudio.regressionTests.runHistory", "Run History")}
             </button>
           ))}
         </div>
 
         <div className="ml-auto">
           <PurpleButton>
-            <Plus size={15} /> New Scenario
+            <Plus size={15} /> {t("agentStudio.regressionTests.newScenario", "New Scenario")}
           </PurpleButton>
         </div>
       </ToolbarRow>
@@ -74,7 +76,7 @@ export default function RegressionTestsPage() {
         open={!!drawerScenario}
         onClose={() => setDrawerScenario(null)}
         title={drawerScenario?.name ?? ""}
-        subtitle="Scenario detail — expected vs. actual"
+        subtitle={t("agentStudio.regressionTests.scenarioDetailSubtitle", "Scenario detail — expected vs. actual")}
         width="w-[640px]"
       >
         {drawerScenario && <ScenarioDiff scenario={drawerScenario} />}
@@ -83,8 +85,8 @@ export default function RegressionTestsPage() {
       <Drawer
         open={!!drawerRun}
         onClose={() => setDrawerRun(null)}
-        title={drawerRun ? `Run · ${drawerRun.versionTested}` : ""}
-        subtitle="Scoped to this run — synced-scroll transcript diff"
+        title={drawerRun ? `${t("agentStudio.regressionTests.run", "Run")} · ${drawerRun.versionTested}` : ""}
+        subtitle={t("agentStudio.regressionTests.runDetailSubtitle", "Scoped to this run — synced-scroll transcript diff")}
         width="w-[640px]"
       >
         {drawerRun && <RunDiff run={drawerRun} />}
@@ -102,15 +104,16 @@ function SuiteTable({
   liveResults: Record<string, ScenarioResult>;
   onRowClick: (s: RegressionScenario) => void;
 }) {
+  const t = useT();
   return (
     <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
       <table className="w-full table-fixed border-collapse text-sm">
         <thead>
           <tr className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:border-white/10 dark:bg-white/[0.03] dark:text-ink-dark-muted">
-            <th className="w-[25%] px-4 py-3">Scenario Name</th>
-            <th className="w-[30%] px-4 py-3">Input Summary</th>
-            <th className="w-[30%] px-4 py-3">Expected Outcome</th>
-            <th className="w-[15%] px-4 py-3">Last Result</th>
+            <th className="w-[25%] px-4 py-3">{t("agentStudio.regressionTests.suite.columns.scenarioName", "Scenario Name")}</th>
+            <th className="w-[30%] px-4 py-3">{t("agentStudio.regressionTests.suite.columns.inputSummary", "Input Summary")}</th>
+            <th className="w-[30%] px-4 py-3">{t("agentStudio.regressionTests.suite.columns.expectedOutcome", "Expected Outcome")}</th>
+            <th className="w-[15%] px-4 py-3">{t("agentStudio.regressionTests.suite.columns.lastResult", "Last Result")}</th>
           </tr>
         </thead>
         <tbody>
@@ -131,7 +134,7 @@ function SuiteTable({
           {scenarios.length === 0 && (
             <tr>
               <td colSpan={4} className="px-4 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                No scenarios for this agent yet.
+                {t("agentStudio.regressionTests.suite.emptyState", "No scenarios for this agent yet.")}
               </td>
             </tr>
           )}
@@ -142,15 +145,16 @@ function SuiteTable({
 }
 
 function HistoryTable({ runs, onRowClick }: { runs: RegressionRun[]; onRowClick: (r: RegressionRun) => void }) {
+  const t = useT();
   return (
     <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
       <table className="w-full table-fixed border-collapse text-sm">
         <thead>
           <tr className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:border-white/10 dark:bg-white/[0.03] dark:text-ink-dark-muted">
-            <th className="w-[20%] px-4 py-3">Version Tested</th>
-            <th className="w-[20%] px-4 py-3">Pass / Fail</th>
-            <th className="w-[30%] px-4 py-3">Run At</th>
-            <th className="w-[30%] px-4 py-3">Triggered By</th>
+            <th className="w-[20%] px-4 py-3">{t("agentStudio.regressionTests.history.columns.versionTested", "Version Tested")}</th>
+            <th className="w-[20%] px-4 py-3">{t("agentStudio.regressionTests.history.columns.passFail", "Pass / Fail")}</th>
+            <th className="w-[30%] px-4 py-3">{t("agentStudio.regressionTests.history.columns.runAt", "Run At")}</th>
+            <th className="w-[30%] px-4 py-3">{t("agentStudio.regressionTests.history.columns.triggeredBy", "Triggered By")}</th>
           </tr>
         </thead>
         <tbody>
@@ -162,9 +166,9 @@ function HistoryTable({ runs, onRowClick }: { runs: RegressionRun[]; onRowClick:
             >
               <td className="px-4 py-3 font-mono text-xs text-ink dark:text-ink-dark">{r.versionTested}</td>
               <td className="px-4 py-3">
-                <span className="text-status-success-text dark:text-status-success">{r.passCount} pass</span>
+                <span className="text-status-success-text dark:text-status-success">{r.passCount} {t("agentStudio.regressionTests.history.pass", "pass")}</span>
                 {" · "}
-                <span className="text-status-danger-text dark:text-status-danger">{r.failCount} fail</span>
+                <span className="text-status-danger-text dark:text-status-danger">{r.failCount} {t("agentStudio.regressionTests.history.fail", "fail")}</span>
               </td>
               <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{fmtDate(r.runAt)}</td>
               <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{r.triggeredBy}</td>
@@ -173,7 +177,7 @@ function HistoryTable({ runs, onRowClick }: { runs: RegressionRun[]; onRowClick:
           {runs.length === 0 && (
             <tr>
               <td colSpan={4} className="px-4 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                No runs recorded for this agent yet.
+                {t("agentStudio.regressionTests.history.emptyState", "No runs recorded for this agent yet.")}
               </td>
             </tr>
           )}
@@ -184,13 +188,14 @@ function HistoryTable({ runs, onRowClick }: { runs: RegressionRun[]; onRowClick:
 }
 
 function ScenarioDiff({ scenario }: { scenario: RegressionScenario }) {
+  const t = useT();
   return (
     <div className="flex flex-col gap-5 px-6 py-5">
       <div>
-        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">Transcript</p>
+        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.regressionTests.drawer.transcript", "Transcript")}</p>
         <div className="flex flex-col gap-2 rounded-xl bg-base p-3 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
           {scenario.transcript.length === 0 && (
-            <p className="text-xs text-ink-muted dark:text-ink-dark-muted">Not yet run.</p>
+            <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.regressionTests.drawer.notYetRun", "Not yet run.")}</p>
           )}
           {scenario.transcript.map((t, i) => (
             <div key={i} className={cn("flex", t.speaker === "caller" ? "justify-end" : "justify-start")}>

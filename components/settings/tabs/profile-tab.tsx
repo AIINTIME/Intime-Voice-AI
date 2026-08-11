@@ -5,8 +5,10 @@ import { FormField, TextInput } from "@/components/settings/form-field";
 import { SettingsSection, SaveButton } from "@/components/settings/settings-section";
 import { Modal } from "@/components/ui/modal";
 import { userProfile } from "@/lib/mock-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 export function ProfileTab() {
+  const t = useT();
   const [name, setName] = useState(userProfile.name);
   const [email, setEmail] = useState(userProfile.email);
   const [saved, setSaved] = useState(false);
@@ -28,27 +30,37 @@ export function ProfileTab() {
   };
 
   return (
-    <SettingsSection title="Profile" description="Your account details." bodyClassName="overflow-y-auto scrollbar-thin">
+    <SettingsSection
+      title={t("settings.profile.title", "Profile")}
+      description={t("settings.profile.description", "Your account details.")}
+      bodyClassName="overflow-y-auto scrollbar-thin"
+    >
       <div className="flex items-center gap-4">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-settings text-lg font-semibold text-white shadow-neu-raised-sm">
           {name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
         </div>
         <button className="rounded-xl bg-base px-4 py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark">
-          Upload avatar
+          {t("settings.profile.uploadAvatar", "Upload avatar")}
         </button>
       </div>
 
       <div className="mt-6 grid max-w-2xl grid-cols-2 gap-4">
-        <FormField label="Name">
+        <FormField label={t("settings.profile.name", "Name")}>
           <TextInput value={name} onChange={setName} />
         </FormField>
-        <FormField label="Email" hint="Changing email requires re-verification.">
+        <FormField
+          label={t("settings.profile.email", "Email")}
+          hint={t("settings.profile.emailHint", "Changing email requires re-verification.")}
+        >
           <TextInput type="email" value={email} onChange={setEmail} />
         </FormField>
-        <FormField label="Role" hint="Set via org-level access control.">
+        <FormField
+          label={t("settings.profile.role", "Role")}
+          hint={t("settings.profile.roleHint", "Set via org-level access control.")}
+        >
           <TextInput value={userProfile.role} disabled />
         </FormField>
-        <FormField label="Last Login">
+        <FormField label={t("settings.profile.lastLogin", "Last Login")}>
           <TextInput value={userProfile.lastLoginAt} disabled />
         </FormField>
       </div>
@@ -59,35 +71,35 @@ export function ProfileTab() {
           onClick={() => setPwOpen(true)}
           className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark"
         >
-          Change password
+          {t("settings.profile.changePassword", "Change password")}
         </button>
       </div>
 
       <Modal
         open={pwOpen}
         onClose={closePw}
-        title="Change password"
-        subtitle="You'll stay signed in on this device."
+        title={t("settings.profile.changePasswordModalTitle", "Change password")}
+        subtitle={t("settings.profile.changePasswordModalSubtitle", "You'll stay signed in on this device.")}
         footer={
           <>
             <button
               onClick={closePw}
               className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
             >
-              Cancel
+              {t("common.cancel", "Cancel")}
             </button>
-            <SaveButton onClick={closePw} label="Update password" />
+            <SaveButton onClick={closePw} label={t("settings.profile.updatePassword", "Update password")} />
           </>
         }
       >
         <div className="flex flex-col gap-4">
-          <FormField label="Current password">
+          <FormField label={t("settings.profile.currentPassword", "Current password")}>
             <TextInput type="password" value={currentPw} onChange={setCurrentPw} />
           </FormField>
-          <FormField label="New password">
+          <FormField label={t("settings.profile.newPassword", "New password")}>
             <TextInput type="password" value={newPw} onChange={setNewPw} />
           </FormField>
-          <FormField label="Confirm new password">
+          <FormField label={t("settings.profile.confirmNewPassword", "Confirm new password")}>
             <TextInput type="password" value={confirmPw} onChange={setConfirmPw} />
           </FormField>
         </div>

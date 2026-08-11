@@ -6,6 +6,7 @@ import type { GlobeMethods } from "react-globe.gl";
 import { scaleLinear } from "d3-scale";
 import * as THREE from "three";
 import { countryCallVolume } from "@/lib/mock-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 const Globe = dynamic(() => import("react-globe.gl"), { ssr: false });
 
@@ -34,6 +35,7 @@ export function InteractiveGlobe({
   selected: string | null;
   onSelect: (country: string) => void;
 }) {
+  const t = useT();
   const globeRef = useRef<GlobeMethods | undefined>(undefined);
   const containerRef = useRef<HTMLDivElement>(null);
   const [countries, setCountries] = useState<CountryFeature[]>([]);
@@ -145,9 +147,13 @@ export function InteractiveGlobe({
         polygonLabel={(d) => {
           const name = (d as CountryFeature).properties.NAME;
           const data = callsByCountry.get(name);
+          const callsLabel = t("dashboard.interactiveGlobe.callsSuccess", "{calls} calls · {rate}% success")
+            .replace("{calls}", data ? data.calls.toLocaleString() : "")
+            .replace("{rate}", data ? String(data.successRate) : "");
+          const noDataLabel = t("dashboard.interactiveGlobe.noData", "No call data");
           return `<div style="background:rgba(255,255,255,0.96);border-radius:10px;padding:6px 10px;font-family:Inter,sans-serif;font-size:12px;color:#1E2333;box-shadow:0 4px 16px rgba(0,0,0,0.15)">
             <strong>${name}</strong><br/>
-            ${data ? `${data.calls.toLocaleString()} calls · ${data.successRate}% success` : "No call data"}
+            ${data ? callsLabel : noDataLabel}
           </div>`;
         }}
         onPolygonHover={(d) =>

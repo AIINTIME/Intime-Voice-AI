@@ -4,14 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { TopBar } from "@/components/top-bar";
+import { useT } from "@/lib/i18n/language-provider";
 
 const subTabs = [
-  { label: "CRM", href: "/integrations/crm" },
-  { label: "Omnichannel", href: "/integrations/omnichannel" },
-  { label: "Telephony", href: "/integrations/telephony" },
+  { key: "crm", label: "CRM", href: "/integrations/crm" },
+  { key: "omnichannel", label: "Omnichannel", href: "/integrations/omnichannel" },
+  { key: "telephony", label: "Telephony", href: "/integrations/telephony" },
 ];
 
 export function IntegrationsSubTabs() {
+  const t = useT();
   const pathname = usePathname();
   const activeIdx = subTabs.findIndex((tab) => pathname?.startsWith(tab.href));
   const activeHref = activeIdx === -1 ? subTabs[0].href : subTabs[activeIdx].href;
@@ -30,7 +32,7 @@ export function IntegrationsSubTabs() {
               active ? "text-white" : "text-white/60 hover:text-white/90"
             )}
           >
-            {tab.label}
+            {t(`integrations.shell.tabs.${tab.key}`, tab.label)}
             {active && (
               <span className="absolute inset-x-6 -bottom-[1px] h-0.5 rounded-full bg-accent-amber-500" />
             )}
@@ -48,9 +50,10 @@ export function IntegrationsPageHeader({
   title: string;
   subtitle?: string;
 }) {
+  const t = useT();
   return (
     <div className="flex shrink-0 flex-col">
-      <TopBar title={title} subtitle={subtitle ?? "Integrations"} />
+      <TopBar title={title} subtitle={subtitle ?? t("integrations.shell.defaultSubtitle", "Integrations")} />
       <IntegrationsSubTabs />
     </div>
   );

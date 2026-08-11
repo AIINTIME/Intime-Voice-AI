@@ -20,6 +20,7 @@ import {
   type ScriptTurn,
   type Client,
 } from "@/lib/widgets-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 const statusPillStatus: Record<CallScript["status"], "success" | "warning" | "neutral"> = {
   draft: "warning",
@@ -27,11 +28,17 @@ const statusPillStatus: Record<CallScript["status"], "success" | "warning" | "ne
   exported: "neutral",
 };
 
-const categoryLabel: Record<ScriptCategory, string> = {
-  "inbound-admissions": "Inbound Admissions",
-  "outbound-admissions": "Outbound Admissions",
-  "fee-reminder": "Fee Reminder",
-  support: "Support",
+const categoryLabelMeta: Record<ScriptCategory, { key: string; fallback: string }> = {
+  "inbound-admissions": { key: "widgets.callScriptBuilder.category.inboundAdmissions", fallback: "Inbound Admissions" },
+  "outbound-admissions": { key: "widgets.callScriptBuilder.category.outboundAdmissions", fallback: "Outbound Admissions" },
+  "fee-reminder": { key: "widgets.callScriptBuilder.category.feeReminder", fallback: "Fee Reminder" },
+  support: { key: "widgets.callScriptBuilder.category.support", fallback: "Support" },
+};
+
+const statusLabelMeta: Record<CallScript["status"], { key: string; fallback: string }> = {
+  draft: { key: "widgets.callScriptBuilder.status.draft", fallback: "draft" },
+  approved: { key: "widgets.callScriptBuilder.status.approved", fallback: "approved" },
+  exported: { key: "widgets.callScriptBuilder.status.exported", fallback: "exported" },
 };
 
 let turnSeq = 1000;
@@ -42,6 +49,7 @@ function emptyTurn(): ScriptTurn {
 }
 
 export default function CallScriptBuilderPage() {
+  const t = useT();
   const [scripts, setScripts] = useState<CallScript[]>(initialScripts);
   const [categoryFilter, setCategoryFilter] = useState<ScriptCategory | "all">("all");
   const [clientFilter, setClientFilter] = useState<Client | "all">("all");
@@ -141,7 +149,7 @@ export default function CallScriptBuilderPage() {
       prev.map((sc) => (sc.id === s.id ? { ...sc, status: "exported", exportedPromptComponentId: sc.exportedPromptComponentId ?? `pc_pending_${sc.id}` } : sc))
     );
     setExportNotice(
-      `Sent to Prompt Builder — an engineer still needs to wire this into an agent and pass regression before it's live.`
+      t("widgets.callScriptBuilder.exportNotice", "Sent to Prompt Builder — an engineer still needs to wire this into an agent and pass regression before it's live.")
     );
   };
 
@@ -149,13 +157,13 @@ export default function CallScriptBuilderPage() {
   if (editing || isNew) {
     return (
       <>
-        <WidgetsPageHeader title={isNew ? "New Script" : editing!.name} subtitle="Widgets · Call Script Builder" />
+        <WidgetsPageHeader title={isNew ? t("widgets.callScriptBuilder.newScript", "New Script") : editing!.name} subtitle={t("widgets.callScriptBuilder.editorSubtitle", "Widgets · Call Script Builder")} />
         <ToolbarRow>
           <button
             onClick={closeEditor}
             className="flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
           >
-            <ArrowLeft size={15} /> Back to Call Script Builder
+            <ArrowLeft size={15} /> {t("widgets.callScriptBuilder.backToList", "Back to Call Script Builder")}
           </button>
           <div className="ml-auto flex items-center gap-2">
             {editing && (
@@ -163,11 +171,11 @@ export default function CallScriptBuilderPage() {
                 onClick={() => exportToPromptBuilder(editing)}
                 className="flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink active:shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark"
               >
-                <Send size={14} /> Export to Prompt Builder
+                <Send size={14} /> {t("widgets.callScriptBuilder.exportToPromptBuilder", "Export to Prompt Builder")}
               </button>
             )}
             <OrangeButton onClick={handleSave} disabled={!draftName.trim() || validTurns.length === 0}>
-              Save Script
+              {t("widgets.callScriptBuilder.saveScript", "Save Script")}
             </OrangeButton>
           </div>
         </ToolbarRow>
@@ -181,16 +189,16 @@ export default function CallScriptBuilderPage() {
 
           <div className="mb-5 grid grid-cols-3 gap-4">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Name</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.callScriptBuilder.name", "Name")}</label>
               <input
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
-                placeholder="e.g. HIT Admissions — Warm Opener"
+                placeholder={t("widgets.callScriptBuilder.namePlaceholder", "e.g. HIT Admissions — Warm Opener")}
                 className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Category</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.callScriptBuilder.category", "Category")}</label>
               <ToolbarSelect
                 value={draftCategory}
                 onChange={(v) => setDraftCategory(v as ScriptCategory)}
@@ -199,7 +207,7 @@ export default function CallScriptBuilderPage() {
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Client</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.callScriptBuilder.client", "Client")}</label>
               <ToolbarSelect
                 value={draftClient}
                 onChange={(v) => setDraftClient(v as Client)}
@@ -210,7 +218,7 @@ export default function CallScriptBuilderPage() {
           </div>
 
           <p className="mb-3 text-xs text-ink-muted dark:text-ink-dark-muted">
-            Structured turn-by-turn blocks — for a stakeholder reviewing what the agent will actually say, not a prompt engineer. Add or remove blocks freely.
+            {t("widgets.callScriptBuilder.turnsHint", "Structured turn-by-turn blocks — for a stakeholder reviewing what the agent will actually say, not a prompt engineer. Add or remove blocks freely.")}
           </p>
 
           <div className="flex flex-col gap-4">
@@ -221,45 +229,45 @@ export default function CallScriptBuilderPage() {
               >
                 <div className="mb-3 flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wide text-accent-orange-600 dark:text-accent-orange-400">
-                    Turn {i + 1}
+                    {t("widgets.callScriptBuilder.turn", "Turn")} {i + 1}
                   </span>
                   <button
                     onClick={() => removeTurn(turn.id)}
                     disabled={draftTurns.length === 1}
                     className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text disabled:cursor-not-allowed disabled:opacity-30 dark:text-ink-dark-muted dark:hover:bg-status-danger/15 dark:hover:text-status-danger"
-                    title="Remove block"
+                    title={t("widgets.callScriptBuilder.removeBlock", "Remove block")}
                   >
                     <Trash2 size={14} />
                   </button>
                 </div>
                 <div className="grid grid-cols-1 gap-3">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Agent says</label>
+                    <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.callScriptBuilder.agentSays", "Agent says")}</label>
                     <textarea
                       value={turn.agentLine}
                       onChange={(e) => updateTurn(turn.id, "agentLine", e.target.value)}
                       rows={2}
-                      placeholder="What the agent says at this point in the call…"
+                      placeholder={t("widgets.callScriptBuilder.agentSaysPlaceholder", "What the agent says at this point in the call…")}
                       className="w-full resize-none rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Caller might say</label>
+                    <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.callScriptBuilder.callerMightSay", "Caller might say")}</label>
                     <textarea
                       value={turn.expectedCallerResponse}
                       onChange={(e) => updateTurn(turn.id, "expectedCallerResponse", e.target.value)}
                       rows={2}
-                      placeholder="How the caller is likely to respond…"
+                      placeholder={t("widgets.callScriptBuilder.callerMightSayPlaceholder", "How the caller is likely to respond…")}
                       className="w-full resize-none rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Agent responds</label>
+                    <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.callScriptBuilder.agentResponds", "Agent responds")}</label>
                     <textarea
                       value={turn.agentFollowup}
                       onChange={(e) => updateTurn(turn.id, "agentFollowup", e.target.value)}
                       rows={2}
-                      placeholder="How the agent follows up…"
+                      placeholder={t("widgets.callScriptBuilder.agentRespondsPlaceholder", "How the agent follows up…")}
                       className="w-full resize-none rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
                     />
                   </div>
@@ -270,7 +278,7 @@ export default function CallScriptBuilderPage() {
               onClick={addTurn}
               className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-ink/20 py-3 text-sm font-medium text-ink-muted transition-colors hover:border-accent-orange-400 hover:text-accent-orange-600 dark:border-white/15 dark:text-ink-dark-muted dark:hover:text-accent-orange-400"
             >
-              <Plus size={14} /> Add Block
+              <Plus size={14} /> {t("widgets.callScriptBuilder.addBlock", "Add Block")}
             </button>
           </div>
         </ContentRegion>
@@ -281,22 +289,22 @@ export default function CallScriptBuilderPage() {
   // --- List view ---
   return (
     <>
-      <WidgetsPageHeader title="Call Script Builder" subtitle="Widgets" />
+      <WidgetsPageHeader title={t("widgets.callScriptBuilder.title", "Call Script Builder")} subtitle={t("widgets.title", "Widgets")} />
 
       <ToolbarRow>
         <ToolbarSelect
           value={categoryFilter}
           onChange={(v) => setCategoryFilter(v as ScriptCategory | "all")}
-          options={[{ label: "All categories", value: "all" }, ...scriptCategories.map((c) => ({ label: c.label, value: c.value }))]}
+          options={[{ label: t("widgets.callScriptBuilder.allCategories", "All categories"), value: "all" }, ...scriptCategories.map((c) => ({ label: c.label, value: c.value }))]}
         />
         <ToolbarSelect
           value={clientFilter}
           onChange={(v) => setClientFilter(v as Client | "all")}
-          options={[{ label: "All clients", value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
+          options={[{ label: t("widgets.callScriptBuilder.allClients", "All clients"), value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
         />
         <div className="ml-auto">
           <OrangeButton onClick={() => openEditor(null)}>
-            <Plus size={14} /> New Script
+            <Plus size={14} /> {t("widgets.callScriptBuilder.newScript", "New Script")}
           </OrangeButton>
         </div>
       </ToolbarRow>
@@ -313,11 +321,11 @@ export default function CallScriptBuilderPage() {
           </colgroup>
           <thead>
             <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-              <th className="px-3 py-3 font-medium">Name</th>
-              <th className="px-3 py-3 font-medium">Category</th>
-              <th className="px-3 py-3 font-medium">Client</th>
-              <th className="px-3 py-3 font-medium">Status</th>
-              <th className="px-3 py-3 font-medium">Last Edited</th>
+              <th className="px-3 py-3 font-medium">{t("widgets.callScriptBuilder.table.name", "Name")}</th>
+              <th className="px-3 py-3 font-medium">{t("widgets.callScriptBuilder.table.category", "Category")}</th>
+              <th className="px-3 py-3 font-medium">{t("widgets.callScriptBuilder.table.client", "Client")}</th>
+              <th className="px-3 py-3 font-medium">{t("widgets.callScriptBuilder.table.status", "Status")}</th>
+              <th className="px-3 py-3 font-medium">{t("widgets.callScriptBuilder.table.lastEdited", "Last Edited")}</th>
               <th className="px-3 py-3 font-medium"></th>
             </tr>
           </thead>
@@ -331,10 +339,10 @@ export default function CallScriptBuilderPage() {
                 <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={s.name}>
                   {s.name}
                 </td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{categoryLabel[s.category]}</td>
+                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{t(categoryLabelMeta[s.category].key, categoryLabelMeta[s.category].fallback)}</td>
                 <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{s.client}</td>
                 <td className="px-3 py-2.5">
-                  <StatusPill status={statusPillStatus[s.status]}>{s.status}</StatusPill>
+                  <StatusPill status={statusPillStatus[s.status]}>{t(statusLabelMeta[s.status].key, statusLabelMeta[s.status].fallback)}</StatusPill>
                 </td>
                 <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{fmtRelative(s.updatedAt)}</td>
                 <td className="relative px-3 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
@@ -350,13 +358,13 @@ export default function CallScriptBuilderPage() {
                         onClick={() => openEditor(s)}
                         className="block w-full rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
                       >
-                        Edit
+                        {t("common.edit", "Edit")}
                       </button>
                       <button
                         onClick={() => exportToPromptBuilder(s)}
                         className="block w-full rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
                       >
-                        Export to Prompt Builder
+                        {t("widgets.callScriptBuilder.exportToPromptBuilder", "Export to Prompt Builder")}
                       </button>
                     </div>
                   )}
@@ -366,7 +374,7 @@ export default function CallScriptBuilderPage() {
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                  No scripts match this filter.
+                  {t("widgets.callScriptBuilder.noResults", "No scripts match this filter.")}
                 </td>
               </tr>
             )}

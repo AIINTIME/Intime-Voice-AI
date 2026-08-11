@@ -8,6 +8,7 @@ import { EmbeddingStatusPill } from "@/components/agent-studio/badges";
 import { knowledgeCollections, kbDocuments, mockRetrieval, type KnowledgeCollection } from "@/lib/agent-studio-data";
 import { clients } from "@/lib/calls-data";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
@@ -24,6 +25,7 @@ export default function KnowledgeBasePage() {
 }
 
 function CollectionList({ onOpen }: { onOpen: (c: KnowledgeCollection) => void }) {
+  const t = useT();
   const [clientFilter, setClientFilter] = useState("all");
   const [search, setSearch] = useState("");
 
@@ -37,18 +39,18 @@ function CollectionList({ onOpen }: { onOpen: (c: KnowledgeCollection) => void }
 
   return (
     <>
-      <AgentStudioPageHeader title="Knowledge Base" />
+      <AgentStudioPageHeader title={t("agentStudio.knowledgeBase.title", "Knowledge Base")} />
 
       <ToolbarRow>
         <ToolbarSelect
           value={clientFilter}
           onChange={setClientFilter}
-          options={[{ label: "All Clients", value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
+          options={[{ label: t("agentStudio.knowledgeBase.allClients", "All Clients"), value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
         />
-        <ToolbarSearch value={search} onChange={setSearch} placeholder="Search collections…" />
+        <ToolbarSearch value={search} onChange={setSearch} placeholder={t("agentStudio.knowledgeBase.searchPlaceholder", "Search collections…")} />
         <div className="ml-auto">
           <PurpleButton>
-            <Plus size={15} /> New Collection
+            <Plus size={15} /> {t("agentStudio.knowledgeBase.newCollection", "New Collection")}
           </PurpleButton>
         </div>
       </ToolbarRow>
@@ -58,11 +60,11 @@ function CollectionList({ onOpen }: { onOpen: (c: KnowledgeCollection) => void }
           <table className="w-full table-fixed border-collapse text-sm">
             <thead>
               <tr className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:border-white/10 dark:bg-white/[0.03] dark:text-ink-dark-muted">
-                <th className="w-[28%] px-4 py-3">Collection</th>
-                <th className="w-[18%] px-4 py-3">Client</th>
-                <th className="w-[14%] px-4 py-3">Documents</th>
-                <th className="w-[18%] px-4 py-3">Embedding Status</th>
-                <th className="w-[17%] px-4 py-3">Last Synced</th>
+                <th className="w-[28%] px-4 py-3">{t("agentStudio.knowledgeBase.columns.collection", "Collection")}</th>
+                <th className="w-[18%] px-4 py-3">{t("agentStudio.knowledgeBase.columns.client", "Client")}</th>
+                <th className="w-[14%] px-4 py-3">{t("agentStudio.knowledgeBase.columns.documents", "Documents")}</th>
+                <th className="w-[18%] px-4 py-3">{t("agentStudio.knowledgeBase.columns.embeddingStatus", "Embedding Status")}</th>
+                <th className="w-[17%] px-4 py-3">{t("agentStudio.knowledgeBase.columns.lastSynced", "Last Synced")}</th>
                 <th className="w-[5%] px-4 py-3" />
               </tr>
             </thead>
@@ -81,14 +83,14 @@ function CollectionList({ onOpen }: { onOpen: (c: KnowledgeCollection) => void }
                   </td>
                   <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{fmtDate(c.lastSyncedAt)}</td>
                   <td className="px-4 py-3 text-right text-xs font-medium text-accent-purple-600 dark:text-accent-purple-300">
-                    Open
+                    {t("agentStudio.knowledgeBase.open", "Open")}
                   </td>
                 </tr>
               ))}
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-4 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                    No collections match these filters.
+                    {t("agentStudio.knowledgeBase.emptyState", "No collections match these filters.")}
                   </td>
                 </tr>
               )}
@@ -101,6 +103,7 @@ function CollectionList({ onOpen }: { onOpen: (c: KnowledgeCollection) => void }
 }
 
 function CollectionDetail({ collection, onBack }: { collection: KnowledgeCollection; onBack: () => void }) {
+  const t = useT();
   const docs = kbDocuments[collection.id] ?? [];
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ReturnType<typeof mockRetrieval>>([]);
@@ -130,20 +133,23 @@ function CollectionDetail({ collection, onBack }: { collection: KnowledgeCollect
           onClick={onBack}
           className="flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
         >
-          <ArrowLeft size={15} /> Back to Collections
+          <ArrowLeft size={15} /> {t("agentStudio.knowledgeBase.detail.backToCollections", "Back to Collections")}
         </button>
         <div className="ml-auto flex items-center gap-2">
           <EmbeddingStatusPill status={collection.embeddingStatus} />
-          <span className="text-xs text-ink-muted dark:text-ink-dark-muted">{docs.length} documents</span>
+          <span className="text-xs text-ink-muted dark:text-ink-dark-muted">{docs.length} {t("agentStudio.knowledgeBase.detail.documentsCount", "documents")}</span>
         </div>
       </ToolbarRow>
 
       <ContentRegion className="flex flex-col gap-6 p-6">
         {/* Test-retrieval panel — docked at the top of the same content region, not a separate tab */}
         <div className="rounded-2xl border border-accent-teal-200/60 bg-accent-teal-50/40 p-5 dark:border-accent-teal-500/20 dark:bg-accent-teal-500/[0.06]">
-          <p className="mb-1 text-sm font-bold text-accent-teal-700 dark:text-accent-teal-300">Test Retrieval</p>
+          <p className="mb-1 text-sm font-bold text-accent-teal-700 dark:text-accent-teal-300">{t("agentStudio.knowledgeBase.detail.testRetrieval", "Test Retrieval")}</p>
           <p className="mb-3 text-xs text-ink-muted dark:text-ink-dark-muted">
-            Type a sample admissions question to see the top-k retrieved chunks and similarity scores — the debugging tool for &quot;why did the agent get this fact wrong.&quot;
+            {t(
+              "agentStudio.knowledgeBase.detail.testRetrievalDescription",
+              'Type a sample admissions question to see the top-k retrieved chunks and similarity scores — the debugging tool for "why did the agent get this fact wrong."'
+            )}
           </p>
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
@@ -152,7 +158,7 @@ function CollectionDetail({ collection, onBack }: { collection: KnowledgeCollect
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && runQuery()}
-                placeholder="e.g. What is the application fee this year?"
+                placeholder={t("agentStudio.knowledgeBase.detail.queryPlaceholder", "e.g. What is the application fee this year?")}
                 className="w-full rounded-xl bg-white py-2 pl-8 pr-3 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
               />
             </div>
@@ -160,7 +166,7 @@ function CollectionDetail({ collection, onBack }: { collection: KnowledgeCollect
               onClick={runQuery}
               className="rounded-xl bg-accent-teal-500 px-4 py-2 text-sm font-medium text-white hover:brightness-95"
             >
-              Query
+              {t("agentStudio.knowledgeBase.detail.query", "Query")}
             </button>
           </div>
 
@@ -171,7 +177,7 @@ function CollectionDetail({ collection, onBack }: { collection: KnowledgeCollect
                   <div className="mb-1 flex items-center justify-between">
                     <span className="text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted">{r.source}</span>
                     <span className="rounded-full bg-accent-teal-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-accent-teal-700 dark:bg-accent-teal-500/20 dark:text-accent-teal-300">
-                      score {r.score.toFixed(2)}
+                      {t("agentStudio.knowledgeBase.detail.score", "score")} {r.score.toFixed(2)}
                     </span>
                   </div>
                   <p className="text-sm text-ink dark:text-ink-dark">{r.text}</p>
@@ -187,8 +193,8 @@ function CollectionDetail({ collection, onBack }: { collection: KnowledgeCollect
           className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/15 bg-white/50 px-6 py-8 text-center hover:border-accent-purple-400 dark:border-white/15 dark:bg-white/[0.02]"
         >
           <UploadCloud size={24} className="text-ink-muted dark:text-ink-dark-muted" />
-          <p className="text-sm font-medium text-ink dark:text-ink-dark">Drag & drop files, or click to browse</p>
-          <p className="text-xs text-ink-muted dark:text-ink-dark-muted">PDF, DOCX, XLSX up to 25MB — indexing progress shown inline below</p>
+          <p className="text-sm font-medium text-ink dark:text-ink-dark">{t("agentStudio.knowledgeBase.detail.dragDrop", "Drag & drop files, or click to browse")}</p>
+          <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.knowledgeBase.detail.uploadHint", "PDF, DOCX, XLSX up to 25MB — indexing progress shown inline below")}</p>
         </label>
 
         {/* Document table with inline per-file indexing progress */}
@@ -196,10 +202,10 @@ function CollectionDetail({ collection, onBack }: { collection: KnowledgeCollect
           <table className="w-full table-fixed border-collapse text-sm">
             <thead>
               <tr className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:border-white/10 dark:bg-white/[0.03] dark:text-ink-dark-muted">
-                <th className="w-[40%] px-4 py-3">Filename</th>
-                <th className="w-[15%] px-4 py-3">Size</th>
-                <th className="w-[25%] px-4 py-3">Indexed Status</th>
-                <th className="w-[20%] px-4 py-3">Updated</th>
+                <th className="w-[40%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.filename", "Filename")}</th>
+                <th className="w-[15%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.size", "Size")}</th>
+                <th className="w-[25%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.indexedStatus", "Indexed Status")}</th>
+                <th className="w-[20%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.updated", "Updated")}</th>
               </tr>
             </thead>
             <tbody>
@@ -221,11 +227,11 @@ function CollectionDetail({ collection, onBack }: { collection: KnowledgeCollect
                         />
                       </div>
                       <span className="text-xs text-ink-muted dark:text-ink-dark-muted">
-                        {pct >= 100 ? "Indexed" : `Indexing ${pct}%`}
+                        {pct >= 100 ? t("agentStudio.knowledgeBase.detail.indexed", "Indexed") : `${t("agentStudio.knowledgeBase.detail.indexing", "Indexing")} ${pct}%`}
                       </span>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">just now</td>
+                  <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.knowledgeBase.detail.justNow", "just now")}</td>
                 </tr>
               ))}
               {docs.map((d) => (
@@ -246,7 +252,7 @@ function CollectionDetail({ collection, onBack }: { collection: KnowledgeCollect
                         d.indexedStatus === "failed" && "text-status-danger-text dark:text-status-danger"
                       )}
                     >
-                      {d.indexedStatus}
+                      {t(`agentStudio.knowledgeBase.detail.status.${d.indexedStatus}`, d.indexedStatus)}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{fmtDate(d.updatedAt)}</td>

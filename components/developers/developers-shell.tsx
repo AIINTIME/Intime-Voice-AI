@@ -6,14 +6,16 @@ import { usePathname } from "next/navigation";
 import { Check, Copy, Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TopBar } from "@/components/top-bar";
+import { useT } from "@/lib/i18n/language-provider";
 
 const subTabs = [
-  { label: "API Keys", href: "/developers/api-keys" },
-  { label: "Webhooks", href: "/developers/webhooks" },
-  { label: "MCP", href: "/developers/mcp" },
+  { key: "apiKeys", label: "API Keys", href: "/developers/api-keys" },
+  { key: "webhooks", label: "Webhooks", href: "/developers/webhooks" },
+  { key: "mcp", label: "MCP", href: "/developers/mcp" },
 ];
 
 export function DevelopersSubTabs() {
+  const t = useT();
   const pathname = usePathname();
   const activeIdx = subTabs.findIndex((tab) => pathname?.startsWith(tab.href));
   const activeHref = activeIdx === -1 ? subTabs[0].href : subTabs[activeIdx].href;
@@ -32,7 +34,7 @@ export function DevelopersSubTabs() {
               active ? "text-white" : "text-white/60 hover:text-white/90"
             )}
           >
-            {tab.label}
+            {t(`developers.shell.tabs.${tab.key}`, tab.label)}
             {active && (
               <span className="absolute inset-x-6 -bottom-[1px] h-0.5 rounded-full bg-accent-cyan-500" />
             )}
@@ -50,9 +52,10 @@ export function DevelopersPageHeader({
   title: string;
   subtitle?: string;
 }) {
+  const t = useT();
   return (
     <div className="flex shrink-0 flex-col">
-      <TopBar title={title} subtitle={subtitle ?? "Developers"} />
+      <TopBar title={title} subtitle={subtitle ?? t("developers.shell.defaultSubtitle", "Developers")} />
       <DevelopersSubTabs />
     </div>
   );
@@ -142,6 +145,7 @@ export function CodeBlock({
   revealed?: boolean;
   className?: string;
 }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   const display = masked !== undefined && !revealed ? masked : value;
 
@@ -150,6 +154,11 @@ export function CodeBlock({
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
+
+  const revealLabel = revealed
+    ? t("developers.shell.codeBlock.hide", "Hide")
+    : t("developers.shell.codeBlock.reveal", "Reveal");
+  const copyLabel = t("developers.shell.codeBlock.copyToClipboard", "Copy to clipboard");
 
   return (
     <div
@@ -165,8 +174,8 @@ export function CodeBlock({
         <button
           onClick={onToggleReveal}
           className="shrink-0 rounded-md p-1 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
-          aria-label={revealed ? "Hide" : "Reveal"}
-          title={revealed ? "Hide" : "Reveal"}
+          aria-label={revealLabel}
+          title={revealLabel}
         >
           {revealed ? <EyeOff size={13} /> : <Eye size={13} />}
         </button>
@@ -174,8 +183,8 @@ export function CodeBlock({
       <button
         onClick={handleCopy}
         className="shrink-0 rounded-md p-1 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
-        aria-label="Copy to clipboard"
-        title="Copy to clipboard"
+        aria-label={copyLabel}
+        title={copyLabel}
       >
         {copied ? <Check size={13} className="text-status-success-text dark:text-status-success" /> : <Copy size={13} />}
       </button>

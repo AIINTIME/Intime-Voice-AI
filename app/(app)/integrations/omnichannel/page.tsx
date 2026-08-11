@@ -21,22 +21,24 @@ import {
   type TemplateStatus,
 } from "@/lib/integrations-data";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
-const authMeta: Record<ChannelAuthStatus, { label: string; status: "success" | "danger" | "warning" }> = {
-  connected: { label: "Connected", status: "success" },
-  error: { label: "Error", status: "danger" },
-  expired: { label: "Expired", status: "warning" },
+const authStatusMeta: Record<ChannelAuthStatus, { key: string; fallback: string; status: "success" | "danger" | "warning" }> = {
+  connected: { key: "integrations.omnichannel.status.connected", fallback: "Connected", status: "success" },
+  error: { key: "integrations.omnichannel.status.error", fallback: "Error", status: "danger" },
+  expired: { key: "integrations.omnichannel.status.expired", fallback: "Expired", status: "warning" },
 };
 
-const templateStatusMeta: Record<TemplateStatus, { label: string; status: "success" | "warning" | "danger" }> = {
-  approved: { label: "Approved", status: "success" },
-  pending: { label: "Pending", status: "warning" },
-  rejected: { label: "Rejected", status: "danger" },
+const templateStatusMeta: Record<TemplateStatus, { key: string; fallback: string; status: "success" | "warning" | "danger" }> = {
+  approved: { key: "integrations.omnichannel.templateStatus.approved", fallback: "Approved", status: "success" },
+  pending: { key: "integrations.omnichannel.templateStatus.pending", fallback: "Pending", status: "warning" },
+  rejected: { key: "integrations.omnichannel.templateStatus.rejected", fallback: "Rejected", status: "danger" },
 };
 
 const allChannels = Object.keys(leadChannelMeta) as LeadChannelProvider[];
 
 export default function OmnichannelPage() {
+  const t = useT();
   const [client, setClient] = useState("all");
   const [selected, setSelected] = useState<OmnichannelChannel | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
@@ -56,17 +58,17 @@ export default function OmnichannelPage() {
 
   return (
     <>
-      <IntegrationsPageHeader title="Omnichannel" />
+      <IntegrationsPageHeader title={t("integrations.omnichannel.title", "Omnichannel")} />
 
       <ToolbarRow>
         <ToolbarSelect
           value={client}
           onChange={setClient}
-          options={[{ label: "All Clients", value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
+          options={[{ label: t("integrations.omnichannel.allClients", "All Clients"), value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
         />
         <div className="ml-auto">
           <AmberButton onClick={() => openConnect("whatsapp")}>
-            <MessageCircleMore size={15} /> Connect Channel
+            <MessageCircleMore size={15} /> {t("integrations.omnichannel.connectChannel", "Connect Channel")}
           </AmberButton>
         </div>
       </ToolbarRow>
@@ -76,7 +78,7 @@ export default function OmnichannelPage() {
           {filtered.length > 0 && (
             <section>
               <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-                Connected
+                {t("integrations.omnichannel.connected", "Connected")}
               </h3>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {filtered.map((ch) => (
@@ -88,7 +90,7 @@ export default function OmnichannelPage() {
 
           <section>
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-              Available Lead Channels
+              {t("integrations.omnichannel.availableChannels", "Available Lead Channels")}
             </h3>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {allChannels.map((type) => (
@@ -124,6 +126,7 @@ function ProviderCard({
   connected: boolean;
   onConnect: () => void;
 }) {
+  const t = useT();
   const meta = leadChannelMeta[type];
   return (
     <button
@@ -138,10 +141,10 @@ function ProviderCard({
       <BrandLogo icon={meta.icon} fallback={meta.fallback} size={36} />
       <span className="line-clamp-2 text-xs font-semibold text-ink dark:text-ink-dark">{meta.label}</span>
       {connected ? (
-        <span className="text-[10px] font-medium text-status-success-text dark:text-status-success">Connected</span>
+        <span className="text-[10px] font-medium text-status-success-text dark:text-status-success">{t("integrations.omnichannel.status.connected", "Connected")}</span>
       ) : (
         <span className="text-[10px] font-medium text-accent-amber-600 opacity-0 transition-opacity group-hover:opacity-100 dark:text-accent-amber-400">
-          Connect
+          {t("integrations.omnichannel.connect", "Connect")}
         </span>
       )}
     </button>
@@ -149,8 +152,9 @@ function ProviderCard({
 }
 
 function ConnectedCard({ channel, onOpen }: { channel: OmnichannelChannel; onOpen: () => void }) {
+  const t = useT();
   const meta = leadChannelMeta[channel.type];
-  const am = authMeta[channel.authStatus];
+  const am = authStatusMeta[channel.authStatus];
 
   return (
     <button
@@ -159,7 +163,7 @@ function ConnectedCard({ channel, onOpen }: { channel: OmnichannelChannel; onOpe
     >
       <div className="flex items-start justify-between">
         <BrandLogo icon={meta.icon} fallback={meta.fallback} size={32} />
-        <StatusPill status={am.status} className="shrink-0">{am.label}</StatusPill>
+        <StatusPill status={am.status} className="shrink-0">{t(am.key, am.fallback)}</StatusPill>
       </div>
       <div>
         <p className="line-clamp-1 font-display text-sm font-bold text-ink dark:text-ink-dark">{meta.label}</p>
@@ -173,10 +177,11 @@ function ConnectedCard({ channel, onOpen }: { channel: OmnichannelChannel; onOpe
 }
 
 function ChannelDetailDrawer({ channel, onClose }: { channel: OmnichannelChannel | null; onClose: () => void }) {
+  const t = useT();
   const [syncing, setSyncing] = useState(false);
   const [testSent, setTestSent] = useState(false);
 
-  const templates = channel ? messageTemplates.filter((t) => t.channelId === channel.id) : [];
+  const templates = channel ? messageTemplates.filter((tpl) => tpl.channelId === channel.id) : [];
   const meta = channel ? leadChannelMeta[channel.type] : null;
 
   return (
@@ -190,7 +195,7 @@ function ChannelDetailDrawer({ channel, onClose }: { channel: OmnichannelChannel
       {channel && (
         <div className="flex flex-col gap-6 px-6 py-5">
           <div className="flex items-center justify-between">
-            <StatusPill status={authMeta[channel.authStatus].status}>{authMeta[channel.authStatus].label}</StatusPill>
+            <StatusPill status={authStatusMeta[channel.authStatus].status}>{t(authStatusMeta[channel.authStatus].key, authStatusMeta[channel.authStatus].fallback)}</StatusPill>
             <div className="flex items-center gap-2">
               <ToolbarButton
                 variant="secondary"
@@ -200,23 +205,23 @@ function ChannelDetailDrawer({ channel, onClose }: { channel: OmnichannelChannel
                   setTimeout(() => setSyncing(false), 900);
                 }}
               >
-                <RefreshCcw size={14} className={cn(syncing && "animate-spin")} /> {syncing ? "Syncing…" : "Sync Template Status"}
+                <RefreshCcw size={14} className={cn(syncing && "animate-spin")} /> {syncing ? t("integrations.omnichannel.syncing", "Syncing…") : t("integrations.omnichannel.syncTemplateStatus", "Sync Template Status")}
               </ToolbarButton>
               <AmberButton onClick={() => setTestSent(true)}>
-                <Send size={14} /> Send Test Message
+                <Send size={14} /> {t("integrations.omnichannel.sendTestMessage", "Send Test Message")}
               </AmberButton>
             </div>
           </div>
 
           {testSent && (
             <div className="rounded-xl bg-status-success-bg px-4 py-2.5 text-sm text-status-success-text dark:bg-status-success/15 dark:text-status-success">
-              Test message sent to {channel.senderId} — delivery confirmed.
+              {t("integrations.omnichannel.testMessageSent", "Test message sent to {{senderId}} — delivery confirmed.").replace("{{senderId}}", channel.senderId)}
             </div>
           )}
 
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-              Templates
+              {t("integrations.omnichannel.templates", "Templates")}
             </p>
             <div className="overflow-hidden rounded-xl border border-ink/10 dark:border-white/10">
               <table className="w-full table-fixed border-collapse text-sm">
@@ -228,20 +233,20 @@ function ChannelDetailDrawer({ channel, onClose }: { channel: OmnichannelChannel
                 </colgroup>
                 <thead className="bg-base dark:bg-base-dark">
                   <tr className="text-left text-xs text-ink-muted dark:text-ink-dark-muted">
-                    <th className="px-4 py-2.5 font-medium">Template Name</th>
-                    <th className="px-3 py-2.5 font-medium">Category</th>
-                    <th className="px-3 py-2.5 font-medium">Status</th>
-                    <th className="px-3 py-2.5 font-medium">Last Used</th>
+                    <th className="px-4 py-2.5 font-medium">{t("integrations.omnichannel.table.templateName", "Template Name")}</th>
+                    <th className="px-3 py-2.5 font-medium">{t("integrations.omnichannel.table.category", "Category")}</th>
+                    <th className="px-3 py-2.5 font-medium">{t("integrations.omnichannel.table.status", "Status")}</th>
+                    <th className="px-3 py-2.5 font-medium">{t("integrations.omnichannel.table.lastUsed", "Last Used")}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {templates.map((t) => (
-                    <TemplateRow key={t.id} template={t} />
+                  {templates.map((tpl) => (
+                    <TemplateRow key={tpl.id} template={tpl} />
                   ))}
                   {templates.length === 0 && (
                     <tr>
                       <td colSpan={4} className="px-4 py-6 text-center text-ink-muted dark:text-ink-dark-muted">
-                        No templates yet.
+                        {t("integrations.omnichannel.noTemplates", "No templates yet.")}
                       </td>
                     </tr>
                   )}
@@ -256,6 +261,7 @@ function ChannelDetailDrawer({ channel, onClose }: { channel: OmnichannelChannel
 }
 
 function TemplateRow({ template }: { template: MessageTemplate }) {
+  const t = useT();
   const sm = templateStatusMeta[template.status];
   return (
     <tr
@@ -267,10 +273,10 @@ function TemplateRow({ template }: { template: MessageTemplate }) {
       </td>
       <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{template.category}</td>
       <td className="px-3 py-2.5">
-        <StatusPill status={sm.status}>{sm.label}</StatusPill>
+        <StatusPill status={sm.status}>{t(sm.key, sm.fallback)}</StatusPill>
       </td>
       <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">
-        {template.lastUsedAt ? fmtRelative(template.lastUsedAt) : "Never"}
+        {template.lastUsedAt ? fmtRelative(template.lastUsedAt) : t("integrations.omnichannel.never", "Never")}
       </td>
     </tr>
   );
@@ -287,6 +293,7 @@ function ConnectChannelModal({
   onTypeChange: (t: LeadChannelProvider) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const meta = leadChannelMeta[type];
   const oauth = meta.authMode === "oauth";
 
@@ -294,27 +301,27 @@ function ConnectChannelModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Connect Channel"
-      subtitle="Give agent follow-up tool calls somewhere to actually send to"
+      title={t("integrations.omnichannel.connectModal.title", "Connect Channel")}
+      subtitle={t("integrations.omnichannel.connectModal.subtitle", "Give agent follow-up tool calls somewhere to actually send to")}
       footer={
         <>
           <ToolbarButton variant="secondary" onClick={onClose}>
-            Cancel
+            {t("common.cancel", "Cancel")}
           </ToolbarButton>
-          <AmberButton onClick={onClose}>{oauth ? "Continue to OAuth" : "Connect"}</AmberButton>
+          <AmberButton onClick={onClose}>{oauth ? t("integrations.omnichannel.continueToOAuth", "Continue to OAuth") : t("integrations.omnichannel.connect", "Connect")}</AmberButton>
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Channel">
+        <Field label={t("integrations.omnichannel.field.channel", "Channel")}>
           <select
             value={type}
             onChange={(e) => onTypeChange(e.target.value as LeadChannelProvider)}
             className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
           >
-            {(Object.keys(leadChannelMeta) as LeadChannelProvider[]).map((t) => (
-              <option key={t} value={t}>
-                {leadChannelMeta[t].label}
+            {(Object.keys(leadChannelMeta) as LeadChannelProvider[]).map((ch) => (
+              <option key={ch} value={ch}>
+                {leadChannelMeta[ch].label}
               </option>
             ))}
           </select>
@@ -327,20 +334,20 @@ function ConnectChannelModal({
 
         {oauth ? (
           <div className="rounded-xl bg-accent-amber-50 px-4 py-3 text-sm text-accent-amber-700 dark:bg-accent-amber-500/10 dark:text-accent-amber-300">
-            You&apos;ll be redirected to {meta.label} to authorize VoiceOps.
+            {t("integrations.omnichannel.oauthRedirectNotice", "You'll be redirected to {{provider}} to authorize VoiceOps.").replace("{{provider}}", meta.label)}
           </div>
         ) : (
           <>
-            <Field label="API Key">
+            <Field label={t("integrations.omnichannel.field.apiKey", "API Key")}>
               <input
                 type="password"
                 placeholder="••••••••••••••••"
                 className="rounded-xl bg-base px-3 py-2 font-mono text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
               />
             </Field>
-            <Field label="Sender ID / Number">
+            <Field label={t("integrations.omnichannel.field.senderId", "Sender ID / Number")}>
               <input
-                placeholder="e.g. HITADM"
+                placeholder={t("integrations.omnichannel.field.senderIdPlaceholder", "e.g. HITADM")}
                 className="rounded-xl bg-base px-3 py-2 font-mono text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
               />
             </Field>
@@ -348,7 +355,7 @@ function ConnectChannelModal({
         )}
 
         <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
-          Template approval status is controlled by the provider — VoiceOps mirrors it and can&apos;t set it directly.
+          {t("integrations.omnichannel.templateApprovalNotice", "Template approval status is controlled by the provider — VoiceOps mirrors it and can't set it directly.")}
         </p>
       </div>
     </Modal>

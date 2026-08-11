@@ -5,15 +5,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { TopBar } from "@/components/top-bar";
-
-const subTabs = [
-  { label: "Telephone GPT", href: "/second-brain/telephone-gpt" },
-  { label: "Prompt Builder", href: "/second-brain/prompt-builder" },
-  { label: "Persona Builder", href: "/second-brain/persona-builder" },
-  { label: "Template Builders", href: "/second-brain/template-builders" },
-];
+import { useT } from "@/lib/i18n/language-provider";
 
 export function SecondBrainSubTabs() {
+  const t = useT();
+  const subTabs = [
+    { label: t("secondBrain.shell.tabs.telephoneGpt", "Telephone GPT"), href: "/second-brain/telephone-gpt" },
+    { label: t("secondBrain.shell.tabs.promptBuilder", "Prompt Builder"), href: "/second-brain/prompt-builder" },
+    { label: t("secondBrain.shell.tabs.personaBuilder", "Persona Builder"), href: "/second-brain/persona-builder" },
+    { label: t("secondBrain.shell.tabs.templateBuilders", "Template Builders"), href: "/second-brain/template-builders" },
+  ];
   const pathname = usePathname();
   const activeIdx = subTabs.findIndex((tab) => pathname?.startsWith(tab.href));
   const activeHref = activeIdx === -1 ? subTabs[0].href : subTabs[activeIdx].href;
@@ -50,9 +51,10 @@ export function SecondBrainPageHeader({
   title: string;
   subtitle?: string;
 }) {
+  const t = useT();
   return (
     <div className="flex shrink-0 flex-col">
-      <TopBar title={title} subtitle={subtitle ?? "Second Brain"} />
+      <TopBar title={title} subtitle={subtitle ?? t("secondBrain.shell.defaultSubtitle", "Second Brain")} />
       <SecondBrainSubTabs />
     </div>
   );
@@ -140,13 +142,14 @@ export function UsedByChip({
   count: number;
   onClick?: () => void;
 }) {
+  const t = useT();
   return (
     <button
       onClick={onClick}
       disabled={!onClick || count === 0}
       className="inline-flex items-center rounded-full bg-ink/5 px-2 py-0.5 text-[11px] font-medium text-ink-muted transition-colors enabled:hover:bg-accent-fuchsia-50 enabled:hover:text-accent-fuchsia-700 disabled:cursor-default dark:bg-white/5 dark:text-ink-dark-muted dark:enabled:hover:bg-accent-fuchsia-500/15 dark:enabled:hover:text-accent-fuchsia-300"
     >
-      {count} agent{count === 1 ? "" : "s"}
+      {count} {count === 1 ? t("secondBrain.shell.agentSingular", "agent") : t("secondBrain.shell.agentPlural", "agents")}
     </button>
   );
 }

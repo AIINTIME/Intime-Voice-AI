@@ -4,16 +4,17 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { TopBar } from "@/components/top-bar";
-
-const subTabs = [
-  { label: "Email Marketing", href: "/widgets/email-marketing" },
-  { label: "Lead Cost Calculator", href: "/widgets/lead-cost-calculator" },
-  { label: "ROI Calculator", href: "/widgets/roi-calculator" },
-  { label: "Call Script Builder", href: "/widgets/call-script-builder" },
-  { label: "Widget Marketplace", href: "/widgets/marketplace" },
-];
+import { useT } from "@/lib/i18n/language-provider";
 
 export function WidgetsSubTabs() {
+  const t = useT();
+  const subTabs = [
+    { label: t("widgets.shell.tabs.emailMarketing", "Email Marketing"), href: "/widgets/email-marketing" },
+    { label: t("widgets.shell.tabs.leadCostCalculator", "Lead Cost Calculator"), href: "/widgets/lead-cost-calculator" },
+    { label: t("widgets.shell.tabs.roiCalculator", "ROI Calculator"), href: "/widgets/roi-calculator" },
+    { label: t("widgets.shell.tabs.callScriptBuilder", "Call Script Builder"), href: "/widgets/call-script-builder" },
+    { label: t("widgets.shell.tabs.widgetMarketplace", "Widget Marketplace"), href: "/widgets/marketplace" },
+  ];
   const pathname = usePathname();
   const activeIdx = subTabs.findIndex((tab) => tab.href === pathname);
   const activeHref = activeIdx === -1 ? subTabs[0].href : pathname;
@@ -50,9 +51,10 @@ export function WidgetsPageHeader({
   title: string;
   subtitle?: string;
 }) {
+  const t = useT();
   return (
     <div className="flex shrink-0 flex-col">
-      <TopBar title={title} subtitle={subtitle ?? "Widgets"} />
+      <TopBar title={title} subtitle={subtitle ?? t("widgets.shell.defaultSubtitle", "Widgets")} />
       <WidgetsSubTabs />
     </div>
   );

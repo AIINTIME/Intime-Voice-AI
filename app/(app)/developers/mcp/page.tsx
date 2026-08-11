@@ -9,6 +9,7 @@ import {
   CodeBlock,
 } from "@/components/developers/developers-shell";
 import { Modal } from "@/components/ui/modal";
+import { useT } from "@/lib/i18n/language-provider";
 import {
   mcpConfig,
   mcpToolGroups as initialToolGroups,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/developers-data";
 
 export default function McpPage() {
+  const t = useT();
   const [toolGroups, setToolGroups] = useState<MCPToolGroup[]>(initialToolGroups);
   const [tokenRevealed, setTokenRevealed] = useState(false);
   const [rotateOpen, setRotateOpen] = useState(false);
@@ -35,20 +37,23 @@ export default function McpPage() {
 
   return (
     <>
-      <DevelopersPageHeader title="MCP" subtitle="Developers" />
+      <DevelopersPageHeader title={t("developers.mcp.title", "MCP")} subtitle={t("developers.mcp.subtitle", "Developers")} />
 
       <ContentRegion className="px-6 py-5">
         <div className="mb-5 flex items-start gap-3 rounded-xl border border-graphite/15 bg-graphite/[0.03] px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
           <Server size={16} className="mt-0.5 shrink-0 text-accent-cyan-600 dark:text-accent-cyan-400" />
           <div>
-            <p className="text-sm font-semibold text-ink dark:text-ink-dark">VoiceOps MCP Server</p>
+            <p className="text-sm font-semibold text-ink dark:text-ink-dark">{t("developers.mcp.serverBanner.title", "VoiceOps MCP Server")}</p>
             <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
-              This is VoiceOps <em>acting as</em> an MCP server so tools like Claude Code and Antigravity can query
-              live platform data directly. Not to be confused with{" "}
+              {t("developers.mcp.serverBanner.descriptionPrefix", "This is VoiceOps")} <em>{t("developers.mcp.serverBanner.actingAs", "acting as")}</em>{" "}
+              {t(
+                "developers.mcp.serverBanner.descriptionMiddle",
+                "an MCP server so tools like Claude Code and Antigravity can query live platform data directly. Not to be confused with"
+              )}{" "}
               <Link href="/agent-studio/mcps" className="text-accent-cyan-700 hover:underline dark:text-accent-cyan-300">
-                Agent Studio → MCPs
+                {t("developers.mcp.serverBanner.agentStudioMcpsLink", "Agent Studio → MCPs")}
               </Link>
-              , which is a registry of external MCP servers your agents call out to.
+              {t("developers.mcp.serverBanner.descriptionSuffix", ", which is a registry of external MCP servers your agents call out to.")}
             </p>
           </div>
         </div>
@@ -56,13 +61,13 @@ export default function McpPage() {
         <div className="flex max-w-2xl flex-col gap-6">
           <div>
             <p className="mb-1.5 text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
-              Server endpoint — paste this into your MCP client config
+              {t("developers.mcp.serverEndpoint", "Server endpoint — paste this into your MCP client config")}
             </p>
             <CodeBlock value={mcpConfig.endpointUrl} />
           </div>
 
           <div>
-            <p className="mb-1.5 text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Auth token</p>
+            <p className="mb-1.5 text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("developers.mcp.authToken", "Auth token")}</p>
             <div className="flex items-center gap-3">
               <CodeBlock
                 value={currentToken}
@@ -75,13 +80,13 @@ export default function McpPage() {
                 onClick={() => setRotateOpen(true)}
                 className="flex shrink-0 items-center gap-1.5 rounded-xl bg-base px-3 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink active:shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark"
               >
-                <RotateCw size={13} /> Rotate Token
+                <RotateCw size={13} /> {t("developers.mcp.rotateToken", "Rotate Token")}
               </button>
             </div>
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Exposed tool groups</p>
+            <p className="mb-2 text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("developers.mcp.exposedToolGroups", "Exposed tool groups")}</p>
             <div className="flex flex-col divide-y divide-ink/10 rounded-xl border border-ink/10 dark:divide-white/10 dark:border-white/10">
               {toolGroups.map((g) => (
                 <div key={g.key} className="flex items-center justify-between gap-4 px-4 py-3">
@@ -110,12 +115,12 @@ export default function McpPage() {
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Connected clients</p>
+              <p className="text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("developers.mcp.connectedClients", "Connected clients")}</p>
               <Link
                 href="/evaluations/audit-logs"
                 className="flex items-center gap-1 text-xs font-medium text-accent-cyan-700 hover:underline dark:text-accent-cyan-300"
               >
-                Full trail in Audit Logs <ArrowUpRight size={12} />
+                {t("developers.mcp.fullTrailLink", "Full trail in Audit Logs")} <ArrowUpRight size={12} />
               </Link>
             </div>
             <table className="w-full table-fixed border-collapse text-sm">
@@ -126,9 +131,9 @@ export default function McpPage() {
               </colgroup>
               <thead>
                 <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-                  <th className="px-3 py-2.5 font-medium">Client Label</th>
-                  <th className="px-3 py-2.5 font-medium">Last Connected</th>
-                  <th className="px-3 py-2.5 font-medium">Tool Calls (7d)</th>
+                  <th className="px-3 py-2.5 font-medium">{t("developers.mcp.table.clientLabel", "Client Label")}</th>
+                  <th className="px-3 py-2.5 font-medium">{t("developers.mcp.table.lastConnected", "Last Connected")}</th>
+                  <th className="px-3 py-2.5 font-medium">{t("developers.mcp.table.toolCalls7d", "Tool Calls (7d)")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -146,7 +151,7 @@ export default function McpPage() {
                 {mcpConnectedClients.length === 0 && (
                   <tr>
                     <td colSpan={3} className="px-3 py-8 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                      No clients have connected yet.
+                      {t("developers.mcp.table.empty", "No clients have connected yet.")}
                     </td>
                   </tr>
                 )}
@@ -159,7 +164,7 @@ export default function McpPage() {
       <Modal
         open={rotateOpen}
         onClose={() => setRotateOpen(false)}
-        title="Rotate MCP Token"
+        title={t("developers.mcp.rotateModal.title", "Rotate MCP Token")}
         width="max-w-md"
         footer={
           <>
@@ -167,13 +172,13 @@ export default function McpPage() {
               onClick={() => setRotateOpen(false)}
               className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted"
             >
-              Cancel
+              {t("common.cancel", "Cancel")}
             </button>
             <button
               onClick={handleRotate}
               className="rounded-xl bg-status-danger px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-95"
             >
-              Rotate Token
+              {t("developers.mcp.rotateToken", "Rotate Token")}
             </button>
           </>
         }
@@ -183,9 +188,11 @@ export default function McpPage() {
             <AlertTriangle size={15} className="text-status-danger-text dark:text-status-danger" />
           </div>
           <p className="text-sm text-ink dark:text-ink-dark">
-            The old token is invalidated immediately. All {mcpConnectedClients.length} currently-connected clients
-            (Claude Code, Antigravity sessions) will fail on their next call until they&apos;re updated with the new
-            token.
+            {t("developers.mcp.rotateModal.warningPrefix", "The old token is invalidated immediately. All")} {mcpConnectedClients.length}{" "}
+            {t(
+              "developers.mcp.rotateModal.warningSuffix",
+              "currently-connected clients (Claude Code, Antigravity sessions) will fail on their next call until they're updated with the new token."
+            )}
           </p>
         </div>
       </Modal>

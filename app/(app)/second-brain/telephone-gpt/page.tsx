@@ -13,6 +13,7 @@ import {
   type Citation,
   type CitationSourceType,
 } from "@/lib/second-brain-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 const citationIcon: Record<CitationSourceType, typeof FileText> = {
   "kb-doc": FileText,
@@ -20,10 +21,10 @@ const citationIcon: Record<CitationSourceType, typeof FileText> = {
   "breach-trend": TrendingUp,
 };
 
-const citationLabel: Record<CitationSourceType, string> = {
-  "kb-doc": "KB Document",
-  "call-record": "Call Record",
-  "breach-trend": "Breach Trend",
+const citationLabelMeta: Record<CitationSourceType, { key: string; fallback: string }> = {
+  "kb-doc": { key: "secondBrain.telephoneGpt.citation.kbDoc", fallback: "KB Document" },
+  "call-record": { key: "secondBrain.telephoneGpt.citation.callRecord", fallback: "Call Record" },
+  "breach-trend": { key: "secondBrain.telephoneGpt.citation.breachTrend", fallback: "Breach Trend" },
 };
 
 function CitationChip({ citation, onOpen }: { citation: Citation; onOpen: (c: Citation) => void }) {
@@ -48,6 +49,7 @@ function PatchProposalCard({
   onSend: (messageId: string) => void;
   onDiscard: (messageId: string) => void;
 }) {
+  const t = useT();
   const patch = message.proposedPatch;
   if (!patch) return null;
 
@@ -55,24 +57,24 @@ function PatchProposalCard({
     <div className="mt-3 max-w-xl rounded-2xl border border-accent-fuchsia-200 bg-white p-4 dark:border-accent-fuchsia-500/30 dark:bg-white/[0.02]">
       <div className="mb-2 flex items-center justify-between">
         <p className="text-xs font-semibold uppercase tracking-wide text-accent-fuchsia-700 dark:text-accent-fuchsia-300">
-          Proposed Patch — {patch.targetLabel}
+          {t("secondBrain.telephoneGpt.proposedPatch", "Proposed Patch")} — {patch.targetLabel}
         </p>
         {patch.status === "applied" && (
           <span className="flex items-center gap-1 text-[11px] font-medium text-status-success-text dark:text-status-success">
-            <Check size={12} /> Added to Prompt Builder
+            <Check size={12} /> {t("secondBrain.telephoneGpt.addedToPromptBuilder", "Added to Prompt Builder")}
           </span>
         )}
         {patch.status === "discarded" && (
-          <span className="text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted">Discarded</span>
+          <span className="text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.telephoneGpt.discarded", "Discarded")}</span>
         )}
       </div>
       <div className="flex flex-col gap-2 text-xs leading-relaxed">
         <div className="rounded-lg bg-status-danger-bg px-3 py-2 text-status-danger-text dark:bg-status-danger/10 dark:text-status-danger">
-          <span className="mr-1 font-semibold">− Before:</span>
+          <span className="mr-1 font-semibold">{t("secondBrain.telephoneGpt.before", "− Before:")}</span>
           {patch.diffBefore}
         </div>
         <div className="rounded-lg bg-status-success-bg px-3 py-2 text-status-success-text dark:bg-status-success/10 dark:text-status-success">
-          <span className="mr-1 font-semibold">+ After:</span>
+          <span className="mr-1 font-semibold">{t("secondBrain.telephoneGpt.after", "+ After:")}</span>
           {patch.diffAfter}
         </div>
       </div>
@@ -82,13 +84,13 @@ function PatchProposalCard({
             onClick={() => onSend(message.id)}
             className="rounded-xl bg-accent-fuchsia-600 px-3 py-1.5 text-xs font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110"
           >
-            Send to Prompt Builder
+            {t("secondBrain.telephoneGpt.sendToPromptBuilder", "Send to Prompt Builder")}
           </button>
           <button
             onClick={() => onDiscard(message.id)}
             className="rounded-xl bg-base px-3 py-1.5 text-xs font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted"
           >
-            Discard
+            {t("secondBrain.telephoneGpt.discard", "Discard")}
           </button>
         </div>
       )}
@@ -97,6 +99,7 @@ function PatchProposalCard({
 }
 
 export default function TelephoneGptPage() {
+  const t = useT();
   const [threads, setThreads] = useState<GPTThread[]>(initialThreads);
   const [activeThreadId, setActiveThreadId] = useState<string>(initialThreads[0]?.id ?? "");
   const [draft, setDraft] = useState("");
@@ -182,7 +185,7 @@ export default function TelephoneGptPage() {
 
   return (
     <>
-      <SecondBrainPageHeader title="Telephone GPT" subtitle="Second Brain" />
+      <SecondBrainPageHeader title={t("secondBrain.telephoneGpt.title", "Telephone GPT")} subtitle={t("secondBrain.title", "Second Brain")} />
 
       <div className="flex min-h-0 flex-1">
         {/* Message column — message list scrolls, composer pinned */}
@@ -190,9 +193,9 @@ export default function TelephoneGptPage() {
           <div ref={messageListRef} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-5">
             {!activeThread || activeThread.messages.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-                <p className="text-sm font-medium text-ink dark:text-ink-dark">Describe a prompt change, ask about call data, or investigate a breach trend.</p>
+                <p className="text-sm font-medium text-ink dark:text-ink-dark">{t("secondBrain.telephoneGpt.emptyStateTitle", "Describe a prompt change, ask about call data, or investigate a breach trend.")}</p>
                 <p className="max-w-sm text-xs text-ink-muted dark:text-ink-dark-muted">
-                  Every substantive claim will cite its source. Proposed prompt patches can be sent to Prompt Builder for review.
+                  {t("secondBrain.telephoneGpt.emptyStateHint", "Every substantive claim will cite its source. Proposed prompt patches can be sent to Prompt Builder for review.")}
                 </p>
               </div>
             ) : (
@@ -226,7 +229,7 @@ export default function TelephoneGptPage() {
                 {streaming && (
                   <div className="flex justify-start">
                     <div className="rounded-2xl border border-accent-fuchsia-200/70 bg-white px-4 py-2.5 text-sm text-ink-muted dark:border-accent-fuchsia-500/25 dark:bg-white/[0.02] dark:text-ink-dark-muted">
-                      Thinking…
+                      {t("secondBrain.telephoneGpt.thinking", "Thinking…")}
                     </div>
                   </div>
                 )}
@@ -240,7 +243,7 @@ export default function TelephoneGptPage() {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), handleSend())}
-              placeholder="Describe a prompt change or ask about call data…"
+              placeholder={t("secondBrain.telephoneGpt.composerPlaceholder", "Describe a prompt change or ask about call data…")}
               disabled={!activeThread || streaming}
               className="flex-1 rounded-xl bg-base px-4 py-2.5 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted disabled:opacity-60 dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
             />
@@ -248,7 +251,7 @@ export default function TelephoneGptPage() {
               onClick={handleSend}
               disabled={!draft.trim() || !activeThread || streaming}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-fuchsia-600 text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-              aria-label="Send"
+              aria-label={t("secondBrain.telephoneGpt.send", "Send")}
             >
               <Send size={16} />
             </button>
@@ -266,8 +269,8 @@ export default function TelephoneGptPage() {
             <button
               onClick={() => setThreadListOpen((o) => !o)}
               className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
-              aria-label={threadListOpen ? "Collapse chat history" : "Expand chat history"}
-              title={threadListOpen ? "Collapse chat history" : "Expand chat history"}
+              aria-label={threadListOpen ? t("secondBrain.telephoneGpt.collapseHistory", "Collapse chat history") : t("secondBrain.telephoneGpt.expandHistory", "Expand chat history")}
+              title={threadListOpen ? t("secondBrain.telephoneGpt.collapseHistory", "Collapse chat history") : t("secondBrain.telephoneGpt.expandHistory", "Expand chat history")}
             >
               {threadListOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
             </button>
@@ -280,7 +283,7 @@ export default function TelephoneGptPage() {
                   onClick={handleNewChat}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent-fuchsia-600 px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110"
                 >
-                  <Plus size={14} /> New Chat
+                  <Plus size={14} /> {t("secondBrain.telephoneGpt.newChat", "New Chat")}
                 </button>
               </div>
               <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2 pb-3">
@@ -313,8 +316,8 @@ export default function TelephoneGptPage() {
             <button
               onClick={handleNewChat}
               className="mx-auto mt-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
-              aria-label="New chat"
-              title="New chat"
+              aria-label={t("secondBrain.telephoneGpt.newChat", "New chat")}
+              title={t("secondBrain.telephoneGpt.newChat", "New chat")}
             >
               <Plus size={16} />
             </button>
@@ -326,7 +329,7 @@ export default function TelephoneGptPage() {
       <Drawer
         open={!!citationDrawer}
         onClose={() => setCitationDrawer(null)}
-        title={citationDrawer ? citationLabel[citationDrawer.type] : ""}
+        title={citationDrawer ? t(citationLabelMeta[citationDrawer.type].key, citationLabelMeta[citationDrawer.type].fallback) : ""}
         subtitle={citationDrawer?.label}
         width="w-[440px]"
       >

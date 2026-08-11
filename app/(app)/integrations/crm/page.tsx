@@ -22,16 +22,18 @@ import {
   type CRMSyncRun,
 } from "@/lib/integrations-data";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
-const authMeta: Record<CRMAuthStatus, { label: string; status: "success" | "danger" | "warning" }> = {
-  connected: { label: "Connected", status: "success" },
-  error: { label: "Error", status: "danger" },
-  expired: { label: "Expired", status: "warning" },
+const authStatusMeta: Record<CRMAuthStatus, { key: string; fallback: string; status: "success" | "danger" | "warning" }> = {
+  connected: { key: "integrations.crm.status.connected", fallback: "Connected", status: "success" },
+  error: { key: "integrations.crm.status.error", fallback: "Error", status: "danger" },
+  expired: { key: "integrations.crm.status.expired", fallback: "Expired", status: "warning" },
 };
 
 const allProviders = Object.keys(crmProviderMeta) as CRMProvider[];
 
 export default function CRMPage() {
+  const t = useT();
   const [client, setClient] = useState("all");
   const [selected, setSelected] = useState<CRMConnection | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
@@ -51,17 +53,17 @@ export default function CRMPage() {
 
   return (
     <>
-      <IntegrationsPageHeader title="CRM" />
+      <IntegrationsPageHeader title={t("integrations.crm.title", "CRM")} />
 
       <ToolbarRow>
         <ToolbarSelect
           value={client}
           onChange={setClient}
-          options={[{ label: "All Clients", value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
+          options={[{ label: t("integrations.crm.allClients", "All Clients"), value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
         />
         <div className="ml-auto">
           <AmberButton onClick={() => openConnect("salesforce")}>
-            <Building2 size={15} /> Connect CRM
+            <Building2 size={15} /> {t("integrations.crm.connectCrm", "Connect CRM")}
           </AmberButton>
         </div>
       </ToolbarRow>
@@ -71,7 +73,7 @@ export default function CRMPage() {
           {filtered.length > 0 && (
             <section>
               <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-                Connected
+                {t("integrations.crm.connected", "Connected")}
               </h3>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {filtered.map((conn) => (
@@ -83,7 +85,7 @@ export default function CRMPage() {
 
           <section>
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-              Available CRMs
+              {t("integrations.crm.availableCrms", "Available CRMs")}
             </h3>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {allProviders.map((p) => (
@@ -119,6 +121,7 @@ function ProviderCard({
   connected: boolean;
   onConnect: () => void;
 }) {
+  const t = useT();
   const meta = crmProviderMeta[provider];
   return (
     <button
@@ -133,10 +136,10 @@ function ProviderCard({
       <BrandLogo icon={meta.icon} fallback={meta.fallback} size={36} />
       <span className="line-clamp-2 text-xs font-semibold text-ink dark:text-ink-dark">{meta.label}</span>
       {connected ? (
-        <span className="text-[10px] font-medium text-status-success-text dark:text-status-success">Connected</span>
+        <span className="text-[10px] font-medium text-status-success-text dark:text-status-success">{t("integrations.crm.status.connected", "Connected")}</span>
       ) : (
         <span className="text-[10px] font-medium text-accent-amber-600 opacity-0 transition-opacity group-hover:opacity-100 dark:text-accent-amber-400">
-          Connect
+          {t("integrations.crm.connect", "Connect")}
         </span>
       )}
     </button>
@@ -144,8 +147,9 @@ function ProviderCard({
 }
 
 function ConnectedCard({ conn, onOpen }: { conn: CRMConnection; onOpen: () => void }) {
+  const t = useT();
   const meta = crmProviderMeta[conn.provider];
-  const am = authMeta[conn.authStatus];
+  const am = authStatusMeta[conn.authStatus];
 
   return (
     <button
@@ -154,7 +158,7 @@ function ConnectedCard({ conn, onOpen }: { conn: CRMConnection; onOpen: () => vo
     >
       <div className="flex items-start justify-between">
         <BrandLogo icon={meta.icon} fallback={meta.fallback} size={32} />
-        <StatusPill status={am.status} className="shrink-0">{am.label}</StatusPill>
+        <StatusPill status={am.status} className="shrink-0">{t(am.key, am.fallback)}</StatusPill>
       </div>
       <div>
         <p className="line-clamp-1 font-display text-sm font-bold text-ink dark:text-ink-dark">{meta.label}</p>
@@ -168,6 +172,7 @@ function ConnectedCard({ conn, onOpen }: { conn: CRMConnection; onOpen: () => vo
 }
 
 function CRMDetailDrawer({ conn, onClose }: { conn: CRMConnection | null; onClose: () => void }) {
+  const t = useT();
   const [forceSyncing, setForceSyncing] = useState(false);
   const [expandedRun, setExpandedRun] = useState<string | null>(null);
 
@@ -179,13 +184,13 @@ function CRMDetailDrawer({ conn, onClose }: { conn: CRMConnection | null; onClos
       open={!!conn}
       onClose={onClose}
       title={meta?.label ?? ""}
-      subtitle={conn ? `${conn.client} · ${conn.recordsSyncedCount.toLocaleString()} records synced` : ""}
+      subtitle={conn ? `${conn.client} · ${conn.recordsSyncedCount.toLocaleString()} ${t("integrations.crm.recordsSynced", "records synced")}` : ""}
       width="w-[720px]"
     >
       {conn && (
         <div className="flex flex-col gap-6 px-6 py-5">
           <div className="flex items-center justify-between">
-            <StatusPill status={authMeta[conn.authStatus].status}>{authMeta[conn.authStatus].label}</StatusPill>
+            <StatusPill status={authStatusMeta[conn.authStatus].status}>{t(authStatusMeta[conn.authStatus].key, authStatusMeta[conn.authStatus].fallback)}</StatusPill>
             <ToolbarButton
               variant="secondary"
               disabled={forceSyncing}
@@ -194,14 +199,14 @@ function CRMDetailDrawer({ conn, onClose }: { conn: CRMConnection | null; onClos
                 setTimeout(() => setForceSyncing(false), 1000);
               }}
             >
-              <RefreshCcw size={14} className={cn(forceSyncing && "animate-spin")} /> {forceSyncing ? "Syncing…" : "Force Sync Now"}
+              <RefreshCcw size={14} className={cn(forceSyncing && "animate-spin")} /> {forceSyncing ? t("integrations.crm.syncing", "Syncing…") : t("integrations.crm.forceSyncNow", "Force Sync Now")}
             </ToolbarButton>
           </div>
 
           {/* Field mapping */}
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-              Field Mapping
+              {t("integrations.crm.fieldMapping", "Field Mapping")}
             </p>
             <div className="overflow-hidden rounded-xl border border-ink/10 dark:border-white/10">
               <table className="w-full table-fixed border-collapse text-sm">
@@ -212,9 +217,9 @@ function CRMDetailDrawer({ conn, onClose }: { conn: CRMConnection | null; onClos
                 </colgroup>
                 <thead className="bg-base dark:bg-base-dark">
                   <tr className="text-left text-xs text-ink-muted dark:text-ink-dark-muted">
-                    <th className="px-4 py-2.5 font-medium">CRM Field</th>
-                    <th className="px-4 py-2.5 font-medium">VoiceOps Field</th>
-                    <th className="px-4 py-2.5 font-medium">Type Check</th>
+                    <th className="px-4 py-2.5 font-medium">{t("integrations.crm.table.crmField", "CRM Field")}</th>
+                    <th className="px-4 py-2.5 font-medium">{t("integrations.crm.table.voiceOpsField", "VoiceOps Field")}</th>
+                    <th className="px-4 py-2.5 font-medium">{t("integrations.crm.table.typeCheck", "Type Check")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -228,7 +233,7 @@ function CRMDetailDrawer({ conn, onClose }: { conn: CRMConnection | null; onClos
                       </td>
                       <td className="px-4 py-2.5" title={fm.mismatchReason}>
                         <StatusPill status={fm.typeCheck === "valid" ? "success" : "danger"}>
-                          {fm.typeCheck === "valid" ? "Valid" : "Mismatch"}
+                          {fm.typeCheck === "valid" ? t("integrations.crm.valid", "Valid") : t("integrations.crm.mismatch", "Mismatch")}
                         </StatusPill>
                       </td>
                     </tr>
@@ -238,7 +243,7 @@ function CRMDetailDrawer({ conn, onClose }: { conn: CRMConnection | null; onClos
             </div>
             {conn.fieldMapping.some((fm) => fm.typeCheck === "mismatch") && (
               <p className="mt-2 text-xs text-status-danger-text dark:text-status-danger">
-                Mismatched fields block save — fix the mapping before this connection can sync again.
+                {t("integrations.crm.mismatchWarning", "Mismatched fields block save — fix the mapping before this connection can sync again.")}
               </p>
             )}
           </div>
@@ -246,7 +251,7 @@ function CRMDetailDrawer({ conn, onClose }: { conn: CRMConnection | null; onClos
           {/* Sync log */}
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-              Sync Log
+              {t("integrations.crm.syncLog", "Sync Log")}
             </p>
             <div className="overflow-hidden rounded-xl border border-ink/10 dark:border-white/10">
               <table className="w-full table-fixed border-collapse text-sm">
@@ -259,11 +264,11 @@ function CRMDetailDrawer({ conn, onClose }: { conn: CRMConnection | null; onClos
                 </colgroup>
                 <thead className="bg-base dark:bg-base-dark">
                   <tr className="text-left text-xs text-ink-muted dark:text-ink-dark-muted">
-                    <th className="px-4 py-2.5 font-medium">Run Time</th>
-                    <th className="px-3 py-2.5 font-medium">Created</th>
-                    <th className="px-3 py-2.5 font-medium">Updated</th>
-                    <th className="px-3 py-2.5 font-medium">Failed</th>
-                    <th className="px-3 py-2.5 font-medium">Status</th>
+                    <th className="px-4 py-2.5 font-medium">{t("integrations.crm.table.runTime", "Run Time")}</th>
+                    <th className="px-3 py-2.5 font-medium">{t("integrations.crm.table.created", "Created")}</th>
+                    <th className="px-3 py-2.5 font-medium">{t("integrations.crm.table.updated", "Updated")}</th>
+                    <th className="px-3 py-2.5 font-medium">{t("integrations.crm.table.failed", "Failed")}</th>
+                    <th className="px-3 py-2.5 font-medium">{t("integrations.crm.table.status", "Status")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -278,7 +283,7 @@ function CRMDetailDrawer({ conn, onClose }: { conn: CRMConnection | null; onClos
                   {runs.length === 0 && (
                     <tr>
                       <td colSpan={5} className="px-4 py-6 text-center text-ink-muted dark:text-ink-dark-muted">
-                        No sync runs recorded yet.
+                        {t("integrations.crm.noSyncRuns", "No sync runs recorded yet.")}
                       </td>
                     </tr>
                   )}
@@ -301,6 +306,7 @@ function SyncRunRow({
   expanded: boolean;
   onToggle: () => void;
 }) {
+  const t = useT();
   const failed = run.recordsFailed > 0;
   return (
     <>
@@ -316,7 +322,7 @@ function SyncRunRow({
         <td className="truncate px-3 py-2.5 text-ink dark:text-ink-dark">{run.recordsUpdated}</td>
         <td className="truncate px-3 py-2.5 text-ink dark:text-ink-dark">{run.recordsFailed}</td>
         <td className="px-3 py-2.5">
-          <StatusPill status={failed ? "danger" : "success"}>{failed ? "Errors" : "Clean"}</StatusPill>
+          <StatusPill status={failed ? "danger" : "success"}>{failed ? t("integrations.crm.errors", "Errors") : t("integrations.crm.clean", "Clean")}</StatusPill>
         </td>
       </tr>
       {expanded && failed && (
@@ -341,6 +347,7 @@ function ConnectCRMModal({
   onProviderChange: (p: CRMProvider) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const meta = crmProviderMeta[provider];
   const oauth = meta.authMode === "oauth";
 
@@ -348,19 +355,19 @@ function ConnectCRMModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Connect CRM"
-      subtitle="Pull leads directly into Contacts so speed-to-lead isn't gated on a manual export"
+      title={t("integrations.crm.connectModal.title", "Connect CRM")}
+      subtitle={t("integrations.crm.connectModal.subtitle", "Pull leads directly into Contacts so speed-to-lead isn't gated on a manual export")}
       footer={
         <>
           <ToolbarButton variant="secondary" onClick={onClose}>
-            Cancel
+            {t("common.cancel", "Cancel")}
           </ToolbarButton>
-          <AmberButton onClick={onClose}>{oauth ? "Continue to OAuth" : "Connect"}</AmberButton>
+          <AmberButton onClick={onClose}>{oauth ? t("integrations.crm.continueToOAuth", "Continue to OAuth") : t("integrations.crm.connect", "Connect")}</AmberButton>
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="Provider">
+        <Field label={t("integrations.crm.field.provider", "Provider")}>
           <select
             value={provider}
             onChange={(e) => onProviderChange(e.target.value as CRMProvider)}
@@ -381,35 +388,35 @@ function ConnectCRMModal({
 
         {oauth ? (
           <div className="rounded-xl bg-accent-amber-50 px-4 py-3 text-sm text-accent-amber-700 dark:bg-accent-amber-500/10 dark:text-accent-amber-300">
-            You&apos;ll be redirected to {meta.label} to authorize VoiceOps. Field mapping is configured after authorization completes.
+            {t("integrations.crm.oauthRedirectNotice", "You'll be redirected to {{provider}} to authorize VoiceOps. Field mapping is configured after authorization completes.").replace("{{provider}}", meta.label)}
           </div>
         ) : (
           <>
-            <Field label="API Key">
+            <Field label={t("integrations.crm.field.apiKey", "API Key")}>
               <input
                 type="password"
                 placeholder="••••••••••••••••"
                 className="rounded-xl bg-base px-3 py-2 font-mono text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
               />
             </Field>
-            <Field label="Account Region / Endpoint">
+            <Field label={t("integrations.crm.field.accountRegion", "Account Region / Endpoint")}>
               <input
-                placeholder="e.g. in-1"
+                placeholder={t("integrations.crm.field.accountRegionPlaceholder", "e.g. in-1")}
                 className="rounded-xl bg-base px-3 py-2 font-mono text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
               />
             </Field>
           </>
         )}
 
-        <Field label="Sync Direction">
+        <Field label={t("integrations.crm.field.syncDirection", "Sync Direction")}>
           <select className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark">
-            <option>Inbound only — CRM → VoiceOps</option>
-            <option>Bidirectional</option>
+            <option>{t("integrations.crm.syncDirection.inbound", "Inbound only — CRM → VoiceOps")}</option>
+            <option>{t("integrations.crm.syncDirection.bidirectional", "Bidirectional")}</option>
           </select>
         </Field>
 
         <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
-          Field mapping onto {contactFields.join(", ")} is configured next, and validated before it can be saved.
+          {t("integrations.crm.fieldMappingNotice", "Field mapping onto {{fields}} is configured next, and validated before it can be saved.").replace("{{fields}}", contactFields.join(", "))}
         </p>
       </div>
     </Modal>

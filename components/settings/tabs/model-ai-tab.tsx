@@ -4,11 +4,12 @@ import { useState } from "react";
 import { SettingsSection, SaveButton } from "@/components/settings/settings-section";
 import { FormField, Select } from "@/components/settings/form-field";
 import { modelAiPreferences, providerOptions, type ProviderCategory } from "@/lib/mock-data";
+import { useT } from "@/lib/i18n/language-provider";
 
-const blocks: { key: ProviderCategory; label: string }[] = [
-  { key: "llm", label: "Default LLM" },
-  { key: "stt", label: "Default STT" },
-  { key: "tts", label: "Default TTS" },
+const blocks: { key: ProviderCategory; labelKey: string; label: string }[] = [
+  { key: "llm", labelKey: "settings.modelAi.blocks.llm", label: "Default LLM" },
+  { key: "stt", labelKey: "settings.modelAi.blocks.stt", label: "Default STT" },
+  { key: "tts", labelKey: "settings.modelAi.blocks.tts", label: "Default TTS" },
 ];
 
 function ProviderChip({ children }: { children: string }) {
@@ -20,6 +21,7 @@ function ProviderChip({ children }: { children: string }) {
 }
 
 export function ModelAiTab() {
+  const t = useT();
   const [prefs, setPrefs] = useState(modelAiPreferences);
   const [saved, setSaved] = useState(false);
 
@@ -34,8 +36,8 @@ export function ModelAiTab() {
 
   return (
     <SettingsSection
-      title="Model & AI preferences"
-      description="Org-level defaults new agents inherit for LLM, STT, and TTS."
+      title={t("settings.modelAi.title", "Model & AI preferences")}
+      description={t("settings.modelAi.description", "Org-level defaults new agents inherit for LLM, STT, and TTS.")}
       bodyClassName="overflow-y-auto scrollbar-thin"
     >
       <div className="flex flex-col gap-5">
@@ -45,18 +47,18 @@ export function ModelAiTab() {
             className="rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark"
           >
             <div className="mb-3 flex items-center gap-2">
-              <h4 className="text-sm font-semibold text-ink dark:text-ink-dark">{block.label}</h4>
+              <h4 className="text-sm font-semibold text-ink dark:text-ink-dark">{t(block.labelKey, block.label)}</h4>
               <ProviderChip>{prefs[block.key].primary}</ProviderChip>
             </div>
             <div className="grid max-w-xl grid-cols-2 gap-4">
-              <FormField label="Primary provider">
+              <FormField label={t("settings.modelAi.primaryProvider", "Primary provider")}>
                 <Select
                   value={prefs[block.key].primary}
                   onChange={(v) => update(block.key, "primary", v)}
                   options={providerOptions[block.key].map((p) => ({ label: p, value: p }))}
                 />
               </FormField>
-              <FormField label="Fallback provider">
+              <FormField label={t("settings.modelAi.fallbackProvider", "Fallback provider")}>
                 <Select
                   value={prefs[block.key].fallback}
                   onChange={(v) => update(block.key, "fallback", v)}
@@ -68,7 +70,7 @@ export function ModelAiTab() {
         ))}
 
         <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
-          New agents inherit these defaults. Change per-agent in Agent Studio if needed.
+          {t("settings.modelAi.inheritNote", "New agents inherit these defaults. Change per-agent in Agent Studio if needed.")}
         </p>
 
         <div className="flex items-center gap-3">

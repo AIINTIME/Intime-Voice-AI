@@ -8,12 +8,14 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { CampaignWizard } from "@/components/calls/campaign-wizard";
 import { CampaignDetailView } from "@/components/calls/campaign-detail-view";
 import { campaigns, campaignStatusLabel, campaignStatusTone, clients, type Campaign, type CampaignStatus } from "@/lib/calls-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 type View = { mode: "list" } | { mode: "create" } | { mode: "detail"; campaign: Campaign };
 
 const statusOptions: CampaignStatus[] = ["draft", "scheduled", "running", "paused", "completed"];
 
 export default function CampaignsPage() {
+  const t = useT();
   const [view, setView] = useState<View>({ mode: "list" });
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [client, setClient] = useState<string>("all");
@@ -28,7 +30,7 @@ export default function CampaignsPage() {
 
   return (
     <>
-      <CallsPageHeader title="Outbound Campaigns" subtitle="Calls" />
+      <CallsPageHeader title={t("calls.campaigns.title", "Outbound Campaigns")} subtitle={t("calls.sectionLabel", "Calls")} />
 
       {view.mode === "list" && (
         <>
@@ -39,7 +41,7 @@ export default function CampaignsPage() {
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="rounded-xl bg-base px-3 py-2 text-sm font-medium text-ink shadow-neu-raised-sm outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-raised-dark"
               >
-                <option value="all">All Statuses</option>
+                <option value="all">{t("calls.campaigns.allStatuses", "All Statuses")}</option>
                 {statusOptions.map((s) => (
                   <option key={s} value={s}>
                     {campaignStatusLabel[s]}
@@ -51,7 +53,7 @@ export default function CampaignsPage() {
                 onChange={(e) => setClient(e.target.value)}
                 className="rounded-xl bg-base px-3 py-2 text-sm font-medium text-ink shadow-neu-raised-sm outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-raised-dark"
               >
-                <option value="all">All Clients</option>
+                <option value="all">{t("calls.campaigns.allClients", "All Clients")}</option>
                 {clients.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -61,7 +63,7 @@ export default function CampaignsPage() {
             </div>
             <div className="ml-auto">
               <ToolbarButton variant="primary" onClick={() => setView({ mode: "create" })}>
-                <Plus size={14} /> Create Campaign
+                <Plus size={14} /> {t("calls.campaigns.createCampaign", "Create Campaign")}
               </ToolbarButton>
             </div>
           </ToolbarRow>
@@ -80,14 +82,14 @@ export default function CampaignsPage() {
               </colgroup>
               <thead className="sticky top-0 z-10 bg-white/95 backdrop-blur dark:bg-[#0D111C]/95">
                 <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-                  <th className="px-6 py-3 font-medium">Name</th>
-                  <th className="px-3 py-3 font-medium">Status</th>
-                  <th className="px-3 py-3 font-medium">Client</th>
-                  <th className="px-3 py-3 font-medium">Contacts</th>
-                  <th className="px-3 py-3 font-medium">Progress</th>
-                  <th className="px-3 py-3 font-medium">Connect Rate</th>
-                  <th className="px-3 py-3 font-medium">Scheduled</th>
-                  <th className="px-6 py-3 text-right font-medium">Action</th>
+                  <th className="px-6 py-3 font-medium">{t("calls.campaigns.columns.name", "Name")}</th>
+                  <th className="px-3 py-3 font-medium">{t("calls.campaigns.columns.status", "Status")}</th>
+                  <th className="px-3 py-3 font-medium">{t("calls.campaigns.columns.client", "Client")}</th>
+                  <th className="px-3 py-3 font-medium">{t("calls.campaigns.columns.contacts", "Contacts")}</th>
+                  <th className="px-3 py-3 font-medium">{t("calls.campaigns.columns.progress", "Progress")}</th>
+                  <th className="px-3 py-3 font-medium">{t("calls.campaigns.columns.connectRate", "Connect Rate")}</th>
+                  <th className="px-3 py-3 font-medium">{t("calls.campaigns.columns.scheduled", "Scheduled")}</th>
+                  <th className="px-6 py-3 text-right font-medium">{t("calls.campaigns.columns.action", "Action")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -121,17 +123,17 @@ export default function CampaignsPage() {
                       <td className="px-6 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1">
                           {c.status === "running" && (
-                            <button title="Pause" className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10">
+                            <button title={t("calls.campaigns.actions.pause", "Pause")} className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10">
                               <Pause size={14} />
                             </button>
                           )}
                           {c.status === "paused" && (
-                            <button title="Resume" className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10">
+                            <button title={t("calls.campaigns.actions.resume", "Resume")} className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10">
                               <Play size={14} />
                             </button>
                           )}
                           <button
-                            title="View"
+                            title={t("calls.campaigns.actions.view", "View")}
                             onClick={() => setView({ mode: "detail", campaign: c })}
                             className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10"
                           >

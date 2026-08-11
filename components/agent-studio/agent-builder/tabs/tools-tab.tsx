@@ -5,10 +5,12 @@ import { Wrench, Plug, FlaskConical, X } from "lucide-react";
 import { tools, mcpConnections } from "@/lib/agent-studio-data";
 import { TabPanel } from "./shared";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
 export function ToolsKbTab({ agentId }: { agentId: string }) {
+  const t = useT();
   const [attachedTools, setAttachedTools] = useState<string[]>(
-    tools.filter((t) => t.usedByAgentIds.includes(agentId)).map((t) => t.id)
+    tools.filter((tool) => tool.usedByAgentIds.includes(agentId)).map((tool) => tool.id)
   );
   const [attachedMcps, setAttachedMcps] = useState<string[]>(
     mcpConnections.filter((m) => m.usedByAgentIds.includes(agentId)).map((m) => m.id)
@@ -36,15 +38,15 @@ export function ToolsKbTab({ agentId }: { agentId: string }) {
     <TabPanel>
       <div className="flex items-center gap-2 border-b border-accent-teal-200/50 pb-2 text-accent-teal-700 dark:border-accent-teal-500/20 dark:text-accent-teal-300">
         <Wrench size={15} />
-        <h3 className="text-sm font-bold">Tools</h3>
+        <h3 className="text-sm font-bold">{t("agentStudio.builder.tabs.tools.toolsSectionTitle", "Tools")}</h3>
       </div>
       <div className="flex flex-wrap gap-2">
-        {tools.map((t) => {
-          const attached = attachedTools.includes(t.id);
+        {tools.map((tool) => {
+          const attached = attachedTools.includes(tool.id);
           return (
             <button
-              key={t.id}
-              onClick={() => toggleTool(t.id)}
+              key={tool.id}
+              onClick={() => toggleTool(tool.id)}
               className={cn(
                 "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
                 attached
@@ -52,7 +54,7 @@ export function ToolsKbTab({ agentId }: { agentId: string }) {
                   : "bg-ink/5 text-ink-muted hover:bg-ink/10 dark:bg-white/10 dark:text-ink-dark-muted"
               )}
             >
-              {t.name}
+              {tool.name}
             </button>
           );
         })}
@@ -61,21 +63,21 @@ export function ToolsKbTab({ agentId }: { agentId: string }) {
       {attachedTools.length > 0 && (
         <div className="flex flex-col gap-2">
           {attachedTools.map((id) => {
-            const t = tools.find((x) => x.id === id)!;
+            const tool = tools.find((x) => x.id === id)!;
             return (
               <div key={id} className="flex items-center justify-between rounded-xl bg-base px-4 py-2.5 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-ink dark:text-ink-dark">{t.name}</span>
+                  <span className="text-sm font-medium text-ink dark:text-ink-dark">{tool.name}</span>
                   <button onClick={() => toggleTool(id)} className="text-ink-muted hover:text-status-danger-text dark:text-ink-dark-muted">
                     <X size={13} />
                   </button>
                 </div>
                 <button
-                  onClick={() => testInContext(id, t.name)}
+                  onClick={() => testInContext(id, tool.name)}
                   className="flex items-center gap-1.5 rounded-lg bg-accent-teal-50 px-2.5 py-1 text-[11px] font-medium text-accent-teal-700 hover:brightness-95 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
                 >
                   <FlaskConical size={11} />
-                  {testingId === id ? "Testing…" : "Test in context"}
+                  {testingId === id ? t("agentStudio.builder.tabs.tools.testing", "Testing…") : t("agentStudio.builder.tabs.tools.testInContext", "Test in context")}
                 </button>
               </div>
             );
@@ -91,7 +93,7 @@ export function ToolsKbTab({ agentId }: { agentId: string }) {
 
       <div className="mt-4 flex items-center gap-2 border-b border-accent-teal-200/50 pb-2 text-accent-teal-700 dark:border-accent-teal-500/20 dark:text-accent-teal-300">
         <Plug size={15} />
-        <h3 className="text-sm font-bold">MCP Connections</h3>
+        <h3 className="text-sm font-bold">{t("agentStudio.builder.tabs.tools.mcpConnections", "MCP Connections")}</h3>
       </div>
       <div className="flex flex-wrap gap-2">
         {mcpConnections.map((m) => {

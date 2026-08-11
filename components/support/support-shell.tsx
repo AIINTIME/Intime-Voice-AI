@@ -2,6 +2,7 @@
 
 import { TopBar } from "@/components/top-bar";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
 /** Page header — single h-14 row with title (via TopBar) + inline stat strip. No sub-tab bar: this page has no sub-items. */
 export function SupportPageHeader({
@@ -11,9 +12,10 @@ export function SupportPageHeader({
   title: string;
   stats: { label: string; value: string; tone?: "default" | "danger" }[];
 }) {
+  const t = useT();
   return (
     <div className="flex shrink-0 flex-col">
-      <TopBar title={title} subtitle="Support" />
+      <TopBar title={title} subtitle={t("support.shell.defaultSubtitle", "Support")} />
       <div className="flex h-14 w-full shrink-0 items-center gap-6 border-b border-ink/10 bg-base/60 px-6 dark:border-white/10 dark:bg-white/[0.02]">
         {stats.map((s) => (
           <div key={s.label} className="flex items-baseline gap-1.5">

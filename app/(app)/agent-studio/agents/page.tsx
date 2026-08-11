@@ -9,6 +9,7 @@ import { AgentStatusPill, RegressionResultPill } from "@/components/agent-studio
 import { agents, type Agent } from "@/lib/agent-studio-data";
 import { clients } from "@/lib/calls-data";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString("en-US", {
@@ -21,6 +22,7 @@ function fmtDate(iso: string) {
 }
 
 export default function AgentsPage() {
+  const t = useT();
   const [clientFilter, setClientFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
@@ -36,28 +38,28 @@ export default function AgentsPage() {
 
   return (
     <>
-      <AgentStudioPageHeader title="Agents" />
+      <AgentStudioPageHeader title={t("agentStudio.agents.list.title", "Agents")} />
 
       <ToolbarRow>
         <ToolbarSelect
           value={clientFilter}
           onChange={setClientFilter}
-          options={[{ label: "All Clients", value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
+          options={[{ label: t("agentStudio.agents.list.allClients", "All Clients"), value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
         />
         <ToolbarSelect
           value={statusFilter}
           onChange={setStatusFilter}
           options={[
-            { label: "All Statuses", value: "all" },
-            { label: "Draft", value: "draft" },
-            { label: "Active", value: "active" },
-            { label: "Paused", value: "paused" },
+            { label: t("agentStudio.agents.list.allStatuses", "All Statuses"), value: "all" },
+            { label: t("agentStudio.agents.list.status.draft", "Draft"), value: "draft" },
+            { label: t("agentStudio.agents.list.status.active", "Active"), value: "active" },
+            { label: t("agentStudio.agents.list.status.paused", "Paused"), value: "paused" },
           ]}
         />
-        <ToolbarSearch value={search} onChange={setSearch} placeholder="Search by name…" />
+        <ToolbarSearch value={search} onChange={setSearch} placeholder={t("agentStudio.agents.list.searchPlaceholder", "Search by name…")} />
         <div className="ml-auto">
           <PurpleButton>
-            <Bot size={15} /> New Agent
+            <Bot size={15} /> {t("agentStudio.agents.list.newAgent", "New Agent")}
           </PurpleButton>
         </div>
       </ToolbarRow>
@@ -67,13 +69,13 @@ export default function AgentsPage() {
           <table className="w-full table-fixed border-collapse text-sm">
             <thead>
               <tr className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:border-white/10 dark:bg-white/[0.03] dark:text-ink-dark-muted">
-                <th className="w-[22%] px-4 py-3">Name</th>
-                <th className="w-[13%] px-4 py-3">Client</th>
-                <th className="w-[10%] px-4 py-3">Type</th>
-                <th className="w-[11%] px-4 py-3">Status</th>
-                <th className="w-[11%] px-4 py-3">Live Version</th>
-                <th className="w-[14%] px-4 py-3">Last Regression</th>
-                <th className="w-[14%] px-4 py-3">Last Edited</th>
+                <th className="w-[22%] px-4 py-3">{t("agentStudio.agents.list.columns.name", "Name")}</th>
+                <th className="w-[13%] px-4 py-3">{t("agentStudio.agents.list.columns.client", "Client")}</th>
+                <th className="w-[10%] px-4 py-3">{t("agentStudio.agents.list.columns.type", "Type")}</th>
+                <th className="w-[11%] px-4 py-3">{t("agentStudio.agents.list.columns.status", "Status")}</th>
+                <th className="w-[11%] px-4 py-3">{t("agentStudio.agents.list.columns.liveVersion", "Live Version")}</th>
+                <th className="w-[14%] px-4 py-3">{t("agentStudio.agents.list.columns.lastRegression", "Last Regression")}</th>
+                <th className="w-[14%] px-4 py-3">{t("agentStudio.agents.list.columns.lastEdited", "Last Edited")}</th>
                 <th className="w-[5%] px-4 py-3" />
               </tr>
             </thead>
@@ -84,7 +86,7 @@ export default function AgentsPage() {
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan={8} className="px-4 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                    No agents match these filters.
+                    {t("agentStudio.agents.list.emptyState", "No agents match these filters.")}
                   </td>
                 </tr>
               )}
@@ -130,13 +132,14 @@ function AgentRow({ agent }: { agent: Agent }) {
 }
 
 function RowMenu({ agent }: { agent: Agent }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <div className="relative inline-block">
       <button
         onClick={() => setOpen((o) => !o)}
         className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
-        aria-label="Row actions"
+        aria-label={t("agentStudio.agents.list.rowActions", "Row actions")}
       >
         <MoreVertical size={15} />
       </button>
@@ -148,13 +151,13 @@ function RowMenu({ agent }: { agent: Agent }) {
               href={`/agent-studio/agents/${agent.id}`}
               className={cn("block px-3 py-2 text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5")}
             >
-              Open
+              {t("agentStudio.agents.list.rowMenu.open", "Open")}
             </Link>
             <button className="block w-full px-3 py-2 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5">
-              Duplicate
+              {t("agentStudio.agents.list.rowMenu.duplicate", "Duplicate")}
             </button>
             <button className="block w-full px-3 py-2 text-left text-sm text-status-danger-text hover:bg-status-danger-bg dark:text-status-danger dark:hover:bg-status-danger/10">
-              Archive
+              {t("agentStudio.agents.list.rowMenu.archive", "Archive")}
             </button>
           </div>
         </>

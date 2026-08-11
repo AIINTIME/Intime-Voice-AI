@@ -7,6 +7,7 @@ import { FormField, TextInput } from "@/components/settings/form-field";
 import { SettingsSection, SaveButton } from "@/components/settings/settings-section";
 import { useSettings } from "@/lib/settings-context";
 import type { IndustryType, OrgStatus } from "@/lib/mock-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 const statusVariant: Record<OrgStatus, "success" | "warning" | "neutral"> = {
   active: "success",
@@ -15,6 +16,7 @@ const statusVariant: Record<OrgStatus, "success" | "warning" | "neutral"> = {
 };
 
 export function OrganizationTab() {
+  const t = useT();
   const { activeOrg, setActiveOrgIndustry } = useSettings();
 
   const [name, setName] = useState(activeOrg.name);
@@ -35,8 +37,11 @@ export function OrganizationTab() {
 
   return (
     <SettingsSection
-      title="Organization"
-      description="Your organization's identity and statutory registration. Appears on invoices and every record generated in the platform."
+      title={t("settings.organization.title", "Organization")}
+      description={t(
+        "settings.organization.description",
+        "Your organization's identity and statutory registration. Appears on invoices and every record generated in the platform."
+      )}
       bodyClassName="overflow-y-auto scrollbar-thin"
     >
       <div className="max-w-2xl">
@@ -46,10 +51,10 @@ export function OrganizationTab() {
           </div>
           <div>
             <button className="flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark">
-              <ImageUp size={15} /> Upload logo
+              <ImageUp size={15} /> {t("settings.organization.uploadLogo", "Upload logo")}
             </button>
             <p className="mt-1.5 text-[11px] text-ink-muted dark:text-ink-dark-muted">
-              SVG or PNG · transparent · up to 1 MB.
+              {t("settings.organization.uploadLogoHint", "SVG or PNG · transparent · up to 1 MB.")}
             </p>
           </div>
         </div>
@@ -57,44 +62,49 @@ export function OrganizationTab() {
         <div className="mt-6 h-px bg-ink/10 dark:bg-white/10" />
 
         <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5">
-          <FormField label="Firm name" className="col-span-2">
+          <FormField label={t("settings.organization.firmName", "Firm name")} className="col-span-2">
             <TextInput value={name} onChange={setName} />
           </FormField>
 
-          <FormField label="Firm registration no. (FRN)">
+          <FormField label={t("settings.organization.registrationNo", "Firm registration no. (FRN)")}>
             <TextInput value={registrationNo} onChange={setRegistrationNo} placeholder="FRN-XXXX-YYYY-NNN" />
           </FormField>
 
-          <FormField label="GSTIN">
+          <FormField label={t("settings.organization.gstin", "GSTIN")}>
             <TextInput value={gstin} onChange={setGstin} placeholder="22AAAAA0000A1Z5" />
           </FormField>
 
-          <FormField label="PAN">
+          <FormField label={t("settings.organization.pan", "PAN")}>
             <TextInput value={pan} onChange={setPan} placeholder="AAAAA0000A" />
           </FormField>
 
-          <FormField label="Registered address">
+          <FormField label={t("settings.organization.registeredAddress", "Registered address")}>
             <TextInput value={registeredAddress} onChange={setRegisteredAddress} placeholder="Street, City, State, PIN" />
           </FormField>
 
           <FormField
-            label="Industry"
-            hint="Surfaces a platform-wide banner for whoever is working in this org."
+            label={t("settings.organization.industry", "Industry")}
+            hint={t("settings.organization.industryHint", "Surfaces a platform-wide banner for whoever is working in this org.")}
           >
             <TextInput value={industry} onChange={setIndustry} placeholder="e.g. Education" />
           </FormField>
 
-          <FormField label="Timezone">
+          <FormField label={t("settings.organization.timezone", "Timezone")}>
             <TextInput value={timezone} onChange={setTimezone} />
           </FormField>
 
-          <FormField label="Region" hint="Locked to India per DPDP — not editable here.">
+          <FormField
+            label={t("settings.organization.region", "Region")}
+            hint={t("settings.organization.regionHint", "Locked to India per DPDP — not editable here.")}
+          >
             <TextInput value={activeOrg.region} disabled />
           </FormField>
 
-          <FormField label="Status">
+          <FormField label={t("settings.organization.status", "Status")}>
             <div>
-              <StatusPill status={statusVariant[activeOrg.status]}>{activeOrg.status}</StatusPill>
+              <StatusPill status={statusVariant[activeOrg.status]}>
+                {t(`settings.organization.statusValue.${activeOrg.status}`, activeOrg.status)}
+              </StatusPill>
             </div>
           </FormField>
         </div>
@@ -103,10 +113,10 @@ export function OrganizationTab() {
           {confirmation && (
             <span className="flex items-center gap-1.5 text-xs font-medium text-accent-deepblue-600 dark:text-accent-deepblue-400">
               <CheckCircle2 size={14} />
-              Industry updated — this now shows across the platform.
+              {t("settings.organization.industryUpdated", "Industry updated — this now shows across the platform.")}
             </span>
           )}
-          <SaveButton onClick={handleSave} label="Review & save" />
+          <SaveButton onClick={handleSave} label={t("settings.organization.reviewAndSave", "Review & save")} />
         </div>
       </div>
     </SettingsSection>

@@ -1,39 +1,48 @@
+"use client";
+
 import { StatusPill } from "@/components/ui/status-pill";
 import type { AgentStatus, RegressionBadge, ScenarioResult, MCPAuthStatus, EmbeddingStatus, ToolTestStatus } from "@/lib/agent-studio-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 export function RegressionResultPill({ result }: { result: RegressionBadge }) {
-  if (result === "pass") return <StatusPill status="success">Pass</StatusPill>;
-  if (result === "fail") return <StatusPill status="danger">Fail</StatusPill>;
-  return <StatusPill status="neutral">Never run</StatusPill>;
+  const t = useT();
+  if (result === "pass") return <StatusPill status="success">{t("agentStudio.badges.pass", "Pass")}</StatusPill>;
+  if (result === "fail") return <StatusPill status="danger">{t("agentStudio.badges.fail", "Fail")}</StatusPill>;
+  return <StatusPill status="neutral">{t("agentStudio.badges.neverRun", "Never run")}</StatusPill>;
 }
 
 export function ScenarioResultPill({ result }: { result: ScenarioResult }) {
-  if (result === "pass") return <StatusPill status="success">Pass</StatusPill>;
-  if (result === "fail") return <StatusPill status="danger">Fail</StatusPill>;
-  if (result === "running") return <StatusPill status="info">Running…</StatusPill>;
-  return <StatusPill status="neutral">Pending</StatusPill>;
+  const t = useT();
+  if (result === "pass") return <StatusPill status="success">{t("agentStudio.badges.pass", "Pass")}</StatusPill>;
+  if (result === "fail") return <StatusPill status="danger">{t("agentStudio.badges.fail", "Fail")}</StatusPill>;
+  if (result === "running") return <StatusPill status="info">{t("agentStudio.badges.running", "Running…")}</StatusPill>;
+  return <StatusPill status="neutral">{t("agentStudio.badges.pending", "Pending")}</StatusPill>;
 }
 
 export function AgentStatusPill({ status }: { status: AgentStatus }) {
-  if (status === "active") return <StatusPill status="success">Active</StatusPill>;
-  if (status === "paused") return <StatusPill status="warning">Paused</StatusPill>;
-  return <StatusPill status="neutral">Draft</StatusPill>;
+  const t = useT();
+  if (status === "active") return <StatusPill status="success">{t("agentStudio.badges.active", "Active")}</StatusPill>;
+  if (status === "paused") return <StatusPill status="warning">{t("agentStudio.badges.paused", "Paused")}</StatusPill>;
+  return <StatusPill status="neutral">{t("agentStudio.badges.draft", "Draft")}</StatusPill>;
 }
 
 export function MCPAuthPill({ status }: { status: MCPAuthStatus }) {
-  if (status === "connected") return <StatusPill status="success">Connected</StatusPill>;
-  if (status === "expired") return <StatusPill status="warning">Expired</StatusPill>;
-  return <StatusPill status="danger">Error</StatusPill>;
+  const t = useT();
+  if (status === "connected") return <StatusPill status="success">{t("agentStudio.badges.connected", "Connected")}</StatusPill>;
+  if (status === "expired") return <StatusPill status="warning">{t("agentStudio.badges.expired", "Expired")}</StatusPill>;
+  return <StatusPill status="danger">{t("agentStudio.badges.error", "Error")}</StatusPill>;
 }
 
 export function EmbeddingStatusPill({ status }: { status: EmbeddingStatus }) {
-  if (status === "synced") return <StatusPill status="success">Synced</StatusPill>;
-  if (status === "syncing") return <StatusPill status="info">Syncing…</StatusPill>;
-  return <StatusPill status="warning">Stale</StatusPill>;
+  const t = useT();
+  if (status === "synced") return <StatusPill status="success">{t("agentStudio.badges.synced", "Synced")}</StatusPill>;
+  if (status === "syncing") return <StatusPill status="info">{t("agentStudio.badges.syncing", "Syncing…")}</StatusPill>;
+  return <StatusPill status="warning">{t("agentStudio.badges.stale", "Stale")}</StatusPill>;
 }
 
 export function ToolTestPill({ status }: { status: ToolTestStatus }) {
-  if (status === "passed") return <StatusPill status="success">Passed</StatusPill>;
-  if (status === "failed") return <StatusPill status="danger">Failed</StatusPill>;
-  return <StatusPill status="neutral">Never tested</StatusPill>;
+  const t = useT();
+  if (status === "passed") return <StatusPill status="success">{t("agentStudio.badges.passed", "Passed")}</StatusPill>;
+  if (status === "failed") return <StatusPill status="danger">{t("agentStudio.badges.failed", "Failed")}</StatusPill>;
+  return <StatusPill status="neutral">{t("agentStudio.badges.neverTested", "Never tested")}</StatusPill>;
 }

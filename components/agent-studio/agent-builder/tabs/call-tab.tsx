@@ -5,8 +5,10 @@ import { PhoneCall, ShieldCheck, AlertTriangle } from "lucide-react";
 import { Field, Select, TabPanel } from "./shared";
 import { trunks } from "@/lib/calls-data";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
 export function CallTab() {
+  const t = useT();
   const [start, setStart] = useState("09:00");
   const [end, setEnd] = useState("19:00");
   const [dndScrub, setDndScrub] = useState(true);
@@ -18,10 +20,10 @@ export function CallTab() {
     <TabPanel>
       <div className="flex items-center gap-2 border-b border-accent-blue-200/50 pb-2 text-accent-blue-700 dark:border-accent-blue-500/20 dark:text-accent-blue-300">
         <PhoneCall size={15} />
-        <h3 className="text-sm font-bold">Telephony & Compliance</h3>
+        <h3 className="text-sm font-bold">{t("agentStudio.builder.tabs.call.sectionTitle", "Telephony & Compliance")}</h3>
       </div>
 
-      <Field label="Calling Hours Window">
+      <Field label={t("agentStudio.builder.tabs.call.callingHoursWindow", "Calling Hours Window")}>
         <div className="flex items-center gap-2">
           <input
             type="time"
@@ -29,7 +31,7 @@ export function CallTab() {
             onChange={(e) => setStart(e.target.value)}
             className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
           />
-          <span className="text-ink-muted dark:text-ink-dark-muted">to</span>
+          <span className="text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.builder.tabs.call.to", "to")}</span>
           <input
             type="time"
             value={end}
@@ -39,7 +41,7 @@ export function CallTab() {
         </div>
         {!withinTraiHours && (
           <p className="mt-1 flex items-center gap-1 text-xs text-status-danger-text dark:text-status-danger">
-            <AlertTriangle size={12} /> Outside TRAI-permitted window (8:00 AM–9:00 PM)
+            <AlertTriangle size={12} /> {t("agentStudio.builder.tabs.call.outsideTraiWindow", "Outside TRAI-permitted window (8:00 AM–9:00 PM)")}
           </p>
         )}
       </Field>
@@ -52,15 +54,18 @@ export function CallTab() {
           className="mt-0.5 h-4 w-4 rounded accent-accent-blue-500"
         />
         <div>
-          <p className="text-sm font-medium text-ink dark:text-ink-dark">Require DND scrub before dialing</p>
+          <p className="text-sm font-medium text-ink dark:text-ink-dark">{t("agentStudio.builder.tabs.call.requireDndScrub", "Require DND scrub before dialing")}</p>
           <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
-            Same hard compliance gate used at the Campaign level — outbound calls to DND-flagged contacts are suppressed.
+            {t(
+              "agentStudio.builder.tabs.call.requireDndScrubHint",
+              "Same hard compliance gate used at the Campaign level — outbound calls to DND-flagged contacts are suppressed."
+            )}
           </p>
         </div>
       </label>
 
-      <Field label="SIP Trunk">
-        <Select value={trunk} onChange={setTrunk} options={trunks.map((t) => t.label)} />
+      <Field label={t("agentStudio.builder.tabs.call.sipTrunk", "SIP Trunk")}>
+        <Select value={trunk} onChange={setTrunk} options={trunks.map((tr) => tr.label)} />
       </Field>
 
       <div
@@ -78,7 +83,9 @@ export function CallTab() {
         )}
         <div>
           <p className="font-semibold">
-            {dndScrub && withinTraiHours ? "Agent-level compliance gate passed" : "Compliance gate not yet satisfied"}
+            {dndScrub && withinTraiHours
+              ? t("agentStudio.builder.tabs.call.complianceGatePassed", "Agent-level compliance gate passed")
+              : t("agentStudio.builder.tabs.call.complianceGateNotSatisfied", "Compliance gate not yet satisfied")}
           </p>
         </div>
       </div>

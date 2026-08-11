@@ -8,8 +8,10 @@ import {
 } from "@/components/settings/settings-table";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { activeSessions } from "@/lib/mock-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 export function SecurityTab() {
+  const t = useT();
   const [sessions, setSessions] = useState(activeSessions);
 
   const revoke = (id: string) => {
@@ -19,16 +21,16 @@ export function SecurityTab() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto scrollbar-thin">
       <SettingsSection
-        title="Active sessions"
-        description="Devices currently signed in to this account."
+        title={t("settings.security.title", "Active sessions")}
+        description={t("settings.security.description", "Devices currently signed in to this account.")}
         className="flex-1"
         bodyClassName="flex min-h-0 flex-col"
       >
         <SettingsTable
           columns={[
-            { key: "device", label: "Device", width: "34%" },
-            { key: "location", label: "Location", width: "24%" },
-            { key: "active", label: "Last Active", width: "22%" },
+            { key: "device", label: t("settings.security.columns.device", "Device"), width: "34%" },
+            { key: "location", label: t("settings.security.columns.location", "Location"), width: "24%" },
+            { key: "active", label: t("settings.security.columns.lastActive", "Last Active"), width: "22%" },
             { key: "action", label: "", width: "20%", align: "right" },
           ]}
         >
@@ -40,14 +42,14 @@ export function SecurityTab() {
               <SettingsTableCell align="right">
                 {s.isCurrent ? (
                   <span className="text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
-                    this device
+                    {t("settings.security.thisDevice", "this device")}
                   </span>
                 ) : (
                   <button
                     onClick={() => revoke(s.id)}
                     className="text-xs font-medium text-status-danger-text hover:underline dark:text-status-danger"
                   >
-                    Revoke
+                    {t("settings.security.revoke", "Revoke")}
                   </button>
                 )}
               </SettingsTableCell>

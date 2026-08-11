@@ -1,0 +1,32 @@
+{
+  "common": {
+    "save": "Guardar cambios",
+    "saved": "Guardado",
+    "cancel": "Cancelar",
+    "add": "Añadir",
+    "remove": "Eliminar",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "search": "Buscar",
+    "loading": "Cargando…"
+  },
+  "settings": {
+    "personalization": {
+      "title": "Personalización",
+      "description": "Comportamiento del espacio de trabajo, apariencia e idioma — solo para ti.",
+      "landingTab": "Grupo de pestañas de inicio predeterminado",
+      "landingTabHint": "A dónde llegas después de iniciar sesión.",
+      "density": "Densidad de tabla predeterminada",
+      "densityHint": "Se aplica a toda la plataforma para este usuario.",
+      "savedFilters": "Filtros predeterminados guardados",
+      "savedFiltersHint": "Se establece como la vista predeterminada al abrir una página.",
+      "newFilterPlaceholder": "Nombra un filtro guardado…",
+      "theme": "Tema",
+      "themeHint": "Se aplica de inmediato en toda la plataforma.",
+      "language": "Idioma",
+      "languageHint": "Se aplica de inmediato en toda la plataforma.",
+      "dateFormat": "Formato de fecha",
+      "timeFormat": "Formato de hora"
+    }
+  }
+}

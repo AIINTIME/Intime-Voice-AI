@@ -8,25 +8,27 @@ import { ToolTestPill } from "@/components/agent-studio/badges";
 import { Drawer } from "@/components/ui/drawer";
 import { tools, type Tool, type ToolType } from "@/lib/agent-studio-data";
 import { StatusPill } from "@/components/ui/status-pill";
-
-const typeOptions: { label: string; value: string }[] = [
-  { label: "All Types", value: "all" },
-  { label: "Function", value: "function" },
-  { label: "API", value: "API" },
-  { label: "Transfer", value: "transfer" },
-  { label: "Booking", value: "booking" },
-];
+import { useT } from "@/lib/i18n/language-provider";
 
 export default function ToolsPage() {
+  const t = useT();
+  const typeOptions: { label: string; value: string }[] = [
+    { label: t("agentStudio.tools.allTypes", "All Types"), value: "all" },
+    { label: t("agentStudio.tools.types.function", "Function"), value: "function" },
+    { label: t("agentStudio.tools.types.api", "API"), value: "API" },
+    { label: t("agentStudio.tools.types.transfer", "Transfer"), value: "transfer" },
+    { label: t("agentStudio.tools.types.booking", "Booking"), value: "booking" },
+  ];
+
   const [typeFilter, setTypeFilter] = useState("all");
   const [scopeFilter, setScopeFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [detail, setDetail] = useState<Tool | null>(null);
 
   const scopeOptions = [
-    { label: "All Scopes", value: "all" },
-    { label: "Global", value: "global" },
-    ...Array.from(new Set(tools.map((t) => t.scope).filter((s) => s !== "global"))).map((s) => ({ label: s as string, value: s as string })),
+    { label: t("agentStudio.tools.allScopes", "All Scopes"), value: "all" },
+    { label: t("agentStudio.tools.global", "Global"), value: "global" },
+    ...Array.from(new Set(tools.map((tool) => tool.scope).filter((s) => s !== "global"))).map((s) => ({ label: s as string, value: s as string })),
   ];
 
   const filtered = useMemo(() => {
@@ -40,15 +42,15 @@ export default function ToolsPage() {
 
   return (
     <>
-      <AgentStudioPageHeader title="Tools" />
+      <AgentStudioPageHeader title={t("agentStudio.tools.title", "Tools")} />
 
       <ToolbarRow>
         <ToolbarSelect value={typeFilter} onChange={setTypeFilter} options={typeOptions} />
         <ToolbarSelect value={scopeFilter} onChange={setScopeFilter} options={scopeOptions} />
-        <ToolbarSearch value={search} onChange={setSearch} placeholder="Search tools…" />
+        <ToolbarSearch value={search} onChange={setSearch} placeholder={t("agentStudio.tools.searchPlaceholder", "Search tools…")} />
         <div className="ml-auto">
           <PurpleButton>
-            <Plus size={15} /> New Tool
+            <Plus size={15} /> {t("agentStudio.tools.newTool", "New Tool")}
           </PurpleButton>
         </div>
       </ToolbarRow>
@@ -58,43 +60,43 @@ export default function ToolsPage() {
           <table className="w-full table-fixed border-collapse text-sm">
             <thead>
               <tr className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:border-white/10 dark:bg-white/[0.03] dark:text-ink-dark-muted">
-                <th className="w-[22%] px-4 py-3">Name</th>
-                <th className="w-[13%] px-4 py-3">Type</th>
-                <th className="w-[15%] px-4 py-3">Scope</th>
-                <th className="w-[18%] px-4 py-3">Used By</th>
-                <th className="w-[17%] px-4 py-3">Last Tested</th>
+                <th className="w-[22%] px-4 py-3">{t("agentStudio.tools.columns.name", "Name")}</th>
+                <th className="w-[13%] px-4 py-3">{t("agentStudio.tools.columns.type", "Type")}</th>
+                <th className="w-[15%] px-4 py-3">{t("agentStudio.tools.columns.scope", "Scope")}</th>
+                <th className="w-[18%] px-4 py-3">{t("agentStudio.tools.columns.usedBy", "Used By")}</th>
+                <th className="w-[17%] px-4 py-3">{t("agentStudio.tools.columns.lastTested", "Last Tested")}</th>
                 <th className="w-[15%] px-4 py-3" />
               </tr>
             </thead>
             <tbody>
-              {filtered.map((t) => (
+              {filtered.map((tool) => (
                 <tr
-                  key={t.id}
+                  key={tool.id}
                   className="cursor-pointer border-b border-ink/10 transition-colors hover:bg-accent-purple-50/40 dark:border-white/10 dark:hover:bg-accent-purple-500/[0.06]"
-                  onClick={() => setDetail(t)}
+                  onClick={() => setDetail(tool)}
                 >
-                  <td className="truncate px-4 py-3 font-medium text-ink dark:text-ink-dark">{t.name}</td>
+                  <td className="truncate px-4 py-3 font-medium text-ink dark:text-ink-dark">{tool.name}</td>
                   <td className="px-4 py-3">
-                    <TypeBadge type={t.type} />
+                    <TypeBadge type={tool.type} />
                   </td>
                   <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">
-                    {t.scope === "global" ? "Global" : t.scope}
+                    {tool.scope === "global" ? t("agentStudio.tools.global", "Global") : tool.scope}
                   </td>
                   <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">
-                    {t.usedByAgentIds.length} agent{t.usedByAgentIds.length !== 1 ? "s" : ""}
+                    {tool.usedByAgentIds.length} {tool.usedByAgentIds.length !== 1 ? t("agentStudio.tools.agentsPlural", "agents") : t("agentStudio.tools.agentSingular", "agent")}
                   </td>
                   <td className="px-4 py-3">
-                    <ToolTestPill status={t.lastTestStatus} />
+                    <ToolTestPill status={tool.lastTestStatus} />
                   </td>
                   <td className="px-4 py-3 text-right">
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        setDetail(t);
+                        setDetail(tool);
                       }}
                       className="text-xs font-medium text-accent-purple-600 hover:underline dark:text-accent-purple-300"
                     >
-                      Open
+                      {t("agentStudio.tools.open", "Open")}
                     </button>
                   </td>
                 </tr>
@@ -102,7 +104,7 @@ export default function ToolsPage() {
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-4 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                    No tools match these filters.
+                    {t("agentStudio.tools.emptyState", "No tools match these filters.")}
                   </td>
                 </tr>
               )}
@@ -124,6 +126,7 @@ function TypeBadge({ type }: { type: ToolType }) {
 }
 
 function ToolDetail({ tool }: { tool: Tool }) {
+  const t = useT();
   const [payload, setPayload] = useState(
     JSON.stringify(Object.fromEntries(tool.paramsIn.map((p) => [p.name, p.type === "number" ? 0 : p.type === "boolean" ? false : ""])), null, 2)
   );
@@ -153,15 +156,15 @@ function ToolDetail({ tool }: { tool: Tool }) {
     <div className="grid h-full grid-cols-2 gap-0">
       {/* Schema editor — 6 cols */}
       <div className="flex flex-col gap-4 border-r border-ink/10 p-6 dark:border-white/10">
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">Params In</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.tools.detail.paramsIn", "Params In")}</p>
         <ParamTable params={tool.paramsIn} />
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">Params Out</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.tools.detail.paramsOut", "Params Out")}</p>
         <ParamTable params={tool.paramsOut} />
       </div>
 
       {/* Test harness — 6 cols */}
       <div className="flex flex-col gap-4 p-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">Test Harness</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.tools.detail.testHarness", "Test Harness")}</p>
         <textarea
           value={payload}
           onChange={(e) => setPayload(e.target.value)}
@@ -173,11 +176,11 @@ function ToolDetail({ tool }: { tool: Tool }) {
           disabled={firing}
           className="flex items-center justify-center gap-2 rounded-xl bg-accent-teal-50 px-4 py-2 text-sm font-medium text-accent-teal-700 hover:brightness-95 disabled:opacity-50 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
         >
-          <PlayCircle size={15} /> {firing ? "Firing…" : "Fire Test Payload"}
+          <PlayCircle size={15} /> {firing ? t("agentStudio.tools.detail.firing", "Firing…") : t("agentStudio.tools.detail.fireTestPayload", "Fire Test Payload")}
         </button>
         {response && (
           <div>
-            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">Raw Response</p>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.tools.detail.rawResponse", "Raw Response")}</p>
             <pre className="scrollbar-thin overflow-x-auto rounded-xl bg-[#0F1220] px-4 py-3 font-mono text-xs text-accent-teal-300">
               {response}
             </pre>
@@ -189,8 +192,9 @@ function ToolDetail({ tool }: { tool: Tool }) {
 }
 
 function ParamTable({ params }: { params: Tool["paramsIn"] }) {
+  const t = useT();
   if (params.length === 0) {
-    return <p className="text-xs text-ink-muted dark:text-ink-dark-muted">No fields.</p>;
+    return <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.tools.detail.noFields", "No fields.")}</p>;
   }
   return (
     <div className="flex flex-col gap-1.5">
@@ -199,7 +203,7 @@ function ParamTable({ params }: { params: Tool["paramsIn"] }) {
           <div className="flex items-center gap-2">
             <span className="font-mono font-semibold text-ink dark:text-ink-dark">{p.name}</span>
             <span className="rounded bg-ink/5 px-1.5 py-0.5 text-[10px] text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted">{p.type}</span>
-            {p.required && <span className="text-[10px] font-semibold text-status-danger-text dark:text-status-danger">required</span>}
+            {p.required && <span className="text-[10px] font-semibold text-status-danger-text dark:text-status-danger">{t("agentStudio.tools.detail.required", "required")}</span>}
           </div>
           <p className="mt-0.5 text-ink-muted dark:text-ink-dark-muted">{p.description}</p>
         </div>

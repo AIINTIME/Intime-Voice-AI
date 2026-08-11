@@ -9,6 +9,7 @@ import {
   type CalculatorScenario,
   type LeadCostInputs,
 } from "@/lib/widgets-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 const defaultInputs: LeadCostInputs = {
   monthlyLeadVolume: 500,
@@ -26,6 +27,7 @@ function fmtDate(iso: string) {
 }
 
 export default function LeadCostCalculatorPage() {
+  const t = useT();
   const [scenarios, setScenarios] = useState<CalculatorScenario<"lead-cost">[]>(initialScenarios);
   const [inputs, setInputs] = useState<LeadCostInputs>(defaultInputs);
   const [scenarioName, setScenarioName] = useState("");
@@ -66,40 +68,40 @@ export default function LeadCostCalculatorPage() {
 
   return (
     <>
-      <WidgetsPageHeader title="Lead Cost Calculator" subtitle="Widgets" />
+      <WidgetsPageHeader title={t("widgets.leadCostCalculator.title", "Lead Cost Calculator")} subtitle={t("widgets.title", "Widgets")} />
 
       <ContentRegion className="px-6 py-5">
         <div className="mb-6 grid grid-cols-12 gap-5">
           {/* Input form — 6 span */}
           <div className="col-span-6 flex flex-col gap-4 rounded-2xl border border-ink/10 bg-white p-5 dark:border-white/10 dark:bg-white/[0.02]">
-            <p className="text-sm font-semibold text-ink dark:text-ink-dark">Inputs</p>
+            <p className="text-sm font-semibold text-ink dark:text-ink-dark">{t("widgets.leadCostCalculator.inputs", "Inputs")}</p>
             <NumberField
-              label="Monthly lead volume"
+              label={t("widgets.leadCostCalculator.monthlyLeadVolume", "Monthly lead volume")}
               value={inputs.monthlyLeadVolume}
               onChange={(v) => set("monthlyLeadVolume", v)}
-              unit="leads"
+              unit={t("widgets.leadCostCalculator.unit.leads", "leads")}
               min={0}
             />
             <NumberField
-              label="Current cost per lead (staff/vendor spend)"
+              label={t("widgets.leadCostCalculator.currentCostPerLead", "Current cost per lead (staff/vendor spend)")}
               value={inputs.currentCostPerLead}
               onChange={(v) => set("currentCostPerLead", v)}
               unit="₹"
               min={0}
             />
             <NumberField
-              label="VoiceOps est. cost per minute"
+              label={t("widgets.leadCostCalculator.voiceOpsCostPerMinute", "VoiceOps est. cost per minute")}
               value={inputs.voiceOpsCostPerMinute}
               onChange={(v) => set("voiceOpsCostPerMinute", v)}
-              unit="₹/min"
+              unit={t("widgets.leadCostCalculator.unit.perMin", "₹/min")}
               min={0}
               step={0.5}
             />
             <NumberField
-              label="Average call duration"
+              label={t("widgets.leadCostCalculator.avgCallDuration", "Average call duration")}
               value={inputs.avgCallDurationMinutes}
               onChange={(v) => set("avgCallDurationMinutes", v)}
-              unit="min"
+              unit={t("widgets.leadCostCalculator.unit.min", "min")}
               min={0}
               step={0.1}
             />
@@ -108,18 +110,18 @@ export default function LeadCostCalculatorPage() {
           {/* Output card — 6 span */}
           <div className="col-span-6">
             <OutputCard>
-              <OutputStat label="Current cost per lead" value={fmtCurrency(outputs.currentCostPerLead)} />
-              <OutputStat label="VoiceOps cost per lead" value={fmtCurrency(outputs.voiceOpsCostPerLead)} />
-              <OutputStat label="Savings" value={`${Math.round(outputs.savingsPercent * 100)}%`} emphasis />
+              <OutputStat label={t("widgets.leadCostCalculator.currentCostPerLeadOutput", "Current cost per lead")} value={fmtCurrency(outputs.currentCostPerLead)} />
+              <OutputStat label={t("widgets.leadCostCalculator.voiceOpsCostPerLead", "VoiceOps cost per lead")} value={fmtCurrency(outputs.voiceOpsCostPerLead)} />
+              <OutputStat label={t("widgets.leadCostCalculator.savings", "Savings")} value={`${Math.round(outputs.savingsPercent * 100)}%`} emphasis />
               <div className="flex items-center gap-2 border-t border-ink/10 pt-4 dark:border-white/10">
                 <input
                   value={scenarioName}
                   onChange={(e) => setScenarioName(e.target.value)}
-                  placeholder="Name this scenario, e.g. HIT Q3 Pitch"
+                  placeholder={t("widgets.leadCostCalculator.scenarioNamePlaceholder", "Name this scenario, e.g. HIT Q3 Pitch")}
                   className="flex-1 rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
                 />
                 <OrangeButton onClick={saveScenario} disabled={!scenarioName.trim()}>
-                  Save Scenario
+                  {t("widgets.leadCostCalculator.saveScenario", "Save Scenario")}
                 </OrangeButton>
               </div>
             </OutputCard>
@@ -127,7 +129,7 @@ export default function LeadCostCalculatorPage() {
         </div>
 
         {/* Saved scenarios table */}
-        <p className="mb-3 text-sm font-semibold text-ink dark:text-ink-dark">Saved Scenarios</p>
+        <p className="mb-3 text-sm font-semibold text-ink dark:text-ink-dark">{t("widgets.leadCostCalculator.savedScenarios", "Saved Scenarios")}</p>
         <table className="w-full table-fixed border-collapse text-sm">
           <colgroup>
             <col className="w-[45%]" />
@@ -137,9 +139,9 @@ export default function LeadCostCalculatorPage() {
           </colgroup>
           <thead>
             <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-              <th className="px-3 py-3 font-medium">Name</th>
-              <th className="px-3 py-3 font-medium">Created</th>
-              <th className="px-3 py-3 font-medium">Savings %</th>
+              <th className="px-3 py-3 font-medium">{t("widgets.leadCostCalculator.table.name", "Name")}</th>
+              <th className="px-3 py-3 font-medium">{t("widgets.leadCostCalculator.table.created", "Created")}</th>
+              <th className="px-3 py-3 font-medium">{t("widgets.leadCostCalculator.table.savingsPct", "Savings %")}</th>
               <th className="px-3 py-3 font-medium"></th>
             </tr>
           </thead>
@@ -159,12 +161,12 @@ export default function LeadCostCalculatorPage() {
                       onClick={() => loadScenario(s)}
                       className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-accent-orange-600 transition-colors hover:bg-accent-orange-50 dark:text-accent-orange-400 dark:hover:bg-accent-orange-500/15"
                     >
-                      <Upload size={12} /> Load
+                      <Upload size={12} /> {t("widgets.leadCostCalculator.load", "Load")}
                     </button>
                     <button
                       onClick={() => deleteScenario(s.id)}
                       className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/15 dark:hover:text-status-danger"
-                      title="Delete"
+                      title={t("common.delete", "Delete")}
                     >
                       <Trash2 size={13} />
                     </button>
@@ -175,7 +177,7 @@ export default function LeadCostCalculatorPage() {
             {scenarios.length === 0 && (
               <tr>
                 <td colSpan={4} className="px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                  No saved scenarios yet.
+                  {t("widgets.leadCostCalculator.noSavedScenarios", "No saved scenarios yet.")}
                 </td>
               </tr>
             )}

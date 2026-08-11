@@ -3,8 +3,10 @@
 import { Globe2, PhoneCall, PhoneOff, PhoneIncoming } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { countryCallVolume } from "@/lib/mock-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 export function CountryDetailPanel({ selected }: { selected: string | null }) {
+  const t = useT();
   const data = selected
     ? countryCallVolume.find((c) => c.country === selected)
     : undefined;
@@ -17,10 +19,13 @@ export function CountryDetailPanel({ selected }: { selected: string | null }) {
         </div>
         <div>
           <p className="text-sm font-medium text-ink dark:text-ink-dark">
-            No country selected
+            {t("dashboard.countryDetailPanel.noSelection", "No country selected")}
           </p>
           <p className="mt-1 max-w-[220px] text-xs text-ink-muted dark:text-ink-dark-muted">
-            Drag the globe and click any country to see its disposition breakdown here.
+            {t(
+              "dashboard.countryDetailPanel.noSelectionHint",
+              "Drag the globe and click any country to see its disposition breakdown here."
+            )}
           </p>
         </div>
       </div>
@@ -32,31 +37,31 @@ export function CountryDetailPanel({ selected }: { selected: string | null }) {
       <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
         <p className="text-sm font-medium text-ink dark:text-ink-dark">{selected}</p>
         <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
-          No call data recorded for this country yet.
+          {t("dashboard.countryDetailPanel.noData", "No call data recorded for this country yet.")}
         </p>
       </div>
     );
   }
 
   const rows = [
-    { label: "Total Calls", value: data.calls, icon: PhoneCall, tone: "text-accent-blue-500" },
-    { label: "Answered", value: data.answered, icon: PhoneIncoming, tone: "text-status-success" },
-    { label: "Dropped", value: data.dropped, icon: PhoneOff, tone: "text-status-danger" },
+    { label: t("dashboard.countryDetailPanel.totalCalls", "Total Calls"), value: data.calls, icon: PhoneCall, tone: "text-accent-blue-500" },
+    { label: t("dashboard.countryDetailPanel.answered", "Answered"), value: data.answered, icon: PhoneIncoming, tone: "text-status-success" },
+    { label: t("dashboard.countryDetailPanel.dropped", "Dropped"), value: data.dropped, icon: PhoneOff, tone: "text-status-danger" },
   ];
 
   const chartData = [
-    { name: "Qualified Lead", value: data.qualifiedLead, color: "#3B9EFF" },
-    { name: "Follow-up Needed", value: data.followUpNeeded, color: "#7C5CFC" },
-    { name: "Voicemail", value: data.voicemail, color: "#F5B94D" },
-    { name: "Not Interested", value: data.notInterested, color: "#34D399" },
-    { name: "Dropped", value: data.dropped, color: "#F87171" },
+    { name: t("dashboard.countryDetailPanel.qualifiedLead", "Qualified Lead"), value: data.qualifiedLead, color: "#3B9EFF" },
+    { name: t("dashboard.countryDetailPanel.followUpNeeded", "Follow-up Needed"), value: data.followUpNeeded, color: "#7C5CFC" },
+    { name: t("dashboard.countryDetailPanel.voicemail", "Voicemail"), value: data.voicemail, color: "#F5B94D" },
+    { name: t("dashboard.countryDetailPanel.notInterested", "Not Interested"), value: data.notInterested, color: "#34D399" },
+    { name: t("dashboard.countryDetailPanel.dropped", "Dropped"), value: data.dropped, color: "#F87171" },
   ];
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-1.5 overflow-hidden">
       <div>
         <h3 className="font-display text-base font-bold text-ink dark:text-ink-dark">
-          Disposition Breakdown
+          {t("dashboard.countryDetailPanel.title", "Disposition Breakdown")}
         </h3>
         <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
           {data.country}
@@ -122,7 +127,7 @@ export function CountryDetailPanel({ selected }: { selected: string | null }) {
 
       <div className="shrink-0 rounded-2xl bg-gradient-accent-soft px-4 py-2">
         <p className="text-[11px] font-medium text-accent-violet-600 dark:text-accent-blue-300">
-          Success Rate
+          {t("dashboard.countryDetailPanel.successRate", "Success Rate")}
         </p>
         <p className="font-display text-base font-bold text-ink dark:text-ink-dark">
           {data.successRate}%

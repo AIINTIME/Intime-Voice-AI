@@ -7,11 +7,13 @@ import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, X
 import { EvaluationsPageHeader, ToolbarRow, ContentRegion } from "@/components/evaluations/evaluations-shell";
 import { ToolbarSelect } from "@/components/calls/form-controls";
 import { RegressionResultPill } from "@/components/agent-studio/badges";
+import { useT } from "@/lib/i18n/language-provider";
 import { clients } from "@/lib/calls-data";
 import { agents } from "@/lib/agent-studio-data";
 import { breachTrend, breachBreakdown, agentComparison, fmtDate } from "@/lib/evaluations-data";
 
 export default function QualityAnalysisPage() {
+  const t = useT();
   const [client, setClient] = useState("all");
   const [agentFilter, setAgentFilter] = useState("all");
 
@@ -22,21 +24,21 @@ export default function QualityAnalysisPage() {
 
   return (
     <>
-      <EvaluationsPageHeader title="Quality & Analysis" subtitle="Evaluations" />
+      <EvaluationsPageHeader title={t("evaluations.qualityAnalysis.title", "Quality & Analysis")} subtitle={t("evaluations.qualityAnalysis.subtitle", "Evaluations")} />
 
       <ToolbarRow>
         <ToolbarSelect
           value={client}
           onChange={setClient}
-          options={[{ label: "All Clients", value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
+          options={[{ label: t("evaluations.qualityAnalysis.filters.allClients", "All Clients"), value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
         />
         <ToolbarSelect
           value={agentFilter}
           onChange={setAgentFilter}
-          options={[{ label: "All Agents", value: "all" }, ...agents.map((a) => ({ label: a.name, value: a.id }))]}
+          options={[{ label: t("evaluations.qualityAnalysis.filters.allAgents", "All Agents"), value: "all" }, ...agents.map((a) => ({ label: a.name, value: a.id }))]}
         />
         <button className="flex items-center gap-2 rounded-xl bg-base px-3 py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">
-          Last 14 days
+          {t("evaluations.qualityAnalysis.filters.last14Days", "Last 14 days")}
         </button>
       </ToolbarRow>
 
@@ -44,7 +46,7 @@ export default function QualityAnalysisPage() {
         {/* Trend chart */}
         <section>
           <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-            Breach Rate &amp; Connect Rate
+            {t("evaluations.qualityAnalysis.trendChart.heading", "Breach Rate & Connect Rate")}
           </p>
           <div className="h-72 rounded-2xl border border-ink/10 bg-white/70 p-4 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
             <ResponsiveContainer width="100%" height="100%">
@@ -57,8 +59,8 @@ export default function QualityAnalysisPage() {
                   formatter={(value: number) => `${value}%`}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Line type="monotone" dataKey="breachRate" name="Breach Rate" stroke="#F87171" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="connectRate" name="Connect Rate" stroke="#3B9EFF" strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="breachRate" name={t("evaluations.qualityAnalysis.trendChart.breachRate", "Breach Rate")} stroke="#F87171" strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="connectRate" name={t("evaluations.qualityAnalysis.trendChart.connectRate", "Connect Rate")} stroke="#3B9EFF" strokeWidth={2} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -67,7 +69,7 @@ export default function QualityAnalysisPage() {
         {/* Breach-type breakdown table */}
         <section>
           <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-            Breach-Type Breakdown
+            {t("evaluations.qualityAnalysis.breachBreakdown.heading", "Breach-Type Breakdown")}
           </p>
           <table className="w-full table-fixed border-collapse text-sm">
             <colgroup>
@@ -79,11 +81,11 @@ export default function QualityAnalysisPage() {
             </colgroup>
             <thead>
               <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-                <th className="px-3 py-3 font-medium">Breach Type</th>
-                <th className="px-3 py-3 font-medium">Count</th>
-                <th className="px-3 py-3 font-medium">% of Total Calls</th>
-                <th className="px-3 py-3 font-medium">Trend</th>
-                <th className="px-3 py-3 font-medium">Primary Agent Affected</th>
+                <th className="px-3 py-3 font-medium">{t("evaluations.qualityAnalysis.breachBreakdown.table.breachType", "Breach Type")}</th>
+                <th className="px-3 py-3 font-medium">{t("evaluations.qualityAnalysis.breachBreakdown.table.count", "Count")}</th>
+                <th className="px-3 py-3 font-medium">{t("evaluations.qualityAnalysis.breachBreakdown.table.pctOfTotalCalls", "% of Total Calls")}</th>
+                <th className="px-3 py-3 font-medium">{t("evaluations.qualityAnalysis.breachBreakdown.table.trend", "Trend")}</th>
+                <th className="px-3 py-3 font-medium">{t("evaluations.qualityAnalysis.breachBreakdown.table.primaryAgentAffected", "Primary Agent Affected")}</th>
               </tr>
             </thead>
             <tbody>
@@ -116,7 +118,7 @@ export default function QualityAnalysisPage() {
         {/* Agent comparison table */}
         <section>
           <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-            Agent Comparison
+            {t("evaluations.qualityAnalysis.agentComparison.heading", "Agent Comparison")}
           </p>
           <table className="w-full table-fixed border-collapse text-sm">
             <colgroup>
@@ -128,11 +130,11 @@ export default function QualityAnalysisPage() {
             </colgroup>
             <thead>
               <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-                <th className="px-3 py-3 font-medium">Agent</th>
-                <th className="px-3 py-3 font-medium">Success Rate</th>
-                <th className="px-3 py-3 font-medium">Breach Count</th>
-                <th className="px-3 py-3 font-medium">Regression Status</th>
-                <th className="px-3 py-3 font-medium">Last Published</th>
+                <th className="px-3 py-3 font-medium">{t("evaluations.qualityAnalysis.agentComparison.table.agent", "Agent")}</th>
+                <th className="px-3 py-3 font-medium">{t("evaluations.qualityAnalysis.agentComparison.table.successRate", "Success Rate")}</th>
+                <th className="px-3 py-3 font-medium">{t("evaluations.qualityAnalysis.agentComparison.table.breachCount", "Breach Count")}</th>
+                <th className="px-3 py-3 font-medium">{t("evaluations.qualityAnalysis.agentComparison.table.regressionStatus", "Regression Status")}</th>
+                <th className="px-3 py-3 font-medium">{t("evaluations.qualityAnalysis.agentComparison.table.lastPublished", "Last Published")}</th>
               </tr>
             </thead>
             <tbody>
@@ -149,7 +151,7 @@ export default function QualityAnalysisPage() {
                     <RegressionResultPill result={a.regressionStatus} />
                   </td>
                   <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">
-                    {a.lastPublished ? fmtDate(a.lastPublished) : "— never —"}
+                    {a.lastPublished ? fmtDate(a.lastPublished) : t("evaluations.qualityAnalysis.agentComparison.neverPublished", "— never —")}
                   </td>
                 </tr>
               ))}
@@ -162,8 +164,9 @@ export default function QualityAnalysisPage() {
 }
 
 function TrendBadge({ value }: { value: number }) {
+  const t = useT();
   if (value === 0) {
-    return <span className="text-xs text-ink-muted dark:text-ink-dark-muted">— flat —</span>;
+    return <span className="text-xs text-ink-muted dark:text-ink-dark-muted">{t("evaluations.qualityAnalysis.trendBadge.flat", "— flat —")}</span>;
   }
   const up = value > 0;
   const Icon = up ? ArrowUp : ArrowDown;

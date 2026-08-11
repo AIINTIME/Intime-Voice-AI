@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ListTree, Plus, Trash2 } from "lucide-react";
 import { TabPanel } from "./shared";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
 interface ExtractionField {
   id: string;
@@ -19,6 +20,7 @@ const initialFields: ExtractionField[] = [
 ];
 
 export function ExtractionsTab() {
+  const t = useT();
   const [fields, setFields] = useState(initialFields);
 
   function addField() {
@@ -35,10 +37,13 @@ export function ExtractionsTab() {
     <TabPanel>
       <div className="flex items-center gap-2 border-b border-accent-teal-200/50 pb-2 text-accent-teal-700 dark:border-accent-teal-500/20 dark:text-accent-teal-300">
         <ListTree size={15} />
-        <h3 className="text-sm font-bold">Structured Output Schema</h3>
+        <h3 className="text-sm font-bold">{t("agentStudio.builder.tabs.extractions.sectionTitle", "Structured Output Schema")}</h3>
       </div>
       <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
-        Fields extracted per call and written to the Call record&apos;s structured disposition data.
+        {t(
+          "agentStudio.builder.tabs.extractions.description",
+          "Fields extracted per call and written to the Call record's structured disposition data."
+        )}
       </p>
 
       <div className="flex flex-col gap-2">
@@ -47,7 +52,7 @@ export function ExtractionsTab() {
             <input
               value={field.name}
               onChange={(e) => updateField(field.id, { name: e.target.value })}
-              placeholder="field_name"
+              placeholder={t("agentStudio.builder.tabs.extractions.fieldNamePlaceholder", "field_name")}
               className="rounded-lg bg-white px-2.5 py-1.5 font-mono text-xs text-ink outline-none dark:bg-black/20 dark:text-ink-dark"
             />
             <select
@@ -67,7 +72,7 @@ export function ExtractionsTab() {
                 onChange={(e) => updateField(field.id, { required: e.target.checked })}
                 className="h-3.5 w-3.5 rounded accent-accent-teal-500"
               />
-              required
+              {t("agentStudio.builder.tabs.extractions.required", "required")}
             </label>
             <button
               onClick={() => removeField(field.id)}
@@ -85,7 +90,7 @@ export function ExtractionsTab() {
           "flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-ink/20 py-2.5 text-sm font-medium text-ink-muted hover:border-accent-teal-400 hover:text-accent-teal-600 dark:border-white/15 dark:text-ink-dark-muted dark:hover:text-accent-teal-300"
         )}
       >
-        <Plus size={14} /> Add Field
+        <Plus size={14} /> {t("agentStudio.builder.tabs.extractions.addField", "Add Field")}
       </button>
     </TabPanel>
   );

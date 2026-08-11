@@ -7,6 +7,7 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { KpiCard } from "@/components/dashboard/kpi-card";
 import { CallVolumeChart } from "@/components/dashboard/call-volume-chart";
 import { CountryDetailPanel } from "@/components/dashboard/country-detail-panel";
+import { useT } from "@/lib/i18n/language-provider";
 import { kpis } from "@/lib/mock-data";
 
 const InteractiveGlobe = dynamic(
@@ -16,12 +17,13 @@ const InteractiveGlobe = dynamic(
 
 export default function DashboardPage() {
   const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
+  const t = useT();
 
   return (
     <>
       <TopBar
-        title="Dashboard"
-        subtitle="Live overview of your voice AI operations"
+        title={t("dashboard.title", "Dashboard")}
+        subtitle={t("dashboard.subtitle", "Live overview of your voice AI operations")}
         showDateRange
       />
 
@@ -39,10 +41,10 @@ export default function DashboardPage() {
             <GlassCard className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-5">
               <div className="pointer-events-none absolute inset-0 bg-grid-pattern bg-grid-sm [mask-image:radial-gradient(ellipse_at_center,black_45%,transparent_85%)] dark:bg-grid-pattern-dark" />
               <h3 className="relative font-display text-base font-bold text-ink dark:text-ink-dark">
-                Call Volume
+                {t("dashboard.callVolume.title", "Call Volume")}
               </h3>
               <p className="relative text-xs text-ink-muted dark:text-ink-dark-muted">
-                Inbound vs. outbound, last 24h
+                {t("dashboard.callVolume.subtitle", "Inbound vs. outbound, last 24h")}
               </p>
               <div className="relative mt-3 min-h-0 flex-1">
                 <CallVolumeChart />
@@ -54,10 +56,10 @@ export default function DashboardPage() {
             <GlassCard className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-5">
               <div className="pointer-events-none absolute inset-0 bg-grid-pattern bg-grid-sm [mask-image:radial-gradient(ellipse_at_center,black_45%,transparent_85%)] dark:bg-grid-pattern-dark" />
               <h3 className="relative font-display text-base font-bold text-ink dark:text-ink-dark">
-                Global Call Distribution
+                {t("dashboard.globalDistribution.title", "Global Call Distribution")}
               </h3>
               <p className="relative text-xs text-ink-muted dark:text-ink-dark-muted">
-                Drag to rotate — click a country for its disposition breakdown
+                {t("dashboard.globalDistribution.subtitle", "Drag to rotate — click a country for its disposition breakdown")}
               </p>
               <div className="relative mt-3 min-h-0 flex-1">
                 <InteractiveGlobe selected={selectedCountry} onSelect={setSelectedCountry} />

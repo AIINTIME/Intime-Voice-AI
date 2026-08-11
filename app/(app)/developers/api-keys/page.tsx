@@ -12,6 +12,7 @@ import {
 } from "@/components/developers/developers-shell";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Modal } from "@/components/ui/modal";
+import { useT } from "@/lib/i18n/language-provider";
 import {
   apiKeys as initialApiKeys,
   apiKeyScopes,
@@ -26,6 +27,7 @@ function genFullKey() {
 }
 
 export default function ApiKeysPage() {
+  const t = useT();
   const [keys, setKeys] = useState<ApiKey[]>(initialApiKeys);
   const [generateOpen, setGenerateOpen] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<ApiKey | null>(null);
@@ -71,15 +73,18 @@ export default function ApiKeysPage() {
 
   return (
     <>
-      <DevelopersPageHeader title="API Keys" subtitle="Developers" />
+      <DevelopersPageHeader title={t("developers.apiKeys.title", "API Keys")} subtitle={t("developers.apiKeys.subtitle", "Developers")} />
 
       <ToolbarRow>
         <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
-          {keys.filter((k) => k.status === "active").length} active key{keys.filter((k) => k.status === "active").length === 1 ? "" : "s"}
+          {keys.filter((k) => k.status === "active").length}{" "}
+          {keys.filter((k) => k.status === "active").length === 1
+            ? t("developers.apiKeys.activeKeySingular", "active key")
+            : t("developers.apiKeys.activeKeyPlural", "active keys")}
         </p>
         <div className="ml-auto">
           <CyanButton onClick={() => setGenerateOpen(true)}>
-            <Plus size={14} /> Generate New Key
+            <Plus size={14} /> {t("developers.apiKeys.generateNewKey", "Generate New Key")}
           </CyanButton>
         </div>
       </ToolbarRow>
@@ -97,12 +102,12 @@ export default function ApiKeysPage() {
           </colgroup>
           <thead>
             <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-              <th className="px-3 py-3 font-medium">Name</th>
-              <th className="px-3 py-3 font-medium">Key</th>
-              <th className="px-3 py-3 font-medium">Scopes</th>
-              <th className="px-3 py-3 font-medium">Created By</th>
-              <th className="px-3 py-3 font-medium">Last Used</th>
-              <th className="px-3 py-3 font-medium">Status</th>
+              <th className="px-3 py-3 font-medium">{t("developers.apiKeys.table.name", "Name")}</th>
+              <th className="px-3 py-3 font-medium">{t("developers.apiKeys.table.key", "Key")}</th>
+              <th className="px-3 py-3 font-medium">{t("developers.apiKeys.table.scopes", "Scopes")}</th>
+              <th className="px-3 py-3 font-medium">{t("developers.apiKeys.table.createdBy", "Created By")}</th>
+              <th className="px-3 py-3 font-medium">{t("developers.apiKeys.table.lastUsed", "Last Used")}</th>
+              <th className="px-3 py-3 font-medium">{t("developers.apiKeys.table.status", "Status")}</th>
               <th className="px-3 py-3 font-medium"></th>
             </tr>
           </thead>
@@ -133,7 +138,7 @@ export default function ApiKeysPage() {
                 </td>
                 <td className="px-3 py-2.5">
                   <StatusPill status={k.status === "active" ? "success" : "neutral"}>
-                    {k.status === "active" ? "Active" : "Revoked"}
+                    {k.status === "active" ? t("developers.apiKeys.status.active", "Active") : t("developers.apiKeys.status.revoked", "Revoked")}
                   </StatusPill>
                 </td>
                 <td className="px-3 py-2.5 text-right">
@@ -142,7 +147,7 @@ export default function ApiKeysPage() {
                       onClick={() => setRevokeTarget(k)}
                       className="rounded-lg px-2 py-1 text-xs font-medium text-status-danger-text transition-colors hover:bg-status-danger-bg dark:text-status-danger dark:hover:bg-status-danger/10"
                     >
-                      Revoke
+                      {t("developers.apiKeys.revoke", "Revoke")}
                     </button>
                   )}
                 </td>
@@ -151,7 +156,7 @@ export default function ApiKeysPage() {
             {keys.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                  No API keys yet. Generate one to authenticate against the VoiceOps API.
+                  {t("developers.apiKeys.emptyState", "No API keys yet. Generate one to authenticate against the VoiceOps API.")}
                 </td>
               </tr>
             )}
@@ -163,15 +168,15 @@ export default function ApiKeysPage() {
       <Modal
         open={generateOpen}
         onClose={closeGenerate}
-        title={revealedKey ? "Key Generated" : "Generate New Key"}
-        subtitle={revealedKey ? undefined : "Developers · API Keys"}
+        title={revealedKey ? t("developers.apiKeys.modal.keyGenerated", "Key Generated") : t("developers.apiKeys.modal.generateNewKey", "Generate New Key")}
+        subtitle={revealedKey ? undefined : t("developers.apiKeys.modal.breadcrumb", "Developers · API Keys")}
         footer={
           revealedKey ? (
             <button
               onClick={closeGenerate}
               className="rounded-xl bg-accent-cyan-500 px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110"
             >
-              Done
+              {t("developers.apiKeys.modal.done", "Done")}
             </button>
           ) : (
             <>
@@ -179,10 +184,10 @@ export default function ApiKeysPage() {
                 onClick={closeGenerate}
                 className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted"
               >
-                Cancel
+                {t("common.cancel", "Cancel")}
               </button>
               <CyanButton onClick={handleGenerate} disabled={!name.trim() || scopes.length === 0}>
-                Generate Key
+                {t("developers.apiKeys.modal.generateKey", "Generate Key")}
               </CyanButton>
             </>
           )
@@ -193,11 +198,14 @@ export default function ApiKeysPage() {
             <div className="flex items-start gap-3 rounded-xl bg-status-warning-bg px-4 py-3 dark:bg-status-warning/10">
               <AlertTriangle size={16} className="mt-0.5 shrink-0 text-status-warning-text dark:text-status-warning" />
               <p className="text-sm font-medium text-status-warning-text dark:text-status-warning">
-                This is the only time you&apos;ll see this key — copy it now. It cannot be shown again after this screen closes.
+                {t(
+                  "developers.apiKeys.modal.oneTimeWarning",
+                  "This is the only time you'll see this key — copy it now. It cannot be shown again after this screen closes."
+                )}
               </p>
             </div>
             <div>
-              <p className="mb-1.5 text-xs text-ink-muted dark:text-ink-dark-muted">Full API key</p>
+              <p className="mb-1.5 text-xs text-ink-muted dark:text-ink-dark-muted">{t("developers.apiKeys.modal.fullApiKey", "Full API key")}</p>
               <CodeBlock value={revealedKey} />
             </div>
           </div>
@@ -205,18 +213,18 @@ export default function ApiKeysPage() {
           <div className="flex flex-col gap-4">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
-                Key name
+                {t("developers.apiKeys.modal.keyName", "Key name")}
               </label>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. CRM Sync Service"
+                placeholder={t("developers.apiKeys.modal.keyNamePlaceholder", "e.g. CRM Sync Service")}
                 className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
               />
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
-                Scopes
+                {t("developers.apiKeys.modal.scopes", "Scopes")}
               </label>
               <div className="flex flex-col gap-1.5">
                 {apiKeyScopes.map((s) => (
@@ -244,7 +252,7 @@ export default function ApiKeysPage() {
       <Modal
         open={!!revokeTarget}
         onClose={() => setRevokeTarget(null)}
-        title="Revoke API Key"
+        title={t("developers.apiKeys.modal.revokeTitle", "Revoke API Key")}
         subtitle={revokeTarget?.name}
         width="max-w-md"
         footer={
@@ -253,13 +261,13 @@ export default function ApiKeysPage() {
               onClick={() => setRevokeTarget(null)}
               className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted"
             >
-              Cancel
+              {t("common.cancel", "Cancel")}
             </button>
             <button
               onClick={handleRevoke}
               className="rounded-xl bg-status-danger px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-95"
             >
-              Revoke Key
+              {t("developers.apiKeys.modal.revokeKey", "Revoke Key")}
             </button>
           </>
         }
@@ -269,8 +277,10 @@ export default function ApiKeysPage() {
             <KeyRound size={15} className="text-status-danger-text dark:text-status-danger" />
           </div>
           <p className="text-sm text-ink dark:text-ink-dark">
-            Any system currently using this key will start failing immediately. This action is irreversible — a
-            revoked key cannot be reactivated; a new key must be generated instead.
+            {t(
+              "developers.apiKeys.modal.revokeWarning",
+              "Any system currently using this key will start failing immediately. This action is irreversible — a revoked key cannot be reactivated; a new key must be generated instead."
+            )}
           </p>
         </div>
       </Modal>

@@ -14,6 +14,7 @@ import { ToolbarSelect, ToolbarSearch } from "@/components/calls/form-controls";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Drawer } from "@/components/ui/drawer";
 import { Modal } from "@/components/ui/modal";
+import { useT } from "@/lib/i18n/language-provider";
 import { calls } from "@/lib/calls-data";
 import { agents } from "@/lib/agent-studio-data";
 import {
@@ -47,32 +48,34 @@ function fmtDateTime(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-const statusOptions: { value: TicketStatus | "all"; label: string }[] = [
-  { value: "all", label: "All statuses" },
-  { value: "open", label: "Open" },
-  { value: "in-progress", label: "In Progress" },
-  { value: "waiting-on-client", label: "Waiting on Client" },
-  { value: "resolved", label: "Resolved" },
-  { value: "closed", label: "Closed" },
-];
-
-const priorityOptions: { value: TicketPriority | "all"; label: string }[] = [
-  { value: "all", label: "All priorities" },
-  { value: "urgent", label: "Urgent" },
-  { value: "high", label: "High" },
-  { value: "medium", label: "Medium" },
-  { value: "low", label: "Low" },
-];
-
-const categoryOptions: { value: TicketCategory; label: string }[] = [
-  { value: "bug", label: "Bug" },
-  { value: "billing", label: "Billing" },
-  { value: "feature-request", label: "Feature Request" },
-  { value: "agent-quality", label: "Agent Quality" },
-  { value: "general", label: "General" },
-];
-
 export default function CustomerSupportPage() {
+  const t = useT();
+
+  const statusOptions: { value: TicketStatus | "all"; label: string }[] = [
+    { value: "all", label: t("campaigns.customerSupport.status.all", "All statuses") },
+    { value: "open", label: t("campaigns.customerSupport.status.open", "Open") },
+    { value: "in-progress", label: t("campaigns.customerSupport.status.inProgress", "In Progress") },
+    { value: "waiting-on-client", label: t("campaigns.customerSupport.status.waitingOnClient", "Waiting on Client") },
+    { value: "resolved", label: t("campaigns.customerSupport.status.resolved", "Resolved") },
+    { value: "closed", label: t("campaigns.customerSupport.status.closed", "Closed") },
+  ];
+
+  const priorityOptions: { value: TicketPriority | "all"; label: string }[] = [
+    { value: "all", label: t("campaigns.customerSupport.priority.all", "All priorities") },
+    { value: "urgent", label: t("campaigns.customerSupport.priority.urgent", "Urgent") },
+    { value: "high", label: t("campaigns.customerSupport.priority.high", "High") },
+    { value: "medium", label: t("campaigns.customerSupport.priority.medium", "Medium") },
+    { value: "low", label: t("campaigns.customerSupport.priority.low", "Low") },
+  ];
+
+  const categoryOptions: { value: TicketCategory; label: string }[] = [
+    { value: "bug", label: t("campaigns.customerSupport.category.bug", "Bug") },
+    { value: "billing", label: t("campaigns.customerSupport.category.billing", "Billing") },
+    { value: "feature-request", label: t("campaigns.customerSupport.category.featureRequest", "Feature Request") },
+    { value: "agent-quality", label: t("campaigns.customerSupport.category.agentQuality", "Agent Quality") },
+    { value: "general", label: t("campaigns.customerSupport.category.general", "General") },
+  ];
+
   const [ticketList, setTicketList] = useState<SupportTicket[]>(initialTickets);
   const [comments, setComments] = useState<TicketComment[]>(initialComments);
 
@@ -100,32 +103,32 @@ export default function CustomerSupportPage() {
   const [nfRelatedId, setNfRelatedId] = useState("");
 
   const filtered = useMemo(() => {
-    return ticketList.filter((t) => {
-      if (statusFilter !== "all" && t.status !== statusFilter) return false;
-      if (priorityFilter !== "all" && t.priority !== priorityFilter) return false;
-      if (clientFilter !== "all" && t.client !== clientFilter) return false;
-      if (assigneeFilter !== "all" && t.assignedTo !== assigneeFilter) return false;
-      if (search.trim() && !t.subject.toLowerCase().includes(search.trim().toLowerCase())) return false;
+    return ticketList.filter((tk) => {
+      if (statusFilter !== "all" && tk.status !== statusFilter) return false;
+      if (priorityFilter !== "all" && tk.priority !== priorityFilter) return false;
+      if (clientFilter !== "all" && tk.client !== clientFilter) return false;
+      if (assigneeFilter !== "all" && tk.assignedTo !== assigneeFilter) return false;
+      if (search.trim() && !tk.subject.toLowerCase().includes(search.trim().toLowerCase())) return false;
       return true;
     });
   }, [ticketList, statusFilter, priorityFilter, clientFilter, assigneeFilter, search]);
 
   const stats = useMemo(() => {
-    const open = ticketList.filter((t) => t.status === "open" || t.status === "in-progress" || t.status === "waiting-on-client").length;
-    const urgent = ticketList.filter((t) => t.priority === "urgent" && t.status !== "resolved" && t.status !== "closed").length;
+    const open = ticketList.filter((tk) => tk.status === "open" || tk.status === "in-progress" || tk.status === "waiting-on-client").length;
+    const urgent = ticketList.filter((tk) => tk.priority === "urgent" && tk.status !== "resolved" && tk.status !== "closed").length;
     const weekAgo = Date.now() - 7 * 86400000;
-    const resolvedThisWeek = ticketList.filter((t) => t.resolvedAt && new Date(t.resolvedAt).getTime() >= weekAgo).length;
-    const resolvedWithTime = ticketList.filter((t) => t.resolvedAt);
+    const resolvedThisWeek = ticketList.filter((tk) => tk.resolvedAt && new Date(tk.resolvedAt).getTime() >= weekAgo).length;
+    const resolvedWithTime = ticketList.filter((tk) => tk.resolvedAt);
     const avgMs =
       resolvedWithTime.length === 0
         ? 0
-        : resolvedWithTime.reduce((sum, t) => sum + (new Date(t.resolvedAt!).getTime() - new Date(t.createdAt).getTime()), 0) /
+        : resolvedWithTime.reduce((sum, tk) => sum + (new Date(tk.resolvedAt!).getTime() - new Date(tk.createdAt).getTime()), 0) /
           resolvedWithTime.length;
     const avgHrs = Math.round(avgMs / 3600000);
     return { open, urgent, resolvedThisWeek, avgHrs };
   }, [ticketList]);
 
-  const selected = ticketList.find((t) => t.id === selectedId) ?? null;
+  const selected = ticketList.find((tk) => tk.id === selectedId) ?? null;
   const selectedComments = comments.filter((c) => c.ticketId === selectedId);
   const relatedCall = selected?.relatedCallId ? calls.find((c) => c.id === selected.relatedCallId) : null;
   const relatedAgent = selected?.relatedAgentId ? agents.find((a) => a.id === selected.relatedAgentId) : null;
@@ -133,10 +136,10 @@ export default function CustomerSupportPage() {
   const updateSelected = (patch: Partial<SupportTicket>) => {
     if (!selectedId) return;
     setTicketList((prev) =>
-      prev.map((t) =>
-        t.id === selectedId
-          ? { ...t, ...patch, updatedAt: new Date().toISOString(), resolvedAt: patch.status === "resolved" || patch.status === "closed" ? new Date().toISOString() : t.resolvedAt }
-          : t
+      prev.map((tk) =>
+        tk.id === selectedId
+          ? { ...tk, ...patch, updatedAt: new Date().toISOString(), resolvedAt: patch.status === "resolved" || patch.status === "closed" ? new Date().toISOString() : tk.resolvedAt }
+          : tk
       )
     );
   };
@@ -175,7 +178,7 @@ export default function CustomerSupportPage() {
 
   const handleCreate = () => {
     if (!nfSubject.trim() || !nfDescription.trim() || !nfReportedBy.trim()) return;
-    const t: SupportTicket = {
+    const newTicket: SupportTicket = {
       id: `tkt_${Date.now()}`,
       subject: nfSubject.trim(),
       description: nfDescription.trim(),
@@ -191,7 +194,7 @@ export default function CustomerSupportPage() {
       resolvedAt: null,
       updatedAt: new Date().toISOString(),
     };
-    setTicketList((prev) => [t, ...prev]);
+    setTicketList((prev) => [newTicket, ...prev]);
     setNewOpen(false);
     resetNewForm();
   };
@@ -199,12 +202,16 @@ export default function CustomerSupportPage() {
   return (
     <>
       <SupportPageHeader
-        title="Customer Support"
+        title={t("campaigns.customerSupport.title", "Customer Support")}
         stats={[
-          { label: "Open Tickets", value: String(stats.open) },
-          { label: "Urgent/Overdue", value: String(stats.urgent), tone: stats.urgent > 0 ? "danger" : "default" },
-          { label: "Resolved This Week", value: String(stats.resolvedThisWeek) },
-          { label: "Avg Resolution Time", value: stats.avgHrs > 0 ? `${stats.avgHrs}h` : "—" },
+          { label: t("campaigns.customerSupport.stats.openTickets", "Open Tickets"), value: String(stats.open) },
+          {
+            label: t("campaigns.customerSupport.stats.urgentOverdue", "Urgent/Overdue"),
+            value: String(stats.urgent),
+            tone: stats.urgent > 0 ? "danger" : "default",
+          },
+          { label: t("campaigns.customerSupport.stats.resolvedThisWeek", "Resolved This Week"), value: String(stats.resolvedThisWeek) },
+          { label: t("campaigns.customerSupport.stats.avgResolutionTime", "Avg Resolution Time"), value: stats.avgHrs > 0 ? `${stats.avgHrs}h` : "—" },
         ]}
       />
 
@@ -214,17 +221,17 @@ export default function CustomerSupportPage() {
         <ToolbarSelect
           value={clientFilter}
           onChange={setClientFilter}
-          options={[{ label: "All Clients", value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
+          options={[{ label: t("campaigns.customerSupport.filters.allClients", "All Clients"), value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
         />
         <ToolbarSelect
           value={assigneeFilter}
           onChange={setAssigneeFilter}
-          options={[{ label: "All Assignees", value: "all" }, ...teamMembers.map((m) => ({ label: m, value: m }))]}
+          options={[{ label: t("campaigns.customerSupport.filters.allAssignees", "All Assignees"), value: "all" }, ...teamMembers.map((m) => ({ label: m, value: m }))]}
         />
-        <ToolbarSearch value={search} onChange={setSearch} placeholder="Search by subject…" />
+        <ToolbarSearch value={search} onChange={setSearch} placeholder={t("campaigns.customerSupport.searchPlaceholder", "Search by subject…")} />
         <div className="ml-auto">
           <SlateButton onClick={() => setNewOpen(true)}>
-            <Plus size={15} /> New Ticket
+            <Plus size={15} /> {t("campaigns.customerSupport.newTicket", "New Ticket")}
           </SlateButton>
         </div>
       </ToolbarRow>
@@ -243,63 +250,63 @@ export default function CustomerSupportPage() {
           </colgroup>
           <thead>
             <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-              <th className="px-3 py-3 font-medium">Subject</th>
-              <th className="px-3 py-3 font-medium">Client</th>
-              <th className="px-3 py-3 font-medium">Category</th>
-              <th className="px-3 py-3 font-medium">Priority</th>
-              <th className="px-3 py-3 font-medium">Status</th>
-              <th className="px-3 py-3 font-medium">Assigned To</th>
-              <th className="px-3 py-3 font-medium">Related</th>
-              <th className="px-3 py-3 font-medium">Last Updated</th>
+              <th className="px-3 py-3 font-medium">{t("campaigns.customerSupport.table.subject", "Subject")}</th>
+              <th className="px-3 py-3 font-medium">{t("campaigns.customerSupport.table.client", "Client")}</th>
+              <th className="px-3 py-3 font-medium">{t("campaigns.customerSupport.table.category", "Category")}</th>
+              <th className="px-3 py-3 font-medium">{t("campaigns.customerSupport.table.priority", "Priority")}</th>
+              <th className="px-3 py-3 font-medium">{t("campaigns.customerSupport.table.status", "Status")}</th>
+              <th className="px-3 py-3 font-medium">{t("campaigns.customerSupport.table.assignedTo", "Assigned To")}</th>
+              <th className="px-3 py-3 font-medium">{t("campaigns.customerSupport.table.related", "Related")}</th>
+              <th className="px-3 py-3 font-medium">{t("campaigns.customerSupport.table.lastUpdated", "Last Updated")}</th>
             </tr>
           </thead>
           <tbody>
-            {filtered.map((t) => (
+            {filtered.map((ticketRow) => (
               <tr
-                key={t.id}
-                onClick={() => setSelectedId(t.id)}
+                key={ticketRow.id}
+                onClick={() => setSelectedId(ticketRow.id)}
                 className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-ink/[0.03] dark:border-white/10 dark:hover:bg-white/5"
               >
-                <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={t.subject}>
-                  {t.subject}
+                <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={ticketRow.subject}>
+                  {ticketRow.subject}
                 </td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{t.client}</td>
+                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{ticketRow.client}</td>
                 <td className="px-3 py-2.5">
-                  <CategoryChip>{categoryLabel[t.category]}</CategoryChip>
-                </td>
-                <td className="px-3 py-2.5">
-                  <StatusPill status={priorityTone[t.priority]}>{priorityLabel[t.priority]}</StatusPill>
+                  <CategoryChip>{categoryLabel[ticketRow.category]}</CategoryChip>
                 </td>
                 <td className="px-3 py-2.5">
-                  <StatusPill status={statusTone[t.status]}>{statusLabel[t.status]}</StatusPill>
+                  <StatusPill status={priorityTone[ticketRow.priority]}>{priorityLabel[ticketRow.priority]}</StatusPill>
                 </td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{t.assignedTo}</td>
+                <td className="px-3 py-2.5">
+                  <StatusPill status={statusTone[ticketRow.status]}>{statusLabel[ticketRow.status]}</StatusPill>
+                </td>
+                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{ticketRow.assignedTo}</td>
                 <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
-                  {t.relatedCallId ? (
+                  {ticketRow.relatedCallId ? (
                     <Link
-                      href={`/calls/history?call=${t.relatedCallId}`}
+                      href={`/calls/history?call=${ticketRow.relatedCallId}`}
                       className="truncate text-xs font-medium text-accent-blue-600 hover:underline dark:text-accent-blue-400"
                     >
-                      Call ↗
+                      {t("campaigns.customerSupport.table.callLink", "Call ↗")}
                     </Link>
-                  ) : t.relatedAgentId ? (
+                  ) : ticketRow.relatedAgentId ? (
                     <Link
-                      href={`/agent-studio/agents/${t.relatedAgentId}`}
+                      href={`/agent-studio/agents/${ticketRow.relatedAgentId}`}
                       className="truncate text-xs font-medium text-accent-blue-600 hover:underline dark:text-accent-blue-400"
                     >
-                      Agent ↗
+                      {t("campaigns.customerSupport.table.agentLink", "Agent ↗")}
                     </Link>
                   ) : (
                     <span className="text-ink-muted dark:text-ink-dark-muted">—</span>
                   )}
                 </td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{fmtRelative(t.updatedAt)}</td>
+                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{fmtRelative(ticketRow.updatedAt)}</td>
               </tr>
             ))}
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={8} className="px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                  No tickets match this filter.
+                  {t("campaigns.customerSupport.table.empty", "No tickets match this filter.")}
                 </td>
               </tr>
             )}
@@ -312,13 +319,13 @@ export default function CustomerSupportPage() {
         open={!!selected}
         onClose={() => setSelectedId(null)}
         title={selected?.subject ?? ""}
-        subtitle={selected ? `${selected.client} · Reported by ${selected.reportedBy}` : ""}
+        subtitle={selected ? `${selected.client} · ${t("campaigns.customerSupport.drawer.reportedBy", "Reported by")} ${selected.reportedBy}` : ""}
         width="w-[560px]"
       >
         {selected && (
           <div className="flex flex-col gap-5 px-6 py-5">
             <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">Description</p>
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.drawer.description", "Description")}</p>
               <p className="rounded-xl bg-base p-3 text-sm text-ink shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark">
                 {selected.description}
               </p>
@@ -326,16 +333,16 @@ export default function CustomerSupportPage() {
 
             {(relatedCall || relatedAgent) && (
               <div>
-                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">Related</p>
+                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.drawer.related", "Related")}</p>
                 {relatedCall && (
                   <Link
                     href={`/calls/history?call=${relatedCall.id}`}
                     className="flex items-center justify-between rounded-xl border border-ink/10 bg-white/70 px-3 py-2.5 text-sm shadow-neu-raised-sm transition-all hover:border-accent-blue-300 dark:border-white/10 dark:bg-white/[0.02]"
                   >
                     <span className="text-ink dark:text-ink-dark">
-                      Call with {relatedCall.contactName} · {fmtDateTime(relatedCall.timestamp)}
+                      {t("campaigns.customerSupport.drawer.callWith", "Call with")} {relatedCall.contactName} · {fmtDateTime(relatedCall.timestamp)}
                     </span>
-                    <span className="text-xs font-medium text-accent-blue-600 dark:text-accent-blue-400">View in Call History ↗</span>
+                    <span className="text-xs font-medium text-accent-blue-600 dark:text-accent-blue-400">{t("campaigns.customerSupport.drawer.viewInCallHistory", "View in Call History ↗")}</span>
                   </Link>
                 )}
                 {relatedAgent && (
@@ -344,7 +351,7 @@ export default function CustomerSupportPage() {
                     className="flex items-center justify-between rounded-xl border border-ink/10 bg-white/70 px-3 py-2.5 text-sm shadow-neu-raised-sm transition-all hover:border-accent-blue-300 dark:border-white/10 dark:bg-white/[0.02]"
                   >
                     <span className="text-ink dark:text-ink-dark">{relatedAgent.name}</span>
-                    <span className="text-xs font-medium text-accent-blue-600 dark:text-accent-blue-400">View in Agent Studio ↗</span>
+                    <span className="text-xs font-medium text-accent-blue-600 dark:text-accent-blue-400">{t("campaigns.customerSupport.drawer.viewInAgentStudio", "View in Agent Studio ↗")}</span>
                   </Link>
                 )}
               </div>
@@ -352,7 +359,7 @@ export default function CustomerSupportPage() {
 
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Status</label>
+                <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.table.status", "Status")}</label>
                 <ToolbarSelect
                   value={selected.status}
                   onChange={(v) => updateSelected({ status: v as TicketStatus })}
@@ -361,7 +368,7 @@ export default function CustomerSupportPage() {
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Priority</label>
+                <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.table.priority", "Priority")}</label>
                 <ToolbarSelect
                   value={selected.priority}
                   onChange={(v) => updateSelected({ priority: v as TicketPriority })}
@@ -370,7 +377,7 @@ export default function CustomerSupportPage() {
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Assigned To</label>
+                <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.table.assignedTo", "Assigned To")}</label>
                 <ToolbarSelect
                   value={selected.assignedTo}
                   onChange={(v) => updateSelected({ assignedTo: v })}
@@ -381,7 +388,7 @@ export default function CustomerSupportPage() {
             </div>
 
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">Comments</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.drawer.comments", "Comments")}</p>
               <div className="flex flex-col gap-3">
                 {selectedComments.map((c) => (
                   <div
@@ -392,7 +399,7 @@ export default function CustomerSupportPage() {
                       <span className="font-medium text-ink dark:text-ink-dark">{c.author}</span>
                       <div className="flex items-center gap-2">
                         <StatusPill status={c.isInternalNote ? "neutral" : "info"} className="text-[10px]">
-                          {c.isInternalNote ? "Internal Note" : "Drafted Reply"}
+                          {c.isInternalNote ? t("campaigns.customerSupport.drawer.internalNote", "Internal Note") : t("campaigns.customerSupport.drawer.draftedReply", "Drafted Reply")}
                         </StatusPill>
                         <span className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{fmtRelative(c.createdAt)}</span>
                       </div>
@@ -405,15 +412,15 @@ export default function CustomerSupportPage() {
                           className="flex items-center gap-1.5 rounded-lg bg-ink/5 px-2.5 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:text-ink dark:bg-white/10 dark:text-ink-dark-muted dark:hover:text-ink-dark"
                         >
                           {copiedId === c.id ? <Check size={12} /> : <Copy size={12} />}
-                          {copiedId === c.id ? "Copied" : "Copy"}
+                          {copiedId === c.id ? t("campaigns.customerSupport.drawer.copied", "Copied") : t("campaigns.customerSupport.drawer.copy", "Copy")}
                         </button>
-                        <span className="text-[11px] text-ink-muted dark:text-ink-dark-muted">Copy to send via email/WhatsApp</span>
+                        <span className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.drawer.copyHint", "Copy to send via email/WhatsApp")}</span>
                       </div>
                     )}
                   </div>
                 ))}
                 {selectedComments.length === 0 && (
-                  <p className="text-sm text-ink-muted dark:text-ink-dark-muted">No comments yet.</p>
+                  <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.drawer.noComments", "No comments yet.")}</p>
                 )}
               </div>
 
@@ -421,7 +428,7 @@ export default function CustomerSupportPage() {
                 <textarea
                   value={commentDraft}
                   onChange={(e) => setCommentDraft(e.target.value)}
-                  placeholder="Add an internal note or draft a client reply…"
+                  placeholder={t("campaigns.customerSupport.drawer.commentPlaceholder", "Add an internal note or draft a client reply…")}
                   rows={3}
                   className="w-full resize-none rounded-lg bg-base px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
                 />
@@ -433,10 +440,10 @@ export default function CustomerSupportPage() {
                       onChange={(e) => setCommentIsReply(e.target.checked)}
                       className="h-3.5 w-3.5 rounded accent-[#334155]"
                     />
-                    Drafted client reply (not an internal note)
+                    {t("campaigns.customerSupport.drawer.draftedClientReplyLabel", "Drafted client reply (not an internal note)")}
                   </label>
                   <SlateButton onClick={submitComment} disabled={!commentDraft.trim()} className="px-3 py-1.5 text-xs">
-                    Add Comment
+                    {t("campaigns.customerSupport.drawer.addComment", "Add Comment")}
                   </SlateButton>
                 </div>
               </div>
@@ -452,8 +459,8 @@ export default function CustomerSupportPage() {
           setNewOpen(false);
           resetNewForm();
         }}
-        title="New Ticket"
-        subtitle="Support"
+        title={t("campaigns.customerSupport.modal.newTicketTitle", "New Ticket")}
+        subtitle={t("campaigns.customerSupport.modal.support", "Support")}
         width="max-h-[85vh] max-w-lg"
         footer={
           <>
@@ -464,50 +471,50 @@ export default function CustomerSupportPage() {
               }}
               className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted"
             >
-              Cancel
+              {t("common.cancel", "Cancel")}
             </button>
             <SlateButton onClick={handleCreate} disabled={!nfSubject.trim() || !nfDescription.trim() || !nfReportedBy.trim()}>
-              Create Ticket
+              {t("campaigns.customerSupport.modal.createTicket", "Create Ticket")}
             </SlateButton>
           </>
         }
       >
         <div className="flex flex-col gap-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Subject</label>
+            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.table.subject", "Subject")}</label>
             <input
               value={nfSubject}
               onChange={(e) => setNfSubject(e.target.value)}
-              placeholder="e.g. Campaign didn't dial full contact list"
+              placeholder={t("campaigns.customerSupport.modal.subjectPlaceholder", "e.g. Campaign didn't dial full contact list")}
               className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Description</label>
+            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.drawer.description", "Description")}</label>
             <textarea
               value={nfDescription}
               onChange={(e) => setNfDescription(e.target.value)}
               rows={4}
-              placeholder="What the client reported, in their words if possible"
+              placeholder={t("campaigns.customerSupport.modal.descriptionPlaceholder", "What the client reported, in their words if possible")}
               className="w-full resize-none rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Reported By</label>
+            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.modal.reportedBy", "Reported By")}</label>
             <input
               value={nfReportedBy}
               onChange={(e) => setNfReportedBy(e.target.value)}
-              placeholder="Client contact name / email"
+              placeholder={t("campaigns.customerSupport.modal.reportedByPlaceholder", "Client contact name / email")}
               className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
             />
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Client</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.table.client", "Client")}</label>
               <ToolbarSelect value={nfClient} onChange={setNfClient} options={clients.map((c) => ({ label: c, value: c }))} className="w-full" />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Category</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.table.category", "Category")}</label>
               <ToolbarSelect
                 value={nfCategory}
                 onChange={(v) => setNfCategory(v as TicketCategory)}
@@ -516,7 +523,7 @@ export default function CustomerSupportPage() {
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Priority</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.table.priority", "Priority")}</label>
               <ToolbarSelect
                 value={nfPriority}
                 onChange={(v) => setNfPriority(v as TicketPriority)}
@@ -526,7 +533,7 @@ export default function CustomerSupportPage() {
             </div>
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Link to a Call or Agent (optional)</label>
+            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.modal.linkOptional", "Link to a Call or Agent (optional)")}</label>
             <div className="flex gap-2">
               <ToolbarSelect
                 value={nfRelatedType}
@@ -535,9 +542,9 @@ export default function CustomerSupportPage() {
                   setNfRelatedId("");
                 }}
                 options={[
-                  { label: "None", value: "none" },
-                  { label: "Call", value: "call" },
-                  { label: "Agent", value: "agent" },
+                  { label: t("campaigns.customerSupport.modal.relatedNone", "None"), value: "none" },
+                  { label: t("campaigns.customerSupport.modal.relatedCall", "Call"), value: "call" },
+                  { label: t("campaigns.customerSupport.modal.relatedAgent", "Agent"), value: "agent" },
                 ]}
               />
               {nfRelatedType === "call" && (
@@ -545,7 +552,7 @@ export default function CustomerSupportPage() {
                   value={nfRelatedId}
                   onChange={setNfRelatedId}
                   options={[
-                    { label: "Select a call…", value: "" },
+                    { label: t("campaigns.customerSupport.modal.selectCall", "Select a call…"), value: "" },
                     ...calls.slice(0, 20).map((c) => ({ label: `${c.contactName} · ${fmtDateTime(c.timestamp)}`, value: c.id })),
                   ]}
                   className="flex-1"
@@ -555,7 +562,7 @@ export default function CustomerSupportPage() {
                 <ToolbarSelect
                   value={nfRelatedId}
                   onChange={setNfRelatedId}
-                  options={[{ label: "Select an agent…", value: "" }, ...agents.map((a) => ({ label: a.name, value: a.id }))]}
+                  options={[{ label: t("campaigns.customerSupport.modal.selectAgent", "Select an agent…"), value: "" }, ...agents.map((a) => ({ label: a.name, value: a.id }))]}
                   className="flex-1"
                 />
               )}

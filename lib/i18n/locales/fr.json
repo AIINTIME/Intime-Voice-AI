@@ -1,0 +1,32 @@
+{
+  "common": {
+    "save": "Enregistrer les modifications",
+    "saved": "Enregistré",
+    "cancel": "Annuler",
+    "add": "Ajouter",
+    "remove": "Retirer",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "search": "Rechercher",
+    "loading": "Chargement…"
+  },
+  "settings": {
+    "personalization": {
+      "title": "Personnalisation",
+      "description": "Comportement de l'espace de travail, apparence et langue — propre à vous.",
+      "landingTab": "Groupe d'onglets d'accueil par défaut",
+      "landingTabHint": "Où vous arrivez après connexion.",
+      "density": "Densité de tableau par défaut",
+      "densityHint": "S'applique à toute la plateforme pour cet utilisateur.",
+      "savedFilters": "Filtres par défaut enregistrés",
+      "savedFiltersHint": "Défini comme vue par défaut à l'ouverture d'une page.",
+      "newFilterPlaceholder": "Nommez un filtre enregistré…",
+      "theme": "Thème",
+      "themeHint": "S'applique immédiatement à toute la plateforme.",
+      "language": "Langue",
+      "languageHint": "S'applique immédiatement à toute la plateforme.",
+      "dateFormat": "Format de date",
+      "timeFormat": "Format d'heure"
+    }
+  }
+}

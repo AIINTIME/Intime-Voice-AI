@@ -9,6 +9,7 @@ import { MultiSelectPopover } from "@/components/calls/form-controls";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Drawer } from "@/components/ui/drawer";
 import { SyncedDiff } from "@/components/ui/synced-diff";
+import { useT } from "@/lib/i18n/language-provider";
 import {
   auditLogs,
   auditActionTone,
@@ -33,6 +34,7 @@ function stringifyState(state: Record<string, unknown> | null) {
 }
 
 export default function AuditLogsPage() {
+  const t = useT();
   const [actor, setActor] = useState("all");
   const [entityFilter, setEntityFilter] = useState<string[]>([]);
   const [selected, setSelected] = useState<AuditLogEntry | null>(null);
@@ -47,18 +49,18 @@ export default function AuditLogsPage() {
 
   return (
     <>
-      <EvaluationsPageHeader title="Audit Logs" subtitle="Evaluations" />
+      <EvaluationsPageHeader title={t("evaluations.auditLogs.title", "Audit Logs")} subtitle={t("evaluations.auditLogs.subtitle", "Evaluations")} />
 
       <ToolbarRow>
         <div className="flex flex-wrap items-center gap-2">
           <ToolbarSelect
             value={actor}
             onChange={setActor}
-            options={[{ label: "All Actors", value: "all" }, ...actors.map((a) => ({ label: a, value: a }))]}
+            options={[{ label: t("evaluations.auditLogs.filters.allActors", "All Actors"), value: "all" }, ...actors.map((a) => ({ label: a, value: a }))]}
           />
 
           <MultiSelectPopover
-            label="Entity Type"
+            label={t("evaluations.auditLogs.filters.entityType", "Entity Type")}
             selected={entityFilter}
             options={entityTypes}
             onToggle={(v) => setEntityFilter((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]))}
@@ -66,7 +68,7 @@ export default function AuditLogsPage() {
           />
 
           <button className="flex items-center gap-2 rounded-xl bg-base px-3 py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">
-            Last 30 days
+            {t("evaluations.auditLogs.filters.last30Days", "Last 30 days")}
           </button>
         </div>
       </ToolbarRow>
@@ -86,12 +88,12 @@ export default function AuditLogsPage() {
             </colgroup>
             <thead className="sticky top-0 z-10 bg-white/95 backdrop-blur dark:bg-[#0D111C]/95">
               <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-                <th className="px-6 py-3 font-medium">Timestamp</th>
-                <th className="px-3 py-3 font-medium">Actor</th>
-                <th className="px-3 py-3 font-medium">Action</th>
-                <th className="px-3 py-3 font-medium">Entity Type</th>
-                <th className="px-3 py-3 font-medium">Entity</th>
-                <th className="px-6 py-3 font-medium">Summary</th>
+                <th className="px-6 py-3 font-medium">{t("evaluations.auditLogs.table.timestamp", "Timestamp")}</th>
+                <th className="px-3 py-3 font-medium">{t("evaluations.auditLogs.table.actor", "Actor")}</th>
+                <th className="px-3 py-3 font-medium">{t("evaluations.auditLogs.table.action", "Action")}</th>
+                <th className="px-3 py-3 font-medium">{t("evaluations.auditLogs.table.entityType", "Entity Type")}</th>
+                <th className="px-3 py-3 font-medium">{t("evaluations.auditLogs.table.entity", "Entity")}</th>
+                <th className="px-6 py-3 font-medium">{t("evaluations.auditLogs.table.summary", "Summary")}</th>
               </tr>
             </thead>
             <tbody>
@@ -149,8 +151,8 @@ export default function AuditLogsPage() {
             <SyncedDiff
               expected={stringifyState(selected.beforeState)}
               actual={stringifyState(selected.afterState)}
-              expectedLabel="Before"
-              actualLabel="After"
+              expectedLabel={t("evaluations.auditLogs.drawer.before", "Before")}
+              actualLabel={t("evaluations.auditLogs.drawer.after", "After")}
             />
           </div>
         )}
@@ -160,12 +162,13 @@ export default function AuditLogsPage() {
 }
 
 function EmptyState() {
+  const t = useT();
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
       <ScrollText className="text-ink-muted dark:text-ink-dark-muted" size={32} />
       <div>
-        <p className="font-medium text-ink dark:text-ink-dark">No audit entries match these filters</p>
-        <p className="text-sm text-ink-muted dark:text-ink-dark-muted">Try widening the date range or clearing filters.</p>
+        <p className="font-medium text-ink dark:text-ink-dark">{t("evaluations.auditLogs.emptyState.title", "No audit entries match these filters")}</p>
+        <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("evaluations.auditLogs.emptyState.subtitle", "Try widening the date range or clearing filters.")}</p>
       </div>
     </div>
   );

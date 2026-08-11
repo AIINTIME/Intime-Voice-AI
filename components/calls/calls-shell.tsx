@@ -4,16 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { TopBar } from "@/components/top-bar";
+import { useT } from "@/lib/i18n/language-provider";
 
 const subTabs = [
-  { label: "Contacts", href: "/calls/contacts" },
-  { label: "Call History", href: "/calls/history" },
-  { label: "Outbound Campaigns", href: "/calls/campaigns" },
-  { label: "SIP Trunk", href: "/calls/sip-trunk" },
-  { label: "Recordings", href: "/calls/recordings" },
+  { label: "Contacts", href: "/calls/contacts", key: "calls.shell.tabs.contacts" },
+  { label: "Call History", href: "/calls/history", key: "calls.shell.tabs.callHistory" },
+  { label: "Outbound Campaigns", href: "/calls/campaigns", key: "calls.shell.tabs.outboundCampaigns" },
+  { label: "SIP Trunk", href: "/calls/sip-trunk", key: "calls.shell.tabs.sipTrunk" },
+  { label: "Recordings", href: "/calls/recordings", key: "calls.shell.tabs.recordings" },
 ];
 
 export function CallsSubTabs() {
+  const t = useT();
   const pathname = usePathname();
   const activeIdx = subTabs.findIndex((tab) => tab.href === pathname);
   const activeHref = activeIdx === -1 ? subTabs[0].href : pathname;
@@ -34,7 +36,7 @@ export function CallsSubTabs() {
                 : "text-white/60 hover:text-white/90"
             )}
           >
-            {tab.label}
+            {t(tab.key, tab.label)}
             {active && (
               <span className="absolute inset-x-6 -bottom-[1px] h-0.5 rounded-full bg-white" />
             )}
@@ -52,9 +54,10 @@ export function CallsPageHeader({
   title: string;
   subtitle?: string;
 }) {
+  const t = useT();
   return (
     <div className="flex shrink-0 flex-col">
-      <TopBar title={title} subtitle={subtitle ?? "Calls"} />
+      <TopBar title={title} subtitle={subtitle ?? t("calls.shell.title", "Calls")} />
       <CallsSubTabs />
     </div>
   );

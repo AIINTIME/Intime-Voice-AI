@@ -14,15 +14,17 @@ import {
   type SecondaryCarrierStatus,
 } from "@/lib/integrations-data";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
-const statusMeta: Record<SecondaryCarrierStatus, { label: string; status: "success" | "warning" | "neutral" }> = {
-  not_configured: { label: "Not Configured", status: "neutral" },
-  configured: { label: "Configured — Standby", status: "warning" },
-  standby: { label: "Configured — Standby", status: "warning" },
-  active: { label: "Active", status: "success" },
+const statusMeta: Record<SecondaryCarrierStatus, { key: string; fallback: string; status: "success" | "warning" | "neutral" }> = {
+  not_configured: { key: "integrations.telephony.status.notConfigured", fallback: "Not Configured", status: "neutral" },
+  configured: { key: "integrations.telephony.status.configuredStandby", fallback: "Configured — Standby", status: "warning" },
+  standby: { key: "integrations.telephony.status.configuredStandby", fallback: "Configured — Standby", status: "warning" },
+  active: { key: "integrations.telephony.status.active", fallback: "Active", status: "success" },
 };
 
 export default function TelephonyPage() {
+  const t = useT();
   const [carriers, setCarriers] = useState(secondaryCarriers);
   const [testState, setTestState] = useState<Record<string, "idle" | "testing" | "done">>({});
 
@@ -49,7 +51,7 @@ export default function TelephonyPage() {
 
   return (
     <>
-      <IntegrationsPageHeader title="Telephony" />
+      <IntegrationsPageHeader title={t("integrations.telephony.title", "Telephony")} />
 
       <ContentRegion className="p-6">
         <div className="flex flex-col gap-5">
@@ -57,7 +59,7 @@ export default function TelephonyPage() {
             <div className="flex items-start gap-3 rounded-2xl border border-status-warning bg-status-warning-bg px-5 py-4 text-status-warning-text dark:border-status-warning/40 dark:bg-status-warning/10 dark:text-status-warning">
               <AlertTriangle size={18} className="mt-0.5 shrink-0" />
               <p className="text-sm">
-                <span className="font-semibold">No secondary carrier configured.</span> A Vobiz outage will stop all calls with no failover.
+                <span className="font-semibold">{t("integrations.telephony.noCarrierWarningBold", "No secondary carrier configured.")}</span> {t("integrations.telephony.noCarrierWarningRest", "A Vobiz outage will stop all calls with no failover.")}
               </p>
             </div>
           )}
@@ -71,16 +73,16 @@ export default function TelephonyPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <p className="font-display text-base font-bold text-ink dark:text-ink-dark">Vobiz</p>
-                  <span className="rounded-full bg-accent-blue-500 px-2 py-0.5 text-[10px] font-semibold text-white">PRIMARY</span>
+                  <span className="rounded-full bg-accent-blue-500 px-2 py-0.5 text-[10px] font-semibold text-white">{t("integrations.telephony.primaryBadge", "PRIMARY")}</span>
                 </div>
-                <p className="text-xs text-ink-muted dark:text-ink-dark-muted">Primary — configured</p>
+                <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{t("integrations.telephony.primaryConfigured", "Primary — configured")}</p>
               </div>
             </div>
             <Link
               href="/calls/sip-trunk"
               className="flex items-center gap-1.5 text-xs font-medium text-accent-blue-600 hover:underline dark:text-accent-blue-400"
             >
-              View live health on SIP Trunk <ArrowUpRight size={13} />
+              {t("integrations.telephony.viewLiveHealth", "View live health on SIP Trunk")} <ArrowUpRight size={13} />
             </Link>
           </GlassCard>
 
@@ -113,6 +115,7 @@ function CarrierCard({
   testState: "idle" | "testing" | "done";
   onTest: () => void;
 }) {
+  const t = useT();
   const meta = secondaryCarrierMeta[carrier.provider];
   const sm = statusMeta[carrier.status];
   const connected = carrier.status !== "not_configured";
@@ -126,22 +129,22 @@ function CarrierCard({
           </div>
           <div>
             <p className="font-display text-base font-bold text-ink dark:text-ink-dark">{meta.label}</p>
-            <StatusPill status={sm.status}>{sm.label}</StatusPill>
+            <StatusPill status={sm.status}>{t(sm.key, sm.fallback)}</StatusPill>
           </div>
         </div>
 
         {connected ? (
           <ToolbarButton variant="secondary" onClick={onTest} disabled={testState === "testing"}>
-            <Wifi size={14} /> {testState === "testing" ? "Testing…" : "Test Connection"}
+            <Wifi size={14} /> {testState === "testing" ? t("integrations.telephony.testing", "Testing…") : t("integrations.telephony.testConnection", "Test Connection")}
           </ToolbarButton>
         ) : (
-          <AmberButton onClick={onConnect}>Add Carrier</AmberButton>
+          <AmberButton onClick={onConnect}>{t("integrations.telephony.addCarrier", "Add Carrier")}</AmberButton>
         )}
       </div>
 
       {testState === "done" && (
         <div className="rounded-xl bg-status-success-bg px-4 py-2.5 text-sm text-status-success-text dark:bg-status-success/15 dark:text-status-success">
-          Connection healthy — handshake completed in 340ms.
+          {t("integrations.telephony.connectionHealthy", "Connection healthy — handshake completed in 340ms.")}
         </div>
       )}
 
@@ -149,21 +152,21 @@ function CarrierCard({
         <div className="grid grid-cols-2 gap-4 border-t border-ink/10 pt-4 dark:border-white/10">
           <div>
             <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-              Failover Priority
+              {t("integrations.telephony.failoverPriority", "Failover Priority")}
             </p>
             <div className="flex items-center gap-2 rounded-xl bg-base px-3 py-2 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-amber-500 text-[10px] font-bold text-white">
                 {carrier.failoverPriority ?? "—"}
               </span>
-              <span className="text-sm text-ink dark:text-ink-dark">Order carrier is tried after primary</span>
+              <span className="text-sm text-ink dark:text-ink-dark">{t("integrations.telephony.failoverPriorityDesc", "Order carrier is tried after primary")}</span>
             </div>
           </div>
           <div>
             <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-              Failover Trigger
+              {t("integrations.telephony.failoverTrigger", "Failover Trigger")}
             </p>
             <div className="flex items-center gap-2 rounded-xl bg-base px-3 py-2 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
-              <span className="text-sm text-ink dark:text-ink-dark">Switch if primary unreachable for</span>
+              <span className="text-sm text-ink dark:text-ink-dark">{t("integrations.telephony.failoverTriggerDesc", "Switch if primary unreachable for")}</span>
               <input
                 type="number"
                 min={5}
@@ -173,7 +176,7 @@ function CarrierCard({
                   "w-16 rounded-lg bg-white px-2 py-1 text-center text-sm text-ink outline-none dark:bg-black/30 dark:text-ink-dark"
                 )}
               />
-              <span className="text-sm text-ink-muted dark:text-ink-dark-muted">sec</span>
+              <span className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("integrations.telephony.seconds", "sec")}</span>
             </div>
           </div>
         </div>

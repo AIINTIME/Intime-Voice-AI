@@ -10,8 +10,10 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { callVolumeData } from "@/lib/mock-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 export function CallVolumeChart() {
+  const t = useT();
   return (
     <ResponsiveContainer width="100%" height="100%">
       <AreaChart data={callVolumeData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
@@ -48,7 +50,7 @@ export function CallVolumeChart() {
           stroke="#3B9EFF"
           strokeWidth={2}
           fill="url(#inboundFill)"
-          name="Inbound"
+          name={t("dashboard.callVolumeChart.inbound", "Inbound")}
         />
         <Area
           type="monotone"
@@ -56,7 +58,7 @@ export function CallVolumeChart() {
           stroke="#7C5CFC"
           strokeWidth={2}
           fill="url(#outboundFill)"
-          name="Outbound"
+          name={t("dashboard.callVolumeChart.outbound", "Outbound")}
         />
       </AreaChart>
     </ResponsiveContainer>

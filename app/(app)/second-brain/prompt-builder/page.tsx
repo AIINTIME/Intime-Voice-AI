@@ -23,15 +23,17 @@ import {
   type PromptComponent,
   type PromptComponentType,
 } from "@/lib/second-brain-data";
+import { useT } from "@/lib/i18n/language-provider";
 
-const typeLabel: Record<PromptComponentType, string> = {
-  "persona-block": "Persona Block",
-  guardrail: "Guardrail",
-  "example-dialogue": "Example Dialogue",
-  "full-template": "Full Template",
+const typeLabelMeta: Record<PromptComponentType, { key: string; fallback: string }> = {
+  "persona-block": { key: "secondBrain.promptBuilder.type.personaBlock", fallback: "Persona Block" },
+  guardrail: { key: "secondBrain.promptBuilder.type.guardrail", fallback: "Guardrail" },
+  "example-dialogue": { key: "secondBrain.promptBuilder.type.exampleDialogue", fallback: "Example Dialogue" },
+  "full-template": { key: "secondBrain.promptBuilder.type.fullTemplate", fallback: "Full Template" },
 };
 
 export default function PromptBuilderPage() {
+  const t = useT();
   const [components, setComponents] = useState<PromptComponent[]>(initialComponents);
   const [typeFilter, setTypeFilter] = useState<PromptComponentType | "all">("all");
   const [scopeFilter, setScopeFilter] = useState<"all" | "global" | string>("all");
@@ -179,22 +181,22 @@ export default function PromptBuilderPage() {
   if (editing || isNew) {
     return (
       <>
-        <SecondBrainPageHeader title={isNew ? "New Component" : editing!.name} subtitle="Second Brain · Prompt Builder" />
+        <SecondBrainPageHeader title={isNew ? t("secondBrain.promptBuilder.newComponent", "New Component") : editing!.name} subtitle={t("secondBrain.promptBuilder.editorSubtitle", "Second Brain · Prompt Builder")} />
         <ToolbarRow>
           <button
             onClick={closeEditor}
             className="flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
           >
-            <ArrowLeft size={15} /> Back to Prompt Builder
+            <ArrowLeft size={15} /> {t("secondBrain.promptBuilder.backToList", "Back to Prompt Builder")}
           </button>
           <div className="ml-auto flex items-center gap-2">
             {editing && (
               <FuchsiaButton onClick={() => openPush(editing)} className="bg-base text-ink-muted shadow-neu-raised-sm hover:brightness-100 dark:bg-base-dark dark:text-ink-dark-muted">
-                <Send size={14} /> Push to Agent
+                <Send size={14} /> {t("secondBrain.promptBuilder.pushToAgent", "Push to Agent")}
               </FuchsiaButton>
             )}
             <FuchsiaButton onClick={handleSave} disabled={!draftName.trim() || !draftContent.trim()}>
-              Save Component
+              {t("secondBrain.promptBuilder.saveComponent", "Save Component")}
             </FuchsiaButton>
           </div>
         </ToolbarRow>
@@ -205,56 +207,56 @@ export default function PromptBuilderPage() {
             <div className="col-span-8 flex flex-col gap-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Name</label>
+                  <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.promptBuilder.name", "Name")}</label>
                   <input
                     value={draftName}
                     onChange={(e) => setDraftName(e.target.value)}
-                    placeholder="e.g. Confirm Program Before Fees"
+                    placeholder={t("secondBrain.promptBuilder.namePlaceholder", "e.g. Confirm Program Before Fees")}
                     className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Type</label>
+                  <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.promptBuilder.type", "Type")}</label>
                   <ToolbarSelect
                     value={draftType}
                     onChange={(v) => setDraftType(v as PromptComponentType)}
-                    options={promptComponentTypes.map((t) => ({ label: t.label, value: t.value }))}
+                    options={promptComponentTypes.map((pt) => ({ label: pt.label, value: pt.value }))}
                     className="w-full [&>select]:w-full"
                   />
                 </div>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Content</label>
+                <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.promptBuilder.content", "Content")}</label>
                 <textarea
                   value={draftContent}
                   onChange={(e) => setDraftContent(e.target.value)}
                   rows={16}
-                  placeholder="Write the reusable instruction block…"
+                  placeholder={t("secondBrain.promptBuilder.contentPlaceholder", "Write the reusable instruction block…")}
                   className="w-full resize-none rounded-xl bg-base px-3 py-2.5 font-mono text-sm leading-relaxed text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
                 />
               </div>
               {editing && editing.usedByAgentIds.length > 0 && (
                 <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
-                  Used by: {usedByAgentNames(editing.usedByAgentIds).join(", ")}
+                  {t("secondBrain.promptBuilder.usedByPrefix", "Used by:")} {usedByAgentNames(editing.usedByAgentIds).join(", ")}
                 </p>
               )}
             </div>
 
             {/* Test panel — 4 span */}
             <div className="col-span-4 flex flex-col gap-3 rounded-2xl border border-ink/10 bg-white p-4 dark:border-white/10 dark:bg-white/[0.02]">
-              <p className="text-sm font-semibold text-ink dark:text-ink-dark">Test This Component</p>
+              <p className="text-sm font-semibold text-ink dark:text-ink-dark">{t("secondBrain.promptBuilder.testComponent", "Test This Component")}</p>
               <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
-                Sends a sample turn through just this block — not a full agent conversation.
+                {t("secondBrain.promptBuilder.testComponentHint", "Sends a sample turn through just this block — not a full agent conversation.")}
               </p>
               <textarea
                 value={testInput}
                 onChange={(e) => setTestInput(e.target.value)}
                 rows={3}
-                placeholder="e.g. How much does the MBA program cost?"
+                placeholder={t("secondBrain.promptBuilder.testInputPlaceholder", "e.g. How much does the MBA program cost?")}
                 className="w-full resize-none rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
               />
               <FuchsiaButton onClick={runTest} disabled={!testInput.trim() || testing} className="self-start">
-                <Play size={13} /> {testing ? "Running…" : "Run Test Turn"}
+                <Play size={13} /> {testing ? t("secondBrain.promptBuilder.running", "Running…") : t("secondBrain.promptBuilder.runTestTurn", "Run Test Turn")}
               </FuchsiaButton>
               {testOutput && (
                 <div className="whitespace-pre-wrap rounded-xl bg-accent-fuchsia-50 p-3 text-xs leading-relaxed text-accent-fuchsia-900 dark:bg-accent-fuchsia-500/10 dark:text-accent-fuchsia-200">
@@ -283,26 +285,26 @@ export default function PromptBuilderPage() {
   // --- List view ---
   return (
     <>
-      <SecondBrainPageHeader title="Prompt Builder" subtitle="Second Brain" />
+      <SecondBrainPageHeader title={t("secondBrain.promptBuilder.title", "Prompt Builder")} subtitle={t("secondBrain.title", "Second Brain")} />
 
       <ToolbarRow>
         <ToolbarSelect
           value={typeFilter}
           onChange={(v) => setTypeFilter(v as PromptComponentType | "all")}
-          options={[{ label: "All types", value: "all" }, ...promptComponentTypes.map((t) => ({ label: t.label, value: t.value }))]}
+          options={[{ label: t("secondBrain.promptBuilder.allTypes", "All types"), value: "all" }, ...promptComponentTypes.map((pt) => ({ label: pt.label, value: pt.value }))]}
         />
         <ToolbarSelect
           value={scopeFilter}
           onChange={setScopeFilter}
           options={[
-            { label: "All scopes", value: "all" },
-            { label: "Global", value: "global" },
+            { label: t("secondBrain.promptBuilder.allScopes", "All scopes"), value: "all" },
+            { label: t("secondBrain.promptBuilder.global", "Global"), value: "global" },
             ...clientScopeOptions,
           ]}
         />
         <div className="ml-auto">
           <FuchsiaButton onClick={() => openEditor(null)}>
-            <Plus size={14} /> New Component
+            <Plus size={14} /> {t("secondBrain.promptBuilder.newComponent", "New Component")}
           </FuchsiaButton>
         </div>
       </ToolbarRow>
@@ -319,11 +321,11 @@ export default function PromptBuilderPage() {
           </colgroup>
           <thead>
             <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-              <th className="px-3 py-3 font-medium">Name</th>
-              <th className="px-3 py-3 font-medium">Type</th>
-              <th className="px-3 py-3 font-medium">Scope</th>
-              <th className="px-3 py-3 font-medium">Used By</th>
-              <th className="px-3 py-3 font-medium">Last Edited</th>
+              <th className="px-3 py-3 font-medium">{t("secondBrain.promptBuilder.table.name", "Name")}</th>
+              <th className="px-3 py-3 font-medium">{t("secondBrain.promptBuilder.table.type", "Type")}</th>
+              <th className="px-3 py-3 font-medium">{t("secondBrain.promptBuilder.table.scope", "Scope")}</th>
+              <th className="px-3 py-3 font-medium">{t("secondBrain.promptBuilder.table.usedBy", "Used By")}</th>
+              <th className="px-3 py-3 font-medium">{t("secondBrain.promptBuilder.table.lastEdited", "Last Edited")}</th>
               <th className="px-3 py-3 font-medium"></th>
             </tr>
           </thead>
@@ -338,10 +340,10 @@ export default function PromptBuilderPage() {
                   {c.name}
                 </td>
                 <td className="px-3 py-2.5">
-                  <TypeBadge>{typeLabel[c.type]}</TypeBadge>
+                  <TypeBadge>{t(typeLabelMeta[c.type].key, typeLabelMeta[c.type].fallback)}</TypeBadge>
                 </td>
                 <td className="px-3 py-2.5">
-                  <StatusPill status={c.clientId ? "info" : "neutral"}>{c.clientLabel ?? "Global"}</StatusPill>
+                  <StatusPill status={c.clientId ? "info" : "neutral"}>{c.clientLabel ?? t("secondBrain.promptBuilder.global", "Global")}</StatusPill>
                 </td>
                 <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                   <UsedByChip count={c.usedByAgentIds.length} onClick={() => setUsedByTarget(c)} />
@@ -362,13 +364,13 @@ export default function PromptBuilderPage() {
                         onClick={() => openEditor(c)}
                         className="block w-full rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
                       >
-                        Edit
+                        {t("common.edit", "Edit")}
                       </button>
                       <button
                         onClick={() => openPush(c)}
                         className="block w-full rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
                       >
-                        Push to Agent
+                        {t("secondBrain.promptBuilder.pushToAgent", "Push to Agent")}
                       </button>
                     </div>
                   )}
@@ -378,7 +380,7 @@ export default function PromptBuilderPage() {
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                  No components match this filter.
+                  {t("secondBrain.promptBuilder.noResults", "No components match this filter.")}
                 </td>
               </tr>
             )}
@@ -387,11 +389,11 @@ export default function PromptBuilderPage() {
       </ContentRegion>
 
       {/* Used By drawer */}
-      <Drawer open={!!usedByTarget} onClose={() => setUsedByTarget(null)} title="Used By" subtitle={usedByTarget?.name} width="w-[420px]">
+      <Drawer open={!!usedByTarget} onClose={() => setUsedByTarget(null)} title={t("secondBrain.promptBuilder.usedByTitle", "Used By")} subtitle={usedByTarget?.name} width="w-[420px]">
         {usedByTarget && (
           <div className="flex flex-col gap-2 px-6 py-5">
             {usedByAgentNames(usedByTarget.usedByAgentIds).length === 0 ? (
-              <p className="text-sm text-ink-muted dark:text-ink-dark-muted">Not yet attached to any agent.</p>
+              <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.promptBuilder.noAgentsAttached", "Not yet attached to any agent.")}</p>
             ) : (
               usedByAgentNames(usedByTarget.usedByAgentIds).map((name) => (
                 <div key={name} className="rounded-xl border border-ink/10 px-3 py-2.5 text-sm text-ink dark:border-white/10 dark:text-ink-dark">
@@ -435,11 +437,12 @@ function PushToAgentModal({
   onPush: (agentId: string, agentName: string) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   return (
     <Modal
       open={true}
       onClose={onClose}
-      title={confirmedAgent ? "Added to Draft" : "Push to Agent"}
+      title={confirmedAgent ? t("secondBrain.promptBuilder.addedToDraft", "Added to Draft") : t("secondBrain.promptBuilder.pushToAgent", "Push to Agent")}
       subtitle={component.name}
       width="max-w-md"
       footer={
@@ -447,20 +450,20 @@ function PushToAgentModal({
           onClick={onClose}
           className="rounded-xl bg-accent-fuchsia-600 px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110"
         >
-          Done
+          {t("secondBrain.promptBuilder.done", "Done")}
         </button>
       }
     >
       {confirmedAgent ? (
         <p className="text-sm text-ink dark:text-ink-dark">
-          Added to <span className="font-semibold">{confirmedAgent}</span> draft — this still needs to pass regression before it&apos;s live.
+          {t("secondBrain.promptBuilder.addedToPrefix", "Added to")} <span className="font-semibold">{confirmedAgent}</span> {t("secondBrain.promptBuilder.addedToSuffix", "draft — this still needs to pass regression before it's live.")}
         </p>
       ) : (
         <div className="flex flex-col gap-3">
           <input
             value={search}
             onChange={(e) => onSearch(e.target.value)}
-            placeholder="Search agents…"
+            placeholder={t("secondBrain.promptBuilder.searchAgentsPlaceholder", "Search agents…")}
             autoFocus
             className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
           />
@@ -475,7 +478,7 @@ function PushToAgentModal({
               </button>
             ))}
             {filteredAgents.length === 0 && (
-              <p className="px-3 py-4 text-center text-sm text-ink-muted dark:text-ink-dark-muted">No agents match.</p>
+              <p className="px-3 py-4 text-center text-sm text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.promptBuilder.noAgentsMatch", "No agents match.")}</p>
             )}
           </div>
         </div>

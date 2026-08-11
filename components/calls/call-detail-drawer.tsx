@@ -7,6 +7,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { BreachChip } from "@/components/calls/breach-chip";
 import { fmtDuration, fmtFullDateTime, dispositionStatus, breachTypes, type CallRecord, type BreachType } from "@/lib/calls-data";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
 function TraceChip({ icon: Icon, label, value }: { icon: typeof Cpu; label: string; value: string }) {
   return (
@@ -29,6 +30,7 @@ export function CallDetailDrawer({
   call: CallRecord | null;
   onClose: () => void;
 }) {
+  const t = useT();
   const [playing, setPlaying] = useState(false);
   const [editingBreach, setEditingBreach] = useState(false);
   const [tags, setTags] = useState<BreachType[]>(call?.breachTags ?? []);
@@ -51,19 +53,19 @@ export function CallDetailDrawer({
         {/* Metadata */}
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
-            <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">Direction</p>
+            <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.direction", "Direction")}</p>
             <p className="font-medium capitalize text-ink dark:text-ink-dark">{call.direction}</p>
           </div>
           <div>
-            <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">Duration</p>
+            <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.duration", "Duration")}</p>
             <p className="font-medium text-ink dark:text-ink-dark">{fmtDuration(call.durationSec)}</p>
           </div>
           <div>
-            <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">Disposition</p>
+            <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.disposition", "Disposition")}</p>
             <StatusPill status={dispositionStatus[call.disposition]}>{call.disposition}</StatusPill>
           </div>
           <div>
-            <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">Agent / Prompt</p>
+            <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.agentPrompt", "Agent / Prompt")}</p>
             <p className="font-medium text-ink dark:text-ink-dark">
               {call.agent} <span className="text-ink-muted dark:text-ink-dark-muted">{call.promptVersion}</span>
             </p>
@@ -73,26 +75,26 @@ export function CallDetailDrawer({
         {/* Fallback-chain trace */}
         <div>
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-            Fallback-Chain Trace
+            {t("calls.detailDrawer.fallbackChainTrace", "Fallback-Chain Trace")}
           </h3>
           <div className="grid grid-cols-3 gap-2">
-            <TraceChip icon={Mic} label="STT" value={call.sttProvider} />
-            <TraceChip icon={Cpu} label="LLM" value={call.llmProvider} />
-            <TraceChip icon={Volume2} label="TTS" value={call.ttsProvider} />
+            <TraceChip icon={Mic} label={t("calls.detailDrawer.sttLabel", "STT")} value={call.sttProvider} />
+            <TraceChip icon={Cpu} label={t("calls.detailDrawer.llmLabel", "LLM")} value={call.llmProvider} />
+            <TraceChip icon={Volume2} label={t("calls.detailDrawer.ttsLabel", "TTS")} value={call.ttsProvider} />
           </div>
         </div>
 
         {/* Recording */}
         <div>
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-            Recording
+            {t("calls.detailDrawer.recording", "Recording")}
           </h3>
           {call.hasRecording ? (
             <div className="flex items-center gap-3 rounded-xl bg-base px-4 py-3 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
               <button
                 onClick={() => setPlaying((p) => !p)}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-accent text-white shadow-neu-raised-sm"
-                aria-label={playing ? "Pause" : "Play"}
+                aria-label={playing ? t("calls.detailDrawer.pause", "Pause") : t("calls.detailDrawer.play", "Play")}
               >
                 {playing ? <Pause size={15} /> : <Play size={15} className="ml-0.5" />}
               </button>
@@ -102,14 +104,14 @@ export function CallDetailDrawer({
               <span className="text-xs text-ink-muted dark:text-ink-dark-muted">{fmtDuration(call.durationSec)}</span>
             </div>
           ) : (
-            <p className="text-sm text-ink-muted dark:text-ink-dark-muted">No recording captured for this call.</p>
+            <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.noRecording", "No recording captured for this call.")}</p>
           )}
         </div>
 
         {/* Transcript */}
         <div>
           <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-            <FileText size={13} /> Transcript
+            <FileText size={13} /> {t("calls.detailDrawer.transcript", "Transcript")}
           </h3>
           {call.hasTranscript ? (
             <div className="scrollbar-thin max-h-48 overflow-y-auto rounded-xl bg-base p-4 text-sm shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
@@ -118,7 +120,7 @@ export function CallDetailDrawer({
               <p><span className="font-semibold text-ink dark:text-ink-dark">Agent:</span> <span className="text-ink-muted dark:text-ink-dark-muted">Great — I wanted to follow up on your application status...</span></p>
             </div>
           ) : (
-            <p className="text-sm text-ink-muted dark:text-ink-dark-muted">No transcript available.</p>
+            <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.noTranscript", "No transcript available.")}</p>
           )}
         </div>
 
@@ -126,20 +128,20 @@ export function CallDetailDrawer({
         <div>
           <div className="mb-2 flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-              Breach Tags
+              {t("calls.detailDrawer.breachTags", "Breach Tags")}
             </h3>
             <button
               onClick={() => setEditingBreach((e) => !e)}
               className="text-[11px] font-medium text-accent-blue-600 hover:underline dark:text-accent-blue-400"
             >
-              {editingBreach ? "Done" : "Edit (QA)"}
+              {editingBreach ? t("calls.detailDrawer.done", "Done") : t("calls.detailDrawer.editQa", "Edit (QA)")}
             </button>
           </div>
 
           {!editingBreach && (
             <div className="flex flex-wrap gap-1.5">
               {tags.length === 0 ? (
-                <span className="text-sm text-ink-muted dark:text-ink-dark-muted">—</span>
+                <span className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.none", "—")}</span>
               ) : (
                 tags.map((t) => <BreachChip key={t} type={t} />)
               )}
@@ -149,12 +151,12 @@ export function CallDetailDrawer({
           {editingBreach && (
             <div className="flex flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
               <div className="flex flex-wrap gap-1.5">
-                {breachTypes.map((t) => {
-                  const active = tags.includes(t);
+                {breachTypes.map((breachType) => {
+                  const active = tags.includes(breachType);
                   return (
                     <button
-                      key={t}
-                      onClick={() => toggleTag(t)}
+                      key={breachType}
+                      onClick={() => toggleTag(breachType)}
                       className={cn(
                         "inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition-colors",
                         active
@@ -163,7 +165,7 @@ export function CallDetailDrawer({
                       )}
                     >
                       {active ? <XIcon size={10} /> : <Plus size={10} />}
-                      {t}
+                      {breachType}
                     </button>
                   );
                 })}
@@ -171,7 +173,7 @@ export function CallDetailDrawer({
               <textarea
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="Reason for tag change (required for audit trail)..."
+                placeholder={t("calls.detailDrawer.reasonPlaceholder", "Reason for tag change (required for audit trail)...")}
                 rows={2}
                 className="resize-none rounded-lg bg-white px-3 py-2 text-xs text-ink outline-none placeholder:text-ink-muted dark:bg-white/5 dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
               />
@@ -179,7 +181,7 @@ export function CallDetailDrawer({
                 disabled={!reason.trim()}
                 className="self-end rounded-lg bg-gradient-accent px-3 py-1.5 text-xs font-semibold text-white shadow-neu-raised-sm disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Save Tag Change
+                {t("calls.detailDrawer.saveTagChange", "Save Tag Change")}
               </button>
             </div>
           )}

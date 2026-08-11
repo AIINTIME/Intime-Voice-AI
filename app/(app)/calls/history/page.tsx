@@ -18,10 +18,12 @@ import {
   type Disposition,
   type Direction,
 } from "@/lib/calls-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 const dispositions = Object.keys(dispositionStatus) as Disposition[];
 
 export default function CallHistoryPage() {
+  const t = useT();
   const [direction, setDirection] = useState<Direction | "all">("all");
   const [dispositionFilter, setDispositionFilter] = useState<string[]>([]);
   const [breachFilter, setBreachFilter] = useState<string[]>([]);
@@ -65,15 +67,15 @@ export default function CallHistoryPage() {
 
   return (
     <>
-      <CallsPageHeader title="Call History" subtitle="Calls" />
+      <CallsPageHeader title={t("calls.history.title", "Call History")} subtitle={t("calls.sectionLabel", "Calls")} />
 
       {/* Stat strip */}
       <ToolbarRow className="h-20 py-0">
         <div className="grid w-full grid-cols-4 gap-4">
-          <Stat label="Connect Rate" value={`${stats.connectRate}%`} />
-          <Stat label="Avg Handle Time" value={fmtDuration(stats.avgHandle)} />
-          <Stat label="Breach Count (period)" value={String(stats.breachCount)} tone={stats.breachCount > 0 ? "danger" : undefined} />
-          <Stat label="Calls Today" value={String(stats.callsToday)} />
+          <Stat label={t("calls.history.stats.connectRate", "Connect Rate")} value={`${stats.connectRate}%`} />
+          <Stat label={t("calls.history.stats.avgHandleTime", "Avg Handle Time")} value={fmtDuration(stats.avgHandle)} />
+          <Stat label={t("calls.history.stats.breachCount", "Breach Count (period)")} value={String(stats.breachCount)} tone={stats.breachCount > 0 ? "danger" : undefined} />
+          <Stat label={t("calls.history.stats.callsToday", "Calls Today")} value={String(stats.callsToday)} />
         </div>
       </ToolbarRow>
 
@@ -82,7 +84,7 @@ export default function CallHistoryPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button className="flex items-center gap-2 rounded-xl bg-base px-3 py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">
             <Calendar size={14} />
-            Last 7 days
+            {t("calls.history.last7Days", "Last 7 days")}
           </button>
 
           <div className="flex gap-1 rounded-xl bg-base p-1 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
@@ -96,13 +98,13 @@ export default function CallHistoryPage() {
                     : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
                 }`}
               >
-                {d}
+                {t(`calls.history.direction.${d}`, d)}
               </button>
             ))}
           </div>
 
           <MultiSelectPopover
-            label="Disposition"
+            label={t("calls.history.filters.disposition", "Disposition")}
             selected={dispositionFilter}
             options={dispositions}
             onToggle={(v) => setDispositionFilter((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]))}
@@ -110,7 +112,7 @@ export default function CallHistoryPage() {
           />
 
           <MultiSelectPopover
-            label="Breach Type"
+            label={t("calls.history.filters.breachType", "Breach Type")}
             selected={breachFilter}
             options={[...breachTypes]}
             onToggle={(v) => setBreachFilter((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]))}
@@ -122,7 +124,7 @@ export default function CallHistoryPage() {
             onChange={(e) => setClient(e.target.value)}
             className="rounded-xl bg-base px-3 py-2 text-sm font-medium text-ink shadow-neu-raised-sm outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-raised-dark"
           >
-            <option value="all">All Clients</option>
+            <option value="all">{t("calls.history.filters.allClients", "All Clients")}</option>
             {clients.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -130,21 +132,21 @@ export default function CallHistoryPage() {
             ))}
           </select>
 
-          <ToolbarSearch value={search} onChange={setSearch} placeholder="Search contact or phone..." />
+          <ToolbarSearch value={search} onChange={setSearch} placeholder={t("calls.history.searchPlaceholder", "Search contact or phone...")} />
 
           {hasFilters && (
             <button
               onClick={clearFilters}
               className="flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
             >
-              <X size={12} /> Clear
+              <X size={12} /> {t("calls.history.clear", "Clear")}
             </button>
           )}
         </div>
 
         <div className="ml-auto">
           <ToolbarButton variant="secondary">
-            <Download size={14} /> Export
+            <Download size={14} /> {t("calls.history.export", "Export")}
           </ToolbarButton>
         </div>
       </ToolbarRow>
@@ -166,14 +168,14 @@ export default function CallHistoryPage() {
             </colgroup>
             <thead className="sticky top-0 z-10 bg-white/95 backdrop-blur dark:bg-[#0D111C]/95">
               <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-                <th className="px-6 py-3 font-medium">Timestamp</th>
-                <th className="px-3 py-3 font-medium">Contact</th>
-                <th className="px-3 py-3 font-medium">Direction</th>
-                <th className="px-3 py-3 font-medium">Duration</th>
-                <th className="px-3 py-3 font-medium">Disposition</th>
-                <th className="px-3 py-3 font-medium">Breach Tags</th>
-                <th className="px-3 py-3 font-medium">Agent / Prompt v.</th>
-                <th className="px-6 py-3 text-right font-medium">Media</th>
+                <th className="px-6 py-3 font-medium">{t("calls.history.columns.timestamp", "Timestamp")}</th>
+                <th className="px-3 py-3 font-medium">{t("calls.history.columns.contact", "Contact")}</th>
+                <th className="px-3 py-3 font-medium">{t("calls.history.columns.direction", "Direction")}</th>
+                <th className="px-3 py-3 font-medium">{t("calls.history.columns.duration", "Duration")}</th>
+                <th className="px-3 py-3 font-medium">{t("calls.history.columns.disposition", "Disposition")}</th>
+                <th className="px-3 py-3 font-medium">{t("calls.history.columns.breachTags", "Breach Tags")}</th>
+                <th className="px-3 py-3 font-medium">{t("calls.history.columns.agentPromptVersion", "Agent / Prompt v.")}</th>
+                <th className="px-6 py-3 text-right font-medium">{t("calls.history.columns.media", "Media")}</th>
               </tr>
             </thead>
             <tbody>
@@ -210,7 +212,7 @@ export default function CallHistoryPage() {
                   <td className="px-6 py-2.5">
                     <div className="flex items-center justify-end gap-2">
                       <button
-                        title="Recording"
+                        title={t("calls.history.recording", "Recording")}
                         onClick={(e) => e.stopPropagation()}
                         disabled={!c.hasRecording}
                         className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink disabled:opacity-30 dark:text-ink-dark-muted dark:hover:bg-white/10"
@@ -218,7 +220,7 @@ export default function CallHistoryPage() {
                         <Mic size={14} />
                       </button>
                       <button
-                        title="Transcript"
+                        title={t("calls.history.transcript", "Transcript")}
                         onClick={(e) => e.stopPropagation()}
                         disabled={!c.hasTranscript}
                         className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink disabled:opacity-30 dark:text-ink-dark-muted dark:hover:bg-white/10"
@@ -239,7 +241,7 @@ export default function CallHistoryPage() {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "danger" }) {
+function Stat({ label, value, tone }: { label: React.ReactNode; value: string; tone?: "danger" }) {
   return (
     <div className="flex flex-col justify-center">
       <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{label}</p>
@@ -251,15 +253,16 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "da
 }
 
 function EmptyState({ onClear }: { onClear: () => void }) {
+  const t = useT();
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
       <Bot className="text-ink-muted dark:text-ink-dark-muted" size={32} />
       <div>
-        <p className="font-medium text-ink dark:text-ink-dark">No calls match these filters</p>
-        <p className="text-sm text-ink-muted dark:text-ink-dark-muted">Try widening your date range or clearing filters.</p>
+        <p className="font-medium text-ink dark:text-ink-dark">{t("calls.history.emptyState.title", "No calls match these filters")}</p>
+        <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("calls.history.emptyState.subtitle", "Try widening your date range or clearing filters.")}</p>
       </div>
       <ToolbarButton onClick={onClear} variant="secondary">
-        Clear filters
+        {t("calls.history.emptyState.clearFilters", "Clear filters")}
       </ToolbarButton>
     </div>
   );

@@ -15,6 +15,7 @@ import { ToolbarSearch } from "@/components/calls/form-controls";
 import { Drawer } from "@/components/ui/drawer";
 import { agents } from "@/lib/agent-studio-data";
 import { personas as initialPersonas, fmtRelative, type Persona } from "@/lib/second-brain-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 function ListInput({
   label,
@@ -27,6 +28,7 @@ function ListInput({
   onChange: (items: string[]) => void;
   placeholder: string;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState("");
 
   const add = () => {
@@ -66,7 +68,7 @@ function ListInput({
           onClick={add}
           className="rounded-xl bg-base px-3 py-1.5 text-sm font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted"
         >
-          Add
+          {t("common.add", "Add")}
         </button>
       </div>
     </div>
@@ -74,6 +76,7 @@ function ListInput({
 }
 
 function ChipInput({ items, onChange }: { items: string[]; onChange: (items: string[]) => void }) {
+  const t = useT();
   const [draft, setDraft] = useState("");
 
   const add = () => {
@@ -84,7 +87,7 @@ function ChipInput({ items, onChange }: { items: string[]; onChange: (items: str
 
   return (
     <div>
-      <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Tone Descriptors</label>
+      <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.personaBuilder.toneDescriptors", "Tone Descriptors")}</label>
       <div className="flex flex-wrap gap-1.5">
         {items.map((item, i) => (
           <span
@@ -102,7 +105,7 @@ function ChipInput({ items, onChange }: { items: string[]; onChange: (items: str
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())}
           onBlur={add}
-          placeholder="Add descriptor…"
+          placeholder={t("secondBrain.personaBuilder.addDescriptorPlaceholder", "Add descriptor…")}
           className="min-w-[100px] flex-1 rounded-full bg-base px-2.5 py-1 text-xs text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
         />
       </div>
@@ -111,6 +114,7 @@ function ChipInput({ items, onChange }: { items: string[]; onChange: (items: str
 }
 
 export default function PersonaBuilderPage() {
+  const t = useT();
   const [personas, setPersonas] = useState<Persona[]>(initialPersonas);
   const [search, setSearch] = useState("");
   const [usedByTarget, setUsedByTarget] = useState<Persona | null>(null);
@@ -170,17 +174,17 @@ export default function PersonaBuilderPage() {
     const canSave = draft.name.trim().length > 0 && draft.voiceGuidelines.aiDisclosureText.trim().length > 0;
     return (
       <>
-        <SecondBrainPageHeader title={isNew ? "New Persona" : editing!.name} subtitle="Second Brain · Persona Builder" />
+        <SecondBrainPageHeader title={isNew ? t("secondBrain.personaBuilder.newPersona", "New Persona") : editing!.name} subtitle={t("secondBrain.personaBuilder.editorSubtitle", "Second Brain · Persona Builder")} />
         <ToolbarRow>
           <button
             onClick={closeEditor}
             className="flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
           >
-            <ArrowLeft size={15} /> Back to Persona Builder
+            <ArrowLeft size={15} /> {t("secondBrain.personaBuilder.backToList", "Back to Persona Builder")}
           </button>
           <div className="ml-auto">
             <FuchsiaButton onClick={handleSave} disabled={!canSave}>
-              Save Persona
+              {t("secondBrain.personaBuilder.savePersona", "Save Persona")}
             </FuchsiaButton>
           </div>
         </ToolbarRow>
@@ -188,11 +192,11 @@ export default function PersonaBuilderPage() {
         <ContentRegion className="px-6 py-5">
           <div className="mx-auto flex max-w-2xl flex-col gap-5">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Name</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.personaBuilder.name", "Name")}</label>
               <input
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                placeholder="e.g. Warm Admissions Counselor"
+                placeholder={t("secondBrain.personaBuilder.namePlaceholder", "e.g. Warm Admissions Counselor")}
                 className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
               />
             </div>
@@ -204,33 +208,33 @@ export default function PersonaBuilderPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <ListInput
-                label="Do's"
+                label={t("secondBrain.personaBuilder.dos", "Do's")}
                 items={draft.voiceGuidelines.dos}
                 onChange={(dos) => setDraft({ ...draft, voiceGuidelines: { ...draft.voiceGuidelines, dos } })}
-                placeholder="e.g. Use the caller's name"
+                placeholder={t("secondBrain.personaBuilder.dosPlaceholder", "e.g. Use the caller's name")}
               />
               <ListInput
-                label="Don'ts"
+                label={t("secondBrain.personaBuilder.donts", "Don'ts")}
                 items={draft.voiceGuidelines.donts}
                 onChange={(donts) => setDraft({ ...draft, voiceGuidelines: { ...draft.voiceGuidelines, donts } })}
-                placeholder="e.g. Don't use jargon"
+                placeholder={t("secondBrain.personaBuilder.dontsPlaceholder", "e.g. Don't use jargon")}
               />
             </div>
 
             <ListInput
-              label="Sample Phrases"
+              label={t("secondBrain.personaBuilder.samplePhrases", "Sample Phrases")}
               items={draft.voiceGuidelines.samplePhrases}
               onChange={(samplePhrases) => setDraft({ ...draft, voiceGuidelines: { ...draft.voiceGuidelines, samplePhrases } })}
-              placeholder="e.g. Totally understand, let's figure this out."
+              placeholder={t("secondBrain.personaBuilder.samplePhrasesPlaceholder", "e.g. Totally understand, let's figure this out.")}
             />
 
             <div className="rounded-2xl border border-accent-fuchsia-200 bg-accent-fuchsia-50/50 p-4 dark:border-accent-fuchsia-500/30 dark:bg-accent-fuchsia-500/5">
               <label className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-accent-fuchsia-700 dark:text-accent-fuchsia-300">
-                AI Disclosure Text
-                <span className="rounded-full bg-accent-fuchsia-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">Required</span>
+                {t("secondBrain.personaBuilder.aiDisclosureText", "AI Disclosure Text")}
+                <span className="rounded-full bg-accent-fuchsia-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">{t("secondBrain.personaBuilder.required", "Required")}</span>
               </label>
               <p className="mb-2 text-xs text-ink-muted dark:text-ink-dark-muted">
-                The exact sentence the agent uses to identify itself as an AI — the DPDP-relevant compliance field, not a tone note.
+                {t("secondBrain.personaBuilder.aiDisclosureHint", "The exact sentence the agent uses to identify itself as an AI — the DPDP-relevant compliance field, not a tone note.")}
               </p>
               <textarea
                 value={draft.voiceGuidelines.aiDisclosureText}
@@ -238,13 +242,13 @@ export default function PersonaBuilderPage() {
                   setDraft({ ...draft, voiceGuidelines: { ...draft.voiceGuidelines, aiDisclosureText: e.target.value } })
                 }
                 rows={2}
-                placeholder="Hi, this is an AI assistant calling on behalf of {{client_name}}…"
+                placeholder={t("secondBrain.personaBuilder.aiDisclosurePlaceholder", "Hi, this is an AI assistant calling on behalf of {{client_name}}…")}
                 className="w-full resize-none rounded-xl bg-white px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
               />
             </div>
 
             <div>
-              <p className="mb-1.5 text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Linked Voice (read-only)</p>
+              <p className="mb-1.5 text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.personaBuilder.linkedVoice", "Linked Voice (read-only)")}</p>
               {draft.linkedTtsVoiceLabel ? (
                 <Link
                   href="/agent-studio/agents"
@@ -253,13 +257,13 @@ export default function PersonaBuilderPage() {
                   <Bot size={13} /> {draft.linkedTtsVoiceLabel}
                 </Link>
               ) : (
-                <p className="text-xs text-ink-muted dark:text-ink-dark-muted">Not yet paired with a TTS voice — configure in Agent Studio's Audio tab.</p>
+                <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.personaBuilder.noLinkedVoice", "Not yet paired with a TTS voice — configure in Agent Studio's Audio tab.")}</p>
               )}
             </div>
 
             {editing && editing.usedByAgentIds.length > 0 && (
               <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
-                Used by: {usedByAgentNames(editing.usedByAgentIds).join(", ")}
+                {t("secondBrain.personaBuilder.usedByPrefix", "Used by:")} {usedByAgentNames(editing.usedByAgentIds).join(", ")}
               </p>
             )}
           </div>
@@ -271,13 +275,13 @@ export default function PersonaBuilderPage() {
   // --- List view ---
   return (
     <>
-      <SecondBrainPageHeader title="Persona Builder" subtitle="Second Brain" />
+      <SecondBrainPageHeader title={t("secondBrain.personaBuilder.title", "Persona Builder")} subtitle={t("secondBrain.title", "Second Brain")} />
 
       <ToolbarRow>
-        <ToolbarSearch value={search} onChange={setSearch} placeholder="Search personas…" />
+        <ToolbarSearch value={search} onChange={setSearch} placeholder={t("secondBrain.personaBuilder.searchPlaceholder", "Search personas…")} />
         <div className="ml-auto">
           <FuchsiaButton onClick={() => openEditor(null)}>
-            <Plus size={14} /> New Persona
+            <Plus size={14} /> {t("secondBrain.personaBuilder.newPersona", "New Persona")}
           </FuchsiaButton>
         </div>
       </ToolbarRow>
@@ -293,10 +297,10 @@ export default function PersonaBuilderPage() {
           </colgroup>
           <thead>
             <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-              <th className="px-3 py-3 font-medium">Name</th>
-              <th className="px-3 py-3 font-medium">Tone</th>
-              <th className="px-3 py-3 font-medium">Used By</th>
-              <th className="px-3 py-3 font-medium">Last Edited</th>
+              <th className="px-3 py-3 font-medium">{t("secondBrain.personaBuilder.table.name", "Name")}</th>
+              <th className="px-3 py-3 font-medium">{t("secondBrain.personaBuilder.table.tone", "Tone")}</th>
+              <th className="px-3 py-3 font-medium">{t("secondBrain.personaBuilder.table.usedBy", "Used By")}</th>
+              <th className="px-3 py-3 font-medium">{t("secondBrain.personaBuilder.table.lastEdited", "Last Edited")}</th>
               <th className="px-3 py-3 font-medium"></th>
             </tr>
           </thead>
@@ -312,12 +316,12 @@ export default function PersonaBuilderPage() {
                 </td>
                 <td className="px-3 py-2.5">
                   <div className="flex flex-wrap gap-1">
-                    {p.toneDescriptors.slice(0, 3).map((t) => (
+                    {p.toneDescriptors.slice(0, 3).map((tone) => (
                       <span
-                        key={t}
+                        key={tone}
                         className="rounded-full bg-accent-fuchsia-50 px-2 py-0.5 text-[11px] font-medium text-accent-fuchsia-700 dark:bg-accent-fuchsia-500/15 dark:text-accent-fuchsia-300"
                       >
-                        {t}
+                        {tone}
                       </span>
                     ))}
                   </div>
@@ -334,7 +338,7 @@ export default function PersonaBuilderPage() {
                     }}
                     className="rounded-lg px-2 py-1 text-xs font-medium text-accent-fuchsia-700 transition-colors hover:bg-accent-fuchsia-50 dark:text-accent-fuchsia-300 dark:hover:bg-accent-fuchsia-500/10"
                   >
-                    Edit
+                    {t("common.edit", "Edit")}
                   </button>
                 </td>
               </tr>
@@ -342,7 +346,7 @@ export default function PersonaBuilderPage() {
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                  No personas match this search.
+                  {t("secondBrain.personaBuilder.noResults", "No personas match this search.")}
                 </td>
               </tr>
             )}
@@ -350,11 +354,11 @@ export default function PersonaBuilderPage() {
         </table>
       </ContentRegion>
 
-      <Drawer open={!!usedByTarget} onClose={() => setUsedByTarget(null)} title="Used By" subtitle={usedByTarget?.name} width="w-[420px]">
+      <Drawer open={!!usedByTarget} onClose={() => setUsedByTarget(null)} title={t("secondBrain.personaBuilder.usedByTitle", "Used By")} subtitle={usedByTarget?.name} width="w-[420px]">
         {usedByTarget && (
           <div className="flex flex-col gap-2 px-6 py-5">
             {usedByAgentNames(usedByTarget.usedByAgentIds).length === 0 ? (
-              <p className="text-sm text-ink-muted dark:text-ink-dark-muted">Not yet attached to any agent.</p>
+              <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.personaBuilder.noAgentsAttached", "Not yet attached to any agent.")}</p>
             ) : (
               usedByAgentNames(usedByTarget.usedByAgentIds).map((name) => (
                 <div key={name} className="rounded-xl border border-ink/10 px-3 py-2.5 text-sm text-ink dark:border-white/10 dark:text-ink-dark">

@@ -8,6 +8,7 @@ import { ToolbarButton, ToolbarSearch } from "@/components/calls/form-controls";
 import { Modal } from "@/components/ui/modal";
 import { clients, fmtDuration, fmtDate, recordings } from "@/lib/calls-data";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/language-provider";
 
 function retentionTone(iso: string) {
   const days = (new Date(iso).getTime() - Date.now()) / 86400000;
@@ -17,6 +18,7 @@ function retentionTone(iso: string) {
 }
 
 export default function RecordingsPage() {
+  const t = useT();
   const [search, setSearch] = useState("");
   const [client, setClient] = useState("all");
   const [selected, setSelected] = useState<string[]>([]);
@@ -36,34 +38,34 @@ export default function RecordingsPage() {
 
   return (
     <>
-      <CallsPageHeader title="Recordings" subtitle="Calls" />
+      <CallsPageHeader title={t("calls.recordings.title", "Recordings")} subtitle={t("calls.sectionLabel", "Calls")} />
 
       <ToolbarRow>
         <div className="flex flex-wrap items-center gap-2">
           <button className="flex items-center gap-2 rounded-xl bg-base px-3 py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark">
-            Last 30 days
+            {t("calls.recordings.last30Days", "Last 30 days")}
           </button>
           <select
             value={client}
             onChange={(e) => setClient(e.target.value)}
             className="rounded-xl bg-base px-3 py-2 text-sm font-medium text-ink shadow-neu-raised-sm outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-raised-dark"
           >
-            <option value="all">All Clients</option>
+            <option value="all">{t("calls.recordings.allClients", "All Clients")}</option>
             {clients.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
             ))}
           </select>
-          <ToolbarSearch value={search} onChange={setSearch} placeholder="Search contact..." />
+          <ToolbarSearch value={search} onChange={setSearch} placeholder={t("calls.recordings.searchPlaceholder", "Search contact...")} />
         </div>
 
         <div className="ml-auto flex items-center gap-2">
           <ToolbarButton variant="secondary" disabled={selected.length === 0}>
-            <Download size={14} /> Export {selected.length > 0 && `(${selected.length})`}
+            <Download size={14} /> {t("calls.recordings.export", "Export")} {selected.length > 0 && `(${selected.length})`}
           </ToolbarButton>
           <ToolbarButton variant="danger" disabled={selected.length === 0} onClick={() => setDeleteOpen(true)}>
-            <Trash2 size={14} /> Delete {selected.length > 0 && `(${selected.length})`}
+            <Trash2 size={14} /> {t("common.delete", "Delete")} {selected.length > 0 && `(${selected.length})`}
           </ToolbarButton>
         </div>
       </ToolbarRow>
@@ -72,7 +74,7 @@ export default function RecordingsPage() {
         {filtered.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
             <Disc3 className="text-ink-muted dark:text-ink-dark-muted" size={28} />
-            <p className="font-medium text-ink dark:text-ink-dark">No recordings match these filters</p>
+            <p className="font-medium text-ink dark:text-ink-dark">{t("calls.recordings.emptyState", "No recordings match these filters")}</p>
           </div>
         ) : (
           <table className="w-full table-fixed border-collapse text-sm">
@@ -88,12 +90,12 @@ export default function RecordingsPage() {
             <thead className="sticky top-0 z-10 bg-white/95 backdrop-blur dark:bg-[#0D111C]/95">
               <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
                 <th className="px-6 py-3" />
-                <th className="px-3 py-3 font-medium">Call Ref</th>
-                <th className="px-3 py-3 font-medium">Contact</th>
-                <th className="px-3 py-3 font-medium">Duration</th>
-                <th className="px-3 py-3 font-medium">Size</th>
-                <th className="px-3 py-3 font-medium">Retention Expires</th>
-                <th className="px-6 py-3 font-medium">Play</th>
+                <th className="px-3 py-3 font-medium">{t("calls.recordings.columns.callRef", "Call Ref")}</th>
+                <th className="px-3 py-3 font-medium">{t("calls.recordings.columns.contact", "Contact")}</th>
+                <th className="px-3 py-3 font-medium">{t("calls.recordings.columns.duration", "Duration")}</th>
+                <th className="px-3 py-3 font-medium">{t("calls.recordings.columns.size", "Size")}</th>
+                <th className="px-3 py-3 font-medium">{t("calls.recordings.columns.retentionExpires", "Retention Expires")}</th>
+                <th className="px-6 py-3 font-medium">{t("calls.recordings.columns.play", "Play")}</th>
               </tr>
             </thead>
             <tbody>
@@ -132,13 +134,13 @@ export default function RecordingsPage() {
                         )}
                       >
                         {tone !== "ok" && <AlertTriangle size={11} />}
-                        {tone === "expired" ? "Expired — not purged" : fmtDate(r.retentionExpiresAt)}
+                        {tone === "expired" ? t("calls.recordings.expiredNotPurged", "Expired — not purged") : fmtDate(r.retentionExpiresAt)}
                       </span>
                     </td>
                     <td className="px-6 py-2.5">
                       {r.urlExpired ? (
                         <button className="flex items-center gap-1 text-xs font-medium text-accent-blue-600 hover:underline dark:text-accent-blue-400">
-                          <RefreshCw size={12} /> Link expired — refresh
+                          <RefreshCw size={12} /> {t("calls.recordings.linkExpiredRefresh", "Link expired — refresh")}
                         </button>
                       ) : (
                         <div className="flex items-center gap-2">
@@ -170,13 +172,17 @@ export default function RecordingsPage() {
       <Modal
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
-        title="Delete Recordings"
-        subtitle={`${selected.length} recording${selected.length === 1 ? "" : "s"} selected`}
+        title={t("calls.recordings.deleteModal.title", "Delete Recordings")}
+        subtitle={
+          selected.length === 1
+            ? t("calls.recordings.deleteModal.subtitleSingular", "1 recording selected")
+            : t("calls.recordings.deleteModal.subtitlePlural", `${selected.length} recordings selected`)
+        }
         width="max-w-md"
         footer={
           <>
             <ToolbarButton variant="secondary" onClick={() => setDeleteOpen(false)}>
-              Cancel
+              {t("common.cancel", "Cancel")}
             </ToolbarButton>
             <ToolbarButton
               variant="danger"
@@ -185,7 +191,7 @@ export default function RecordingsPage() {
                 setDeleteOpen(false);
               }}
             >
-              Permanently Delete
+              {t("calls.recordings.deleteModal.permanentlyDelete", "Permanently Delete")}
             </ToolbarButton>
           </>
         }
@@ -193,9 +199,10 @@ export default function RecordingsPage() {
         <div className="flex items-start gap-3">
           <AlertTriangle className="mt-0.5 shrink-0 text-status-danger" size={20} />
           <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
-            This permanently deletes the selected recordings and their signed URLs. Under DPDP retention policy this
-            action cannot be reversed, and any pending erasure requests tied to these calls will be marked fulfilled.
-            The associated transcript and call record remain for audit purposes.
+            {t(
+              "calls.recordings.deleteModal.warning",
+              "This permanently deletes the selected recordings and their signed URLs. Under DPDP retention policy this action cannot be reversed, and any pending erasure requests tied to these calls will be marked fulfilled. The associated transcript and call record remain for audit purposes."
+            )}
           </p>
         </div>
       </Modal>

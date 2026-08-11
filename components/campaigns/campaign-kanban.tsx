@@ -13,6 +13,7 @@ import {
   type CampaignTargetChannel,
   type CampaignTargetStage,
 } from "@/lib/mock-data";
+import { useT } from "@/lib/i18n/language-provider";
 
 const priorityStyles: Record<CampaignTarget["priority"], string> = {
   High: "bg-status-danger-bg text-status-danger-text dark:bg-status-danger/15 dark:text-status-danger",
@@ -61,6 +62,7 @@ const emptyForm = {
 };
 
 export function CampaignKanban() {
+  const t = useT();
   const [targets, setTargets] = useState<CampaignTarget[]>(campaignTargets);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverStage, setDragOverStage] = useState<CampaignTargetStage | null>(null);
@@ -70,7 +72,7 @@ export function CampaignKanban() {
 
   const moveTarget = (id: string, stage: CampaignTargetStage) => {
     setTargets((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, stage } : t))
+      prev.map((target) => (target.id === id ? { ...target, stage } : target))
     );
   };
 
@@ -95,7 +97,7 @@ export function CampaignKanban() {
 
   const handleDelete = () => {
     if (!deleteTarget) return;
-    setTargets((prev) => prev.filter((t) => t.id !== deleteTarget.id));
+    setTargets((prev) => prev.filter((target) => target.id !== deleteTarget.id));
     setDeleteTarget(null);
   };
 
@@ -103,19 +105,22 @@ export function CampaignKanban() {
     <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="flex shrink-0 items-center justify-between">
         <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
-          {targets.length} ticket{targets.length === 1 ? "" : "s"} across {campaignTargetStages.length} stages
+          {t("campaigns.kanban.ticketCount", "{count} ticket{plural} across {stages} stages")
+            .replace("{count}", String(targets.length))
+            .replace("{plural}", targets.length === 1 ? "" : "s")
+            .replace("{stages}", String(campaignTargetStages.length))}
         </p>
         <button
           onClick={() => setNewOpen(true)}
           className="flex items-center gap-2 rounded-xl bg-gradient-accent px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-105 active:shadow-neu-pressed"
         >
-          <Plus size={15} /> New Ticket
+          <Plus size={15} /> {t("campaigns.kanban.newTicket", "New Ticket")}
         </button>
       </div>
 
       <div className="grid h-full min-h-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {campaignTargetStages.map((stage) => {
-          const stageTargets = targets.filter((t) => t.stage === stage);
+          const stageTargets = targets.filter((target) => target.stage === stage);
           const isDragOver = dragOverStage === stage;
 
           return (
@@ -169,8 +174,8 @@ export function CampaignKanban() {
                         setDeleteTarget(target);
                       }}
                       className="absolute right-2 top-2 rounded-lg p-1 text-ink-muted opacity-0 transition-opacity duration-150 hover:bg-status-danger-bg hover:text-status-danger-text group-hover:opacity-100 dark:hover:bg-status-danger/15 dark:hover:text-status-danger"
-                      aria-label="Delete ticket"
-                      title="Delete ticket"
+                      aria-label={t("campaigns.kanban.deleteTicket", "Delete ticket")}
+                      title={t("campaigns.kanban.deleteTicket", "Delete ticket")}
                     >
                       <Trash2 size={13} />
                     </button>
@@ -209,7 +214,7 @@ export function CampaignKanban() {
 
                 {stageTargets.length === 0 && (
                   <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-ink/10 py-6 text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-                    Drop here
+                    {t("campaigns.kanban.dropHere", "Drop here")}
                   </div>
                 )}
               </div>
@@ -225,8 +230,8 @@ export function CampaignKanban() {
           setNewOpen(false);
           resetForm();
         }}
-        title="New Ticket"
-        subtitle="Campaign Management"
+        title={t("campaigns.kanban.newTicketModal.title", "New Ticket")}
+        subtitle={t("campaigns.kanban.newTicketModal.subtitle", "Campaign Management")}
         width="max-h-[85vh] max-w-lg"
         footer={
           <>
@@ -237,72 +242,72 @@ export function CampaignKanban() {
               }}
               className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted"
             >
-              Cancel
+              {t("common.cancel", "Cancel")}
             </button>
             <button
               onClick={handleCreate}
               disabled={!form.title.trim() || !form.campaign.trim() || !form.owner.trim() || !form.dueDate.trim()}
               className="flex items-center gap-2 rounded-xl bg-gradient-accent px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-105 active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Create Ticket
+              {t("campaigns.kanban.createTicket", "Create Ticket")}
             </button>
           </>
         }
       >
         <div className="flex flex-col gap-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Title</label>
+            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.kanban.form.title", "Title")}</label>
             <input
               value={form.title}
               onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-              placeholder="e.g. Launch Diwali outbound campaign"
+              placeholder={t("campaigns.kanban.form.titlePlaceholder", "e.g. Launch Diwali outbound campaign")}
               className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Campaign</label>
+            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.kanban.form.campaign", "Campaign")}</label>
             <input
               value={form.campaign}
               onChange={(e) => setForm((f) => ({ ...f, campaign: e.target.value }))}
-              placeholder="e.g. Fall Admissions Push"
+              placeholder={t("campaigns.kanban.form.campaignPlaceholder", "e.g. Fall Admissions Push")}
               className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Owner</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.kanban.form.owner", "Owner")}</label>
               <input
                 value={form.owner}
                 onChange={(e) => setForm((f) => ({ ...f, owner: e.target.value }))}
-                placeholder="e.g. HIT Outbound Admissions"
+                placeholder={t("campaigns.kanban.form.ownerPlaceholder", "e.g. HIT Outbound Admissions")}
                 className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Due Date</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.kanban.form.dueDate", "Due Date")}</label>
               <input
                 value={form.dueDate}
                 onChange={(e) => setForm((f) => ({ ...f, dueDate: e.target.value }))}
-                placeholder="e.g. Aug 30"
+                placeholder={t("campaigns.kanban.form.dueDatePlaceholder", "e.g. Aug 30")}
                 className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
               />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Priority</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.kanban.form.priority", "Priority")}</label>
               <select
                 value={form.priority}
                 onChange={(e) => setForm((f) => ({ ...f, priority: e.target.value as CampaignTarget["priority"] }))}
                 className="w-full appearance-none rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
               >
-                <option value="Low">Low</option>
-                <option value="Medium">Medium</option>
-                <option value="High">High</option>
+                <option value="Low">{t("campaigns.kanban.priority.low", "Low")}</option>
+                <option value="Medium">{t("campaigns.kanban.priority.medium", "Medium")}</option>
+                <option value="High">{t("campaigns.kanban.priority.high", "High")}</option>
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Channel</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.kanban.form.channel", "Channel")}</label>
               <select
                 value={form.channel}
                 onChange={(e) => setForm((f) => ({ ...f, channel: e.target.value as CampaignTargetChannel }))}
@@ -316,7 +321,7 @@ export function CampaignKanban() {
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">Stage</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.kanban.form.stage", "Stage")}</label>
               <select
                 value={form.stage}
                 onChange={(e) => setForm((f) => ({ ...f, stage: e.target.value as CampaignTargetStage }))}
@@ -337,7 +342,7 @@ export function CampaignKanban() {
       <Modal
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
-        title="Delete Ticket"
+        title={t("campaigns.kanban.deleteModal.title", "Delete Ticket")}
         subtitle={deleteTarget?.title}
         width="max-w-md"
         footer={
@@ -346,13 +351,13 @@ export function CampaignKanban() {
               onClick={() => setDeleteTarget(null)}
               className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted"
             >
-              Cancel
+              {t("common.cancel", "Cancel")}
             </button>
             <button
               onClick={handleDelete}
               className="rounded-xl bg-status-danger px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-95"
             >
-              Delete Ticket
+              {t("campaigns.kanban.deleteModal.confirm", "Delete Ticket")}
             </button>
           </>
         }
@@ -362,7 +367,7 @@ export function CampaignKanban() {
             <AlertTriangle size={15} className="text-status-danger-text dark:text-status-danger" />
           </div>
           <p className="text-sm text-ink dark:text-ink-dark">
-            This ticket will be permanently removed from the board. This action cannot be undone.
+            {t("campaigns.kanban.deleteModal.body", "This ticket will be permanently removed from the board. This action cannot be undone.")}
           </p>
         </div>
       </Modal>
