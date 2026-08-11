@@ -1,0 +1,98 @@
+"use client";
+
+import { useState } from "react";
+import { PlayCircle } from "lucide-react";
+import { TealButton } from "@/components/agent-studio/agent-studio-shell";
+
+export function PromptTab({ promptText }: { promptText: string }) {
+  const [prompt, setPrompt] = useState(promptText);
+  const [utterance, setUtterance] = useState("How much is the application fee this year?");
+  const [preview, setPreview] = useState<string | null>(null);
+
+  function runPreview() {
+    setPreview(
+      "The application fee for Fall 2026 is ₹1,500 — that's waived if you qualify for our merit scholarship pre-screen. Would you like me to check your eligibility?"
+    );
+  }
+
+  return (
+    <div className="grid h-full grid-cols-12 gap-0">
+      {/* Prompt editor — 6 cols */}
+      <div className="col-span-6 flex flex-col gap-4 border-r border-ink/10 p-6 dark:border-white/10">
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+            System Prompt
+          </label>
+          <textarea
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            rows={20}
+            className="scrollbar-thin w-full resize-none rounded-xl bg-base px-4 py-3 font-mono text-sm leading-relaxed text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Persona Name">
+            <input
+              defaultValue="Aria"
+              className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+            />
+          </Field>
+          <Field label="Persona Tone">
+            <input
+              defaultValue="Warm, concise, unhurried"
+              className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+            />
+          </Field>
+        </div>
+      </div>
+
+      {/* Sample-utterance live preview — 6 cols */}
+      <div className="col-span-6 flex flex-col gap-4 p-6">
+        <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+          Sample-Utterance Preview
+        </label>
+        <div className="flex items-center gap-2">
+          <input
+            value={utterance}
+            onChange={(e) => setUtterance(e.target.value)}
+            placeholder="Type a caller utterance to preview…"
+            className="flex-1 rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+          />
+          <TealButton onClick={runPreview}>
+            <PlayCircle size={14} /> Preview
+          </TealButton>
+        </div>
+
+        <div className="flex flex-1 flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+          <div className="flex justify-end">
+            <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-accent-blue-500 px-3.5 py-2 text-sm text-white">
+              {utterance}
+            </div>
+          </div>
+          {preview ? (
+            <div className="flex justify-start">
+              <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-gradient-orchestration px-3.5 py-2 text-sm text-white">
+                {preview}
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+              Click Preview to see how the current prompt would respond — this uses the attached Knowledge Base, not model memory.
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}

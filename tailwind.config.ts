@@ -1,0 +1,127 @@
+import type { Config } from "tailwindcss";
+
+const config: Config = {
+  darkMode: "class",
+  content: [
+    "./app/**/*.{js,ts,jsx,tsx,mdx}",
+    "./components/**/*.{js,ts,jsx,tsx,mdx}",
+  ],
+  theme: {
+    extend: {
+      colors: {
+        base: {
+          DEFAULT: "#F7F8FC",
+          dark: "#05060A",
+        },
+        surface: {
+          DEFAULT: "#FFFFFF",
+          dark: "#161B2E",
+        },
+        accent: {
+          blue: {
+            50: "#EEF7FF",
+            100: "#DCEEFF",
+            200: "#B8DDFF",
+            300: "#8FC9FF",
+            400: "#6EC1FF",
+            500: "#3B9EFF",
+            600: "#2483E8",
+            700: "#1C68B8",
+          },
+          violet: {
+            50: "#F4F1FF",
+            100: "#EAE3FF",
+            200: "#D3C4FF",
+            300: "#BBA3FE",
+            400: "#A78BFA",
+            500: "#7C5CFC",
+            600: "#6440E0",
+            700: "#4E30B0",
+          },
+          teal: {
+            50: "#EFFCFA",
+            100: "#D8F6F0",
+            200: "#B3ECE1",
+            300: "#84DECD",
+            400: "#5EEAD4",
+            500: "#14B8A6",
+            600: "#0D9488",
+            700: "#0B7A70",
+          },
+          purple: {
+            50: "#F5F3FF",
+            100: "#EDE9FE",
+            200: "#DDD6FE",
+            300: "#C4B5FD",
+            400: "#A78BFA",
+            500: "#8B5CF6",
+            600: "#7C3AED",
+            700: "#6D28D9",
+          },
+        },
+        status: {
+          success: "#4ADE80",
+          "success-bg": "#E9FBEF",
+          "success-text": "#1E9152",
+          warning: "#FBBF24",
+          "warning-bg": "#FEF6E4",
+          "warning-text": "#B4780A",
+          danger: "#F87171",
+          "danger-bg": "#FDEDED",
+          "danger-text": "#C13A3A",
+        },
+        ink: {
+          DEFAULT: "#1E2333",
+          muted: "#6B7280",
+          dark: "#E7EAF5",
+          "dark-muted": "#8B93AC",
+        },
+      },
+      fontFamily: {
+        display: ["var(--font-merriweather)", "Georgia", "serif"],
+        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
+      },
+      borderRadius: {
+        xl2: "1rem",
+        xl3: "1.5rem",
+      },
+      boxShadow: {
+        "neu-raised":
+          "6px 6px 16px rgba(30,35,51,0.08), -6px -6px 16px rgba(255,255,255,0.9)",
+        "neu-raised-sm":
+          "3px 3px 8px rgba(30,35,51,0.08), -3px -3px 8px rgba(255,255,255,0.9)",
+        "neu-pressed":
+          "inset 3px 3px 8px rgba(30,35,51,0.10), inset -3px -3px 8px rgba(255,255,255,0.8)",
+        "neu-raised-dark":
+          "6px 6px 16px rgba(0,0,0,0.35), -6px -6px 16px rgba(255,255,255,0.03)",
+        "neu-pressed-dark":
+          "inset 3px 3px 8px rgba(0,0,0,0.4), inset -3px -3px 8px rgba(255,255,255,0.02)",
+        glass: "0 8px 32px rgba(59,158,255,0.10)",
+        "glass-dark": "0 8px 32px rgba(0,0,0,0.45)",
+      },
+      backgroundImage: {
+        "gradient-accent": "linear-gradient(135deg, #6EC1FF 0%, #7C5CFC 100%)",
+        "gradient-accent-soft":
+          "linear-gradient(135deg, rgba(110,193,255,0.18) 0%, rgba(124,92,252,0.18) 100%)",
+        "gradient-orchestration": "linear-gradient(135deg, #A78BFA 0%, #7C3AED 100%)",
+        "gradient-hero":
+          "radial-gradient(circle at 20% 20%, rgba(110,193,255,0.35), transparent 50%), radial-gradient(circle at 80% 30%, rgba(124,92,252,0.30), transparent 50%), radial-gradient(circle at 50% 90%, rgba(110,193,255,0.20), transparent 50%)",
+        "gradient-hero-dark":
+          "radial-gradient(circle at 20% 15%, rgba(59,158,255,0.24), transparent 55%), radial-gradient(circle at 80% 25%, rgba(124,92,252,0.20), transparent 55%), radial-gradient(circle at 50% 95%, rgba(59,158,255,0.14), transparent 55%)",
+        "grid-pattern":
+          "linear-gradient(to right, rgba(15,23,42,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(15,23,42,0.06) 1px, transparent 1px)",
+        "grid-pattern-dark":
+          "linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)",
+      },
+      backgroundSize: {
+        "grid-sm": "24px 24px",
+      },
+      transitionTimingFunction: {
+        soft: "cubic-bezier(0.4, 0, 0.2, 1)",
+      },
+    },
+  },
+  plugins: [],
+};
+
+export default config;

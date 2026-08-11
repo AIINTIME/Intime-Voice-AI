@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx --yes create-next-app@latest . --typescript --tailwind --app --eslint --no-src-dir --import-alias \"@/*\" --use-npm)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3000/dashboard)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3000/settings)",
+      "Bash(curl -s http://localhost:3000/agent-studio/agents)",
+      "Bash(curl -s -o /dev/null -w \"calls/contacts: %{http_code}\\\\n\" http://localhost:3000/calls/contacts)",
+      "Bash(curl -s -o /dev/null -w \"integrations/telephony: %{http_code}\\\\n\" http://localhost:3000/integrations/telephony)",
+      "Bash(curl -s -o /dev/null -w \"evaluations/quality-analysis: %{http_code}\\\\n\" http://localhost:3000/evaluations/quality-analysis)",
+      "Bash(curl -s http://localhost:3000/dashboard)",
+      "Bash(curl -sL -o /tmp/india_states.json \"https://raw.githubusercontent.com/deldersveld/topojson/master/countries/india/india-states.json\")",
+      "Bash(curl -s -o /dev/null -w \"dashboard: %{http_code}\\\\n\" http://localhost:3000/dashboard)",
+      "Bash(curl -s -o /dev/null -w \"geojson: %{http_code}\\\\n\" http://localhost:3000/data/india-states.geojson)",
+      "Bash(curl -sf http://localhost:3000/dashboard)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3000/calls/history)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3000/calls/contacts)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3000/calls/campaigns)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3000/calls/sip-trunk)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3000/calls/recordings)",
+      "Bash(mkdir -p \"c:\\\\Users\\\\MAINAK CHAUDHURI\\\\OneDrive\\\\Desktop\\\\Intime-Voice-AI/app/\\(app\\)/agent-studio/agents/[id]\")",
+      "Bash(NODE_PATH=\"C:\\\\Users\\\\MAINAK CHAUDHURI\\\\AppData\\\\Roaming\\\\npm\\\\node_modules\" node shot.js)",
+      "Bash(curl -s http://localhost:3000/evaluations/audit-logs -o /dev/null -w \"%{http_code}\\\\n\" --max-time 3)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\MAINAK CHAUDHURI\\OneDrive\\Desktop\\Intime-Voice-AI\\app\\(app)\\agent-studio\\agents"
+    ]
+  }
+}

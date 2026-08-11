@@ -1,0 +1,167 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ChevronDown, ChevronsLeft, ChevronsRight, Mic } from "lucide-react";
+import { navItems, isNavGroup } from "@/lib/nav-config";
+import { cn } from "@/lib/utils";
+
+export function Sidebar() {
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState(true);
+
+  const activeGroupLabel = navItems.find(
+    (item) =>
+      isNavGroup(item) &&
+      item.children.some((c) => pathname.startsWith(c.href))
+  )?.label;
+
+  const [openGroups, setOpenGroups] = useState<string[]>(
+    activeGroupLabel ? [activeGroupLabel] : []
+  );
+
+  const toggleGroup = (label: string) => {
+    setOpenGroups((prev) =>
+      prev.includes(label) ? prev.filter((g) => g !== label) : [...prev, label]
+    );
+  };
+
+  return (
+    <aside
+      className={cn(
+        "relative z-20 flex h-screen shrink-0 flex-col border-r border-black/20 bg-white/70 backdrop-blur-xl transition-all duration-300 ease-soft",
+        "dark:border-black/40 dark:bg-white/5",
+        collapsed ? "w-[76px]" : "w-[260px]"
+      )}
+    >
+      {/* Logo */}
+      <div className="flex h-16 shrink-0 items-center gap-2.5 px-5">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-accent shadow-neu-raised-sm">
+          <Mic size={18} className="text-white" />
+        </div>
+        {!collapsed && (
+          <span className="font-display text-lg font-bold tracking-tight text-ink dark:text-ink-dark">
+            Intime Voice AI
+          </span>
+        )}
+      </div>
+
+      {/* Nav */}
+      <nav className="scrollbar-none flex-1 overflow-y-auto px-3 py-2">
+        <ul className="flex flex-col divide-y divide-ink/5 dark:divide-white/5">
+          {navItems.map((item) => {
+            if (!isNavGroup(item)) {
+              const active = pathname === item.href;
+              return (
+                <li key={item.label} className="py-0.5">
+                  <Link
+                    href={item.href}
+                    title={collapsed ? item.label : undefined}
+                    className={cn(
+                      "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ease-soft",
+                      active
+                        ? "bg-gradient-accent-soft text-accent-violet-600 dark:text-accent-blue-300"
+                        : "text-ink-muted hover:bg-ink/5 dark:text-ink-dark-muted dark:hover:bg-white/5"
+                    )}
+                  >
+                    <item.icon
+                      size={21}
+                      className={cn(!active && "opacity-70")}
+                      strokeWidth={active ? 2.4 : 2}
+                    />
+                    {!collapsed && <span>{item.label}</span>}
+                  </Link>
+                </li>
+              );
+            }
+
+            const isOpen = openGroups.includes(item.label);
+            const groupActive = item.children.some((c) =>
+              pathname.startsWith(c.href)
+            );
+
+            return (
+              <li key={item.label} className="py-0.5">
+                <button
+                  onClick={() => toggleGroup(item.label)}
+                  title={collapsed ? item.label : undefined}
+                  className={cn(
+                    "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ease-soft",
+                    groupActive
+                      ? "text-accent-violet-600 dark:text-accent-blue-300"
+                      : "text-ink-muted hover:bg-ink/5 dark:text-ink-dark-muted dark:hover:bg-white/5"
+                  )}
+                >
+                  <item.icon
+                    size={21}
+                    className={cn(!groupActive && "opacity-70")}
+                    strokeWidth={groupActive ? 2.4 : 2}
+                  />
+                  {!collapsed && (
+                    <>
+                      <span className="flex-1 text-left">{item.label}</span>
+                      <ChevronDown
+                        size={16}
+                        className={cn(
+                          "shrink-0 transition-transform duration-200 ease-soft",
+                          isOpen && "rotate-180"
+                        )}
+                      />
+                    </>
+                  )}
+                </button>
+
+                {!collapsed && (
+                  <div
+                    className={cn(
+                      "grid overflow-hidden transition-all duration-300 ease-soft",
+                      isOpen
+                        ? "grid-rows-[1fr] opacity-100"
+                        : "grid-rows-[0fr] opacity-0"
+                    )}
+                  >
+                    <div className="min-h-0">
+                      <ul className="ml-[26px] flex flex-col gap-0.5 border-l border-ink/10 py-1 pl-4 dark:border-white/10">
+                        {item.children.map((child) => {
+                          const childActive = pathname.startsWith(child.href);
+                          return (
+                            <li key={child.href}>
+                              <Link
+                                href={child.href}
+                                className={cn(
+                                  "flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all duration-200 ease-soft",
+                                  childActive
+                                    ? "bg-gradient-accent-soft text-accent-violet-600 dark:text-accent-blue-300"
+                                    : "text-ink-muted hover:bg-ink/5 dark:text-ink-dark-muted dark:hover:bg-white/5"
+                                )}
+                              >
+                                <child.icon size={16} className="opacity-70" />
+                                <span>{child.label}</span>
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      {/* Footer: collapse toggle */}
+      <div className="shrink-0 border-t border-ink/10 p-3 dark:border-white/10">
+        <button
+          onClick={() => setCollapsed((c) => !c)}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-base py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink active:shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark"
+        >
+          {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
+          {!collapsed && <span>Collapse</span>}
+        </button>
+      </div>
+    </aside>
+  );
+}
