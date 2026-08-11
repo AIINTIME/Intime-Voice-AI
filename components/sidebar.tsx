@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, ChevronsLeft, ChevronsRight, Mic } from "lucide-react";
-import { navItems, isNavGroup } from "@/lib/nav-config";
+import { navItems, isNavGroup, type NavGroup } from "@/lib/nav-config";
 import { cn } from "@/lib/utils";
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [collapsed, setCollapsed] = useState(true);
 
   const activeGroupLabel = navItems.find(
@@ -25,6 +26,15 @@ export function Sidebar() {
     setOpenGroups((prev) =>
       prev.includes(label) ? prev.filter((g) => g !== label) : [...prev, label]
     );
+  };
+
+  const handleGroupClick = (item: NavGroup) => {
+    if (collapsed) {
+      router.push(item.children[0].href);
+      setOpenGroups((prev) => (prev.includes(item.label) ? prev : [...prev, item.label]));
+      return;
+    }
+    toggleGroup(item.label);
   };
 
   return (
@@ -84,7 +94,7 @@ export function Sidebar() {
             return (
               <li key={item.label} className="py-0.5">
                 <button
-                  onClick={() => toggleGroup(item.label)}
+                  onClick={() => handleGroupClick(item)}
                   title={collapsed ? item.label : undefined}
                   className={cn(
                     "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ease-soft",

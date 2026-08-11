@@ -27,7 +27,10 @@
       "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3100/widgets/call-script-builder)",
       "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3100/widgets/email-marketing)",
       "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3100/widgets/lead-cost-calculator)",
-      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3100/widgets/roi-calculator)"
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3100/widgets/roi-calculator)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3411/settings)",
+      "Bash(curl -s http://localhost:3000/settings)",
+      "Bash(curl -s http://localhost:3000/settings -o /tmp/settings.html)"
     ],
     "additionalDirectories": [
       "c:\\Users\\MAINAK CHAUDHURI\\OneDrive\\Desktop\\Intime-Voice-AI\\app\\(app)\\agent-studio\\agents"

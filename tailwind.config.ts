@@ -98,6 +98,16 @@ const config: Config = {
             600: "#EA580C",
             700: "#C2410C",
           },
+          deepblue: {
+            50: "#EEF2FF",
+            100: "#E0E7FF",
+            200: "#C7D2FE",
+            300: "#A5B4FC",
+            400: "#4C6EF5",
+            500: "#2F4CDB",
+            600: "#1D3FBF",
+            700: "#1E3A8A",
+          },
         },
         graphite: {
           DEFAULT: "#1E293B",
@@ -152,6 +162,7 @@ const config: Config = {
         "gradient-second-brain": "linear-gradient(135deg, #E879F9 0%, #C026D3 100%)",
         "gradient-bridge": "linear-gradient(135deg, #FBBF24 0%, #D97706 100%)",
         "gradient-widgets": "linear-gradient(135deg, #FB923C 0%, #EA580C 100%)",
+        "gradient-settings": "linear-gradient(135deg, #4C6EF5 0%, #1D3FBF 100%)",
         "gradient-hero":
           "radial-gradient(circle at 20% 20%, rgba(110,193,255,0.35), transparent 50%), radial-gradient(circle at 80% 30%, rgba(124,92,252,0.30), transparent 50%), radial-gradient(circle at 50% 90%, rgba(110,193,255,0.20), transparent 50%)",
         "gradient-hero-dark":
