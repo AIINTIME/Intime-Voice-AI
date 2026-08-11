@@ -1,13 +1,14 @@
-import { TopBar } from "@/components/top-bar";
-import { ComingSoon } from "@/components/ui/coming-soon";
+import { WidgetsPageHeader, ContentRegion } from "@/components/widgets/widgets-shell";
 
 export default function WidgetMarketplacePage() {
   return (
     <>
-      <TopBar title="Widget Marketplace" subtitle="Widgets" />
-      <div className="min-h-0 flex-1 p-6">
-        <ComingSoon label="Widget Marketplace" />
-      </div>
+      <WidgetsPageHeader title="Widget Marketplace" subtitle="Widgets" />
+      <ContentRegion className="flex items-center justify-center px-6 py-5">
+        <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+          Third-party widgets aren&apos;t available yet.
+        </p>
+      </ContentRegion>
     </>
   );
 }

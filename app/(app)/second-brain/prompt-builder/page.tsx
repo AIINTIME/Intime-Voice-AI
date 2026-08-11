@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, MoreVertical, Play, Plus, Send } from "lucide-react";
 import {
   SecondBrainPageHeader,
@@ -52,6 +52,27 @@ export default function PromptBuilderPage() {
   const [pushTarget, setPushTarget] = useState<PromptComponent | null>(null);
   const [pushSearch, setPushSearch] = useState("");
   const [pushConfirmedAgent, setPushConfirmedAgent] = useState<string | null>(null);
+
+  // Receives a hand-off draft from Widgets → Call Script Builder's "Export to Prompt Builder"
+  // action. No shared store/backend exists, so the draft is parked in sessionStorage across
+  // the navigation and consumed once here.
+  useEffect(() => {
+    const raw = sessionStorage.getItem("widgets:scriptExportDraft");
+    if (!raw) return;
+    sessionStorage.removeItem("widgets:scriptExportDraft");
+    try {
+      const draft = JSON.parse(raw) as { name: string; type: PromptComponentType; content: string; clientLabel: string };
+      setEditing(null);
+      setIsNew(true);
+      setDraftName(draft.name);
+      setDraftType(draft.type);
+      setDraftContent(draft.content);
+      setTestInput("");
+      setTestOutput(null);
+    } catch {
+      // malformed draft — ignore, editor just doesn't pre-fill
+    }
+  }, []);
 
   const filtered = useMemo(
     () =>

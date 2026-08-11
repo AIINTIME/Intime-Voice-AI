@@ -88,6 +88,16 @@ const config: Config = {
             600: "#C026D3",
             700: "#A21CAF",
           },
+          orange: {
+            50: "#FFF7ED",
+            100: "#FFEDD5",
+            200: "#FED7AA",
+            300: "#FDBA74",
+            400: "#FB923C",
+            500: "#F97316",
+            600: "#EA580C",
+            700: "#C2410C",
+          },
         },
         graphite: {
           DEFAULT: "#1E293B",
@@ -141,6 +151,7 @@ const config: Config = {
         "gradient-orchestration": "linear-gradient(135deg, #A78BFA 0%, #7C3AED 100%)",
         "gradient-second-brain": "linear-gradient(135deg, #E879F9 0%, #C026D3 100%)",
         "gradient-bridge": "linear-gradient(135deg, #FBBF24 0%, #D97706 100%)",
+        "gradient-widgets": "linear-gradient(135deg, #FB923C 0%, #EA580C 100%)",
         "gradient-hero":
           "radial-gradient(circle at 20% 20%, rgba(110,193,255,0.35), transparent 50%), radial-gradient(circle at 80% 30%, rgba(124,92,252,0.30), transparent 50%), radial-gradient(circle at 50% 90%, rgba(110,193,255,0.20), transparent 50%)",
         "gradient-hero-dark":
