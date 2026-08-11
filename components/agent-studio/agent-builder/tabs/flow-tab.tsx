@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 type NodeKind = "start" | "llm" | "tool" | "transfer" | "end";
 
-interface FlowNode {
+export interface FlowNode {
   id: string;
   kind: NodeKind;
   label: string;
@@ -14,7 +14,9 @@ interface FlowNode {
   y: number;
 }
 
-const nodes: FlowNode[] = [
+export type FlowEdge = [string, string];
+
+const defaultNodes: FlowNode[] = [
   { id: "n_start", kind: "start", label: "Call Start", x: 40, y: 160 },
   { id: "n_greet", kind: "llm", label: "Greet & Identify Caller", x: 260, y: 160 },
   { id: "n_intent", kind: "llm", label: "Classify Intent", x: 500, y: 160 },
@@ -24,7 +26,7 @@ const nodes: FlowNode[] = [
   { id: "n_end", kind: "end", label: "Call End", x: 980, y: 160 },
 ];
 
-const edges: [string, string][] = [
+const defaultEdges: FlowEdge[] = [
   ["n_start", "n_greet"],
   ["n_greet", "n_intent"],
   ["n_intent", "n_status"],
@@ -46,7 +48,15 @@ const nodeStyles: Record<NodeKind, string> = {
 const NODE_W = 190;
 const NODE_H = 56;
 
-export function FlowTab() {
+export function FlowTab({
+  nodes = defaultNodes,
+  edges = defaultEdges,
+  mode = "agent",
+}: {
+  nodes?: FlowNode[];
+  edges?: FlowEdge[];
+  mode?: "agent" | "template";
+}) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const dragRef = useRef<{ startX: number; startY: number; panX: number; panY: number } | null>(null);
@@ -155,7 +165,9 @@ export function FlowTab() {
       </div>
 
       <div className="absolute left-4 top-4 rounded-lg border border-white/10 bg-[#161B2E]/90 px-3 py-1.5 text-[11px] text-ink-dark-muted backdrop-blur">
-        Drag to pan · scroll to zoom — bounded canvas, not a scrolling document
+        {mode === "template"
+          ? "Editing a reusable flow skeleton — drag to pan · scroll to zoom"
+          : "Drag to pan · scroll to zoom — bounded canvas, not a scrolling document"}
       </div>
     </div>
   );

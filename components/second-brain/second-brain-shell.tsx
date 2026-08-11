@@ -19,7 +19,7 @@ export function SecondBrainSubTabs() {
   const activeHref = activeIdx === -1 ? subTabs[0].href : subTabs[activeIdx].href;
 
   return (
-    <div className="flex h-14 w-full shrink-0 items-stretch border-b border-ink/10 bg-white px-6 dark:border-white/10 dark:bg-[#0D111C]">
+    <div className="flex h-14 w-full shrink-0 items-stretch bg-graphite px-6">
       {subTabs.map((tab, i) => {
         const active = tab.href === activeHref;
         return (
@@ -28,13 +28,13 @@ export function SecondBrainSubTabs() {
             href={tab.href}
             className={cn(
               "relative flex flex-1 items-center justify-center text-sm font-medium transition-colors duration-150 ease-soft",
-              i > 0 && "border-l border-ink/[0.06] dark:border-white/[0.06]",
-              active ? "text-ink dark:text-ink-dark" : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+              i > 0 && "border-l border-white/[0.12]",
+              active ? "text-white" : "text-white/60 hover:text-white/90"
             )}
           >
             {tab.label}
             {active && (
-              <span className="absolute inset-x-6 -bottom-[1px] h-0.5 rounded-full bg-accent-fuchsia-600" />
+              <span className="absolute inset-x-6 -bottom-[1px] h-0.5 rounded-full bg-accent-fuchsia-500" />
             )}
           </Link>
         );
