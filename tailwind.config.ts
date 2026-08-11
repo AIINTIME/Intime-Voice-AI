@@ -68,6 +68,31 @@ const config: Config = {
             600: "#D97706",
             700: "#B45309",
           },
+          cyan: {
+            50: "#ECFEFF",
+            100: "#CFFAFE",
+            200: "#A5F3FC",
+            300: "#67E8F9",
+            400: "#22D3EE",
+            500: "#06B6D4",
+            600: "#0891B2",
+            700: "#0E7490",
+          },
+          fuchsia: {
+            50: "#FDF4FF",
+            100: "#FAE8FF",
+            200: "#F5D0FE",
+            300: "#F0ABFC",
+            400: "#E879F9",
+            500: "#D946EF",
+            600: "#C026D3",
+            700: "#A21CAF",
+          },
+        },
+        graphite: {
+          DEFAULT: "#1E293B",
+          light: "#334155",
+          dark: "#0F172A",
         },
         status: {
           success: "#4ADE80",
@@ -114,6 +139,7 @@ const config: Config = {
         "gradient-accent-soft":
           "linear-gradient(135deg, rgba(110,193,255,0.18) 0%, rgba(124,92,252,0.18) 100%)",
         "gradient-orchestration": "linear-gradient(135deg, #A78BFA 0%, #7C3AED 100%)",
+        "gradient-second-brain": "linear-gradient(135deg, #E879F9 0%, #C026D3 100%)",
         "gradient-bridge": "linear-gradient(135deg, #FBBF24 0%, #D97706 100%)",
         "gradient-hero":
           "radial-gradient(circle at 20% 20%, rgba(110,193,255,0.35), transparent 50%), radial-gradient(circle at 80% 30%, rgba(124,92,252,0.30), transparent 50%), radial-gradient(circle at 50% 90%, rgba(110,193,255,0.20), transparent 50%)",
