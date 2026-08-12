@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Plus, Search, UploadCloud, FileText } from "lucide-react";
 import { AgentStudioPageHeader, ToolbarRow, ContentRegion, PurpleButton } from "@/components/agent-studio/agent-studio-shell";
 import { ToolbarSelect, ToolbarSearch } from "@/components/calls/form-controls";
@@ -9,6 +9,7 @@ import { knowledgeCollections, kbDocuments, mockRetrieval, type KnowledgeCollect
 import { clients } from "@/lib/calls-data";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
+import { NewCollectionModal, loadStoredCollections } from "@/components/agent-studio/new-collection-modal";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
@@ -28,14 +29,22 @@ function CollectionList({ onOpen }: { onOpen: (c: KnowledgeCollection) => void }
   const t = useT();
   const [clientFilter, setClientFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [newCollectionOpen, setNewCollectionOpen] = useState(false);
+  const [storedCollections, setStoredCollections] = useState<KnowledgeCollection[]>([]);
+
+  useEffect(() => {
+    setStoredCollections(loadStoredCollections());
+  }, []);
+
+  const allCollections = useMemo(() => [...knowledgeCollections, ...storedCollections], [storedCollections]);
 
   const filtered = useMemo(() => {
-    return knowledgeCollections.filter((c) => {
+    return allCollections.filter((c) => {
       if (clientFilter !== "all" && c.client !== clientFilter) return false;
       if (search && !c.name.toLowerCase().includes(search.toLowerCase())) return false;
       return true;
     });
-  }, [clientFilter, search]);
+  }, [allCollections, clientFilter, search]);
 
   return (
     <>
@@ -49,7 +58,7 @@ function CollectionList({ onOpen }: { onOpen: (c: KnowledgeCollection) => void }
         />
         <ToolbarSearch value={search} onChange={setSearch} placeholder={t("agentStudio.knowledgeBase.searchPlaceholder", "Search collections…")} />
         <div className="ml-auto">
-          <PurpleButton>
+          <PurpleButton onClick={() => setNewCollectionOpen(true)}>
             <Plus size={15} /> {t("agentStudio.knowledgeBase.newCollection", "New Collection")}
           </PurpleButton>
         </div>
@@ -98,6 +107,12 @@ function CollectionList({ onOpen }: { onOpen: (c: KnowledgeCollection) => void }
           </table>
         </div>
       </ContentRegion>
+
+      <NewCollectionModal
+        open={newCollectionOpen}
+        onClose={() => setNewCollectionOpen(false)}
+        onCreated={(collection) => setStoredCollections((prev) => [...prev, collection])}
+      />
     </>
   );
 }

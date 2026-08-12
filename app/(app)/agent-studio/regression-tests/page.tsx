@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { AgentStudioPageHeader, ToolbarRow, ContentRegion, PurpleButton } from "@/components/agent-studio/agent-studio-shell";
 import { ToolbarSelect } from "@/components/calls/form-controls";
@@ -10,6 +10,7 @@ import { SyncedDiff } from "@/components/ui/synced-diff";
 import { agents, regressionScenarios, regressionRuns, type RegressionScenario, type RegressionRun, type ScenarioResult } from "@/lib/agent-studio-data";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
+import { NewScenarioModal, loadStoredScenarios } from "@/components/agent-studio/new-scenario-modal";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
@@ -23,10 +24,17 @@ export default function RegressionTestsPage() {
   const [view, setView] = useState<View>("suite");
   const [drawerScenario, setDrawerScenario] = useState<RegressionScenario | null>(null);
   const [drawerRun, setDrawerRun] = useState<RegressionRun | null>(null);
+  const [newScenarioOpen, setNewScenarioOpen] = useState(false);
+  const [storedScenarios, setStoredScenarios] = useState<RegressionScenario[]>([]);
 
   const [liveResults, setLiveResults] = useState<Record<string, ScenarioResult>>({});
 
-  const scenarios = regressionScenarios.filter((s) => s.agentId === agentFilter);
+  useEffect(() => {
+    setStoredScenarios(loadStoredScenarios());
+  }, []);
+
+  const allScenarios = useMemo(() => [...regressionScenarios, ...storedScenarios], [storedScenarios]);
+  const scenarios = allScenarios.filter((s) => s.agentId === agentFilter);
   const runs = regressionRuns.filter((r) => r.agentId === agentFilter);
 
   return (
@@ -58,7 +66,7 @@ export default function RegressionTestsPage() {
         </div>
 
         <div className="ml-auto">
-          <PurpleButton>
+          <PurpleButton onClick={() => setNewScenarioOpen(true)}>
             <Plus size={15} /> {t("agentStudio.regressionTests.newScenario", "New Scenario")}
           </PurpleButton>
         </div>
@@ -91,6 +99,13 @@ export default function RegressionTestsPage() {
       >
         {drawerRun && <RunDiff run={drawerRun} />}
       </Drawer>
+
+      <NewScenarioModal
+        open={newScenarioOpen}
+        onClose={() => setNewScenarioOpen(false)}
+        defaultAgentId={agentFilter}
+        onCreated={(scenario) => setStoredScenarios((prev) => [...prev, scenario])}
+      />
     </>
   );
 }
