@@ -3,9 +3,9 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronDown, FlaskConical, Rocket, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Agent } from "@/lib/agent-studio-data";
+import type { Agent, AgentStatus, AgentVersion } from "@/lib/agent-studio-data";
 import { agentVersions, regressionScenarios } from "@/lib/agent-studio-data";
-import { RegressionResultPill } from "@/components/agent-studio/badges";
+import { AgentStatusDropdown, RegressionResultPill } from "@/components/agent-studio/badges";
 import { PurpleButton, TealButton } from "@/components/agent-studio/agent-studio-shell";
 import { useT } from "@/lib/i18n/language-provider";
 
@@ -50,9 +50,24 @@ const internalTabKeys: Record<InternalTab, string> = {
   "Inbound Routing": "agentStudio.builder.tabs.routing.tabLabel",
 };
 
-export function AgentBuilder({ agent }: { agent: Agent }) {
+function fallbackVersions(agent: Agent): AgentVersion[] {
+  return [
+    {
+      id: `${agent.id}_${agent.latestDraftVersion}`,
+      agentId: agent.id,
+      versionNumber: agent.latestDraftVersion,
+      isPublished: false,
+      createdBy: "You",
+      createdAt: agent.createdAt ?? agent.lastEditedAt,
+      regressionResult: agent.latestRegressionResult,
+      promptText: "",
+    },
+  ];
+}
+
+export function AgentBuilder({ agent, onStatusChange }: { agent: Agent; onStatusChange?: (status: AgentStatus) => void }) {
   const t = useT();
-  const versions = agentVersions[agent.id] ?? [];
+  const [versions, setVersions] = useState<AgentVersion[]>(agentVersions[agent.id] ?? fallbackVersions(agent));
   const [selectedVersion, setSelectedVersion] = useState(versions[0]?.versionNumber ?? agent.latestDraftVersion);
   const [activeTab, setActiveTab] = useState<InternalTab>("Prompt");
   const [nameEditing, setNameEditing] = useState(false);
@@ -72,7 +87,7 @@ export function AgentBuilder({ agent }: { agent: Agent }) {
     : undefined;
 
   function runSuite() {
-    if (runInProgress) return;
+    if (runInProgress || !currentVersion) return;
     setRunInProgress(true);
     setRunProgress(0);
     const total = agentScenarios.length || 1;
@@ -83,8 +98,25 @@ export function AgentBuilder({ agent }: { agent: Agent }) {
       if (done >= total) {
         clearInterval(interval);
         setRunInProgress(false);
+        // No scenarios defined for this agent yet — nothing to fail against, so the run passes.
+        const result = agentScenarios.length > 0 ? currentVersion.regressionResult : "pass";
+        setVersions((prev) =>
+          prev.map((v) => (v.versionNumber === currentVersion.versionNumber ? { ...v, regressionResult: result } : v))
+        );
       }
     }, 700);
+  }
+
+  function publishVersion() {
+    if (!currentVersion || !regressionPassed) return;
+    setVersions((prev) =>
+      prev.map((v) =>
+        v.versionNumber === currentVersion.versionNumber
+          ? { ...v, isPublished: true }
+          : { ...v, isPublished: false }
+      )
+    );
+    onStatusChange?.("active");
   }
 
   return (
@@ -119,6 +151,8 @@ export function AgentBuilder({ agent }: { agent: Agent }) {
           onSelect={setSelectedVersion}
         />
 
+        {onStatusChange && <AgentStatusDropdown status={agent.status} onChange={onStatusChange} />}
+
         <span className="text-xs text-ink-muted dark:text-ink-dark-muted">
           {saveStatus === "saved"
             ? t("agentStudio.builder.allChangesSaved", "All changes saved")
@@ -135,8 +169,8 @@ export function AgentBuilder({ agent }: { agent: Agent }) {
           <TealButton onClick={runSuite} disabled={runInProgress}>
             <FlaskConical size={14} /> {t("agentStudio.builder.runRegressionSuite", "Run Regression Suite")}
           </TealButton>
-          <PurpleButton disabled={!regressionPassed} title={publishBlockedReason}>
-            <Rocket size={14} /> {t("agentStudio.builder.publishVersion", "Publish Version")}
+          <PurpleButton onClick={publishVersion} disabled={!regressionPassed} title={publishBlockedReason}>
+            <Rocket size={14} /> {currentVersion?.isPublished ? t("agentStudio.builder.published", "Published") : t("agentStudio.builder.publishVersion", "Publish Version")}
           </PurpleButton>
         </div>
       </div>
@@ -165,10 +199,10 @@ export function AgentBuilder({ agent }: { agent: Agent }) {
         })}
       </div>
 
-      {/* Inner content region — the only scroll region while inside the builder (Conversation Flow manages its own canvas instead) */}
+      {/* Inner content region — the only scroll region while inside the builder (Conversation Flow and Prompt manage their own internal scrolling instead) */}
       <div
         className={cn(
-          activeTab === "Conversation Flow"
+          activeTab === "Conversation Flow" || activeTab === "Prompt"
             ? "min-h-0 flex-1 overflow-hidden"
             : "scrollbar-thin min-h-0 flex-1 overflow-y-auto"
         )}

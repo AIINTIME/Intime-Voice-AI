@@ -17,6 +17,9 @@ export interface Agent {
   latestDraftVersion: string;
   latestRegressionResult: RegressionBadge;
   lastEditedAt: string;
+  industry?: string;
+  languages?: string[];
+  createdAt?: string;
 }
 
 export interface AgentVersion {

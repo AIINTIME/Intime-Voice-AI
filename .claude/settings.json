@@ -31,7 +31,16 @@
       "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3411/settings)",
       "Bash(curl -s http://localhost:3000/settings)",
       "Bash(curl -s http://localhost:3000/settings -o /tmp/settings.html)",
-      "Bash(echo \"EXIT_CODE:$?\")"
+      "Bash(echo \"EXIT_CODE:$?\")",
+      "Bash(git -C \"c:\\\\Users\\\\MAINAK CHAUDHURI\\\\OneDrive\\\\Desktop\\\\Intime-Voice-AI\" log --oneline -5)",
+      "Bash(git -C \"c:\\\\Users\\\\MAINAK CHAUDHURI\\\\OneDrive\\\\Desktop\\\\Intime-Voice-AI\" remote -v)",
+      "Bash(git add *)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3000/agent-studio/agents)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3001/agent-studio/agents)",
+      "Bash(which chromium-cli *)",
+      "Read(//c//**)",
+      "Bash(command -v chromium-cli; ls \"$HOME/.claude\" 2>/dev/null | head; find / -maxdepth 4 -iname \"*chromium-cli*\" 2>/dev/null | head)",
+      "Bash(curl -sf http://localhost:3000/agent-studio/tools -o /tmp/tools_page.html -w \"HTTP %{http_code}\\\\n\")"
     ],
     "additionalDirectories": [
       "c:\\Users\\MAINAK CHAUDHURI\\OneDrive\\Desktop\\Intime-Voice-AI\\app\\(app)\\agent-studio\\agents"

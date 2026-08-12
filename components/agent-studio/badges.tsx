@@ -26,6 +26,31 @@ export function AgentStatusPill({ status }: { status: AgentStatus }) {
   return <StatusPill status="neutral">{t("agentStudio.badges.draft", "Draft")}</StatusPill>;
 }
 
+const AGENT_STATUS_OPTIONS: AgentStatus[] = ["draft", "active", "paused"];
+const AGENT_STATUS_LABELS: Record<AgentStatus, string> = { draft: "Draft", active: "Active", paused: "Paused" };
+
+/** Pill-styled status control — click anywhere on the pill to change status via a native (never-clipped) dropdown. */
+export function AgentStatusDropdown({ status, onChange }: { status: AgentStatus; onChange: (status: AgentStatus) => void }) {
+  const t = useT();
+  return (
+    <div className="relative inline-block">
+      <AgentStatusPill status={status} />
+      <select
+        value={status}
+        onChange={(e) => onChange(e.target.value as AgentStatus)}
+        aria-label={t("agentStudio.badges.changeStatus", "Change status")}
+        className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0"
+      >
+        {AGENT_STATUS_OPTIONS.map((opt) => (
+          <option key={opt} value={opt}>
+            {t(`agentStudio.agents.list.status.${opt}`, AGENT_STATUS_LABELS[opt])}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 export function MCPAuthPill({ status }: { status: MCPAuthStatus }) {
   const t = useT();
   if (status === "connected") return <StatusPill status="success">{t("agentStudio.badges.connected", "Connected")}</StatusPill>;
