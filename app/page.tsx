@@ -1,58 +1,65 @@
 import Link from "next/link";
-import { Mic, ArrowRight } from "lucide-react";
-import { Waveform } from "@/components/landing/waveform";
+import { LandingNavbar } from "@/components/landing/navbar";
+import { HeroPhrases } from "@/components/landing/hero-phrases";
+import { LandingBackground } from "@/components/landing/landing-background";
+import { TrustedSection } from "@/components/landing/trusted-section";
+import { ComparativeStudy } from "@/components/landing/comparative-study";
+import { AgentTemplates } from "@/components/landing/agent-templates";
+import { CapabilitiesShowcase } from "@/components/landing/capabilities-showcase";
+import { IntegrationsOrbit } from "@/components/landing/integrations-orbit";
+import { LandingFooter } from "@/components/landing/footer";
+import { Preloader } from "@/components/preloader/preloader";
 
 export default function LandingPage() {
   return (
-    <main className="relative flex h-screen w-screen items-center justify-center overflow-hidden bg-base">
-      {/* Ambient gradient blobs */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-hero" />
-      <div className="pointer-events-none absolute -left-24 top-1/4 h-72 w-72 rounded-full bg-accent-blue-300/40 blur-3xl" />
-      <div className="pointer-events-none absolute -right-24 bottom-1/4 h-80 w-80 rounded-full bg-accent-violet-300/40 blur-3xl" />
+    <>
+    <Preloader />
 
-      <div className="relative z-10 flex w-full max-w-2xl flex-col items-center gap-8 rounded-3xl border border-white/50 bg-white/60 px-10 py-14 text-center shadow-glass backdrop-blur-xl">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-accent shadow-neu-raised-sm">
-            <Mic size={20} className="text-white" />
-          </div>
-          <span className="font-display text-2xl font-bold tracking-tight text-ink">
-            Intime Voice AI
-          </span>
-        </div>
+    {/* Gradient waves background, fixed behind every section on the page */}
+    <LandingBackground />
 
-        <div className="flex flex-col gap-4">
-          <h1 className="font-display text-4xl font-black leading-tight text-ink sm:text-5xl">
-            Every call, every agent,
-            <br />
-            <span className="bg-gradient-accent bg-clip-text text-transparent">
-              one command center.
-            </span>
-          </h1>
-          <p className="mx-auto max-w-lg text-base text-ink-muted">
-            Intime Voice AI is your team&apos;s owned control plane for AI voice
-            agents — monitor live calls, build and evaluate agents, and stay
-            audit-ready, without a white-label vendor in the way.
-          </p>
-        </div>
+    <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden">
+      {/* Grid backdrop */}
+      <div className="pointer-events-none absolute inset-0 bg-grid-pattern-faint bg-grid-lg dark:bg-grid-pattern-faint-dark" />
 
-        <Waveform />
+      <LandingNavbar />
 
-        <div className="flex flex-wrap items-center justify-center gap-3">
+      <div className="relative z-10 mx-6 flex w-full max-w-5xl flex-col items-center gap-6 px-6 py-16 text-center sm:py-20 dark:rounded-[2.5rem] dark:bg-base-dark/45 dark:shadow-glass-dark dark:backdrop-blur-md">
+        <span className="font-display text-[5.0625rem] font-semibold uppercase tracking-tight text-accent-violet-600 [filter:drop-shadow(0_1px_2px_rgba(255,255,255,0.9))_drop-shadow(0_0_14px_rgba(255,255,255,0.6))] dark:text-accent-violet-300 dark:[filter:drop-shadow(0_1px_3px_rgba(0,0,0,0.9))_drop-shadow(0_0_14px_rgba(0,0,0,0.6))]">
+          Omni Bound
+        </span>
+
+        <HeroPhrases />
+
+        <p className="max-w-xl text-base !text-black [filter:drop-shadow(0_1px_2px_rgba(255,255,255,0.9))_drop-shadow(0_0_10px_rgba(255,255,255,0.6))] sm:text-lg dark:!text-ink-dark dark:[filter:drop-shadow(0_1px_2px_rgba(0,0,0,0.9))_drop-shadow(0_0_10px_rgba(0,0,0,0.6))]">
+          Power and automate business calls
+          <br />
+          with human-like, multilingual intelligence at zero lag
+        </p>
+
+        <div className="flex flex-col items-center gap-4 sm:flex-row">
           <Link
             href="/dashboard"
-            className="group inline-flex items-center gap-2 rounded-xl bg-gradient-accent px-6 py-3 text-sm font-semibold text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:shadow-neu-raised hover:brightness-105 active:scale-[0.97]"
+            className="rounded-xl bg-gradient-accent px-7 py-3 text-sm font-semibold text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:shadow-neu-raised active:shadow-neu-pressed"
           >
             Get Started
-            <ArrowRight
-              size={16}
-              className="transition-transform duration-200 ease-soft group-hover:translate-x-0.5"
-            />
           </Link>
-          <button className="inline-flex items-center gap-2 rounded-xl border border-white/60 bg-white/50 px-6 py-3 text-sm font-semibold text-accent-violet-600 backdrop-blur-md transition-all duration-200 ease-soft hover:bg-white/80 active:scale-[0.97]">
-            Learn More
-          </button>
+          <Link
+            href="#about"
+            className="rounded-xl border border-ink/15 bg-white/40 px-7 py-3 text-sm font-semibold text-black shadow-neu-raised-sm backdrop-blur-md transition-all duration-200 ease-soft hover:shadow-neu-raised active:shadow-neu-pressed dark:border-white/15 dark:bg-white/5 dark:text-ink-dark dark:shadow-neu-raised-dark dark:hover:shadow-neu-raised-dark dark:active:shadow-neu-pressed-dark"
+          >
+            About Us
+          </Link>
         </div>
       </div>
     </main>
+
+    <TrustedSection />
+    <ComparativeStudy />
+    <AgentTemplates />
+    <CapabilitiesShowcase />
+    <IntegrationsOrbit />
+    <LandingFooter />
+    </>
   );
 }

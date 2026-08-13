@@ -12,7 +12,7 @@
 
 @layer base {
   body {
-    @apply bg-base text-ink antialiased;
+    @apply overflow-x-hidden bg-base text-ink antialiased;
   }
   .dark body {
     @apply bg-base-dark text-ink-dark;
@@ -44,5 +44,18 @@
   }
   .scrollbar-none::-webkit-scrollbar {
     display: none;
+  }
+
+  .animate-marquee {
+    animation: marquee 28s linear infinite;
+  }
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
   }
 }

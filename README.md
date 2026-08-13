@@ -1,4 +1,4 @@
-# Intime Voice AI (VoiceOps)
+# Omni Bound (VoiceOps)
 
 VoiceOps is a Next.js dashboard for managing AI voice-agent operations: call handling, agent building, evaluations, integrations, and campaign/support tooling for a voice AI platform.
 

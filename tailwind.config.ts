@@ -171,12 +171,77 @@ const config: Config = {
           "linear-gradient(to right, rgba(15,23,42,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(15,23,42,0.06) 1px, transparent 1px)",
         "grid-pattern-dark":
           "linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)",
+        "grid-pattern-faint":
+          "linear-gradient(to right, rgba(15,23,42,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(15,23,42,0.035) 1px, transparent 1px)",
+        "grid-pattern-faint-dark":
+          "linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)",
       },
       backgroundSize: {
         "grid-sm": "24px 24px",
+        "grid-lg": "56px 56px",
       },
       transitionTimingFunction: {
         soft: "cubic-bezier(0.4, 0, 0.2, 1)",
+      },
+      keyframes: {
+        fadeSlideIn: {
+          "0%": { opacity: "0", transform: "translateY(8px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
+        progressFill: {
+          "0%": { width: "0%" },
+          "100%": { width: "100%" },
+        },
+        iconPop: {
+          "0%": { opacity: "0", transform: "scale(0.85)" },
+          "100%": { opacity: "1", transform: "scale(1)" },
+        },
+        fadeInUp: {
+          "0%": { opacity: "0", transform: "translateY(8px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
+        iconBreathe: {
+          "0%, 100%": { transform: "scale(1)" },
+          "50%": { transform: "scale(1.08)" },
+        },
+        iconPing: {
+          "0%": { transform: "scale(1)", opacity: "0.55" },
+          "100%": { transform: "scale(1.9)", opacity: "0" },
+        },
+        stepPop: {
+          "0%": { opacity: "0", transform: "scale(0.6)" },
+          "60%": { opacity: "1", transform: "scale(1.1)" },
+          "100%": { opacity: "1", transform: "scale(1)" },
+        },
+        stepArrow: {
+          "0%": { opacity: "0", transform: "translateX(-4px)" },
+          "100%": { opacity: "1", transform: "translateX(0)" },
+        },
+        typewriter: {
+          from: { width: "0" },
+          to: { width: "var(--type-w, 100%)" },
+        },
+        orbitSpin: {
+          from: { transform: "rotate(0deg)" },
+          to: { transform: "rotate(360deg)" },
+        },
+        orbitCounterSpin: {
+          from: { transform: "rotate(0deg)" },
+          to: { transform: "rotate(-360deg)" },
+        },
+      },
+      animation: {
+        "fade-slide-in": "fadeSlideIn 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
+        "progress-fill": "progressFill 5000ms linear forwards",
+        "icon-pop": "iconPop 300ms ease-out",
+        "fade-in-up": "fadeInUp 350ms ease-out",
+        "icon-breathe": "iconBreathe 2s ease-in-out infinite",
+        "icon-ping": "iconPing 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite",
+        "step-pop": "stepPop 400ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards",
+        "step-arrow": "stepArrow 300ms ease-out forwards",
+        typewriter: "typewriter 1s linear forwards",
+        "orbit-spin": "orbitSpin 28s linear infinite",
+        "orbit-counter-spin": "orbitCounterSpin 28s linear infinite",
       },
     },
   },

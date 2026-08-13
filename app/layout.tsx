@@ -3,6 +3,7 @@ import { Merriweather, Inter } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { LanguageProvider } from "@/lib/i18n/language-provider";
+import SplashCursor from "@/components/splash-cursor";
 
 const merriweather = Merriweather({
   subsets: ["latin"],
@@ -18,7 +19,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Intime Voice AI",
+  title: "Omni Bound",
   description: "Voice AI telephony operations platform",
 };
 
@@ -34,7 +35,10 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         <ThemeProvider>
-          <LanguageProvider>{children}</LanguageProvider>
+          <LanguageProvider>
+            <SplashCursor />
+            {children}
+          </LanguageProvider>
         </ThemeProvider>
       </body>
     </html>
