@@ -110,7 +110,7 @@ const CAPABILITIES: Capability[] = [
   },
 ];
 
-const ROTATE_MS = 5000;
+const ROTATE_MS = 8200;
 
 function Typewriter({
   text,
@@ -191,7 +191,7 @@ function ProcessSteps({
   );
 }
 
-export function CapabilitiesShowcase() {
+export function CapabilitiesShowcase({ videoCount = 0 }: { videoCount?: number }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [runId, setRunId] = useState(0);
@@ -232,11 +232,13 @@ export function CapabilitiesShowcase() {
 
   const active = CAPABILITIES[activeIndex];
   const ActiveIcon = active.icon;
+  const activeVideoSrc =
+    videoCount > 0 ? `/vid/${(activeIndex % videoCount) + 1}.mp4` : null;
 
   return (
     <section
       ref={sectionRef}
-      className="relative flex min-h-screen w-full flex-col overflow-x-hidden px-6 py-6 sm:py-8"
+      className="relative flex min-h-[85vh] w-full flex-col overflow-x-hidden px-6 py-6 sm:py-8"
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) resume();
@@ -244,7 +246,7 @@ export function CapabilitiesShowcase() {
     >
       <div className="pointer-events-none absolute inset-0 bg-grid-pattern-faint bg-grid-lg [mask-image:linear-gradient(to_bottom,transparent,black_20%,black_80%,transparent)] dark:bg-grid-pattern-faint-dark" />
 
-      <div className="relative mx-auto flex h-full w-full max-w-6xl flex-col gap-4">
+      <div className="relative mx-auto flex h-full w-full max-w-6xl flex-col gap-10">
         <div className="flex shrink-0 flex-col items-center gap-1 text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink [filter:drop-shadow(0_1px_2px_rgba(255,255,255,0.9))_drop-shadow(0_0_10px_rgba(255,255,255,0.6))] sm:text-sm dark:text-ink-dark dark:[filter:drop-shadow(0_1px_2px_rgba(0,0,0,0.9))_drop-shadow(0_0_10px_rgba(0,0,0,0.6))]">
             Capabilities
@@ -254,188 +256,113 @@ export function CapabilitiesShowcase() {
           </h2>
         </div>
 
-        {/* Desktop / tablet: 5/12 spotlight + 7/12 list */}
-        <div className="hidden min-h-0 flex-1 grid-cols-12 gap-6 md:grid">
-          {/* Spotlight panel */}
-          <div className="col-span-5 min-h-0">
-            <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/60 bg-white/90 p-8 shadow-glass backdrop-blur-md dark:border-white/10 dark:bg-surface-dark/95 dark:shadow-glass-dark">
-              <span className="absolute right-8 top-8 rounded-full bg-black/5 px-2.5 py-1 text-xs font-medium tabular-nums text-ink-muted backdrop-blur-sm dark:bg-white/10 dark:text-ink-dark-muted">
-                {activeIndex + 1} / {CAPABILITIES.length}
-              </span>
+        {/* Desktop / tablet: narrow list + wide spotlight + narrow list */}
+        <div
+          className="hidden min-h-0 flex-1 gap-6 md:grid"
+          style={{ gridTemplateColumns: "1fr 2fr 1fr" }}
+        >
+          {/* Spotlight panel (centered) */}
+          <div className="order-2 min-h-0">
+            <div className="relative h-full w-full overflow-hidden rounded-2xl border border-white/60 shadow-glass dark:border-white/10 dark:shadow-glass-dark">
               <span aria-live="polite" className="sr-only">
                 {active.title}
               </span>
-
-              <div className="flex flex-1 flex-col items-center justify-center gap-8">
-                <div className="relative flex h-24 w-24 items-center justify-center">
-                  {!reducedMotion && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-2xl bg-accent-teal-400 animate-icon-ping"
-                    />
-                  )}
-                  <div
-                    key={reducedMotion ? undefined : `icon-${runId}`}
-                    className={cn(
-                      "relative flex h-24 w-24 items-center justify-center rounded-2xl bg-accent-teal-50/80 text-accent-teal-600 backdrop-blur-sm dark:bg-accent-teal-400/15 dark:text-accent-teal-300",
-                      !reducedMotion && "animate-icon-pop"
-                    )}
-                  >
-                    <ActiveIcon
-                      className={cn("h-12 w-12", !reducedMotion && "animate-icon-breathe")}
-                      strokeWidth={1.75}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex w-full justify-center">
-                  <ProcessSteps steps={active.steps} runId={runId} reducedMotion={reducedMotion} />
-                </div>
-
-                <Typewriter
-                  text={active.tagline}
-                  runId={runId}
-                  reducedMotion={reducedMotion}
-                  className="text-sm font-medium text-ink-muted dark:text-ink-dark-muted"
+              {activeVideoSrc && (
+                <video
+                  key={activeVideoSrc}
+                  src={activeVideoSrc}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className="h-full w-full object-cover"
                 />
-              </div>
-
-              {/* Progress bar */}
-              <div className="mt-6 h-1 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
-                {!reducedMotion && (
-                  <div
-                    key={runId}
-                    className={cn(
-                      "h-full rounded-full bg-accent-teal-500 animate-progress-fill",
-                      paused && "[animation-play-state:paused]"
-                    )}
-                  />
-                )}
-              </div>
+              )}
             </div>
           </div>
 
-          {/* Feature list */}
-          <div className="col-span-7 flex min-h-0 flex-col gap-2 overflow-y-auto pr-1 scrollbar-none">
-            {CAPABILITIES.map((item, index) => {
-              const Icon = item.icon;
-              const isActive = index === activeIndex;
-              return (
-                <button
-                  key={item.title}
-                  type="button"
-                  aria-current={isActive ? "true" : undefined}
-                  onClick={() => jumpTo(index)}
-                  className={cn(
-                    "flex h-16 items-center gap-4 rounded-xl border-2 px-4 text-left backdrop-blur-sm transition-colors duration-250 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue-500 focus-visible:ring-offset-2",
-                    isActive
-                      ? "border-accent-blue-500 bg-[linear-gradient(135deg,#1E3A8A_0%,#4E30B0_100%)]"
-                      : "border-transparent bg-white/80 hover:bg-white/95 dark:bg-surface-dark/70 dark:hover:bg-surface-dark/90"
-                  )}
-                >
-                  <span className="relative flex h-9 w-9 shrink-0 items-center justify-center">
-                    {isActive && !reducedMotion && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-0 rounded-lg bg-accent-blue-400 animate-icon-ping"
-                      />
-                    )}
-                    <span
+          {/* Feature list: one column left of spotlight, one right, 5 items each, names only */}
+          {[0, 1].map((col) => (
+            <div
+              key={col}
+              className={cn(
+                "col-span-1 flex min-h-0 flex-col gap-2 overflow-y-auto pr-1 scrollbar-none",
+                col === 0 ? "order-1" : "order-3"
+              )}
+            >
+              {CAPABILITIES.slice(col * 5, col * 5 + 5).map((item) => {
+                  const index = CAPABILITIES.indexOf(item);
+                  const Icon = item.icon;
+                  const isActive = index === activeIndex;
+                  return (
+                    <button
+                      key={item.title}
+                      type="button"
+                      aria-current={isActive ? "true" : undefined}
+                      onClick={() => jumpTo(index)}
                       className={cn(
-                        "relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-250 ease-in-out",
+                        "flex h-16 items-center gap-4 rounded-xl border-2 px-4 text-left backdrop-blur-sm transition-colors duration-250 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue-500 focus-visible:ring-offset-2",
                         isActive
-                          ? "bg-accent-blue-500 text-white"
-                          : "bg-black/5 text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted"
+                          ? "border-accent-blue-500 bg-[linear-gradient(135deg,#1E3A8A_0%,#4E30B0_100%)]"
+                          : "border-transparent bg-white/80 hover:bg-white/95 dark:bg-surface-dark/70 dark:hover:bg-surface-dark/90"
                       )}
                     >
-                      <Icon
-                        className={cn(
-                          "h-4.5 w-4.5",
-                          isActive && !reducedMotion && "animate-icon-breathe"
+                      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center">
+                        {isActive && !reducedMotion && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-0 rounded-lg bg-accent-blue-400 animate-icon-ping"
+                          />
                         )}
-                        strokeWidth={1.75}
-                      />
-                    </span>
-                  </span>
-                  <span className="flex min-w-0 flex-col">
-                    <span
-                      className={cn(
-                        "truncate text-sm font-semibold transition-colors duration-250 ease-in-out",
-                        isActive ? "text-white" : "text-ink dark:text-ink-dark"
-                      )}
-                    >
-                      {item.title}
-                    </span>
-                    <span
-                      className={cn(
-                        "truncate text-xs transition-colors duration-250 ease-in-out",
-                        isActive ? "text-white/70" : "text-ink-muted dark:text-ink-dark-muted"
-                      )}
-                    >
-                      {item.description}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                        <span
+                          className={cn(
+                            "relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-250 ease-in-out",
+                            isActive
+                              ? "bg-accent-blue-500 text-white"
+                              : "bg-black/5 text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted"
+                          )}
+                        >
+                          <Icon
+                            className={cn(
+                              "h-4.5 w-4.5",
+                              isActive && !reducedMotion && "animate-icon-breathe"
+                            )}
+                            strokeWidth={1.75}
+                          />
+                        </span>
+                      </span>
+                      <span
+                        className={cn(
+                          "truncate text-sm font-semibold transition-colors duration-250 ease-in-out",
+                          isActive ? "text-white" : "text-ink dark:text-ink-dark"
+                        )}
+                      >
+                        {item.title}
+                      </span>
+                    </button>
+                  );
+                })}
+            </div>
+          ))}
         </div>
 
         {/* Mobile: spotlight on top, chip row below */}
         <div className="flex flex-col gap-5 md:hidden">
-          <div className="relative flex h-[420px] flex-col overflow-hidden rounded-2xl border border-white/60 bg-white/90 p-6 shadow-glass backdrop-blur-md dark:border-white/10 dark:bg-surface-dark/95 dark:shadow-glass-dark">
-            <span className="absolute right-6 top-6 rounded-full bg-black/5 px-2.5 py-1 text-xs font-medium tabular-nums text-ink-muted backdrop-blur-sm dark:bg-white/10 dark:text-ink-dark-muted">
-              {activeIndex + 1} / {CAPABILITIES.length}
-            </span>
+          <div className="relative h-[420px] w-full overflow-hidden rounded-2xl border border-white/60 shadow-glass dark:border-white/10 dark:shadow-glass-dark">
             <span aria-live="polite" className="sr-only">
               {active.title}
             </span>
-
-            <div className="flex flex-1 flex-col items-center justify-center gap-7">
-              <div className="relative flex h-20 w-20 items-center justify-center">
-                {!reducedMotion && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-2xl bg-accent-teal-400 animate-icon-ping"
-                  />
-                )}
-                <div
-                  key={reducedMotion ? undefined : `icon-m-${runId}`}
-                  className={cn(
-                    "relative flex h-20 w-20 items-center justify-center rounded-2xl bg-accent-teal-50/80 text-accent-teal-600 backdrop-blur-sm dark:bg-accent-teal-400/15 dark:text-accent-teal-300",
-                    !reducedMotion && "animate-icon-pop"
-                  )}
-                >
-                  <ActiveIcon
-                    className={cn("h-10 w-10", !reducedMotion && "animate-icon-breathe")}
-                    strokeWidth={1.75}
-                  />
-                </div>
-              </div>
-
-              <div className="flex w-full justify-center">
-                <ProcessSteps steps={active.steps} runId={runId} reducedMotion={reducedMotion} />
-              </div>
-
-              <Typewriter
-                text={active.tagline}
-                runId={runId}
-                reducedMotion={reducedMotion}
-                className="text-sm font-medium text-ink-muted dark:text-ink-dark-muted"
+            {activeVideoSrc && (
+              <video
+                key={activeVideoSrc}
+                src={activeVideoSrc}
+                autoPlay
+                loop
+                muted
+                playsInline
+                className="h-full w-full object-cover"
               />
-            </div>
-
-            <div className="mt-6 h-1 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
-              {!reducedMotion && (
-                <div
-                  key={runId}
-                  className={cn(
-                    "h-full rounded-full bg-accent-teal-500 animate-progress-fill",
-                    paused && "[animation-play-state:paused]"
-                  )}
-                />
-              )}
-            </div>
+            )}
           </div>
 
           <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-2 scrollbar-none [mask-image:linear-gradient(to_right,transparent,black_4%,black_92%,transparent)]">

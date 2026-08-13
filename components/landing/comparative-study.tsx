@@ -107,17 +107,17 @@ export function ComparativeStudy() {
         </div>
 
         {/* Tablet and up: full comparison table */}
-        <div className="hidden w-full overflow-x-auto rounded-[2rem] border border-white/40 bg-white/55 shadow-glass backdrop-blur-md dark:border-white/10 dark:bg-base-dark/45 dark:shadow-glass-dark sm:block">
+        <div className="hidden w-full overflow-x-auto rounded-[2rem] border-2 border-black/15 bg-white/55 shadow-glass backdrop-blur-md dark:border-white/20 dark:bg-base-dark/45 dark:shadow-glass-dark sm:block">
           <table className="w-full min-w-[880px] border-collapse text-left">
             <thead>
               <tr className="bg-gradient-settings">
-                <th className="w-1/4 border border-black/10 px-6 py-3 text-xs font-semibold uppercase tracking-wide text-white sm:text-sm dark:border-white/10">
+                <th className="w-1/4 border-2 border-white/30 px-6 py-3 text-xs font-semibold uppercase tracking-wide text-white sm:text-sm">
                   Challenge Area
                 </th>
-                <th className="w-[38%] border border-black/10 px-6 py-3 text-xs font-semibold uppercase tracking-wide text-white sm:text-sm dark:border-white/10">
+                <th className="w-[38%] border-2 border-white/30 px-6 py-3 text-xs font-semibold uppercase tracking-wide text-white sm:text-sm">
                   Manual / BPO Methods
                 </th>
-                <th className="w-[38%] border border-black/10 px-6 py-3 text-xs font-semibold uppercase tracking-wide text-white sm:text-sm dark:border-white/10">
+                <th className="w-[38%] border-2 border-white/30 px-6 py-3 text-xs font-semibold uppercase tracking-wide text-white sm:text-sm">
                   Voice AI (VoiceOps)
                 </th>
               </tr>
@@ -125,7 +125,7 @@ export function ComparativeStudy() {
             <tbody>
               {ROWS.map((row) => (
                 <tr key={row.challenge} className="bg-white/20 backdrop-blur-sm transition-colors hover:bg-white/40 dark:bg-white/[0.03] dark:hover:bg-white/[0.07]">
-                  <td className="border border-black/10 px-6 py-3 align-top dark:border-white/10">
+                  <td className="border-2 border-black/20 px-6 py-3 align-top dark:border-white/20">
                     <div className="flex items-start gap-2.5">
                       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent-deepblue-500/10 dark:bg-accent-deepblue-400/15">
                         <row.icon className="h-3.5 w-3.5 text-accent-deepblue-700 dark:text-accent-deepblue-300" />
@@ -135,7 +135,7 @@ export function ComparativeStudy() {
                       </span>
                     </div>
                   </td>
-                  <td className="border border-black/10 px-6 py-3 align-top dark:border-white/10">
+                  <td className="border-2 border-black/20 px-6 py-3 align-top dark:border-white/20">
                     <div className="flex items-start gap-2">
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-amber-600" />
                       <span className="text-xs leading-snug text-ink sm:text-sm dark:text-ink-dark">
@@ -143,7 +143,7 @@ export function ComparativeStudy() {
                       </span>
                     </div>
                   </td>
-                  <td className="border border-black/10 px-6 py-3 align-top dark:border-white/10">
+                  <td className="border-2 border-black/20 px-6 py-3 align-top dark:border-white/20">
                     <div className="flex items-start gap-2">
                       <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-teal-600" />
                       <span className="text-xs leading-snug text-ink sm:text-sm dark:text-ink-dark">

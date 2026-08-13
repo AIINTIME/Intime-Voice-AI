@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import Link from "next/link";
 import { LandingNavbar } from "@/components/landing/navbar";
 import { HeroPhrases } from "@/components/landing/hero-phrases";
@@ -10,7 +12,22 @@ import { IntegrationsOrbit } from "@/components/landing/integrations-orbit";
 import { LandingFooter } from "@/components/landing/footer";
 import { Preloader } from "@/components/preloader/preloader";
 
+function getCapabilityVideoCount() {
+  const vidDir = path.join(process.cwd(), "public", "vid");
+  try {
+    const files = fs.readdirSync(vidDir);
+    const numbers = files
+      .map((f) => f.match(/^(\d+)\.mp4$/i)?.[1])
+      .filter((n): n is string => Boolean(n))
+      .map(Number);
+    return numbers.length ? Math.max(...numbers) : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export default function LandingPage() {
+  const capabilityVideoCount = getCapabilityVideoCount();
   return (
     <>
     <Preloader />
@@ -25,7 +42,7 @@ export default function LandingPage() {
       <LandingNavbar />
 
       <div className="relative z-10 mx-6 flex w-full max-w-5xl flex-col items-center gap-6 px-6 py-16 text-center sm:py-20 dark:rounded-[2.5rem] dark:bg-base-dark/45 dark:shadow-glass-dark dark:backdrop-blur-md">
-        <span className="font-display text-[1.85rem] font-semibold uppercase tracking-tight text-accent-violet-600 [filter:drop-shadow(0_1px_2px_rgba(255,255,255,0.9))_drop-shadow(0_0_14px_rgba(255,255,255,0.6))] dark:text-accent-violet-300 dark:[filter:drop-shadow(0_1px_3px_rgba(0,0,0,0.9))_drop-shadow(0_0_14px_rgba(0,0,0,0.6))] xs:text-[2.25rem] sm:text-[3.25rem] md:text-[4rem] lg:text-[5.0625rem]">
+        <span className="font-display text-[2.25rem] font-semibold uppercase tracking-tight text-accent-violet-600 [filter:drop-shadow(0_1px_2px_rgba(255,255,255,0.9))_drop-shadow(0_0_14px_rgba(255,255,255,0.6))] dark:text-accent-violet-300 dark:[filter:drop-shadow(0_1px_3px_rgba(0,0,0,0.9))_drop-shadow(0_0_14px_rgba(0,0,0,0.6))] xs:text-[2.75rem] sm:text-[3.9rem] md:text-[4.8rem] lg:text-[6.075rem]">
           Omni Bound
         </span>
 
@@ -57,7 +74,7 @@ export default function LandingPage() {
     <TrustedSection />
     <ComparativeStudy />
     <AgentTemplates />
-    <CapabilitiesShowcase />
+    <CapabilitiesShowcase videoCount={capabilityVideoCount} />
     <IntegrationsOrbit />
     <LandingFooter />
     </>
