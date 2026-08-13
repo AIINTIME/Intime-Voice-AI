@@ -26,7 +26,7 @@ export function HeroPhrases() {
 
   return (
     <h1
-      className="whitespace-nowrap font-display text-[2.25rem] font-black leading-tight text-ink transition-opacity ease-soft [filter:drop-shadow(0_1px_2px_rgba(255,255,255,0.9))_drop-shadow(0_0_14px_rgba(255,255,255,0.6))] dark:text-ink-dark dark:[filter:drop-shadow(0_1px_3px_rgba(0,0,0,0.9))_drop-shadow(0_0_14px_rgba(0,0,0,0.6))] sm:text-[2.8125rem] md:text-[3.375rem] lg:text-[4.5rem]"
+      className="whitespace-nowrap font-display text-[1.2rem] font-black leading-tight text-ink transition-opacity ease-soft [filter:drop-shadow(0_1px_2px_rgba(255,255,255,0.9))_drop-shadow(0_0_14px_rgba(255,255,255,0.6))] dark:text-ink-dark dark:[filter:drop-shadow(0_1px_3px_rgba(0,0,0,0.9))_drop-shadow(0_0_14px_rgba(0,0,0,0.6))] xs:text-[1.5rem] sm:text-[2.8125rem] md:text-[3.375rem] lg:text-[4.5rem]"
       style={{
         opacity: visible ? 1 : 0,
         transitionDuration: `${FADE_MS}ms`,

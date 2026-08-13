@@ -52,7 +52,7 @@ const ROWS: ComparisonRow[] = [
 
 export function ComparativeStudy() {
   return (
-    <section className="relative flex h-[90vh] w-full flex-col justify-center overflow-hidden py-8">
+    <section className="relative flex min-h-[90vh] w-full flex-col justify-center overflow-x-hidden py-12 sm:py-8">
       <div className="pointer-events-none absolute inset-0 bg-grid-pattern-faint bg-grid-lg [mask-image:linear-gradient(to_bottom,transparent,black_20%,black_80%,transparent)] dark:bg-grid-pattern-faint-dark" />
 
       <div className="relative mx-auto flex h-full w-full max-w-6xl flex-col items-center gap-5 px-6">
@@ -65,7 +65,49 @@ export function ComparativeStudy() {
           </h2>
         </div>
 
-        <div className="w-full overflow-x-auto rounded-[2rem] border border-white/40 bg-white/55 shadow-glass backdrop-blur-md dark:border-white/10 dark:bg-base-dark/45 dark:shadow-glass-dark">
+        {/* Mobile: stacked cards, one per challenge */}
+        <div className="flex w-full flex-col gap-4 sm:hidden">
+          {ROWS.map((row) => (
+            <div
+              key={row.challenge}
+              className="flex flex-col gap-3 rounded-2xl border border-white/40 bg-white/55 p-4 shadow-glass backdrop-blur-md dark:border-white/10 dark:bg-base-dark/45 dark:shadow-glass-dark"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-deepblue-500/10 dark:bg-accent-deepblue-400/15">
+                  <row.icon className="h-4 w-4 text-accent-deepblue-700 dark:text-accent-deepblue-300" />
+                </span>
+                <span className="text-sm font-semibold text-ink dark:text-ink-dark">
+                  {row.challenge}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1.5 rounded-xl bg-black/[0.03] p-3 dark:bg-white/[0.04]">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+                  Manual / BPO Methods
+                </span>
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-amber-600" />
+                  <span className="text-xs leading-snug text-ink dark:text-ink-dark">
+                    {row.manual}
+                  </span>
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5 rounded-xl bg-accent-teal-500/[0.06] p-3 dark:bg-accent-teal-400/[0.08]">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-accent-teal-700 dark:text-accent-teal-300">
+                  Voice AI (VoiceOps)
+                </span>
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-teal-600" />
+                  <span className="text-xs leading-snug text-ink dark:text-ink-dark">
+                    {row.voiceAi}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Tablet and up: full comparison table */}
+        <div className="hidden w-full overflow-x-auto rounded-[2rem] border border-white/40 bg-white/55 shadow-glass backdrop-blur-md dark:border-white/10 dark:bg-base-dark/45 dark:shadow-glass-dark sm:block">
           <table className="w-full min-w-[880px] border-collapse text-left">
             <thead>
               <tr className="bg-gradient-settings">

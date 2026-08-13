@@ -30,14 +30,17 @@ const INTEGRATIONS = [
   siCalendly,
 ];
 
-const ORBIT_SIZE = 380;
-const ICON_SIZE = 56;
-const RADIUS = 148;
+const ORBIT_PRESETS = {
+  base: { orbit: 230, icon: 38, radius: 88 },
+  sm: { orbit: 300, icon: 46, radius: 116 },
+  lg: { orbit: 380, icon: 56, radius: 148 },
+} as const;
 const DURATION_MS = 28000;
 
 export function IntegrationsOrbit() {
   const [paused, setPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [breakpoint, setBreakpoint] = useState<keyof typeof ORBIT_PRESETS>("base");
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -47,13 +50,27 @@ export function IntegrationsOrbit() {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
+  useEffect(() => {
+    const mqSm = window.matchMedia("(min-width: 640px)");
+    const mqLg = window.matchMedia("(min-width: 1024px)");
+    const update = () => setBreakpoint(mqLg.matches ? "lg" : mqSm.matches ? "sm" : "base");
+    update();
+    mqSm.addEventListener("change", update);
+    mqLg.addEventListener("change", update);
+    return () => {
+      mqSm.removeEventListener("change", update);
+      mqLg.removeEventListener("change", update);
+    };
+  }, []);
+
+  const { orbit: ORBIT_SIZE, icon: ICON_SIZE, radius: RADIUS } = ORBIT_PRESETS[breakpoint];
   const spinning = !reducedMotion && !paused;
 
   return (
     <section className="relative w-full overflow-hidden px-6 py-20 sm:py-28">
       <div className="pointer-events-none absolute inset-0 bg-grid-pattern-faint bg-grid-lg [mask-image:linear-gradient(to_bottom,transparent,black_20%,black_80%,transparent)] dark:bg-grid-pattern-faint-dark" />
 
-      <div className="relative mx-auto flex w-full max-w-7xl flex-col gap-14 rounded-[2rem] border border-white/60 bg-white/90 p-10 shadow-glass backdrop-blur-md dark:border-white/10 dark:bg-surface-dark/95 dark:shadow-glass-dark sm:p-16">
+      <div className="relative mx-auto flex w-full max-w-7xl flex-col gap-14 rounded-[2rem] border border-white/60 bg-white/90 p-6 shadow-glass backdrop-blur-md dark:border-white/10 dark:bg-surface-dark/95 dark:shadow-glass-dark sm:p-10 lg:p-16">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-display text-2xl font-bold text-ink dark:text-ink-dark sm:text-3xl">
             Seamless Integrations
@@ -75,9 +92,9 @@ export function IntegrationsOrbit() {
             <div className="absolute inset-0 rounded-full border border-black/15 dark:border-white/15" />
 
             {/* Center brand mark */}
-            <div className="absolute left-1/2 top-1/2 z-10 flex h-28 w-28 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-1.5 rounded-full border border-black/10 bg-black shadow-lg dark:border-white/10">
-              <AudioLines className="h-8 w-8 text-accent-teal-400" strokeWidth={1.75} />
-              <span className="text-[10px] font-bold uppercase tracking-widest text-white">
+            <div className="absolute left-1/2 top-1/2 z-10 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-1 rounded-full border border-black/10 bg-[radial-gradient(circle_at_30%_25%,#182238_0%,#05060A_70%)] shadow-lg dark:border-white/10 sm:h-24 sm:w-24 sm:gap-1.5 lg:h-28 lg:w-28">
+              <AudioLines className="h-5 w-5 text-accent-teal-400 sm:h-7 sm:w-7 lg:h-8 lg:w-8" strokeWidth={1.75} />
+              <span className="hidden text-[10px] font-bold uppercase tracking-widest text-white sm:block">
                 Omni Bound
               </span>
             </div>

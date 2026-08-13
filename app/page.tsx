@@ -25,7 +25,7 @@ export default function LandingPage() {
       <LandingNavbar />
 
       <div className="relative z-10 mx-6 flex w-full max-w-5xl flex-col items-center gap-6 px-6 py-16 text-center sm:py-20 dark:rounded-[2.5rem] dark:bg-base-dark/45 dark:shadow-glass-dark dark:backdrop-blur-md">
-        <span className="font-display text-[5.0625rem] font-semibold uppercase tracking-tight text-accent-violet-600 [filter:drop-shadow(0_1px_2px_rgba(255,255,255,0.9))_drop-shadow(0_0_14px_rgba(255,255,255,0.6))] dark:text-accent-violet-300 dark:[filter:drop-shadow(0_1px_3px_rgba(0,0,0,0.9))_drop-shadow(0_0_14px_rgba(0,0,0,0.6))]">
+        <span className="font-display text-[1.85rem] font-semibold uppercase tracking-tight text-accent-violet-600 [filter:drop-shadow(0_1px_2px_rgba(255,255,255,0.9))_drop-shadow(0_0_14px_rgba(255,255,255,0.6))] dark:text-accent-violet-300 dark:[filter:drop-shadow(0_1px_3px_rgba(0,0,0,0.9))_drop-shadow(0_0_14px_rgba(0,0,0,0.6))] xs:text-[2.25rem] sm:text-[3.25rem] md:text-[4rem] lg:text-[5.0625rem]">
           Omni Bound
         </span>
 

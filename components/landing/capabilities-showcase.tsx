@@ -236,7 +236,7 @@ export function CapabilitiesShowcase() {
   return (
     <section
       ref={sectionRef}
-      className="relative flex h-screen w-full flex-col overflow-hidden px-6 py-6 sm:py-8"
+      className="relative flex min-h-screen w-full flex-col overflow-x-hidden px-6 py-6 sm:py-8"
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) resume();
@@ -316,7 +316,7 @@ export function CapabilitiesShowcase() {
           </div>
 
           {/* Feature list */}
-          <div className="col-span-7 flex min-h-0 flex-col gap-2 overflow-y-auto pr-1">
+          <div className="col-span-7 flex min-h-0 flex-col gap-2 overflow-y-auto pr-1 scrollbar-none">
             {CAPABILITIES.map((item, index) => {
               const Icon = item.icon;
               const isActive = index === activeIndex;
@@ -438,7 +438,7 @@ export function CapabilitiesShowcase() {
             </div>
           </div>
 
-          <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-2">
+          <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-2 scrollbar-none [mask-image:linear-gradient(to_right,transparent,black_4%,black_92%,transparent)]">
             {CAPABILITIES.map((item, index) => {
               const Icon = item.icon;
               const isActive = index === activeIndex;
