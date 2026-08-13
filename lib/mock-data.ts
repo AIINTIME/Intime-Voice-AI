@@ -49,6 +49,41 @@ export const kpis = [
   },
 ];
 
+export const callPerformanceKpis = {
+  headline: [
+    { label: "Total Calls", value: "7,323", icon: "Phone" as const },
+    { label: "Total Billed Duration", value: "6,490 min", icon: "Timer" as const },
+    { label: "Total Contacts Created", value: "4,242", icon: "Users" as const },
+  ],
+  perDial: {
+    groupLabel: "Outbound · per dial",
+    items: [
+      { label: "Dials", value: "6,623", icon: "PhoneOutgoing" as const },
+      { label: "Connects", value: "2,347", icon: "PhoneCall" as const },
+      { label: "Connect Rate", value: "35%", icon: "Percent" as const },
+      { label: "Voicemails", value: "0", icon: "Voicemail" as const },
+    ],
+  },
+  perOutreach: {
+    groupLabel: "Outbound · per outreach",
+    items: [
+      { label: "Outreaches", value: "6,397", icon: "Phone" as const },
+      { label: "Reached", value: "2,426", icon: "CheckCircle2" as const },
+      { label: "Reach Rate", value: "38%", icon: "Percent" as const },
+      { label: "Qualified Leads", value: "842", icon: "Star" as const },
+    ],
+  },
+  inbound: {
+    groupLabel: "Inbound",
+    items: [
+      { label: "Received", value: "696", icon: "PhoneIncoming" as const },
+      { label: "Answered", value: "675", icon: "CheckCircle2" as const },
+      { label: "Answer Rate", value: "97%", icon: "Percent" as const },
+      { label: "Missed", value: "21", icon: "PhoneMissed" as const },
+    ],
+  },
+};
+
 export const providerHealth = [
   {
     layer: "Speech-to-Text",

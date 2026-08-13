@@ -41,7 +41,8 @@
       "Read(//c//**)",
       "Bash(command -v chromium-cli; ls \"$HOME/.claude\" 2>/dev/null | head; find / -maxdepth 4 -iname \"*chromium-cli*\" 2>/dev/null | head)",
       "Bash(curl -sf http://localhost:3000/agent-studio/tools -o /tmp/tools_page.html -w \"HTTP %{http_code}\\\\n\")",
-      "WebFetch(domain:www.bolna.ai)"
+      "WebFetch(domain:www.bolna.ai)",
+      "Bash(taskkill //PID 22316 //F)"
     ],
     "additionalDirectories": [
       "c:\\Users\\MAINAK CHAUDHURI\\OneDrive\\Desktop\\Intime-Voice-AI\\app\\(app)\\agent-studio\\agents"

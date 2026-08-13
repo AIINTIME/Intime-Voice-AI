@@ -56,7 +56,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const t = useT();
-  const [collapsed, setCollapsed] = useState(true);
+  const [collapsed, setCollapsed] = useState(false);
   const navLabel = (label: string) => t(NAV_LABEL_KEYS[label] ?? `sidebar.nav.${label}`, label);
 
   const activeGroupLabel = navItems.find(

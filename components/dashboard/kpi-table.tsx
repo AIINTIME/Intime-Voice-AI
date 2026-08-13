@@ -1,0 +1,80 @@
+import {
+  Phone,
+  PhoneOutgoing,
+  PhoneIncoming,
+  PhoneCall,
+  PhoneMissed,
+  Percent,
+  Voicemail,
+  CheckCircle2,
+  Timer,
+  Users,
+  Star,
+} from "lucide-react";
+import { GlassCard } from "@/components/ui/glass-card";
+import { cn } from "@/lib/utils";
+import { callPerformanceKpis } from "@/lib/mock-data";
+
+const iconMap = {
+  Phone,
+  PhoneOutgoing,
+  PhoneIncoming,
+  PhoneCall,
+  PhoneMissed,
+  Percent,
+  Voicemail,
+  CheckCircle2,
+  Timer,
+  Users,
+  Star,
+};
+
+const groups = [
+  { label: "Call Performance", items: callPerformanceKpis.headline },
+  { label: callPerformanceKpis.perDial.groupLabel, items: callPerformanceKpis.perDial.items },
+  { label: callPerformanceKpis.perOutreach.groupLabel, items: callPerformanceKpis.perOutreach.items },
+  { label: callPerformanceKpis.inbound.groupLabel, items: callPerformanceKpis.inbound.items },
+];
+
+export function KpiTable() {
+  return (
+    <GlassCard className="overflow-hidden border-2 border-ink/30 p-0 dark:border-white/25">
+      <div className="grid grid-cols-1 divide-y divide-ink/10 dark:divide-white/10 xl:grid-cols-4 xl:divide-x xl:divide-y-0">
+        {groups.map((group) => (
+          <div key={group.label} className="p-4">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+              {group.label}
+            </p>
+            <table className="w-full border-collapse">
+              <tbody>
+                {group.items.map((kpi, i) => {
+                  const Icon = iconMap[kpi.icon];
+                  return (
+                    <tr
+                      key={kpi.label}
+                      className={cn(
+                        i !== 0 && "border-t border-ink/5 dark:border-white/5"
+                      )}
+                    >
+                      <td className="w-8 py-1.5 pr-2">
+                        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-base shadow-neu-raised-sm dark:bg-base-dark dark:shadow-neu-raised-dark">
+                          <Icon size={15} strokeWidth={2} />
+                        </div>
+                      </td>
+                      <td className="py-1.5 pr-2 text-sm text-ink-muted dark:text-ink-dark-muted">
+                        {kpi.label}
+                      </td>
+                      <td className="py-1.5 text-right font-display text-lg font-bold text-ink dark:text-ink-dark">
+                        {kpi.value}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </div>
+    </GlassCard>
+  );
+}
