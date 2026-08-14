@@ -77,7 +77,7 @@ export function SlateButton({
       disabled={disabled}
       title={title}
       className={cn(
-        "flex items-center gap-2 rounded-xl bg-[#334155] px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110 active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50",
+        "flex items-center gap-2 rounded-xl bg-[#334155] px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110 active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 dark:shadow-none",
         className
       )}
     >

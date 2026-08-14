@@ -81,7 +81,7 @@ export function PersonalizationTab() {
                   className={cn(
                     "rounded-lg px-3.5 py-1.5 text-sm font-medium capitalize transition-all duration-200 ease-soft",
                     density === d
-                      ? "bg-gradient-settings text-white shadow-neu-raised-sm"
+                      ? "bg-gradient-settings text-white shadow-neu-raised-sm dark:shadow-none"
                       : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
                   )}
                 >
@@ -141,7 +141,7 @@ export function PersonalizationTab() {
                   className={cn(
                     "flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all duration-200 ease-soft",
                     mounted && theme === value
-                      ? "bg-gradient-settings text-white shadow-neu-raised-sm"
+                      ? "bg-gradient-settings text-white shadow-neu-raised-sm dark:shadow-none"
                       : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
                   )}
                 >
@@ -183,7 +183,7 @@ export function PersonalizationTab() {
                   className={cn(
                     "rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all duration-200 ease-soft",
                     timeFormat === tf
-                      ? "bg-gradient-settings text-white shadow-neu-raised-sm"
+                      ? "bg-gradient-settings text-white shadow-neu-raised-sm dark:shadow-none"
                       : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
                   )}
                 >

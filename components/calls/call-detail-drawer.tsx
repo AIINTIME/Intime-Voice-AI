@@ -93,7 +93,7 @@ export function CallDetailDrawer({
             <div className="flex items-center gap-3 rounded-xl bg-base px-4 py-3 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
               <button
                 onClick={() => setPlaying((p) => !p)}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-accent text-white shadow-neu-raised-sm"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-accent text-white shadow-neu-raised-sm dark:shadow-none"
                 aria-label={playing ? t("calls.detailDrawer.pause", "Pause") : t("calls.detailDrawer.play", "Play")}
               >
                 {playing ? <Pause size={15} /> : <Play size={15} className="ml-0.5" />}
@@ -179,7 +179,7 @@ export function CallDetailDrawer({
               />
               <button
                 disabled={!reason.trim()}
-                className="self-end rounded-lg bg-gradient-accent px-3 py-1.5 text-xs font-semibold text-white shadow-neu-raised-sm disabled:cursor-not-allowed disabled:opacity-40"
+                className="self-end rounded-lg bg-gradient-accent px-3 py-1.5 text-xs font-semibold text-white shadow-neu-raised-sm disabled:cursor-not-allowed disabled:opacity-40 dark:shadow-none"
               >
                 {t("calls.detailDrawer.saveTagChange", "Save Tag Change")}
               </button>

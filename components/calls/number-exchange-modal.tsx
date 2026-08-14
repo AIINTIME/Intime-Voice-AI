@@ -70,7 +70,7 @@ export function NumberExchangeModal({
                 className={cn(
                   "rounded-lg px-3 py-1.5 text-xs font-medium transition-all duration-200 ease-soft",
                   sortBy === opt.key
-                    ? "bg-gradient-accent text-white shadow-neu-raised-sm"
+                    ? "bg-gradient-accent text-white shadow-neu-raised-sm dark:shadow-none"
                     : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
                 )}
               >

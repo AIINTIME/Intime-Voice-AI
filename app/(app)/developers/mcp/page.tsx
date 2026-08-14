@@ -176,7 +176,7 @@ export default function McpPage() {
             </button>
             <button
               onClick={handleRotate}
-              className="rounded-xl bg-status-danger px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-95"
+              className="rounded-xl bg-status-danger px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-95 dark:shadow-none"
             >
               {t("developers.mcp.rotateToken", "Rotate Token")}
             </button>

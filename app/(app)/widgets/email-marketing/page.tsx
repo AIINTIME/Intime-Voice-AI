@@ -276,7 +276,7 @@ export default function EmailMarketingPage() {
                   setScheduleOpen(false);
                   closeEditor();
                 }}
-                className="rounded-xl bg-gradient-widgets px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110"
+                className="rounded-xl bg-gradient-widgets px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110 dark:shadow-none"
               >
                 {t("widgets.emailMarketing.done", "Done")}
               </button>

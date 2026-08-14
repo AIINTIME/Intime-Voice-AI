@@ -36,7 +36,7 @@ export function ProfileTab() {
       bodyClassName="overflow-y-auto scrollbar-thin"
     >
       <div className="flex items-center gap-4">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-settings text-lg font-semibold text-white shadow-neu-raised-sm">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-settings text-lg font-semibold text-white shadow-neu-raised-sm dark:shadow-none">
           {name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
         </div>
         <button className="rounded-xl bg-base px-4 py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark">

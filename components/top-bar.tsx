@@ -38,7 +38,7 @@ export function TopBar({
 
         <ThemeToggle />
 
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-accent text-xs font-semibold text-white shadow-neu-raised-sm">
+        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-accent text-xs font-semibold text-white shadow-neu-raised-sm dark:shadow-none">
           MC
         </div>
       </div>

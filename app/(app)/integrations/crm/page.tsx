@@ -128,13 +128,13 @@ function ProviderCard({
       onClick={onConnect}
       disabled={connected}
       className={cn(
-        "group flex aspect-square flex-col items-center justify-center gap-3 rounded-2xl border-2 border-ink/15 bg-white/70 p-4 text-center shadow-neu-raised-sm backdrop-blur-lg transition-all duration-200 ease-soft",
-        "dark:border-white/10 dark:bg-black/30",
-        connected ? "cursor-default opacity-60" : "hover:-translate-y-0.5 hover:shadow-xl hover:border-accent-amber-300 dark:hover:border-accent-amber-500/40"
+        "group flex flex-col items-center justify-center gap-2 rounded-xl border border-ink/10 bg-white/70 px-3 py-4 text-center shadow-neu-raised-sm backdrop-blur-lg transition-all duration-200 ease-soft",
+        "dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none",
+        connected ? "cursor-default opacity-60" : "hover:-translate-y-0.5 hover:shadow-xl hover:border-accent-amber-300 dark:hover:shadow-none dark:hover:border-accent-amber-500/40"
       )}
     >
-      <BrandLogo icon={meta.icon} fallback={meta.fallback} size={36} />
-      <span className="line-clamp-2 text-xs font-semibold text-ink dark:text-ink-dark">{meta.label}</span>
+      <BrandLogo icon={meta.icon} customMark={meta.customMark} fallback={meta.fallback} size={28} />
+      <span className="line-clamp-1 text-xs font-semibold text-ink dark:text-ink-dark">{meta.label}</span>
       {connected ? (
         <span className="text-[10px] font-medium text-status-success-text dark:text-status-success">{t("integrations.crm.status.connected", "Connected")}</span>
       ) : (
@@ -154,17 +154,16 @@ function ConnectedCard({ conn, onOpen }: { conn: CRMConnection; onOpen: () => vo
   return (
     <button
       onClick={onOpen}
-      className="flex aspect-square flex-col justify-between rounded-2xl border-2 border-ink/15 bg-white/70 p-4 text-left shadow-neu-raised-sm backdrop-blur-lg transition-all duration-200 ease-soft hover:-translate-y-0.5 hover:shadow-xl dark:border-white/10 dark:bg-black/30"
+      className="flex flex-col gap-2.5 rounded-xl border border-ink/10 bg-white/70 p-3.5 text-left shadow-neu-raised-sm backdrop-blur-lg transition-all duration-200 ease-soft hover:-translate-y-0.5 hover:shadow-xl dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none dark:hover:shadow-none"
     >
-      <div className="flex items-start justify-between">
-        <BrandLogo icon={meta.icon} fallback={meta.fallback} size={32} />
+      <div className="flex items-start justify-between gap-2">
+        <BrandLogo icon={meta.icon} customMark={meta.customMark} fallback={meta.fallback} size={26} />
         <StatusPill status={am.status} className="shrink-0">{t(am.key, am.fallback)}</StatusPill>
       </div>
       <div>
         <p className="line-clamp-1 font-display text-sm font-bold text-ink dark:text-ink-dark">{meta.label}</p>
-        <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{conn.client}</p>
-        <p className="mt-1 text-[11px] text-ink-muted dark:text-ink-dark-muted">
-          {conn.recordsSyncedCount.toLocaleString()} synced · {fmtRelative(conn.lastSyncedAt)}
+        <p className="line-clamp-1 text-[11px] text-ink-muted dark:text-ink-dark-muted">
+          {conn.client} · {conn.recordsSyncedCount.toLocaleString()} synced · {fmtRelative(conn.lastSyncedAt)}
         </p>
       </div>
     </button>
@@ -382,7 +381,7 @@ function ConnectCRMModal({
         </Field>
 
         <div className="flex items-center gap-3 rounded-xl bg-base px-4 py-3 dark:bg-base-dark">
-          <BrandLogo icon={meta.icon} fallback={meta.fallback} size={28} />
+          <BrandLogo icon={meta.icon} customMark={meta.customMark} fallback={meta.fallback} size={28} />
           <span className="text-sm font-medium text-ink dark:text-ink-dark">{meta.label}</span>
         </div>
 

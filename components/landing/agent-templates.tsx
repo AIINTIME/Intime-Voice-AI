@@ -200,7 +200,7 @@ function AgentTemplateCard({
           <button
             type="button"
             aria-label={`Play demo for ${agent.name}`}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-teal-500 shadow-neu-raised-sm transition-all duration-200 ease-soft hover:shadow-neu-raised active:shadow-neu-pressed"
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-teal-500 shadow-neu-raised-sm transition-all duration-200 ease-soft hover:shadow-neu-raised active:shadow-neu-pressed dark:shadow-none dark:hover:shadow-none"
           >
             <Play className="h-3.5 w-3.5 fill-base-dark text-base-dark" />
           </button>
@@ -256,7 +256,7 @@ export function AgentTemplates() {
               className={cn(
                 "rounded-lg px-4 py-2 text-sm font-medium transition-all duration-200 ease-soft",
                 active === i
-                  ? "bg-gradient-accent text-white shadow-neu-raised-sm"
+                  ? "bg-gradient-accent text-white shadow-neu-raised-sm dark:shadow-none"
                   : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
               )}
             >

@@ -47,7 +47,7 @@ export function LandingNavbar() {
           <ThemeToggle />
           <Link
             href="/dashboard"
-            className="inline-flex items-center justify-center rounded-xl border border-accent-blue-500 bg-accent-blue-500 px-3 py-2 text-xs font-semibold text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:bg-white hover:text-accent-blue-500 hover:shadow-neu-raised active:shadow-neu-pressed sm:px-5 sm:py-2.5 sm:text-sm"
+            className="inline-flex items-center justify-center rounded-xl border border-accent-blue-500 bg-accent-blue-500 px-3 py-2 text-xs font-semibold text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:bg-white hover:text-accent-blue-500 hover:shadow-neu-raised active:shadow-neu-pressed dark:shadow-none dark:hover:shadow-none sm:px-5 sm:py-2.5 sm:text-sm"
           >
             <span className="sm:hidden">Start</span>
             <span className="hidden sm:inline">Get Started</span>

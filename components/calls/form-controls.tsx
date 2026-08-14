@@ -86,11 +86,11 @@ export function ToolbarButton({
       className={cn(
         "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-all duration-200 ease-soft disabled:cursor-not-allowed disabled:opacity-50",
         variant === "primary" &&
-          "bg-gradient-accent text-white shadow-neu-raised-sm active:shadow-neu-pressed",
+          "bg-gradient-accent text-white shadow-neu-raised-sm active:shadow-neu-pressed dark:shadow-none",
         variant === "secondary" &&
           "bg-base text-ink-muted shadow-neu-raised-sm hover:text-ink active:shadow-neu-pressed dark:border dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark-muted dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:backdrop-blur-md dark:hover:bg-white/[0.1] dark:hover:text-ink-dark",
         variant === "danger" &&
-          "bg-status-danger-bg text-status-danger-text shadow-neu-raised-sm hover:brightness-95 active:shadow-neu-pressed dark:border dark:border-status-danger/20 dark:bg-status-danger/15 dark:text-status-danger dark:backdrop-blur-md dark:hover:bg-status-danger/20",
+          "bg-status-danger-bg text-status-danger-text shadow-neu-raised-sm hover:brightness-95 active:shadow-neu-pressed dark:border dark:border-status-danger/20 dark:bg-status-danger/15 dark:text-status-danger dark:backdrop-blur-md dark:hover:bg-status-danger/20 dark:shadow-none",
         className
       )}
     >

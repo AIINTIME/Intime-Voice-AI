@@ -93,7 +93,7 @@ export function Sidebar() {
     >
       {/* Logo */}
       <div className="flex h-16 shrink-0 items-center gap-2.5 px-5">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-accent shadow-neu-raised-sm">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-accent shadow-neu-raised-sm dark:shadow-none">
           <Mic size={18} className="text-white" />
         </div>
         {!collapsed && (

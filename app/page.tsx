@@ -57,7 +57,7 @@ export default function LandingPage() {
         <div className="flex flex-col items-center gap-4 sm:flex-row">
           <Link
             href="/dashboard"
-            className="rounded-xl bg-gradient-accent px-7 py-3 text-sm font-semibold text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:shadow-neu-raised active:shadow-neu-pressed"
+            className="rounded-xl bg-gradient-accent px-7 py-3 text-sm font-semibold text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:shadow-neu-raised active:shadow-neu-pressed dark:shadow-none dark:hover:shadow-none"
           >
             Get Started
           </Link>

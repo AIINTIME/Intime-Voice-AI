@@ -54,14 +54,15 @@ interface ProviderMeta {
   label: string;
   authMode: "oauth" | "api-key";
   icon?: keyof typeof import("simple-icons");
+  customMark?: import("@/components/integrations/brand-logo").CustomMarkKey;
   fallback?: { initial: string; color: string };
 }
 
 // Top 9 CRMs. Where simple-icons has no real mark for the brand (pulled for
-// trademark reasons, or never added), a colored initial badge stands in —
-// see components/integrations/brand-logo.tsx.
+// trademark reasons, or never added), a locally-vendored SVG (customMark) or
+// a colored initial badge stands in — see components/integrations/brand-logo.tsx.
 export const crmProviderMeta: Record<CRMProvider, ProviderMeta> = {
-  salesforce: { label: "Salesforce", authMode: "oauth", fallback: { initial: "SF", color: "#00A1E0" } },
+  salesforce: { label: "Salesforce", authMode: "oauth", customMark: "salesforce" },
   hubspot: { label: "HubSpot", authMode: "oauth", icon: "siHubspot" },
   zoho: { label: "Zoho CRM", authMode: "oauth", icon: "siZoho" },
   "microsoft-dynamics-365": { label: "Microsoft Dynamics 365", authMode: "oauth", fallback: { initial: "D365", color: "#0078D4" } },
@@ -204,10 +205,10 @@ export const leadChannelMeta: Record<LeadChannelProvider, ProviderMeta> = {
   instagram: { label: "Instagram DMs", authMode: "oauth", icon: "siInstagram" },
   messenger: { label: "Facebook Messenger", authMode: "oauth", icon: "siMessenger" },
   telegram: { label: "Telegram", authMode: "oauth", icon: "siTelegram" },
-  linkedin: { label: "LinkedIn", authMode: "oauth", fallback: { initial: "in", color: "#0A66C2" } },
+  linkedin: { label: "LinkedIn", authMode: "oauth", customMark: "linkedin" },
   "google-business-messages": { label: "Google Business Messages", authMode: "oauth", icon: "siGooglemessages" },
   email: { label: "Email", authMode: "api-key", icon: "siGmail" },
-  slack: { label: "Slack", authMode: "oauth", fallback: { initial: "#", color: "#4A154B" } },
+  slack: { label: "Slack", authMode: "oauth", customMark: "slack" },
   tiktok: { label: "TikTok", authMode: "oauth", icon: "siTiktok" },
   snapchat: { label: "Snapchat", authMode: "oauth", icon: "siSnapchat" },
   wechat: { label: "WeChat", authMode: "api-key", icon: "siWechat" },

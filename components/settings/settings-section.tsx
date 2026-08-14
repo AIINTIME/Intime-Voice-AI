@@ -57,7 +57,7 @@ export function SaveButton({
   return (
     <button
       onClick={onClick}
-      className="rounded-xl bg-gradient-settings px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft active:shadow-neu-pressed"
+      className="rounded-xl bg-gradient-settings px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft active:shadow-neu-pressed dark:shadow-none"
     >
       {saved ? resolvedSavedLabel : resolvedLabel}
     </button>

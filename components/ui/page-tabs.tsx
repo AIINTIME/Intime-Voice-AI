@@ -20,7 +20,7 @@ export function PageTabs({
             className={cn(
               "rounded-lg px-4 py-2 text-sm font-medium transition-all duration-200 ease-soft",
               active === i
-                ? "bg-gradient-accent text-white shadow-neu-raised-sm"
+                ? "bg-gradient-accent text-white shadow-neu-raised-sm dark:shadow-none"
                 : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
             )}
           >

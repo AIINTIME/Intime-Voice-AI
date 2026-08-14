@@ -298,7 +298,7 @@ function Stepper({ current }: { current: Step }) {
               className={cn(
                 "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors",
                 current === s.id
-                  ? "bg-gradient-orchestration text-white shadow-neu-raised-sm"
+                  ? "bg-gradient-orchestration text-white shadow-neu-raised-sm dark:shadow-none"
                   : current > s.id
                   ? "bg-accent-purple-500 text-white"
                   : "bg-ink/5 text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted"
@@ -449,7 +449,7 @@ function Step1Identity({
                   "group flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
                   selected
                     ? primary
-                      ? "bg-gradient-orchestration text-white shadow-neu-raised-sm"
+                      ? "bg-gradient-orchestration text-white shadow-neu-raised-sm dark:shadow-none"
                       : "bg-accent-purple-50 text-accent-purple-700 dark:bg-accent-purple-500/15 dark:text-accent-purple-300"
                     : "bg-ink/5 text-ink-muted hover:text-ink dark:bg-white/5 dark:text-ink-dark-muted dark:hover:text-ink-dark"
                 )}
@@ -486,7 +486,7 @@ function Step1Identity({
                 className={cn(
                   "flex-1 rounded-xl px-3 py-2 text-sm font-medium transition-all",
                   form.gender === g
-                    ? "bg-gradient-orchestration text-white shadow-neu-raised-sm"
+                    ? "bg-gradient-orchestration text-white shadow-neu-raised-sm dark:shadow-none"
                     : "bg-base text-ink-muted shadow-neu-raised-sm hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark"
                 )}
               >

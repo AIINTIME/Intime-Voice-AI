@@ -1,26 +1,43 @@
+import type { ReactElement } from "react";
 import * as simpleIcons from "simple-icons";
 import { cn } from "@/lib/utils";
+import { SalesforceMark, LinkedInMark, SlackMark } from "@/components/integrations/brand-svgs";
 
 type SimpleIconKey = keyof typeof simpleIcons;
+export type CustomMarkKey = "salesforce" | "linkedin" | "slack";
+
+const customMarks: Record<CustomMarkKey, (props: { size?: number; className?: string }) => ReactElement> = {
+  salesforce: SalesforceMark,
+  linkedin: LinkedInMark,
+  slack: SlackMark,
+};
 
 /**
- * Renders a real brand mark via simple-icons when the package has one.
- * Some brands (Salesforce, LinkedIn, Slack, Pipedrive, Twilio, SMS/RCS as a
- * concept) aren't in simple-icons — trademark takedowns or never-added —
- * so those pass `fallback` instead and get a colored initial badge.
+ * Renders a real brand mark — via simple-icons where the package has one,
+ * via a locally-vendored SVG (brand-svgs.tsx) for the handful pulled from
+ * simple-icons for trademark reasons (Salesforce, LinkedIn, Slack), or a
+ * colored initial badge as last-resort fallback (Pipedrive, Twilio, MS
+ * Dynamics 365, LeadSquared, Freshsales — no clean icon-only mark available).
  */
 export function BrandLogo({
   icon,
+  customMark,
   fallback,
   size = 24,
   className,
 }: {
   icon?: SimpleIconKey;
+  customMark?: CustomMarkKey;
   fallback?: { initial: string; color: string };
   size?: number;
   className?: string;
 }) {
   const si = icon ? (simpleIcons[icon] as { path: string; hex: string; title: string }) : undefined;
+
+  if (customMark) {
+    const Mark = customMarks[customMark];
+    return <Mark size={size} className={className} />;
+  }
 
   if (si) {
     return (

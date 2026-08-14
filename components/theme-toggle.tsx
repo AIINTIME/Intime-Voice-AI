@@ -23,7 +23,7 @@ export function ThemeToggle() {
     >
       <span
         className={cn(
-          "flex h-7 w-7 items-center justify-center rounded-full bg-gradient-accent text-white shadow-neu-raised-sm transition-transform duration-300 ease-soft",
+          "flex h-7 w-7 items-center justify-center rounded-full bg-gradient-accent text-white shadow-neu-raised-sm transition-transform duration-300 ease-soft dark:shadow-none",
           isDark ? "translate-x-7" : "translate-x-0"
         )}
       >
