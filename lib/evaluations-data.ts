@@ -90,7 +90,6 @@ const entityCatalog: { type: AuditEntityType; id: string; name: string; href: st
   { type: "AgentVersion", id: "agent_hit_inbound_v43", name: "HIT Inbound Admissions · v43", href: "/agent-studio/agents" },
   { type: "AgentVersion", id: "agent_hit_outbound_v110", name: "HIT Outbound Admissions · v110", href: "/agent-studio/agents" },
   { type: "Contact", id: "ct_14", name: "Rohan Iyer", href: "/calls/contacts" },
-  { type: "Recording", id: "rec_9", name: "Recording · call_9", href: "/calls/recordings" },
   { type: "Campaign", id: "camp_1", name: "Fall Admissions Push", href: "/calls/campaigns" },
   { type: "Trunk", id: "trunk_vobiz", name: "Vobiz Primary", href: "/calls/sip-trunk" },
   { type: "Tool", id: "tool_billing_lookup", name: "lookup_billing_balance", href: "/agent-studio/tools" },

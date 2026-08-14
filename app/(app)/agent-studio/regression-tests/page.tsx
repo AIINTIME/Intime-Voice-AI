@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, FlaskConical, History } from "lucide-react";
 import { AgentStudioPageHeader, ToolbarRow, ContentRegion, PurpleButton } from "@/components/agent-studio/agent-studio-shell";
 import { ToolbarSelect } from "@/components/calls/form-controls";
 import { ScenarioResultPill } from "@/components/agent-studio/badges";
 import { Drawer } from "@/components/ui/drawer";
+import { GlassCard } from "@/components/ui/glass-card";
 import { SyncedDiff } from "@/components/ui/synced-diff";
 import { agents, regressionScenarios, regressionRuns, type RegressionScenario, type RegressionRun, type ScenarioResult } from "@/lib/agent-studio-data";
 import { cn } from "@/lib/utils";
@@ -120,84 +121,70 @@ function SuiteTable({
   onRowClick: (s: RegressionScenario) => void;
 }) {
   const t = useT();
+  if (scenarios.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+        <FlaskConical className="text-ink-muted dark:text-ink-dark-muted" size={28} />
+        <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+          {t("agentStudio.regressionTests.suite.emptyState", "No scenarios for this agent yet.")}
+        </p>
+      </div>
+    );
+  }
   return (
-    <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
-      <table className="w-full table-fixed border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:border-white/10 dark:bg-white/[0.03] dark:text-ink-dark-muted">
-            <th className="w-[25%] px-4 py-3">{t("agentStudio.regressionTests.suite.columns.scenarioName", "Scenario Name")}</th>
-            <th className="w-[30%] px-4 py-3">{t("agentStudio.regressionTests.suite.columns.inputSummary", "Input Summary")}</th>
-            <th className="w-[30%] px-4 py-3">{t("agentStudio.regressionTests.suite.columns.expectedOutcome", "Expected Outcome")}</th>
-            <th className="w-[15%] px-4 py-3">{t("agentStudio.regressionTests.suite.columns.lastResult", "Last Result")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {scenarios.map((s) => (
-            <tr
-              key={s.id}
-              onClick={() => onRowClick(s)}
-              className="cursor-pointer border-b border-ink/10 transition-colors hover:bg-accent-purple-50/40 dark:border-white/10 dark:hover:bg-accent-purple-500/[0.06]"
-            >
-              <td className="truncate px-4 py-3 font-medium text-ink dark:text-ink-dark">{s.name}</td>
-              <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{s.inputSummary}</td>
-              <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{s.expectedOutcome}</td>
-              <td className="px-4 py-3">
-                <ScenarioResultPill result={liveResults[s.id] ?? s.lastResult} />
-              </td>
-            </tr>
-          ))}
-          {scenarios.length === 0 && (
-            <tr>
-              <td colSpan={4} className="px-4 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                {t("agentStudio.regressionTests.suite.emptyState", "No scenarios for this agent yet.")}
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {scenarios.map((s) => (
+        <GlassCard key={s.id} className="flex cursor-pointer flex-col gap-3 p-5" onClick={() => onRowClick(s)}>
+          <p className="truncate font-display text-base font-bold text-ink dark:text-ink-dark">{s.name}</p>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+              {t("agentStudio.regressionTests.suite.columns.inputSummary", "Input Summary")}
+            </p>
+            <p className="line-clamp-2 text-sm text-ink-muted dark:text-ink-dark-muted">{s.inputSummary}</p>
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+              {t("agentStudio.regressionTests.suite.columns.expectedOutcome", "Expected Outcome")}
+            </p>
+            <p className="line-clamp-2 text-sm text-ink-muted dark:text-ink-dark-muted">{s.expectedOutcome}</p>
+          </div>
+          <div className="mt-auto border-t border-ink/10 pt-3 dark:border-white/10">
+            <ScenarioResultPill result={liveResults[s.id] ?? s.lastResult} />
+          </div>
+        </GlassCard>
+      ))}
     </div>
   );
 }
 
 function HistoryTable({ runs, onRowClick }: { runs: RegressionRun[]; onRowClick: (r: RegressionRun) => void }) {
   const t = useT();
+  if (runs.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+        <History className="text-ink-muted dark:text-ink-dark-muted" size={28} />
+        <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+          {t("agentStudio.regressionTests.history.emptyState", "No runs recorded for this agent yet.")}
+        </p>
+      </div>
+    );
+  }
   return (
-    <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
-      <table className="w-full table-fixed border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:border-white/10 dark:bg-white/[0.03] dark:text-ink-dark-muted">
-            <th className="w-[20%] px-4 py-3">{t("agentStudio.regressionTests.history.columns.versionTested", "Version Tested")}</th>
-            <th className="w-[20%] px-4 py-3">{t("agentStudio.regressionTests.history.columns.passFail", "Pass / Fail")}</th>
-            <th className="w-[30%] px-4 py-3">{t("agentStudio.regressionTests.history.columns.runAt", "Run At")}</th>
-            <th className="w-[30%] px-4 py-3">{t("agentStudio.regressionTests.history.columns.triggeredBy", "Triggered By")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {runs.map((r) => (
-            <tr
-              key={r.id}
-              onClick={() => onRowClick(r)}
-              className="cursor-pointer border-b border-ink/10 transition-colors hover:bg-accent-purple-50/40 dark:border-white/10 dark:hover:bg-accent-purple-500/[0.06]"
-            >
-              <td className="px-4 py-3 font-mono text-xs text-ink dark:text-ink-dark">{r.versionTested}</td>
-              <td className="px-4 py-3">
-                <span className="text-status-success-text dark:text-status-success">{r.passCount} {t("agentStudio.regressionTests.history.pass", "pass")}</span>
-                {" · "}
-                <span className="text-status-danger-text dark:text-status-danger">{r.failCount} {t("agentStudio.regressionTests.history.fail", "fail")}</span>
-              </td>
-              <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{fmtDate(r.runAt)}</td>
-              <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{r.triggeredBy}</td>
-            </tr>
-          ))}
-          {runs.length === 0 && (
-            <tr>
-              <td colSpan={4} className="px-4 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                {t("agentStudio.regressionTests.history.emptyState", "No runs recorded for this agent yet.")}
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {runs.map((r) => (
+        <GlassCard key={r.id} className="flex cursor-pointer flex-col gap-3 p-5" onClick={() => onRowClick(r)}>
+          <p className="truncate font-mono text-sm font-bold text-ink dark:text-ink-dark">{r.versionTested}</p>
+          <div className="text-sm">
+            <span className="text-status-success-text dark:text-status-success">{r.passCount} {t("agentStudio.regressionTests.history.pass", "pass")}</span>
+            {" · "}
+            <span className="text-status-danger-text dark:text-status-danger">{r.failCount} {t("agentStudio.regressionTests.history.fail", "fail")}</span>
+          </div>
+          <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{r.triggeredBy}</p>
+          <p className="mt-auto border-t border-ink/10 pt-3 text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
+            {fmtDate(r.runAt)}
+          </p>
+        </GlassCard>
+      ))}
     </div>
   );
 }

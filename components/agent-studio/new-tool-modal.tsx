@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import * as Icons from "lucide-react";
-import { Check, Plug, Plus } from "lucide-react";
+import { ArrowLeft, Check, Plug, Plus } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Drawer } from "@/components/ui/drawer";
 import { PurpleButton } from "@/components/agent-studio/agent-studio-shell";
@@ -77,6 +77,8 @@ function useToast() {
 
 // ---------- Main "New Tool" modal ----------
 
+type ModalView = { step: "browse" } | { step: "configure"; tool: CatalogTool } | { step: "customFunction" };
+
 export function NewToolModal({
   open,
   onClose,
@@ -89,13 +91,13 @@ export function NewToolModal({
   const t = useT();
   const [category, setCategory] = useState<ToolCategory | "All">("All");
   const [addedIds, setAddedIds] = useState<string[]>([]);
-  const [configTarget, setConfigTarget] = useState<CatalogTool | null>(null);
-  const [customFunctionOpen, setCustomFunctionOpen] = useState(false);
+  const [view, setView] = useState<ModalView>({ step: "browse" });
   const toast = useToast();
 
   useEffect(() => {
     if (!open) return;
     setAddedIds(loadStoredTools().map((tool) => tool.id));
+    setView({ step: "browse" });
   }, [open]);
 
   const counts = useMemo(() => categoryCounts(), []);
@@ -110,92 +112,104 @@ export function NewToolModal({
   };
 
   const close = () => {
-    setConfigTarget(null);
-    setCustomFunctionOpen(false);
+    setView({ step: "browse" });
     onClose();
   };
 
-  // The config drawer / custom-function sub-modal must sit above this modal.
-  // The Drawer/Modal primitives share a lower z-index than this Modal's backdrop,
-  // so instead of layering z-index we simply stop rendering this modal's blocking
-  // overlay while a child panel is open — its state (category, addedIds) is preserved.
-  const suspended = !!configTarget || customFunctionOpen;
+  const isConfigure = view.step === "configure";
+  const isCustomFunction = view.step === "customFunction";
 
   return (
     <>
       <Modal
-        open={open && !suspended}
+        open={open}
         onClose={close}
-        width="max-w-5xl"
-        title={t("agentStudio.newToolModal.title", "New Tool")}
-        subtitle={t("agentStudio.newToolModal.subtitle", "Add a built-in tool from the catalog or connect a custom API.")}
+        width={isCustomFunction ? "max-w-2xl" : "max-w-5xl"}
+        title={
+          isConfigure
+            ? view.tool.name
+            : isCustomFunction
+              ? t("agentStudio.newToolModal.customFunction.title", "Custom Function / Generic API Connector")
+              : t("agentStudio.newToolModal.title", "New Tool")
+        }
+        subtitle={
+          isConfigure
+            ? view.tool.description
+            : isCustomFunction
+              ? t("agentStudio.newToolModal.customFunction.subtitle", "Write the tool schema manually, or generate it from a cURL command.")
+              : t("agentStudio.newToolModal.subtitle", "Add a built-in tool from the catalog or connect a custom API.")
+        }
       >
-        <div className="flex h-[60vh] min-h-0 gap-0">
-          {/* Left sidebar — category filters */}
-          <div className="w-52 shrink-0 border-r border-ink/10 pr-4 dark:border-white/10">
-            <nav className="flex flex-col gap-1">
-              <CategoryFilterButton
-                label={t("agentStudio.newToolModal.categories.all", "All")}
-                active={category === "All"}
-                count={counts.All}
-                onClick={() => setCategory("All")}
-              />
-              {CATEGORIES.map((cat) => (
+        {view.step === "browse" && (
+          <div className="flex h-[60vh] min-h-0 gap-0">
+            {/* Left sidebar — category filters */}
+            <div className="w-52 shrink-0 border-r border-ink/10 pr-4 dark:border-white/10">
+              <nav className="flex flex-col gap-1">
                 <CategoryFilterButton
-                  key={cat}
-                  label={cat}
-                  active={category === cat}
-                  count={counts[cat]}
-                  onClick={() => setCategory(cat)}
+                  label={t("agentStudio.newToolModal.categories.all", "All")}
+                  active={category === "All"}
+                  count={counts.All}
+                  onClick={() => setCategory("All")}
                 />
-              ))}
-            </nav>
-          </div>
+                {CATEGORIES.map((cat) => (
+                  <CategoryFilterButton
+                    key={cat}
+                    label={cat}
+                    active={category === cat}
+                    count={counts[cat]}
+                    onClick={() => setCategory(cat)}
+                  />
+                ))}
+              </nav>
+            </div>
 
-          {/* Right pane — scrollable tool grid */}
-          <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto pl-5">
-            <div className="grid grid-cols-1 gap-3 pb-2 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleTools.map((tool) => (
-                <ToolCard
-                  key={tool.id}
-                  tool={tool}
-                  added={addedIds.includes(tool.id)}
-                  onAdd={() => {
-                    if (tool.id === "cat_custom_function_generic_api_connector") {
-                      setCustomFunctionOpen(true);
-                    } else {
-                      setConfigTarget(tool);
-                    }
-                  }}
-                />
-              ))}
-              {visibleTools.length === 0 && (
-                <p className="col-span-full py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                  {t("agentStudio.newToolModal.empty", "No tools in this category.")}
-                </p>
-              )}
+            {/* Right pane — scrollable tool grid */}
+            <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto pl-5">
+              <div className="grid grid-cols-1 gap-3 pb-2 sm:grid-cols-2 lg:grid-cols-3">
+                {visibleTools.map((tool) => (
+                  <ToolCard
+                    key={tool.id}
+                    tool={tool}
+                    added={addedIds.includes(tool.id)}
+                    onAdd={() => {
+                      if (tool.id === "cat_custom_function_generic_api_connector") {
+                        setView({ step: "customFunction" });
+                      } else {
+                        setView({ step: "configure", tool });
+                      }
+                    }}
+                  />
+                ))}
+                {visibleTools.length === 0 && (
+                  <p className="col-span-full py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+                    {t("agentStudio.newToolModal.empty", "No tools in this category.")}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        )}
+
+        {isConfigure && (
+          <ToolConfigureStep
+            tool={view.tool}
+            onBack={() => setView({ step: "browse" })}
+            onSave={(storedTool) => {
+              persistTool(storedTool);
+              setView({ step: "browse" });
+            }}
+          />
+        )}
+        {isCustomFunction && (
+          <CustomFunctionStep
+            onBack={() => setView({ step: "browse" })}
+            onSave={(storedTool) => {
+              persistTool(storedTool);
+              setView({ step: "browse" });
+            }}
+          />
+        )}
       </Modal>
-
-      <ToolConfigDrawer
-        tool={configTarget}
-        onClose={() => setConfigTarget(null)}
-        onSave={(storedTool) => {
-          persistTool(storedTool);
-          setConfigTarget(null);
-        }}
-      />
-
-      <CustomFunctionModal
-        open={customFunctionOpen}
-        onClose={() => setCustomFunctionOpen(false)}
-        onSave={(storedTool) => {
-          persistTool(storedTool);
-          setCustomFunctionOpen(false);
-        }}
-      />
 
       {toast.node}
     </>
@@ -220,7 +234,7 @@ function CategoryFilterButton({
       className={cn(
         "flex items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-medium transition-all",
         active
-          ? "bg-gradient-orchestration text-white shadow-neu-raised-sm"
+          ? "bg-gradient-orchestration text-white shadow-neu-raised-sm dark:shadow-none"
           : "text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/5 dark:hover:text-ink-dark"
       )}
     >
@@ -243,9 +257,9 @@ function ToolCard({ tool, added, onAdd }: { tool: CatalogTool; added: boolean; o
   const isCustomFunction = tool.id === "cat_custom_function_generic_api_connector";
 
   return (
-    <div className="relative flex flex-col gap-3 rounded-2xl border border-ink/10 bg-white/70 p-4 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
+    <div className="relative flex flex-col gap-3 rounded-2xl border border-ink/10 bg-white/70 p-4 shadow-neu-raised-sm transition-colors dark:border-white/10 dark:bg-[#181B29] dark:shadow-none dark:hover:border-white/20">
       <div className="flex items-start justify-between gap-2">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink/5 text-ink dark:bg-white/10 dark:text-ink-dark">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink/5 text-ink dark:bg-white/[0.08] dark:text-ink-dark">
           <CategoryIcon name={tool.icon} size={17} />
         </div>
         <button
@@ -315,18 +329,7 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function ToolConfigDrawer({
-  tool,
-  onClose,
-  onSave,
-  editingTool,
-}: {
-  tool: CatalogTool | null;
-  onClose: () => void;
-  onSave: (storedTool: StoredTool) => void;
-  editingTool?: StoredTool | null;
-}) {
-  const t = useT();
+function useToolConfigForm(tool: CatalogTool | null, editingTool?: StoredTool | null) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [webhookUrl, setWebhookUrl] = useState("");
   const [webhookParams, setWebhookParams] = useState("");
@@ -342,12 +345,11 @@ export function ToolConfigDrawer({
     setWebhookParams((editingTool?.config?.preCallWebhookParams as string | undefined) ?? "");
   }, [tool, editingTool]);
 
-  if (!tool) return null;
-
   const setField = (key: string, value: string) => setValues((v) => ({ ...v, [key]: value }));
 
-  const handleSave = () => {
-    const storedTool: StoredTool = {
+  const buildStoredTool = (): StoredTool | null => {
+    if (!tool) return null;
+    return {
       id: editingTool?.id ?? `tool_${crypto.randomUUID().slice(0, 8)}`,
       name: tool.name,
       category: tool.category,
@@ -359,44 +361,108 @@ export function ToolConfigDrawer({
       },
       createdAt: editingTool?.createdAt ?? new Date().toISOString(),
     };
-    onSave(storedTool);
   };
+
+  return { values, setField, webhookUrl, setWebhookUrl, webhookParams, setWebhookParams, buildStoredTool };
+}
+
+function ToolConfigFields({ tool, form }: { tool: CatalogTool; form: ReturnType<typeof useToolConfigForm> }) {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-4">
+      {tool.fields.map((field) => (
+        <ConfigField key={field.key} field={field} value={form.values[field.key] ?? ""} onChange={(v) => form.setField(field.key, v)} />
+      ))}
+
+      <div className="mt-2 border-t border-ink/10 pt-4 dark:border-white/10">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+          {t("agentStudio.newToolModal.webhookSectionTitle", "Pre-call Webhook (optional)")}
+        </p>
+        <div className="flex flex-col gap-3">
+          <div>
+            <FieldLabel>{t("agentStudio.newToolModal.webhookUrl", "Pre-call Webhook URL")}</FieldLabel>
+            <input
+              className={inputClass}
+              value={form.webhookUrl}
+              onChange={(e) => form.setWebhookUrl(e.target.value)}
+              placeholder="https://hooks.example.com/pre-call"
+            />
+          </div>
+          <div>
+            <FieldLabel>{t("agentStudio.newToolModal.webhookParams", "Pre-call Webhook Parameters")}</FieldLabel>
+            <textarea
+              className={cn(inputClass, "min-h-24 resize-y font-mono text-xs")}
+              value={form.webhookParams}
+              onChange={(e) => form.setWebhookParams(e.target.value)}
+              placeholder={'{\n  "caller_phone": "%(caller_phone)s",\n  "agent_id": "%(agent_id)s"\n}'}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Inline single-modal "configure" step used by NewToolModal's Add flow. */
+function ToolConfigureStep({
+  tool,
+  onBack,
+  onSave,
+}: {
+  tool: CatalogTool;
+  onBack: () => void;
+  onSave: (storedTool: StoredTool) => void;
+}) {
+  const t = useT();
+  const form = useToolConfigForm(tool, null);
+
+  return (
+    <>
+      <div className="scrollbar-thin max-h-[60vh] min-h-0 overflow-y-auto pr-1">
+        <ToolConfigFields tool={tool} form={form} />
+      </div>
+      <div className="mt-5 flex items-center justify-between border-t border-ink/10 pt-4 dark:border-white/10">
+        <button
+          onClick={onBack}
+          className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+        >
+          <ArrowLeft size={15} /> {t("common.back", "Back")}
+        </button>
+        <PurpleButton
+          onClick={() => {
+            const storedTool = form.buildStoredTool();
+            if (storedTool) onSave(storedTool);
+          }}
+        >
+          {t("agentStudio.newToolModal.saveTool", "Save Tool")}
+        </PurpleButton>
+      </div>
+    </>
+  );
+}
+
+/** Standalone slide-in drawer used to edit an already-stored tool from the Tools list. */
+export function ToolConfigDrawer({
+  tool,
+  onClose,
+  onSave,
+  editingTool,
+}: {
+  tool: CatalogTool | null;
+  onClose: () => void;
+  onSave: (storedTool: StoredTool) => void;
+  editingTool?: StoredTool | null;
+}) {
+  const t = useT();
+  const form = useToolConfigForm(tool, editingTool);
+
+  if (!tool) return null;
 
   return (
     <Drawer open={!!tool} onClose={onClose} title={tool.name} subtitle={tool.description} width="w-[440px]">
       <div className="flex h-full flex-col">
         <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-6">
-          <div className="flex flex-col gap-4">
-            {tool.fields.map((field) => (
-              <ConfigField key={field.key} field={field} value={values[field.key] ?? ""} onChange={(v) => setField(field.key, v)} />
-            ))}
-
-            <div className="mt-2 border-t border-ink/10 pt-4 dark:border-white/10">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-                {t("agentStudio.newToolModal.webhookSectionTitle", "Pre-call Webhook (optional)")}
-              </p>
-              <div className="flex flex-col gap-3">
-                <div>
-                  <FieldLabel>{t("agentStudio.newToolModal.webhookUrl", "Pre-call Webhook URL")}</FieldLabel>
-                  <input
-                    className={inputClass}
-                    value={webhookUrl}
-                    onChange={(e) => setWebhookUrl(e.target.value)}
-                    placeholder="https://hooks.example.com/pre-call"
-                  />
-                </div>
-                <div>
-                  <FieldLabel>{t("agentStudio.newToolModal.webhookParams", "Pre-call Webhook Parameters")}</FieldLabel>
-                  <textarea
-                    className={cn(inputClass, "min-h-24 resize-y font-mono text-xs")}
-                    value={webhookParams}
-                    onChange={(e) => setWebhookParams(e.target.value)}
-                    placeholder={'{\n  "caller_phone": "%(caller_phone)s",\n  "agent_id": "%(agent_id)s"\n}'}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
+          <ToolConfigFields tool={tool} form={form} />
         </div>
         <div className="flex shrink-0 items-center justify-end gap-3 border-t border-ink/10 px-6 py-4 dark:border-white/10">
           <button
@@ -405,7 +471,14 @@ export function ToolConfigDrawer({
           >
             {t("common.cancel", "Cancel")}
           </button>
-          <PurpleButton onClick={handleSave}>{t("agentStudio.newToolModal.saveTool", "Save Tool")}</PurpleButton>
+          <PurpleButton
+            onClick={() => {
+              const storedTool = form.buildStoredTool();
+              if (storedTool) onSave(storedTool);
+            }}
+          >
+            {t("agentStudio.newToolModal.saveTool", "Save Tool")}
+          </PurpleButton>
         </div>
       </div>
     </Drawer>
@@ -489,18 +562,7 @@ function parseCurl(command: string): ParsedCurlSchema {
   };
 }
 
-export function CustomFunctionModal({
-  open,
-  onClose,
-  onSave,
-  editingTool,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onSave: (storedTool: StoredTool) => void;
-  editingTool?: StoredTool | null;
-}) {
-  const t = useT();
+function useCustomFunctionForm(open: boolean, editingTool?: StoredTool | null) {
   const [mode, setMode] = useState<"manual" | "curl">("manual");
   const [curlInput, setCurlInput] = useState("");
   const [schema, setSchema] = useState<ParsedCurlSchema>({
@@ -547,25 +609,198 @@ export function CustomFunctionModal({
 
   const canSave = schema.name.trim().length > 0 && schema.url.trim().length > 0;
 
-  const handleSave = () => {
-    const storedTool: StoredTool = {
-      id: editingTool?.id ?? `tool_${crypto.randomUUID().slice(0, 8)}`,
-      name: schema.name.trim(),
-      category: "Platform",
-      isComplianceGate: false,
-      config: {
-        description: schema.description,
-        key: "custom_task",
-        method: schema.method,
-        url: schema.url,
-        headers: schema.headers,
-        preCallWebhookUrl: webhookUrl || undefined,
-        preCallWebhookParams: webhookParams || undefined,
-      },
-      createdAt: editingTool?.createdAt ?? new Date().toISOString(),
-    };
-    onSave(storedTool);
+  const buildStoredTool = (): StoredTool => ({
+    id: editingTool?.id ?? `tool_${crypto.randomUUID().slice(0, 8)}`,
+    name: schema.name.trim(),
+    category: "Platform",
+    isComplianceGate: false,
+    config: {
+      description: schema.description,
+      key: "custom_task",
+      method: schema.method,
+      url: schema.url,
+      headers: schema.headers,
+      preCallWebhookUrl: webhookUrl || undefined,
+      preCallWebhookParams: webhookParams || undefined,
+    },
+    createdAt: editingTool?.createdAt ?? new Date().toISOString(),
+  });
+
+  return {
+    mode,
+    setMode,
+    curlInput,
+    setCurlInput,
+    schema,
+    setSchemaField,
+    handleParseCurl,
+    canSave,
+    webhookUrl,
+    setWebhookUrl,
+    webhookParams,
+    setWebhookParams,
+    buildStoredTool,
   };
+}
+
+function CustomFunctionFields({ form }: { form: ReturnType<typeof useCustomFunctionForm> }) {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex gap-2 rounded-xl bg-ink/5 p-1 dark:bg-white/5">
+        <button
+          type="button"
+          onClick={() => form.setMode("manual")}
+          className={cn(
+            "flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-all",
+            form.mode === "manual"
+              ? "bg-white text-ink shadow-neu-raised-sm dark:bg-white/10 dark:text-ink-dark"
+              : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+          )}
+        >
+          {t("agentStudio.newToolModal.customFunction.writeManually", "Write manually")}
+        </button>
+        <button
+          type="button"
+          onClick={() => form.setMode("curl")}
+          className={cn(
+            "flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-all",
+            form.mode === "curl"
+              ? "bg-white text-ink shadow-neu-raised-sm dark:bg-white/10 dark:text-ink-dark"
+              : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+          )}
+        >
+          {t("agentStudio.newToolModal.customFunction.generateFromCurl", "Generate from cURL")}
+        </button>
+      </div>
+
+      {form.mode === "curl" ? (
+        <div className="flex flex-col gap-3">
+          <div>
+            <FieldLabel>{t("agentStudio.newToolModal.customFunction.curlCommand", "cURL Command")}</FieldLabel>
+            <textarea
+              className={cn(inputClass, "min-h-28 resize-y font-mono text-xs")}
+              value={form.curlInput}
+              onChange={(e) => form.setCurlInput(e.target.value)}
+              placeholder={`curl -X POST https://api.example.com/v1/lookup \\\n  -H "Authorization: Bearer TOKEN" \\\n  -H "Content-Type: application/json"`}
+            />
+          </div>
+          <div>
+            <PurpleButton disabled={!form.curlInput.trim()} onClick={form.handleParseCurl}>
+              {t("agentStudio.newToolModal.customFunction.parse", "Parse & Review")}
+            </PurpleButton>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <FieldLabel>{t("agentStudio.newToolModal.customFunction.name", "Name")}</FieldLabel>
+              <input className={inputClass} value={form.schema.name} onChange={(e) => form.setSchemaField("name", e.target.value)} placeholder="e.g. check_hostel_availability" />
+            </div>
+            <div>
+              <FieldLabel>{t("agentStudio.newToolModal.customFunction.method", "Method")}</FieldLabel>
+              <select className={inputClass} value={form.schema.method} onChange={(e) => form.setSchemaField("method", e.target.value)}>
+                {["GET", "POST", "PUT", "PATCH", "DELETE"].map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div>
+            <FieldLabel>{t("agentStudio.newToolModal.customFunction.description", "Description")}</FieldLabel>
+            <textarea
+              className={cn(inputClass, "min-h-16 resize-y")}
+              value={form.schema.description}
+              onChange={(e) => form.setSchemaField("description", e.target.value)}
+              placeholder="What does this tool do?"
+            />
+          </div>
+          <div>
+            <FieldLabel>{t("agentStudio.newToolModal.customFunction.key", "Key")}</FieldLabel>
+            <input className={cn(inputClass, "font-mono text-xs opacity-70")} value="custom_task" disabled readOnly />
+          </div>
+          <div>
+            <FieldLabel>{t("agentStudio.newToolModal.customFunction.url", "URL")}</FieldLabel>
+            <input className={cn(inputClass, "font-mono text-xs")} value={form.schema.url} onChange={(e) => form.setSchemaField("url", e.target.value)} placeholder="https://api.example.com/v1/…" />
+          </div>
+          <div>
+            <FieldLabel>{t("agentStudio.newToolModal.customFunction.headers", "Headers (JSON)")}</FieldLabel>
+            <textarea
+              className={cn(inputClass, "min-h-20 resize-y font-mono text-xs")}
+              value={form.schema.headers}
+              onChange={(e) => form.setSchemaField("headers", e.target.value)}
+              placeholder={'{\n  "Authorization": "Bearer …"\n}'}
+            />
+          </div>
+
+          <div className="border-t border-ink/10 pt-4 dark:border-white/10">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+              {t("agentStudio.newToolModal.webhookSectionTitle", "Pre-call Webhook (optional)")}
+            </p>
+            <div className="flex flex-col gap-3">
+              <div>
+                <FieldLabel>{t("agentStudio.newToolModal.webhookUrl", "Pre-call Webhook URL")}</FieldLabel>
+                <input className={inputClass} value={form.webhookUrl} onChange={(e) => form.setWebhookUrl(e.target.value)} placeholder="https://hooks.example.com/pre-call" />
+              </div>
+              <div>
+                <FieldLabel>{t("agentStudio.newToolModal.webhookParams", "Pre-call Webhook Parameters")}</FieldLabel>
+                <textarea
+                  className={cn(inputClass, "min-h-20 resize-y font-mono text-xs")}
+                  value={form.webhookParams}
+                  onChange={(e) => form.setWebhookParams(e.target.value)}
+                  placeholder={'{\n  "caller_phone": "%(caller_phone)s"\n}'}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Inline single-modal "custom function" step used by NewToolModal's Add flow. */
+function CustomFunctionStep({ onBack, onSave }: { onBack: () => void; onSave: (storedTool: StoredTool) => void }) {
+  const t = useT();
+  const form = useCustomFunctionForm(true, null);
+
+  return (
+    <>
+      <div className="scrollbar-thin max-h-[60vh] min-h-0 overflow-y-auto pr-1">
+        <CustomFunctionFields form={form} />
+      </div>
+      <div className="mt-5 flex items-center justify-between border-t border-ink/10 pt-4 dark:border-white/10">
+        <button
+          onClick={onBack}
+          className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+        >
+          <ArrowLeft size={15} /> {t("common.back", "Back")}
+        </button>
+        <PurpleButton disabled={!form.canSave} onClick={() => onSave(form.buildStoredTool())}>
+          {t("agentStudio.newToolModal.saveTool", "Save Tool")}
+        </PurpleButton>
+      </div>
+    </>
+  );
+}
+
+/** Standalone modal used to edit an already-stored custom function tool from the Tools list. */
+export function CustomFunctionModal({
+  open,
+  onClose,
+  onSave,
+  editingTool,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSave: (storedTool: StoredTool) => void;
+  editingTool?: StoredTool | null;
+}) {
+  const t = useT();
+  const form = useCustomFunctionForm(open, editingTool);
 
   return (
     <Modal
@@ -582,125 +817,13 @@ export function CustomFunctionModal({
           >
             {t("common.cancel", "Cancel")}
           </button>
-          <PurpleButton disabled={!canSave} onClick={handleSave}>
+          <PurpleButton disabled={!form.canSave} onClick={() => onSave(form.buildStoredTool())}>
             {t("agentStudio.newToolModal.saveTool", "Save Tool")}
           </PurpleButton>
         </>
       }
     >
-      <div className="flex flex-col gap-5">
-        <div className="flex gap-2 rounded-xl bg-ink/5 p-1 dark:bg-white/5">
-          <button
-            type="button"
-            onClick={() => setMode("manual")}
-            className={cn(
-              "flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-all",
-              mode === "manual"
-                ? "bg-white text-ink shadow-neu-raised-sm dark:bg-white/10 dark:text-ink-dark"
-                : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
-            )}
-          >
-            {t("agentStudio.newToolModal.customFunction.writeManually", "Write manually")}
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("curl")}
-            className={cn(
-              "flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-all",
-              mode === "curl"
-                ? "bg-white text-ink shadow-neu-raised-sm dark:bg-white/10 dark:text-ink-dark"
-                : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
-            )}
-          >
-            {t("agentStudio.newToolModal.customFunction.generateFromCurl", "Generate from cURL")}
-          </button>
-        </div>
-
-        {mode === "curl" ? (
-          <div className="flex flex-col gap-3">
-            <div>
-              <FieldLabel>{t("agentStudio.newToolModal.customFunction.curlCommand", "cURL Command")}</FieldLabel>
-              <textarea
-                className={cn(inputClass, "min-h-28 resize-y font-mono text-xs")}
-                value={curlInput}
-                onChange={(e) => setCurlInput(e.target.value)}
-                placeholder={`curl -X POST https://api.example.com/v1/lookup \\\n  -H "Authorization: Bearer TOKEN" \\\n  -H "Content-Type: application/json"`}
-              />
-            </div>
-            <div>
-              <PurpleButton disabled={!curlInput.trim()} onClick={handleParseCurl}>
-                {t("agentStudio.newToolModal.customFunction.parse", "Parse & Review")}
-              </PurpleButton>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <FieldLabel>{t("agentStudio.newToolModal.customFunction.name", "Name")}</FieldLabel>
-                <input className={inputClass} value={schema.name} onChange={(e) => setSchemaField("name", e.target.value)} placeholder="e.g. check_hostel_availability" />
-              </div>
-              <div>
-                <FieldLabel>{t("agentStudio.newToolModal.customFunction.method", "Method")}</FieldLabel>
-                <select className={inputClass} value={schema.method} onChange={(e) => setSchemaField("method", e.target.value)}>
-                  {["GET", "POST", "PUT", "PATCH", "DELETE"].map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div>
-              <FieldLabel>{t("agentStudio.newToolModal.customFunction.description", "Description")}</FieldLabel>
-              <textarea
-                className={cn(inputClass, "min-h-16 resize-y")}
-                value={schema.description}
-                onChange={(e) => setSchemaField("description", e.target.value)}
-                placeholder="What does this tool do?"
-              />
-            </div>
-            <div>
-              <FieldLabel>{t("agentStudio.newToolModal.customFunction.key", "Key")}</FieldLabel>
-              <input className={cn(inputClass, "font-mono text-xs opacity-70")} value="custom_task" disabled readOnly />
-            </div>
-            <div>
-              <FieldLabel>{t("agentStudio.newToolModal.customFunction.url", "URL")}</FieldLabel>
-              <input className={cn(inputClass, "font-mono text-xs")} value={schema.url} onChange={(e) => setSchemaField("url", e.target.value)} placeholder="https://api.example.com/v1/…" />
-            </div>
-            <div>
-              <FieldLabel>{t("agentStudio.newToolModal.customFunction.headers", "Headers (JSON)")}</FieldLabel>
-              <textarea
-                className={cn(inputClass, "min-h-20 resize-y font-mono text-xs")}
-                value={schema.headers}
-                onChange={(e) => setSchemaField("headers", e.target.value)}
-                placeholder={'{\n  "Authorization": "Bearer …"\n}'}
-              />
-            </div>
-
-            <div className="border-t border-ink/10 pt-4 dark:border-white/10">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-                {t("agentStudio.newToolModal.webhookSectionTitle", "Pre-call Webhook (optional)")}
-              </p>
-              <div className="flex flex-col gap-3">
-                <div>
-                  <FieldLabel>{t("agentStudio.newToolModal.webhookUrl", "Pre-call Webhook URL")}</FieldLabel>
-                  <input className={inputClass} value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value)} placeholder="https://hooks.example.com/pre-call" />
-                </div>
-                <div>
-                  <FieldLabel>{t("agentStudio.newToolModal.webhookParams", "Pre-call Webhook Parameters")}</FieldLabel>
-                  <textarea
-                    className={cn(inputClass, "min-h-20 resize-y font-mono text-xs")}
-                    value={webhookParams}
-                    onChange={(e) => setWebhookParams(e.target.value)}
-                    placeholder={'{\n  "caller_phone": "%(caller_phone)s"\n}'}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+      <CustomFunctionFields form={form} />
     </Modal>
   );
 }

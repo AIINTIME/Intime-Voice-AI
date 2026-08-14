@@ -17,7 +17,6 @@ const NAV_LABEL_KEYS: Record<string, string> = {
   "Call History": "sidebar.nav.calls.callHistory",
   "Outbound Campaigns": "sidebar.nav.calls.outboundCampaigns",
   "SIP Trunk": "sidebar.nav.calls.sipTrunk",
-  "Recordings": "sidebar.nav.calls.recordings",
   "Agent Studio": "sidebar.nav.agentStudio",
   "Agents": "sidebar.nav.agentStudio.agents",
   "Tools": "sidebar.nav.agentStudio.tools",

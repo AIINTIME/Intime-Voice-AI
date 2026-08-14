@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Bot, Pencil, Trash2 } from "lucide-react";
+import { Bot, PhoneIncoming, PhoneOutgoing, Pencil, Trash2 } from "lucide-react";
 import { AgentStudioPageHeader, ToolbarRow, ContentRegion, PurpleButton } from "@/components/agent-studio/agent-studio-shell";
 import { ToolbarSelect, ToolbarSearch } from "@/components/calls/form-controls";
+import { GlassCard } from "@/components/ui/glass-card";
 import { AgentStatusDropdown, RegressionResultPill } from "@/components/agent-studio/badges";
 import { NewAgentModal, AGENTS_STORAGE_KEY } from "@/components/agent-studio/new-agent-modal";
 import { agents as mockAgents, type Agent, type AgentStatus } from "@/lib/agent-studio-data";
@@ -122,40 +123,25 @@ export default function AgentsPage() {
       </ToolbarRow>
 
       <ContentRegion className="p-6">
-        <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
-          <table className="w-full table-fixed border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:border-white/10 dark:bg-white/[0.03] dark:text-ink-dark-muted">
-                <th className="w-[18%] px-4 py-3">{t("agentStudio.agents.list.columns.name", "Name")}</th>
-                <th className="w-[11%] px-4 py-3">{t("agentStudio.agents.list.columns.client", "Client")}</th>
-                <th className="w-[12%] px-4 py-3">{t("agentStudio.agents.list.columns.industry", "Industry")}</th>
-                <th className="w-[13%] px-4 py-3">{t("agentStudio.agents.list.columns.languages", "Languages")}</th>
-                <th className="w-[10%] px-4 py-3">{t("agentStudio.agents.list.columns.status", "Status")}</th>
-                <th className="w-[10%] px-4 py-3">{t("agentStudio.agents.list.columns.liveVersion", "Live Version")}</th>
-                <th className="w-[13%] px-4 py-3">{t("agentStudio.agents.list.columns.lastRegression", "Last Regression")}</th>
-                <th className="w-[8%] px-4 py-3">{t("agentStudio.agents.list.columns.created", "Created")}</th>
-                <th className="w-[5%] px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((a) => (
-                <AgentRow
-                  key={a.id}
-                  agent={a}
-                  onDelete={() => deleteAgent(a)}
-                  onStatusChange={(status) => updateAgentStatus(a, status)}
-                />
-              ))}
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                    {t("agentStudio.agents.list.emptyState", "No agents match these filters.")}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        {filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+            <Bot className="text-ink-muted dark:text-ink-dark-muted" size={28} />
+            <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+              {t("agentStudio.agents.list.emptyState", "No agents match these filters.")}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {filtered.map((a) => (
+              <AgentCard
+                key={a.id}
+                agent={a}
+                onDelete={() => deleteAgent(a)}
+                onStatusChange={(status) => updateAgentStatus(a, status)}
+              />
+            ))}
+          </div>
+        )}
       </ContentRegion>
 
       <NewAgentModal
@@ -167,7 +153,7 @@ export default function AgentsPage() {
   );
 }
 
-function AgentRow({
+function AgentCard({
   agent,
   onDelete,
   onStatusChange,
@@ -176,56 +162,75 @@ function AgentRow({
   onDelete: () => void;
   onStatusChange: (status: AgentStatus) => void;
 }) {
-  const createdIso = agent.createdAt ?? agent.lastEditedAt;
-  return (
-    <tr className="border-b border-ink/10 transition-colors hover:bg-accent-purple-50/40 dark:border-white/10 dark:hover:bg-accent-purple-500/[0.06]">
-      <td className="truncate px-4 py-3">
-        <Link href={`/agent-studio/agents/${agent.id}`} className="font-medium text-ink hover:text-accent-purple-600 dark:text-ink-dark dark:hover:text-accent-purple-300">
-          {agent.name}
-        </Link>
-      </td>
-      <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{agent.client}</td>
-      <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{agent.industry ?? "—"}</td>
-      <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">
-        {agent.languages && agent.languages.length > 0 ? agent.languages.join(", ") : "—"}
-      </td>
-      <td className="px-4 py-3">
-        <AgentStatusDropdown status={agent.status} onChange={onStatusChange} />
-      </td>
-      <td className="px-4 py-3 font-mono text-xs text-ink dark:text-ink-dark">
-        {agent.currentPublishedVersion ?? "—"}
-      </td>
-      <td className="px-4 py-3">
-        <RegressionResultPill result={agent.latestRegressionResult} />
-      </td>
-      <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{fmtDate(createdIso)}</td>
-      <td className="px-4 py-3">
-        <RowActions agent={agent} onDelete={onDelete} />
-      </td>
-    </tr>
-  );
-}
-
-function RowActions({ agent, onDelete }: { agent: Agent; onDelete: () => void }) {
   const t = useT();
+  const createdIso = agent.createdAt ?? agent.lastEditedAt;
+  const TypeIcon = agent.type === "inbound" ? PhoneIncoming : PhoneOutgoing;
+
   return (
-    <div className="flex items-center justify-end gap-1">
-      <Link
-        href={`/agent-studio/agents/${agent.id}`}
-        className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
-        aria-label={t("agentStudio.agents.list.rowActions.edit", "Edit agent")}
-        title={t("agentStudio.agents.list.rowActions.edit", "Edit agent")}
-      >
-        <Pencil size={15} />
-      </Link>
-      <button
-        onClick={onDelete}
-        className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/15 dark:hover:text-status-danger"
-        aria-label={t("agentStudio.agents.list.rowActions.delete", "Delete agent")}
-        title={t("agentStudio.agents.list.rowActions.delete", "Delete agent")}
-      >
-        <Trash2 size={15} />
-      </button>
-    </div>
+    <GlassCard className="flex flex-col gap-4 p-5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent-purple-50 dark:bg-accent-purple-500/10">
+            <TypeIcon size={18} className="text-accent-purple-600 dark:text-accent-purple-300" />
+          </div>
+          <div className="min-w-0">
+            <Link
+              href={`/agent-studio/agents/${agent.id}`}
+              className="block truncate font-display text-base font-bold text-ink hover:text-accent-purple-600 dark:text-ink-dark dark:hover:text-accent-purple-300"
+            >
+              {agent.name}
+            </Link>
+            <p className="truncate text-xs text-ink-muted dark:text-ink-dark-muted">
+              {agent.client} · {agent.industry ?? t("agentStudio.agents.list.card.noIndustry", "No industry set")}
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Link
+            href={`/agent-studio/agents/${agent.id}`}
+            className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+            aria-label={t("agentStudio.agents.list.rowActions.edit", "Edit agent")}
+            title={t("agentStudio.agents.list.rowActions.edit", "Edit agent")}
+          >
+            <Pencil size={15} />
+          </Link>
+          <button
+            onClick={onDelete}
+            className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/15 dark:hover:text-status-danger"
+            aria-label={t("agentStudio.agents.list.rowActions.delete", "Delete agent")}
+            title={t("agentStudio.agents.list.rowActions.delete", "Delete agent")}
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <AgentStatusDropdown status={agent.status} onChange={onStatusChange} />
+        <RegressionResultPill result={agent.latestRegressionResult} />
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        {agent.languages && agent.languages.length > 0 ? (
+          agent.languages.map((lang) => (
+            <span key={lang} className="rounded-full bg-ink/5 px-2.5 py-1 text-[11px] text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted">
+              {lang}
+            </span>
+          ))
+        ) : (
+          <span className="text-xs text-ink-muted dark:text-ink-dark-muted">
+            {t("agentStudio.agents.list.card.noLanguages", "No languages set")}
+          </span>
+        )}
+      </div>
+
+      <div className="mt-auto flex items-center justify-between border-t border-ink/10 pt-3 text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
+        <span>
+          {t("agentStudio.agents.list.columns.liveVersion", "Live Version")}{" "}
+          <span className="font-mono text-ink dark:text-ink-dark">{agent.currentPublishedVersion ?? "—"}</span>
+        </span>
+        <span>{fmtDate(createdIso)}</span>
+      </div>
+    </GlassCard>
   );
 }

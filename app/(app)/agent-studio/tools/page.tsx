@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Plus, PlayCircle, Pencil, Trash2, EllipsisVertical } from "lucide-react";
+import { Plus, PlayCircle, Pencil, Trash2, EllipsisVertical, Wrench } from "lucide-react";
 import { AgentStudioPageHeader, ToolbarRow, ContentRegion, PurpleButton } from "@/components/agent-studio/agent-studio-shell";
 import { ToolbarSelect, ToolbarSearch } from "@/components/calls/form-controls";
 import { ToolTestPill } from "@/components/agent-studio/badges";
 import { Drawer } from "@/components/ui/drawer";
+import { GlassCard } from "@/components/ui/glass-card";
 import { tools, type Tool, type ToolType } from "@/lib/agent-studio-data";
 import { StatusPill } from "@/components/ui/status-pill";
 import { useT } from "@/lib/i18n/language-provider";
@@ -99,96 +100,44 @@ export default function ToolsPage() {
       </ToolbarRow>
 
       <ContentRegion className="p-6">
-        <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
-          <table className="w-full table-fixed border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:border-white/10 dark:bg-white/[0.03] dark:text-ink-dark-muted">
-                <th className="w-[22%] px-4 py-3">{t("agentStudio.tools.columns.name", "Name")}</th>
-                <th className="w-[13%] px-4 py-3">{t("agentStudio.tools.columns.type", "Type")}</th>
-                <th className="w-[15%] px-4 py-3">{t("agentStudio.tools.columns.scope", "Scope")}</th>
-                <th className="w-[18%] px-4 py-3">{t("agentStudio.tools.columns.usedBy", "Used By")}</th>
-                <th className="w-[17%] px-4 py-3">{t("agentStudio.tools.columns.lastTested", "Last Tested")}</th>
-                <th className="w-[15%] px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((tool) => (
-                <tr
-                  key={tool.id}
-                  className="cursor-pointer border-b border-ink/10 transition-colors hover:bg-accent-purple-50/40 dark:border-white/10 dark:hover:bg-accent-purple-500/[0.06]"
-                  onClick={() => setDetail(tool)}
-                >
-                  <td className="truncate px-4 py-3 font-medium text-ink dark:text-ink-dark">{tool.name}</td>
-                  <td className="px-4 py-3">
-                    <TypeBadge type={tool.type} />
-                  </td>
-                  <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">
-                    {tool.scope === "global" ? t("agentStudio.tools.global", "Global") : tool.scope}
-                  </td>
-                  <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">
-                    {tool.usedByAgentIds.length} {tool.usedByAgentIds.length !== 1 ? t("agentStudio.tools.agentsPlural", "agents") : t("agentStudio.tools.agentSingular", "agent")}
-                  </td>
-                  <td className="px-4 py-3">
-                    <ToolTestPill status={tool.lastTestStatus} />
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDetail(tool);
-                      }}
-                      className="text-xs font-medium text-accent-purple-600 hover:underline dark:text-accent-purple-300"
-                    >
-                      {t("agentStudio.tools.open", "Open")}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                    {t("agentStudio.tools.emptyState", "No tools match these filters.")}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        {filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+            <Wrench className="text-ink-muted dark:text-ink-dark-muted" size={28} />
+            <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+              {t("agentStudio.tools.emptyState", "No tools match these filters.")}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {filtered.map((tool) => (
+              <ToolCard key={tool.id} tool={tool} onOpen={() => setDetail(tool)} />
+            ))}
+          </div>
+        )}
 
         <div className="mt-6">
           <h3 className="mb-3 text-sm font-semibold text-ink dark:text-ink-dark">
             {t("agentStudio.tools.catalogTools.title", "Tools from Catalog")}
           </h3>
-          <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
-            <table className="w-full table-fixed border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:border-white/10 dark:bg-white/[0.03] dark:text-ink-dark-muted">
-                  <th className="w-[32%] px-4 py-3">{t("agentStudio.tools.columns.name", "Name")}</th>
-                  <th className="w-[20%] px-4 py-3">{t("agentStudio.tools.catalogTools.category", "Category")}</th>
-                  <th className="w-[16%] px-4 py-3">{t("agentStudio.tools.catalogTools.status", "Status")}</th>
-                  <th className="w-[20%] px-4 py-3">{t("agentStudio.tools.catalogTools.added", "Added")}</th>
-                  <th className="w-[12%] px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {storedTools.map((tool) => (
-                  <StoredToolRow
-                    key={tool.id}
-                    tool={tool}
-                    onEdit={() => setEditingTool(tool)}
-                    onDelete={() => handleDeleteStoredTool(tool.id)}
-                  />
-                ))}
-                {storedTools.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                      {t("agentStudio.tools.catalogTools.emptyState", "No tools added from the catalog yet.")}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          {storedTools.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+              <Wrench className="text-ink-muted dark:text-ink-dark-muted" size={28} />
+              <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+                {t("agentStudio.tools.catalogTools.emptyState", "No tools added from the catalog yet.")}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {storedTools.map((tool) => (
+                <StoredToolCard
+                  key={tool.id}
+                  tool={tool}
+                  onEdit={() => setEditingTool(tool)}
+                  onDelete={() => handleDeleteStoredTool(tool.id)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </ContentRegion>
 
@@ -234,55 +183,94 @@ function CategoryBadge({ category }: { category: StoredTool["category"] }) {
   );
 }
 
-function StoredToolRow({ tool, onEdit, onDelete }: { tool: StoredTool; onEdit: () => void; onDelete: () => void }) {
+function StoredToolCard({ tool, onEdit, onDelete }: { tool: StoredTool; onEdit: () => void; onDelete: () => void }) {
   const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <tr className="border-b border-ink/10 transition-colors hover:bg-accent-purple-50/40 dark:border-white/10 dark:hover:bg-accent-purple-500/[0.06]">
-      <td className="truncate px-4 py-3 font-medium text-ink dark:text-ink-dark">{tool.name}</td>
-      <td className="px-4 py-3">
+    <GlassCard className="flex flex-col gap-3 p-5">
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 truncate font-display text-base font-bold text-ink dark:text-ink-dark">{tool.name}</p>
+        <div className="relative shrink-0">
+          <button
+            onClick={() => setMenuOpen((v) => !v)}
+            className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+            aria-label={t("agentStudio.tools.catalogTools.rowMenu", "Row actions")}
+          >
+            <EllipsisVertical size={15} />
+          </button>
+          {menuOpen && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
+              <div className="absolute right-0 top-9 z-20 w-36 overflow-hidden rounded-xl border border-ink/10 bg-white shadow-2xl dark:border-white/10 dark:bg-[#161B2E]">
+                <button
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onEdit();
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/10"
+                >
+                  <Pencil size={13} /> {t("common.edit", "Edit")}
+                </button>
+                <button
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onDelete();
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-status-danger-text hover:bg-status-danger-bg dark:text-status-danger dark:hover:bg-status-danger/15"
+                >
+                  <Trash2 size={13} /> {t("common.delete", "Delete")}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2">
         <CategoryBadge category={tool.category} />
-      </td>
-      <td className="px-4 py-3">
         <StatusPill status="success">{t("agentStudio.tools.catalogTools.statusActive", "Active")}</StatusPill>
-      </td>
-      <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{fmtDate(tool.createdAt)}</td>
-      <td className="relative px-4 py-3 text-right">
+      </div>
+
+      <p className="mt-auto border-t border-ink/10 pt-3 text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
+        {t("agentStudio.tools.catalogTools.added", "Added")} {fmtDate(tool.createdAt)}
+      </p>
+    </GlassCard>
+  );
+}
+
+function ToolCard({ tool, onOpen }: { tool: Tool; onOpen: () => void }) {
+  const t = useT();
+  return (
+    <GlassCard className="flex cursor-pointer flex-col gap-3 p-5" onClick={onOpen}>
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 truncate font-display text-base font-bold text-ink dark:text-ink-dark">{tool.name}</p>
         <button
-          onClick={() => setMenuOpen((v) => !v)}
-          className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
-          aria-label={t("agentStudio.tools.catalogTools.rowMenu", "Row actions")}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen();
+          }}
+          className="shrink-0 text-xs font-medium text-accent-purple-600 hover:underline dark:text-accent-purple-300"
         >
-          <EllipsisVertical size={15} />
+          {t("agentStudio.tools.open", "Open")}
         </button>
-        {menuOpen && (
-          <>
-            <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-            <div className="absolute right-4 top-10 z-20 w-36 overflow-hidden rounded-xl border border-ink/10 bg-white shadow-2xl dark:border-white/10 dark:bg-[#161B2E]">
-              <button
-                onClick={() => {
-                  setMenuOpen(false);
-                  onEdit();
-                }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/10"
-              >
-                <Pencil size={13} /> {t("common.edit", "Edit")}
-              </button>
-              <button
-                onClick={() => {
-                  setMenuOpen(false);
-                  onDelete();
-                }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-status-danger-text hover:bg-status-danger-bg dark:text-status-danger dark:hover:bg-status-danger/15"
-              >
-                <Trash2 size={13} /> {t("common.delete", "Delete")}
-              </button>
-            </div>
-          </>
-        )}
-      </td>
-    </tr>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <TypeBadge type={tool.type} />
+        <span className="truncate text-xs text-ink-muted dark:text-ink-dark-muted">
+          {tool.scope === "global" ? t("agentStudio.tools.global", "Global") : tool.scope}
+        </span>
+      </div>
+
+      <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+        {tool.usedByAgentIds.length} {tool.usedByAgentIds.length !== 1 ? t("agentStudio.tools.agentsPlural", "agents") : t("agentStudio.tools.agentSingular", "agent")}
+      </p>
+
+      <div className="mt-auto border-t border-ink/10 pt-3 dark:border-white/10">
+        <ToolTestPill status={tool.lastTestStatus} />
+      </div>
+    </GlassCard>
   );
 }
 

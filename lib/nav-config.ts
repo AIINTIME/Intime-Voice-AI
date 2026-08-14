@@ -14,7 +14,6 @@ import {
   Contact,
   Megaphone,
   Network,
-  Disc3,
 } from "lucide-react";
 
 export interface NavChild {
@@ -66,11 +65,6 @@ export const navItems: NavItem[] = [
     label: "SIP Trunk",
     href: "/calls/sip-trunk",
     icon: Network,
-  },
-  {
-    label: "Recordings",
-    href: "/calls/recordings",
-    icon: Disc3,
   },
   {
     label: "Agent Studio",

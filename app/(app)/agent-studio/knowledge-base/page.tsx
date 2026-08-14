@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Plus, Search, UploadCloud, FileText } from "lucide-react";
+import { ArrowLeft, Plus, Search, UploadCloud, FileText, Database } from "lucide-react";
 import { AgentStudioPageHeader, ToolbarRow, ContentRegion, PurpleButton } from "@/components/agent-studio/agent-studio-shell";
 import { ToolbarSelect, ToolbarSearch } from "@/components/calls/form-controls";
+import { GlassCard } from "@/components/ui/glass-card";
 import { EmbeddingStatusPill } from "@/components/agent-studio/badges";
 import { knowledgeCollections, kbDocuments, mockRetrieval, type KnowledgeCollection } from "@/lib/agent-studio-data";
 import { clients } from "@/lib/calls-data";
@@ -65,47 +66,20 @@ function CollectionList({ onOpen }: { onOpen: (c: KnowledgeCollection) => void }
       </ToolbarRow>
 
       <ContentRegion className="p-6">
-        <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
-          <table className="w-full table-fixed border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:border-white/10 dark:bg-white/[0.03] dark:text-ink-dark-muted">
-                <th className="w-[28%] px-4 py-3">{t("agentStudio.knowledgeBase.columns.collection", "Collection")}</th>
-                <th className="w-[18%] px-4 py-3">{t("agentStudio.knowledgeBase.columns.client", "Client")}</th>
-                <th className="w-[14%] px-4 py-3">{t("agentStudio.knowledgeBase.columns.documents", "Documents")}</th>
-                <th className="w-[18%] px-4 py-3">{t("agentStudio.knowledgeBase.columns.embeddingStatus", "Embedding Status")}</th>
-                <th className="w-[17%] px-4 py-3">{t("agentStudio.knowledgeBase.columns.lastSynced", "Last Synced")}</th>
-                <th className="w-[5%] px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((c) => (
-                <tr
-                  key={c.id}
-                  onClick={() => onOpen(c)}
-                  className="cursor-pointer border-b border-ink/10 transition-colors hover:bg-accent-purple-50/40 dark:border-white/10 dark:hover:bg-accent-purple-500/[0.06]"
-                >
-                  <td className="truncate px-4 py-3 font-medium text-ink dark:text-ink-dark">{c.name}</td>
-                  <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{c.client}</td>
-                  <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{c.documentCount}</td>
-                  <td className="px-4 py-3">
-                    <EmbeddingStatusPill status={c.embeddingStatus} />
-                  </td>
-                  <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{fmtDate(c.lastSyncedAt)}</td>
-                  <td className="px-4 py-3 text-right text-xs font-medium text-accent-purple-600 dark:text-accent-purple-300">
-                    {t("agentStudio.knowledgeBase.open", "Open")}
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                    {t("agentStudio.knowledgeBase.emptyState", "No collections match these filters.")}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        {filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+            <Database className="text-ink-muted dark:text-ink-dark-muted" size={28} />
+            <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+              {t("agentStudio.knowledgeBase.emptyState", "No collections match these filters.")}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {filtered.map((c) => (
+              <CollectionCard key={c.id} collection={c} onOpen={() => onOpen(c)} />
+            ))}
+          </div>
+        )}
       </ContentRegion>
 
       <NewCollectionModal
@@ -114,6 +88,45 @@ function CollectionList({ onOpen }: { onOpen: (c: KnowledgeCollection) => void }
         onCreated={(collection) => setStoredCollections((prev) => [...prev, collection])}
       />
     </>
+  );
+}
+
+function CollectionCard({ collection, onOpen }: { collection: KnowledgeCollection; onOpen: () => void }) {
+  const t = useT();
+  return (
+    <GlassCard className="flex cursor-pointer flex-col gap-3 p-5" onClick={onOpen}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent-purple-50 dark:bg-accent-purple-500/10">
+            <Database size={18} className="text-accent-purple-600 dark:text-accent-purple-300" />
+          </div>
+          <div className="min-w-0">
+            <p className="truncate font-display text-base font-bold text-ink dark:text-ink-dark">{collection.name}</p>
+            <p className="truncate text-xs text-ink-muted dark:text-ink-dark-muted">{collection.client}</p>
+          </div>
+        </div>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen();
+          }}
+          className="shrink-0 text-xs font-medium text-accent-purple-600 hover:underline dark:text-accent-purple-300"
+        >
+          {t("agentStudio.knowledgeBase.open", "Open")}
+        </button>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <EmbeddingStatusPill status={collection.embeddingStatus} />
+        <span className="text-xs text-ink-muted dark:text-ink-dark-muted">
+          {collection.documentCount} {t("agentStudio.knowledgeBase.columns.documents", "Documents")}
+        </span>
+      </div>
+
+      <p className="mt-auto border-t border-ink/10 pt-3 text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
+        {t("agentStudio.knowledgeBase.columns.lastSynced", "Last Synced")} {fmtDate(collection.lastSyncedAt)}
+      </p>
+    </GlassCard>
   );
 }
 
