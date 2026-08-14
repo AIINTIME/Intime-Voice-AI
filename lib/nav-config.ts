@@ -11,6 +11,10 @@ import {
   LayoutGrid,
   KanbanSquare,
   Headset,
+  Contact,
+  Megaphone,
+  Network,
+  Disc3,
 } from "lucide-react";
 
 export interface NavChild {
@@ -45,8 +49,28 @@ export const navItems: NavItem[] = [
   },
   {
     label: "Calls",
-    href: "/calls/contacts",
+    href: "/calls",
     icon: Phone,
+  },
+  {
+    label: "Contacts",
+    href: "/calls/contacts",
+    icon: Contact,
+  },
+  {
+    label: "Outbound Campaigns",
+    href: "/calls/campaigns",
+    icon: Megaphone,
+  },
+  {
+    label: "SIP Trunk",
+    href: "/calls/sip-trunk",
+    icon: Network,
+  },
+  {
+    label: "Recordings",
+    href: "/calls/recordings",
+    icon: Disc3,
   },
   {
     label: "Agent Studio",

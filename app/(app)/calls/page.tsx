@@ -1,0 +1,413 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  BarChart3,
+  Calendar,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Columns3,
+  CornerLeftDown,
+  Download,
+  FileClock,
+  Pause,
+  Play,
+  UploadCloud,
+  XCircle,
+} from "lucide-react";
+import { TopBar } from "@/components/top-bar";
+import { ToolbarButton, ToolbarSearch, MultiSelectPopover } from "@/components/calls/form-controls";
+import { ContentRegion } from "@/components/calls/calls-shell";
+import { CallDetailDrawer } from "@/components/calls/call-detail-drawer";
+import { ImportCsvModal } from "@/components/calls/import-csv-modal";
+import {
+  breachTypes,
+  calls,
+  dispositionStatus,
+  fmtTime,
+  fmtOrdinalDate,
+  type CallRecord,
+  type Disposition,
+} from "@/lib/calls-data";
+import { useT } from "@/lib/i18n/language-provider";
+import { cn } from "@/lib/utils";
+
+const dispositions = Object.keys(dispositionStatus) as Disposition[];
+const agentNames = Array.from(new Set(calls.map((c) => c.agent)));
+
+const dateRangePresets = [
+  { key: "7d", label: "Last 7 days · Aug 8 – 14" },
+  { key: "30d", label: "Last 30 days · Jul 15 – Aug 14" },
+  { key: "90d", label: "Last 90 days · May 16 – Aug 14" },
+] as const;
+
+const failureDispositions: Disposition[] = ["No Answer", "Call Dropped"];
+
+function fmtClock(sec: number) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+const recentUploads = [
+  { id: "up_1", fileName: "outbound_leads_aug.csv", rows: 612, uploadedAt: "Aug 12, 2:14 PM" },
+  { id: "up_2", fileName: "hit_admissions_batch3.csv", rows: 340, uploadedAt: "Aug 9, 11:02 AM" },
+  { id: "up_3", fileName: "callback_recovery.csv", rows: 145, uploadedAt: "Aug 4, 4:37 PM" },
+];
+
+const allColumns = [
+  { key: "contact", label: "Contact" },
+  { key: "agent", label: "Agent" },
+  { key: "status", label: "Status" },
+  { key: "tags", label: "Tags" },
+  { key: "all", label: "All" },
+  { key: "duration", label: "Duration" },
+  { key: "analysis", label: "Analysis" },
+] as const;
+
+type ColumnKey = (typeof allColumns)[number]["key"];
+
+function toCsv(rows: CallRecord[]) {
+  const header = ["Contact", "Phone", "Agent", "Status", "Ended", "Duration (sec)"];
+  const lines = rows.map((c) =>
+    [c.contactName, c.contactPhone, c.agent, c.disposition, c.timestamp, String(c.durationSec)]
+      .map((v) => `"${v.replace(/"/g, '""')}"`)
+      .join(",")
+  );
+  return [header.join(","), ...lines].join("\n");
+}
+
+function downloadCsv(filename: string, csv: string) {
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function CallStatusPill({ disposition }: { disposition: Disposition }) {
+  const failed = failureDispositions.includes(disposition);
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium",
+        failed
+          ? "bg-status-danger-bg text-status-danger-text dark:bg-status-danger/15 dark:text-status-danger"
+          : "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success"
+      )}
+    >
+      {failed ? <XCircle size={13} /> : <CheckCircle2 size={13} />}
+      {disposition}
+    </span>
+  );
+}
+
+export default function CallsPage() {
+  const t = useT();
+  const [search, setSearch] = useState("");
+  const [direction, setDirection] = useState<"all" | "inbound" | "outbound">("all");
+  const [dispositionFilter, setDispositionFilter] = useState<string[]>([]);
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const [includeSimulated, setIncludeSimulated] = useState(false);
+  const [selected, setSelected] = useState<CallRecord | null>(null);
+  const [sortDesc, setSortDesc] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<ColumnKey[]>(allColumns.map((c) => c.key));
+  const [agentFilter, setAgentFilter] = useState<string[]>([]);
+  const [dateRange, setDateRange] = useState<(typeof dateRangePresets)[number]["key"]>("7d");
+
+  const isColVisible = (key: ColumnKey) => visibleColumns.includes(key);
+  const toggleColumn = (key: ColumnKey) => {
+    setVisibleColumns((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  };
+
+  const filtered = useMemo(() => {
+    return calls
+      .filter((c) => {
+        if (direction !== "all" && c.direction !== direction) return false;
+        if (dispositionFilter.length && !dispositionFilter.includes(c.disposition)) return false;
+        if (agentFilter.length && !agentFilter.includes(c.agent)) return false;
+        if (tagFilter.length && !c.breachTags.some((tag) => tagFilter.includes(tag))) return false;
+        if (search && !c.contactName.toLowerCase().includes(search.toLowerCase()) && !c.contactPhone.includes(search))
+          return false;
+        return true;
+      })
+      .sort((a, b) =>
+        sortDesc
+          ? new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+          : new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+      );
+  }, [search, direction, dispositionFilter, agentFilter, tagFilter, sortDesc]);
+
+  const stats = useMemo(() => {
+    const total = filtered.length;
+    const connected = filtered.filter((c) => c.disposition !== "No Answer" && c.disposition !== "Call Dropped").length;
+    const missed = filtered.filter((c) => c.disposition === "No Answer").length;
+    return { total, connected, missed };
+  }, [filtered]);
+
+  return (
+    <>
+      <TopBar title={t("calls.page.title", "Calls")} />
+
+      {/* Toolbar row */}
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-ink/10 bg-white px-6 py-3 dark:border-white/10 dark:bg-[#0D111C]">
+        <details className="relative">
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">
+            <FileClock size={14} /> {t("calls.page.uploads", "Uploads")}
+            <ChevronDown size={13} />
+          </summary>
+          <div className="absolute left-0 top-full z-20 mt-2 w-72 rounded-xl border border-ink/10 bg-white p-2 shadow-2xl dark:border-white/10 dark:bg-[#161B2E]">
+            <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+              {t("calls.page.recentUploads", "Recent Uploads")}
+            </p>
+            {recentUploads.map((u) => (
+              <div key={u.id} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-ink/5 dark:hover:bg-white/5">
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-ink dark:text-ink-dark">{u.fileName}</p>
+                  <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{u.rows} rows · {u.uploadedAt}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </details>
+        <div className="ml-auto flex items-center gap-2">
+          <ToolbarButton variant="primary" onClick={() => setUploadOpen(true)}>
+            <UploadCloud size={14} /> {t("calls.page.uploadCsv", "Upload CSV")}
+          </ToolbarButton>
+          <ToolbarButton variant="secondary" onClick={() => downloadCsv("calls-export.csv", toCsv(filtered))}>
+            <Download size={14} /> {t("calls.page.download", "Download")}
+          </ToolbarButton>
+          <details className="relative">
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">
+              <Columns3 size={14} /> {t("calls.page.columns", `Columns (${visibleColumns.length}/${allColumns.length})`)}
+            </summary>
+            <div className="absolute right-0 top-full z-20 mt-2 w-52 rounded-xl border border-ink/10 bg-white p-2 shadow-2xl dark:border-white/10 dark:bg-[#161B2E]">
+              {allColumns.map((col) => (
+                <label
+                  key={col.key}
+                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
+                >
+                  <input
+                    type="checkbox"
+                    checked={isColVisible(col.key)}
+                    onChange={() => toggleColumn(col.key)}
+                    className="h-3.5 w-3.5 rounded accent-accent-blue-500"
+                  />
+                  {col.label}
+                </label>
+              ))}
+            </div>
+          </details>
+          <ToolbarButton variant={paused ? "danger" : "secondary"} onClick={() => setPaused((p) => !p)}>
+            {paused ? <Play size={14} /> : <Pause size={14} />}
+            {paused ? t("calls.page.resumeOutbound", "Resume Outbound") : t("calls.page.pauseOutbound", "Pause Outbound")}
+          </ToolbarButton>
+        </div>
+      </div>
+
+      {/* Search / direction / date / agents row */}
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-ink/10 bg-white px-6 py-3 dark:border-white/10 dark:bg-[#0D111C]">
+        <ToolbarSearch
+          value={search}
+          onChange={setSearch}
+          placeholder={t("calls.page.searchPlaceholder", "By contact name or phone.")}
+          className="w-72"
+        />
+        <select
+          value={direction}
+          onChange={(e) => setDirection(e.target.value as "all" | "inbound" | "outbound")}
+          className="rounded-xl bg-base px-3 py-2 text-sm font-medium text-ink shadow-neu-raised-sm outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-raised-dark"
+        >
+          <option value="all">{t("calls.page.all", "All")}</option>
+          <option value="inbound">{t("calls.history.direction.inbound", "inbound")}</option>
+          <option value="outbound">{t("calls.history.direction.outbound", "outbound")}</option>
+        </select>
+        <details className="relative">
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl bg-base px-3 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">
+            <Calendar size={14} />
+            {dateRangePresets.find((p) => p.key === dateRange)?.label}
+          </summary>
+          <div className="absolute left-0 top-full z-20 mt-2 w-64 rounded-xl border border-ink/10 bg-white p-2 shadow-2xl dark:border-white/10 dark:bg-[#161B2E]">
+            {dateRangePresets.map((preset) => (
+              <button
+                key={preset.key}
+                onClick={(e) => {
+                  setDateRange(preset.key);
+                  (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
+                }}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-ink/5 dark:hover:bg-white/5",
+                  dateRange === preset.key ? "font-semibold text-ink dark:text-ink-dark" : "text-ink-muted dark:text-ink-dark-muted"
+                )}
+              >
+                {dateRange === preset.key && <Check size={13} className="text-accent-blue-500" />}
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </details>
+        <MultiSelectPopover
+          label={t("calls.page.agents", "Agents")}
+          selected={agentFilter}
+          options={agentNames}
+          onToggle={(v) => setAgentFilter((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]))}
+          onClear={() => setAgentFilter([])}
+        />
+      </div>
+
+      {/* Sort / status / tags / simulated row */}
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-ink/10 bg-white px-6 py-3 dark:border-white/10 dark:bg-[#0D111C]">
+        <ToolbarButton variant="secondary" onClick={() => setSortDesc((s) => !s)}>
+          {sortDesc ? <ArrowDown size={14} /> : <ArrowUp size={14} />}
+          {sortDesc ? t("calls.page.allCallsNewest", "Newest First") : t("calls.page.allCallsOldest", "Oldest First")}
+        </ToolbarButton>
+
+        <MultiSelectPopover
+          label={t("calls.page.status", "Status")}
+          selected={dispositionFilter}
+          options={dispositions}
+          onToggle={(v) => setDispositionFilter((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]))}
+          onClear={() => setDispositionFilter([])}
+        />
+
+        <MultiSelectPopover
+          label={t("calls.page.filterByTag", "Filter by tag...")}
+          selected={tagFilter}
+          options={[...breachTypes]}
+          onToggle={(v) => setTagFilter((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]))}
+          onClear={() => setTagFilter([])}
+        />
+
+        <label className="flex items-center gap-2 text-sm font-medium text-ink-muted dark:text-ink-dark-muted">
+          <input
+            type="checkbox"
+            checked={includeSimulated}
+            onChange={(e) => setIncludeSimulated(e.target.checked)}
+            className="h-3.5 w-3.5 rounded accent-accent-blue-500"
+          />
+          {t("calls.page.includeSimulated", "Include simulated")}
+        </label>
+
+        {/* Stat strip */}
+        <div className="ml-auto flex items-center gap-2 rounded-xl bg-ink/[0.03] px-4 py-2.5 text-sm font-medium text-ink dark:bg-white/[0.04] dark:text-ink-dark">
+          <BarChart3 size={15} className="mr-1 text-ink-muted dark:text-ink-dark-muted" />
+          <span>{stats.total} {t("calls.page.calls", "calls")}</span>
+          <span className="flex items-center gap-1.5 text-ink-muted dark:text-ink-dark-muted">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            {stats.connected} {t("calls.page.connected", "connected")}
+          </span>
+          <span className="flex items-center gap-1.5 text-ink-muted dark:text-ink-dark-muted">
+            <span className="h-2 w-2 rounded-full bg-orange-500" />
+            {stats.missed} {t("calls.page.missed", "missed")}
+          </span>
+        </div>
+      </div>
+
+      {paused && (
+        <div className="flex shrink-0 items-center gap-2 bg-status-danger-bg px-6 py-2 text-sm font-medium text-status-danger-text dark:bg-status-danger/15 dark:text-status-danger">
+          <Pause size={14} /> {t("calls.page.pausedBanner", "Outbound dialing is paused — no new outbound calls will be placed.")}
+        </div>
+      )}
+
+      <ContentRegion>
+        <table className="w-full table-fixed border-collapse text-sm">
+          <colgroup>
+            {isColVisible("contact") && <col className="w-[16%]" />}
+            {isColVisible("agent") && <col className="w-[14%]" />}
+            {isColVisible("status") && <col className="w-[10%]" />}
+            {isColVisible("tags") && <col className="w-[7%]" />}
+            {isColVisible("all") && <col className="w-[26%]" />}
+            {isColVisible("duration") && <col className="w-[9%]" />}
+            {isColVisible("analysis") && <col className="w-[10%]" />}
+          </colgroup>
+          <thead className="sticky top-0 z-10 bg-ink/[0.035] backdrop-blur dark:bg-white/[0.04]">
+            <tr className="border-b border-ink/10 text-left text-sm font-semibold text-ink dark:border-white/10 dark:text-ink-dark">
+              {isColVisible("contact") && <th className="px-6 py-3.5">{t("calls.page.columns.contact", "Contact")}</th>}
+              {isColVisible("agent") && <th className="px-3 py-3.5">{t("calls.page.columns.agent", "Agent")}</th>}
+              {isColVisible("status") && <th className="px-3 py-3.5">{t("calls.page.columns.status", "Status")}</th>}
+              {isColVisible("tags") && <th className="px-3 py-3.5">{t("calls.page.columns.tags", "Tags")}</th>}
+              {isColVisible("all") && (
+                <th className="px-3 py-3.5">
+                  <button onClick={() => setSortDesc((s) => !s)} className="flex items-center gap-1.5 hover:text-accent-blue-600 dark:hover:text-accent-blue-400">
+                    {t("calls.page.columns.all", "All")}
+                    {sortDesc ? <ArrowDown size={14} /> : <ArrowUp size={14} />}
+                  </button>
+                </th>
+              )}
+              {isColVisible("duration") && <th className="px-3 py-3.5">{t("calls.page.columns.duration", "Duration")}</th>}
+              {isColVisible("analysis") && <th className="px-6 py-3.5">{t("calls.page.columns.analysis", "Analysis")}</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((c) => (
+              <tr
+                key={c.id}
+                onClick={() => setSelected(c)}
+                className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-accent-blue-50/50 dark:border-white/10 dark:hover:bg-white/5"
+              >
+                {isColVisible("contact") && (
+                  <td className="truncate px-6 py-3.5">
+                    <div className="flex items-start gap-2">
+                      <CornerLeftDown size={15} className="mt-0.5 shrink-0 text-accent-blue-500" />
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-ink dark:text-ink-dark">{c.contactName}</p>
+                        <p className="truncate text-sm text-accent-blue-600 dark:text-accent-blue-400">{c.contactPhone}</p>
+                      </div>
+                    </div>
+                  </td>
+                )}
+                {isColVisible("agent") && (
+                  <td className="truncate px-3 py-3.5 text-ink-muted dark:text-ink-dark-muted">{c.agent}</td>
+                )}
+                {isColVisible("status") && (
+                  <td className="px-3 py-3.5">
+                    <CallStatusPill disposition={c.disposition} />
+                  </td>
+                )}
+                {isColVisible("tags") && (
+                  <td className="px-3 py-3.5 text-ink-muted dark:text-ink-dark-muted">
+                    {c.breachTags.length > 0 ? c.breachTags.length : ""}
+                  </td>
+                )}
+                {isColVisible("all") && (
+                  <td className="whitespace-nowrap px-3 py-3.5">
+                    <span className="text-ink dark:text-ink-dark">{t("calls.page.ended", "Ended:")}</span>{" "}
+                    <span className="font-semibold text-ink dark:text-ink-dark">{fmtTime(c.timestamp)}</span>{" "}
+                    <span className="text-accent-blue-500">{fmtOrdinalDate(c.timestamp)}</span>
+                  </td>
+                )}
+                {isColVisible("duration") && (
+                  <td className="px-3 py-3.5 text-ink-muted dark:text-ink-dark-muted">{fmtClock(c.durationSec)}</td>
+                )}
+                {isColVisible("analysis") && (
+                  <td className="px-6 py-3.5" onClick={(e) => e.stopPropagation()}>
+                    {c.hasTranscript ? (
+                      <button
+                        onClick={() => setSelected(c)}
+                        className="rounded-lg bg-ink/5 px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink dark:bg-white/10 dark:text-ink-dark-muted dark:hover:text-ink-dark"
+                      >
+                        {t("calls.page.sessionSummary", "Session Summary")}
+                      </button>
+                    ) : null}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ContentRegion>
+
+      <CallDetailDrawer call={selected} onClose={() => setSelected(null)} />
+      <ImportCsvModal open={uploadOpen} onClose={() => setUploadOpen(false)} />
+    </>
+  );
+}

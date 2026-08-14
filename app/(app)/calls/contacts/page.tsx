@@ -7,7 +7,7 @@ import { ToolbarButton, ToolbarSearch, MultiSelectPopover } from "@/components/c
 import { StatusPill } from "@/components/ui/status-pill";
 import { ImportCsvModal } from "@/components/calls/import-csv-modal";
 import { ContactDetailDrawer } from "@/components/calls/contact-detail-drawer";
-import { contacts, clients, dispositionStatus, fmtDate, fmtFullDateTime } from "@/lib/calls-data";
+import { contacts, clients, dispositionStatus, fmtDate, fmtDateTime } from "@/lib/calls-data";
 import { useT } from "@/lib/i18n/language-provider";
 
 const allTags = Array.from(new Set(contacts.flatMap((c) => c.tags)));
@@ -16,8 +16,6 @@ export default function ContactsPage() {
   const t = useT();
   const [search, setSearch] = useState("");
   const [tagFilter, setTagFilter] = useState<string[]>([]);
-  const [dndFilter, setDndFilter] = useState<string>("all");
-  const [consentFilter, setConsentFilter] = useState<string>("all");
   const [client, setClient] = useState("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [importOpen, setImportOpen] = useState(false);
@@ -27,12 +25,10 @@ export default function ContactsPage() {
     return contacts.filter((c) => {
       if (search && !c.name.toLowerCase().includes(search.toLowerCase()) && !c.phone.includes(search)) return false;
       if (tagFilter.length && !c.tags.some((t) => tagFilter.includes(t))) return false;
-      if (dndFilter !== "all" && c.dndStatus !== dndFilter) return false;
-      if (consentFilter !== "all" && c.consentStatus !== consentFilter) return false;
       if (client !== "all" && c.client !== client) return false;
       return true;
     });
-  }, [search, tagFilter, dndFilter, consentFilter, client]);
+  }, [search, tagFilter, client]);
 
   const allChecked = filtered.length > 0 && filtered.every((c) => selectedIds.includes(c.id));
 
@@ -65,29 +61,9 @@ export default function ContactsPage() {
           />
 
           <select
-            value={dndFilter}
-            onChange={(e) => setDndFilter(e.target.value)}
-            className="rounded-xl bg-base px-3 py-2 text-sm font-medium text-ink shadow-neu-raised-sm outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-raised-dark"
-          >
-            <option value="all">{t("calls.contacts.filters.allDnd", "All DND")}</option>
-            <option value="clear">{t("calls.contacts.filters.dndClear", "Clear")}</option>
-            <option value="flagged">{t("calls.contacts.filters.dndFlagged", "Flagged")}</option>
-          </select>
-
-          <select
-            value={consentFilter}
-            onChange={(e) => setConsentFilter(e.target.value)}
-            className="rounded-xl bg-base px-3 py-2 text-sm font-medium text-ink shadow-neu-raised-sm outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-raised-dark"
-          >
-            <option value="all">{t("calls.contacts.filters.allConsent", "All Consent")}</option>
-            <option value="captured">{t("calls.contacts.filters.consentCaptured", "Captured")}</option>
-            <option value="pending">{t("calls.contacts.filters.consentPending", "Pending")}</option>
-          </select>
-
-          <select
             value={client}
             onChange={(e) => setClient(e.target.value)}
-            className="rounded-xl bg-base px-3 py-2 text-sm font-medium text-ink shadow-neu-raised-sm outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-raised-dark"
+            className="whitespace-nowrap rounded-xl bg-base px-3 py-2 text-xs font-medium text-ink shadow-neu-raised-sm outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-raised-dark"
           >
             <option value="all">{t("calls.contacts.filters.allClients", "All Clients")}</option>
             {clients.map((c) => (
@@ -118,12 +94,13 @@ export default function ContactsPage() {
           <table className="w-full table-fixed border-collapse text-sm">
             <colgroup>
               <col className="w-12" />
-              <col className="w-[18%]" />
-              <col className="w-[16%]" />
-              <col className="w-[18%]" />
-              <col className="w-[12%]" />
-              <col className="w-[12%]" />
               <col className="w-[14%]" />
+              <col className="w-[13%]" />
+              <col className="w-[14%]" />
+              <col className="w-[12%]" />
+              <col className="w-[9%]" />
+              <col className="w-[12%]" />
+              <col className="w-[12%]" />
               <col className="w-12" />
             </colgroup>
             <thead className="sticky top-0 z-10 bg-white/95 backdrop-blur dark:bg-[#0D111C]/95">
@@ -134,9 +111,10 @@ export default function ContactsPage() {
                 <th className="px-3 py-3 font-medium">{t("calls.contacts.columns.name", "Name")}</th>
                 <th className="px-3 py-3 font-medium">{t("calls.contacts.columns.phone", "Phone")}</th>
                 <th className="px-3 py-3 font-medium">{t("calls.contacts.columns.tags", "Tags")}</th>
-                <th className="px-3 py-3 font-medium">{t("calls.contacts.columns.dndStatus", "DND Status")}</th>
-                <th className="px-3 py-3 font-medium">{t("calls.contacts.columns.consent", "Consent")}</th>
+                <th className="px-3 py-3 font-medium">{t("calls.contacts.columns.callStatus", "Call Status")}</th>
                 <th className="px-3 py-3 font-medium">{t("calls.contacts.columns.lastCall", "Last Call")}</th>
+                <th className="px-3 py-3 font-medium">{t("calls.contacts.columns.createdAt", "Created At")}</th>
+                <th className="px-3 py-3 font-medium">{t("calls.contacts.columns.updatedAt", "Updated At")}</th>
                 <th className="px-6 py-3" />
               </tr>
             </thead>
@@ -163,39 +141,29 @@ export default function ContactsPage() {
                   <td className="px-3 py-2.5" onClick={() => setActiveContact(c)}>
                     <div className="flex flex-wrap gap-1">
                       {c.tags.map((tag) => (
-                        <span key={tag} className="rounded-full bg-ink/5 px-2 py-0.5 text-[11px] text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted">
+                        <span key={tag} className="whitespace-nowrap rounded-full bg-ink/5 px-2 py-0.5 text-[11px] text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted">
                           {tag}
                         </span>
                       ))}
                     </div>
                   </td>
                   <td className="px-3 py-2.5" onClick={() => setActiveContact(c)}>
-                    <StatusPill status={c.dndStatus === "clear" ? "success" : "danger"}>
-                      {c.dndStatus === "clear" ? t("calls.contacts.filters.dndClear", "Clear") : t("calls.contacts.filters.dndFlagged", "Flagged")}
-                    </StatusPill>
-                  </td>
-                  <td className="px-3 py-2.5" onClick={() => setActiveContact(c)}>
-                    <span title={c.consentCapturedAt ? fmtFullDateTime(c.consentCapturedAt) : undefined}>
-                      <StatusPill status={c.consentStatus === "captured" ? "success" : "warning"}>
-                        {c.consentStatus === "captured" ? t("calls.contacts.filters.consentCaptured", "Captured") : t("calls.contacts.filters.consentPending", "Pending")}
+                    {c.lastCallDisposition ? (
+                      <StatusPill status={dispositionStatus[c.lastCallDisposition]}>
+                        {c.lastCallDisposition}
                       </StatusPill>
-                    </span>
-                  </td>
-                  <td className="px-3 py-2.5" onClick={() => setActiveContact(c)}>
-                    {c.lastCallAt ? (
-                      <div>
-                        <p className="text-ink-muted dark:text-ink-dark-muted">
-                          {fmtDate(c.lastCallAt)}
-                        </p>
-                        {c.lastCallDisposition && (
-                          <StatusPill status={dispositionStatus[c.lastCallDisposition]} className="mt-0.5">
-                            {c.lastCallDisposition}
-                          </StatusPill>
-                        )}
-                      </div>
                     ) : (
                       <span className="text-ink-muted dark:text-ink-dark-muted">—</span>
                     )}
+                  </td>
+                  <td className="px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted" onClick={() => setActiveContact(c)}>
+                    {c.lastCallAt ? fmtDate(c.lastCallAt) : "—"}
+                  </td>
+                  <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted" onClick={() => setActiveContact(c)}>
+                    {fmtDateTime(c.createdAt)}
+                  </td>
+                  <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted" onClick={() => setActiveContact(c)}>
+                    {fmtDateTime(c.updatedAt)}
                   </td>
                   <td className="px-6 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
                     <button className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10">

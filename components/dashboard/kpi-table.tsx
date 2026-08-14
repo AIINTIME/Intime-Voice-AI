@@ -42,7 +42,7 @@ export function KpiTable() {
       <div className="grid grid-cols-1 divide-y divide-ink/10 dark:divide-white/10 xl:grid-cols-4 xl:divide-x xl:divide-y-0">
         {groups.map((group) => (
           <div key={group.label} className="p-4">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+            <p className="mb-2 truncate text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
               {group.label}
             </p>
             <table className="w-full border-collapse">
@@ -56,15 +56,15 @@ export function KpiTable() {
                         i !== 0 && "border-t border-ink/5 dark:border-white/5"
                       )}
                     >
-                      <td className="w-8 py-1.5 pr-2">
-                        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-base shadow-neu-raised-sm dark:bg-base-dark dark:shadow-neu-raised-dark">
-                          <Icon size={15} strokeWidth={2} />
+                      <td className="w-7 py-1.5 pr-2">
+                        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-base shadow-neu-raised-sm dark:bg-base-dark dark:shadow-neu-raised-dark">
+                          <Icon size={13} strokeWidth={2} />
                         </div>
                       </td>
-                      <td className="py-1.5 pr-2 text-sm text-ink-muted dark:text-ink-dark-muted">
+                      <td className="whitespace-nowrap py-1.5 pr-2 text-xs text-ink-muted dark:text-ink-dark-muted">
                         {kpi.label}
                       </td>
-                      <td className="py-1.5 text-right font-display text-lg font-bold text-ink dark:text-ink-dark">
+                      <td className="whitespace-nowrap py-1.5 text-right font-display text-base font-bold text-ink dark:text-ink-dark">
                         {kpi.value}
                       </td>
                     </tr>

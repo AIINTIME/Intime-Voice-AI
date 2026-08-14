@@ -3,7 +3,6 @@ import { Merriweather, Inter, Montserrat } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { LanguageProvider } from "@/lib/i18n/language-provider";
-import SplashCursor from "@/components/splash-cursor";
 
 const merriweather = Merriweather({
   subsets: ["latin"],
@@ -43,7 +42,6 @@ export default function RootLayout({
       >
         <ThemeProvider>
           <LanguageProvider>
-            <SplashCursor />
             {children}
           </LanguageProvider>
         </ThemeProvider>

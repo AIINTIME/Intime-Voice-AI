@@ -1,6 +1,11 @@
 // Mock data for the Calls tab group (Contacts, Call History, Outbound Campaigns, SIP Trunk, Recordings).
 // Shapes mirror the indicative API contracts — swap for real fetches without touching component props.
 
+// Fixed instead of Date.now(): this module re-evaluates per SSR request, and
+// Date.now() would drift between the server render and the client hydration,
+// producing a text mismatch on every relative timestamp derived from it.
+const MOCK_NOW = new Date("2026-08-14T12:00:00Z").getTime();
+
 export type Direction = "inbound" | "outbound";
 
 export type Disposition =
@@ -97,6 +102,32 @@ function fmtDateTime(iso: string) {
   });
 }
 
+function fmtTime(iso: string) {
+  return new Date(iso).toLocaleString(FIXED_LOCALE, {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: FIXED_TZ,
+  });
+}
+
+function fmtOrdinalDate(iso: string) {
+  const d = new Date(iso);
+  const day = Number(
+    d.toLocaleString(FIXED_LOCALE, { day: "numeric", timeZone: FIXED_TZ })
+  );
+  const month = d.toLocaleString(FIXED_LOCALE, { month: "short", timeZone: FIXED_TZ });
+  const suffix =
+    day % 10 === 1 && day !== 11
+      ? "st"
+      : day % 10 === 2 && day !== 12
+        ? "nd"
+        : day % 10 === 3 && day !== 13
+          ? "rd"
+          : "th";
+  return `${day}${suffix} ${month}`;
+}
+
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString(FIXED_LOCALE, {
     month: "short",
@@ -113,7 +144,7 @@ function fmtFullDateTime(iso: string) {
   });
 }
 
-export { fmtDateTime, fmtDate, fmtFullDateTime };
+export { fmtDateTime, fmtDate, fmtFullDateTime, fmtTime, fmtOrdinalDate };
 
 const agents = [
   "HIT Inbound Admissions",
@@ -151,11 +182,15 @@ export const contacts: {
   client: Client;
   lastCallAt: string | null;
   lastCallDisposition: Disposition | null;
+  createdAt: string;
+  updatedAt: string;
 }[] = Array.from({ length: 42 }, (_, i) => {
   const name = `${pick(firstNames)} ${pick(lastNames)}`;
   const dnd = rand() < 0.12 ? "flagged" : "clear";
   const consent = rand() < 0.82 ? "captured" : "pending";
   const daysAgo = Math.floor(rand() * 30);
+  const createdDaysAgo = daysAgo + Math.floor(rand() * 60);
+  const updatedDaysAgo = Math.floor(rand() * createdDaysAgo);
   return {
     id: `ct_${i + 1}`,
     name,
@@ -166,11 +201,13 @@ export const contacts: {
     consentStatus: consent,
     consentCapturedAt:
       consent === "captured"
-        ? new Date(Date.now() - daysAgo * 86400000).toISOString()
+        ? new Date(MOCK_NOW - daysAgo * 86400000).toISOString()
         : null,
     client: pick(clients),
-    lastCallAt: rand() < 0.9 ? new Date(Date.now() - Math.floor(rand() * 20) * 3600000).toISOString() : null,
+    lastCallAt: rand() < 0.9 ? new Date(MOCK_NOW - Math.floor(rand() * 20) * 3600000).toISOString() : null,
     lastCallDisposition: rand() < 0.9 ? pick(Object.keys(dispositionStatus) as Disposition[]) : null,
+    createdAt: new Date(MOCK_NOW - createdDaysAgo * 86400000).toISOString(),
+    updatedAt: new Date(MOCK_NOW - updatedDaysAgo * 86400000).toISOString(),
   };
 });
 
@@ -187,7 +224,7 @@ export const calls: CallRecord[] = Array.from({ length: 68 }, (_, i) => {
   const hoursAgo = Math.floor(rand() * 240);
   return {
     id: `call_${i + 1}`,
-    timestamp: new Date(Date.now() - hoursAgo * 3600000).toISOString(),
+    timestamp: new Date(MOCK_NOW - hoursAgo * 3600000).toISOString(),
     contactId: contact.id,
     contactName: contact.name,
     contactPhone: contact.phone,
@@ -330,6 +367,39 @@ export const trunks: Trunk[] = [
   },
 ];
 
+export interface ExchangeNumber {
+  id: string;
+  number: string;
+  region: string;
+  carrier: TrunkProvider;
+  priority: number;
+  monthlyCost: number;
+  perMinCost: number;
+  quality: "premium" | "standard" | "economy";
+  available: boolean;
+}
+
+const exchangeRegions = ["Mumbai", "Delhi NCR", "Bengaluru", "Hyderabad", "Chennai", "Pune", "Kolkata"];
+const exchangeCarriers: TrunkProvider[] = ["vobiz", "plivo", "exotel"];
+const exchangeQuality: ExchangeNumber["quality"][] = ["premium", "standard", "economy"];
+const qualityRate: Record<ExchangeNumber["quality"], number> = { premium: 1.6, standard: 1, economy: 0.65 };
+
+export const exchangeNumbers: ExchangeNumber[] = Array.from({ length: 18 }, (_, i) => {
+  const quality = pick(exchangeQuality);
+  const base = 399 + Math.floor(rand() * 900);
+  return {
+    id: `xnum_${i + 1}`,
+    number: `+91 8${Math.floor(10000000 + rand() * 89999999)}`.slice(0, 12),
+    region: pick(exchangeRegions),
+    carrier: pick(exchangeCarriers),
+    priority: 1 + Math.floor(rand() * 5),
+    monthlyCost: Math.round(base * qualityRate[quality]),
+    perMinCost: Math.round((0.35 + rand() * 0.9) * qualityRate[quality] * 100) / 100,
+    quality,
+    available: rand() < 0.85,
+  };
+});
+
 export interface Recording {
   id: string;
   callId: string;
@@ -351,7 +421,7 @@ export const recordings: Recording[] = calls
       contactName: c.contactName,
       durationSec: c.durationSec,
       sizeMb: Math.round((c.durationSec / 60) * 0.9 * 10) / 10,
-      retentionExpiresAt: new Date(Date.now() + daysUntilExpiry * 86400000).toISOString(),
+      retentionExpiresAt: new Date(MOCK_NOW + daysUntilExpiry * 86400000).toISOString(),
       urlExpired: rand() < 0.08,
     };
   });

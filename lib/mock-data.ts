@@ -54,6 +54,7 @@ export const callPerformanceKpis = {
     { label: "Total Calls", value: "7,323", icon: "Phone" as const },
     { label: "Total Billed Duration", value: "6,490 min", icon: "Timer" as const },
     { label: "Total Contacts Created", value: "4,242", icon: "Users" as const },
+    { label: "Success Rate", value: "82%", icon: "CheckCircle2" as const },
   ],
   perDial: {
     groupLabel: "Outbound · per dial",

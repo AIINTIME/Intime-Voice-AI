@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, EyeOff, PhoneCall, ShieldCheck, Network } from "lucide-react";
+import { ArrowLeftRight, Eye, EyeOff, Network } from "lucide-react";
 import { CallsPageHeader, ContentRegion } from "@/components/calls/calls-shell";
 import { ToolbarButton } from "@/components/calls/form-controls";
 import { GlassCard } from "@/components/ui/glass-card";
+import { NumberExchangeModal } from "@/components/calls/number-exchange-modal";
 import { trunks, type Trunk, type TrunkStatus } from "@/lib/calls-data";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
@@ -19,7 +20,7 @@ export default function SipTrunkPage() {
   };
 
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
-  const [testCallSent, setTestCallSent] = useState<Record<string, boolean>>({});
+  const [exchangeTrunk, setExchangeTrunk] = useState<Trunk | null>(null);
 
   return (
     <>
@@ -33,12 +34,13 @@ export default function SipTrunkPage() {
               trunk={trunk}
               revealed={!!revealed[trunk.id]}
               onToggleReveal={() => setRevealed((r) => ({ ...r, [trunk.id]: !r[trunk.id] }))}
-              testCallSent={!!testCallSent[trunk.id]}
-              onSendTestCall={() => setTestCallSent((s) => ({ ...s, [trunk.id]: true }))}
+              onExchange={() => setExchangeTrunk(trunk)}
             />
           ))}
         </div>
       </ContentRegion>
+
+      <NumberExchangeModal trunk={exchangeTrunk} onClose={() => setExchangeTrunk(null)} />
     </>
   );
 }
@@ -47,14 +49,12 @@ function TrunkCard({
   trunk,
   revealed,
   onToggleReveal,
-  testCallSent,
-  onSendTestCall,
+  onExchange,
 }: {
   trunk: Trunk;
   revealed: boolean;
   onToggleReveal: () => void;
-  testCallSent: boolean;
-  onSendTestCall: () => void;
+  onExchange: () => void;
 }) {
   const t = useT();
   const statusMeta: Record<TrunkStatus, { label: string; dot: string; text: string }> = {
@@ -110,16 +110,10 @@ function TrunkCard({
             </p>
           </div>
         </div>
-        <ToolbarButton variant="primary" onClick={onSendTestCall}>
-          <PhoneCall size={14} /> {t("calls.sipTrunk.sendTestCall", "Send Test Call")}
+        <ToolbarButton variant="primary" onClick={onExchange}>
+          <ArrowLeftRight size={14} /> {t("calls.sipTrunk.exchange", "Exchange")}
         </ToolbarButton>
       </div>
-
-      {testCallSent && (
-        <div className="flex items-center gap-2 rounded-xl bg-status-success-bg px-4 py-2.5 text-sm text-status-success-text dark:bg-status-success/15 dark:text-status-success">
-          <ShieldCheck size={15} /> {t("calls.sipTrunk.testCallPlaced", `Test call placed via ${trunk.label} — check agent console for connection status.`)}
-        </div>
-      )}
 
       {/* CPS / Concurrency bars */}
       <div className="grid grid-cols-2 gap-4">

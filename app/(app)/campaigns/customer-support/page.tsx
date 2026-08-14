@@ -284,7 +284,7 @@ export default function CustomerSupportPage() {
                 <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                   {ticketRow.relatedCallId ? (
                     <Link
-                      href={`/calls/history?call=${ticketRow.relatedCallId}`}
+                      href={`/calls?call=${ticketRow.relatedCallId}`}
                       className="truncate text-xs font-medium text-accent-blue-600 hover:underline dark:text-accent-blue-400"
                     >
                       {t("campaigns.customerSupport.table.callLink", "Call ↗")}
@@ -336,7 +336,7 @@ export default function CustomerSupportPage() {
                 <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.drawer.related", "Related")}</p>
                 {relatedCall && (
                   <Link
-                    href={`/calls/history?call=${relatedCall.id}`}
+                    href={`/calls?call=${relatedCall.id}`}
                     className="flex items-center justify-between rounded-xl border border-ink/10 bg-white/70 px-3 py-2.5 text-sm shadow-neu-raised-sm transition-all hover:border-accent-blue-300 dark:border-white/10 dark:bg-white/[0.02]"
                   >
                     <span className="text-ink dark:text-ink-dark">

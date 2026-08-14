@@ -160,7 +160,7 @@ export default function ComplianceAuditPage() {
                   {t("evaluations.complianceAudit.drawer.inThisPeriod", "in this period.")}
                 </p>
                 <Link
-                  href={`/calls/history?${selectedCheck.violatingCallFilter}`}
+                  href={`/calls?${selectedCheck.violatingCallFilter}`}
                   className="flex w-fit items-center gap-2 rounded-xl bg-[#0F2A6B] px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110"
                 >
                   <ShieldCheck size={14} /> {t("evaluations.complianceAudit.drawer.viewInCallHistory", "View in Call History")}

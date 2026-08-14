@@ -113,7 +113,7 @@ export default function RecordingsPage() {
                     </td>
                     <td className="truncate px-3 py-2.5">
                       <Link
-                        href="/calls/history"
+                        href="/calls"
                         className="font-medium text-accent-blue-600 hover:underline dark:text-accent-blue-400"
                       >
                         {r.callId}

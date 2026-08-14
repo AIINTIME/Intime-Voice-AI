@@ -95,7 +95,7 @@ export default function QualityAnalysisPage() {
                   className="border-b border-ink/10 transition-colors duration-150 dark:border-white/10"
                 >
                   <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={b.breachType}>
-                    <Link href={`/calls/history?breach=${encodeURIComponent(b.breachType)}`} className="hover:underline">
+                    <Link href={`/calls?breach=${encodeURIComponent(b.breachType)}`} className="hover:underline">
                       {b.breachType}
                     </Link>
                   </td>
