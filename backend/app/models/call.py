@@ -1,0 +1,36 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import ARRAY, JSON, DateTime, ForeignKey, Integer, String, func, text
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database import Base
+
+
+class Call(Base):
+    __tablename__ = "calls"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("contacts.id"), nullable=True)
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("agents.id"), nullable=True)
+    direction: Mapped[str] = mapped_column(String, nullable=False)  # "inbound" | "outbound"
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    duration_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    disposition: Mapped[str] = mapped_column(String, server_default="in_progress", nullable=False)
+    breach_tags: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)
+    recording_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    transcript: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+    stt_provider: Mapped[str | None] = mapped_column(String, nullable=True)
+    llm_provider: Mapped[str | None] = mapped_column(String, nullable=True)
+    tts_provider: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    contact: Mapped["Contact | None"] = relationship(back_populates="calls")  # noqa: F821
+    agent: Mapped["Agent | None"] = relationship(back_populates="calls")  # noqa: F821

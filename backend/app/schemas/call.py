@@ -1,0 +1,73 @@
+import uuid
+from datetime import datetime
+from typing import Any
+
+from app.schemas.base import CamelModel
+
+
+class CallSummaryOut(CamelModel):
+    id: uuid.UUID
+    direction: str
+    started_at: datetime
+    ended_at: datetime | None
+    duration_sec: int | None
+    disposition: str
+
+
+class CallOut(CamelModel):
+    id: uuid.UUID
+    direction: str
+    started_at: datetime
+    ended_at: datetime | None
+    duration_sec: int | None
+    disposition: str
+    breach_tags: list[str]
+    recording_url: str | None
+    transcript: list[dict[str, Any]] | None
+    stt_provider: str | None
+    llm_provider: str | None
+    tts_provider: str | None
+    created_at: datetime
+    updated_at: datetime
+
+    contact_id: uuid.UUID | None
+    contact_name: str | None
+    contact_phone: str | None
+    client: str | None
+
+    agent_id: uuid.UUID | None
+    agent_name: str | None
+
+    has_recording: bool
+    has_transcript: bool
+
+
+class CallListResponse(CamelModel):
+    calls: list[CallOut]
+    total: int
+
+
+class CallCreate(CamelModel):
+    """For the voice pipeline to report a real call event once it exists — not used by any
+    UI yet, but needed so Calls/Dashboard have something real to aggregate once outbound
+    calling is unblocked."""
+
+    contact_id: uuid.UUID | None = None
+    agent_id: uuid.UUID | None = None
+    direction: str
+    started_at: datetime
+    ended_at: datetime | None = None
+    duration_sec: int | None = None
+    disposition: str = "in_progress"
+    breach_tags: list[str] = []
+    recording_url: str | None = None
+    transcript: list[dict[str, Any]] | None = None
+    stt_provider: str | None = None
+    llm_provider: str | None = None
+    tts_provider: str | None = None
+
+
+class CallBreachUpdate(CamelModel):
+    breach_tags: list[str] | None = None
+    disposition: str | None = None
+    reason: str | None = None

@@ -1,0 +1,65 @@
+import { apiRequest } from "@/lib/api/client";
+
+export type CallDirection = "inbound" | "outbound";
+
+export interface CallRecord {
+  id: string;
+  direction: CallDirection;
+  startedAt: string;
+  endedAt: string | null;
+  durationSec: number | null;
+  disposition: string;
+  breachTags: string[];
+  recordingUrl: string | null;
+  transcript: Record<string, unknown>[] | null;
+  sttProvider: string | null;
+  llmProvider: string | null;
+  ttsProvider: string | null;
+  createdAt: string;
+  updatedAt: string;
+
+  contactId: string | null;
+  contactName: string | null;
+  contactPhone: string | null;
+  client: string | null;
+
+  agentId: string | null;
+  agentName: string | null;
+
+  hasRecording: boolean;
+  hasTranscript: boolean;
+}
+
+export interface CallListParams {
+  search?: string;
+  direction?: CallDirection;
+  disposition?: string[];
+  agent?: string[];
+  tag?: string[];
+  sort?: "asc" | "desc";
+  sinceDays?: number;
+  limit?: number;
+}
+
+export function listCalls(params: CallListParams = {}): Promise<{ calls: CallRecord[]; total: number }> {
+  const query = new URLSearchParams();
+  if (params.search) query.set("search", params.search);
+  if (params.direction) query.set("direction", params.direction);
+  if (params.disposition?.length) query.set("disposition", params.disposition.join(","));
+  if (params.agent?.length) query.set("agent", params.agent.join(","));
+  if (params.tag?.length) query.set("tag", params.tag.join(","));
+  if (params.sort) query.set("sort", params.sort);
+  if (params.sinceDays) query.set("since_days", String(params.sinceDays));
+  if (params.limit) query.set("limit", String(params.limit));
+
+  const qs = query.toString();
+  return apiRequest(`/api/calls${qs ? `?${qs}` : ""}`);
+}
+
+export function getCall(id: string) {
+  return apiRequest<CallRecord>(`/api/calls/${id}`);
+}
+
+export function updateCallBreach(id: string, input: { breachTags?: string[]; disposition?: string; reason?: string }) {
+  return apiRequest<CallRecord>(`/api/calls/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+}
