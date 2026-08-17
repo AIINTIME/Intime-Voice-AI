@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowUpRight, PhoneCall, Wifi } from "lucide-react";
-import { IntegrationsPageHeader, ContentRegion, AmberButton } from "@/components/integrations/integrations-shell";
+import { IntegrationsPageHeader, ContentRegion, BlueButton } from "@/components/integrations/integrations-shell";
 import { ToolbarButton } from "@/components/calls/form-controls";
 import { GlassCard } from "@/components/ui/glass-card";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -124,8 +124,8 @@ function CarrierCard({
     <GlassCard className="flex flex-col gap-4 p-5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-amber-50 dark:bg-accent-amber-500/10">
-            <PhoneCall size={20} className="text-accent-amber-600 dark:text-accent-amber-400" />
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-blue-50 dark:bg-accent-blue-500/10">
+            <PhoneCall size={20} className="text-accent-blue-600 dark:text-accent-blue-400" />
           </div>
           <div>
             <p className="font-display text-base font-bold text-ink dark:text-ink-dark">{meta.label}</p>
@@ -138,7 +138,7 @@ function CarrierCard({
             <Wifi size={14} /> {testState === "testing" ? t("integrations.telephony.testing", "Testing…") : t("integrations.telephony.testConnection", "Test Connection")}
           </ToolbarButton>
         ) : (
-          <AmberButton onClick={onConnect}>{t("integrations.telephony.addCarrier", "Add Carrier")}</AmberButton>
+          <BlueButton onClick={onConnect}>{t("integrations.telephony.addCarrier", "Add Carrier")}</BlueButton>
         )}
       </div>
 
@@ -155,7 +155,7 @@ function CarrierCard({
               {t("integrations.telephony.failoverPriority", "Failover Priority")}
             </p>
             <div className="flex items-center gap-2 rounded-xl bg-base px-3 py-2 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-amber-500 text-[10px] font-bold text-white">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-blue-500 text-[10px] font-bold text-white">
                 {carrier.failoverPriority ?? "—"}
               </span>
               <span className="text-sm text-ink dark:text-ink-dark">{t("integrations.telephony.failoverPriorityDesc", "Order carrier is tried after primary")}</span>

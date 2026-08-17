@@ -68,7 +68,7 @@ export const crmProviderMeta: Record<CRMProvider, ProviderMeta> = {
   salesforce: { label: "Salesforce", authMode: "oauth", customMark: "salesforce", description: "Connect your Salesforce data for instant AI analysis", category: "CRM" },
   hubspot: { label: "HubSpot", authMode: "oauth", icon: "siHubspot", description: "Connect your HubSpot data for instant AI analysis", category: "CRM" },
   zoho: { label: "Zoho CRM", authMode: "oauth", icon: "siZoho", description: "Connect your Zoho CRM data for instant AI analysis", category: "CRM" },
-  "microsoft-dynamics-365": { label: "Microsoft Dynamics 365", authMode: "oauth", fallback: { initial: "D365", color: "#0078D4" }, description: "Connect your Dynamics 365 data for instant AI analysis", category: "CRM", badge: "New" },
+  "microsoft-dynamics-365": { label: "Microsoft Dynamics 365", authMode: "oauth", customMark: "microsoft", description: "Connect your Dynamics 365 data for instant AI analysis", category: "CRM", badge: "New" },
   pipedrive: { label: "Pipedrive", authMode: "oauth", fallback: { initial: "PD", color: "#000000" }, description: "Connect your Pipedrive data for instant AI analysis", category: "CRM" },
   "zendesk-sell": { label: "Zendesk Sell", authMode: "oauth", icon: "siZendesk", description: "Connect your Zendesk Sell data for instant AI analysis", category: "CRM" },
   sap: { label: "SAP", authMode: "oauth", icon: "siSap", description: "Connect your SAP data for instant AI analysis", category: "CRM" },
