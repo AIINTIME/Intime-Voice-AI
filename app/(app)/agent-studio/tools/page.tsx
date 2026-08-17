@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Plus, PlayCircle, Pencil, Trash2, EllipsisVertical, Wrench } from "lucide-react";
-import { AgentStudioPageHeader, ToolbarRow, ContentRegion, PurpleButton } from "@/components/agent-studio/agent-studio-shell";
+import { AgentStudioPageHeader, ToolbarRow, ContentRegion, BlueButton } from "@/components/agent-studio/agent-studio-shell";
 import { ToolbarSelect, ToolbarSearch } from "@/components/calls/form-controls";
 import { ToolTestPill } from "@/components/agent-studio/badges";
 import { Drawer } from "@/components/ui/drawer";
@@ -93,9 +93,9 @@ export default function ToolsPage() {
         <ToolbarSelect value={scopeFilter} onChange={setScopeFilter} options={scopeOptions} />
         <ToolbarSearch value={search} onChange={setSearch} placeholder={t("agentStudio.tools.searchPlaceholder", "Search tools…")} />
         <div className="ml-auto">
-          <PurpleButton onClick={() => setNewToolOpen(true)}>
+          <BlueButton onClick={() => setNewToolOpen(true)}>
             <Plus size={15} /> {t("agentStudio.tools.newTool", "New Tool")}
-          </PurpleButton>
+          </BlueButton>
         </div>
       </ToolbarRow>
 

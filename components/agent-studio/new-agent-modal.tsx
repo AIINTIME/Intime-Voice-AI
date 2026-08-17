@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { Check, FileUp, Plus, Trash2, X } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { ToolbarButton } from "@/components/calls/form-controls";
-import { PurpleButton } from "@/components/agent-studio/agent-studio-shell";
+import { BlueButton } from "@/components/agent-studio/agent-studio-shell";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
 import type { Agent } from "@/lib/agent-studio-data";
@@ -242,17 +242,17 @@ export function NewAgentModal({
               {t("common.cancel", "Cancel")}
             </ToolbarButton>
             {step < 3 && (
-              <PurpleButton
+              <BlueButton
                 disabled={step === 1 && !canProceedStep1}
                 onClick={() => setStep((s) => (s + 1) as Step)}
               >
                 {t("common.next", "Next")}
-              </PurpleButton>
+              </BlueButton>
             )}
             {step === 3 && (
-              <PurpleButton disabled={!form.closingLine.trim()} onClick={handleSave}>
+              <BlueButton disabled={!form.closingLine.trim()} onClick={handleSave}>
                 {t("agentStudio.newAgentModal.saveAgent", "Save Agent")}
-              </PurpleButton>
+              </BlueButton>
             )}
           </div>
         </div>
@@ -449,8 +449,8 @@ function Step1Identity({
                   "group flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
                   selected
                     ? primary
-                      ? "bg-gradient-orchestration text-white shadow-neu-raised-sm dark:shadow-none"
-                      : "bg-accent-purple-50 text-accent-purple-700 dark:bg-accent-purple-500/15 dark:text-accent-purple-300"
+                      ? "bg-accent-blue-500 text-white shadow-neu-raised-sm dark:shadow-none"
+                      : "bg-accent-blue-50 text-accent-blue-700 dark:bg-accent-blue-500/15 dark:text-accent-blue-300"
                     : "bg-ink/5 text-ink-muted hover:text-ink dark:bg-white/5 dark:text-ink-dark-muted dark:hover:text-ink-dark"
                 )}
                 title={selected ? "Click to set primary · double-click to remove" : "Click to add"}
@@ -486,7 +486,7 @@ function Step1Identity({
                 className={cn(
                   "flex-1 rounded-xl px-3 py-2 text-sm font-medium transition-all",
                   form.gender === g
-                    ? "bg-gradient-orchestration text-white shadow-neu-raised-sm dark:shadow-none"
+                    ? "bg-accent-blue-500 text-white shadow-neu-raised-sm dark:shadow-none"
                     : "bg-base text-ink-muted shadow-neu-raised-sm hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark"
                 )}
               >
@@ -508,7 +508,7 @@ function Step1Identity({
                   className={cn(
                     "rounded-full px-2.5 py-1 text-xs font-medium transition-all",
                     selected
-                      ? "bg-accent-purple-500 text-white"
+                      ? "bg-accent-blue-500 text-white"
                       : "bg-ink/5 text-ink-muted hover:text-ink dark:bg-white/5 dark:text-ink-dark-muted dark:hover:text-ink-dark"
                   )}
                 >
@@ -665,7 +665,7 @@ function Step3Closing({
             onClick={() => set("hangupPromptEnabled", !form.hangupPromptEnabled)}
             className={cn(
               "relative h-6 w-11 shrink-0 rounded-full transition-colors",
-              form.hangupPromptEnabled ? "bg-accent-purple-500" : "bg-ink/15 dark:bg-white/15"
+              form.hangupPromptEnabled ? "bg-accent-blue-500" : "bg-ink/15 dark:bg-white/15"
             )}
           >
             <span

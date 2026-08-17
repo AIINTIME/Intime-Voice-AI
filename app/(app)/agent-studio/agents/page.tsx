@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Bot, PhoneIncoming, PhoneOutgoing, Pencil, Trash2 } from "lucide-react";
-import { AgentStudioPageHeader, ToolbarRow, ContentRegion, PurpleButton } from "@/components/agent-studio/agent-studio-shell";
+import { AgentStudioPageHeader, ToolbarRow, ContentRegion, BlueButton } from "@/components/agent-studio/agent-studio-shell";
 import { ToolbarSelect, ToolbarSearch } from "@/components/calls/form-controls";
 import { GlassCard } from "@/components/ui/glass-card";
 import { AgentStatusDropdown, RegressionResultPill } from "@/components/agent-studio/badges";
@@ -116,9 +116,9 @@ export default function AgentsPage() {
         />
         <ToolbarSearch value={search} onChange={setSearch} placeholder={t("agentStudio.agents.list.searchPlaceholder", "Search by name…")} />
         <div className="ml-auto">
-          <PurpleButton onClick={() => setNewAgentOpen(true)}>
+          <BlueButton onClick={() => setNewAgentOpen(true)}>
             <Bot size={15} /> {t("agentStudio.agents.list.newAgent", "New Agent")}
-          </PurpleButton>
+          </BlueButton>
         </div>
       </ToolbarRow>
 

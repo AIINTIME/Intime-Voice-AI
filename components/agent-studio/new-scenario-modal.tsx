@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/ui/modal";
-import { PurpleButton } from "@/components/agent-studio/agent-studio-shell";
+import { BlueButton } from "@/components/agent-studio/agent-studio-shell";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
 import { agents, type Agent, type RegressionScenario } from "@/lib/agent-studio-data";
@@ -105,9 +105,9 @@ export function NewScenarioModal({
           >
             {t("common.cancel", "Cancel")}
           </button>
-          <PurpleButton disabled={!canSave} onClick={handleSave}>
+          <BlueButton disabled={!canSave} onClick={handleSave}>
             {t("agentStudio.newScenarioModal.create", "Create Scenario")}
-          </PurpleButton>
+          </BlueButton>
         </>
       }
     >

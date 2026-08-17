@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Plus, Search, UploadCloud, FileText, Database } from "lucide-react";
-import { AgentStudioPageHeader, ToolbarRow, ContentRegion, PurpleButton } from "@/components/agent-studio/agent-studio-shell";
+import { AgentStudioPageHeader, ToolbarRow, ContentRegion, BlueButton } from "@/components/agent-studio/agent-studio-shell";
 import { ToolbarSelect, ToolbarSearch } from "@/components/calls/form-controls";
 import { GlassCard } from "@/components/ui/glass-card";
 import { EmbeddingStatusPill } from "@/components/agent-studio/badges";
@@ -59,9 +59,9 @@ function CollectionList({ onOpen }: { onOpen: (c: KnowledgeCollection) => void }
         />
         <ToolbarSearch value={search} onChange={setSearch} placeholder={t("agentStudio.knowledgeBase.searchPlaceholder", "Search collections…")} />
         <div className="ml-auto">
-          <PurpleButton onClick={() => setNewCollectionOpen(true)}>
+          <BlueButton onClick={() => setNewCollectionOpen(true)}>
             <Plus size={15} /> {t("agentStudio.knowledgeBase.newCollection", "New Collection")}
-          </PurpleButton>
+          </BlueButton>
         </div>
       </ToolbarRow>
 

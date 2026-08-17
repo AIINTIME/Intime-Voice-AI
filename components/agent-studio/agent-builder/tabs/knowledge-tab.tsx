@@ -37,7 +37,7 @@ export function KnowledgeTab({ agentId }: { agentId: string }) {
               className={cn(
                 "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
                 isAttached
-                  ? "bg-accent-purple-500 text-white"
+                  ? "bg-accent-blue-500 text-white"
                   : "bg-ink/5 text-ink-muted hover:bg-ink/10 dark:bg-white/10 dark:text-ink-dark-muted"
               )}
             >
