@@ -1,0 +1,129 @@
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models.agent import Agent
+from app.models.call import Call
+from app.models.contact import Contact
+from app.schemas.call import CallBreachUpdate, CallCreate, CallListResponse, CallOut
+
+router = APIRouter(prefix="/api/calls", tags=["calls"])
+
+
+def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> CallOut:
+    return CallOut(
+        id=call.id,
+        direction=call.direction,
+        started_at=call.started_at,
+        ended_at=call.ended_at,
+        duration_sec=call.duration_sec,
+        disposition=call.disposition,
+        breach_tags=call.breach_tags,
+        recording_url=call.recording_url,
+        transcript=call.transcript,
+        stt_provider=call.stt_provider,
+        llm_provider=call.llm_provider,
+        tts_provider=call.tts_provider,
+        created_at=call.created_at,
+        updated_at=call.updated_at,
+        contact_id=contact.id if contact else None,
+        contact_name=contact.name if contact else None,
+        contact_phone=contact.phone if contact else None,
+        client=contact.client if contact else None,
+        agent_id=agent.id if agent else None,
+        agent_name=agent.name if agent else None,
+        has_recording=call.recording_url is not None,
+        has_transcript=call.transcript is not None,
+    )
+
+
+@router.get("", response_model=CallListResponse)
+def list_calls(
+    search: str | None = None,
+    direction: str | None = None,
+    disposition: str | None = Query(default=None, description="Comma-separated list"),
+    agent: str | None = Query(default=None, description="Comma-separated agent names"),
+    tag: str | None = Query(default=None, description="Comma-separated breach tags"),
+    sort: str = Query(default="desc", pattern="^(asc|desc)$"),
+    since_days: int | None = Query(default=None, ge=1, description="Only calls started in the last N days"),
+    limit: int = Query(default=500, ge=1, le=1000),
+    db: Session = Depends(get_db),
+):
+    """No pagination UI exists on the frontend yet (it loads everything and filters
+    client-side, same as the old mock array) — `limit` is a safety cap, not a page size."""
+    stmt = select(Call).outerjoin(Contact, Call.contact_id == Contact.id).outerjoin(Agent, Call.agent_id == Agent.id)
+
+    if since_days:
+        stmt = stmt.where(Call.started_at >= datetime.now(timezone.utc) - timedelta(days=since_days))
+    if direction:
+        stmt = stmt.where(Call.direction == direction)
+    if disposition:
+        stmt = stmt.where(Call.disposition.in_(disposition.split(",")))
+    if agent:
+        stmt = stmt.where(Agent.name.in_(agent.split(",")))
+    if tag:
+        tags = tag.split(",")
+        stmt = stmt.where(or_(*[Call.breach_tags.any(t) for t in tags]))
+    if search:
+        like = f"%{search}%"
+        stmt = stmt.where(or_(Contact.name.ilike(like), Contact.phone.ilike(like)))
+
+    stmt = stmt.order_by(Call.started_at.desc() if sort == "desc" else Call.started_at.asc()).limit(limit)
+
+    calls_rows = db.scalars(stmt).all()
+    calls_out = []
+    for call in calls_rows:
+        contact = db.get(Contact, call.contact_id) if call.contact_id else None
+        agent_obj = db.get(Agent, call.agent_id) if call.agent_id else None
+        calls_out.append(_to_call_out(call, contact, agent_obj))
+
+    return CallListResponse(calls=calls_out, total=len(calls_out))
+
+
+@router.post("", response_model=CallOut, status_code=201)
+def create_call(payload: CallCreate, db: Session = Depends(get_db)):
+    call = Call(**payload.model_dump())
+    db.add(call)
+    db.commit()
+    db.refresh(call)
+
+    contact = db.get(Contact, call.contact_id) if call.contact_id else None
+    agent = db.get(Agent, call.agent_id) if call.agent_id else None
+    return _to_call_out(call, contact, agent)
+
+
+@router.get("/{call_id}", response_model=CallOut)
+def get_call(call_id: uuid.UUID, db: Session = Depends(get_db)):
+    call = db.get(Call, call_id)
+    if not call:
+        raise HTTPException(status_code=404, detail="Call not found")
+
+    contact = db.get(Contact, call.contact_id) if call.contact_id else None
+    agent = db.get(Agent, call.agent_id) if call.agent_id else None
+    return _to_call_out(call, contact, agent)
+
+
+@router.patch("/{call_id}", response_model=CallOut)
+def update_call_breach(call_id: uuid.UUID, payload: CallBreachUpdate, db: Session = Depends(get_db)):
+    """QA breach-tag editing. `reason` is accepted for the audit-trail UI but not yet
+    persisted anywhere — there's no call-level audit log table yet (unlike Contacts'
+    ContactAuditLog); add one if/when this needs to be a real compliance record."""
+    call = db.get(Call, call_id)
+    if not call:
+        raise HTTPException(status_code=404, detail="Call not found")
+
+    if payload.breach_tags is not None:
+        call.breach_tags = payload.breach_tags
+    if payload.disposition is not None:
+        call.disposition = payload.disposition
+
+    db.commit()
+    db.refresh(call)
+
+    contact = db.get(Contact, call.contact_id) if call.contact_id else None
+    agent = db.get(Agent, call.agent_id) if call.agent_id else None
+    return _to_call_out(call, contact, agent)

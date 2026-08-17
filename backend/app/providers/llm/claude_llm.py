@@ -1,0 +1,28 @@
+from anthropic import Anthropic
+
+from app.providers.llm.base import ChatMessage, LLMProvider
+
+
+class ClaudeLLM(LLMProvider):
+    def __init__(self, provider_id: str, label: str, model: str, api_key: str):
+        self.id = provider_id
+        self.label = label
+        self._model = model
+        self._client = Anthropic(api_key=api_key)
+
+    def generate_reply(
+        self,
+        system_prompt: str,
+        messages: list[ChatMessage],
+        temperature: float = 0.3,
+        max_tokens: int = 512,
+    ) -> str:
+        # `temperature` is rejected ("deprecated for this model") by claude-sonnet-5 — omit it
+        # rather than guess at a replacement param; revisit if Anthropic's docs specify one.
+        response = self._client.messages.create(
+            model=self._model,
+            system=system_prompt or None,
+            messages=[{"role": m["role"], "content": m["content"]} for m in messages],
+            max_tokens=max_tokens,
+        )
+        return "".join(block.text for block in response.content if block.type == "text")

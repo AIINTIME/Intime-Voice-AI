@@ -1,0 +1,207 @@
+import uuid
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models.knowledge import KnowledgeChunk, KnowledgeCollection, KnowledgeDocument
+from app.providers.errors import ProviderNotConfigured
+from app.schemas.knowledge import (
+    CollectionCreate,
+    CollectionDetailOut,
+    CollectionListResponse,
+    CollectionOut,
+    DocumentOut,
+    RetrievalRequest,
+    RetrievalResponse,
+    RetrievedChunkOut,
+)
+from app.services import storage
+from app.services.chunking import chunk_text
+from app.services.embeddings import embed_query, embed_texts
+from app.services.text_extraction import UnsupportedFileType, extract_pages
+
+router = APIRouter(prefix="/api/kb", tags=["knowledge-base"])
+
+
+def _collection_stats(db: Session, collection: KnowledgeCollection) -> tuple[int, str, datetime]:
+    docs = db.scalars(select(KnowledgeDocument).where(KnowledgeDocument.collection_id == collection.id)).all()
+    document_count = len(docs)
+    embedding_status = "syncing" if any(d.status == "indexing" for d in docs) else "synced"
+    last_synced_at = max((d.updated_at for d in docs), default=collection.updated_at)
+    return document_count, embedding_status, last_synced_at
+
+
+def _to_collection_out(db: Session, collection: KnowledgeCollection) -> CollectionOut:
+    document_count, embedding_status, last_synced_at = _collection_stats(db, collection)
+    return CollectionOut(
+        id=collection.id,
+        name=collection.name,
+        client=collection.client,
+        document_count=document_count,
+        embedding_status=embedding_status,  # type: ignore[arg-type]
+        last_synced_at=last_synced_at,
+        created_at=collection.created_at,
+        updated_at=collection.updated_at,
+    )
+
+
+def _to_document_out(doc: KnowledgeDocument) -> DocumentOut:
+    return DocumentOut(
+        id=doc.id,
+        collection_id=doc.collection_id,
+        filename=doc.filename,
+        size_kb=max(1, doc.size_bytes // 1024),
+        indexed_status=doc.status,  # type: ignore[arg-type]
+        updated_at=doc.updated_at,
+    )
+
+
+@router.get("/collections", response_model=CollectionListResponse)
+def list_collections(client: str | None = None, db: Session = Depends(get_db)):
+    stmt = select(KnowledgeCollection)
+    if client:
+        stmt = stmt.where(KnowledgeCollection.client == client)
+    collections = db.scalars(stmt.order_by(KnowledgeCollection.updated_at.desc())).all()
+    return CollectionListResponse(collections=[_to_collection_out(db, c) for c in collections])
+
+
+@router.post("/collections", response_model=CollectionOut, status_code=201)
+def create_collection(payload: CollectionCreate, db: Session = Depends(get_db)):
+    collection = KnowledgeCollection(name=payload.name, client=payload.client)
+    db.add(collection)
+    db.commit()
+    db.refresh(collection)
+    return _to_collection_out(db, collection)
+
+
+@router.get("/collections/{collection_id}", response_model=CollectionDetailOut)
+def get_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
+    collection = db.get(KnowledgeCollection, collection_id)
+    if not collection:
+        raise HTTPException(status_code=404, detail="Collection not found")
+
+    docs = db.scalars(
+        select(KnowledgeDocument)
+        .where(KnowledgeDocument.collection_id == collection_id)
+        .order_by(KnowledgeDocument.updated_at.desc())
+    ).all()
+
+    base = _to_collection_out(db, collection)
+    return CollectionDetailOut(**base.model_dump(), documents=[_to_document_out(d) for d in docs])
+
+
+@router.delete("/collections/{collection_id}", status_code=204)
+def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
+    collection = db.get(KnowledgeCollection, collection_id)
+    if not collection:
+        raise HTTPException(status_code=404, detail="Collection not found")
+
+    doc_ids = db.scalars(select(KnowledgeDocument.id).where(KnowledgeDocument.collection_id == collection_id)).all()
+    if doc_ids:
+        db.query(KnowledgeChunk).filter(KnowledgeChunk.document_id.in_(doc_ids)).delete(synchronize_session=False)
+        db.query(KnowledgeDocument).filter(KnowledgeDocument.id.in_(doc_ids)).delete(synchronize_session=False)
+    db.delete(collection)
+    db.commit()
+    return None
+
+
+@router.post("/collections/{collection_id}/documents", response_model=DocumentOut, status_code=201)
+async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    """Real upload → extract → chunk → embed pipeline (synchronous — Phase 1 has no background
+    job queue, so this request blocks until indexing finishes or fails)."""
+    collection = db.get(KnowledgeCollection, collection_id)
+    if not collection:
+        raise HTTPException(status_code=404, detail="Collection not found")
+
+    data = await file.read()
+    filename = file.filename or "upload"
+
+    document = KnowledgeDocument(
+        collection_id=collection_id,
+        filename=filename,
+        size_bytes=len(data),
+        storage_url="",
+        status="indexing",
+    )
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+
+    try:
+        document.storage_url = storage.save_kb_document(document.id, filename, data)
+        pages = extract_pages(filename, file.content_type or "", data)
+
+        chunk_records: list[tuple[str, int | None]] = []
+        for page_index, page_text in enumerate(pages):
+            for chunk in chunk_text(page_text):
+                chunk_records.append((chunk, page_index + 1 if len(pages) > 1 else None))
+
+        if chunk_records:
+            embeddings = embed_texts([c[0] for c in chunk_records])
+            for (content, page), embedding in zip(chunk_records, embeddings):
+                db.add(KnowledgeChunk(document_id=document.id, content=content, page=page, embedding=embedding))
+
+        document.status = "indexed"
+        db.commit()
+    except (UnsupportedFileType, ProviderNotConfigured):
+        document.status = "failed"
+        db.commit()
+        raise
+    except Exception:
+        document.status = "failed"
+        db.commit()
+        raise
+
+    db.refresh(document)
+    return _to_document_out(document)
+
+
+@router.delete("/documents/{document_id}", status_code=204)
+def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db)):
+    document = db.get(KnowledgeDocument, document_id)
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    db.query(KnowledgeChunk).filter(KnowledgeChunk.document_id == document_id).delete(synchronize_session=False)
+    db.delete(document)
+    db.commit()
+    return None
+
+
+@router.post("/collections/{collection_id}/retrieve", response_model=RetrievalResponse)
+def retrieve(collection_id: uuid.UUID, payload: RetrievalRequest, db: Session = Depends(get_db)):
+    """Real vector similarity search — replaces the old mockRetrieval() which returned the
+    same 4 hardcoded chunks regardless of query."""
+    collection = db.get(KnowledgeCollection, collection_id)
+    if not collection:
+        raise HTTPException(status_code=404, detail="Collection not found")
+
+    if not payload.query.strip():
+        return RetrievalResponse(results=[])
+
+    query_embedding = embed_query(payload.query)
+
+    distance = KnowledgeChunk.embedding.cosine_distance(query_embedding)
+    stmt = (
+        select(KnowledgeChunk, KnowledgeDocument, distance.label("distance"))
+        .join(KnowledgeDocument, KnowledgeChunk.document_id == KnowledgeDocument.id)
+        .where(KnowledgeDocument.collection_id == collection_id)
+        .where(KnowledgeChunk.embedding.isnot(None))
+        .order_by(distance)
+        .limit(payload.top_k)
+    )
+    rows = db.execute(stmt).all()
+
+    results = [
+        RetrievedChunkOut(
+            id=chunk.id,
+            text=chunk.content,
+            source=f"{doc.filename} · p.{chunk.page}" if chunk.page else doc.filename,
+            score=max(0.0, 1 - dist),
+        )
+        for chunk, doc, dist in rows
+    ]
+    return RetrievalResponse(results=results)

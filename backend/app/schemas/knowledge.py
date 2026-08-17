@@ -1,0 +1,54 @@
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from app.schemas.base import CamelModel
+
+
+class CollectionCreate(CamelModel):
+    name: str
+    client: str
+
+
+class DocumentOut(CamelModel):
+    id: uuid.UUID
+    collection_id: uuid.UUID
+    filename: str
+    size_kb: int
+    indexed_status: Literal["indexed", "indexing", "failed"]
+    updated_at: datetime
+
+
+class CollectionOut(CamelModel):
+    id: uuid.UUID
+    name: str
+    client: str
+    document_count: int
+    embedding_status: Literal["synced", "syncing"]
+    last_synced_at: datetime
+    created_at: datetime
+    updated_at: datetime
+
+
+class CollectionListResponse(CamelModel):
+    collections: list[CollectionOut]
+
+
+class CollectionDetailOut(CollectionOut):
+    documents: list[DocumentOut] = []
+
+
+class RetrievalRequest(CamelModel):
+    query: str
+    top_k: int = 5
+
+
+class RetrievedChunkOut(CamelModel):
+    id: uuid.UUID
+    text: str
+    source: str
+    score: float
+
+
+class RetrievalResponse(CamelModel):
+    results: list[RetrievedChunkOut]

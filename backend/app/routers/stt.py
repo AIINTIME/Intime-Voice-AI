@@ -1,0 +1,27 @@
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+
+from app.providers.errors import ProviderNotConfigured, ProviderUnknown
+from app.providers.stt.registry import get_stt_provider
+from app.schemas.provider import STTTranscribeResponse
+
+router = APIRouter(prefix="/api/stt", tags=["stt"])
+
+
+@router.post("/transcribe", response_model=STTTranscribeResponse)
+async def transcribe(
+    provider_id: str = Form(...),
+    language: str | None = Form(default=None),
+    file: UploadFile = File(...),
+):
+    """Real replacement for the fake recording player/transcript in the Call Detail Drawer —
+    upload a real audio clip, get a real transcript back from the selected STT provider."""
+    try:
+        provider = get_stt_provider(provider_id)
+    except ProviderUnknown as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except ProviderNotConfigured as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+    audio_bytes = await file.read()
+    transcript = provider.transcribe(audio_bytes, file.content_type or "audio/wav", language)
+    return STTTranscribeResponse(transcript=transcript)
