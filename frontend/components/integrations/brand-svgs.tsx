@@ -1,6 +1,7 @@
 // Real brand marks for logos simple-icons had to pull for trademark reasons
 // (Salesforce, LinkedIn, Slack). Path data sourced from Font Awesome Free
 // 6.7.2 (CC BY 4.0) — https://fontawesome.com/license/free.
+// Microsoft mark is the official four-color flag glyph (simple public geometry).
 
 export function SalesforceMark({ size = 24, className }: { size?: number; className?: string }) {
   return (
@@ -21,6 +22,17 @@ export function LinkedInMark({ size = 24, className }: { size?: number; classNam
         fill="#fff"
         d="M135.4 416H69V202.2h66.5V416zm-33.2-243c-21.3 0-38.5-17.3-38.5-38.5S80.9 96 102.2 96c21.2 0 38.5 17.3 38.5 38.5 0 21.3-17.2 38.5-38.5 38.5zm282.1 243h-66.4V312c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9V416h-66.4V202.2h63.7v29.2h.9c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9V416z"
       />
+    </svg>
+  );
+}
+
+export function MicrosoftMark({ size = 24, className }: { size?: number; className?: string }) {
+  return (
+    <svg role="img" aria-label="Microsoft" viewBox="0 0 23 23" width={size} height={size} className={className}>
+      <rect x="1" y="1" width="10" height="10" fill="#F25022" />
+      <rect x="12" y="1" width="10" height="10" fill="#7FBA00" />
+      <rect x="1" y="12" width="10" height="10" fill="#00A4EF" />
+      <rect x="12" y="12" width="10" height="10" fill="#FFB900" />
     </svg>
   );
 }

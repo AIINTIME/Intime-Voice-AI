@@ -5,7 +5,7 @@ import * as Icons from "lucide-react";
 import { ArrowLeft, Check, Plug, Plus } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Drawer } from "@/components/ui/drawer";
-import { PurpleButton } from "@/components/agent-studio/agent-studio-shell";
+import { BlueButton } from "@/components/agent-studio/agent-studio-shell";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
 import {
@@ -234,7 +234,7 @@ function CategoryFilterButton({
       className={cn(
         "flex items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-medium transition-all",
         active
-          ? "bg-gradient-orchestration text-white shadow-neu-raised-sm dark:shadow-none"
+          ? "bg-accent-blue-500 text-white shadow-neu-raised-sm dark:shadow-none"
           : "text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/5 dark:hover:text-ink-dark"
       )}
     >
@@ -270,7 +270,7 @@ function ToolCard({ tool, added, onAdd }: { tool: CatalogTool; added: boolean; o
             "flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all",
             added
               ? "cursor-default bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success"
-              : "bg-accent-purple-50 text-accent-purple-700 hover:brightness-95 dark:bg-accent-purple-500/15 dark:text-accent-purple-300"
+              : "bg-accent-blue-50 text-accent-blue-700 hover:brightness-95 dark:bg-accent-blue-500/15 dark:text-accent-blue-300"
           )}
         >
           {added ? (
@@ -428,14 +428,14 @@ function ToolConfigureStep({
         >
           <ArrowLeft size={15} /> {t("common.back", "Back")}
         </button>
-        <PurpleButton
+        <BlueButton
           onClick={() => {
             const storedTool = form.buildStoredTool();
             if (storedTool) onSave(storedTool);
           }}
         >
           {t("agentStudio.newToolModal.saveTool", "Save Tool")}
-        </PurpleButton>
+        </BlueButton>
       </div>
     </>
   );
@@ -471,14 +471,14 @@ export function ToolConfigDrawer({
           >
             {t("common.cancel", "Cancel")}
           </button>
-          <PurpleButton
+          <BlueButton
             onClick={() => {
               const storedTool = form.buildStoredTool();
               if (storedTool) onSave(storedTool);
             }}
           >
             {t("agentStudio.newToolModal.saveTool", "Save Tool")}
-          </PurpleButton>
+          </BlueButton>
         </div>
       </div>
     </Drawer>
@@ -686,9 +686,9 @@ function CustomFunctionFields({ form }: { form: ReturnType<typeof useCustomFunct
             />
           </div>
           <div>
-            <PurpleButton disabled={!form.curlInput.trim()} onClick={form.handleParseCurl}>
+            <BlueButton disabled={!form.curlInput.trim()} onClick={form.handleParseCurl}>
               {t("agentStudio.newToolModal.customFunction.parse", "Parse & Review")}
-            </PurpleButton>
+            </BlueButton>
           </div>
         </div>
       ) : (
@@ -779,9 +779,9 @@ function CustomFunctionStep({ onBack, onSave }: { onBack: () => void; onSave: (s
         >
           <ArrowLeft size={15} /> {t("common.back", "Back")}
         </button>
-        <PurpleButton disabled={!form.canSave} onClick={() => onSave(form.buildStoredTool())}>
+        <BlueButton disabled={!form.canSave} onClick={() => onSave(form.buildStoredTool())}>
           {t("agentStudio.newToolModal.saveTool", "Save Tool")}
-        </PurpleButton>
+        </BlueButton>
       </div>
     </>
   );
@@ -817,9 +817,9 @@ export function CustomFunctionModal({
           >
             {t("common.cancel", "Cancel")}
           </button>
-          <PurpleButton disabled={!form.canSave} onClick={() => onSave(form.buildStoredTool())}>
+          <BlueButton disabled={!form.canSave} onClick={() => onSave(form.buildStoredTool())}>
             {t("agentStudio.newToolModal.saveTool", "Save Tool")}
-          </PurpleButton>
+          </BlueButton>
         </>
       }
     >

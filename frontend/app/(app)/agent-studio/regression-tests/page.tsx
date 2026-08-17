@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Plus, FlaskConical, History } from "lucide-react";
-import { AgentStudioPageHeader, ToolbarRow, ContentRegion, PurpleButton } from "@/components/agent-studio/agent-studio-shell";
+import { AgentStudioPageHeader, ToolbarRow, ContentRegion, BlueButton } from "@/components/agent-studio/agent-studio-shell";
 import { ToolbarSelect } from "@/components/calls/form-controls";
 import { ScenarioResultPill } from "@/components/agent-studio/badges";
 import { Drawer } from "@/components/ui/drawer";
@@ -57,7 +57,7 @@ export default function RegressionTestsPage() {
               className={cn(
                 "rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all duration-200 ease-soft",
                 view === v
-                  ? "bg-gradient-orchestration text-white shadow-neu-raised-sm dark:shadow-none"
+                  ? "bg-accent-blue-500 text-white shadow-neu-raised-sm dark:shadow-none"
                   : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
               )}
             >
@@ -67,9 +67,9 @@ export default function RegressionTestsPage() {
         </div>
 
         <div className="ml-auto">
-          <PurpleButton onClick={() => setNewScenarioOpen(true)}>
+          <BlueButton onClick={() => setNewScenarioOpen(true)}>
             <Plus size={15} /> {t("agentStudio.regressionTests.newScenario", "New Scenario")}
-          </PurpleButton>
+          </BlueButton>
         </div>
       </ToolbarRow>
 

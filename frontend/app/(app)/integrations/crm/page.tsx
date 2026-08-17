@@ -2,19 +2,19 @@
 
 import { useMemo, useState } from "react";
 import { Building2, RefreshCcw } from "lucide-react";
-import { IntegrationsPageHeader, ToolbarRow, ContentRegion, AmberButton } from "@/components/integrations/integrations-shell";
+import { IntegrationsPageHeader, ToolbarRow, ContentRegion, BlueButton } from "@/components/integrations/integrations-shell";
 import { ToolbarButton, ToolbarSelect } from "@/components/calls/form-controls";
 import { BrandLogo } from "@/components/integrations/brand-logo";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Drawer } from "@/components/ui/drawer";
 import { Modal } from "@/components/ui/modal";
+import { Toggle } from "@/components/settings/form-field";
 import {
   clients,
-  crmConnections,
+  crmConnections as initialCrmConnections,
   crmProviderMeta,
   crmSyncRuns,
   contactFields,
-  fmtRelative,
   fmtDateTime,
   type CRMConnection,
   type CRMProvider,
@@ -34,21 +34,44 @@ const allProviders = Object.keys(crmProviderMeta) as CRMProvider[];
 
 export default function CRMPage() {
   const t = useT();
+  const [connections, setConnections] = useState(initialCrmConnections);
   const [client, setClient] = useState("all");
   const [selected, setSelected] = useState<CRMConnection | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
   const [connectProvider, setConnectProvider] = useState<CRMProvider>("salesforce");
 
   const filtered = useMemo(
-    () => crmConnections.filter((c) => client === "all" || c.client === client),
-    [client]
+    () => connections.filter((c) => client === "all" || c.client === client),
+    [connections, client]
   );
 
-  const connectedProviderIds = new Set(filtered.map((c) => c.provider));
+  const connectedByProvider = new Map(filtered.map((c) => [c.provider, c] as const));
 
   function openConnect(provider: CRMProvider) {
     setConnectProvider(provider);
     setConnectOpen(true);
+  }
+
+  function confirmConnect(provider: CRMProvider) {
+    setConnections((prev) => [
+      ...prev,
+      {
+        id: `crm_${provider}_${Date.now()}`,
+        client: client === "all" ? clients[0] : (client as CRMConnection["client"]),
+        provider,
+        authStatus: "connected",
+        syncDirection: "inbound-only",
+        lastSyncedAt: new Date().toISOString(),
+        recordsSyncedCount: 0,
+        fieldMapping: [],
+      },
+    ]);
+    setConnectOpen(false);
+  }
+
+  function disconnect(conn: CRMConnection) {
+    setConnections((prev) => prev.filter((c) => c.id !== conn.id));
+    setSelected((s) => (s?.id === conn.id ? null : s));
   }
 
   return (
@@ -62,43 +85,33 @@ export default function CRMPage() {
           options={[{ label: t("integrations.crm.allClients", "All Clients"), value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
         />
         <div className="ml-auto">
-          <AmberButton onClick={() => openConnect("salesforce")}>
+          <BlueButton onClick={() => openConnect("salesforce")}>
             <Building2 size={15} /> {t("integrations.crm.connectCrm", "Connect CRM")}
-          </AmberButton>
+          </BlueButton>
         </div>
       </ToolbarRow>
 
-      <ContentRegion className="p-6">
-        <div className="flex flex-col gap-8">
-          {filtered.length > 0 && (
-            <section>
-              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-                {t("integrations.crm.connected", "Connected")}
-              </h3>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {filtered.map((conn) => (
-                  <ConnectedCard key={conn.id} conn={conn} onOpen={() => setSelected(conn)} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          <section>
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-              {t("integrations.crm.availableCrms", "Available CRMs")}
-            </h3>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {allProviders.map((p) => (
+      <ContentRegion className="px-12 py-6">
+        <section>
+          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+            {t("integrations.crm.availableCrms", "Available CRMs")}
+          </h3>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {allProviders.map((p) => {
+              const conn = connectedByProvider.get(p);
+              return (
                 <ProviderCard
                   key={p}
                   provider={p}
-                  connected={connectedProviderIds.has(p)}
+                  conn={conn ?? null}
                   onConnect={() => openConnect(p)}
+                  onDisconnect={() => conn && disconnect(conn)}
+                  onOpenDetail={() => conn && setSelected(conn)}
                 />
-              ))}
-            </div>
-          </section>
-        </div>
+              );
+            })}
+          </div>
+        </section>
       </ContentRegion>
 
       <CRMDetailDrawer conn={selected} onClose={() => setSelected(null)} />
@@ -107,6 +120,7 @@ export default function CRMPage() {
         provider={connectProvider}
         onProviderChange={setConnectProvider}
         onClose={() => setConnectOpen(false)}
+        onConfirm={() => confirmConnect(connectProvider)}
       />
     </>
   );
@@ -114,59 +128,65 @@ export default function CRMPage() {
 
 function ProviderCard({
   provider,
-  connected,
+  conn,
   onConnect,
+  onDisconnect,
+  onOpenDetail,
 }: {
   provider: CRMProvider;
-  connected: boolean;
+  conn: CRMConnection | null;
   onConnect: () => void;
+  onDisconnect: () => void;
+  onOpenDetail: () => void;
 }) {
   const t = useT();
   const meta = crmProviderMeta[provider];
+  const connected = !!conn;
+  const am = conn ? authStatusMeta[conn.authStatus] : null;
+
   return (
-    <button
-      onClick={onConnect}
-      disabled={connected}
+    <div
+      onClick={connected ? onOpenDetail : undefined}
+      role={connected ? "button" : undefined}
       className={cn(
-        "group flex flex-col items-center justify-center gap-2 rounded-xl border border-ink/10 bg-white/70 px-3 py-4 text-center shadow-neu-raised-sm backdrop-blur-lg transition-all duration-200 ease-soft",
+        "group flex flex-col items-start gap-3 rounded-xl border border-ink/10 bg-white/70 p-4 text-left shadow-neu-raised-sm backdrop-blur-lg transition-all duration-200 ease-soft",
         "dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none",
-        connected ? "cursor-default opacity-60" : "hover:-translate-y-0.5 hover:shadow-xl hover:border-accent-amber-300 dark:hover:shadow-none dark:hover:border-accent-amber-500/40"
+        connected
+          ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-xl dark:hover:shadow-none"
+          : "hover:-translate-y-0.5 hover:shadow-xl hover:border-accent-blue-300 dark:hover:shadow-none dark:hover:border-accent-blue-500/40"
       )}
     >
-      <BrandLogo icon={meta.icon} customMark={meta.customMark} fallback={meta.fallback} size={28} />
-      <span className="line-clamp-1 text-xs font-semibold text-ink dark:text-ink-dark">{meta.label}</span>
-      {connected ? (
-        <span className="text-[10px] font-medium text-status-success-text dark:text-status-success">{t("integrations.crm.status.connected", "Connected")}</span>
-      ) : (
-        <span className="text-[10px] font-medium text-accent-amber-600 opacity-0 transition-opacity group-hover:opacity-100 dark:text-accent-amber-400">
-          {t("integrations.crm.connect", "Connect")}
-        </span>
-      )}
-    </button>
-  );
-}
-
-function ConnectedCard({ conn, onOpen }: { conn: CRMConnection; onOpen: () => void }) {
-  const t = useT();
-  const meta = crmProviderMeta[conn.provider];
-  const am = authStatusMeta[conn.authStatus];
-
-  return (
-    <button
-      onClick={onOpen}
-      className="flex flex-col gap-2.5 rounded-xl border border-ink/10 bg-white/70 p-3.5 text-left shadow-neu-raised-sm backdrop-blur-lg transition-all duration-200 ease-soft hover:-translate-y-0.5 hover:shadow-xl dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none dark:hover:shadow-none"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <BrandLogo icon={meta.icon} customMark={meta.customMark} fallback={meta.fallback} size={26} />
-        <StatusPill status={am.status} className="shrink-0">{t(am.key, am.fallback)}</StatusPill>
+      <div className="flex w-full items-center gap-3">
+        <BrandLogo icon={meta.icon} customMark={meta.customMark} fallback={meta.fallback} size={28} className="shrink-0" />
+        <div className="flex flex-1 flex-col">
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-ink dark:text-ink-dark">
+            {meta.label}
+            {meta.badge && (
+              <span className="text-[10px] font-semibold text-accent-blue-600 dark:text-accent-blue-400">{meta.badge}</span>
+            )}
+          </span>
+        </div>
+        <Toggle
+          checked={connected}
+          onChange={(v) => (v ? onConnect() : onDisconnect())}
+        />
       </div>
-      <div>
-        <p className="line-clamp-1 font-display text-sm font-bold text-ink dark:text-ink-dark">{meta.label}</p>
-        <p className="line-clamp-1 text-[11px] text-ink-muted dark:text-ink-dark-muted">
-          {conn.client} · {conn.recordsSyncedCount.toLocaleString()} synced · {fmtRelative(conn.lastSyncedAt)}
-        </p>
+      <p className="text-xs leading-snug text-ink-muted dark:text-ink-dark-muted">{meta.description}</p>
+      <div className="mt-auto flex items-center gap-2 pt-1">
+        {meta.category && (
+          <span className="rounded-md border border-ink/10 bg-base px-2 py-1 text-[11px] font-medium text-ink-muted dark:border-white/10 dark:bg-base-dark dark:text-ink-dark-muted">
+            {meta.category}
+          </span>
+        )}
+        {connected && am ? (
+          <StatusPill status={am.status}>{t(am.key, am.fallback)}</StatusPill>
+        ) : (
+          <span className="text-[11px] font-medium text-accent-blue-600 opacity-0 transition-opacity group-hover:opacity-100 dark:text-accent-blue-400">
+            {t("integrations.crm.connect", "Connect")}
+          </span>
+        )}
       </div>
-    </button>
+    </div>
   );
 }
 
@@ -340,11 +360,13 @@ function ConnectCRMModal({
   provider,
   onProviderChange,
   onClose,
+  onConfirm,
 }: {
   open: boolean;
   provider: CRMProvider;
   onProviderChange: (p: CRMProvider) => void;
   onClose: () => void;
+  onConfirm: () => void;
 }) {
   const t = useT();
   const meta = crmProviderMeta[provider];
@@ -361,7 +383,7 @@ function ConnectCRMModal({
           <ToolbarButton variant="secondary" onClick={onClose}>
             {t("common.cancel", "Cancel")}
           </ToolbarButton>
-          <AmberButton onClick={onClose}>{oauth ? t("integrations.crm.continueToOAuth", "Continue to OAuth") : t("integrations.crm.connect", "Connect")}</AmberButton>
+          <BlueButton onClick={onConfirm}>{oauth ? t("integrations.crm.continueToOAuth", "Continue to OAuth") : t("integrations.crm.connect", "Connect")}</BlueButton>
         </>
       }
     >
@@ -386,7 +408,7 @@ function ConnectCRMModal({
         </div>
 
         {oauth ? (
-          <div className="rounded-xl bg-accent-amber-50 px-4 py-3 text-sm text-accent-amber-700 dark:bg-accent-amber-500/10 dark:text-accent-amber-300">
+          <div className="rounded-xl bg-accent-blue-50 px-4 py-3 text-sm text-accent-blue-700 dark:bg-accent-blue-500/10 dark:text-accent-blue-300">
             {t("integrations.crm.oauthRedirectNotice", "You'll be redirected to {{provider}} to authorize VoiceOps. Field mapping is configured after authorization completes.").replace("{{provider}}", meta.label)}
           </div>
         ) : (

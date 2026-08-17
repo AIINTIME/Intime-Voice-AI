@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import { Modal } from "@/components/ui/modal";
+<<<<<<< HEAD:components/agent-studio/new-collection-modal.tsx
+import { BlueButton } from "@/components/agent-studio/agent-studio-shell";
+import { cn } from "@/lib/utils";
+=======
 import { PurpleButton } from "@/components/agent-studio/agent-studio-shell";
+>>>>>>> 4a3f44d2a73afcd5aea6536f8223c156dca01735:frontend/Intime-Voice-AI/components/agent-studio/new-collection-modal.tsx
 import { useT } from "@/lib/i18n/language-provider";
 import { createCollection, type KnowledgeCollectionRecord } from "@/lib/api/knowledge";
 import { clients } from "@/lib/calls-data";
@@ -75,9 +80,15 @@ export function NewCollectionModal({
           >
             {t("common.cancel", "Cancel")}
           </button>
+<<<<<<< HEAD:components/agent-studio/new-collection-modal.tsx
+          <BlueButton disabled={!canSave} onClick={handleSave}>
+            {t("agentStudio.newCollectionModal.create", "Create Collection")}
+          </BlueButton>
+=======
           <PurpleButton disabled={!canSave} onClick={handleSave}>
             {saving ? t("common.saving", "Saving…") : t("agentStudio.newCollectionModal.create", "Create Collection")}
           </PurpleButton>
+>>>>>>> 4a3f44d2a73afcd5aea6536f8223c156dca01735:frontend/Intime-Voice-AI/components/agent-studio/new-collection-modal.tsx
         </>
       }
     >

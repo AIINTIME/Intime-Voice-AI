@@ -2,15 +2,16 @@
 
 import { useMemo, useState } from "react";
 import { MessageCircleMore, RefreshCcw, Send } from "lucide-react";
-import { IntegrationsPageHeader, ToolbarRow, ContentRegion, AmberButton } from "@/components/integrations/integrations-shell";
+import { IntegrationsPageHeader, ToolbarRow, ContentRegion, BlueButton } from "@/components/integrations/integrations-shell";
 import { ToolbarButton, ToolbarSelect } from "@/components/calls/form-controls";
 import { BrandLogo } from "@/components/integrations/brand-logo";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Drawer } from "@/components/ui/drawer";
 import { Modal } from "@/components/ui/modal";
+import { Toggle } from "@/components/settings/form-field";
 import {
   clients,
-  omnichannelChannels,
+  omnichannelChannels as initialOmnichannelChannels,
   messageTemplates,
   leadChannelMeta,
   fmtRelative,
@@ -39,21 +40,43 @@ const allChannels = Object.keys(leadChannelMeta) as LeadChannelProvider[];
 
 export default function OmnichannelPage() {
   const t = useT();
+  const [channels, setChannels] = useState(initialOmnichannelChannels);
   const [client, setClient] = useState("all");
   const [selected, setSelected] = useState<OmnichannelChannel | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
   const [connectType, setConnectType] = useState<LeadChannelProvider>("whatsapp");
 
   const filtered = useMemo(
-    () => omnichannelChannels.filter((c) => client === "all" || c.client === client),
-    [client]
+    () => channels.filter((c) => client === "all" || c.client === client),
+    [channels, client]
   );
 
-  const connectedTypeIds = new Set(filtered.map((c) => c.type));
+  const connectedByType = new Map(filtered.map((c) => [c.type, c] as const));
 
   function openConnect(type: LeadChannelProvider) {
     setConnectType(type);
     setConnectOpen(true);
+  }
+
+  function confirmConnect(type: LeadChannelProvider) {
+    setChannels((prev) => [
+      ...prev,
+      {
+        id: `ch_${type}_${Date.now()}`,
+        client: client === "all" ? clients[0] : (client as OmnichannelChannel["client"]),
+        type,
+        provider: leadChannelMeta[type].label,
+        senderId: "",
+        authStatus: "connected",
+        templateCount: 0,
+      },
+    ]);
+    setConnectOpen(false);
+  }
+
+  function disconnect(channel: OmnichannelChannel) {
+    setChannels((prev) => prev.filter((c) => c.id !== channel.id));
+    setSelected((s) => (s?.id === channel.id ? null : s));
   }
 
   return (
@@ -67,43 +90,33 @@ export default function OmnichannelPage() {
           options={[{ label: t("integrations.omnichannel.allClients", "All Clients"), value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
         />
         <div className="ml-auto">
-          <AmberButton onClick={() => openConnect("whatsapp")}>
+          <BlueButton onClick={() => openConnect("whatsapp")}>
             <MessageCircleMore size={15} /> {t("integrations.omnichannel.connectChannel", "Connect Channel")}
-          </AmberButton>
+          </BlueButton>
         </div>
       </ToolbarRow>
 
-      <ContentRegion className="p-6">
-        <div className="flex flex-col gap-8">
-          {filtered.length > 0 && (
-            <section>
-              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-                {t("integrations.omnichannel.connected", "Connected")}
-              </h3>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {filtered.map((ch) => (
-                  <ConnectedCard key={ch.id} channel={ch} onOpen={() => setSelected(ch)} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          <section>
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-              {t("integrations.omnichannel.availableChannels", "Available Lead Channels")}
-            </h3>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {allChannels.map((type) => (
+      <ContentRegion className="px-12 py-6">
+        <section>
+          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+            {t("integrations.omnichannel.availableChannels", "Available Lead Channels")}
+          </h3>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {allChannels.map((type) => {
+              const channel = connectedByType.get(type);
+              return (
                 <ProviderCard
                   key={type}
                   type={type}
-                  connected={connectedTypeIds.has(type)}
+                  channel={channel ?? null}
                   onConnect={() => openConnect(type)}
+                  onDisconnect={() => channel && disconnect(channel)}
+                  onOpenDetail={() => channel && setSelected(channel)}
                 />
-              ))}
-            </div>
-          </section>
-        </div>
+              );
+            })}
+          </div>
+        </section>
       </ContentRegion>
 
       <ChannelDetailDrawer channel={selected} onClose={() => setSelected(null)} />
@@ -112,6 +125,7 @@ export default function OmnichannelPage() {
         type={connectType}
         onTypeChange={setConnectType}
         onClose={() => setConnectOpen(false)}
+        onConfirm={() => confirmConnect(connectType)}
       />
     </>
   );
@@ -119,60 +133,65 @@ export default function OmnichannelPage() {
 
 function ProviderCard({
   type,
-  connected,
+  channel,
   onConnect,
+  onDisconnect,
+  onOpenDetail,
 }: {
   type: LeadChannelProvider;
-  connected: boolean;
+  channel: OmnichannelChannel | null;
   onConnect: () => void;
+  onDisconnect: () => void;
+  onOpenDetail: () => void;
 }) {
   const t = useT();
   const meta = leadChannelMeta[type];
+  const connected = !!channel;
+  const am = channel ? authStatusMeta[channel.authStatus] : null;
+
   return (
-    <button
-      onClick={onConnect}
-      disabled={connected}
+    <div
+      onClick={connected ? onOpenDetail : undefined}
+      role={connected ? "button" : undefined}
       className={cn(
-        "group flex flex-col items-center justify-center gap-2 rounded-xl border border-ink/10 bg-white/70 px-3 py-4 text-center shadow-neu-raised-sm backdrop-blur-lg transition-all duration-200 ease-soft",
+        "group flex flex-col items-start gap-3 rounded-xl border border-ink/10 bg-white/70 p-4 text-left shadow-neu-raised-sm backdrop-blur-lg transition-all duration-200 ease-soft",
         "dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none",
-        connected ? "cursor-default opacity-60" : "hover:-translate-y-0.5 hover:shadow-xl hover:border-accent-amber-300 dark:hover:shadow-none dark:hover:border-accent-amber-500/40"
+        connected
+          ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-xl dark:hover:shadow-none"
+          : "hover:-translate-y-0.5 hover:shadow-xl hover:border-accent-blue-300 dark:hover:shadow-none dark:hover:border-accent-blue-500/40"
       )}
     >
-      <BrandLogo icon={meta.icon} customMark={meta.customMark} fallback={meta.fallback} size={28} />
-      <span className="line-clamp-1 text-xs font-semibold text-ink dark:text-ink-dark">{meta.label}</span>
-      {connected ? (
-        <span className="text-[10px] font-medium text-status-success-text dark:text-status-success">{t("integrations.omnichannel.status.connected", "Connected")}</span>
-      ) : (
-        <span className="text-[10px] font-medium text-accent-amber-600 opacity-0 transition-opacity group-hover:opacity-100 dark:text-accent-amber-400">
-          {t("integrations.omnichannel.connect", "Connect")}
-        </span>
-      )}
-    </button>
-  );
-}
-
-function ConnectedCard({ channel, onOpen }: { channel: OmnichannelChannel; onOpen: () => void }) {
-  const t = useT();
-  const meta = leadChannelMeta[channel.type];
-  const am = authStatusMeta[channel.authStatus];
-
-  return (
-    <button
-      onClick={onOpen}
-      className="flex flex-col gap-2.5 rounded-xl border border-ink/10 bg-white/70 p-3.5 text-left shadow-neu-raised-sm backdrop-blur-lg transition-all duration-200 ease-soft hover:-translate-y-0.5 hover:shadow-xl dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none dark:hover:shadow-none"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <BrandLogo icon={meta.icon} customMark={meta.customMark} fallback={meta.fallback} size={26} />
-        <StatusPill status={am.status} className="shrink-0">{t(am.key, am.fallback)}</StatusPill>
+      <div className="flex w-full items-center gap-3">
+        <BrandLogo icon={meta.icon} customMark={meta.customMark} fallback={meta.fallback} size={28} className="shrink-0" />
+        <div className="flex flex-1 flex-col">
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-ink dark:text-ink-dark">
+            {meta.label}
+            {meta.badge && (
+              <span className="text-[10px] font-semibold text-accent-blue-600 dark:text-accent-blue-400">{meta.badge}</span>
+            )}
+          </span>
+        </div>
+        <Toggle
+          checked={connected}
+          onChange={(v) => (v ? onConnect() : onDisconnect())}
+        />
       </div>
-      <div>
-        <p className="line-clamp-1 font-display text-sm font-bold text-ink dark:text-ink-dark">{meta.label}</p>
-        <p className="line-clamp-1 text-[11px] text-ink-muted dark:text-ink-dark-muted">{channel.client}</p>
-        <p className="mt-0.5 truncate font-mono text-[11px] text-ink-muted dark:text-ink-dark-muted" title={channel.senderId}>
-          {channel.senderId}
-        </p>
+      <p className="text-xs leading-snug text-ink-muted dark:text-ink-dark-muted">{meta.description}</p>
+      <div className="mt-auto flex items-center gap-2 pt-1">
+        {meta.category && (
+          <span className="rounded-md border border-ink/10 bg-base px-2 py-1 text-[11px] font-medium text-ink-muted dark:border-white/10 dark:bg-base-dark dark:text-ink-dark-muted">
+            {meta.category}
+          </span>
+        )}
+        {connected && am ? (
+          <StatusPill status={am.status}>{t(am.key, am.fallback)}</StatusPill>
+        ) : (
+          <span className="text-[11px] font-medium text-accent-blue-600 opacity-0 transition-opacity group-hover:opacity-100 dark:text-accent-blue-400">
+            {t("integrations.omnichannel.connect", "Connect")}
+          </span>
+        )}
       </div>
-    </button>
+    </div>
   );
 }
 
@@ -207,9 +226,9 @@ function ChannelDetailDrawer({ channel, onClose }: { channel: OmnichannelChannel
               >
                 <RefreshCcw size={14} className={cn(syncing && "animate-spin")} /> {syncing ? t("integrations.omnichannel.syncing", "Syncing…") : t("integrations.omnichannel.syncTemplateStatus", "Sync Template Status")}
               </ToolbarButton>
-              <AmberButton onClick={() => setTestSent(true)}>
+              <BlueButton onClick={() => setTestSent(true)}>
                 <Send size={14} /> {t("integrations.omnichannel.sendTestMessage", "Send Test Message")}
-              </AmberButton>
+              </BlueButton>
             </div>
           </div>
 
@@ -287,11 +306,13 @@ function ConnectChannelModal({
   type,
   onTypeChange,
   onClose,
+  onConfirm,
 }: {
   open: boolean;
   type: LeadChannelProvider;
   onTypeChange: (t: LeadChannelProvider) => void;
   onClose: () => void;
+  onConfirm: () => void;
 }) {
   const t = useT();
   const meta = leadChannelMeta[type];
@@ -308,7 +329,7 @@ function ConnectChannelModal({
           <ToolbarButton variant="secondary" onClick={onClose}>
             {t("common.cancel", "Cancel")}
           </ToolbarButton>
-          <AmberButton onClick={onClose}>{oauth ? t("integrations.omnichannel.continueToOAuth", "Continue to OAuth") : t("integrations.omnichannel.connect", "Connect")}</AmberButton>
+          <BlueButton onClick={onConfirm}>{oauth ? t("integrations.omnichannel.continueToOAuth", "Continue to OAuth") : t("integrations.omnichannel.connect", "Connect")}</BlueButton>
         </>
       }
     >
@@ -333,7 +354,7 @@ function ConnectChannelModal({
         </div>
 
         {oauth ? (
-          <div className="rounded-xl bg-accent-amber-50 px-4 py-3 text-sm text-accent-amber-700 dark:bg-accent-amber-500/10 dark:text-accent-amber-300">
+          <div className="rounded-xl bg-accent-blue-50 px-4 py-3 text-sm text-accent-blue-700 dark:bg-accent-blue-500/10 dark:text-accent-blue-300">
             {t("integrations.omnichannel.oauthRedirectNotice", "You'll be redirected to {{provider}} to authorize VoiceOps.").replace("{{provider}}", meta.label)}
           </div>
         ) : (

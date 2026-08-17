@@ -138,6 +138,7 @@ const config: Config = {
       fontFamily: {
         display: ["var(--font-merriweather)", "Georgia", "serif"],
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
+        montserrat: ["var(--font-montserrat)", "system-ui", "sans-serif"],
       },
       borderRadius: {
         xl2: "1rem",

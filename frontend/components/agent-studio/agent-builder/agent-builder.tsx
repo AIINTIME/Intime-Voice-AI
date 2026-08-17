@@ -7,7 +7,7 @@ import type { AgentVersion } from "@/lib/agent-studio-data";
 import { agentVersions, regressionScenarios } from "@/lib/agent-studio-data";
 import { updateAgent, type AgentRecord as Agent, type AgentStatus } from "@/lib/api/agents";
 import { AgentStatusDropdown, RegressionResultPill } from "@/components/agent-studio/badges";
-import { PurpleButton, TealButton } from "@/components/agent-studio/agent-studio-shell";
+import { BlueButton, TealButton } from "@/components/agent-studio/agent-studio-shell";
 import { useT } from "@/lib/i18n/language-provider";
 
 import { BasicSettingsTab } from "./tabs/basic-settings-tab";
@@ -195,9 +195,9 @@ export function AgentBuilder({ agent: initialAgent, onStatusChange }: { agent: A
           <TealButton onClick={runSuite} disabled={runInProgress}>
             <FlaskConical size={14} /> {t("agentStudio.builder.runRegressionSuite", "Run Regression Suite")}
           </TealButton>
-          <PurpleButton onClick={publishVersion} disabled={!regressionPassed} title={publishBlockedReason}>
+          <BlueButton onClick={publishVersion} disabled={!regressionPassed} title={publishBlockedReason}>
             <Rocket size={14} /> {currentVersion?.isPublished ? t("agentStudio.builder.published", "Published") : t("agentStudio.builder.publishVersion", "Publish Version")}
-          </PurpleButton>
+          </BlueButton>
         </div>
       </div>
 

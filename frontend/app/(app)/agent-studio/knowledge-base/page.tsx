@@ -1,8 +1,14 @@
 "use client";
 
+<<<<<<< HEAD:app/(app)/agent-studio/knowledge-base/page.tsx
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Plus, Search, UploadCloud, FileText, Database } from "lucide-react";
+import { AgentStudioPageHeader, ToolbarRow, ContentRegion, BlueButton } from "@/components/agent-studio/agent-studio-shell";
+=======
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Plus, Search, UploadCloud, FileText, Database, Trash2, Loader2 } from "lucide-react";
 import { AgentStudioPageHeader, ToolbarRow, ContentRegion, PurpleButton } from "@/components/agent-studio/agent-studio-shell";
+>>>>>>> 4a3f44d2a73afcd5aea6536f8223c156dca01735:frontend/Intime-Voice-AI/app/(app)/agent-studio/knowledge-base/page.tsx
 import { ToolbarSelect, ToolbarSearch } from "@/components/calls/form-controls";
 import { GlassCard } from "@/components/ui/glass-card";
 import { EmbeddingStatusPill } from "@/components/agent-studio/badges";
@@ -69,9 +75,9 @@ function CollectionList({ onOpen }: { onOpen: (id: string) => void }) {
         />
         <ToolbarSearch value={search} onChange={setSearch} placeholder={t("agentStudio.knowledgeBase.searchPlaceholder", "Search collections…")} />
         <div className="ml-auto">
-          <PurpleButton onClick={() => setNewCollectionOpen(true)}>
+          <BlueButton onClick={() => setNewCollectionOpen(true)}>
             <Plus size={15} /> {t("agentStudio.knowledgeBase.newCollection", "New Collection")}
-          </PurpleButton>
+          </BlueButton>
         </div>
       </ToolbarRow>
 

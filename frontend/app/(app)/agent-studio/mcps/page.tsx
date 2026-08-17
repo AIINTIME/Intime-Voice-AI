@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Plug, Eye, EyeOff, Wifi } from "lucide-react";
-import { AgentStudioPageHeader, ToolbarRow, ContentRegion, PurpleButton, TealButton } from "@/components/agent-studio/agent-studio-shell";
+import { AgentStudioPageHeader, ToolbarRow, ContentRegion, BlueButton, TealButton } from "@/components/agent-studio/agent-studio-shell";
 import { MCPAuthPill } from "@/components/agent-studio/badges";
 import { Modal } from "@/components/ui/modal";
 import { ToolbarButton } from "@/components/calls/form-controls";
@@ -37,9 +37,9 @@ export default function MCPsPage() {
 
       <ToolbarRow>
         <div className="ml-auto">
-          <PurpleButton onClick={() => setAddOpen(true)}>
+          <BlueButton onClick={() => setAddOpen(true)}>
             <Plug size={15} /> {t("agentStudio.mcps.addConnection", "Add MCP Connection")}
-          </PurpleButton>
+          </BlueButton>
         </div>
       </ToolbarRow>
 
@@ -164,7 +164,7 @@ function AddMCPModal({ open, onClose }: { open: boolean; onClose: () => void }) 
           <ToolbarButton variant="secondary" onClick={onClose}>
             {t("common.cancel", "Cancel")}
           </ToolbarButton>
-          <PurpleButton onClick={onClose}>{t("agentStudio.mcps.addModal.connect", "Connect")}</PurpleButton>
+          <BlueButton onClick={onClose}>{t("agentStudio.mcps.addModal.connect", "Connect")}</BlueButton>
         </>
       }
     >

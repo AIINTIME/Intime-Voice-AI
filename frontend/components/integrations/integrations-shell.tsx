@@ -30,8 +30,8 @@ export function IntegrationsSubTabs() {
               "flex flex-1 items-center justify-center rounded-xl px-3 py-2.5 text-center text-sm font-medium backdrop-blur-md transition-all duration-200 ease-soft",
               active
                 ? cn(
-                    "border border-accent-amber-500 bg-accent-amber-500 text-white shadow-md hover:bg-accent-amber-600",
-                    "dark:border-accent-amber-500 dark:bg-accent-amber-500 dark:text-white dark:shadow-none dark:hover:bg-accent-amber-600"
+                    "border border-accent-blue-500 bg-accent-blue-500 text-white shadow-md hover:bg-accent-blue-600",
+                    "dark:border-accent-blue-500 dark:bg-accent-blue-500 dark:text-white dark:shadow-none dark:hover:bg-accent-blue-600"
                   )
                 : cn(
                     "border border-white/60 bg-white/70 text-ink shadow-sm hover:bg-white/90",
@@ -98,8 +98,8 @@ export function ContentRegion({
   );
 }
 
-/** Amber-accented primary button — Integrations' bridge-to-external domain color. Connect/Add actions only, never repurposed as a warning color. */
-export function AmberButton({
+/** Blue-accented primary button — matches the active sub-tab color. Connect/Add actions only. */
+export function BlueButton({
   onClick,
   children,
   className,
@@ -121,7 +121,7 @@ export function AmberButton({
       disabled={disabled}
       title={title}
       className={cn(
-        "flex items-center gap-2 rounded-xl bg-gradient-bridge px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 dark:shadow-none",
+        "flex items-center gap-2 rounded-xl border border-accent-blue-500 bg-accent-blue-500 px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:bg-accent-blue-600 active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 dark:shadow-none dark:hover:bg-accent-blue-600",
         className
       )}
     >

@@ -2,9 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+<<<<<<< HEAD:app/(app)/agent-studio/agents/page.tsx
+import { Bot, PhoneIncoming, PhoneOutgoing, Pencil, Trash2 } from "lucide-react";
+import { AgentStudioPageHeader, ToolbarRow, ContentRegion, BlueButton } from "@/components/agent-studio/agent-studio-shell";
+=======
 import { useRouter } from "next/navigation";
 import { Bot, PhoneIncoming, PhoneOutgoing, Pencil, Trash2, Loader2 } from "lucide-react";
 import { AgentStudioPageHeader, ToolbarRow, ContentRegion, PurpleButton } from "@/components/agent-studio/agent-studio-shell";
+>>>>>>> 4a3f44d2a73afcd5aea6536f8223c156dca01735:frontend/Intime-Voice-AI/app/(app)/agent-studio/agents/page.tsx
 import { ToolbarSelect, ToolbarSearch } from "@/components/calls/form-controls";
 import { GlassCard } from "@/components/ui/glass-card";
 import { AgentStatusDropdown, RegressionResultPill } from "@/components/agent-studio/badges";
@@ -95,10 +100,16 @@ export default function AgentsPage() {
         />
         <ToolbarSearch value={search} onChange={setSearch} placeholder={t("agentStudio.agents.list.searchPlaceholder", "Search by name…")} />
         <div className="ml-auto">
+<<<<<<< HEAD:app/(app)/agent-studio/agents/page.tsx
+          <BlueButton onClick={() => setNewAgentOpen(true)}>
+            <Bot size={15} /> {t("agentStudio.agents.list.newAgent", "New Agent")}
+          </BlueButton>
+=======
           <PurpleButton onClick={createNewAgent} disabled={creating}>
             {creating ? <Loader2 size={15} className="animate-spin" /> : <Bot size={15} />}
             {t("agentStudio.agents.list.newAgent", "New Agent")}
           </PurpleButton>
+>>>>>>> 4a3f44d2a73afcd5aea6536f8223c156dca01735:frontend/Intime-Voice-AI/app/(app)/agent-studio/agents/page.tsx
         </div>
       </ToolbarRow>
 
