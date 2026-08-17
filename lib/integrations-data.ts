@@ -56,21 +56,24 @@ interface ProviderMeta {
   icon?: keyof typeof import("simple-icons");
   customMark?: import("@/components/integrations/brand-logo").CustomMarkKey;
   fallback?: { initial: string; color: string };
+  description?: string;
+  category?: string;
+  badge?: string;
 }
 
 // Top 9 CRMs. Where simple-icons has no real mark for the brand (pulled for
 // trademark reasons, or never added), a locally-vendored SVG (customMark) or
 // a colored initial badge stands in — see components/integrations/brand-logo.tsx.
 export const crmProviderMeta: Record<CRMProvider, ProviderMeta> = {
-  salesforce: { label: "Salesforce", authMode: "oauth", customMark: "salesforce" },
-  hubspot: { label: "HubSpot", authMode: "oauth", icon: "siHubspot" },
-  zoho: { label: "Zoho CRM", authMode: "oauth", icon: "siZoho" },
-  "microsoft-dynamics-365": { label: "Microsoft Dynamics 365", authMode: "oauth", fallback: { initial: "D365", color: "#0078D4" } },
-  pipedrive: { label: "Pipedrive", authMode: "oauth", fallback: { initial: "PD", color: "#000000" } },
-  "zendesk-sell": { label: "Zendesk Sell", authMode: "oauth", icon: "siZendesk" },
-  sap: { label: "SAP", authMode: "oauth", icon: "siSap" },
-  leadsquared: { label: "LeadSquared", authMode: "api-key", fallback: { initial: "LSQ", color: "#4C9AFF" } },
-  freshsales: { label: "Freshsales", authMode: "api-key", fallback: { initial: "FS", color: "#D63D8A" } },
+  salesforce: { label: "Salesforce", authMode: "oauth", customMark: "salesforce", description: "Connect your Salesforce data for instant AI analysis", category: "CRM" },
+  hubspot: { label: "HubSpot", authMode: "oauth", icon: "siHubspot", description: "Connect your HubSpot data for instant AI analysis", category: "CRM" },
+  zoho: { label: "Zoho CRM", authMode: "oauth", icon: "siZoho", description: "Connect your Zoho CRM data for instant AI analysis", category: "CRM" },
+  "microsoft-dynamics-365": { label: "Microsoft Dynamics 365", authMode: "oauth", fallback: { initial: "D365", color: "#0078D4" }, description: "Connect your Dynamics 365 data for instant AI analysis", category: "CRM", badge: "New" },
+  pipedrive: { label: "Pipedrive", authMode: "oauth", fallback: { initial: "PD", color: "#000000" }, description: "Connect your Pipedrive data for instant AI analysis", category: "CRM" },
+  "zendesk-sell": { label: "Zendesk Sell", authMode: "oauth", icon: "siZendesk", description: "Connect your Zendesk Sell data for instant AI analysis", category: "CRM" },
+  sap: { label: "SAP", authMode: "oauth", icon: "siSap", description: "Connect your SAP data for instant AI analysis", category: "CRM" },
+  leadsquared: { label: "LeadSquared", authMode: "api-key", fallback: { initial: "LSQ", color: "#4C9AFF" }, description: "Connect your LeadSquared data for instant AI analysis", category: "CRM" },
+  freshsales: { label: "Freshsales", authMode: "api-key", fallback: { initial: "FS", color: "#D63D8A" }, description: "Connect your Freshsales data for instant AI analysis", category: "CRM" },
 };
 
 // The VoiceOps Contact fields a CRM field can map onto.
@@ -200,21 +203,21 @@ export type TemplateStatus = "approved" | "pending" | "rejected";
 
 // Top 15 lead channels. Same real-logo-or-fallback rule as CRM providers.
 export const leadChannelMeta: Record<LeadChannelProvider, ProviderMeta> = {
-  whatsapp: { label: "WhatsApp Business API", authMode: "oauth", icon: "siWhatsapp" },
-  sms: { label: "SMS", authMode: "api-key", fallback: { initial: "SMS", color: "#6B7280" } },
-  instagram: { label: "Instagram DMs", authMode: "oauth", icon: "siInstagram" },
-  messenger: { label: "Facebook Messenger", authMode: "oauth", icon: "siMessenger" },
-  telegram: { label: "Telegram", authMode: "oauth", icon: "siTelegram" },
-  linkedin: { label: "LinkedIn", authMode: "oauth", customMark: "linkedin" },
-  "google-business-messages": { label: "Google Business Messages", authMode: "oauth", icon: "siGooglemessages" },
-  email: { label: "Email", authMode: "api-key", icon: "siGmail" },
-  slack: { label: "Slack", authMode: "oauth", customMark: "slack" },
-  tiktok: { label: "TikTok", authMode: "oauth", icon: "siTiktok" },
-  snapchat: { label: "Snapchat", authMode: "oauth", icon: "siSnapchat" },
-  wechat: { label: "WeChat", authMode: "api-key", icon: "siWechat" },
-  line: { label: "LINE", authMode: "oauth", icon: "siLine" },
-  viber: { label: "Viber", authMode: "api-key", icon: "siViber" },
-  twilio: { label: "Twilio", authMode: "api-key", fallback: { initial: "TW", color: "#F22F46" } },
+  whatsapp: { label: "WhatsApp Business API", authMode: "oauth", icon: "siWhatsapp", description: "Analyze your data and manage your campaigns in WhatsApp", category: "Messaging" },
+  sms: { label: "SMS", authMode: "api-key", fallback: { initial: "SMS", color: "#6B7280" }, description: "Connect your SMS gateway for instant AI analysis", category: "Messaging" },
+  instagram: { label: "Instagram DMs", authMode: "oauth", icon: "siInstagram", description: "Analyze your data and manage your campaigns in Instagram", category: "Social" },
+  messenger: { label: "Facebook Messenger", authMode: "oauth", icon: "siMessenger", description: "Analyze your data and manage your campaigns in Messenger", category: "Social" },
+  telegram: { label: "Telegram", authMode: "oauth", icon: "siTelegram", description: "Connect your Telegram bot for instant AI analysis", category: "Messaging" },
+  linkedin: { label: "LinkedIn", authMode: "oauth", customMark: "linkedin", description: "Analyze your data and manage your campaigns in LinkedIn", category: "Social", badge: "New" },
+  "google-business-messages": { label: "Google Business Messages", authMode: "oauth", icon: "siGooglemessages", description: "Connect Google Business Messages for instant AI analysis", category: "Messaging" },
+  email: { label: "Email", authMode: "api-key", icon: "siGmail", description: "Connect your inbox for instant AI analysis", category: "Email" },
+  slack: { label: "Slack", authMode: "oauth", customMark: "slack", description: "Connect your Slack workspace for instant AI analysis", category: "Integration" },
+  tiktok: { label: "TikTok", authMode: "oauth", icon: "siTiktok", description: "Analyze your data and manage your campaigns in TikTok", category: "Social", badge: "New" },
+  snapchat: { label: "Snapchat", authMode: "oauth", icon: "siSnapchat", description: "Analyze your data and manage your campaigns in Snapchat", category: "Social" },
+  wechat: { label: "WeChat", authMode: "api-key", icon: "siWechat", description: "Connect your WeChat account for instant AI analysis", category: "Messaging" },
+  line: { label: "LINE", authMode: "oauth", icon: "siLine", description: "Connect your LINE account for instant AI analysis", category: "Messaging" },
+  viber: { label: "Viber", authMode: "api-key", icon: "siViber", description: "Connect your Viber account for instant AI analysis", category: "Messaging" },
+  twilio: { label: "Twilio", authMode: "api-key", fallback: { initial: "TW", color: "#F22F46" }, description: "Connect your Twilio account for instant AI analysis", category: "Integration" },
 };
 
 export interface OmnichannelChannel {

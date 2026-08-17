@@ -92,7 +92,7 @@ export default function OmnichannelPage() {
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
               {t("integrations.omnichannel.availableChannels", "Available Lead Channels")}
             </h3>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {allChannels.map((type) => (
                 <ProviderCard
                   key={type}
@@ -133,20 +133,37 @@ function ProviderCard({
       onClick={onConnect}
       disabled={connected}
       className={cn(
-        "group flex flex-col items-center justify-center gap-2 rounded-xl border border-ink/10 bg-white/70 px-3 py-4 text-center shadow-neu-raised-sm backdrop-blur-lg transition-all duration-200 ease-soft",
+        "group flex flex-col items-start gap-3 rounded-xl border border-ink/10 bg-white/70 p-4 text-left shadow-neu-raised-sm backdrop-blur-lg transition-all duration-200 ease-soft",
         "dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none",
         connected ? "cursor-default opacity-60" : "hover:-translate-y-0.5 hover:shadow-xl hover:border-accent-amber-300 dark:hover:shadow-none dark:hover:border-accent-amber-500/40"
       )}
     >
-      <BrandLogo icon={meta.icon} customMark={meta.customMark} fallback={meta.fallback} size={28} />
-      <span className="line-clamp-1 text-xs font-semibold text-ink dark:text-ink-dark">{meta.label}</span>
-      {connected ? (
-        <span className="text-[10px] font-medium text-status-success-text dark:text-status-success">{t("integrations.omnichannel.status.connected", "Connected")}</span>
-      ) : (
-        <span className="text-[10px] font-medium text-accent-amber-600 opacity-0 transition-opacity group-hover:opacity-100 dark:text-accent-amber-400">
-          {t("integrations.omnichannel.connect", "Connect")}
-        </span>
-      )}
+      <div className="flex items-center gap-3">
+        <BrandLogo icon={meta.icon} customMark={meta.customMark} fallback={meta.fallback} size={28} className="shrink-0" />
+        <div className="flex flex-col">
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-ink dark:text-ink-dark">
+            {meta.label}
+            {meta.badge && (
+              <span className="text-[10px] font-semibold text-accent-blue-600 dark:text-accent-blue-400">{meta.badge}</span>
+            )}
+          </span>
+        </div>
+      </div>
+      <p className="text-xs leading-snug text-ink-muted dark:text-ink-dark-muted">{meta.description}</p>
+      <div className="mt-auto flex items-center gap-2 pt-1">
+        {meta.category && (
+          <span className="rounded-md border border-ink/10 bg-base px-2 py-1 text-[11px] font-medium text-ink-muted dark:border-white/10 dark:bg-base-dark dark:text-ink-dark-muted">
+            {meta.category}
+          </span>
+        )}
+        {connected ? (
+          <span className="text-[11px] font-medium text-status-success-text dark:text-status-success">{t("integrations.omnichannel.status.connected", "Connected")}</span>
+        ) : (
+          <span className="text-[11px] font-medium text-accent-amber-600 opacity-0 transition-opacity group-hover:opacity-100 dark:text-accent-amber-400">
+            {t("integrations.omnichannel.connect", "Connect")}
+          </span>
+        )}
+      </div>
     </button>
   );
 }
