@@ -1,28 +1,32 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, MoreVertical, UploadCloud, UserPlus, Users } from "lucide-react";
+import { CalendarClock, Pencil, Trash2, MoreVertical, UploadCloud, UserPlus, Users } from "lucide-react";
 import { CallsPageHeader, ToolbarRow, ContentRegion } from "@/components/calls/calls-shell";
 import { ToolbarButton, ToolbarSearch, MultiSelectPopover } from "@/components/calls/form-controls";
 import { StatusPill } from "@/components/ui/status-pill";
+import { Modal } from "@/components/ui/modal";
 import { ImportCsvModal } from "@/components/calls/import-csv-modal";
 import { AddContactModal } from "@/components/calls/add-contact-modal";
 import { ScheduleCallsModal } from "@/components/calls/schedule-calls-modal";
 import { ContactDetailDrawer } from "@/components/calls/contact-detail-drawer";
-import { dispositionStatus, fmtDate, fmtDateTime, clients as knownClients } from "@/lib/calls-data";
-import { listContacts, type Contact } from "@/lib/api/contacts";
+import { dispositionStatus, fmtDate, fmtDateTime } from "@/lib/calls-data";
+import { listContacts, deleteContact, type Contact } from "@/lib/api/contacts";
 import { useT } from "@/lib/i18n/language-provider";
 
 export default function ContactsPage() {
   const t = useT();
   const [search, setSearch] = useState("");
   const [tagFilter, setTagFilter] = useState<string[]>([]);
-  const [client, setClient] = useState("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [importOpen, setImportOpen] = useState(false);
   const [addContactOpen, setAddContactOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [activeContact, setActiveContact] = useState<Contact | null>(null);
+  const [editContact, setEditContact] = useState<Contact | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Contact | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,7 +40,6 @@ export default function ContactsPage() {
 
     listContacts({
       search: search || undefined,
-      client: client !== "all" ? client : undefined,
       pageSize: 100,
     })
       .then((res) => {
@@ -52,7 +55,14 @@ export default function ContactsPage() {
     return () => {
       cancelled = true;
     };
-  }, [search, client, refreshKey]);
+  }, [search, refreshKey]);
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    const close = () => setOpenMenuId(null);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [openMenuId]);
 
   const allTags = useMemo(() => Array.from(new Set(contacts.flatMap((c) => c.tags))), [contacts]);
 
@@ -75,6 +85,18 @@ export default function ContactsPage() {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await deleteContact(deleteTarget.id);
+      setDeleteTarget(null);
+      setRefreshKey((k) => k + 1);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <>
       <CallsPageHeader title={t("calls.contacts.title", "Contacts")} subtitle={t("calls.sectionLabel", "Calls")} />
@@ -90,19 +112,6 @@ export default function ContactsPage() {
             onToggle={(v) => setTagFilter((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]))}
             onClear={() => setTagFilter([])}
           />
-
-          <select
-            value={client}
-            onChange={(e) => setClient(e.target.value)}
-            className="whitespace-nowrap rounded-xl bg-base px-3 py-2 text-xs font-medium text-ink shadow-neu-raised-sm outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-raised-dark"
-          >
-            <option value="all">{t("calls.contacts.filters.allClients", "All Clients")}</option>
-            {knownClients.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
         </div>
 
         <div className="ml-auto flex items-center gap-2">
@@ -211,10 +220,35 @@ export default function ContactsPage() {
                   <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted" onClick={() => setActiveContact(c)}>
                     {fmtDateTime(c.updatedAt)}
                   </td>
-                  <td className="px-6 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
-                    <button className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10">
+                  <td className="relative px-6 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      onClick={() => setOpenMenuId((id) => (id === c.id ? null : c.id))}
+                      className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10"
+                    >
                       <MoreVertical size={15} />
                     </button>
+                    {openMenuId === c.id && (
+                      <div className="absolute right-6 top-full z-20 mt-1 w-36 overflow-hidden rounded-xl border border-ink/10 bg-white py-1 text-left shadow-2xl dark:border-white/10 dark:bg-[#161925]">
+                        <button
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            setEditContact(c);
+                          }}
+                          className="flex w-full items-center gap-2 px-3 py-2 text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/10"
+                        >
+                          <Pencil size={13} /> {t("common.edit", "Edit")}
+                        </button>
+                        <button
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            setDeleteTarget(c);
+                          }}
+                          className="flex w-full items-center gap-2 px-3 py-2 text-sm text-status-danger hover:bg-status-danger-bg dark:hover:bg-status-danger/15"
+                        >
+                          <Trash2 size={13} /> {t("common.delete", "Delete")}
+                        </button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -227,7 +261,13 @@ export default function ContactsPage() {
       <AddContactModal
         open={addContactOpen}
         onClose={() => setAddContactOpen(false)}
-        onCreated={() => setRefreshKey((k) => k + 1)}
+        onSaved={() => setRefreshKey((k) => k + 1)}
+      />
+      <AddContactModal
+        open={!!editContact}
+        onClose={() => setEditContact(null)}
+        onSaved={() => setRefreshKey((k) => k + 1)}
+        contact={editContact}
       />
       <ScheduleCallsModal
         open={scheduleOpen}
@@ -236,6 +276,27 @@ export default function ContactsPage() {
         onScheduled={() => setRefreshKey((k) => k + 1)}
       />
       <ContactDetailDrawer contact={activeContact} onClose={() => setActiveContact(null)} />
+
+      <Modal
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        title={t("calls.contacts.deleteTitle", "Delete Contact")}
+        width="max-w-sm"
+        footer={
+          <>
+            <ToolbarButton variant="secondary" onClick={() => setDeleteTarget(null)} disabled={deleting}>
+              {t("common.cancel", "Cancel")}
+            </ToolbarButton>
+            <ToolbarButton variant="danger" onClick={confirmDelete} disabled={deleting}>
+              {deleting ? t("common.saving", "Saving...") : t("common.delete", "Delete")}
+            </ToolbarButton>
+          </>
+        }
+      >
+        <p className="text-sm text-ink dark:text-ink-dark">
+          {t("calls.contacts.deleteConfirm", "Delete {name}? This cannot be undone.").replace("{name}", deleteTarget?.name ?? "")}
+        </p>
+      </Modal>
     </>
   );
 }

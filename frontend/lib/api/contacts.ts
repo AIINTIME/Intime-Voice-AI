@@ -7,12 +7,13 @@ export interface Contact {
   id: string;
   name: string;
   phone: string;
+  email: string | null;
   source: string | null;
   tags: string[];
   dndStatus: DndStatus;
   consentStatus: ConsentStatus;
   consentCapturedAt: string | null;
-  client: string;
+  client: string | null;
   createdAt: string;
   updatedAt: string;
   lastCallAt: string | null;
@@ -53,11 +54,12 @@ export function getContact(id: string) {
 export interface ContactInput {
   name: string;
   phone: string;
+  email?: string;
   source?: string;
   tags?: string[];
   dndStatus?: DndStatus;
   consentStatus?: ConsentStatus;
-  client: string;
+  client?: string;
 }
 
 export function createContact(input: ContactInput) {

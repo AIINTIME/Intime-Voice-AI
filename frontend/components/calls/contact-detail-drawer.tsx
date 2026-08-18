@@ -66,11 +66,11 @@ export function ContactDetailDrawer({
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.contactDrawer.source", "Source")}</p>
-            <p className="font-medium text-ink dark:text-ink-dark">{contact.source}</p>
+            <p className="font-medium text-ink dark:text-ink-dark">{contact.source ?? "—"}</p>
           </div>
           <div>
-            <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.contactDrawer.client", "Client")}</p>
-            <p className="font-medium text-ink dark:text-ink-dark">{contact.client}</p>
+            <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.contactDrawer.email", "Email")}</p>
+            <p className="font-medium text-ink dark:text-ink-dark">{contact.email ?? "—"}</p>
           </div>
           <div>
             <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.contactDrawer.dndStatus", "DND Status")}</p>

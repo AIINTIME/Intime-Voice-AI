@@ -8,11 +8,12 @@ from app.schemas.base import CamelModel
 class ContactBase(CamelModel):
     name: str
     phone: str
+    email: str | None = None
     source: str | None = None
     tags: list[str] = []
     dnd_status: Literal["clear", "flagged"] = "clear"
     consent_status: Literal["captured", "pending"] = "pending"
-    client: str
+    client: str | None = None
 
 
 class ContactCreate(ContactBase):
@@ -22,6 +23,7 @@ class ContactCreate(ContactBase):
 class ContactUpdate(CamelModel):
     name: str | None = None
     phone: str | None = None
+    email: str | None = None
     source: str | None = None
     tags: list[str] | None = None
     dnd_status: Literal["clear", "flagged"] | None = None
