@@ -51,7 +51,7 @@ async def answer_webhook(request: Request):
 
     xml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-    <Stream bidirectional="true" contentType="audio/x-l16;rate=24000">{stream_url}</Stream>
+    <Stream bidirectional="true" contentType="audio/x-l16;rate=8000">{stream_url}</Stream>
 </Response>"""
     return Response(content=xml, media_type="application/xml")
 
