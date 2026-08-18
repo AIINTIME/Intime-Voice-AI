@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { MoreVertical, UploadCloud, UserPlus, Users } from "lucide-react";
+import { CalendarClock, MoreVertical, UploadCloud, UserPlus, Users } from "lucide-react";
 import { CallsPageHeader, ToolbarRow, ContentRegion } from "@/components/calls/calls-shell";
 import { ToolbarButton, ToolbarSearch, MultiSelectPopover } from "@/components/calls/form-controls";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ImportCsvModal } from "@/components/calls/import-csv-modal";
+import { AddContactModal } from "@/components/calls/add-contact-modal";
+import { ScheduleCallsModal } from "@/components/calls/schedule-calls-modal";
 import { ContactDetailDrawer } from "@/components/calls/contact-detail-drawer";
 import { dispositionStatus, fmtDate, fmtDateTime, clients as knownClients } from "@/lib/calls-data";
 import { listContacts, type Contact } from "@/lib/api/contacts";
@@ -18,11 +20,14 @@ export default function ContactsPage() {
   const [client, setClient] = useState("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [importOpen, setImportOpen] = useState(false);
+  const [addContactOpen, setAddContactOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const [activeContact, setActiveContact] = useState<Contact | null>(null);
 
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -47,7 +52,7 @@ export default function ContactsPage() {
     return () => {
       cancelled = true;
     };
-  }, [search, client]);
+  }, [search, client, refreshKey]);
 
   const allTags = useMemo(() => Array.from(new Set(contacts.flatMap((c) => c.tags))), [contacts]);
 
@@ -101,11 +106,17 @@ export default function ContactsPage() {
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          <ToolbarButton variant="secondary" disabled={selectedIds.length === 0}>
-            <Users size={14} /> {t("calls.contacts.addToCampaign", "Add to Campaign")} {selectedIds.length > 0 && `(${selectedIds.length})`}
+          <ToolbarButton variant="secondary" disabled={selectedIds.length === 0} onClick={() => setScheduleOpen(true)}>
+            <CalendarClock size={14} /> {t("calls.contacts.scheduleCalls", "Schedule Calls")} {selectedIds.length > 0 && `(${selectedIds.length})`}
           </ToolbarButton>
-          <ToolbarButton variant="primary" onClick={() => setImportOpen(true)}>
+          <ToolbarButton variant="secondary" disabled={selectedIds.length === 0}>
+            <Users size={14} /> {t("calls.contacts.addToCampaign", "Add to Campaign")}
+          </ToolbarButton>
+          <ToolbarButton variant="secondary" onClick={() => setImportOpen(true)}>
             <UploadCloud size={14} /> {t("calls.contacts.importCsv", "Import CSV")}
+          </ToolbarButton>
+          <ToolbarButton variant="primary" onClick={() => setAddContactOpen(true)}>
+            <UserPlus size={14} /> {t("calls.contacts.addContact", "Add Contact")}
           </ToolbarButton>
         </div>
       </ToolbarRow>
@@ -213,6 +224,17 @@ export default function ContactsPage() {
       </ContentRegion>
 
       <ImportCsvModal open={importOpen} onClose={() => setImportOpen(false)} />
+      <AddContactModal
+        open={addContactOpen}
+        onClose={() => setAddContactOpen(false)}
+        onCreated={() => setRefreshKey((k) => k + 1)}
+      />
+      <ScheduleCallsModal
+        open={scheduleOpen}
+        onClose={() => setScheduleOpen(false)}
+        contactIds={selectedIds}
+        onScheduled={() => setRefreshKey((k) => k + 1)}
+      />
       <ContactDetailDrawer contact={activeContact} onClose={() => setActiveContact(null)} />
     </>
   );

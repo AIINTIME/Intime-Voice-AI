@@ -1,9 +1,21 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import agents, calls, contacts, dashboard, knowledge, llm, providers, stt, telephony, tts
+from app.routers import agents, calls, contacts, dashboard, knowledge, llm, providers, scheduled_calls, stt, telephony, tts
+from app.services.scheduler import run_scheduler_loop
 
-app = FastAPI(title="voiceops-backend")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    scheduler_task = asyncio.create_task(run_scheduler_loop())
+    yield
+    scheduler_task.cancel()
+
+
+app = FastAPI(title="voiceops-backend", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -22,6 +34,7 @@ app.include_router(llm.router)
 app.include_router(stt.router)
 app.include_router(tts.router)
 app.include_router(telephony.router)
+app.include_router(scheduled_calls.router)
 
 
 @app.get("/health")

@@ -4,6 +4,7 @@ from app.models.knowledge import KnowledgeCollection, KnowledgeDocument, Knowled
 from app.models.tool import Tool, AgentTool
 from app.models.sip_trunk import SipTrunk
 from app.models.call import Call
+from app.models.scheduled_call import ScheduledCall
 
 __all__ = [
     "Contact",
@@ -17,4 +18,5 @@ __all__ = [
     "AgentTool",
     "SipTrunk",
     "Call",
+    "ScheduledCall",
 ]
