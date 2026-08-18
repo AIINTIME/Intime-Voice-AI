@@ -1,11 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, FlaskConical, Rocket, Pencil } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Check, ChevronDown, FlaskConical, Rocket, Pencil, Save } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AgentVersion } from "@/lib/agent-studio-data";
 import { agentVersions, regressionScenarios } from "@/lib/agent-studio-data";
-import { updateAgent, type AgentRecord as Agent, type AgentStatus } from "@/lib/api/agents";
+import {
+  createAgent,
+  updateAgent,
+  hasUnsavedChanges,
+  toWritablePayload,
+  type AgentRecord as Agent,
+  type AgentStatus,
+} from "@/lib/api/agents";
 import { AgentStatusDropdown, RegressionResultPill } from "@/components/agent-studio/badges";
 import { BlueButton, TealButton } from "@/components/agent-studio/agent-studio-shell";
 import { useT } from "@/lib/i18n/language-provider";
@@ -57,41 +65,74 @@ function fallbackVersions(agent: Agent): AgentVersion[] {
   ];
 }
 
-export function AgentBuilder({ agent: initialAgent, onStatusChange }: { agent: Agent; onStatusChange?: (status: AgentStatus) => void }) {
+export function AgentBuilder({
+  agent: initialAgent,
+  onStatusChange,
+  mode = "edit",
+}: {
+  agent: Agent;
+  onStatusChange?: (status: AgentStatus) => void;
+  mode?: "create" | "edit";
+}) {
   const t = useT();
+  const router = useRouter();
+  const isCreate = mode === "create";
   const [agent, setAgent] = useState<Agent>(initialAgent);
+  // Last state the server confirmed. In create mode this starts as the pristine draft, so an
+  // untouched builder is not considered dirty.
+  const [savedAgent, setSavedAgent] = useState<Agent>(initialAgent);
   const [versions, setVersions] = useState<AgentVersion[]>(agentVersions[agent.id] ?? fallbackVersions(agent));
   const [selectedVersion, setSelectedVersion] = useState(versions[0]?.versionNumber ?? agent.latestDraftVersion);
   const [activeTab, setActiveTab] = useState<InternalTab>("Basic Settings");
   const [nameEditing, setNameEditing] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">("saved");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const pendingPatchRef = useRef<Partial<Agent>>({});
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
+  // Nothing reaches the API until handleSave runs — every tab edits local state only.
   function patchAgent(patch: Partial<Agent>) {
     setAgent((prev) => ({ ...prev, ...patch }));
-    pendingPatchRef.current = { ...pendingPatchRef.current, ...patch };
-    setSaveStatus("saving");
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => {
-      const toSend = pendingPatchRef.current;
-      pendingPatchRef.current = {};
-      updateAgent(agent.id, toSend)
-        .then(() => setSaveStatus("saved"))
-        .catch(() => setSaveStatus("error"));
-    }, 700);
   }
 
-  // Flush any pending save if the user navigates away mid-debounce.
-  useEffect(() => {
-    return () => {
-      if (saveTimerRef.current && Object.keys(pendingPatchRef.current).length > 0) {
-        updateAgent(agent.id, pendingPatchRef.current).catch(() => {});
+  const dirty = hasUnsavedChanges(agent, savedAgent);
+  const missingField = !agent.name.trim()
+    ? t("agentStudio.builder.nameRequired", "Name is required")
+    : !agent.client.trim()
+      ? t("agentStudio.builder.clientRequired", "Client is required")
+      : undefined;
+  const canSave = !missingField && dirty && !saving;
+
+  async function handleSave() {
+    if (!canSave) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      if (isCreate) {
+        const created = await createAgent(toWritablePayload(agent));
+        setSavedAgent(created);
+        // replace, not push, so Back doesn't land on the now-stale draft route.
+        router.replace(`/agent-studio/agents/${created.id}`);
+      } else {
+        const updated = await updateAgent(agent.id, toWritablePayload(agent));
+        setSavedAgent(updated);
       }
+    } catch {
+      setSaveError(t("agentStudio.builder.saveFailed", "Failed to save — check the connection and try again."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // Catches reloads and tab closes. Next's App Router has no supported hook for blocking soft
+  // in-app navigation, so the header's "Unsaved changes" indicator covers that case.
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = ""; // Safari/Firefox still need the legacy form to show the prompt.
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
 
   // Live regression-run progress persists across tab switches — simulated in-memory here.
   const [runInProgress, setRunInProgress] = useState(false);
@@ -170,19 +211,33 @@ export function AgentBuilder({ agent: initialAgent, onStatusChange }: { agent: A
           onSelect={setSelectedVersion}
         />
 
-        {onStatusChange && <AgentStatusDropdown status={agent.status} onChange={onStatusChange} />}
+        {/* Status is a server-side field, so it only applies once the agent exists. */}
+        {onStatusChange && !isCreate && <AgentStatusDropdown status={agent.status} onChange={onStatusChange} />}
 
         <span
           className={cn(
-            "text-xs",
-            saveStatus === "error" ? "text-status-danger-text dark:text-status-danger" : "text-ink-muted dark:text-ink-dark-muted"
+            "flex items-center gap-1.5 text-xs",
+            saveError
+              ? "text-status-danger-text dark:text-status-danger"
+              : dirty
+                ? "text-accent-amber-600 dark:text-accent-amber-300"
+                : "text-ink-muted dark:text-ink-dark-muted"
           )}
         >
-          {saveStatus === "saved"
-            ? t("agentStudio.builder.allChangesSaved", "All changes saved")
-            : saveStatus === "saving"
-              ? t("agentStudio.builder.saving", "Saving…")
-              : t("agentStudio.builder.saveError", "Failed to save — retrying on next edit")}
+          {saving ? (
+            t("agentStudio.builder.saving", "Saving…")
+          ) : saveError ? (
+            saveError
+          ) : dirty ? (
+            <>
+              <span className="h-1.5 w-1.5 rounded-full bg-current" />
+              {t("agentStudio.builder.unsavedChanges", "Unsaved changes")}
+            </>
+          ) : isCreate ? (
+            t("agentStudio.builder.notSavedYet", "Not saved yet")
+          ) : (
+            t("agentStudio.builder.allChangesSaved", "All changes saved")
+          )}
         </span>
 
         <div className="ml-auto flex items-center gap-2">
@@ -192,10 +247,26 @@ export function AgentBuilder({ agent: initialAgent, onStatusChange }: { agent: A
               {t("agentStudio.builder.runningSuite", "Running suite —")} {runProgress}%
             </span>
           )}
-          <TealButton onClick={runSuite} disabled={runInProgress}>
+          <BlueButton
+            onClick={handleSave}
+            disabled={!canSave}
+            title={missingField ?? (dirty ? undefined : t("agentStudio.builder.nothingToSave", "No changes to save"))}
+          >
+            <Save size={14} />{" "}
+            {saving
+              ? t("agentStudio.builder.saving", "Saving…")
+              : isCreate
+                ? t("agentStudio.builder.createAgent", "Create Agent")
+                : t("agentStudio.builder.save", "Save")}
+          </BlueButton>
+          <TealButton onClick={runSuite} disabled={runInProgress || isCreate}>
             <FlaskConical size={14} /> {t("agentStudio.builder.runRegressionSuite", "Run Regression Suite")}
           </TealButton>
-          <BlueButton onClick={publishVersion} disabled={!regressionPassed} title={publishBlockedReason}>
+          <BlueButton
+            onClick={publishVersion}
+            disabled={!regressionPassed || isCreate}
+            title={isCreate ? t("agentStudio.builder.publishBlockedUnsaved", "Save the agent before publishing") : publishBlockedReason}
+          >
             <Rocket size={14} /> {currentVersion?.isPublished ? t("agentStudio.builder.published", "Published") : t("agentStudio.builder.publishVersion", "Publish Version")}
           </BlueButton>
         </div>
@@ -233,12 +304,32 @@ export function AgentBuilder({ agent: initialAgent, onStatusChange }: { agent: A
         {activeTab === "Basic Settings" && <BasicSettingsTab agent={agent} onChange={patchAgent} />}
         {activeTab === "Voice & Models" && <VoiceModelsTab agent={agent} onChange={patchAgent} />}
         {activeTab === "Conversation Flow" && <FlowTab />}
-        {activeTab === "Tools" && <ToolsCombinedTab agentId={agent.id} />}
+        {activeTab === "Tools" &&
+          (isCreate ? (
+            <SaveFirstNotice message={t("agentStudio.builder.saveFirst.tools", "Save this agent first to attach tools and knowledge bases.")} />
+          ) : (
+            <ToolsCombinedTab agentId={agent.id} />
+          ))}
         {activeTab === "Advanced Settings" && <AdvancedSettingsTab agent={agent} onChange={patchAgent} />}
         {activeTab === "Background Audio" && <BackgroundAudioTab agent={agent} onChange={patchAgent} />}
         {activeTab === "Post-Call Analysis" && <PostCallAnalysisTab agent={agent} onChange={patchAgent} />}
-        {activeTab === "Advanced Analytics" && <AdvancedAnalyticsTab agentId={agent.id} />}
+        {activeTab === "Advanced Analytics" &&
+          (isCreate ? (
+            <SaveFirstNotice message={t("agentStudio.builder.saveFirst.analytics", "Save this agent first to see its call analytics.")} />
+          ) : (
+            <AdvancedAnalyticsTab agentId={agent.id} />
+          ))}
       </div>
+    </div>
+  );
+}
+
+/** These tabs talk to the API keyed by agent id, which a draft doesn't have yet. */
+function SaveFirstNotice({ message }: { message: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+      <Save className="text-ink-muted dark:text-ink-dark-muted" size={26} />
+      <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{message}</p>
     </div>
   );
 }

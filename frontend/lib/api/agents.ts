@@ -112,6 +112,147 @@ export function getAgent(id: string) {
 
 export type AgentCreateInput = Partial<AgentRecord> & { name: string; client: string };
 
+/** Every column the client is allowed to write. The rest (`id`, `status`, `liveVersion`,
+ *  `publishedAt`, timestamps, and the three derived version/regression fields) are owned by
+ *  the server and are never sent back to it. */
+export const WRITABLE_AGENT_KEYS = [
+  "name",
+  "client",
+  "industry",
+  "type",
+  "designation",
+  "companyName",
+  "companyDescription",
+  "languages",
+  "primaryLanguage",
+  "gender",
+  "tone",
+  "callGoal",
+  "systemPrompt",
+  "personaName",
+  "personaTone",
+  "llmPrimary",
+  "llmFallback",
+  "temperature",
+  "maxTokens",
+  "sttPrimary",
+  "sttFallback",
+  "sttLanguage",
+  "ttsPrimaryVoice",
+  "ttsFallbackVoice",
+  "bargeInSensitivity",
+  "endpointingTimeoutMs",
+  "echoCancellation",
+  "callingHoursStart",
+  "callingHoursEnd",
+  "requireDndScrub",
+  "sipTrunkId",
+  "extractionSchema",
+  "inboundRoutes",
+  "welcomeMessage",
+  "guardrails",
+  "conversationFlow",
+  "closingLine",
+  "hangupPrompt",
+  "backgroundAudioEnabled",
+  "backgroundAudioUrl",
+  "backgroundAudioVolume",
+] as const satisfies readonly (keyof AgentRecord)[];
+
+/** Strips the server-owned fields so both POST and PATCH send only what they may write. */
+export function toWritablePayload(agent: AgentRecord): AgentCreateInput {
+  const out: Record<string, unknown> = {};
+  for (const key of WRITABLE_AGENT_KEYS) out[key] = agent[key];
+  return out as AgentCreateInput;
+}
+
+/** True when the builder's local draft differs from what the server last confirmed.
+ *  Only writable fields count — `updatedAt` and friends move on their own after a save
+ *  and would otherwise leave the form permanently "dirty". */
+export function hasUnsavedChanges(draft: AgentRecord, saved: AgentRecord): boolean {
+  return WRITABLE_AGENT_KEYS.some((key) => {
+    const a = draft[key];
+    const b = saved[key];
+    if (a === b) return false;
+    // Arrays (languages, tone) and the JSON columns are compared by value, not identity.
+    if (a && b && typeof a === "object" && typeof b === "object") {
+      return JSON.stringify(a) !== JSON.stringify(b);
+    }
+    return true;
+  });
+}
+
+/** An unsaved, in-memory agent. `id: ""` marks it as "not persisted yet" — the builder holds
+ *  it entirely client-side until the user clicks Save, so browsing the tabs no longer leaves a
+ *  blank row behind. Defaults mirror the `agents` table's server_defaults. */
+export function draftAgent(): AgentRecord {
+  const now = new Date().toISOString();
+  return {
+    id: "",
+    name: "",
+    client: "",
+    industry: null,
+    type: "inbound",
+    status: "draft",
+
+    designation: null,
+    companyName: null,
+    companyDescription: null,
+    languages: [],
+    primaryLanguage: null,
+    gender: null,
+    tone: [],
+    callGoal: null,
+
+    systemPrompt: null,
+    personaName: null,
+    personaTone: null,
+
+    llmPrimary: null,
+    llmFallback: null,
+    temperature: 0.3,
+    maxTokens: 512,
+
+    sttPrimary: null,
+    sttFallback: null,
+    sttLanguage: null,
+
+    ttsPrimaryVoice: null,
+    ttsFallbackVoice: null,
+
+    bargeInSensitivity: 50,
+    endpointingTimeoutMs: 700,
+    echoCancellation: true,
+
+    callingHoursStart: null,
+    callingHoursEnd: null,
+    requireDndScrub: true,
+    sipTrunkId: null,
+
+    extractionSchema: null,
+    inboundRoutes: null,
+
+    welcomeMessage: null,
+    guardrails: null,
+    conversationFlow: null,
+    closingLine: null,
+    hangupPrompt: null,
+
+    backgroundAudioEnabled: false,
+    backgroundAudioUrl: null,
+    backgroundAudioVolume: 0.3,
+
+    liveVersion: 1,
+    publishedAt: null,
+    createdAt: now,
+    updatedAt: now,
+
+    currentPublishedVersion: null,
+    latestDraftVersion: "v1",
+    latestRegressionResult: "never-run",
+  };
+}
+
 export function createAgent(input: AgentCreateInput) {
   return apiRequest<AgentRecord>("/api/agents", { method: "POST", body: JSON.stringify(input) });
 }
