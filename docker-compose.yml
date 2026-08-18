@@ -2,10 +2,11 @@ services:
   backend:
     build:
       context: ./backend
-    container_name: intime-voice-ai-backend
+    image: intime_voice_ai_bimg
+    container_name: intime_voice_ai_bcontainer
     restart: unless-stopped
-    expose:
-      - "8000"
+    ports:
+      - "127.0.0.1:8065:8065"
     env_file:
       - .env
 
@@ -14,21 +15,10 @@ services:
       context: ./frontend
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://138.252.200.244}
-    container_name: intime-voice-ai-frontend
-    restart: unless-stopped
-    expose:
-      - "3000"
-    depends_on:
-      - backend
-
-  nginx:
-    image: nginx:alpine
-    container_name: intime-voice-ai-nginx
+    image: intime_voice_ai_fimg
+    container_name: intime_voice_ai_fcontainer
     restart: unless-stopped
     ports:
-      - "80:80"
-    volumes:
-      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - "127.0.0.1:8066:8066"
     depends_on:
-      - frontend
       - backend

@@ -126,5 +126,5 @@ jobs:
             docker image prune -f
 
             echo "Deployment complete."
-            docker ps --filter "name=intime-voice-ai" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+            docker ps --filter "name=intime_voice_ai" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
           EOF
