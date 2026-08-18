@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import agents, calls, contacts, dashboard, knowledge, llm, providers, stt, tts
+from app.routers import agents, calls, contacts, dashboard, knowledge, llm, providers, stt, telephony, tts
 
 app = FastAPI(title="voiceops-backend")
 
@@ -21,6 +21,7 @@ app.include_router(providers.router)
 app.include_router(llm.router)
 app.include_router(stt.router)
 app.include_router(tts.router)
+app.include_router(telephony.router)
 
 
 @app.get("/health")

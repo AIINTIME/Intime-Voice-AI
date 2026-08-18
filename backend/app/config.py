@@ -34,9 +34,19 @@ class Settings(BaseSettings):
     google_stt_api_key: str | None = None
     inworld_api_key: str | None = None
 
+    # Raw-SIP path (superseded — see app/services/vobiz.py for the real REST API integration).
     vobiz_outbound_sip_host: str | None = None
     vobiz_outbound_sip_username: str | None = None
     vobiz_outbound_sip_password: str | None = None
+
+    # Vobiz REST API — the actual documented integration path.
+    vobiz_auth_id: str | None = None
+    vobiz_auth_token: str | None = None
+    # Public base URL Vobiz can reach for webhooks (answer_url) and the WebSocket stream.
+    # Needs a real HTTPS/WSS-reachable URL (e.g. an ngrok tunnel or deployed host) — Vobiz's
+    # servers must be able to call back into this, so localhost will not work.
+    public_base_url: str | None = None
+    vobiz_caller_id: str | None = None  # the "from" number Vobiz assigns for outbound calls
 
 
 settings = Settings()
