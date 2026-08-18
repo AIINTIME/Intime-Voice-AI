@@ -1,0 +1,11 @@
+{
+  // The Python extension auto-discovers backend/.venv and, by default, injects its
+  // activation into every integrated terminal — including ones opened at the repo
+  // root or in frontend/. Turn that off; activate manually when doing backend work:
+  //   backend\.venv\Scripts\Activate.ps1
+  "python.terminal.activateEnvironment": false,
+
+  // Still point the extension at the venv so IntelliSense, linting, the debugger
+  // and test discovery keep resolving backend dependencies.
+  "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/Scripts/python.exe"
+}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Cpu } from "lucide-react";
 import { Field, ProviderSelect, SliderField, TabPanel, SectionHeading } from "./shared";
+import { DuplicateFallbackWarning, FallbackConflictDialog, useFallbackGuard } from "./fallback-guard";
 import { getProviderCatalog, type ProviderInfo } from "@/lib/api/providers";
 import { useT } from "@/lib/i18n/language-provider";
 import type { AgentRecord } from "@/lib/api/agents";
@@ -16,6 +17,7 @@ export function LlmTab({
 }) {
   const t = useT();
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
+  const { conflict, guard, dismiss, labelFor, duplicated } = useFallbackGuard(providers);
 
   useEffect(() => {
     getProviderCatalog()
@@ -27,13 +29,29 @@ export function LlmTab({
     <TabPanel>
       <SectionHeading icon={Cpu}>{t("agentStudio.builder.tabs.llm.sectionTitle", "LLM Configuration")}</SectionHeading>
       <Field label={t("agentStudio.builder.tabs.llm.primaryModel", "Primary Model")}>
-        <ProviderSelect value={agent.llmPrimary} onChange={(v) => onChange({ llmPrimary: v })} options={providers} />
+        <ProviderSelect
+          value={agent.llmPrimary}
+          onChange={guard(agent.llmFallback, "primary", (v) => onChange({ llmPrimary: v }))}
+          options={providers}
+        />
       </Field>
       <Field
         label={t("agentStudio.builder.tabs.llm.fallbackModel", "Fallback Model")}
         hint={t("agentStudio.builder.tabs.llm.fallbackModelHint", "Used automatically if the primary model errors or times out mid-call.")}
       >
-        <ProviderSelect value={agent.llmFallback} onChange={(v) => onChange({ llmFallback: v })} options={providers} />
+        <ProviderSelect
+          value={agent.llmFallback}
+          onChange={guard(agent.llmPrimary, "fallback", (v) => onChange({ llmFallback: v }))}
+          options={providers}
+        />
+        {duplicated(agent.llmPrimary, agent.llmFallback) && (
+          <DuplicateFallbackWarning
+            message={t(
+              "agentStudio.builder.tabs.llm.duplicateInline",
+              "The fallback is the same as the primary model. Pick a different one."
+            )}
+          />
+        )}
       </Field>
       <SliderField
         label={t("agentStudio.builder.tabs.llm.temperature", "Temperature")}
@@ -50,6 +68,24 @@ export function LlmTab({
         min={64}
         max={2048}
         step={64}
+      />
+
+      <FallbackConflictDialog
+        conflict={conflict}
+        onClose={dismiss}
+        label={conflict ? labelFor(conflict.id) : ""}
+        title={t("agentStudio.builder.tabs.llm.duplicateTitle", "Pick a different model")}
+        body={
+          conflict?.slot === "fallback"
+            ? t(
+                "agentStudio.builder.tabs.llm.duplicateFallbackBody",
+                "is already set as the primary model. A fallback only helps if it's a different model — otherwise a failing call would just retry the same one. Please select a different fallback model."
+              )
+            : t(
+                "agentStudio.builder.tabs.llm.duplicatePrimaryBody",
+                "is already set as the fallback model. Please choose a different primary model, or change the fallback first."
+              )
+        }
       />
     </TabPanel>
   );

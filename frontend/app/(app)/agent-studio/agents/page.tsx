@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bot, PhoneIncoming, PhoneOutgoing, Pencil, Trash2, Loader2 } from "lucide-react";
+import { Bot, PhoneIncoming, PhoneOutgoing, Pencil, Trash2 } from "lucide-react";
 import { AgentStudioPageHeader, ToolbarRow, ContentRegion, BlueButton } from "@/components/agent-studio/agent-studio-shell";
 import { ToolbarSelect, ToolbarSearch } from "@/components/calls/form-controls";
 import { GlassCard } from "@/components/ui/glass-card";
 import { AgentStatusDropdown, RegressionResultPill } from "@/components/agent-studio/badges";
-import { listAgents, createAgent, deleteAgent as deleteAgentApi, updateAgentStatus, type AgentRecord, type AgentStatus } from "@/lib/api/agents";
+import { listAgents, deleteAgent as deleteAgentApi, updateAgentStatus, type AgentRecord, type AgentStatus } from "@/lib/api/agents";
 import { clients } from "@/lib/calls-data";
 import { useT } from "@/lib/i18n/language-provider";
 
@@ -28,7 +28,6 @@ export default function AgentsPage() {
   const [clientFilter, setClientFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
-  const [creating, setCreating] = useState(false);
   const [agents, setAgents] = useState<AgentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,18 +59,10 @@ export default function AgentsPage() {
     updateAgentStatus(agent.id, status).catch(() => refresh());
   };
 
-  // "Create Agent" opens the exact same builder page used for editing — no separate wizard
-  // UI to keep in sync. We create a minimal draft immediately so there's an id to build against.
-  const createNewAgent = async () => {
-    setCreating(true);
-    try {
-      const agent = await createAgent({ name: "", client: "" });
-      router.push(`/agent-studio/agents/${agent.id}`);
-    } catch {
-      setError(t("agentStudio.agents.list.createError", "Failed to create agent."));
-      setCreating(false);
-    }
-  };
+  // "New Agent" opens the same builder used for editing, over an unsaved local draft. Nothing is
+  // written until the user clicks Create Agent in there — previously this POSTed an empty agent
+  // straight away, which is what left blank "Untitled Agent" rows behind.
+  const createNewAgent = () => router.push("/agent-studio/agents/new");
 
   return (
     <>
@@ -95,8 +86,8 @@ export default function AgentsPage() {
         />
         <ToolbarSearch value={search} onChange={setSearch} placeholder={t("agentStudio.agents.list.searchPlaceholder", "Search by name…")} />
         <div className="ml-auto">
-          <BlueButton onClick={createNewAgent} disabled={creating}>
-            {creating ? <Loader2 size={15} className="animate-spin" /> : <Bot size={15} />}
+          <BlueButton onClick={createNewAgent}>
+            <Bot size={15} />
             {t("agentStudio.agents.list.newAgent", "New Agent")}
           </BlueButton>
         </div>

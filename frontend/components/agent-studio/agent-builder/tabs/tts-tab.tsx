@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Volume2, Play, Loader2 } from "lucide-react";
 import { Field, ProviderSelect, TabPanel, SectionHeading } from "./shared";
+import { DuplicateFallbackWarning, FallbackConflictDialog, useFallbackGuard } from "./fallback-guard";
 import { getProviderCatalog, type ProviderInfo } from "@/lib/api/providers";
 import { synthesizeSpeech } from "@/lib/api/tts";
 import { useT } from "@/lib/i18n/language-provider";
@@ -21,6 +22,7 @@ export function TtsTab({
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { conflict, guard, dismiss, labelFor, duplicated } = useFallbackGuard(providers);
 
   useEffect(() => {
     getProviderCatalog()
@@ -48,13 +50,29 @@ export function TtsTab({
     <TabPanel>
       <SectionHeading icon={Volume2}>{t("agentStudio.builder.tabs.tts.sectionTitle", "Text-to-Speech")}</SectionHeading>
       <Field label={t("agentStudio.builder.tabs.tts.primaryVoice", "Primary Voice")}>
-        <ProviderSelect value={agent.ttsPrimaryVoice} onChange={(v) => onChange({ ttsPrimaryVoice: v })} options={providers} />
+        <ProviderSelect
+          value={agent.ttsPrimaryVoice}
+          onChange={guard(agent.ttsFallbackVoice, "primary", (v) => onChange({ ttsPrimaryVoice: v }))}
+          options={providers}
+        />
       </Field>
       <Field
         label={t("agentStudio.builder.tabs.tts.fallbackVoice", "Fallback Voice")}
         hint={t("agentStudio.builder.tabs.tts.fallbackVoiceHint", "Used if the primary voice provider fails to synthesize within budget.")}
       >
-        <ProviderSelect value={agent.ttsFallbackVoice} onChange={(v) => onChange({ ttsFallbackVoice: v })} options={providers} />
+        <ProviderSelect
+          value={agent.ttsFallbackVoice}
+          onChange={guard(agent.ttsPrimaryVoice, "fallback", (v) => onChange({ ttsFallbackVoice: v }))}
+          options={providers}
+        />
+        {duplicated(agent.ttsPrimaryVoice, agent.ttsFallbackVoice) && (
+          <DuplicateFallbackWarning
+            message={t(
+              "agentStudio.builder.tabs.tts.duplicateInline",
+              "The fallback is the same as the primary voice. Pick a different one."
+            )}
+          />
+        )}
       </Field>
 
       <div>
@@ -82,6 +100,24 @@ export function TtsTab({
         </div>
         {error && <p className="mt-2 text-xs text-status-danger-text dark:text-status-danger">{error}</p>}
       </div>
+
+      <FallbackConflictDialog
+        conflict={conflict}
+        onClose={dismiss}
+        label={conflict ? labelFor(conflict.id) : ""}
+        title={t("agentStudio.builder.tabs.tts.duplicateTitle", "Pick a different voice")}
+        body={
+          conflict?.slot === "fallback"
+            ? t(
+                "agentStudio.builder.tabs.tts.duplicateFallbackBody",
+                "is already set as the primary voice. A fallback only helps if it's a different voice provider — otherwise a failing synthesis would just retry the same one. Please select a different fallback voice."
+              )
+            : t(
+                "agentStudio.builder.tabs.tts.duplicatePrimaryBody",
+                "is already set as the fallback voice. Please choose a different primary voice, or change the fallback first."
+              )
+        }
+      />
     </TabPanel>
   );
 }
