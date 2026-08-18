@@ -48,5 +48,12 @@ class Settings(BaseSettings):
     public_base_url: str | None = None
     vobiz_caller_id: str | None = None  # the "from" number Vobiz assigns for outbound calls
 
+    @field_validator("public_base_url")
+    @classmethod
+    def _strip_trailing_slash(cls, v: str | None) -> str | None:
+        # Client-supplied deployment URLs tend to have a trailing slash (e.g. from a browser
+        # address bar) — strip it so answer_url/stream_url concatenation never double-slashes.
+        return v.rstrip("/") if v else v
+
 
 settings = Settings()
