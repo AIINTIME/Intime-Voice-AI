@@ -51,7 +51,7 @@ async def answer_webhook(request: Request):
 
     xml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-    <Stream bidirectional="true" contentType="audio/x-l16;rate=8000">{stream_url}</Stream>
+    <Stream bidirectional="true" contentType="audio/x-l16;rate=8000" keepCallAlive="true">{stream_url}</Stream>
 </Response>"""
     return Response(content=xml, media_type="application/xml")
 
@@ -90,6 +90,9 @@ async def audio_stream(websocket: WebSocket):
 
     except WebSocketDisconnect:
         logger.info("Stream %s disconnected after %d inbound frames", stream_id, inbound_frames)
+    except Exception:
+        logger.exception("Stream %s crashed after %d inbound frames", stream_id, inbound_frames)
+        raise
 
 
 def _synthesize_pcm24(text: str) -> bytes:
