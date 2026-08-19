@@ -84,7 +84,13 @@ async def answer_webhook(call_id: uuid.UUID, request: Request):
 
     ws_scheme = "wss" if settings.public_base_url and settings.public_base_url.startswith("https") else "ws"
     ws_host = (settings.public_base_url or "").split("://", 1)[-1]
-    stream_url = f"{ws_scheme}://{ws_host}/api/telephony/vobiz/stream/{call_id}"
+    # Keep this path exactly as it was pre-call-id-routing (/stream, no path segment) — the
+    # Webyne deployment's reverse proxy (external, not managed in this repo) has WebSocket
+    # upgrade handling wired to this exact path. Adding a path segment made it fall through to
+    # plain HTTP proxying instead (confirmed via backend logs: the WS handshake arrived as a
+    # bare "GET ... 404", meaning the Upgrade/Connection headers never reached us). A query
+    # string doesn't change the path, so call_id rides along without touching proxy routing.
+    stream_url = f"{ws_scheme}://{ws_host}/api/telephony/vobiz/stream?call_id={call_id}"
 
     xml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
@@ -120,24 +126,39 @@ def _fallback_greeting_pcm(text: str) -> bytes | None:
     return response.content
 
 
-@router.websocket("/stream/{call_id}")
-async def audio_stream(websocket: WebSocket, call_id: uuid.UUID):
+@router.websocket("/stream")
+async def audio_stream(websocket: WebSocket):
     """Real-time audio bridge for a live call. Plays the agent's configured welcome message
     (or a fallback if no agent is attached), then runs a real turn-by-turn STT -> Knowledge
-    Base -> LLM -> TTS conversation loop for every caller utterance, with barge-in support."""
+    Base -> LLM -> TTS conversation loop for every caller utterance, with barge-in support.
+
+    call_id arrives as a query param (?call_id=...), not a path segment — see the comment in
+    answer_webhook for why: a path segment here broke the deployment's reverse-proxy WebSocket
+    routing."""
     await websocket.accept()
 
-    call, agent = await asyncio.to_thread(_load_call_and_agent, call_id)
-    if not call:
-        logger.error("Stream connected for unknown call_id=%s — closing", call_id)
+    call_id_raw = websocket.query_params.get("call_id")
+    try:
+        call_id = uuid.UUID(call_id_raw) if call_id_raw else None
+    except ValueError:
+        call_id = None
+    if call_id is None:
+        logger.error("Stream connected with missing/invalid call_id=%r — closing", call_id_raw)
         await websocket.close()
         return
-    if not agent:
-        logger.warning("Call %s has no agent attached — playing fallback greeting only, no conversation loop", call_id)
 
-    session = CallSession(call_id=call_id, agent=agent)
-
+    session: CallSession | None = None
     try:
+        call, agent = await asyncio.to_thread(_load_call_and_agent, call_id)
+        if not call:
+            logger.error("Stream connected for unknown call_id=%s — closing", call_id)
+            await websocket.close()
+            return
+        if not agent:
+            logger.warning("Call %s has no agent attached — playing fallback greeting only, no conversation loop", call_id)
+
+        session = CallSession(call_id=call_id, agent=agent)
+
         while True:
             message = await websocket.receive_json()
             event = message.get("event")
@@ -226,9 +247,12 @@ async def audio_stream(websocket: WebSocket, call_id: uuid.UUID):
                 logger.info("Stream event: %s (call %s)", event, call_id)
 
     except WebSocketDisconnect:
-        logger.info("Stream %s (call %s) disconnected", session.stream_id, call_id)
+        logger.info("Stream %s (call %s) disconnected", session.stream_id if session else None, call_id)
     except Exception:
-        logger.exception("Stream %s (call %s) crashed", session.stream_id, call_id)
+        # Wraps the DB lookup too now (not just the event loop) — a failure there used to be
+        # invisible to this exact log line, which cost real debugging time on a prior incident.
+        logger.exception("Stream (call %s) crashed", call_id)
         raise
     finally:
-        await asyncio.to_thread(conversation_turn.finalize_call, call_id, session)
+        if session is not None:
+            await asyncio.to_thread(conversation_turn.finalize_call, call_id, session)
