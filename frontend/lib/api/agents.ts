@@ -77,6 +77,9 @@ export interface AgentRecord {
   currentPublishedVersion: string | null;
   latestDraftVersion: string;
   latestRegressionResult: RegressionBadge;
+
+  // Server-managed — set via attach/detachKnowledgeCollection, not through PATCH.
+  knowledgeCollectionIds: string[];
 }
 
 export interface AgentListResponse {
@@ -250,6 +253,7 @@ export function draftAgent(): AgentRecord {
     currentPublishedVersion: null,
     latestDraftVersion: "v1",
     latestRegressionResult: "never-run",
+    knowledgeCollectionIds: [],
   };
 }
 
@@ -279,4 +283,16 @@ export interface AgentAnalytics {
 
 export function getAgentAnalytics(id: string) {
   return apiRequest<AgentAnalytics>(`/api/agents/${id}/analytics`);
+}
+
+export function listAgentKnowledgeCollections(agentId: string) {
+  return apiRequest<string[]>(`/api/agents/${agentId}/knowledge-collections`);
+}
+
+export function attachKnowledgeCollection(agentId: string, collectionId: string) {
+  return apiRequest<void>(`/api/agents/${agentId}/knowledge-collections/${collectionId}`, { method: "POST" });
+}
+
+export function detachKnowledgeCollection(agentId: string, collectionId: string) {
+  return apiRequest<void>(`/api/agents/${agentId}/knowledge-collections/${collectionId}`, { method: "DELETE" });
 }

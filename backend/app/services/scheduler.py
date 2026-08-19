@@ -31,15 +31,9 @@ def _place_due_calls() -> None:
                 sc.error = "PUBLIC_BASE_URL or VOBIZ_CALLER_ID not configured"
                 continue
 
-            answer_url = f"{settings.public_base_url}/api/telephony/vobiz/answer"
-            try:
-                result = vobiz.place_call(to=sc.phone, from_=settings.vobiz_caller_id, answer_url=answer_url)
-            except Exception as e:
-                sc.status = "failed"
-                sc.error = str(e)
-                logger.exception("Failed to place scheduled call %s", sc.id)
-                continue
-
+            # Create the Call row before placing the call so its id can be embedded in
+            # answer_url — that's how the WebSocket stream handler later resolves which Agent
+            # (prompt/voice/LLM/STT config) is attached to this specific call.
             call = Call(
                 contact_id=sc.contact_id,
                 agent_id=sc.agent_id,
@@ -49,6 +43,17 @@ def _place_due_calls() -> None:
             )
             db.add(call)
             db.flush()
+
+            answer_url = f"{settings.public_base_url}/api/telephony/vobiz/answer/{call.id}"
+            try:
+                result = vobiz.place_call(to=sc.phone, from_=settings.vobiz_caller_id, answer_url=answer_url)
+            except Exception as e:
+                sc.status = "failed"
+                sc.error = str(e)
+                call.disposition = "failed"
+                logger.exception("Failed to place scheduled call %s", sc.id)
+                continue
+
             sc.call_id = call.id
             sc.status = "placed"
             logger.info("Placed scheduled call %s -> Vobiz request_uuid=%s", sc.id, result.get("request_uuid"))

@@ -1,13 +1,21 @@
+import asyncio
 import base64
 import logging
+import time
+import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
 from openai import OpenAI
 
 from app.config import settings
+from app.database import SessionLocal
+from app.models.agent import Agent
+from app.models.call import Call
 from app.schemas.telephony import PlaceCallRequest, PlaceCallResponse
-from app.services import vobiz
+from app.services import conversation_turn, vad, vobiz
+from app.services.call_session import CallSession
 
 logger = logging.getLogger("telephony")
 
@@ -16,11 +24,7 @@ router = APIRouter(prefix="/api/telephony/vobiz", tags=["telephony"])
 GREETING_TEXT = "Hello, this is a live test from the Intime Voice AI platform. The call pipeline is working."
 
 
-@router.post("/call", response_model=PlaceCallResponse)
-def trigger_outbound_call(payload: PlaceCallRequest):
-    """Places a real outbound call via Vobiz's REST API — the documented integration path,
-    replacing the earlier raw-SIP spike scripts (backend/scripts/sip_*.py), which turned out
-    not to be how Vobiz expects applications to originate calls."""
+def _require_telephony_configured() -> None:
     if not settings.public_base_url:
         raise HTTPException(
             status_code=400,
@@ -30,7 +34,39 @@ def trigger_outbound_call(payload: PlaceCallRequest):
     if not settings.vobiz_caller_id:
         raise HTTPException(status_code=400, detail="VOBIZ_CALLER_ID (the 'from' number) is not set.")
 
-    answer_url = f"{settings.public_base_url}/api/telephony/vobiz/answer"
+
+def _create_call_row(agent_id: uuid.UUID | None, contact_id: uuid.UUID | None) -> uuid.UUID:
+    """Creates the Call row up front so its id can be embedded in answer_url/stream_url —
+    the WebSocket handler needs a way to know which Agent is on this call before Vobiz ever
+    connects back to us."""
+    db = SessionLocal()
+    try:
+        call = Call(
+            contact_id=contact_id,
+            agent_id=agent_id,
+            direction="outbound",
+            started_at=datetime.now(timezone.utc),
+            disposition="in_progress",
+        )
+        db.add(call)
+        db.commit()
+        db.refresh(call)
+        return call.id
+    finally:
+        db.close()
+
+
+@router.post("/call", response_model=PlaceCallResponse)
+def trigger_outbound_call(payload: PlaceCallRequest):
+    """Places a real outbound call via Vobiz's REST API. Creates the Call row first so its id
+    can be embedded in the answer/stream URLs — that's how the WebSocket handler later knows
+    which Agent (if any) is attached to this specific call."""
+    _require_telephony_configured()
+
+    agent_id = uuid.UUID(payload.agent_id) if payload.agent_id else None
+    call_id = _create_call_row(agent_id=agent_id, contact_id=None)
+
+    answer_url = f"{settings.public_base_url}/api/telephony/vobiz/answer/{call_id}"
     try:
         result = vobiz.place_call(to=payload.to, from_=settings.vobiz_caller_id, answer_url=answer_url)
     except vobiz.VobizNotConfigured as e:
@@ -38,16 +74,17 @@ def trigger_outbound_call(payload: PlaceCallRequest):
     return PlaceCallResponse(**result)
 
 
-@router.post("/answer")
-async def answer_webhook(request: Request):
+@router.post("/answer/{call_id}")
+async def answer_webhook(call_id: uuid.UUID, request: Request):
     """Vobiz POSTs here once the call connects. We respond with Voice XML telling it to fork
-    the call's audio to our WebSocket for real-time STT/LLM/TTS handling."""
+    the call's audio to our WebSocket, carrying call_id through so the stream handler can look
+    up which Agent (and its prompt/voice/LLM/STT config) is on this call."""
     form = await request.form()
-    logger.info("Vobiz answer_url hit: %s", dict(form))
+    logger.info("Vobiz answer_url hit for call %s: %s", call_id, dict(form))
 
     ws_scheme = "wss" if settings.public_base_url and settings.public_base_url.startswith("https") else "ws"
     ws_host = (settings.public_base_url or "").split("://", 1)[-1]
-    stream_url = f"{ws_scheme}://{ws_host}/api/telephony/vobiz/stream"
+    stream_url = f"{ws_scheme}://{ws_host}/api/telephony/vobiz/stream/{call_id}"
 
     xml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
@@ -56,15 +93,49 @@ async def answer_webhook(request: Request):
     return Response(content=xml, media_type="application/xml")
 
 
-@router.websocket("/stream")
-async def audio_stream(websocket: WebSocket):
-    """Real-time audio bridge for a live call. Phase 1 scope: plays a real TTS-generated
-    greeting the moment the stream starts (proves the outbound-call + audio pipeline works
-    end to end) and logs inbound caller audio. Turn-by-turn STT -> LLM -> TTS conversation is
-    the next increment — this proves the pipe itself works first."""
+def _load_call_and_agent(call_id: uuid.UUID) -> tuple[Call | None, Agent | None]:
+    db = SessionLocal()
+    try:
+        call = db.get(Call, call_id)
+        if not call:
+            return None, None
+        agent = db.get(Agent, call.agent_id) if call.agent_id else None
+        # Detach from the session so attribute access still works after db.close() below —
+        # both rows are read-only for the life of this WebSocket connection.
+        db.expunge_all()
+        return call, agent
+    finally:
+        db.close()
+
+
+def _fallback_greeting_pcm(text: str) -> bytes | None:
+    """Used only when a call has no Agent attached (agent_id was never set) — no per-agent TTS
+    config exists to pick a provider from, so this is the same raw-OpenAI path the original
+    proof-of-concept stub used."""
+    if not settings.openai_api_key:
+        logger.warning("No agent and no OPENAI_API_KEY — cannot even play a fallback greeting")
+        return None
+    client = OpenAI(api_key=settings.openai_api_key)
+    response = client.audio.speech.create(model="tts-1", voice="alloy", input=text, response_format="pcm")
+    return response.content
+
+
+@router.websocket("/stream/{call_id}")
+async def audio_stream(websocket: WebSocket, call_id: uuid.UUID):
+    """Real-time audio bridge for a live call. Plays the agent's configured welcome message
+    (or a fallback if no agent is attached), then runs a real turn-by-turn STT -> Knowledge
+    Base -> LLM -> TTS conversation loop for every caller utterance, with barge-in support."""
     await websocket.accept()
-    stream_id: str | None = None
-    inbound_frames = 0
+
+    call, agent = await asyncio.to_thread(_load_call_and_agent, call_id)
+    if not call:
+        logger.error("Stream connected for unknown call_id=%s — closing", call_id)
+        await websocket.close()
+        return
+    if not agent:
+        logger.warning("Call %s has no agent attached — playing fallback greeting only, no conversation loop", call_id)
+
+    session = CallSession(call_id=call_id, agent=agent)
 
     try:
         while True:
@@ -72,45 +143,92 @@ async def audio_stream(websocket: WebSocket):
             event = message.get("event")
 
             if event == "start":
-                stream_id = message["start"]["streamId"]
-                logger.info("Stream started: %s", message["start"])
+                start_info = message["start"]
+                session.stream_id = start_info["streamId"]
+                media_format = start_info.get("mediaFormat") or {}
+                session.inbound_sample_rate = media_format.get("sampleRate", 8000)
+                logger.info("Stream started for call %s: %s", call_id, start_info)
 
-                audio_bytes = _synthesize_pcm24(GREETING_TEXT)
-                await _play_audio(websocket, stream_id, audio_bytes)
+                greeting_text = (agent.welcome_message if agent and agent.welcome_message else None) or GREETING_TEXT
+                if agent:
+                    audio_bytes, tts_provider = await asyncio.to_thread(
+                        conversation_turn.synthesize_speech, agent, greeting_text
+                    )
+                    session.last_tts_provider = tts_provider
+                else:
+                    audio_bytes = await asyncio.to_thread(_fallback_greeting_pcm, greeting_text)
+
+                if audio_bytes:
+                    session.is_agent_speaking = True
+                    await conversation_turn.play_pcm(
+                        websocket, session.stream_id, audio_bytes, conversation_turn.TTS_PCM_SAMPLE_RATE
+                    )
+                    session.history.append({"role": "assistant", "content": greeting_text})
+                    session.transcript_log.append(
+                        {"role": "assistant", "content": greeting_text, "ts": conversation_turn.now_iso()}
+                    )
+                else:
+                    logger.warning("Call %s: no greeting audio produced (TTS unavailable)", call_id)
 
             elif event == "media":
-                inbound_frames += 1
-                # TODO (next increment): decode message["media"]["payload"] (base64 L16/mulaw),
-                # buffer until a pause, run through app/providers/stt, feed the transcript to
-                # app/providers/llm, synthesize the reply, and send it back via playAudio —
-                # closing the loop into a real turn-by-turn conversation.
+                if not agent:
+                    continue  # no agent attached — nothing to do with inbound audio
 
-            elif event in ("playedStream", "clearedAudio"):
-                logger.info("Stream event: %s", event)
+                frame_bytes = base64.b64decode(message["media"]["payload"])
+                now = time.monotonic()
+                speech = vad.is_speech(frame_bytes)
+
+                if session.is_agent_speaking:
+                    if speech:
+                        if session.barge_speech_start_ts is None:
+                            session.barge_speech_start_ts = now
+                        sustain_s = vad.barge_in_sustain_ms(agent.barge_in_sensitivity or 50) / 1000
+                        if now - session.barge_speech_start_ts >= sustain_s:
+                            await websocket.send_json({"event": "clearAudio", "streamId": session.stream_id})
+                            session.is_agent_speaking = False
+                            session.barge_speech_start_ts = None
+                            session.audio_buffer = bytearray(frame_bytes)
+                            session.utterance_started = True
+                            session.first_speech_ts = now
+                            session.last_speech_ts = now
+                    else:
+                        session.barge_speech_start_ts = None
+                    continue
+
+                if speech:
+                    session.utterance_started = True
+                    session.last_speech_ts = now
+                    if session.first_speech_ts is None:
+                        session.first_speech_ts = now
+                session.audio_buffer.extend(frame_bytes)
+
+                endpointing_s = (agent.endpointing_timeout_ms or 700) / 1000
+                if (
+                    not session.turn_in_flight
+                    and session.utterance_started
+                    and session.last_speech_ts is not None
+                    and (now - session.last_speech_ts) >= endpointing_s
+                    and session.first_speech_ts is not None
+                    and (session.last_speech_ts - session.first_speech_ts) >= vad.MIN_SPEECH_SECONDS
+                ):
+                    utterance = bytes(session.audio_buffer)
+                    session.audio_buffer = bytearray()
+                    session.utterance_started = False
+                    session.first_speech_ts = None
+                    session.last_speech_ts = None
+                    asyncio.create_task(conversation_turn.handle_turn(session, websocket, utterance))
+
+            elif event == "playedStream":
+                session.is_agent_speaking = False
+                logger.info("Stream event: %s (call %s)", event, call_id)
+
+            elif event == "clearedAudio":
+                logger.info("Stream event: %s (call %s)", event, call_id)
 
     except WebSocketDisconnect:
-        logger.info("Stream %s disconnected after %d inbound frames", stream_id, inbound_frames)
+        logger.info("Stream %s (call %s) disconnected", session.stream_id, call_id)
     except Exception:
-        logger.exception("Stream %s crashed after %d inbound frames", stream_id, inbound_frames)
+        logger.exception("Stream %s (call %s) crashed", session.stream_id, call_id)
         raise
-
-
-def _synthesize_pcm24(text: str) -> bytes:
-    """Raw 24kHz 16-bit mono PCM — matches Vobiz's playAudio format directly, no resampling
-    needed (unlike the mp3 the shared TTS adapter returns for browser playback)."""
-    if not settings.openai_api_key:
-        raise RuntimeError("OPENAI_API_KEY not configured")
-    client = OpenAI(api_key=settings.openai_api_key)
-    response = client.audio.speech.create(model="tts-1", voice="alloy", input=text, response_format="pcm")
-    return response.content
-
-
-async def _play_audio(websocket: WebSocket, stream_id: str, audio_bytes: bytes) -> None:
-    payload = base64.b64encode(audio_bytes).decode("ascii")
-    await websocket.send_json(
-        {
-            "event": "playAudio",
-            "streamId": stream_id,
-            "media": {"contentType": "audio/x-l16", "sampleRate": 24000, "payload": payload},
-        }
-    )
+    finally:
+        await asyncio.to_thread(conversation_turn.finalize_call, call_id, session)

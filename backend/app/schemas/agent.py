@@ -136,6 +136,10 @@ class AgentOut(AgentBase):
     latest_draft_version: str = ""
     latest_regression_result: Literal["pass", "fail", "never-run"] = "never-run"
 
+    # Server-managed — set via the /knowledge-collections attach/detach endpoints, never
+    # written through PATCH /api/agents/{id}.
+    knowledge_collection_ids: list[uuid.UUID] = []
+
 
 class AgentListResponse(CamelModel):
     agents: list[AgentOut]

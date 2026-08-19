@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { BookOpen, Search, Loader2 } from "lucide-react";
 import { listCollections, retrieveChunks, type KnowledgeCollectionRecord, type RetrievedChunk } from "@/lib/api/knowledge";
+import { attachKnowledgeCollection, detachKnowledgeCollection, listAgentKnowledgeCollections } from "@/lib/api/agents";
 import { TabPanel } from "./shared";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
 
-export function KnowledgeTab({ agentId: _agentId }: { agentId: string }) {
+export function KnowledgeTab({ agentId }: { agentId: string }) {
   const t = useT();
   const [collections, setCollections] = useState<KnowledgeCollectionRecord[]>([]);
   const [attached, setAttached] = useState<string[]>([]);
@@ -20,10 +21,22 @@ export function KnowledgeTab({ agentId: _agentId }: { agentId: string }) {
     listCollections()
       .then((res) => setCollections(res.collections))
       .catch(() => setCollections([]));
-  }, []);
+    if (agentId) {
+      listAgentKnowledgeCollections(agentId)
+        .then(setAttached)
+        .catch(() => setAttached([]));
+    }
+  }, [agentId]);
 
   function toggle(id: string) {
-    setAttached((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+    const wasAttached = attached.includes(id);
+    setAttached((p) => (wasAttached ? p.filter((x) => x !== id) : [...p, id]));
+    const mutate = wasAttached ? detachKnowledgeCollection(agentId, id) : attachKnowledgeCollection(agentId, id);
+    mutate.catch(() => {
+      // Real call actually used on live calls now — roll the toggle back rather than let the
+      // UI silently claim an attachment that isn't persisted.
+      setAttached((p) => (wasAttached ? [...p, id] : p.filter((x) => x !== id)));
+    });
   }
 
   async function runQuery() {
@@ -31,8 +44,9 @@ export function KnowledgeTab({ agentId: _agentId }: { agentId: string }) {
     setQuerying(true);
     setError(null);
     try {
-      // Phase 1: queries the first attached collection. Multi-collection fan-out retrieval
-      // is a Phase 2 refinement once agent↔collection attachment is persisted server-side.
+      // This panel queries only the first attached collection for a quick sanity check.
+      // A live call fans out across every attached collection (see conversation_turn.py's
+      // _retrieve_kb_context) — this preview just doesn't bother replicating that fan-out.
       const { results } = await retrieveChunks(attached[0], query);
       setResults(results);
     } catch {

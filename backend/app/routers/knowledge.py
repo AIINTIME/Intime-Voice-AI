@@ -20,7 +20,8 @@ from app.schemas.knowledge import (
 )
 from app.services import storage
 from app.services.chunking import chunk_text
-from app.services.embeddings import embed_query, embed_texts
+from app.services.embeddings import embed_texts
+from app.services.kb_retrieval import search_collection
 from app.services.text_extraction import UnsupportedFileType, extract_pages
 
 router = APIRouter(prefix="/api/kb", tags=["knowledge-base"])
@@ -179,29 +180,5 @@ def retrieve(collection_id: uuid.UUID, payload: RetrievalRequest, db: Session = 
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
-    if not payload.query.strip():
-        return RetrievalResponse(results=[])
-
-    query_embedding = embed_query(payload.query)
-
-    distance = KnowledgeChunk.embedding.cosine_distance(query_embedding)
-    stmt = (
-        select(KnowledgeChunk, KnowledgeDocument, distance.label("distance"))
-        .join(KnowledgeDocument, KnowledgeChunk.document_id == KnowledgeDocument.id)
-        .where(KnowledgeDocument.collection_id == collection_id)
-        .where(KnowledgeChunk.embedding.isnot(None))
-        .order_by(distance)
-        .limit(payload.top_k)
-    )
-    rows = db.execute(stmt).all()
-
-    results = [
-        RetrievedChunkOut(
-            id=chunk.id,
-            text=chunk.content,
-            source=f"{doc.filename} · p.{chunk.page}" if chunk.page else doc.filename,
-            score=max(0.0, 1 - dist),
-        )
-        for chunk, doc, dist in rows
-    ]
-    return RetrievalResponse(results=results)
+    results = search_collection(db, collection_id, payload.query, top_k=payload.top_k)
+    return RetrievalResponse(results=[RetrievedChunkOut(**r) for r in results])

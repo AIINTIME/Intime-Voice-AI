@@ -38,16 +38,9 @@ def schedule_calls(payload: ScheduleCallsRequest, db: Session = Depends(get_db))
                 )
                 continue
 
-            answer_url = f"{settings.public_base_url}/api/telephony/vobiz/answer"
-            try:
-                vobiz.place_call(to=contact.phone, from_=settings.vobiz_caller_id, answer_url=answer_url)
-            except vobiz.VobizNotConfigured as e:
-                results.append(ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)))
-                continue
-            except Exception as e:
-                results.append(ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)))
-                continue
-
+            # Create the Call row before placing the call so its id can be embedded in
+            # answer_url — that's how the WebSocket stream handler later resolves which Agent
+            # is attached to this specific call.
             call = Call(
                 contact_id=contact.id,
                 agent_id=payload.agent_id,
@@ -57,6 +50,19 @@ def schedule_calls(payload: ScheduleCallsRequest, db: Session = Depends(get_db))
             )
             db.add(call)
             db.flush()
+
+            answer_url = f"{settings.public_base_url}/api/telephony/vobiz/answer/{call.id}"
+            try:
+                vobiz.place_call(to=contact.phone, from_=settings.vobiz_caller_id, answer_url=answer_url)
+            except vobiz.VobizNotConfigured as e:
+                call.disposition = "failed"
+                results.append(ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)))
+                continue
+            except Exception as e:
+                call.disposition = "failed"
+                results.append(ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)))
+                continue
+
             results.append(ScheduledCallResult(contact_id=contact_id, status="placed", call_id=call.id))
         else:
             scheduled_call = ScheduledCall(

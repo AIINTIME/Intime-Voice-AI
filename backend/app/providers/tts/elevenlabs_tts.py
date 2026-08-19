@@ -14,12 +14,19 @@ class ElevenLabsTTS(TTSProvider):
         self.label = label
         self._api_key = api_key
 
-    def synthesize(self, text: str, voice: str | None = None) -> tuple[bytes, str]:
+    def synthesize(self, text: str, voice: str | None = None, output_format: str | None = None) -> tuple[bytes, str]:
+        params = {}
+        if output_format == "pcm":
+            # 24kHz 16-bit mono raw PCM, no container — matches Vobiz's playAudio requirements.
+            params["output_format"] = "pcm_24000"
+
         response = httpx.post(
             ELEVENLABS_URL_TEMPLATE.format(voice_id=voice or DEFAULT_VOICE_ID),
             headers={"xi-api-key": self._api_key},
+            params=params,
             json={"text": text, "model_id": "eleven_multilingual_v2"},
             timeout=30.0,
         )
         response.raise_for_status()
-        return response.content, "audio/mpeg"
+        content_type = "audio/x-l16" if output_format == "pcm" else "audio/mpeg"
+        return response.content, content_type

@@ -10,10 +10,13 @@ class OpenAITTS(TTSProvider):
         self._model = model
         self._client = OpenAI(api_key=api_key)
 
-    def synthesize(self, text: str, voice: str | None = None) -> tuple[bytes, str]:
-        response = self._client.audio.speech.create(
-            model=self._model,
-            voice=voice or "alloy",
-            input=text,
-        )
+    def synthesize(self, text: str, voice: str | None = None, output_format: str | None = None) -> tuple[bytes, str]:
+        if output_format == "pcm":
+            # 24kHz 16-bit mono raw PCM, no container — matches Vobiz's playAudio requirements.
+            response = self._client.audio.speech.create(
+                model=self._model, voice=voice or "alloy", input=text, response_format="pcm"
+            )
+            return response.content, "audio/x-l16"
+
+        response = self._client.audio.speech.create(model=self._model, voice=voice or "alloy", input=text)
         return response.content, "audio/mpeg"

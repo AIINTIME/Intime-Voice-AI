@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.agent import Agent
 from app.models.call import Call
+from app.models.knowledge import AgentKnowledgeCollection, KnowledgeCollection
 from app.schemas.agent import (
     AgentAnalyticsOut,
     AgentCreate,
@@ -19,10 +20,15 @@ from app.schemas.agent import (
 router = APIRouter(prefix="/api/agents", tags=["agents"])
 
 
-def _to_agent_out(agent: Agent) -> AgentOut:
+def _to_agent_out(db: Session, agent: Agent) -> AgentOut:
     out = AgentOut.model_validate(agent)
     out.latest_draft_version = f"v{agent.live_version}"
     out.current_published_version = f"v{agent.live_version}" if agent.published_at else None
+    out.knowledge_collection_ids = list(
+        db.scalars(
+            select(AgentKnowledgeCollection.collection_id).where(AgentKnowledgeCollection.agent_id == agent.id)
+        )
+    )
     return out
 
 
@@ -48,7 +54,7 @@ def list_agents(
     agents = db.scalars(stmt).all()
 
     return AgentListResponse(
-        agents=[_to_agent_out(a) for a in agents],
+        agents=[_to_agent_out(db, a) for a in agents],
         total=total,
         page=page,
         page_size=page_size,
@@ -60,7 +66,7 @@ def get_agent(agent_id: uuid.UUID, db: Session = Depends(get_db)):
     agent = db.get(Agent, agent_id)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
-    return _to_agent_out(agent)
+    return _to_agent_out(db, agent)
 
 
 @router.post("", response_model=AgentOut, status_code=201)
@@ -69,7 +75,7 @@ def create_agent(payload: AgentCreate, db: Session = Depends(get_db)):
     db.add(agent)
     db.commit()
     db.refresh(agent)
-    return _to_agent_out(agent)
+    return _to_agent_out(db, agent)
 
 
 @router.patch("/{agent_id}", response_model=AgentOut)
@@ -86,7 +92,7 @@ def update_agent(agent_id: uuid.UUID, payload: AgentUpdate, db: Session = Depend
 
     db.commit()
     db.refresh(agent)
-    return _to_agent_out(agent)
+    return _to_agent_out(db, agent)
 
 
 @router.patch("/{agent_id}/status", response_model=AgentOut)
@@ -98,7 +104,7 @@ def update_agent_status(agent_id: uuid.UUID, payload: AgentStatusUpdate, db: Ses
     agent.status = payload.status
     db.commit()
     db.refresh(agent)
-    return _to_agent_out(agent)
+    return _to_agent_out(db, agent)
 
 
 @router.get("/{agent_id}/analytics", response_model=AgentAnalyticsOut)
@@ -136,4 +142,40 @@ def delete_agent(agent_id: uuid.UUID, db: Session = Depends(get_db)):
 
     db.delete(agent)
     db.commit()
+    return None
+
+
+@router.get("/{agent_id}/knowledge-collections", response_model=list[uuid.UUID])
+def list_agent_knowledge_collections(agent_id: uuid.UUID, db: Session = Depends(get_db)):
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    return list(
+        db.scalars(select(AgentKnowledgeCollection.collection_id).where(AgentKnowledgeCollection.agent_id == agent_id))
+    )
+
+
+@router.post("/{agent_id}/knowledge-collections/{collection_id}", status_code=204)
+def attach_knowledge_collection(agent_id: uuid.UUID, collection_id: uuid.UUID, db: Session = Depends(get_db)):
+    """Persists which Knowledge Base collections an agent uses on a live call — previously the
+    Knowledge tab's attach toggle was local UI state only and reset on every page refresh."""
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    collection = db.get(KnowledgeCollection, collection_id)
+    if not collection:
+        raise HTTPException(status_code=404, detail="Collection not found")
+
+    if not db.get(AgentKnowledgeCollection, (agent_id, collection_id)):
+        db.add(AgentKnowledgeCollection(agent_id=agent_id, collection_id=collection_id))
+        db.commit()
+    return None
+
+
+@router.delete("/{agent_id}/knowledge-collections/{collection_id}", status_code=204)
+def detach_knowledge_collection(agent_id: uuid.UUID, collection_id: uuid.UUID, db: Session = Depends(get_db)):
+    link = db.get(AgentKnowledgeCollection, (agent_id, collection_id))
+    if link:
+        db.delete(link)
+        db.commit()
     return None
