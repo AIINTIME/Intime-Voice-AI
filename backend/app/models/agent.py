@@ -55,6 +55,15 @@ class Agent(Base):
     barge_in_sensitivity: Mapped[int | None] = mapped_column(Integer, server_default="50")
     endpointing_timeout_ms: Mapped[int | None] = mapped_column(Integer, server_default="700")
     echo_cancellation: Mapped[bool | None] = mapped_column(Boolean, server_default="true")
+    # "fixed" uses endpointing_timeout_ms as-is (unchanged default behavior); "dynamic" scales
+    # the required silence between endpointing_min_ms/endpointing_max_ms based on how long the
+    # caller has been talking — see app/services/vad.py::dynamic_endpointing_ms.
+    endpointing_mode: Mapped[str] = mapped_column(String, server_default="fixed", nullable=False)
+    endpointing_min_ms: Mapped[int] = mapped_column(Integer, server_default="500", nullable=False)
+    endpointing_max_ms: Mapped[int] = mapped_column(Integer, server_default="3000", nullable=False)
+    # Extends the endpointing delay to endpointing_max_ms when the caller appears to be
+    # dictating (digits/words with pauses between them) rather than finished talking.
+    wait_for_more_input: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
 
     # Call / compliance tab
     calling_hours_start: Mapped[str | None] = mapped_column(String, nullable=True)

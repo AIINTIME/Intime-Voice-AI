@@ -232,18 +232,40 @@ async def audio_stream(websocket: WebSocket):
                             session.utterance_started = True
                             session.first_speech_ts = now
                             session.last_speech_ts = now
+                            session.speech_segment_count = 0
+                            session.prev_frame_was_speech = True
                     else:
                         session.barge_speech_start_ts = None
                     continue
 
                 if speech:
+                    if not session.prev_frame_was_speech and session.utterance_started:
+                        session.speech_segment_count += 1
                     session.utterance_started = True
                     session.last_speech_ts = now
                     if session.first_speech_ts is None:
                         session.first_speech_ts = now
+                session.prev_frame_was_speech = speech
                 session.audio_buffer.extend(frame_bytes)
 
-                endpointing_s = (agent.endpointing_timeout_ms or 700) / 1000
+                if agent.endpointing_mode == "dynamic":
+                    speech_duration_s = (
+                        (session.last_speech_ts - session.first_speech_ts)
+                        if session.first_speech_ts is not None and session.last_speech_ts is not None
+                        else 0.0
+                    )
+                    endpointing_ms = vad.dynamic_endpointing_ms(
+                        agent.endpointing_min_ms or 500, agent.endpointing_max_ms or 3000, speech_duration_s
+                    )
+                    if agent.wait_for_more_input and session.speech_segment_count >= 2:
+                        # Looks like digit-by-digit / word-by-word dictation (multiple short
+                        # speech bursts already seen this utterance) — give the full runway
+                        # instead of cutting them off between words.
+                        endpointing_ms = agent.endpointing_max_ms or 3000
+                    endpointing_s = endpointing_ms / 1000
+                else:
+                    endpointing_s = (agent.endpointing_timeout_ms or 700) / 1000
+
                 if (
                     not session.turn_in_flight
                     and session.utterance_started
@@ -257,6 +279,8 @@ async def audio_stream(websocket: WebSocket):
                     session.utterance_started = False
                     session.first_speech_ts = None
                     session.last_speech_ts = None
+                    session.speech_segment_count = 0
+                    session.prev_frame_was_speech = False
                     asyncio.create_task(conversation_turn.handle_turn(session, websocket, utterance))
 
             elif event == "playedStream":

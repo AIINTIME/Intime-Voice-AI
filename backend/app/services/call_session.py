@@ -23,6 +23,11 @@ class CallSession:
     utterance_started: bool = False
     first_speech_ts: float | None = None
     last_speech_ts: float | None = None
+    # Proxy for "caller is dictating digits/words with pauses between them" — counts how many
+    # times speech resumes after a brief pause within the current, still-open utterance. Used
+    # by Agent.wait_for_more_input to extend endpointing tolerance instead of cutting them off.
+    speech_segment_count: int = 0
+    prev_frame_was_speech: bool = False
 
     turn_in_flight: bool = False
     is_agent_speaking: bool = False

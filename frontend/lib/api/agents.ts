@@ -46,6 +46,10 @@ export interface AgentRecord {
   bargeInSensitivity: number;
   endpointingTimeoutMs: number;
   echoCancellation: boolean;
+  endpointingMode: "fixed" | "dynamic";
+  endpointingMinMs: number;
+  endpointingMaxMs: number;
+  waitForMoreInput: boolean;
 
   // Call tab
   callingHoursStart: string | null;
@@ -146,6 +150,10 @@ export const WRITABLE_AGENT_KEYS = [
   "bargeInSensitivity",
   "endpointingTimeoutMs",
   "echoCancellation",
+  "endpointingMode",
+  "endpointingMinMs",
+  "endpointingMaxMs",
+  "waitForMoreInput",
   "callingHoursStart",
   "callingHoursEnd",
   "requireDndScrub",
@@ -226,6 +234,10 @@ export function draftAgent(): AgentRecord {
     bargeInSensitivity: 50,
     endpointingTimeoutMs: 700,
     echoCancellation: true,
+    endpointingMode: "fixed",
+    endpointingMinMs: 500,
+    endpointingMaxMs: 3000,
+    waitForMoreInput: false,
 
     callingHoursStart: null,
     callingHoursEnd: null,

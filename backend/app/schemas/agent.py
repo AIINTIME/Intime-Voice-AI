@@ -45,6 +45,10 @@ class AgentBase(CamelModel):
     barge_in_sensitivity: int = 50
     endpointing_timeout_ms: int = 700
     echo_cancellation: bool = True
+    endpointing_mode: Literal["fixed", "dynamic"] = "fixed"
+    endpointing_min_ms: int = 500
+    endpointing_max_ms: int = 3000
+    wait_for_more_input: bool = False
 
     # Call / compliance tab
     calling_hours_start: str | None = None
@@ -103,6 +107,10 @@ class AgentUpdate(CamelModel):
     barge_in_sensitivity: int | None = None
     endpointing_timeout_ms: int | None = None
     echo_cancellation: bool | None = None
+    endpointing_mode: Literal["fixed", "dynamic"] | None = None
+    endpointing_min_ms: int | None = None
+    endpointing_max_ms: int | None = None
+    wait_for_more_input: bool | None = None
     calling_hours_start: str | None = None
     calling_hours_end: str | None = None
     require_dnd_scrub: bool | None = None
