@@ -11,6 +11,13 @@ import audioop
 SPEECH_ENERGY_THRESHOLD = 300  # RMS on 16-bit PCM — needs tuning against real call audio
 MIN_SPEECH_SECONDS = 0.3  # guards against a stray cough finalizing an empty/near-empty turn
 
+# Ignore inbound "speech" for this long right after we send a playAudio frame out, as a guard
+# against the agent's own voice bleeding back up the line and false-triggering barge-in. Not
+# real acoustic echo cancellation (AEC) — this is a pragmatic time-window heuristic, and it
+# only covers the moment right after a frame is *sent*, not the full duration Vobiz spends
+# actually playing a longer chunk — a real gap versus true AEC, not a full substitute for it.
+ECHO_SUPPRESSION_MS = 250
+
 
 def frame_rms(pcm16_bytes: bytes) -> int:
     if not pcm16_bytes:

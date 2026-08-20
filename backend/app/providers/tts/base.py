@@ -1,4 +1,6 @@
+import asyncio
 from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator
 
 
 class TTSProvider(ABC):
@@ -14,3 +16,14 @@ class TTSProvider(ABC):
         suitable for Vobiz's playAudio event on a live call.
         """
         ...
+
+    async def synthesize_stream(
+        self, text: str, voice: str | None = None, output_format: str | None = None
+    ) -> AsyncIterator[bytes]:
+        """Yields audio bytes incrementally as they're synthesized, so playback can start
+        before the whole clip is ready. Default implementation for a provider without native
+        streaming support: runs the existing blocking synthesize() in a thread and yields the
+        whole clip as one chunk. Override in a subclass for real streaming."""
+        audio_bytes, _content_type = await asyncio.to_thread(self.synthesize, text, voice, output_format)
+        if audio_bytes:
+            yield audio_bytes

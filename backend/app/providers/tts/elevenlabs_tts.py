@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+
 import httpx
 
 from app.providers.tts.base import TTSProvider
@@ -30,3 +32,23 @@ class ElevenLabsTTS(TTSProvider):
         response.raise_for_status()
         content_type = "audio/x-l16" if output_format == "pcm" else "audio/mpeg"
         return response.content, content_type
+
+    async def synthesize_stream(
+        self, text: str, voice: str | None = None, output_format: str | None = None
+    ) -> AsyncIterator[bytes]:
+        params = {}
+        if output_format == "pcm":
+            params["output_format"] = "pcm_24000"
+
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            async with client.stream(
+                "POST",
+                ELEVENLABS_URL_TEMPLATE.format(voice_id=voice or DEFAULT_VOICE_ID),
+                headers={"xi-api-key": self._api_key},
+                params=params,
+                json={"text": text, "model_id": "eleven_multilingual_v2"},
+            ) as response:
+                response.raise_for_status()
+                async for chunk in response.aiter_bytes():
+                    if chunk:
+                        yield chunk

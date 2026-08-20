@@ -220,7 +220,16 @@ async def audio_stream(websocket: WebSocket):
                 speech = vad.is_speech(frame_bytes)
 
                 if session.is_agent_speaking:
-                    if speech:
+                    # Echo-suppression guard: ignore inbound "speech" for a short window right
+                    # after we last sent the agent's own audio out — there's no confirmed AEC
+                    # on this media path, so the agent's own voice can otherwise bleed back up
+                    # the line and false-trigger barge-in on itself. Not a full substitute for
+                    # real AEC (see vad.ECHO_SUPPRESSION_MS's docstring for the honest gap).
+                    in_echo_window = (
+                        session.last_agent_audio_sent_at is not None
+                        and (now - session.last_agent_audio_sent_at) < vad.ECHO_SUPPRESSION_MS / 1000
+                    )
+                    if speech and not in_echo_window:
                         if session.barge_speech_start_ts is None:
                             session.barge_speech_start_ts = now
                         sustain_s = vad.barge_in_sustain_ms(agent.barge_in_sensitivity or 50) / 1000
@@ -228,6 +237,11 @@ async def audio_stream(websocket: WebSocket):
                             await websocket.send_json({"event": "clearAudio", "streamId": session.stream_id})
                             session.is_agent_speaking = False
                             session.barge_speech_start_ts = None
+                            # Real full-duplex interrupt: stop the in-flight turn's LLM/TTS
+                            # generation and any further outbound audio immediately, not just
+                            # ask Vobiz to stop playing what was already sent.
+                            if session.current_turn_task is not None and not session.current_turn_task.done():
+                                session.current_turn_task.cancel()
                             session.audio_buffer = bytearray(frame_bytes)
                             session.utterance_started = True
                             session.first_speech_ts = now

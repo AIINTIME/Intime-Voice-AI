@@ -3,6 +3,7 @@ connection, discarded when the call ends. `Call.transcript` is the durable copy 
 incrementally by app/services/conversation_turn.py), this is just the working state.
 """
 
+import asyncio
 import uuid
 from dataclasses import dataclass, field
 
@@ -32,6 +33,14 @@ class CallSession:
     turn_in_flight: bool = False
     is_agent_speaking: bool = False
     barge_speech_start_ts: float | None = None
+    # The currently-running handle_turn() task, so a confirmed barge-in can cancel it directly
+    # (stop LLM/TTS generation and outbound audio immediately) instead of only asking Vobiz to
+    # stop playback of what's already been sent.
+    current_turn_task: "asyncio.Task | None" = None
+    # Last time we actually sent a playAudio frame — used for a short echo-suppression window
+    # on inbound VAD right after, since there's no confirmed acoustic echo cancellation on this
+    # media path and the agent's own voice can otherwise bleed back up the line.
+    last_agent_audio_sent_at: float | None = None
 
     last_stt_provider: str | None = None
     last_llm_provider: str | None = None
