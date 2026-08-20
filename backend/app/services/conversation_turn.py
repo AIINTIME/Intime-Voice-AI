@@ -94,6 +94,44 @@ def _retrieve_kb_context(agent_id: uuid.UUID, query: str) -> str:
         db.close()
 
 
+def generate_opening_line(agent: Agent) -> tuple[str, str | None]:
+    """Used when a call connects and the agent has no static welcome_message set — asks the
+    LLM to produce the real opening line per system_prompt (which may script exact wording,
+    required language selection, etc.) instead of the generic GREETING_TEXT fallback, which
+    previously played for every agent regardless of how carefully its prompt was written.
+    Returns (opening_line, llm_provider_id_used) — ("", None) if every provider failed."""
+    system_prompt = agent.system_prompt or ""
+    if agent.guardrails:
+        system_prompt = f"{system_prompt}\n\nGuardrails (follow these instructions): {agent.guardrails}"
+
+    # A minimal kickoff message, not a real caller turn — never added to session history,
+    # just enough to prompt a chat-completion API (which requires at least one message) to
+    # produce the opening line the system prompt already specifies.
+    kickoff = [
+        {"role": "user", "content": "(The call has just connected. Speak your opening line now, exactly as your instructions specify.)"}
+    ]
+
+    for provider_id in (agent.llm_primary, agent.llm_fallback):
+        if not provider_id:
+            continue
+        try:
+            provider = get_llm_provider(provider_id)
+            reply = provider.generate_reply(
+                system_prompt=system_prompt,
+                messages=kickoff,
+                temperature=agent.temperature or 0.3,
+                max_tokens=agent.max_tokens or 512,
+            )
+            if reply and reply.strip():
+                return reply.strip(), provider_id
+        except (ProviderNotConfigured, ProviderUnknown):
+            logger.warning("LLM provider %s not usable for opening line, trying next", provider_id)
+        except Exception:
+            logger.exception("LLM provider %s failed generating opening line", provider_id)
+
+    return "", None
+
+
 def _generate_reply(agent: Agent, transcript: str, history: list[dict]) -> tuple[str, str | None, bool]:
     """Returns (reply, provider_id_used_or_None, degraded)."""
     kb_context = _retrieve_kb_context(agent.id, transcript)

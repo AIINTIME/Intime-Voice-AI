@@ -92,9 +92,13 @@ async def answer_webhook(call_id: uuid.UUID, request: Request):
     # string doesn't change the path, so call_id rides along without touching proxy routing.
     stream_url = f"{ws_scheme}://{ws_host}/api/telephony/vobiz/stream?call_id={call_id}"
 
+    # 16kHz over 8kHz — Vobiz supports both for inbound; 16kHz gives STT meaningfully more
+    # signal to work with. (48kHz/stereo/Opus, sometimes suggested, is not an option here —
+    # phone calls are physically narrowband; Vobiz's Stream only ever accepts 8000/16000Hz
+    # audio/x-l16 or 8000Hz audio/x-mulaw, confirmed against their docs.)
     xml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-    <Stream bidirectional="true" contentType="audio/x-l16;rate=8000" keepCallAlive="true">{stream_url}</Stream>
+    <Stream bidirectional="true" contentType="audio/x-l16;rate=16000" keepCallAlive="true">{stream_url}</Stream>
 </Response>"""
     return Response(content=xml, media_type="application/xml")
 
@@ -170,7 +174,23 @@ async def audio_stream(websocket: WebSocket):
                 session.inbound_sample_rate = media_format.get("sampleRate", 8000)
                 logger.info("Stream started for call %s: %s", call_id, start_info)
 
-                greeting_text = (agent.welcome_message if agent and agent.welcome_message else None) or GREETING_TEXT
+                greeting_text: str | None = None
+                if agent and agent.welcome_message:
+                    # An explicitly-set welcome_message is a deliberate static override —
+                    # respected as-is, no LLM call needed.
+                    greeting_text = agent.welcome_message
+                elif agent and agent.system_prompt:
+                    # No static welcome_message, but a real system_prompt exists — ask the LLM
+                    # to produce the actual opening line it specifies (exact scripted wording,
+                    # language selection, etc.) instead of a generic sentence unrelated to the
+                    # agent's actual purpose.
+                    greeting_text, llm_provider = await asyncio.to_thread(
+                        conversation_turn.generate_opening_line, agent
+                    )
+                    if llm_provider:
+                        session.last_llm_provider = llm_provider
+                greeting_text = greeting_text or GREETING_TEXT
+
                 if agent:
                     audio_bytes, tts_provider = await asyncio.to_thread(
                         conversation_turn.synthesize_speech, agent, greeting_text
