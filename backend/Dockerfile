@@ -12,4 +12,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 EXPOSE 8065
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8065"]
+# Applies any pending migrations before serving traffic — a deploy that ships new model fields
+# without a separate `alembic upgrade head` step used to 500 until someone remembered to run it
+# manually; this makes that step unforgettable instead of a manual checklist item.
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8065"]
