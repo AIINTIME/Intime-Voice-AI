@@ -1,0 +1,98 @@
+{
+  "id": "fa0a9994-0d1c-4fe8-872e-897f90a2478b",
+  "startedAt": "2026-08-20T07:45:25.959987Z",
+  "endedAt": "2026-08-20T07:49:42.683212Z",
+  "durationSec": 256,
+  "disposition": "completed",
+  "agentName": "HIT_Test_Outbound",
+  "sttProvider": "openai-gpt-4o-transcribe",
+  "llmProvider": "openai-gpt-4o-mini",
+  "ttsProvider": "openai-tts",
+  "transcript": [
+    {
+      "role": "assistant",
+      "content": "Hello, this is a live test from the Intime Voice AI platform. The call pipeline is working.",
+      "ts": "2026-08-20T07:45:43.110963+00:00"
+    },
+    {
+      "role": "user",
+      "content": "being recorded.",
+      "ts": "2026-08-20T07:45:49.236481+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "Got it. This call is being recorded for quality assurance. How can I assist you today?",
+      "ts": "2026-08-20T07:45:51.956670+00:00"
+    },
+    {
+      "role": "user",
+      "content": "Could you please give me the information about the admission to HIT?",
+      "ts": "2026-08-20T07:46:09.080008+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "I can help with that! Are you referring to the third round of WBJEE counselling for admission to हल्दिया Institute of Technology?",
+      "ts": "2026-08-20T07:46:12.339525+00:00"
+    },
+    {
+      "role": "user",
+      "content": "Today on Google, good admission in my city.",
+      "ts": "2026-08-20T07:46:45.144828+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "I understand you're looking for admission information. Could you please confirm your full name and your WBJEE rank?",
+      "ts": "2026-08-20T07:46:48.679041+00:00"
+    },
+    {
+      "role": "user",
+      "content": "আমার স্বপ্ননীল দাশ এবং আমার WBG র‍্যাঙ্ক হল ১০০০০.",
+      "ts": "2026-08-20T07:47:09.438485+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "ধন্যবাদ, স্বপ্ননীল দাশ। আপনার WBJEE র‍্যাঙ্ক নিশ্চিত করতে চাই—আপনার র‍্যাঙ্ক কি এক হাজার?",
+      "ts": "2026-08-20T07:47:13.331489+00:00"
+    },
+    {
+      "role": "user",
+      "content": "My rank is.",
+      "ts": "2026-08-20T07:47:30.381598+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "Just to confirm, your rank is ten thousand — is that right?",
+      "ts": "2026-08-20T07:47:32.876127+00:00"
+    },
+    {
+      "role": "user",
+      "content": "Okay,谢谢",
+      "ts": "2026-08-20T07:48:00.768280+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "Got it! Now, have you been allotted a seat at H I T Haldia in this round — yes or no?",
+      "ts": "2026-08-20T07:48:04.625849+00:00"
+    },
+    {
+      "role": "user",
+      "content": "Hello, are you there?",
+      "ts": "2026-08-20T07:48:38.741635+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "Yes, I'm here! Have you been allotted a seat at H I T Haldia in this round — yes or no?",
+      "ts": "2026-08-20T07:48:41.704228+00:00"
+    },
+    {
+      "role": "user",
+      "content": "So could you please check that his rank is available for admission in IIT?",
+      "ts": "2026-08-20T07:49:05.239687+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "I can't check that directly, but I can help you with information about admission to HIT. Have you been allotted a seat at H I T Haldia in this round?",
+      "ts": "2026-08-20T07:49:08.009125+00:00"
+    }
+  ]
+}

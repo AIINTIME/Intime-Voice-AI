@@ -1,0 +1,28 @@
+{
+  "id": "76259c20-51de-491f-b204-0417f94d1e81",
+  "startedAt": "2026-08-20T07:43:40.830829Z",
+  "endedAt": "2026-08-20T07:46:27.294812Z",
+  "durationSec": 166,
+  "disposition": "completed",
+  "agentName": "HIT_Test_Outbound",
+  "sttProvider": "openai-gpt-4o-transcribe",
+  "llmProvider": "openai-gpt-4o-mini",
+  "ttsProvider": "openai-tts",
+  "transcript": [
+    {
+      "role": "assistant",
+      "content": "Hello, this is a live test from the Intime Voice AI platform. The call pipeline is working.",
+      "ts": "2026-08-20T07:44:18.594468+00:00"
+    },
+    {
+      "role": "user",
+      "content": "Hi, how are you?",
+      "ts": "2026-08-20T07:44:30.465689+00:00"
+    },
+    {
+      "role": "assistant",
+      "content": "Hello, this is a call from हल्दिया Institute of Technology regarding your B. Tech admission. Is this a good time to speak?",
+      "ts": "2026-08-20T07:44:34.229411+00:00"
+    }
+  ]
+}
