@@ -3,11 +3,90 @@ import { apiRequest } from "@/lib/api/client";
 export type AgentType = "inbound" | "outbound";
 export type AgentStatus = "draft" | "active" | "paused";
 export type RegressionBadge = "pass" | "fail" | "never-run";
+export type ThinkingLevel = "low" | "medium" | "high";
+export type SttMode = "transcribe" | "translate" | "verbatim" | "translit" | "codemix";
+export type TurnDetectionModel = "none" | "english_vad" | "multilingual_vad" | "vad_only" | "stt_only";
+export type NoiseCancellationType = "none" | "ai_coustics_voice_focus" | "rnnoise";
+
+/** One day of the outbound working-hours window. `start`/`end` are "HH:MM" 24h, interpreted in
+ *  the agent's `outboundTimezone`. Cross-midnight windows are not supported. */
+export interface OutboundHoursEntry {
+  day: "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+  enabled: boolean;
+  start: string;
+  end: string;
+}
+
+export interface KeyValuePair {
+  key: string;
+  value: string;
+}
+
+export interface AgentTransfer {
+  targetAgentId: string;
+  toolName: string;
+  description: string;
+  speakBeforeTransfer: boolean;
+  speakMessage: string;
+  preserveChatContext: boolean;
+  excludeSystemMessages: boolean;
+  customHandoffInstructions: string;
+}
+
+export interface CallTransfer {
+  name: string;
+  description: string;
+  destinationMode: "static" | "dynamic";
+  phoneNumber: string;
+  phoneFormat: "e164" | "raw";
+  extension: string;
+  handoffMode: "cold" | "warm";
+  sipMethod: "invite" | "refer";
+  displayedCallerId: "agent" | "caller";
+  ringDurationSec: number;
+  customSipHeaders: KeyValuePair[];
+  talkWhileWaiting: boolean;
+  talkWhileWaitingMessage: string;
+}
+
+export interface McpServerConfig {
+  name: string;
+  url: string;
+  timeoutMs: number;
+  headers: KeyValuePair[];
+  messageBeforeToolRuns: string;
+  enabled: boolean;
+}
+
+export interface KbToolConfig {
+  collectionId: string;
+  toolDescription: string;
+  messageBeforeToolRuns: string;
+  resultsPerSearch: number;
+  semanticWeight: number;
+  keywordWeight: number;
+  enabled: boolean;
+}
+
+export interface BackgroundAudioConfig {
+  audioType: string;
+  audioClip: string;
+  volume: number;
+  probability: number;
+}
+
+export interface ExtractionField {
+  name: string;
+  type: "string" | "number" | "boolean" | "single_select" | "array" | "object";
+  required: boolean;
+  description: string;
+  enumValues: string[];
+}
 
 export interface AgentRecord {
   id: string;
   name: string;
-  client: string;
+  client: string | null;
   industry: string | null;
   type: AgentType;
   status: AgentStatus;
@@ -33,16 +112,37 @@ export interface AgentRecord {
   temperature: number;
   maxTokens: number;
 
+  // LLM advanced configuration
+  llmThinkingEnabled: boolean;
+  llmThinkingLevel: ThinkingLevel;
+  llmFallbackTemperature: number;
+  llmFallbackMaxTokens: number;
+  llmFallbackReasoningEffort: ThinkingLevel;
+
   // STT tab
   sttPrimary: string | null;
   sttFallback: string | null;
   sttLanguage: string | null;
 
+  // STT advanced configuration
+  sttLanguageHints: string[];
+  sttStrictLanguageHints: boolean;
+  sttFallbackLanguage: string;
+  sttFallbackMode: SttMode;
+  sttFallbackPrompt: string | null;
+
   // TTS tab
   ttsPrimaryVoice: string | null;
   ttsFallbackVoice: string | null;
 
+  // TTS advanced configuration
+  ttsSpeakingRate: number;
+  ttsTemperature: number;
+  ttsFallbackLanguage: string | null;
+  ttsEmotions: string[];
+
   // Engine tab
+  turnDetectionModel: TurnDetectionModel;
   bargeInSensitivity: number;
   endpointingTimeoutMs: number;
   echoCancellation: boolean;
@@ -51,15 +151,47 @@ export interface AgentRecord {
   endpointingMaxMs: number;
   waitForMoreInput: boolean;
 
+  // Interruption handling
+  adaptiveInterruption: boolean;
+  interruptionMinDurationSec: number;
+  interruptionMinWords: number;
+
+  // Noise cancellation
+  noiseCancellationType: NoiseCancellationType;
+  noiseCancellationLevel: number;
+
   // Call tab
   callingHoursStart: string | null;
   callingHoursEnd: string | null;
   requireDndScrub: boolean;
   sipTrunkId: string | null;
 
-  // Extractions / routing
-  extractionSchema: Record<string, unknown>[] | null;
+  // Outbound working hours
+  restrictOutboundWindow: boolean;
+  outboundTimezone: string;
+  outboundHours: OutboundHoursEntry[] | null;
+
+  // Post-Call Analysis / routing
+  extractionSchema: ExtractionField[] | null;
+  analysisSystemPrompt: string | null;
+  agentPromptSummary: string | null;
   inboundRoutes: Record<string, unknown>[] | null;
+
+  // Transfers tab
+  agentTransfers: AgentTransfer[] | null;
+  callTransfers: CallTransfer[] | null;
+
+  // Tools tab
+  mcpServers: McpServerConfig[] | null;
+  kbTools: KbToolConfig[] | null;
+
+  // Advanced Analytics tab
+  advancedAnalyticsEnabled: boolean;
+  defaultEvaluatorId: string | null;
+  autoEvaluateCalls: boolean;
+  evaluationSamplePercentage: number;
+  evaluationMinCallDurationSec: number;
+  autoEvaluatePlaygroundSessions: boolean;
 
   // Wizard conversation fields
   welcomeMessage: string | null;
@@ -72,6 +204,7 @@ export interface AgentRecord {
   backgroundAudioEnabled: boolean;
   backgroundAudioUrl: string | null;
   backgroundAudioVolume: number;
+  backgroundAudioConfigs: BackgroundAudioConfig[] | null;
 
   liveVersion: number;
   publishedAt: string | null;
@@ -117,7 +250,7 @@ export function getAgent(id: string) {
   return apiRequest<AgentRecord>(`/api/agents/${id}`);
 }
 
-export type AgentCreateInput = Partial<AgentRecord> & { name: string; client: string };
+export type AgentCreateInput = Partial<AgentRecord> & { name: string };
 
 /** Every column the client is allowed to write. The rest (`id`, `status`, `liveVersion`,
  *  `publishedAt`, timestamps, and the three derived version/regression fields) are owned by
@@ -142,11 +275,26 @@ export const WRITABLE_AGENT_KEYS = [
   "llmFallback",
   "temperature",
   "maxTokens",
+  "llmThinkingEnabled",
+  "llmThinkingLevel",
+  "llmFallbackTemperature",
+  "llmFallbackMaxTokens",
+  "llmFallbackReasoningEffort",
   "sttPrimary",
   "sttFallback",
   "sttLanguage",
+  "sttLanguageHints",
+  "sttStrictLanguageHints",
+  "sttFallbackLanguage",
+  "sttFallbackMode",
+  "sttFallbackPrompt",
   "ttsPrimaryVoice",
   "ttsFallbackVoice",
+  "ttsSpeakingRate",
+  "ttsTemperature",
+  "ttsFallbackLanguage",
+  "ttsEmotions",
+  "turnDetectionModel",
   "bargeInSensitivity",
   "endpointingTimeoutMs",
   "echoCancellation",
@@ -154,12 +302,32 @@ export const WRITABLE_AGENT_KEYS = [
   "endpointingMinMs",
   "endpointingMaxMs",
   "waitForMoreInput",
+  "adaptiveInterruption",
+  "interruptionMinDurationSec",
+  "interruptionMinWords",
+  "noiseCancellationType",
+  "noiseCancellationLevel",
   "callingHoursStart",
   "callingHoursEnd",
   "requireDndScrub",
   "sipTrunkId",
+  "restrictOutboundWindow",
+  "outboundTimezone",
+  "outboundHours",
   "extractionSchema",
+  "analysisSystemPrompt",
+  "agentPromptSummary",
   "inboundRoutes",
+  "agentTransfers",
+  "callTransfers",
+  "mcpServers",
+  "kbTools",
+  "advancedAnalyticsEnabled",
+  "defaultEvaluatorId",
+  "autoEvaluateCalls",
+  "evaluationSamplePercentage",
+  "evaluationMinCallDurationSec",
+  "autoEvaluatePlaygroundSessions",
   "welcomeMessage",
   "guardrails",
   "conversationFlow",
@@ -168,6 +336,7 @@ export const WRITABLE_AGENT_KEYS = [
   "backgroundAudioEnabled",
   "backgroundAudioUrl",
   "backgroundAudioVolume",
+  "backgroundAudioConfigs",
 ] as const satisfies readonly (keyof AgentRecord)[];
 
 /** Strips the server-owned fields so both POST and PATCH send only what they may write. */
@@ -201,7 +370,7 @@ export function draftAgent(): AgentRecord {
   return {
     id: "",
     name: "",
-    client: "",
+    client: null,
     industry: null,
     type: "inbound",
     status: "draft",
@@ -224,13 +393,31 @@ export function draftAgent(): AgentRecord {
     temperature: 0.3,
     maxTokens: 512,
 
+    llmThinkingEnabled: false,
+    llmThinkingLevel: "low",
+    llmFallbackTemperature: 0.5,
+    llmFallbackMaxTokens: 2048,
+    llmFallbackReasoningEffort: "low",
+
     sttPrimary: null,
     sttFallback: null,
     sttLanguage: null,
 
+    sttLanguageHints: [],
+    sttStrictLanguageHints: false,
+    sttFallbackLanguage: "unknown",
+    sttFallbackMode: "transcribe",
+    sttFallbackPrompt: null,
+
     ttsPrimaryVoice: null,
     ttsFallbackVoice: null,
 
+    ttsSpeakingRate: 1.0,
+    ttsTemperature: 1.0,
+    ttsFallbackLanguage: null,
+    ttsEmotions: [],
+
+    turnDetectionModel: "multilingual_vad",
     bargeInSensitivity: 50,
     endpointingTimeoutMs: 700,
     echoCancellation: true,
@@ -239,13 +426,39 @@ export function draftAgent(): AgentRecord {
     endpointingMaxMs: 3000,
     waitForMoreInput: false,
 
+    adaptiveInterruption: false,
+    interruptionMinDurationSec: 1.0,
+    interruptionMinWords: 3,
+
+    noiseCancellationType: "none",
+    noiseCancellationLevel: 80,
+
     callingHoursStart: null,
     callingHoursEnd: null,
     requireDndScrub: true,
     sipTrunkId: null,
 
+    restrictOutboundWindow: false,
+    outboundTimezone: "Asia/Kolkata",
+    outboundHours: null,
+
     extractionSchema: null,
+    analysisSystemPrompt: null,
+    agentPromptSummary: null,
     inboundRoutes: null,
+
+    agentTransfers: null,
+    callTransfers: null,
+
+    mcpServers: null,
+    kbTools: null,
+
+    advancedAnalyticsEnabled: false,
+    defaultEvaluatorId: null,
+    autoEvaluateCalls: false,
+    evaluationSamplePercentage: 100,
+    evaluationMinCallDurationSec: 0,
+    autoEvaluatePlaygroundSessions: false,
 
     welcomeMessage: null,
     guardrails: null,
@@ -256,6 +469,7 @@ export function draftAgent(): AgentRecord {
     backgroundAudioEnabled: false,
     backgroundAudioUrl: null,
     backgroundAudioVolume: 0.3,
+    backgroundAudioConfigs: null,
 
     liveVersion: 1,
     publishedAt: null,

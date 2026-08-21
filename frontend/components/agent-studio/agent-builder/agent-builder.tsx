@@ -22,6 +22,7 @@ import { BasicSettingsTab } from "./tabs/basic-settings-tab";
 import { VoiceModelsTab } from "./tabs/voice-models-tab";
 import { FlowTab } from "./tabs/flow-tab";
 import { ToolsCombinedTab } from "./tabs/tools-combined-tab";
+import { TransfersTab } from "./tabs/transfers-tab";
 import { AdvancedSettingsTab } from "./tabs/advanced-settings-tab";
 import { BackgroundAudioTab } from "./tabs/background-audio-tab";
 import { PostCallAnalysisTab } from "./tabs/post-call-analysis-tab";
@@ -32,6 +33,7 @@ const internalTabs = [
   "Voice & Models",
   "Conversation Flow",
   "Tools",
+  "Transfers",
   "Advanced Settings",
   "Background Audio",
   "Post-Call Analysis",
@@ -44,6 +46,7 @@ const internalTabKeys: Record<InternalTab, string> = {
   "Voice & Models": "agentStudio.builder.tabs.voiceModels.tabLabel",
   "Conversation Flow": "agentStudio.builder.tabs.flow.tabLabel",
   "Tools": "agentStudio.builder.tabs.tools.tabLabel",
+  "Transfers": "agentStudio.builder.tabs.transfers.tabLabel",
   "Advanced Settings": "agentStudio.builder.tabs.advancedSettings.tabLabel",
   "Background Audio": "agentStudio.builder.tabs.backgroundAudio.tabLabel",
   "Post-Call Analysis": "agentStudio.builder.tabs.postCallAnalysis.tabLabel",
@@ -94,11 +97,11 @@ export function AgentBuilder({
   }
 
   const dirty = hasUnsavedChanges(agent, savedAgent);
+  // Name is the only hard requirement — `client` became optional when Basic Settings was
+  // reduced to the prompt editor and stopped offering anywhere to enter one.
   const missingField = !agent.name.trim()
     ? t("agentStudio.builder.nameRequired", "Name is required")
-    : !agent.client.trim()
-      ? t("agentStudio.builder.clientRequired", "Client is required")
-      : undefined;
+    : undefined;
   const canSave = !missingField && dirty && !saving;
 
   async function handleSave() {
@@ -308,7 +311,13 @@ export function AgentBuilder({
           (isCreate ? (
             <SaveFirstNotice message={t("agentStudio.builder.saveFirst.tools", "Save this agent first to attach tools and knowledge bases.")} />
           ) : (
-            <ToolsCombinedTab agentId={agent.id} />
+            <ToolsCombinedTab agentId={agent.id} agent={agent} onChange={patchAgent} />
+          ))}
+        {activeTab === "Transfers" &&
+          (isCreate ? (
+            <SaveFirstNotice message={t("agentStudio.builder.saveFirst.transfers", "Save this agent first to configure transfers.")} />
+          ) : (
+            <TransfersTab agent={agent} onChange={patchAgent} />
           ))}
         {activeTab === "Advanced Settings" && <AdvancedSettingsTab agent={agent} onChange={patchAgent} />}
         {activeTab === "Background Audio" && <BackgroundAudioTab agent={agent} onChange={patchAgent} />}
@@ -317,7 +326,7 @@ export function AgentBuilder({
           (isCreate ? (
             <SaveFirstNotice message={t("agentStudio.builder.saveFirst.analytics", "Save this agent first to see its call analytics.")} />
           ) : (
-            <AdvancedAnalyticsTab agentId={agent.id} />
+            <AdvancedAnalyticsTab agentId={agent.id} agent={agent} onChange={patchAgent} />
           ))}
       </div>
     </div>

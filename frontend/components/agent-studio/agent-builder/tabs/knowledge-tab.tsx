@@ -4,11 +4,32 @@ import { useEffect, useState } from "react";
 import { BookOpen, Search, Loader2 } from "lucide-react";
 import { listCollections, retrieveChunks, type KnowledgeCollectionRecord, type RetrievedChunk } from "@/lib/api/knowledge";
 import { attachKnowledgeCollection, detachKnowledgeCollection, listAgentKnowledgeCollections } from "@/lib/api/agents";
-import { TabPanel } from "./shared";
-import { cn } from "@/lib/utils";
+import { Field, LabeledSelect, NumberField, RepeatableList, SectionHeading, SectionHint, SliderField, TextAreaField } from "./shared";
+import { PRERUN_MESSAGE_OPTIONS } from "./mcp-servers-section";
 import { useT } from "@/lib/i18n/language-provider";
+import type { AgentRecord, KbToolConfig } from "@/lib/api/agents";
 
-export function KnowledgeTab({ agentId }: { agentId: string }) {
+function newTool(): KbToolConfig {
+  return {
+    collectionId: "",
+    toolDescription: "Search the knowledge base for relevant information",
+    messageBeforeToolRuns: "",
+    resultsPerSearch: 5,
+    semanticWeight: 1.0,
+    keywordWeight: 1.0,
+    enabled: true,
+  };
+}
+
+export function KnowledgeTab({
+  agentId,
+  agent,
+  onChange,
+}: {
+  agentId: string;
+  agent: AgentRecord;
+  onChange: (patch: Partial<AgentRecord>) => void;
+}) {
   const t = useT();
   const [collections, setCollections] = useState<KnowledgeCollectionRecord[]>([]);
   const [attached, setAttached] = useState<string[]>([]);
@@ -16,6 +37,8 @@ export function KnowledgeTab({ agentId }: { agentId: string }) {
   const [results, setResults] = useState<RetrievedChunk[]>([]);
   const [querying, setQuerying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const tools = agent.kbTools ?? [];
 
   useEffect(() => {
     listCollections()
@@ -28,15 +51,30 @@ export function KnowledgeTab({ agentId }: { agentId: string }) {
     }
   }, [agentId]);
 
-  function toggle(id: string) {
-    const wasAttached = attached.includes(id);
-    setAttached((p) => (wasAttached ? p.filter((x) => x !== id) : [...p, id]));
-    const mutate = wasAttached ? detachKnowledgeCollection(agentId, id) : attachKnowledgeCollection(agentId, id);
-    mutate.catch(() => {
-      // Real call actually used on live calls now — roll the toggle back rather than let the
-      // UI silently claim an attachment that isn't persisted.
-      setAttached((p) => (wasAttached ? [...p, id] : p.filter((x) => x !== id)));
-    });
+  /** The join table — not `kbTools` — is what a live call retrieves against
+   *  (conversation_turn.py::_retrieve_kb_context), so selecting a collection here has to
+   *  attach it server-side too, or retrieval would silently never fire on real calls. */
+  function syncAttachment(previousId: string, nextId: string) {
+    if (previousId === nextId) return;
+
+    if (previousId && !tools.some((tool) => tool.collectionId === previousId && tool.collectionId !== nextId)) {
+      setAttached((p) => p.filter((x) => x !== previousId));
+      detachKnowledgeCollection(agentId, previousId).catch(() => setAttached((p) => [...p, previousId]));
+    }
+    if (nextId && !attached.includes(nextId)) {
+      setAttached((p) => [...p, nextId]);
+      attachKnowledgeCollection(agentId, nextId).catch(() => setAttached((p) => p.filter((x) => x !== nextId)));
+    }
+  }
+
+  function setTools(next: KbToolConfig[]) {
+    // Detach anything whose card was just removed.
+    for (const tool of tools) {
+      if (tool.collectionId && !next.some((n) => n.collectionId === tool.collectionId)) {
+        syncAttachment(tool.collectionId, "");
+      }
+    }
+    onChange({ kbTools: next });
   }
 
   async function runQuery() {
@@ -56,37 +94,127 @@ export function KnowledgeTab({ agentId }: { agentId: string }) {
     }
   }
 
+  const collectionOptions = [
+    { value: "", label: t("agentStudio.builder.tabs.knowledge.selectCollection", "Select a knowledge base…") },
+    ...collections.map((c) => ({ value: c.id, label: `${c.name} (${c.documentCount} docs)` })),
+  ];
+
   return (
-    <TabPanel>
-      <div className="flex items-center gap-2 border-b border-accent-teal-200/50 pb-2 text-accent-teal-700 dark:border-accent-teal-500/20 dark:text-accent-teal-300">
-        <BookOpen size={15} />
-        <h3 className="text-sm font-bold">{t("agentStudio.builder.tabs.knowledge.attachedCollections", "Attached Collections")}</h3>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {collections.length === 0 ? (
-          <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
-            {t("agentStudio.builder.tabs.knowledge.noCollections", "No knowledge collections yet — create one on the Knowledge Base page.")}
-          </p>
-        ) : (
-          collections.map((c) => {
-            const isAttached = attached.includes(c.id);
-            return (
-              <button
-                key={c.id}
-                onClick={() => toggle(c.id)}
-                className={cn(
-                  "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
-                  isAttached
-                    ? "bg-accent-purple-500 text-white"
-                    : "bg-ink/5 text-ink-muted hover:bg-ink/10 dark:bg-white/10 dark:text-ink-dark-muted"
-                )}
-              >
-                {c.name}
-              </button>
-            );
-          })
+    <div className="flex max-w-2xl flex-col gap-5 p-6">
+      <SectionHeading icon={BookOpen}>
+        {t("agentStudio.builder.tabs.knowledge.sectionTitle", "Knowledge Base Tools")}
+      </SectionHeading>
+      <SectionHint>
+        {t(
+          "agentStudio.builder.tabs.knowledge.description",
+          "Give your agent the ability to search knowledge bases during conversations for accurate, grounded responses."
         )}
-      </div>
+      </SectionHint>
+
+      {collections.length === 0 && (
+        <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+          {t(
+            "agentStudio.builder.tabs.knowledge.noCollections",
+            "No knowledge collections yet — create one on the Knowledge Base page."
+          )}
+        </p>
+      )}
+
+      <RepeatableList<KbToolConfig>
+        items={tools}
+        onChange={setTools}
+        makeNew={newTool}
+        addLabel={t("agentStudio.builder.tabs.knowledge.addTool", "Add Knowledge Base Tool")}
+        emptyIcon={BookOpen}
+        emptyTitle={t("agentStudio.builder.tabs.knowledge.emptyTitle", "No knowledge base tools")}
+        emptyBody={t(
+          "agentStudio.builder.tabs.knowledge.emptyBody",
+          "Add a tool so the agent can search a collection mid-conversation instead of guessing."
+        )}
+        itemTitle={(tool) =>
+          collections.find((c) => c.id === tool.collectionId)?.name ??
+          t("agentStudio.builder.tabs.knowledge.knowledgeBaseSearch", "Knowledge Base Search")
+        }
+        renderItem={(tool, update) => (
+          <>
+            <Field label={t("agentStudio.builder.tabs.knowledge.knowledgeBase", "Knowledge Base")}>
+              <LabeledSelect
+                value={tool.collectionId}
+                onChange={(v) => {
+                  syncAttachment(tool.collectionId, v);
+                  update({ collectionId: v });
+                }}
+                options={collectionOptions}
+              />
+            </Field>
+
+            <TextAreaField
+              label={t("agentStudio.builder.tabs.knowledge.toolDescription", "Tool Description")}
+              value={tool.toolDescription}
+              onChange={(v) => update({ toolDescription: v })}
+              rows={2}
+              hint={t(
+                "agentStudio.builder.tabs.knowledge.toolDescriptionHint",
+                "This description helps the LLM decide when to search this knowledge base."
+              )}
+            />
+
+            <Field
+              label={t("agentStudio.builder.tabs.tools.messageBeforeToolRuns", "Message before tool runs")}
+              hint={t(
+                "agentStudio.builder.tabs.knowledge.messageHint",
+                "Spoken automatically before searching — no need to put this in the system prompt."
+              )}
+            >
+              <LabeledSelect
+                value={tool.messageBeforeToolRuns}
+                onChange={(v) => update({ messageBeforeToolRuns: v })}
+                options={PRERUN_MESSAGE_OPTIONS}
+              />
+            </Field>
+
+            <NumberField
+              label={t("agentStudio.builder.tabs.knowledge.resultsPerSearch", "Results per search")}
+              value={tool.resultsPerSearch}
+              onChange={(v) => update({ resultsPerSearch: v })}
+              min={1}
+              max={20}
+              step={1}
+              hint={t(
+                "agentStudio.builder.tabs.knowledge.resultsPerSearchHint",
+                "How many chunks to pull into context per search. More costs latency."
+              )}
+            />
+
+            <SliderField
+              label={t("agentStudio.builder.tabs.knowledge.semanticWeight", "Semantic weight")}
+              value={tool.semanticWeight}
+              onChange={(v) => update({ semanticWeight: v })}
+              min={0}
+              max={1}
+              step={0.1}
+            />
+            <SliderField
+              label={t("agentStudio.builder.tabs.knowledge.keywordWeight", "Keyword weight")}
+              value={tool.keywordWeight}
+              onChange={(v) => update({ keywordWeight: v })}
+              min={0}
+              max={1}
+              step={0.1}
+            />
+
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-muted dark:text-ink-dark-muted">
+              <input
+                type="checkbox"
+                checked={tool.enabled}
+                onChange={(e) => update({ enabled: e.target.checked })}
+                className="h-3.5 w-3.5 rounded accent-accent-teal-500"
+              />
+              {t("agentStudio.builder.tabs.knowledge.enabled", "Enabled — the agent may search this collection")}
+            </label>
+          </>
+        )}
+      />
 
       <div className="mt-2 flex flex-col gap-2">
         <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
@@ -114,7 +242,7 @@ export function KnowledgeTab({ agentId }: { agentId: string }) {
         </div>
         {attached.length === 0 && (
           <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
-            {t("agentStudio.builder.tabs.knowledge.attachFirst", "Attach a collection above to test retrieval.")}
+            {t("agentStudio.builder.tabs.knowledge.attachFirst", "Add a knowledge base tool above to test retrieval.")}
           </p>
         )}
         {error && <p className="text-xs text-status-danger-text dark:text-status-danger">{error}</p>}
@@ -135,6 +263,6 @@ export function KnowledgeTab({ agentId }: { agentId: string }) {
           </div>
         )}
       </div>
-    </TabPanel>
+    </div>
   );
 }

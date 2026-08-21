@@ -2,8 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { Volume2, Play, Loader2 } from "lucide-react";
-import { Field, ProviderSelect, TabPanel, SectionHeading } from "./shared";
+import {
+  Collapsible,
+  Field,
+  LabeledSelect,
+  ModelNote,
+  MultiSelect,
+  NumberField,
+  ProviderSelect,
+  SectionHeading,
+  SectionHint,
+  TabPanel,
+} from "./shared";
 import { DuplicateFallbackWarning, FallbackConflictDialog, useFallbackGuard } from "./fallback-guard";
+import { PROVIDER_NOTES, STT_LANGUAGE_OPTIONS, TTS_EMOTION_OPTIONS } from "./provider-notes";
 import { getProviderCatalog, type ProviderInfo } from "@/lib/api/providers";
 import { synthesizeSpeech } from "@/lib/api/tts";
 import { useT } from "@/lib/i18n/language-provider";
@@ -22,6 +34,7 @@ export function TtsTab({
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [comparing, setComparing] = useState(false);
   const { conflict, guard, dismiss, labelFor, duplicated } = useFallbackGuard(providers);
 
   useEffect(() => {
@@ -46,39 +59,37 @@ export function TtsTab({
     }
   }
 
+  const primaryNote = agent.ttsPrimaryVoice ? PROVIDER_NOTES[agent.ttsPrimaryVoice] : undefined;
+  const fallbackNote = agent.ttsFallbackVoice ? PROVIDER_NOTES[agent.ttsFallbackVoice] : undefined;
+
   return (
     <TabPanel>
-      <SectionHeading icon={Volume2}>{t("agentStudio.builder.tabs.tts.sectionTitle", "Text-to-Speech")}</SectionHeading>
-      <Field label={t("agentStudio.builder.tabs.tts.primaryVoice", "Primary Voice")}>
-        <ProviderSelect
-          value={agent.ttsPrimaryVoice}
-          onChange={guard(agent.ttsFallbackVoice, "primary", (v) => onChange({ ttsPrimaryVoice: v }))}
-          options={providers}
-        />
-      </Field>
-      <Field
-        label={t("agentStudio.builder.tabs.tts.fallbackVoice", "Fallback Voice")}
-        hint={t("agentStudio.builder.tabs.tts.fallbackVoiceHint", "Used if the primary voice provider fails to synthesize within budget.")}
+      <SectionHeading
+        icon={Volume2}
+        action={
+          <button
+            type="button"
+            onClick={() => setComparing((c) => !c)}
+            className="rounded-lg bg-accent-teal-50 px-2.5 py-1 text-[11px] font-medium text-accent-teal-700 hover:brightness-95 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
+          >
+            {comparing
+              ? t("agentStudio.builder.tabs.tts.hideCompare", "Hide comparison")
+              : t("agentStudio.builder.tabs.tts.compareVoices", "Compare Voices")}
+          </button>
+        }
       >
-        <ProviderSelect
-          value={agent.ttsFallbackVoice}
-          onChange={guard(agent.ttsPrimaryVoice, "fallback", (v) => onChange({ ttsFallbackVoice: v }))}
-          options={providers}
-        />
-        {duplicated(agent.ttsPrimaryVoice, agent.ttsFallbackVoice) && (
-          <DuplicateFallbackWarning
-            message={t(
-              "agentStudio.builder.tabs.tts.duplicateInline",
-              "The fallback is the same as the primary voice. Pick a different one."
-            )}
-          />
+        {t("agentStudio.builder.tabs.tts.sectionTitle", "Voice Model")}
+      </SectionHeading>
+      <SectionHint>
+        {t(
+          "agentStudio.builder.tabs.tts.description",
+          "Configure the primary and fallback voice models for text-to-speech."
         )}
-      </Field>
+      </SectionHint>
 
-      <div>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-          {t("agentStudio.builder.tabs.tts.samplePlayback", "Sample Playback")}
-        </p>
+      {/* The old always-visible "Sample Playback" list, now behind Compare Voices so the tab
+          isn't dominated by it. */}
+      {comparing && (
         <div className="flex flex-col gap-2">
           {providers.map((p) => (
             <div key={p.id} className="flex items-center justify-between rounded-xl bg-base px-4 py-2.5 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
@@ -97,9 +108,105 @@ export function TtsTab({
               </button>
             </div>
           ))}
+          {error && <p className="text-xs text-status-danger-text dark:text-status-danger">{error}</p>}
         </div>
-        {error && <p className="mt-2 text-xs text-status-danger-text dark:text-status-danger">{error}</p>}
-      </div>
+      )}
+
+      <Field
+        label={t("agentStudio.builder.tabs.tts.primaryVoice", "Primary Voice Model")}
+        hint={t("agentStudio.builder.tabs.tts.primaryVoiceHint", "Voice model for text-to-speech conversion.")}
+      >
+        <div className="flex items-center gap-2">
+          <div className="flex-1">
+            <ProviderSelect
+              value={agent.ttsPrimaryVoice}
+              onChange={guard(agent.ttsFallbackVoice, "primary", (v) => onChange({ ttsPrimaryVoice: v }))}
+              options={providers}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => agent.ttsPrimaryVoice && play(agent.ttsPrimaryVoice)}
+            disabled={!agent.ttsPrimaryVoice || playingId === agent.ttsPrimaryVoice}
+            className="rounded-lg bg-accent-teal-50 p-2 text-accent-teal-700 hover:brightness-95 disabled:opacity-40 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
+            title={t("agentStudio.builder.tabs.tts.playSample", "Play sample")}
+          >
+            {playingId === agent.ttsPrimaryVoice ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}
+          </button>
+        </div>
+      </Field>
+
+      <Collapsible label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}>
+        {primaryNote && <ModelNote title={primaryNote.title}>{primaryNote.body}</ModelNote>}
+
+        <NumberField
+          label={t("agentStudio.builder.tabs.tts.speakingRate", "Speaking rate")}
+          value={agent.ttsSpeakingRate}
+          onChange={(v) => onChange({ ttsSpeakingRate: v })}
+          min={0.5}
+          max={2}
+          step={0.1}
+          hint={t("agentStudio.builder.tabs.tts.speakingRateHint", "Speech rate multiplier (0.5–2.0).")}
+        />
+        <NumberField
+          label={t("agentStudio.builder.tabs.tts.temperature", "Temperature")}
+          value={agent.ttsTemperature}
+          onChange={(v) => onChange({ ttsTemperature: v })}
+          min={0}
+          max={2}
+          step={0.1}
+          hint={t(
+            "agentStudio.builder.tabs.tts.temperatureHint",
+            "Controls voice randomness (0–2). Higher values sound more natural but less predictable."
+          )}
+        />
+      </Collapsible>
+
+      <Field
+        label={t("agentStudio.builder.tabs.tts.fallbackVoice", "Fallback Voice Model")}
+        hint={t("agentStudio.builder.tabs.tts.fallbackVoiceHint", "Optional fallback voice model if the primary model fails.")}
+      >
+        <ProviderSelect
+          value={agent.ttsFallbackVoice}
+          onChange={guard(agent.ttsPrimaryVoice, "fallback", (v) => onChange({ ttsFallbackVoice: v }))}
+          options={providers}
+        />
+        {duplicated(agent.ttsPrimaryVoice, agent.ttsFallbackVoice) && (
+          <DuplicateFallbackWarning
+            message={t(
+              "agentStudio.builder.tabs.tts.duplicateInline",
+              "The fallback is the same as the primary voice. Pick a different one."
+            )}
+          />
+        )}
+      </Field>
+
+      <Collapsible label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}>
+        {fallbackNote && <ModelNote title={fallbackNote.title}>{fallbackNote.body}</ModelNote>}
+
+        <Field
+          label={t("agentStudio.builder.tabs.tts.fallbackLanguage", "Language")}
+          hint={t("agentStudio.builder.tabs.tts.fallbackLanguageHint", "Language code for speech synthesis.")}
+        >
+          <LabeledSelect
+            value={agent.ttsFallbackLanguage ?? ""}
+            onChange={(v) => onChange({ ttsFallbackLanguage: v })}
+            options={STT_LANGUAGE_OPTIONS}
+            placeholder={t("agentStudio.builder.tabs.tts.selectLanguage", "Select…")}
+          />
+        </Field>
+
+        <MultiSelect
+          label={t("agentStudio.builder.tabs.tts.emotions", "Emotions")}
+          selected={agent.ttsEmotions}
+          onChange={(v) => onChange({ ttsEmotions: v })}
+          options={TTS_EMOTION_OPTIONS}
+          hint={t(
+            "agentStudio.builder.tabs.tts.emotionsHint",
+            "Delivery styles to steer the voice toward, where the provider supports it."
+          )}
+        />
+      </Collapsible>
 
       <FallbackConflictDialog
         conflict={conflict}

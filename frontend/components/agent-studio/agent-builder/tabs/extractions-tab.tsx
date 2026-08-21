@@ -1,15 +1,76 @@
 "use client";
 
-import { ListTree, Plus, Trash2 } from "lucide-react";
-import { TabPanel } from "./shared";
-import { cn } from "@/lib/utils";
+import { useState } from "react";
+import { ListTree, Loader2, Sparkles, Info } from "lucide-react";
+import {
+  Field,
+  LabeledSelect,
+  RepeatableList,
+  SectionHeading,
+  SectionHint,
+  TabPanel,
+  TextAreaField,
+} from "./shared";
 import { useT } from "@/lib/i18n/language-provider";
-import type { AgentRecord } from "@/lib/api/agents";
+import { generateLLMReply } from "@/lib/api/llm";
+import type { AgentRecord, ExtractionField } from "@/lib/api/agents";
 
-interface ExtractionField {
-  name: string;
-  type: "string" | "number" | "boolean" | "enum";
-  required: boolean;
+const DEFAULT_SUMMARY_PROVIDER = "openai-gpt-4o-mini";
+
+const FIELD_TYPES: { value: ExtractionField["type"]; label: string }[] = [
+  { value: "string", label: "String" },
+  { value: "number", label: "Number" },
+  { value: "boolean", label: "Boolean" },
+  { value: "single_select", label: "Single select" },
+  { value: "array", label: "Array" },
+  { value: "object", label: "Object" },
+];
+
+const DEFAULT_ANALYSIS_PROMPT = `You are a call analyst. Listen to the provided conversation audio, cross-check it against the transcript, and extract factual insights that satisfy the requested JSON schema.
+
+Rules:
+- Prefer evidence from the audio as transcript is often imperfect.
+- Only produce JSON that matches the schema, filling every optional field with null when unknown.
+- Never infer a value the conversation does not support. When the caller did not state something, return null rather than a plausible guess.
+- Normalise dates to DD/MM/YYYY and times to 24h HH:MM.`;
+
+const GUIDELINES = [
+  {
+    title: "Field types",
+    items: [
+      "string — free-text values captured verbatim from the conversation.",
+      "number — numeric values only; the analyst coerces spoken numerals.",
+      "boolean — true/false outcomes, e.g. whether consent was given.",
+      "single select — the analyst picks exactly one of your enum values.",
+      "array / object — nested output for multi-part answers.",
+    ],
+  },
+  {
+    title: "Best practices",
+    items: [
+      "Use clear, descriptive property names — they become the JSON keys.",
+      "Write a description that tells the analyst exactly how to decide the value.",
+      "Provide detailed descriptions to help the AI understand what to extract.",
+      "Use single select when the answer must come from a fixed list.",
+      "Keep field counts tight — every extra field costs latency and tokens.",
+    ],
+  },
+];
+
+function newField(): ExtractionField {
+  return { name: "", type: "string", required: false, description: "", enumValues: [] };
+}
+
+/** Older rows predate `description`/`enumValues`, so normalise on read rather than assuming
+ *  every stored field already has the current shape. */
+function normalize(fields: ExtractionField[] | null): ExtractionField[] {
+  return (fields ?? []).map((f) => ({
+    name: f.name ?? "",
+    type: f.type ?? "string",
+    required: f.required ?? false,
+    description: f.description ?? "",
+    enumValues: f.enumValues ?? [],
+  }));
 }
 
 export function ExtractionsTab({
@@ -20,81 +81,241 @@ export function ExtractionsTab({
   onChange: (patch: Partial<AgentRecord>) => void;
 }) {
   const t = useT();
-  const fields = (agent.extractionSchema ?? []) as unknown as ExtractionField[];
+  const [generating, setGenerating] = useState(false);
+  const [generateError, setGenerateError] = useState<string | null>(null);
+  const fields = normalize(agent.extractionSchema);
 
   function setFields(next: ExtractionField[]) {
-    onChange({ extractionSchema: next as unknown as Record<string, unknown>[] });
+    onChange({ extractionSchema: next });
   }
 
-  function addField() {
-    setFields([...fields, { name: "", type: "string", required: false }]);
-  }
-  function removeField(index: number) {
-    setFields(fields.filter((_, i) => i !== index));
-  }
-  function updateField(index: number, patch: Partial<ExtractionField>) {
-    setFields(fields.map((f, i) => (i === index ? { ...f, ...patch } : f)));
+  async function generateSummary() {
+    setGenerating(true);
+    setGenerateError(null);
+    try {
+      const { reply } = await generateLLMReply({
+        providerId: agent.llmPrimary || DEFAULT_SUMMARY_PROVIDER,
+        systemPrompt:
+          "Summarise the following voice-agent system prompt into a compact brief for a post-call analyst: the agent's goal, what it asks the caller, and the outcomes worth recording. Under 200 words, no preamble.",
+        messages: [{ role: "user", content: agent.systemPrompt ?? "" }],
+        temperature: 0.2,
+        maxTokens: 400,
+      });
+      onChange({ agentPromptSummary: reply });
+    } catch {
+      setGenerateError(
+        t(
+          "agentStudio.builder.tabs.extractions.generateError",
+          "Couldn't generate a summary — check the LLM provider is configured."
+        )
+      );
+    } finally {
+      setGenerating(false);
+    }
   }
 
   return (
     <TabPanel>
-      <div className="flex items-center gap-2 border-b border-accent-teal-200/50 pb-2 text-accent-teal-700 dark:border-accent-teal-500/20 dark:text-accent-teal-300">
-        <ListTree size={15} />
-        <h3 className="text-sm font-bold">{t("agentStudio.builder.tabs.extractions.sectionTitle", "Structured Output Schema")}</h3>
-      </div>
-      <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+      <SectionHeading icon={ListTree}>
+        {t("agentStudio.builder.tabs.extractions.sectionTitle", "Post-Call Analysis Configuration")}
+      </SectionHeading>
+      <SectionHint>
         {t(
           "agentStudio.builder.tabs.extractions.description",
-          "Fields extracted per call and written to the Call record's structured disposition data."
+          "Configure automated analysis of call conversations to extract insights and structured data."
         )}
-      </p>
+      </SectionHint>
 
-      <div className="flex flex-col gap-2">
-        {fields.map((field, index) => (
-          <div key={index} className="grid grid-cols-[1fr_120px_auto_auto] items-center gap-2 rounded-xl bg-base p-2.5 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
-            <input
-              value={field.name}
-              onChange={(e) => updateField(index, { name: e.target.value })}
-              placeholder={t("agentStudio.builder.tabs.extractions.fieldNamePlaceholder", "field_name")}
-              className="rounded-lg bg-white px-2.5 py-1.5 font-mono text-xs text-ink outline-none dark:bg-black/20 dark:text-ink-dark"
+      <div className="flex items-start gap-2 rounded-xl bg-accent-blue-50 px-4 py-3 dark:bg-accent-blue-500/10">
+        <Info size={15} className="mt-0.5 shrink-0 text-accent-blue-600 dark:text-accent-blue-300" />
+        <p className="text-xs leading-relaxed text-accent-blue-700 dark:text-accent-blue-200">
+          {t(
+            "agentStudio.builder.tabs.extractions.note",
+            "Post-call analysis uses the LLM to extract structured information from the call transcript. Configure the fields and instructions below to customise what gets captured, and the results land on each Call record."
+          )}
+        </p>
+      </div>
+
+      <Field
+        label={t("agentStudio.builder.tabs.extractions.analysisPrompt", "Analysis System Prompt")}
+        hint={t(
+          "agentStudio.builder.tabs.extractions.analysisPromptHint",
+          "Defines the structure and instructions for your call analysis."
+        )}
+      >
+        <div className="mb-1.5 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onChange({ analysisSystemPrompt: DEFAULT_ANALYSIS_PROMPT })}
+            className="rounded-lg bg-accent-teal-50 px-2.5 py-1 text-[11px] font-medium text-accent-teal-700 hover:brightness-95 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
+          >
+            {t("agentStudio.builder.tabs.extractions.loadDefault", "Load Default")}
+          </button>
+          <button
+            type="button"
+            onClick={() => onChange({ analysisSystemPrompt: "" })}
+            className="rounded-lg bg-ink/5 px-2.5 py-1 text-[11px] font-medium text-ink-muted hover:bg-ink/10 dark:bg-white/10 dark:text-ink-dark-muted"
+          >
+            {t("agentStudio.builder.tabs.extractions.clear", "Clear")}
+          </button>
+        </div>
+        <textarea
+          value={agent.analysisSystemPrompt ?? ""}
+          rows={8}
+          onChange={(e) => onChange({ analysisSystemPrompt: e.target.value })}
+          placeholder={t(
+            "agentStudio.builder.tabs.extractions.analysisPromptPlaceholder",
+            "Describe how the analyst should read the call and fill the schema…"
+          )}
+          className="scrollbar-thin w-full resize-y rounded-xl bg-base px-3 py-2 font-mono text-xs leading-relaxed text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+        />
+      </Field>
+
+      <Field
+        label={t("agentStudio.builder.tabs.extractions.promptSummary", "Agent Prompt Summary")}
+        hint={t(
+          "agentStudio.builder.tabs.extractions.promptSummaryHint",
+          "Read-only. Regenerate whenever the agent prompt changes so the analyst doesn't have to carry the full prompt."
+        )}
+      >
+        <div className="mb-1.5 flex items-center justify-end">
+          <button
+            type="button"
+            onClick={generateSummary}
+            disabled={generating || !agent.systemPrompt}
+            className="flex items-center gap-1.5 rounded-lg bg-accent-teal-50 px-2.5 py-1 text-[11px] font-medium text-accent-teal-700 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
+            title={!agent.systemPrompt ? t("agentStudio.builder.tabs.extractions.needPrompt", "Write a main prompt first") : undefined}
+          >
+            {generating ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
+            {t("agentStudio.builder.tabs.extractions.generate", "Generate")}
+          </button>
+        </div>
+        <div className="scrollbar-thin max-h-40 overflow-y-auto rounded-xl bg-base px-3 py-2 text-xs leading-relaxed text-ink shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark">
+          {agent.agentPromptSummary ?? (
+            <span className="text-ink-muted dark:text-ink-dark-muted">
+              {t(
+                "agentStudio.builder.tabs.extractions.noSummary",
+                "No summary generated yet. Analysis is using the full agent prompt."
+              )}
+            </span>
+          )}
+        </div>
+        {generateError && <p className="mt-1 text-xs text-status-danger-text dark:text-status-danger">{generateError}</p>}
+      </Field>
+
+      <SectionHeading>{t("agentStudio.builder.tabs.extractions.analysisFields", "Analysis Fields")}</SectionHeading>
+
+      <RepeatableList<ExtractionField>
+        items={fields}
+        onChange={setFields}
+        makeNew={newField}
+        addLabel={t("agentStudio.builder.tabs.extractions.addField", "Add Field")}
+        emptyIcon={ListTree}
+        emptyTitle={t("agentStudio.builder.tabs.extractions.emptyTitle", "No analysis fields")}
+        emptyBody={t(
+          "agentStudio.builder.tabs.extractions.emptyBody",
+          "Add a field to extract structured data from every call — dates, outcomes, contact details."
+        )}
+        itemTitle={(field, i) => field.name || `${t("agentStudio.builder.tabs.extractions.field", "Field")} ${i + 1}`}
+        renderItem={(field, update) => (
+          <>
+            <Field label={t("agentStudio.builder.tabs.extractions.propertyName", "Property Name")}>
+              <input
+                value={field.name}
+                onChange={(e) => update({ name: e.target.value })}
+                placeholder="counselling_date"
+                className="rounded-xl bg-base px-3 py-2 font-mono text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+              />
+            </Field>
+
+            <Field label={t("agentStudio.builder.tabs.extractions.type", "Type")}>
+              <LabeledSelect
+                value={field.type}
+                onChange={(v) => update({ type: v })}
+                options={FIELD_TYPES}
+              />
+            </Field>
+
+            <TextAreaField
+              label={t("agentStudio.builder.tabs.extractions.fieldDescription", "Description")}
+              value={field.description}
+              onChange={(v) => update({ description: v })}
+              rows={2}
+              placeholder={t(
+                "agentStudio.builder.tabs.extractions.fieldDescriptionPlaceholder",
+                "Tell the analyst exactly how to decide this value…"
+              )}
             />
-            <select
-              value={field.type}
-              onChange={(e) => updateField(index, { type: e.target.value as ExtractionField["type"] })}
-              className="rounded-lg bg-white px-2 py-1.5 text-xs text-ink outline-none dark:bg-black/20 dark:text-ink-dark"
-            >
-              <option value="string">string</option>
-              <option value="number">number</option>
-              <option value="boolean">boolean</option>
-              <option value="enum">enum</option>
-            </select>
-            <label className="flex items-center gap-1.5 whitespace-nowrap text-[11px] text-ink-muted dark:text-ink-dark-muted">
+
+            {field.type === "single_select" && (
+              <Field
+                label={t("agentStudio.builder.tabs.extractions.enumValues", "Enum Values")}
+                hint={t(
+                  "agentStudio.builder.tabs.extractions.enumValuesHint",
+                  "The analyst picks exactly one of these."
+                )}
+              >
+                <div className="flex flex-col gap-2">
+                  {field.enumValues.map((value, vi) => (
+                    <div key={vi} className="flex items-center gap-2">
+                      <input
+                        value={value}
+                        onChange={(e) =>
+                          update({ enumValues: field.enumValues.map((v, j) => (j === vi ? e.target.value : v)) })
+                        }
+                        className="flex-1 rounded-lg bg-base px-2.5 py-1.5 text-xs text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => update({ enumValues: field.enumValues.filter((_, j) => j !== vi) })}
+                        className="rounded-lg px-2 py-1 text-[11px] text-ink-muted hover:text-status-danger-text dark:text-ink-dark-muted"
+                      >
+                        {t("common.remove", "Remove")}
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => update({ enumValues: [...field.enumValues, ""] })}
+                    className="self-start text-xs font-medium text-accent-purple-600 hover:underline dark:text-accent-purple-300"
+                  >
+                    + {t("agentStudio.builder.tabs.extractions.addEnumValue", "Add Enum Value")}
+                  </button>
+                </div>
+              </Field>
+            )}
+
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-muted dark:text-ink-dark-muted">
               <input
                 type="checkbox"
                 checked={field.required}
-                onChange={(e) => updateField(index, { required: e.target.checked })}
+                onChange={(e) => update({ required: e.target.checked })}
                 className="h-3.5 w-3.5 rounded accent-accent-teal-500"
               />
-              {t("agentStudio.builder.tabs.extractions.required", "required")}
+              {t("agentStudio.builder.tabs.extractions.required", "Required — the analyst must return a value")}
             </label>
-            <button
-              onClick={() => removeField(index)}
-              className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/10"
-            >
-              <Trash2 size={13} />
-            </button>
+          </>
+        )}
+      />
+
+      <div className="rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+        <p className="mb-2 text-sm font-semibold text-ink dark:text-ink-dark">
+          {t("agentStudio.builder.tabs.extractions.guidelines", "Configuration Guidelines")}
+        </p>
+        {GUIDELINES.map((group) => (
+          <div key={group.title} className="mb-3 last:mb-0">
+            <p className="mb-1 text-xs font-semibold text-ink dark:text-ink-dark">{group.title}</p>
+            <ul className="flex flex-col gap-0.5">
+              {group.items.map((item) => (
+                <li key={item} className="flex gap-1.5 text-xs text-ink-muted dark:text-ink-dark-muted">
+                  <span className="text-accent-teal-500">•</span>
+                  {item}
+                </li>
+              ))}
+            </ul>
           </div>
         ))}
       </div>
-
-      <button
-        onClick={addField}
-        className={cn(
-          "flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-ink/20 py-2.5 text-sm font-medium text-ink-muted hover:border-accent-teal-400 hover:text-accent-teal-600 dark:border-white/15 dark:text-ink-dark-muted dark:hover:text-accent-teal-300"
-        )}
-      >
-        <Plus size={14} /> {t("agentStudio.builder.tabs.extractions.addField", "Add Field")}
-      </button>
     </TabPanel>
   );
 }

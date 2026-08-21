@@ -1,6 +1,18 @@
 "use client";
 
-export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
+import { useState } from "react";
+import { ChevronDown, Plus, Trash2, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export function Field({
+  label,
+  children,
+  hint,
+}: {
+  label: React.ReactNode;
+  children: React.ReactNode;
+  hint?: string;
+}) {
   return (
     <div className="flex flex-col gap-1.5">
       <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
@@ -138,11 +150,401 @@ export function TabPanel({ children }: { children: React.ReactNode }) {
   return <div className="flex max-w-2xl flex-col gap-5 p-6">{children}</div>;
 }
 
-export function SectionHeading({ icon: Icon, children }: { icon?: React.ElementType; children: React.ReactNode }) {
+export function SectionHeading({
+  icon: Icon,
+  children,
+  action,
+}: {
+  icon?: React.ElementType;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
   return (
-    <div className="flex items-center gap-2 border-b border-accent-teal-200/50 pb-2 text-accent-teal-700 dark:border-accent-teal-500/20 dark:text-accent-teal-300">
-      {Icon && <Icon size={15} />}
-      <h3 className="text-sm font-bold">{children}</h3>
+    <div className="flex items-center justify-between gap-2 border-b border-accent-teal-200/50 pb-2 dark:border-accent-teal-500/20">
+      <div className="flex items-center gap-2 text-accent-teal-700 dark:text-accent-teal-300">
+        {Icon && <Icon size={15} />}
+        <h3 className="text-sm font-bold">{children}</h3>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/** Short explanatory paragraph under a heading. Most new sections lead with one. */
+export function SectionHint({ children }: { children: React.ReactNode }) {
+  return <p className="-mt-2 text-xs text-ink-muted dark:text-ink-dark-muted">{children}</p>;
+}
+
+/** The "Advanced Configuration" disclosure used throughout Voice & Models. Collapsed by
+ *  default so the common case (pick a model, move on) stays a single dropdown. */
+export function Collapsible({
+  label,
+  children,
+  defaultOpen = false,
+}: {
+  label: string;
+  children: React.ReactNode;
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="rounded-xl bg-base shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted"
+      >
+        {label}
+        <ChevronDown size={14} className={cn("transition-transform", open && "rotate-180")} />
+      </button>
+      {open && <div className="flex flex-col gap-4 border-t border-ink/5 px-4 py-4 dark:border-white/5">{children}</div>}
+    </div>
+  );
+}
+
+/** Vendor blurb shown inside an Advanced Configuration panel, describing the selected model. */
+export function ModelNote({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-lg bg-ink/[0.03] px-3 py-2 dark:bg-white/[0.03]">
+      <p className="text-xs font-semibold text-ink dark:text-ink-dark">{title}</p>
+      <p className="mt-0.5 text-xs leading-relaxed text-ink-muted dark:text-ink-dark-muted">{children}</p>
+    </div>
+  );
+}
+
+export function NumberField({
+  label,
+  value,
+  onChange,
+  hint,
+  min,
+  max,
+  step,
+  placeholder,
+}: {
+  label: string;
+  value: number | null;
+  onChange: (v: number) => void;
+  hint?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  placeholder?: string;
+}) {
+  return (
+    <Field label={label} hint={hint}>
+      <input
+        type="number"
+        value={value ?? ""}
+        min={min}
+        max={max}
+        step={step}
+        placeholder={placeholder}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+      />
+    </Field>
+  );
+}
+
+export function TextAreaField({
+  label,
+  value,
+  onChange,
+  hint,
+  placeholder,
+  rows = 3,
+  mono = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  hint?: string;
+  placeholder?: string;
+  rows?: number;
+  mono?: boolean;
+}) {
+  return (
+    <Field label={label} hint={hint}>
+      <textarea
+        value={value}
+        rows={rows}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(
+          "scrollbar-thin resize-y rounded-xl bg-base px-3 py-2 text-sm leading-relaxed text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark",
+          mono && "font-mono"
+        )}
+      />
+    </Field>
+  );
+}
+
+/** Labelled select whose options carry a separate value and display label. `Select` above
+ *  only handles the case where the two are identical. */
+export function LabeledSelect<T extends string>({
+  value,
+  onChange,
+  options,
+  placeholder,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string }[];
+  placeholder?: string;
+}) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value as T)}
+      className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+    >
+      {placeholder && (
+        <option value="" disabled>
+          {placeholder}
+        </option>
+      )}
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function RadioGroup<T extends string>({
+  value,
+  onChange,
+  options,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string; description?: string }[];
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      {options.map((o) => (
+        <label
+          key={o.value}
+          className={cn(
+            "flex cursor-pointer items-start gap-3 rounded-xl p-3 transition-colors",
+            value === o.value
+              ? "bg-accent-teal-50 dark:bg-accent-teal-500/15"
+              : "bg-base shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark"
+          )}
+        >
+          <input
+            type="radio"
+            checked={value === o.value}
+            onChange={() => onChange(o.value)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-accent-teal-500"
+          />
+          <div>
+            <p className="text-sm font-medium text-ink dark:text-ink-dark">{o.label}</p>
+            {o.description && <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{o.description}</p>}
+          </div>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** Searchable checkbox list with selected values shown as removable chips — STT language
+ *  hints and TTS emotions. Both lists are long enough that a plain multi-select is unusable. */
+export function MultiSelect({
+  label,
+  selected,
+  onChange,
+  options,
+  hint,
+  searchPlaceholder = "Search options",
+}: {
+  label: string;
+  selected: string[];
+  onChange: (v: string[]) => void;
+  options: { value: string; label: string }[];
+  hint?: string;
+  searchPlaceholder?: string;
+}) {
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const visible = needle ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options;
+
+  function toggle(value: string) {
+    onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]);
+  }
+
+  return (
+    <Field label={label} hint={hint}>
+      {selected.length > 0 && (
+        <div className="mb-1.5 flex flex-wrap gap-1.5">
+          {selected.map((value) => (
+            <span
+              key={value}
+              className="flex items-center gap-1 rounded-full bg-accent-teal-50 px-2.5 py-1 text-xs font-medium text-accent-teal-700 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
+            >
+              {options.find((o) => o.value === value)?.label ?? value}
+              <button type="button" onClick={() => toggle(value)} className="hover:text-status-danger-text">
+                <X size={11} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={searchPlaceholder}
+        className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+      />
+      <div className="scrollbar-thin max-h-44 overflow-y-auto rounded-xl bg-base p-1 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+        {visible.length === 0 ? (
+          <p className="px-2 py-2 text-xs text-ink-muted dark:text-ink-dark-muted">No matches.</p>
+        ) : (
+          visible.map((o) => (
+            <label
+              key={o.value}
+              className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
+            >
+              <input
+                type="checkbox"
+                checked={selected.includes(o.value)}
+                onChange={() => toggle(o.value)}
+                className="h-3.5 w-3.5 rounded accent-accent-teal-500"
+              />
+              {o.label}
+            </label>
+          ))
+        )}
+      </div>
+      <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{selected.length} selected</p>
+    </Field>
+  );
+}
+
+/** Editable key/value rows — HTTP headers on an MCP server, custom SIP headers on a transfer. */
+export function KeyValueRows({
+  label,
+  rows,
+  onChange,
+  emptyLabel = "None configured",
+  addLabel = "Add",
+}: {
+  label: string;
+  rows: { key: string; value: string }[];
+  onChange: (rows: { key: string; value: string }[]) => void;
+  emptyLabel?: string;
+  addLabel?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between">
+        <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+          {label}
+        </label>
+        <button
+          type="button"
+          onClick={() => onChange([...rows, { key: "", value: "" }])}
+          className="flex items-center gap-1 text-xs font-medium text-accent-purple-600 hover:underline dark:text-accent-purple-300"
+        >
+          <Plus size={12} /> {addLabel}
+        </button>
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{emptyLabel}</p>
+      ) : (
+        rows.map((row, i) => (
+          <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+            <input
+              value={row.key}
+              placeholder="Name"
+              onChange={(e) => onChange(rows.map((r, j) => (j === i ? { ...r, key: e.target.value } : r)))}
+              className="rounded-lg bg-base px-2.5 py-1.5 font-mono text-xs text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+            />
+            <input
+              value={row.value}
+              placeholder="Value"
+              onChange={(e) => onChange(rows.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)))}
+              className="rounded-lg bg-base px-2.5 py-1.5 font-mono text-xs text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+            />
+            <button
+              type="button"
+              onClick={() => onChange(rows.filter((_, j) => j !== i))}
+              className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/10"
+            >
+              <Trash2 size={13} />
+            </button>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+/** Card list with add/remove — transfers, MCP servers, KB tools, audio configs, analysis
+ *  fields are all this same shape, so the add button, empty state, and per-card delete live
+ *  here rather than being re-typed in five tabs. */
+export function RepeatableList<T>({
+  items,
+  onChange,
+  makeNew,
+  addLabel,
+  emptyTitle,
+  emptyBody,
+  emptyIcon: EmptyIcon,
+  renderItem,
+  itemTitle,
+}: {
+  items: T[];
+  onChange: (items: T[]) => void;
+  makeNew: () => T;
+  addLabel: string;
+  emptyTitle?: string;
+  emptyBody?: string;
+  emptyIcon?: React.ElementType;
+  renderItem: (item: T, update: (patch: Partial<T>) => void, index: number) => React.ReactNode;
+  itemTitle?: (item: T, index: number) => string;
+}) {
+  function update(index: number, patch: Partial<T>) {
+    onChange(items.map((it, i) => (i === index ? { ...it, ...patch } : it)));
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {items.length === 0 && (emptyTitle || emptyBody) ? (
+        <div className="flex flex-col items-center justify-center gap-2 rounded-xl bg-base px-6 py-10 text-center shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+          {EmptyIcon && <EmptyIcon className="text-ink-muted dark:text-ink-dark-muted" size={24} />}
+          {emptyTitle && <p className="text-sm font-medium text-ink dark:text-ink-dark">{emptyTitle}</p>}
+          {emptyBody && <p className="max-w-sm text-xs text-ink-muted dark:text-ink-dark-muted">{emptyBody}</p>}
+        </div>
+      ) : (
+        items.map((item, index) => (
+          <div key={index} className="flex flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+                {itemTitle ? itemTitle(item, index) : `Item ${index + 1}`}
+              </p>
+              <button
+                type="button"
+                onClick={() => onChange(items.filter((_, i) => i !== index))}
+                className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/10"
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+            {renderItem(item, (patch) => update(index, patch), index)}
+          </div>
+        ))
+      )}
+
+      <button
+        type="button"
+        onClick={() => onChange([...items, makeNew()])}
+        className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-ink/20 py-2.5 text-sm font-medium text-ink-muted hover:border-accent-teal-400 hover:text-accent-teal-600 dark:border-white/15 dark:text-ink-dark-muted dark:hover:text-accent-teal-300"
+      >
+        <Plus size={14} /> {addLabel}
+      </button>
     </div>
   );
 }

@@ -153,7 +153,8 @@ function AgentCard({
               {agent.name || t("agentStudio.agents.list.card.untitled", "Untitled Agent")}
             </Link>
             <p className="truncate text-xs text-ink-muted dark:text-ink-dark-muted">
-              {agent.client} · {agent.industry ?? t("agentStudio.agents.list.card.noIndustry", "No industry set")}
+              {[agent.client, agent.industry].filter(Boolean).join(" · ") ||
+                t("agentStudio.agents.list.card.noIndustry", "No industry set")}
             </p>
           </div>
         </div>
