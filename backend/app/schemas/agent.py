@@ -4,10 +4,16 @@ from typing import Any, Literal
 
 from app.schemas.base import CamelModel
 
+# Shared across AgentBase and AgentUpdate so the two can't drift apart.
+ThinkingLevel = Literal["low", "medium", "high"]
+SttMode = Literal["transcribe", "translate", "verbatim", "translit", "codemix"]
+TurnDetectionModel = Literal["none", "english_vad", "multilingual_vad", "vad_only", "stt_only"]
+NoiseCancellationType = Literal["none", "ai_coustics_voice_focus", "rnnoise"]
+
 
 class AgentBase(CamelModel):
     name: str
-    client: str
+    client: str | None = None
     industry: str | None = None
     type: Literal["inbound", "outbound"] = "inbound"
 
@@ -32,16 +38,37 @@ class AgentBase(CamelModel):
     temperature: float = 0.3
     max_tokens: int = 512
 
+    # LLM advanced configuration
+    llm_thinking_enabled: bool = False
+    llm_thinking_level: ThinkingLevel = "low"
+    llm_fallback_temperature: float = 0.5
+    llm_fallback_max_tokens: int = 2048
+    llm_fallback_reasoning_effort: ThinkingLevel = "low"
+
     # STT tab
     stt_primary: str | None = None
     stt_fallback: str | None = None
     stt_language: str | None = None
 
+    # STT advanced configuration
+    stt_language_hints: list[str] = []
+    stt_strict_language_hints: bool = False
+    stt_fallback_language: str = "unknown"
+    stt_fallback_mode: SttMode = "transcribe"
+    stt_fallback_prompt: str | None = None
+
     # TTS tab
     tts_primary_voice: str | None = None
     tts_fallback_voice: str | None = None
 
+    # TTS advanced configuration
+    tts_speaking_rate: float = 1.0
+    tts_temperature: float = 1.0
+    tts_fallback_language: str | None = None
+    tts_emotions: list[str] = []
+
     # Engine (VAD) tab
+    turn_detection_model: TurnDetectionModel = "multilingual_vad"
     barge_in_sensitivity: int = 50
     endpointing_timeout_ms: int = 700
     echo_cancellation: bool = True
@@ -50,15 +77,47 @@ class AgentBase(CamelModel):
     endpointing_max_ms: int = 3000
     wait_for_more_input: bool = False
 
+    # Interruption handling
+    adaptive_interruption: bool = False
+    interruption_min_duration_sec: float = 1.0
+    interruption_min_words: int = 3
+
+    # Noise cancellation
+    noise_cancellation_type: NoiseCancellationType = "none"
+    noise_cancellation_level: int = 80
+
     # Call / compliance tab
     calling_hours_start: str | None = None
     calling_hours_end: str | None = None
     require_dnd_scrub: bool = True
     sip_trunk_id: uuid.UUID | None = None
 
-    # Extractions / routing tabs
+    # Outbound working hours
+    restrict_outbound_window: bool = False
+    outbound_timezone: str = "Asia/Kolkata"
+    outbound_hours: list[dict[str, Any]] | None = None
+
+    # Post-Call Analysis / routing tabs
     extraction_schema: list[dict[str, Any]] | None = None
+    analysis_system_prompt: str | None = None
+    agent_prompt_summary: str | None = None
     inbound_routes: list[dict[str, Any]] | None = None
+
+    # Transfers tab
+    agent_transfers: list[dict[str, Any]] | None = None
+    call_transfers: list[dict[str, Any]] | None = None
+
+    # Tools tab
+    mcp_servers: list[dict[str, Any]] | None = None
+    kb_tools: list[dict[str, Any]] | None = None
+
+    # Advanced Analytics tab
+    advanced_analytics_enabled: bool = False
+    default_evaluator_id: str | None = None
+    auto_evaluate_calls: bool = False
+    evaluation_sample_percentage: int = 100
+    evaluation_min_call_duration_sec: int = 0
+    auto_evaluate_playground_sessions: bool = False
 
     # Wizard-only conversation fields
     welcome_message: str | None = None
@@ -71,6 +130,7 @@ class AgentBase(CamelModel):
     background_audio_enabled: bool = False
     background_audio_url: str | None = None
     background_audio_volume: float = 0.3
+    background_audio_configs: list[dict[str, Any]] | None = None
 
 
 class AgentCreate(AgentBase):
@@ -99,11 +159,26 @@ class AgentUpdate(CamelModel):
     llm_fallback: str | None = None
     temperature: float | None = None
     max_tokens: int | None = None
+    llm_thinking_enabled: bool | None = None
+    llm_thinking_level: ThinkingLevel | None = None
+    llm_fallback_temperature: float | None = None
+    llm_fallback_max_tokens: int | None = None
+    llm_fallback_reasoning_effort: ThinkingLevel | None = None
     stt_primary: str | None = None
     stt_fallback: str | None = None
     stt_language: str | None = None
+    stt_language_hints: list[str] | None = None
+    stt_strict_language_hints: bool | None = None
+    stt_fallback_language: str | None = None
+    stt_fallback_mode: SttMode | None = None
+    stt_fallback_prompt: str | None = None
     tts_primary_voice: str | None = None
     tts_fallback_voice: str | None = None
+    tts_speaking_rate: float | None = None
+    tts_temperature: float | None = None
+    tts_fallback_language: str | None = None
+    tts_emotions: list[str] | None = None
+    turn_detection_model: TurnDetectionModel | None = None
     barge_in_sensitivity: int | None = None
     endpointing_timeout_ms: int | None = None
     echo_cancellation: bool | None = None
@@ -111,12 +186,32 @@ class AgentUpdate(CamelModel):
     endpointing_min_ms: int | None = None
     endpointing_max_ms: int | None = None
     wait_for_more_input: bool | None = None
+    adaptive_interruption: bool | None = None
+    interruption_min_duration_sec: float | None = None
+    interruption_min_words: int | None = None
+    noise_cancellation_type: NoiseCancellationType | None = None
+    noise_cancellation_level: int | None = None
     calling_hours_start: str | None = None
     calling_hours_end: str | None = None
     require_dnd_scrub: bool | None = None
     sip_trunk_id: uuid.UUID | None = None
+    restrict_outbound_window: bool | None = None
+    outbound_timezone: str | None = None
+    outbound_hours: list[dict[str, Any]] | None = None
     extraction_schema: list[dict[str, Any]] | None = None
+    analysis_system_prompt: str | None = None
+    agent_prompt_summary: str | None = None
     inbound_routes: list[dict[str, Any]] | None = None
+    agent_transfers: list[dict[str, Any]] | None = None
+    call_transfers: list[dict[str, Any]] | None = None
+    mcp_servers: list[dict[str, Any]] | None = None
+    kb_tools: list[dict[str, Any]] | None = None
+    advanced_analytics_enabled: bool | None = None
+    default_evaluator_id: str | None = None
+    auto_evaluate_calls: bool | None = None
+    evaluation_sample_percentage: int | None = None
+    evaluation_min_call_duration_sec: int | None = None
+    auto_evaluate_playground_sessions: bool | None = None
     welcome_message: str | None = None
     guardrails: str | None = None
     conversation_flow: list[Any] | None = None
@@ -125,6 +220,7 @@ class AgentUpdate(CamelModel):
     background_audio_enabled: bool | None = None
     background_audio_url: str | None = None
     background_audio_volume: float | None = None
+    background_audio_configs: list[dict[str, Any]] | None = None
 
 
 class AgentStatusUpdate(CamelModel):

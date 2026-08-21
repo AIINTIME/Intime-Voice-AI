@@ -51,7 +51,10 @@ export default function AgentBuilderPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <AgentStudioPageHeader title={agent.name} subtitle={`Agent Studio · ${agent.client}`} />
+      <AgentStudioPageHeader
+        title={agent.name}
+        subtitle={agent.client ? `Agent Studio · ${agent.client}` : "Agent Studio"}
+      />
       <AgentBuilder agent={agent} onStatusChange={updateStatus} />
     </div>
   );

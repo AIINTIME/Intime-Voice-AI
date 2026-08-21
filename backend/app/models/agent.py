@@ -15,7 +15,10 @@ class Agent(Base):
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
     )
     name: Mapped[str] = mapped_column(String, nullable=False)
-    client: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    # Optional since the builder's Basic Settings tab was reduced to the prompt editor — an
+    # agent no longer has anywhere to capture a client at creation time. Mirrors the same
+    # relaxation already made for Contacts in c9f1a2b3d4e5.
+    client: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
     industry: Mapped[str | None] = mapped_column(String, nullable=True)
     type: Mapped[str] = mapped_column(String, server_default="inbound", nullable=False)
     status: Mapped[str] = mapped_column(String, server_default="draft", nullable=False)
@@ -42,16 +45,42 @@ class Agent(Base):
     temperature: Mapped[float | None] = mapped_column(Float, server_default="0.3")
     max_tokens: Mapped[int | None] = mapped_column(Integer, server_default="512")
 
+    # LLM "Advanced Configuration" — per-model tuning surfaced under each primary/fallback select.
+    llm_thinking_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
+    llm_thinking_level: Mapped[str] = mapped_column(String, server_default="low", nullable=False)
+    llm_fallback_temperature: Mapped[float] = mapped_column(Float, server_default="0.5", nullable=False)
+    llm_fallback_max_tokens: Mapped[int] = mapped_column(Integer, server_default="2048", nullable=False)
+    llm_fallback_reasoning_effort: Mapped[str] = mapped_column(String, server_default="low", nullable=False)
+
     # STT tab
     stt_primary: Mapped[str | None] = mapped_column(String, nullable=True)
     stt_fallback: Mapped[str | None] = mapped_column(String, nullable=True)
     stt_language: Mapped[str | None] = mapped_column(String, nullable=True)
 
+    # STT "Advanced Configuration". Language hints bias recognition toward a known set of
+    # languages; strict mode restricts recognition to only those, which cuts false detections
+    # on code-mixed Indian calls but silently drops anything outside the list.
+    stt_language_hints: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)
+    stt_strict_language_hints: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
+    stt_fallback_language: Mapped[str] = mapped_column(String, server_default="unknown", nullable=False)
+    # transcribe | translate | verbatim | translit | codemix
+    stt_fallback_mode: Mapped[str] = mapped_column(String, server_default="transcribe", nullable=False)
+    stt_fallback_prompt: Mapped[str | None] = mapped_column(String, nullable=True)
+
     # TTS tab
     tts_primary_voice: Mapped[str | None] = mapped_column(String, nullable=True)
     tts_fallback_voice: Mapped[str | None] = mapped_column(String, nullable=True)
 
+    # TTS "Advanced Configuration"
+    tts_speaking_rate: Mapped[float] = mapped_column(Float, server_default="1.0", nullable=False)
+    tts_temperature: Mapped[float] = mapped_column(Float, server_default="1.0", nullable=False)
+    tts_fallback_language: Mapped[str | None] = mapped_column(String, nullable=True)
+    tts_emotions: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)
+
     # Engine (VAD) tab
+    # Which detector decides the caller has finished a turn:
+    # none | english_vad | multilingual_vad | vad_only | stt_only
+    turn_detection_model: Mapped[str] = mapped_column(String, server_default="multilingual_vad", nullable=False)
     barge_in_sensitivity: Mapped[int | None] = mapped_column(Integer, server_default="50")
     endpointing_timeout_ms: Mapped[int | None] = mapped_column(Integer, server_default="700")
     echo_cancellation: Mapped[bool | None] = mapped_column(Boolean, server_default="true")
@@ -65,22 +94,78 @@ class Agent(Base):
     # dictating (digits/words with pauses between them) rather than finished talking.
     wait_for_more_input: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
 
+    # Interruption handling. Plain VAD treats any caller audio as a barge-in, which fires on
+    # coughs and "mhm" backchannels; the adaptive path additionally requires the speech to clear
+    # both thresholds below before the agent yields the turn.
+    adaptive_interruption: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
+    interruption_min_duration_sec: Mapped[float] = mapped_column(Float, server_default="1.0", nullable=False)
+    interruption_min_words: Mapped[int] = mapped_column(Integer, server_default="3", nullable=False)
+
+    # Noise cancellation: none | ai_coustics_voice_focus | rnnoise
+    noise_cancellation_type: Mapped[str] = mapped_column(String, server_default="none", nullable=False)
+    noise_cancellation_level: Mapped[int] = mapped_column(Integer, server_default="80", nullable=False)
+
     # Call / compliance tab
     calling_hours_start: Mapped[str | None] = mapped_column(String, nullable=True)
     calling_hours_end: Mapped[str | None] = mapped_column(String, nullable=True)
     require_dnd_scrub: Mapped[bool] = mapped_column(Boolean, server_default="true", nullable=False)
     sip_trunk_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
 
-    # Extractions tab: structured output schema, stored as JSON
+    # Outbound working hours — enforced by app/services/scheduler.py before placing a due call.
+    # Off by default, which keeps the pre-existing always-on (24/7) dialing behavior.
+    restrict_outbound_window: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
+    outbound_timezone: Mapped[str] = mapped_column(String, server_default="Asia/Kolkata", nullable=False)
+    # JSON array of { day, enabled, start, end } — 7 entries, day is "mon".."sun",
+    # start/end are "HH:MM" 24h in outbound_timezone. Cross-midnight windows are not supported.
+    outbound_hours: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+
+    # Post-Call Analysis tab: structured output schema, stored as JSON array of
+    # { name, type, required, description, singleSelect, enumValues[] }
     extraction_schema: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+    analysis_system_prompt: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Generated from system_prompt so the analysis run doesn't have to carry the full agent
+    # prompt as context. Regenerated on demand from the builder, never hand-edited.
+    agent_prompt_summary: Mapped[str | None] = mapped_column(String, nullable=True)
 
     # Inbound routing tab, stored as JSON array of { did, routesTo, note }
     inbound_routes: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
 
-    # Background Audio tab
+    # Transfers tab. Agent-to-agent handoffs and human/phone handoffs are separate tools with
+    # different shapes, so they get separate columns rather than one polymorphic list.
+    # agent_transfers: [{ targetAgentId, toolName, description, speakBeforeTransfer,
+    #   speakMessage, preserveChatContext, excludeSystemMessages, customHandoffInstructions }]
+    agent_transfers: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+    # call_transfers: [{ name, description, destinationMode, phoneNumber, phoneFormat,
+    #   extension, handoffMode, sipMethod, displayedCallerId, ringDurationSec,
+    #   customSipHeaders: [{key, value}], talkWhileWaiting, talkWhileWaitingMessage }]
+    call_transfers: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+
+    # Tools tab.
+    # mcp_servers: [{ name, url, timeoutMs, headers: [{key, value}], messageBeforeToolRuns, enabled }]
+    mcp_servers: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+    # kb_tools holds per-collection retrieval tuning only. Which collections a live call actually
+    # searches is still the agent_knowledge_collections join table (see the attach/detach
+    # endpoints) — conversation_turn.py::_retrieve_kb_context reads that, not this column.
+    # kb_tools: [{ collectionId, toolDescription, messageBeforeToolRuns, resultsPerSearch,
+    #   semanticWeight, keywordWeight, enabled }]
+    kb_tools: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+
+    # Background Audio tab. The three scalars below are the original single-track form; they are
+    # kept so existing rows aren't dropped on the floor, and the builder migrates them into the
+    # first background_audio_configs entry on load.
     background_audio_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
     background_audio_url: Mapped[str | None] = mapped_column(String, nullable=True)
     background_audio_volume: Mapped[float] = mapped_column(Float, server_default="0.3", nullable=False)
+    # [{ audioType, audioClip, volume, probability }] — probability picks one clip per call.
+    background_audio_configs: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+
+    # Advanced Analytics tab — post-call quality scoring configuration.
+    advanced_analytics_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
+    default_evaluator_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    auto_evaluate_calls: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
+    evaluation_sample_percentage: Mapped[int] = mapped_column(Integer, server_default="100", nullable=False)
+    evaluation_min_call_duration_sec: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
+    auto_evaluate_playground_sessions: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
 
     # Wizard-only fields carried through so the builder tabs stop losing data
     welcome_message: Mapped[str | None] = mapped_column(String, nullable=True)
