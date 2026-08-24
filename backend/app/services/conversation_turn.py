@@ -85,13 +85,25 @@ UNRESOLVED_TEMPLATE_GUARDRAIL = (
     "use a generic greeting with no name rather than reading raw template syntax."
 )
 
+# Mitigates a real observed bug: when replying in Hindi/Bengali or code-switching between
+# languages, the LLM sometimes transliterates English proper nouns into the local script (e.g.
+# "Haldia" -> "हल्त्या"), which sounds broken when spoken. This is a heuristic guardrail, not a
+# guarantee — the durable fix is the agent's own system prompt being explicit about this, which
+# is client content we don't edit on their behalf.
+PROPER_NOUN_SCRIPT_GUARDRAIL = (
+    "\n\nIMPORTANT: proper nouns — institute names, company names, product names, and people's "
+    "names — must always be spoken in their original Latin-script spelling, even when the rest "
+    "of your reply is in Hindi, Bengali, or any other language or code-switched mix. Never "
+    "transliterate a proper noun into a different script."
+)
+
 
 def _apply_known_context_vars(system_prompt: str, contact_name: str | None, contact_phone: str | None) -> str:
     if contact_name:
         system_prompt = system_prompt.replace("{{context.candidate_name}}", contact_name)
     if contact_phone:
         system_prompt = system_prompt.replace("{{context.caller_number}}", contact_phone)
-    return system_prompt + UNRESOLVED_TEMPLATE_GUARDRAIL
+    return system_prompt + UNRESOLVED_TEMPLATE_GUARDRAIL + PROPER_NOUN_SCRIPT_GUARDRAIL
 
 
 class TurnTiming:
@@ -156,9 +168,13 @@ def _transcribe(agent: Agent, wav_bytes: bytes) -> tuple[str | None, str | None]
 def _retrieve_kb_context(agent_id: uuid.UUID, query: str) -> str:
     db = SessionLocal()
     try:
-        collection_ids = db.scalars(
-            select(AgentKnowledgeCollection.collection_id).where(AgentKnowledgeCollection.agent_id == agent_id)
-        ).all()
+        try:
+            collection_ids = db.scalars(
+                select(AgentKnowledgeCollection.collection_id).where(AgentKnowledgeCollection.agent_id == agent_id)
+            ).all()
+        except Exception:
+            logger.exception("KB collection lookup failed for agent %s — skipping KB grounding this turn", agent_id)
+            return ""
         if not collection_ids:
             return ""
 
@@ -429,7 +445,14 @@ async def _playback_consumer(websocket: WebSocket, session: CallSession, audio_q
             first = False
         session.is_agent_speaking = True
         session.last_agent_audio_sent_at = time.monotonic()
-        await play_pcm(websocket, session.stream_id, pcm_chunk, TTS_PCM_SAMPLE_RATE)
+        try:
+            await play_pcm(websocket, session.stream_id, pcm_chunk, TTS_PCM_SAMPLE_RATE)
+        except Exception:
+            # A dead/broken socket mid-playback shouldn't wipe out an already-generated reply —
+            # log and stop playback here; handle_turn's caller-side persistence still records
+            # whatever spoken_text_holder accumulated up to this point.
+            logger.exception("Playback send failed for call %s — stopping this turn's audio", session.call_id)
+            return
 
 
 async def handle_turn(session: CallSession, websocket: WebSocket, pcm_bytes: bytes) -> None:
@@ -448,6 +471,7 @@ async def handle_turn(session: CallSession, websocket: WebSocket, pcm_bytes: byt
     full_reply_holder: list = [""]
     spoken_text_holder: list = [""]
     llm_task = tts_task = playback_task = None
+    user_turn_recorded = False
 
     try:
         wav_bytes = _wrap_pcm_as_wav(pcm_bytes, session.inbound_sample_rate)
@@ -459,6 +483,7 @@ async def handle_turn(session: CallSession, websocket: WebSocket, pcm_bytes: byt
 
         session.history.append({"role": "user", "content": transcript})
         session.transcript_log.append({"role": "user", "content": transcript, "ts": now_iso()})
+        user_turn_recorded = True
 
         kb_context = await asyncio.to_thread(_retrieve_kb_context, agent.id, transcript)
         timing.kb_retrieval_done_at = time.monotonic()
@@ -515,7 +540,29 @@ async def handle_turn(session: CallSession, websocket: WebSocket, pcm_bytes: byt
             await asyncio.to_thread(_persist_transcript, session.call_id, session.transcript_log)
         logger.info("Turn interrupted by barge-in for call %s (said: %r)", session.call_id, reply_text[:80])
     except Exception:
-        logger.exception("Turn processing crashed for call %s — dropping this turn, call stays connected", session.call_id)
+        logger.exception("Turn processing crashed for call %s", session.call_id)
+        for t in (llm_task, tts_task, playback_task):
+            if t is not None and not t.done():
+                t.cancel()
+        if user_turn_recorded:
+            # The caller's turn was already transcribed and logged — going completely silent
+            # from here reads as a dead/broken call. Best-effort: speak the fallback line and
+            # record a degraded transcript entry so the call stays conversational and the
+            # incident is visible in Call.transcript, instead of just a server-side log line.
+            try:
+                audio_bytes, tts_provider = await asyncio.to_thread(synthesize_speech, agent, FALLBACK_REPLY)
+                if audio_bytes:
+                    session.is_agent_speaking = True
+                    session.last_agent_audio_sent_at = time.monotonic()
+                    await play_pcm(websocket, session.stream_id, audio_bytes, TTS_PCM_SAMPLE_RATE)
+                    session.last_tts_provider = tts_provider
+                session.history.append({"role": "assistant", "content": FALLBACK_REPLY})
+                session.transcript_log.append(
+                    {"role": "assistant", "content": FALLBACK_REPLY, "ts": now_iso(), "degraded": True, "error": True}
+                )
+                await asyncio.to_thread(_persist_transcript, session.call_id, session.transcript_log)
+            except Exception:
+                logger.exception("Fallback reply after crash also failed for call %s", session.call_id)
     finally:
         session.turn_in_flight = False
         session.is_agent_speaking = False

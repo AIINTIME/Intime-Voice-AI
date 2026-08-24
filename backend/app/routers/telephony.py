@@ -178,6 +178,12 @@ async def audio_stream(websocket: WebSocket):
                 start_info = message["start"]
                 session.stream_id = start_info["streamId"]
                 media_format = start_info.get("mediaFormat") or {}
+                if "sampleRate" not in media_format:
+                    logger.warning(
+                        "Call %s: Vobiz start event had no mediaFormat.sampleRate, defaulting to 8000 — "
+                        "verify this matches the actual stream rate or STT input will be corrupted",
+                        call_id,
+                    )
                 session.inbound_sample_rate = media_format.get("sampleRate", 8000)
                 logger.info("Stream started for call %s: %s", call_id, start_info)
 
@@ -208,6 +214,7 @@ async def audio_stream(websocket: WebSocket):
 
                 if audio_bytes:
                     session.is_agent_speaking = True
+                    session.last_agent_audio_sent_at = time.monotonic()
                     await conversation_turn.play_pcm(
                         websocket, session.stream_id, audio_bytes, conversation_turn.TTS_PCM_SAMPLE_RATE
                     )
