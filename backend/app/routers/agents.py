@@ -16,14 +16,25 @@ from app.schemas.agent import (
     AgentStatusUpdate,
     AgentUpdate,
 )
+from app.schemas.agent_version import (
+    AgentVersionDetail,
+    AgentVersionListResponse,
+    AgentVersionSummary,
+    PublishVersionRequest,
+    TestChatRequest,
+    TestChatResponse,
+)
+from app.services import agent_versions
+from app.services.conversation_turn import generate_test_reply
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
 
 
 def _to_agent_out(db: Session, agent: Agent) -> AgentOut:
     out = AgentOut.model_validate(agent)
-    out.latest_draft_version = f"v{agent.live_version}"
-    out.current_published_version = f"v{agent.live_version}" if agent.published_at else None
+    next_version = (agent.live_version or 0) + 1
+    out.latest_draft_version = f"v{next_version}"
+    out.current_published_version = f"v{agent.live_version}" if agent.published_at and agent.live_version else None
     out.knowledge_collection_ids = list(
         db.scalars(
             select(AgentKnowledgeCollection.collection_id).where(AgentKnowledgeCollection.agent_id == agent.id)
@@ -179,3 +190,90 @@ def detach_knowledge_collection(agent_id: uuid.UUID, collection_id: uuid.UUID, d
         db.delete(link)
         db.commit()
     return None
+
+
+def _to_version_summary(version, live_version: int | None) -> AgentVersionSummary:
+    return AgentVersionSummary(
+        id=version.id,
+        version_number=version.version_number,
+        notes=version.notes,
+        created_at=version.created_at,
+        is_live=version.version_number == live_version,
+    )
+
+
+@router.get("/{agent_id}/versions", response_model=AgentVersionListResponse)
+def list_versions(agent_id: uuid.UUID, db: Session = Depends(get_db)):
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    versions = agent_versions.list_versions(db, agent_id)
+    return AgentVersionListResponse(versions=[_to_version_summary(v, agent.live_version) for v in versions])
+
+
+@router.get("/{agent_id}/versions/{version_number}", response_model=AgentVersionDetail)
+def get_version(agent_id: uuid.UUID, version_number: int, db: Session = Depends(get_db)):
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    version = agent_versions.get_version(db, agent_id, version_number)
+    if not version:
+        raise HTTPException(status_code=404, detail="Version not found")
+    return AgentVersionDetail(
+        **_to_version_summary(version, agent.live_version).model_dump(),
+        snapshot=version.snapshot,
+    )
+
+
+@router.post("/{agent_id}/versions", response_model=AgentVersionSummary, status_code=201)
+def publish_version(agent_id: uuid.UUID, payload: PublishVersionRequest, db: Session = Depends(get_db)):
+    """Snapshots the agent's current draft state (everything the builder tabs have autosaved
+    so far) as a new immutable version and makes it the one real calls / Test Agent use — see
+    app/services/agent_versions.py for why edits alone don't affect live behavior until this
+    is called."""
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+
+    version = agent_versions.publish_version(db, agent, payload.notes)
+    agent.status = "active"
+    db.commit()
+    db.refresh(agent)
+    db.refresh(version)
+    return _to_version_summary(version, agent.live_version)
+
+
+@router.post("/{agent_id}/versions/{version_number}/revert", response_model=AgentOut)
+def revert_to_version(agent_id: uuid.UUID, version_number: int, db: Session = Depends(get_db)):
+    """Restores a past version's config onto the live draft row and makes it the published
+    version again — both the builder and real calls go back to exactly that state."""
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+
+    version = agent_versions.revert_to_version(db, agent, version_number)
+    if not version:
+        raise HTTPException(status_code=404, detail="Version not found")
+
+    db.commit()
+    db.refresh(agent)
+    return _to_agent_out(db, agent)
+
+
+@router.post("/{agent_id}/test-chat", response_model=TestChatResponse)
+def test_chat(agent_id: uuid.UUID, payload: TestChatRequest, db: Session = Depends(get_db)):
+    """Text-only sanity check of the agent's *published* configuration (prompt, LLM, Knowledge
+    Base) without placing a real phone call — same underlying reply-generation function the
+    live-call pipeline uses (app/services/conversation_turn.py::generate_test_reply), just driven
+    by typed messages instead of transcribed speech, and with no TTS/audio involved."""
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+
+    agent_versions.resolve_effective_agent(db, agent)
+
+    history = [{"role": m.role, "content": m.content} for m in payload.messages]
+    last_user_message = next((m.content for m in reversed(payload.messages) if m.role == "user"), "")
+
+    reply, llm_provider = generate_test_reply(agent, last_user_message, history)
+    return TestChatResponse(reply=reply, used_version=agent.live_version, llm_provider=llm_provider)
