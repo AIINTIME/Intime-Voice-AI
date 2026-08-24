@@ -522,3 +522,52 @@ export function attachKnowledgeCollection(agentId: string, collectionId: string)
 export function detachKnowledgeCollection(agentId: string, collectionId: string) {
   return apiRequest<void>(`/api/agents/${agentId}/knowledge-collections/${collectionId}`, { method: "DELETE" });
 }
+
+export interface AgentVersionSummary {
+  id: string;
+  versionNumber: number;
+  notes: string | null;
+  createdAt: string;
+  isLive: boolean;
+}
+
+export interface AgentVersionDetail extends AgentVersionSummary {
+  snapshot: Record<string, unknown>;
+}
+
+export function listAgentVersions(agentId: string) {
+  return apiRequest<{ versions: AgentVersionSummary[] }>(`/api/agents/${agentId}/versions`);
+}
+
+export function getAgentVersion(agentId: string, versionNumber: number) {
+  return apiRequest<AgentVersionDetail>(`/api/agents/${agentId}/versions/${versionNumber}`);
+}
+
+export function publishAgentVersion(agentId: string, notes: string | null) {
+  return apiRequest<AgentVersionSummary>(`/api/agents/${agentId}/versions`, {
+    method: "POST",
+    body: JSON.stringify({ notes }),
+  });
+}
+
+export function revertAgentVersion(agentId: string, versionNumber: number) {
+  return apiRequest<AgentRecord>(`/api/agents/${agentId}/versions/${versionNumber}/revert`, { method: "POST" });
+}
+
+export interface TestChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface TestChatResponse {
+  reply: string;
+  usedVersion: number | null;
+  llmProvider: string | null;
+}
+
+export function testAgentChat(agentId: string, messages: TestChatMessage[]) {
+  return apiRequest<TestChatResponse>(`/api/agents/${agentId}/test-chat`, {
+    method: "POST",
+    body: JSON.stringify({ messages }),
+  });
+}

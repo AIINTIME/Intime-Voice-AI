@@ -2,21 +2,26 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, FlaskConical, Rocket, Pencil, Save } from "lucide-react";
+import { Check, ChevronDown, FlaskConical, Rocket, Pencil, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { AgentVersion } from "@/lib/agent-studio-data";
-import { agentVersions, regressionScenarios } from "@/lib/agent-studio-data";
 import {
   createAgent,
   updateAgent,
+  getAgent,
   hasUnsavedChanges,
   toWritablePayload,
+  listAgentVersions,
+  publishAgentVersion,
+  revertAgentVersion,
   type AgentRecord as Agent,
   type AgentStatus,
+  type AgentVersionSummary,
 } from "@/lib/api/agents";
-import { AgentStatusDropdown, RegressionResultPill } from "@/components/agent-studio/badges";
-import { BlueButton, TealButton } from "@/components/agent-studio/agent-studio-shell";
+import { AgentStatusDropdown } from "@/components/agent-studio/badges";
+import { BlueButton } from "@/components/agent-studio/agent-studio-shell";
 import { useT } from "@/lib/i18n/language-provider";
+import { CreateVersionModal } from "./create-version-modal";
+import { TestAgentModal } from "./test-agent-modal";
 
 import { BasicSettingsTab } from "./tabs/basic-settings-tab";
 import { VoiceModelsTab } from "./tabs/voice-models-tab";
@@ -53,20 +58,8 @@ const internalTabKeys: Record<InternalTab, string> = {
   "Advanced Analytics": "agentStudio.builder.tabs.advancedAnalytics.tabLabel",
 };
 
-function fallbackVersions(agent: Agent): AgentVersion[] {
-  return [
-    {
-      id: `${agent.id}_${agent.latestDraftVersion}`,
-      agentId: agent.id,
-      versionNumber: agent.latestDraftVersion,
-      isPublished: false,
-      createdBy: "You",
-      createdAt: agent.createdAt ?? agent.updatedAt,
-      regressionResult: agent.latestRegressionResult,
-      promptText: agent.systemPrompt ?? "",
-    },
-  ];
-}
+/** "draft" selects the live-editable row itself; a number selects a past immutable snapshot. */
+type SelectedVersion = "draft" | number;
 
 export function AgentBuilder({
   agent: initialAgent,
@@ -84,14 +77,21 @@ export function AgentBuilder({
   // Last state the server confirmed. In create mode this starts as the pristine draft, so an
   // untouched builder is not considered dirty.
   const [savedAgent, setSavedAgent] = useState<Agent>(initialAgent);
-  const [versions, setVersions] = useState<AgentVersion[]>(agentVersions[agent.id] ?? fallbackVersions(agent));
-  const [selectedVersion, setSelectedVersion] = useState(versions[0]?.versionNumber ?? agent.latestDraftVersion);
   const [activeTab, setActiveTab] = useState<InternalTab>("Basic Settings");
   const [nameEditing, setNameEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Nothing reaches the API until handleSave runs — every tab edits local state only.
+  const [versions, setVersions] = useState<AgentVersionSummary[]>([]);
+  const [selectedVersion, setSelectedVersion] = useState<SelectedVersion>("draft");
+  const [showPublishModal, setShowPublishModal] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [reverting, setReverting] = useState(false);
+  const [showTestAgent, setShowTestAgent] = useState(false);
+
+  // Nothing reaches the API until the debounced autosave below runs — every tab edits local
+  // state only, same as before, just without a manual Save button to trigger it.
   function patchAgent(patch: Partial<Agent>) {
     setAgent((prev) => ({ ...prev, ...patch }));
   }
@@ -102,28 +102,49 @@ export function AgentBuilder({
   const missingField = !agent.name.trim()
     ? t("agentStudio.builder.nameRequired", "Name is required")
     : undefined;
-  const canSave = !missingField && dirty && !saving;
 
-  async function handleSave() {
-    if (!canSave) return;
-    setSaving(true);
-    setSaveError(null);
+  async function loadVersions(agentId: string) {
     try {
-      if (isCreate) {
-        const created = await createAgent(toWritablePayload(agent));
-        setSavedAgent(created);
-        // replace, not push, so Back doesn't land on the now-stale draft route.
-        router.replace(`/agent-studio/agents/${created.id}`);
-      } else {
-        const updated = await updateAgent(agent.id, toWritablePayload(agent));
-        setSavedAgent(updated);
-      }
+      const res = await listAgentVersions(agentId);
+      setVersions(res.versions);
     } catch {
-      setSaveError(t("agentStudio.builder.saveFailed", "Failed to save — check the connection and try again."));
-    } finally {
-      setSaving(false);
+      // Non-fatal — the version dropdown just stays empty; the builder itself still works.
     }
   }
+
+  useEffect(() => {
+    if (!isCreate && agent.id) loadVersions(agent.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCreate, initialAgent.id]);
+
+  // Debounced autosave: creates the draft on first edit (create mode) or PATCHes it (edit mode).
+  // Replaces the old explicit "Save" button — builder edits always persist to the draft row,
+  // but never affect a live call until Publish snapshots them into a new version.
+  useEffect(() => {
+    if (!dirty || missingField) return;
+    const timeout = setTimeout(async () => {
+      setSaving(true);
+      setSaveError(null);
+      try {
+        if (isCreate) {
+          const created = await createAgent(toWritablePayload(agent));
+          setSavedAgent(created);
+          setAgent(created);
+          // replace, not push, so Back doesn't land on the now-stale draft route.
+          router.replace(`/agent-studio/agents/${created.id}`);
+        } else {
+          const updated = await updateAgent(agent.id, toWritablePayload(agent));
+          setSavedAgent(updated);
+        }
+      } catch {
+        setSaveError(t("agentStudio.builder.saveFailed", "Failed to save — check the connection and try again."));
+      } finally {
+        setSaving(false);
+      }
+    }, 700);
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agent, dirty, missingField, isCreate]);
 
   // Catches reloads and tab closes. Next's App Router has no supported hook for blocking soft
   // in-app navigation, so the header's "Unsaved changes" indicator covers that case.
@@ -137,50 +158,43 @@ export function AgentBuilder({
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [dirty]);
 
-  // Live regression-run progress persists across tab switches — simulated in-memory here.
-  const [runInProgress, setRunInProgress] = useState(false);
-  const [runProgress, setRunProgress] = useState(0);
-
-  const currentVersion = versions.find((v) => v.versionNumber === selectedVersion) ?? versions[0];
-  const agentScenarios = regressionScenarios.filter((s) => s.agentId === agent.id);
-
-  const regressionPassed = currentVersion?.regressionResult === "pass";
-  const publishBlockedReason = !regressionPassed
-    ? `${t("agentStudio.builder.publishBlockedReasonPrefix", "Blocked: regression suite has not passed for")} ${selectedVersion}`
-    : undefined;
-
-  function runSuite() {
-    if (runInProgress || !currentVersion) return;
-    setRunInProgress(true);
-    setRunProgress(0);
-    const total = agentScenarios.length || 1;
-    let done = 0;
-    const interval = setInterval(() => {
-      done += 1;
-      setRunProgress(Math.round((done / total) * 100));
-      if (done >= total) {
-        clearInterval(interval);
-        setRunInProgress(false);
-        // No scenarios defined for this agent yet — nothing to fail against, so the run passes.
-        const result = agentScenarios.length > 0 ? currentVersion.regressionResult : "pass";
-        setVersions((prev) =>
-          prev.map((v) => (v.versionNumber === currentVersion.versionNumber ? { ...v, regressionResult: result } : v))
-        );
-      }
-    }, 700);
+  async function handlePublish(notes: string) {
+    setPublishing(true);
+    setPublishError(null);
+    try {
+      await publishAgentVersion(agent.id, notes.trim() || null);
+      const updated = await getAgent(agent.id);
+      setAgent(updated);
+      setSavedAgent(updated);
+      onStatusChange?.("active");
+      await loadVersions(agent.id);
+      setSelectedVersion(updated.liveVersion);
+      setShowPublishModal(false);
+    } catch {
+      setPublishError(t("agentStudio.builder.createVersion.failed", "Failed to publish — check the connection and try again."));
+    } finally {
+      setPublishing(false);
+    }
   }
 
-  function publishVersion() {
-    if (!currentVersion || !regressionPassed) return;
-    setVersions((prev) =>
-      prev.map((v) =>
-        v.versionNumber === currentVersion.versionNumber
-          ? { ...v, isPublished: true }
-          : { ...v, isPublished: false }
-      )
-    );
-    onStatusChange?.("active");
+  async function handleRevert(versionNumber: number) {
+    if (reverting) return;
+    setReverting(true);
+    try {
+      const reverted = await revertAgentVersion(agent.id, versionNumber);
+      setAgent(reverted);
+      setSavedAgent(reverted);
+      await loadVersions(agent.id);
+      setSelectedVersion(versionNumber);
+    } catch {
+      setSaveError(t("agentStudio.builder.revertFailed", "Failed to revert — check the connection and try again."));
+    } finally {
+      setReverting(false);
+    }
   }
+
+  const selectedVersionSummary =
+    selectedVersion === "draft" ? undefined : versions.find((v) => v.versionNumber === selectedVersion);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col border-t border-ink/10 dark:border-white/10">
@@ -208,11 +222,14 @@ export function AgentBuilder({
           )}
         </div>
 
-        <VersionSelector
-          versions={versions.map((v) => ({ version: v.versionNumber, result: v.regressionResult, published: v.isPublished }))}
-          selected={selectedVersion}
-          onSelect={setSelectedVersion}
-        />
+        {!isCreate && (
+          <VersionSelector
+            versions={versions}
+            liveVersion={agent.liveVersion}
+            selected={selectedVersion}
+            onSelect={setSelectedVersion}
+          />
+        )}
 
         {/* Status is a server-side field, so it only applies once the agent exists. */}
         {onStatusChange && !isCreate && <AgentStatusDropdown status={agent.status} onChange={onStatusChange} />}
@@ -244,36 +261,59 @@ export function AgentBuilder({
         </span>
 
         <div className="ml-auto flex items-center gap-2">
-          {runInProgress && (
-            <span className="flex items-center gap-2 rounded-full bg-accent-teal-50 px-3 py-1.5 text-xs font-medium text-accent-teal-700 dark:bg-accent-teal-500/15 dark:text-accent-teal-300">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-teal-500" />
-              {t("agentStudio.builder.runningSuite", "Running suite —")} {runProgress}%
-            </span>
-          )}
           <BlueButton
-            onClick={handleSave}
-            disabled={!canSave}
-            title={missingField ?? (dirty ? undefined : t("agentStudio.builder.nothingToSave", "No changes to save"))}
+            onClick={() => setShowTestAgent(true)}
+            disabled={isCreate || !agent.currentPublishedVersion}
+            title={
+              isCreate
+                ? t("agentStudio.builder.publishBlockedUnsaved", "Save the agent before publishing")
+                : !agent.currentPublishedVersion
+                  ? t("agentStudio.builder.testAgent.needsPublish", "Publish a version before testing")
+                  : undefined
+            }
           >
-            <Save size={14} />{" "}
-            {saving
-              ? t("agentStudio.builder.saving", "Saving…")
-              : isCreate
-                ? t("agentStudio.builder.createAgent", "Create Agent")
-                : t("agentStudio.builder.save", "Save")}
+            <FlaskConical size={14} /> {t("agentStudio.builder.testAgent.button", "Test Agent")}
           </BlueButton>
-          <TealButton onClick={runSuite} disabled={runInProgress || isCreate}>
-            <FlaskConical size={14} /> {t("agentStudio.builder.runRegressionSuite", "Run Regression Suite")}
-          </TealButton>
           <BlueButton
-            onClick={publishVersion}
-            disabled={!regressionPassed || isCreate}
-            title={isCreate ? t("agentStudio.builder.publishBlockedUnsaved", "Save the agent before publishing") : publishBlockedReason}
+            onClick={() => setShowPublishModal(true)}
+            disabled={isCreate || dirty}
+            title={
+              isCreate
+                ? t("agentStudio.builder.publishBlockedUnsaved", "Save the agent before publishing")
+                : dirty
+                  ? t("agentStudio.builder.publishBlockedDirty", "Waiting for autosave to finish…")
+                  : undefined
+            }
           >
-            <Rocket size={14} /> {currentVersion?.isPublished ? t("agentStudio.builder.published", "Published") : t("agentStudio.builder.publishVersion", "Publish Version")}
+            <Rocket size={14} /> {t("agentStudio.builder.publishVersion", "Publish")}
           </BlueButton>
         </div>
       </div>
+
+      {selectedVersionSummary && (
+        <div className="flex items-start justify-between gap-4 border-b border-ink/10 bg-accent-purple-50/60 px-6 py-2.5 dark:border-white/10 dark:bg-accent-purple-500/10">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-ink dark:text-ink-dark">
+              v{selectedVersionSummary.versionNumber} {t("agentStudio.builder.versionNotesLabel", "Notes")}
+            </p>
+            <p className="truncate text-xs text-ink-muted dark:text-ink-dark-muted">
+              {selectedVersionSummary.notes || t("agentStudio.builder.versionNoNotes", "No notes for this version.")}
+            </p>
+          </div>
+          {!selectedVersionSummary.isLive && (
+            <button
+              onClick={() => handleRevert(selectedVersionSummary.versionNumber)}
+              disabled={reverting}
+              className="flex shrink-0 items-center gap-1.5 rounded-lg bg-accent-purple-500 px-3 py-1.5 text-xs font-semibold text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RotateCcw size={12} />
+              {reverting
+                ? t("agentStudio.builder.reverting", "Reverting…")
+                : t("agentStudio.builder.revertToVersion", "Revert to this version")}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Internal tab bar — h-12 */}
       <div className="scrollbar-none flex h-12 shrink-0 items-stretch gap-1 overflow-x-auto border-b border-ink/10 bg-base px-4 dark:border-white/10 dark:bg-base-dark">
@@ -329,6 +369,20 @@ export function AgentBuilder({
             <AdvancedAnalyticsTab agentId={agent.id} agent={agent} onChange={patchAgent} />
           ))}
       </div>
+
+      {showPublishModal && (
+        <CreateVersionModal
+          onCancel={() => {
+            setShowPublishModal(false);
+            setPublishError(null);
+          }}
+          onCreate={handlePublish}
+          submitting={publishing}
+          error={publishError}
+        />
+      )}
+
+      {showTestAgent && <TestAgentModal agentId={agent.id} onClose={() => setShowTestAgent(false)} />}
     </div>
   );
 }
@@ -337,7 +391,7 @@ export function AgentBuilder({
 function SaveFirstNotice({ message }: { message: string }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-      <Save className="text-ink-muted dark:text-ink-dark-muted" size={26} />
+      <Pencil className="text-ink-muted dark:text-ink-dark-muted" size={26} />
       <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{message}</p>
     </div>
   );
@@ -345,16 +399,19 @@ function SaveFirstNotice({ message }: { message: string }) {
 
 function VersionSelector({
   versions,
+  liveVersion,
   selected,
   onSelect,
 }: {
-  versions: { version: string; result: "pass" | "fail" | "never-run"; published: boolean }[];
-  selected: string;
-  onSelect: (v: string) => void;
+  versions: AgentVersionSummary[];
+  liveVersion: number;
+  selected: SelectedVersion;
+  onSelect: (v: SelectedVersion) => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const current = versions.find((v) => v.version === selected);
+  const selectedLabel = selected === "draft" ? t("agentStudio.builder.draftLabel", "Draft") : `v${selected}`;
+  const selectedIsLive = selected !== "draft" && selected === liveVersion;
 
   return (
     <div className="relative">
@@ -362,8 +419,8 @@ function VersionSelector({
         onClick={() => setOpen((o) => !o)}
         className="flex items-center gap-2 rounded-xl bg-base px-3 py-1.5 text-sm font-medium text-ink shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-raised-dark"
       >
-        <span className="font-mono">{selected}</span>
-        {current?.published && (
+        <span className="font-mono">{selectedLabel}</span>
+        {selectedIsLive && (
           <span className="rounded-full bg-accent-purple-500 px-1.5 py-0.5 text-[9px] font-semibold text-white">{t("agentStudio.builder.liveBadge", "LIVE")}</span>
         )}
         <ChevronDown size={13} />
@@ -372,23 +429,37 @@ function VersionSelector({
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div className="absolute left-0 top-full z-20 mt-1 w-64 overflow-hidden rounded-xl border border-ink/10 bg-white py-1 shadow-2xl dark:border-white/10 dark:bg-[#161B2E]">
+            <button
+              onClick={() => {
+                onSelect("draft");
+                setOpen(false);
+              }}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
+            >
+              {selected === "draft" && <Check size={13} className="text-accent-purple-600 dark:text-accent-purple-300" />}
+              <span className="font-mono">{t("agentStudio.builder.draftLabel", "Draft")}</span>
+            </button>
+            {versions.length === 0 && (
+              <p className="px-3 py-2 text-xs text-ink-muted dark:text-ink-dark-muted">
+                {t("agentStudio.builder.noVersionsYet", "No versions published yet")}
+              </p>
+            )}
             {versions.map((v) => (
               <button
-                key={v.version}
+                key={v.id}
                 onClick={() => {
-                  onSelect(v.version);
+                  onSelect(v.versionNumber);
                   setOpen(false);
                 }}
                 className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
               >
                 <span className="flex items-center gap-2 font-mono">
-                  {v.version === selected && <Check size={13} className="text-accent-purple-600 dark:text-accent-purple-300" />}
-                  {v.version}
-                  {v.published && (
+                  {selected === v.versionNumber && <Check size={13} className="text-accent-purple-600 dark:text-accent-purple-300" />}
+                  v{v.versionNumber}
+                  {v.isLive && (
                     <span className="rounded-full bg-accent-purple-500 px-1.5 py-0.5 text-[9px] font-semibold text-white">{t("agentStudio.builder.liveBadge", "LIVE")}</span>
                   )}
                 </span>
-                <RegressionResultPill result={v.result} />
               </button>
             ))}
           </div>
