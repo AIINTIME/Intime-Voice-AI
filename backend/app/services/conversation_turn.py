@@ -69,6 +69,30 @@ def _wrap_pcm_as_wav(pcm_bytes: bytes, sample_rate: int) -> bytes:
     return buf.getvalue()
 
 
+# Scripts written for a more capable platform (this one was ported from ReachALL) assume a
+# templating engine that fills in {{context.candidate_name}}-style placeholders before the LLM
+# ever sees the prompt. No such engine exists here — that's a real, larger feature (tool-calling,
+# per-call context variables, webhook automation) explicitly out of scope for now. This is a
+# narrow, deliberate exception: the two placeholders below are already known before the call
+# starts (they're just the linked Contact's name/phone), so substituting them is safe and cheap.
+# Everything else ({{selected_date}}, {{wbjee_rank}}, etc.) is only known mid-call and stays
+# unresolved — the guardrail appended below stops those from being read aloud as raw syntax.
+UNRESOLVED_TEMPLATE_GUARDRAIL = (
+    "\n\nIMPORTANT: if any instruction above still contains a placeholder written like "
+    "{{something}} that has not been replaced with a real value, do not say that placeholder "
+    "text out loud under any circumstances. Skip that detail naturally instead — for example, "
+    "use a generic greeting with no name rather than reading raw template syntax."
+)
+
+
+def _apply_known_context_vars(system_prompt: str, contact_name: str | None, contact_phone: str | None) -> str:
+    if contact_name:
+        system_prompt = system_prompt.replace("{{context.candidate_name}}", contact_name)
+    if contact_phone:
+        system_prompt = system_prompt.replace("{{context.caller_number}}", contact_phone)
+    return system_prompt + UNRESOLVED_TEMPLATE_GUARDRAIL
+
+
 class TurnTiming:
     """Per-turn stage timestamps (monotonic seconds) for measuring voice-to-voice latency.
     Serialized onto the assistant transcript entry (see handle_turn) so timing data is
@@ -116,11 +140,15 @@ def _transcribe(agent: Agent, wav_bytes: bytes) -> tuple[str | None, str | None]
             text = provider.transcribe(wav_bytes, "audio/wav", agent.stt_language)
             if text and text.strip():
                 return text.strip(), provider_id
-            return None, None  # provider succeeded but heard nothing — not worth retrying
+            # An empty result isn't necessarily "caller was silent" — it can also mean this
+            # provider's integration is broken (wrong key, format mismatch, etc.) and it just
+            # didn't raise. Treating those the same used to mean the fallback provider never
+            # got a real chance on the exact same audio. Try the next one before giving up.
+            logger.warning("STT provider %s returned an empty transcript, trying next", provider_id)
         except (ProviderNotConfigured, ProviderUnknown):
             logger.warning("STT provider %s not usable, trying next", provider_id)
         except Exception:
-            logger.exception("STT provider %s failed", provider_id)
+            logger.exception("STT provider %s failed, trying next", provider_id)
     return None, None
 
 
@@ -148,7 +176,9 @@ def _retrieve_kb_context(agent_id: uuid.UUID, query: str) -> str:
         db.close()
 
 
-def generate_opening_line(agent: Agent) -> tuple[str, str | None]:
+def generate_opening_line(
+    agent: Agent, contact_name: str | None = None, contact_phone: str | None = None
+) -> tuple[str, str | None]:
     """Used when a call connects and the agent has no static welcome_message set — asks the
     LLM to produce the real opening line per system_prompt (which may script exact wording,
     required language selection, etc.) instead of the generic GREETING_TEXT fallback. Kept as a
@@ -158,6 +188,7 @@ def generate_opening_line(agent: Agent) -> tuple[str, str | None]:
     system_prompt = agent.system_prompt or ""
     if agent.guardrails:
         system_prompt = f"{system_prompt}\n\nGuardrails (follow these instructions): {agent.guardrails}"
+    system_prompt = _apply_known_context_vars(system_prompt, contact_name, contact_phone)
 
     kickoff = [
         {"role": "user", "content": "(The call has just connected. Speak your opening line now, exactly as your instructions specify.)"}
@@ -401,6 +432,7 @@ async def handle_turn(session: CallSession, websocket: WebSocket, pcm_bytes: byt
             system_prompt = f"{system_prompt}\n\nGuardrails (follow these instructions): {agent.guardrails}"
         if kb_context:
             system_prompt = f"{system_prompt}\n\n{kb_context}"
+        system_prompt = _apply_known_context_vars(system_prompt, session.contact_name, session.contact_phone)
 
         text_chunk_queue: asyncio.Queue = asyncio.Queue()
         audio_queue: asyncio.Queue = asyncio.Queue()

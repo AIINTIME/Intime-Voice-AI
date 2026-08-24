@@ -13,6 +13,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models.agent import Agent
 from app.models.call import Call
+from app.models.contact import Contact
 from app.schemas.telephony import PlaceCallRequest, PlaceCallResponse
 from app.services import conversation_turn, vad, vobiz
 from app.services.call_session import CallSession
@@ -103,17 +104,18 @@ async def answer_webhook(call_id: uuid.UUID, request: Request):
     return Response(content=xml, media_type="application/xml")
 
 
-def _load_call_and_agent(call_id: uuid.UUID) -> tuple[Call | None, Agent | None]:
+def _load_call_and_agent(call_id: uuid.UUID) -> tuple[Call | None, Agent | None, Contact | None]:
     db = SessionLocal()
     try:
         call = db.get(Call, call_id)
         if not call:
-            return None, None
+            return None, None, None
         agent = db.get(Agent, call.agent_id) if call.agent_id else None
+        contact = db.get(Contact, call.contact_id) if call.contact_id else None
         # Detach from the session so attribute access still works after db.close() below —
-        # both rows are read-only for the life of this WebSocket connection.
+        # all three rows are read-only for the life of this WebSocket connection.
         db.expunge_all()
-        return call, agent
+        return call, agent, contact
     finally:
         db.close()
 
@@ -153,7 +155,7 @@ async def audio_stream(websocket: WebSocket):
 
     session: CallSession | None = None
     try:
-        call, agent = await asyncio.to_thread(_load_call_and_agent, call_id)
+        call, agent, contact = await asyncio.to_thread(_load_call_and_agent, call_id)
         if not call:
             logger.error("Stream connected for unknown call_id=%s — closing", call_id)
             await websocket.close()
@@ -161,7 +163,12 @@ async def audio_stream(websocket: WebSocket):
         if not agent:
             logger.warning("Call %s has no agent attached — playing fallback greeting only, no conversation loop", call_id)
 
-        session = CallSession(call_id=call_id, agent=agent)
+        session = CallSession(
+            call_id=call_id,
+            agent=agent,
+            contact_name=contact.name if contact else None,
+            contact_phone=contact.phone if contact else None,
+        )
 
         while True:
             message = await websocket.receive_json()
@@ -185,7 +192,7 @@ async def audio_stream(websocket: WebSocket):
                     # language selection, etc.) instead of a generic sentence unrelated to the
                     # agent's actual purpose.
                     greeting_text, llm_provider = await asyncio.to_thread(
-                        conversation_turn.generate_opening_line, agent
+                        conversation_turn.generate_opening_line, agent, session.contact_name, session.contact_phone
                     )
                     if llm_provider:
                         session.last_llm_provider = llm_provider

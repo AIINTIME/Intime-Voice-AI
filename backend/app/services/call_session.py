@@ -16,6 +16,11 @@ class CallSession:
     agent: Agent | None
     stream_id: str | None = None
     inbound_sample_rate: int = 8000
+    # From the linked Contact (if any) — used only for the narrow {{context.candidate_name}}/
+    # {{context.caller_number}} substitution in conversation_turn.py, not a general template
+    # system. None on ad-hoc test calls with no contact_id.
+    contact_name: str | None = None
+    contact_phone: str | None = None
 
     history: list[dict] = field(default_factory=list)
     transcript_log: list[dict] = field(default_factory=list)
