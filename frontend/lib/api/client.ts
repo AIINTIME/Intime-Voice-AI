@@ -20,3 +20,26 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
+
+/** Fetches a file response (e.g. a CSV export) and triggers a real browser download — for
+ *  endpoints that return Content-Disposition: attachment rather than JSON. */
+export async function apiDownload(path: string, fallbackFilename: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}${path}`);
+  if (!res.ok) {
+    throw new ApiError(res.status, await res.text());
+  }
+
+  const disposition = res.headers.get("Content-Disposition") ?? "";
+  const match = /filename="?([^"]+)"?/.exec(disposition);
+  const filename = match?.[1] ?? fallbackFilename;
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}

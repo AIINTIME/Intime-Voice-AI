@@ -27,6 +27,10 @@ class CallOut(CamelModel):
     stt_provider: str | None
     llm_provider: str | None
     tts_provider: str | None
+    # { fieldName: value, ... } for exactly the fields declared in the agent's Post-Call
+    # Analysis tab — see app/services/post_call_analysis.py. None until the call ends and (if
+    # the agent has an extraction schema) the extraction pass has run.
+    extracted_data: dict[str, Any] | None = None
     created_at: datetime
     updated_at: datetime
 

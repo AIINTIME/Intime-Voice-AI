@@ -1,4 +1,4 @@
-import { apiRequest } from "@/lib/api/client";
+import { apiDownload, apiRequest } from "@/lib/api/client";
 
 export type CallDirection = "inbound" | "outbound";
 
@@ -15,6 +15,7 @@ export interface CallRecord {
   sttProvider: string | null;
   llmProvider: string | null;
   ttsProvider: string | null;
+  extractedData: Record<string, unknown> | null;
   createdAt: string;
   updatedAt: string;
 
@@ -62,4 +63,14 @@ export function getCall(id: string) {
 
 export function updateCallBreach(id: string, input: { breachTags?: string[]; disposition?: string; reason?: string }) {
   return apiRequest<CallRecord>(`/api/calls/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+
+/** connectedOnly=true exports only calls with disposition "completed"; false exports every
+ *  call regardless of outcome. Columns are the standard call fields plus every Post-Call
+ *  Analysis field that has a value on at least one exported call. */
+export function exportCallsCsv(connectedOnly: boolean, sinceDays?: number) {
+  const query = new URLSearchParams();
+  query.set("connected_only", String(connectedOnly));
+  if (sinceDays) query.set("since_days", String(sinceDays));
+  return apiDownload(`/api/calls/export?${query.toString()}`, connectedOnly ? "calls_connected.csv" : "calls_all.csv");
 }

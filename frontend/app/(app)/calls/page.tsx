@@ -23,7 +23,7 @@ import { ContentRegion } from "@/components/calls/calls-shell";
 import { CallDetailDrawer } from "@/components/calls/call-detail-drawer";
 import { ImportCsvModal } from "@/components/calls/import-csv-modal";
 import { breachTypes, dispositionStatus, fmtTime, fmtOrdinalDate, type Disposition } from "@/lib/calls-data";
-import { listCalls, type CallRecord } from "@/lib/api/calls";
+import { listCalls, exportCallsCsv, type CallRecord } from "@/lib/api/calls";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
 
@@ -63,28 +63,6 @@ const allColumns = [
 
 type ColumnKey = (typeof allColumns)[number]["key"];
 
-function toCsv(rows: CallRecord[]) {
-  const header = ["Contact", "Phone", "Agent", "Status", "Started", "Duration (sec)"];
-  const lines = rows.map((c) =>
-    [c.contactName ?? "", c.contactPhone ?? "", c.agentName ?? "", c.disposition, c.startedAt, String(c.durationSec ?? 0)]
-      .map((v) => `"${v.replace(/"/g, '""')}"`)
-      .join(",")
-  );
-  return [header.join(","), ...lines].join("\n");
-}
-
-function downloadCsv(filename: string, csv: string) {
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
 function CallStatusPill({ disposition }: { disposition: string }) {
   const failed = failureDispositions.has(disposition);
   return (
@@ -117,6 +95,18 @@ export default function CallsPage() {
   const [visibleColumns, setVisibleColumns] = useState<ColumnKey[]>(allColumns.map((c) => c.key));
   const [agentFilter, setAgentFilter] = useState<string[]>([]);
   const [dateRange, setDateRange] = useState<(typeof dateRangePresets)[number]["key"]>(7);
+  const [downloading, setDownloading] = useState(false);
+
+  async function handleExport(connectedOnly: boolean) {
+    setDownloading(true);
+    try {
+      await exportCallsCsv(connectedOnly, dateRange);
+    } catch {
+      // Silent — the download simply won't start; nothing state-worthy to show for a failed export.
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   useEffect(() => {
     setLoading(true);
@@ -175,9 +165,31 @@ export default function CallsPage() {
           <ToolbarButton variant="primary" onClick={() => setUploadOpen(true)}>
             <UploadCloud size={14} /> {t("calls.page.uploadCsv", "Upload CSV")}
           </ToolbarButton>
-          <ToolbarButton variant="secondary" onClick={() => downloadCsv("calls-export.csv", toCsv(filtered))}>
-            <Download size={14} /> {t("calls.page.download", "Download")}
-          </ToolbarButton>
+          <details className="relative">
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">
+              <Download size={14} /> {downloading ? t("common.saving", "Saving…") : t("calls.page.download", "Download")}
+            </summary>
+            <div className="absolute right-0 top-full z-20 mt-2 w-56 rounded-xl border border-ink/10 bg-white p-2 shadow-2xl dark:border-white/10 dark:bg-[#161B2E]">
+              <button
+                onClick={(e) => {
+                  handleExport(true);
+                  (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
+                }}
+                className="flex w-full items-center rounded-lg px-2 py-1.5 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
+              >
+                {t("calls.page.downloadConnectedOnly", "Connected calls only")}
+              </button>
+              <button
+                onClick={(e) => {
+                  handleExport(false);
+                  (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
+                }}
+                className="flex w-full items-center rounded-lg px-2 py-1.5 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
+              >
+                {t("calls.page.downloadAll", "All calls")}
+              </button>
+            </div>
+          </details>
           <details className="relative">
             <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">
               <Columns3 size={14} /> {t("calls.page.columns", `Columns (${visibleColumns.length}/${allColumns.length})`)}

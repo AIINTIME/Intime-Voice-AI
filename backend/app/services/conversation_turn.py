@@ -38,6 +38,7 @@ from app.providers.errors import ProviderNotConfigured, ProviderUnknown
 from app.providers.llm.registry import get_llm_provider
 from app.providers.stt.registry import get_stt_provider
 from app.providers.tts.registry import get_tts_provider
+from app.services import post_call_analysis
 from app.services.call_session import CallSession
 from app.services.kb_retrieval import search_collection
 
@@ -509,6 +510,15 @@ def finalize_call(call_id: uuid.UUID, session: CallSession) -> None:
             call.llm_provider = session.last_llm_provider
         if session.last_tts_provider:
             call.tts_provider = session.last_tts_provider
+
+        if session.agent:
+            try:
+                call.extracted_data = post_call_analysis.extract_post_call_fields(session.agent, session.transcript_log)
+            except Exception:
+                # Never let a broken extraction pass block the call from finalizing correctly —
+                # the transcript/duration/disposition above are the durable record regardless.
+                logger.exception("Post-call extraction crashed for call %s", call_id)
+
         db.commit()
     finally:
         db.close()

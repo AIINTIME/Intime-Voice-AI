@@ -1,7 +1,10 @@
+import csv
+import io
 import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -28,6 +31,7 @@ def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> Ca
         stt_provider=call.stt_provider,
         llm_provider=call.llm_provider,
         tts_provider=call.tts_provider,
+        extracted_data=call.extracted_data,
         created_at=call.created_at,
         updated_at=call.updated_at,
         contact_id=contact.id if contact else None,
@@ -82,6 +86,67 @@ def list_calls(
         calls_out.append(_to_call_out(call, contact, agent_obj))
 
     return CallListResponse(calls=calls_out, total=len(calls_out))
+
+
+@router.get("/export")
+def export_calls_csv(
+    connected_only: bool = Query(default=False, description="Completed calls only, vs every call regardless of outcome"),
+    since_days: int | None = Query(default=None, ge=1),
+    db: Session = Depends(get_db),
+):
+    """CSV columns are the standard call fields plus every Post-Call Analysis field that
+    actually has a value on at least one exported call — a straight union across whichever
+    agents' extraction_schema produced data, not a fixed column list, since different agents
+    declare different fields."""
+    stmt = select(Call)
+    if connected_only:
+        stmt = stmt.where(Call.disposition == "completed")
+    if since_days:
+        stmt = stmt.where(Call.started_at >= datetime.now(timezone.utc) - timedelta(days=since_days))
+    stmt = stmt.order_by(Call.started_at.desc())
+    calls_rows = db.scalars(stmt).all()
+
+    extraction_columns: list[str] = []
+    seen: set[str] = set()
+    for call in calls_rows:
+        if call.extracted_data:
+            for key in call.extracted_data:
+                if key not in seen:
+                    seen.add(key)
+                    extraction_columns.append(key)
+
+    base_columns = [
+        "Call ID", "Started At", "Ended At", "Duration (sec)", "Direction", "Disposition",
+        "Contact Name", "Contact Phone", "Agent",
+    ]
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(base_columns + extraction_columns)
+
+    for call in calls_rows:
+        contact = db.get(Contact, call.contact_id) if call.contact_id else None
+        agent_obj = db.get(Agent, call.agent_id) if call.agent_id else None
+        extracted = call.extracted_data or {}
+        row = [
+            str(call.id),
+            call.started_at.isoformat() if call.started_at else "",
+            call.ended_at.isoformat() if call.ended_at else "",
+            call.duration_sec if call.duration_sec is not None else "",
+            call.direction,
+            call.disposition,
+            contact.name if contact else "",
+            contact.phone if contact else "",
+            agent_obj.name if agent_obj else "",
+        ] + [extracted.get(col) if extracted.get(col) is not None else "" for col in extraction_columns]
+        writer.writerow(row)
+
+    filename = "calls_connected.csv" if connected_only else "calls_all.csv"
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.post("", response_model=CallOut, status_code=201)

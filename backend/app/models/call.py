@@ -27,6 +27,11 @@ class Call(Base):
     stt_provider: Mapped[str | None] = mapped_column(String, nullable=True)
     llm_provider: Mapped[str | None] = mapped_column(String, nullable=True)
     tts_provider: Mapped[str | None] = mapped_column(String, nullable=True)
+    # { fieldName: value, ... } — populated after the call ends by
+    # app/services/post_call_analysis.py, using exactly the fields declared in the agent's
+    # Post-Call Analysis tab (Agent.extraction_schema). Only those declared fields are ever
+    # captured, even if the caller and agent discussed other things not in that schema.
+    extracted_data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
