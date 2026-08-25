@@ -19,6 +19,7 @@ generation and further outbound audio actually stop, not just a client-side "ple
 """
 
 import asyncio
+import audioop
 import base64
 import io
 import logging
@@ -295,6 +296,32 @@ async def play_pcm(websocket: WebSocket, stream_id: str, pcm_bytes: bytes, sampl
     )
 
 
+# Cap on how much resampled reference audio we keep buffered for AEC — bounds memory/CPU on a
+# long uninterrupted agent turn. ~1s at typical inbound rates (8-16kHz, 16-bit mono) is 16-32KB,
+# comfortably more than the canceller's filter_length actually needs to look back.
+_MAX_REFERENCE_BUFFER_BYTES = 32_000
+
+
+def buffer_reference_audio(session: CallSession, pcm_bytes: bytes, source_sample_rate: int) -> None:
+    """Feeds a copy of outbound audio we just sent into session.reference_buffer, resampled down
+    to the call's inbound rate, so app/routers/telephony.py's AEC stage has a same-rate "what did
+    we just say" signal to cancel out of the inbound mic stream. Best-effort: a resample failure
+    here must never break call audio, so it's swallowed and just skips buffering this chunk."""
+    if not pcm_bytes or session.inbound_sample_rate == source_sample_rate == 0:
+        return
+    try:
+        if source_sample_rate != session.inbound_sample_rate:
+            resampled, _ = audioop.ratecv(pcm_bytes, 2, 1, source_sample_rate, session.inbound_sample_rate, None)
+        else:
+            resampled = pcm_bytes
+        session.reference_buffer.extend(resampled)
+        overflow = len(session.reference_buffer) - _MAX_REFERENCE_BUFFER_BYTES
+        if overflow > 0:
+            del session.reference_buffer[:overflow]
+    except Exception:
+        logger.exception("Failed to buffer reference audio for AEC on call %s", session.call_id)
+
+
 def _persist_transcript(call_id: uuid.UUID, transcript_log: list[dict]) -> None:
     db = SessionLocal()
     try:
@@ -445,6 +472,7 @@ async def _playback_consumer(websocket: WebSocket, session: CallSession, audio_q
             first = False
         session.is_agent_speaking = True
         session.last_agent_audio_sent_at = time.monotonic()
+        buffer_reference_audio(session, pcm_chunk, TTS_PCM_SAMPLE_RATE)
         try:
             await play_pcm(websocket, session.stream_id, pcm_chunk, TTS_PCM_SAMPLE_RATE)
         except Exception:
@@ -554,6 +582,7 @@ async def handle_turn(session: CallSession, websocket: WebSocket, pcm_bytes: byt
                 if audio_bytes:
                     session.is_agent_speaking = True
                     session.last_agent_audio_sent_at = time.monotonic()
+                    buffer_reference_audio(session, audio_bytes, TTS_PCM_SAMPLE_RATE)
                     await play_pcm(websocket, session.stream_id, audio_bytes, TTS_PCM_SAMPLE_RATE)
                     session.last_tts_provider = tts_provider
                 session.history.append({"role": "assistant", "content": FALLBACK_REPLY})

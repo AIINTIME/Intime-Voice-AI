@@ -15,7 +15,7 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.models.contact import Contact
 from app.schemas.telephony import PlaceCallRequest, PlaceCallResponse
-from app.services import conversation_turn, vad, vobiz
+from app.services import aec, conversation_turn, vad, vobiz
 from app.services.call_session import CallSession
 
 logger = logging.getLogger("telephony")
@@ -214,7 +214,19 @@ async def audio_stream(websocket: WebSocket):
 
                 if audio_bytes:
                     session.is_agent_speaking = True
+                    session.greeting_in_progress = True
+                    # Discard anything that may have already accumulated in the brief window
+                    # between call-connect and the greeting being ready (e.g. a reflexive
+                    # "hello?" the instant the customer picked up) — the greeting always plays
+                    # from a clean slate and nothing said before/during it carries into turn 1.
+                    session.audio_buffer = bytearray()
+                    session.utterance_started = False
+                    session.first_speech_ts = None
+                    session.last_speech_ts = None
+                    session.speech_segment_count = 0
+                    session.prev_frame_was_speech = False
                     session.last_agent_audio_sent_at = time.monotonic()
+                    conversation_turn.buffer_reference_audio(session, audio_bytes, conversation_turn.TTS_PCM_SAMPLE_RATE)
                     await conversation_turn.play_pcm(
                         websocket, session.stream_id, audio_bytes, conversation_turn.TTS_PCM_SAMPLE_RATE
                     )
@@ -231,14 +243,46 @@ async def audio_stream(websocket: WebSocket):
 
                 frame_bytes = base64.b64decode(message["media"]["payload"])
                 now = time.monotonic()
-                speech = vad.is_speech(frame_bytes)
+
+                # Real AEC: cancel out the agent's own echoed audio before VAD/STT ever see this
+                # frame, instead of only guarding against it with a blind post-hoc timer (below).
+                # The canceller is sized lazily off this call's first real frame, since Speex
+                # needs a fixed frame_size and Vobiz's actual chunking isn't documented.
+                clean_frame = frame_bytes
+                try:
+                    if session.aec_frame_size is None:
+                        session.aec_frame_size = len(frame_bytes) // aec.BYTES_PER_SAMPLE
+                        if session.aec_frame_size > 0:
+                            session.echo_canceller = aec.create_canceller(
+                                session.inbound_sample_rate, session.aec_frame_size
+                            )
+                    if (
+                        session.echo_canceller is not None
+                        and len(frame_bytes) // aec.BYTES_PER_SAMPLE == session.aec_frame_size
+                    ):
+                        reference_frame = aec.pop_reference_frame(session.reference_buffer, len(frame_bytes))
+                        if reference_frame is not None:
+                            clean_frame = aec.cancel(session.echo_canceller, frame_bytes, reference_frame)
+                except Exception:
+                    logger.exception("AEC processing failed for call %s — using raw frame", call_id)
+                    clean_frame = frame_bytes
+
+                speech = vad.is_speech(clean_frame, session.inbound_sample_rate)
 
                 if session.is_agent_speaking:
-                    # Echo-suppression guard: ignore inbound "speech" for a short window right
-                    # after we last sent the agent's own audio out — there's no confirmed AEC
-                    # on this media path, so the agent's own voice can otherwise bleed back up
-                    # the line and false-trigger barge-in on itself. Not a full substitute for
-                    # real AEC (see vad.ECHO_SUPPRESSION_MS's docstring for the honest gap).
+                    if session.greeting_in_progress:
+                        # Protected window — the greeting must always finish, no matter how
+                        # loud or sustained the customer's speech is. Whatever they said during
+                        # the greeting was already discarded when it started (see the "start"
+                        # handler) and stays discarded; normal listening + barge-in resume once
+                        # playedStream ends this window.
+                        continue
+                    # Secondary echo-suppression guard: ignore inbound "speech" for a short
+                    # window right after we last sent the agent's own audio out. Real AEC above
+                    # already cancels the agent's echo out of `clean_frame` before `speech` is
+                    # computed, but AEC won't guarantee zero residual (unmatched frame sizes,
+                    # canceller not yet warmed up, etc.) — this stays as defense-in-depth rather
+                    # than being removed outright.
                     in_echo_window = (
                         session.last_agent_audio_sent_at is not None
                         and (now - session.last_agent_audio_sent_at) < vad.ECHO_SUPPRESSION_MS / 1000
@@ -256,7 +300,7 @@ async def audio_stream(websocket: WebSocket):
                             # ask Vobiz to stop playing what was already sent.
                             if session.current_turn_task is not None and not session.current_turn_task.done():
                                 session.current_turn_task.cancel()
-                            session.audio_buffer = bytearray(frame_bytes)
+                            session.audio_buffer = bytearray(clean_frame)
                             session.utterance_started = True
                             session.first_speech_ts = now
                             session.last_speech_ts = now
@@ -274,7 +318,7 @@ async def audio_stream(websocket: WebSocket):
                     if session.first_speech_ts is None:
                         session.first_speech_ts = now
                 session.prev_frame_was_speech = speech
-                session.audio_buffer.extend(frame_bytes)
+                session.audio_buffer.extend(clean_frame)
 
                 if agent.endpointing_mode == "dynamic":
                     speech_duration_s = (
@@ -313,6 +357,7 @@ async def audio_stream(websocket: WebSocket):
 
             elif event == "playedStream":
                 session.is_agent_speaking = False
+                session.greeting_in_progress = False
                 logger.info("Stream event: %s (call %s)", event, call_id)
 
             elif event == "clearedAudio":

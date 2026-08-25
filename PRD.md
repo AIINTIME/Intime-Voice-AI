@@ -1,6 +1,6 @@
 # Intime Voice AI (Omni Bound) — Product Requirements Document
 
-**Status as of:** 2026-08-20
+**Status as of:** 2026-08-25
 **Scope:** Phase 1 — Agent Studio (Agents + Knowledge Base), Contacts, Calls, Dashboard, **live outbound telephony with a real conversation loop**
 **Repository:** `frontend/Intime-Voice-AI` (Next.js) + `backend` (FastAPI), pushed to `AIINTIME/Intime-Voice-AI` on branch `dev_swap`
 
@@ -31,7 +31,8 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
     │   ├── routers/                  FastAPI route handlers — telephony.py is the live-call entry point
     │   ├── providers/                LLM / STT / TTS adapter layer (see §5)
     │   └── services/                 vobiz.py (call placement), conversation_turn.py + call_session.py + vad.py
-    │                                 (the live conversation loop), kb_retrieval.py, scheduler.py (scheduled-call
+    │                                 + aec.py (the live conversation loop, incl. real acoustic echo
+    │                                 cancellation), kb_retrieval.py, scheduler.py (scheduled-call
     │                                 poller), text extraction/chunking/embeddings, phone→country, local storage
     ├── alembic/versions/             Schema migrations (applied to Neon; now run automatically on container start)
     ├── Dockerfile                    Runs `alembic upgrade head` before `uvicorn` on every container start
@@ -72,7 +73,7 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
   2. **Voice & Models** — LLM primary/fallback, temperature, max tokens; STT primary/fallback/language; TTS primary/fallback voice. Provider dropdowns are populated live from `GET /api/providers` and grey out any provider without a configured API key. **These fields now genuinely drive live calls** (§7) — previously captured but never read at call time.
   3. **Conversation Flow** — still a static, non-editable diagram (Phase 2: a real flow editor).
   4. **Tools** — Tools & Integrations attachment (Phase 2, not wired) + **Knowledge Base collection attachment — now real and persisted** (`POST`/`DELETE /api/agents/{id}/knowledge-collections/{collection_id}`, `GET` to list). Previously local-only UI state that reset on refresh; now genuinely used by the live-call KB retrieval step.
-  5. **Advanced Settings** — barge-in sensitivity; **endpointing now supports two modes**: `fixed` (a single timeout, original behavior, unchanged default) or `dynamic` (a min/max delay range that scales with how long the caller has been talking, plus a "Wait for More Input" toggle that extends tolerance when the caller appears to be dictating digits/words with pauses between them — modeled on ReachALL's equivalent controls); echo cancellation; telephony/compliance (calling hours, DND-scrub requirement — persisted; SIP trunk selector is informational-only, see §6); Inbound Routing (still static, Phase 2).
+  5. **Advanced Settings** — barge-in sensitivity; **endpointing now supports two modes**: `fixed` (a single timeout, original behavior, unchanged default) or `dynamic` (a min/max delay range that scales with how long the caller has been talking, plus a "Wait for More Input" toggle that extends tolerance when the caller appears to be dictating digits/words with pauses between them — modeled on ReachALL's equivalent controls); **echo cancellation — now backed by a real implementation, not just a stored toggle** (see §7.5); telephony/compliance (calling hours, DND-scrub requirement — persisted; SIP trunk selector is informational-only, see §6); Inbound Routing (still static, Phase 2).
   6. **Background Audio** — enable toggle, audio URL, volume, with real in-browser playback preview. Fully persisted.
   7. **Post-Call Analysis** — structured-output/extraction schema editor (field name/type/required), persisted as JSON.
   8. **Advanced Analytics** — `GET /api/agents/{id}/analytics` returns real aggregates (total/answered calls, avg duration, last call, disposition breakdown) computed from that agent's rows in `calls` — now populated by real call data, not just an honest empty state.
@@ -187,10 +188,10 @@ Backend reads from `backend/.env` (gitignored):
 These were flagged to the client in real time as they came up, not discovered later:
 
 - **No tool-calling / function-calling support in the LLM integration.** Some client-authored agent prompts (ported from a more capable prior platform) reference callback "tools" (e.g. firing a Make.com webhook, ending the call programmatically) and `{{template}}` context variables (candidate name, appointment date, etc.). Neither exists in this build — `LLMProvider.generate_reply()` is plain text-in/text-out, and there's no variable-substitution step before a prompt reaches the LLM. **Explicitly descoped by the client** ("not integrated with any automation... please ignore it") rather than silently attempted — worth a dedicated scoping conversation if/when automation integration becomes a priority.
-- **Turn-taking (VAD) is energy-threshold based, not a real speech model** — `SPEECH_ENERGY_THRESHOLD` in `app/services/vad.py` is a starting guess, not yet calibrated against real call audio. Dynamic endpointing (§3.1.5) improves *how* the delay adapts but doesn't fix threshold miscalibration itself.
+- **Turn-taking (VAD) was purely energy-threshold based; now backed by a real speech classifier as of 2026-08-25 (see §7.5).** `SPEECH_ENERGY_THRESHOLD` in `app/services/vad.py` is still an uncalibrated starting guess used as a cheap first-stage filter, but frames that pass it are now also confirmed by `webrtcvad` (a real speech/non-speech classifier) before counting as speech — so loud non-speech noise (a TV, a barking dog) is less likely to false-trigger turn-taking or barge-in than with energy alone. Dynamic endpointing (§3.1.5) improves *how* the delay adapts but doesn't fix threshold miscalibration itself.
 - **Reply latency is architecturally sequential, not streaming.** Every turn today runs STT → KB retrieval → LLM → TTS fully in sequence with no overlap — a real, noticeable latency source on longer replies. A production-grade fix (partial/streaming STT feeding a streaming LLM feeding streaming TTS) is a meaningfully larger build, scoped as a follow-on, not attempted piecemeal.
 - **ML-based turn detection and ML-based interruption detection are not built** — current implementation is pure audio-energy VAD for both. ReachALL-style "Multilingual & VAD" turn-completion models and adaptive/ML interruption detection would need a real classifier or LLM-judged completion check layered on top; scoped as a separate, larger project.
-- **No noise cancellation** — ReachALL's "AI Coustics Voice Focus" equivalent would require a new third-party vendor relationship (or a comparable open-source alternative); explicitly deprioritized by the client for now.
+- **No background noise suppression** — ReachALL's "AI Coustics Voice Focus" equivalent (removing ambient/background noise from the caller's environment) would require a new third-party vendor relationship (or a comparable open-source alternative); explicitly deprioritized by the client for now. **Note:** this is a distinct problem from acoustic echo cancellation (removing the agent's own voice bleeding back into the caller's line), which *is* now implemented — see §7.5.
 - **"Min Words" interruption threshold isn't buildable yet** — it needs streaming partial STT (word-by-word transcription while the caller is still talking), which doesn't exist; only duration-based interruption sensitivity (`bargeInSensitivity`) is implemented.
 - **SIP trunk selection in the Agent Builder is informational-only** — no real `SipTrunk` rows are used by the live-call path (which goes through Vobiz's REST API directly, not a SIP trunk record).
 - **Call breach-tag edits don't have an audit trail yet** (unlike Contacts' `ContactAuditLog`) — the `reason` field is accepted by the API but not persisted anywhere.
@@ -230,6 +231,65 @@ Real-call testing surfaced concrete, evidenced gaps — not guessed, pulled dire
 - Reply latency is real (sequential pipeline, §6) — not yet addressed.
 - Audio format: **16kHz mono is now used** (up from the original 8kHz) — Vobiz's real ceiling for phone-call audio; a client suggestion of Opus/48kHz/stereo was investigated and confirmed technically impossible for a PSTN phone call (phone networks are physically narrowband; that codec/rate only applies to browser-based calls like Zoom/Discord, with no path onto an actual telephone).
 
+### 7.5 Real echo cancellation and a protected, un-interruptible greeting (2026-08-25)
+
+Two related fixes to the barge-in/turn-taking pipeline, both targeting the same underlying gap: the
+system previously had no way to distinguish "the agent's own voice leaking back onto the line" from
+"the caller genuinely talking," which could cause both false self-interruptions mid-reply and a
+scripted opening line getting cut off before it finished.
+
+**Real acoustic echo cancellation (AEC).** Previously the only defense against the agent's own audio
+bleeding back and false-triggering barge-in was `ECHO_SUPPRESSION_MS` in `app/services/vad.py` — a
+blind 250ms timer that ignored any detected inbound speech for a fixed window after the agent last
+sent audio, regardless of whether that speech was real echo or the caller genuinely talking over a
+still-playing reply. A real canceller is now layered in ahead of it (`app/services/aec.py`, using
+`pyspeexaec`/Speex DSP): every outbound chunk sent to the caller is buffered as a resampled
+"reference" signal (`conversation_turn.py::buffer_reference_audio`), and each inbound frame is
+compared against that reference and has the estimated echo subtracted out (`aec.cancel(...)` in
+`telephony.py`'s WebSocket media handler) *before* VAD or STT ever see it. The canceller is sized
+lazily off each call's actual first inbound frame, since Speex requires a fixed frame size and
+Vobiz's real per-frame chunking isn't documented anywhere. The original 250ms timer is kept in place
+as a secondary guard, not removed — real AEC reduces echo but doesn't guarantee zero residual.
+**Dependency note:** `pyspeexaec` has no Linux wheel, so it builds from source in the Docker image
+against `libspeexdsp-dev`/`swig` (both added to `backend/Dockerfile`); this has not yet been
+confirmed with a real `docker build` against the deployed `python:3.10-slim` target — worth verifying
+before the next deploy.
+
+**Protected, un-interruptible greeting.** Separately, real test calls surfaced that a caller talking
+over the greeting — even just a reflexive "hello?" said the instant they pick up — could be loud/
+sustained enough to trigger barge-in and cut the scripted opening line off before it finished,
+turning that speech into the first conversational turn instead. Client-authored scripts (e.g. the
+WBJEE counselling agent, §6) specify an exact, approved opening line that must always be delivered in
+full. A dedicated `CallSession.greeting_in_progress` flag (distinct from the existing
+`is_agent_speaking`, which is shared with every in-turn reply) now disables barge-in evaluation
+entirely for the duration of the greeting — no caller speech, however loud, can cut it off. Anything
+the caller says during that window is discarded (not carried into turn 1); normal listening and
+normal barge-in protection resume the instant Vobiz confirms the greeting finished playing
+(`playedStream`). Barge-in on every reply after the greeting is completely unchanged.
+
+### 7.6 Real speech classification for VAD/barge-in (2026-08-25)
+
+§7.5's two fixes close specific gaps (the agent's own echo; the greeting window) but leave a third,
+distinct one open: energy-threshold VAD can't tell loud *non-speech* noise on the caller's end — a
+TV, a barking dog, another person talking nearby — apart from the caller actually speaking, since
+both simply register as "loud." That noise was never directed at the agent, but could still
+false-trigger a barge-in or a spurious turn.
+
+`app/services/vad.py::is_speech()` now runs a second stage on top of the existing energy check: any
+frame that passes `SPEECH_ENERGY_THRESHOLD` is additionally confirmed by `webrtcvad` (Google's
+WebRTC voice activity detector — the same classifier used for video calls, which are full of
+background noise) before counting as real speech. Energy stays as a cheap first-pass filter (skips
+the classifier on frames that are obviously silence); webrtcvad is the actual "is this a person
+talking" check. If a given frame's length doesn't line up with webrtcvad's requirement (an exact
+10/20/30ms chunk at 8000/16000/32000Hz — Vobiz's real per-frame chunking isn't documented, same
+caveat as §7.5's AEC framing), this fails open to the energy-only verdict rather than ever silently
+disabling speech detection. `webrtcvad` is a small, well-established C extension (`requirements.txt`)
+with no additional system/apt dependency beyond the `build-essential` already in the Dockerfile.
+
+This does **not** solve background noise suppression (§6) — it only changes what counts as "speech"
+for turn-taking/barge-in decisions; it doesn't clean the audio itself, so STT accuracy in a noisy
+environment is unaffected by this change.
+
 ---
 
 ## 8. Verification Performed
@@ -242,3 +302,4 @@ Every feature above was live-tested against the real Neon database, real provide
 - Calls/Dashboard: real call data now populates every KPI/chart/aggregate — verified by placing real calls and confirming the numbers move accordingly, not just by seeding/deleting test rows.
 - **Telephony: multiple real outbound phone calls placed and completed**, including a full multi-turn conversation with an agent using a real system prompt, a real attached Knowledge Base collection, and a real transcript confirmed against the database afterward.
 - Frontend: `npx tsc --noEmit` passes clean after every change described above; backend imports and route registration verified after every schema/router change.
+- **§7.5–7.6 (AEC, protected greeting, webrtcvad speech classification): implemented and unit-level sanity-checked (`py_compile` clean on all touched files), not yet confirmed against a real live call** — unlike everything else in this section. Real-call verification (talk over the greeting loudly and confirm it doesn't cut off; confirm normal barge-in still works from turn 2 onward; play loud background noise near the caller's end and confirm it no longer false-triggers a barge-in; confirm both `pyspeexaec` and `webrtcvad` actually build/install in a real `docker build` against `python:3.10-slim`) is the next step before this can be marked verified the same way the rest of §7 is.
