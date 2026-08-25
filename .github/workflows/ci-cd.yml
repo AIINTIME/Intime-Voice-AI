@@ -63,6 +63,13 @@ jobs:
         with:
           python-version: "3.10"
 
+      # speexdsp (AEC) and webrtcvad build native extensions against these — matches the same
+      # apt packages installed in backend/Dockerfile for the actual deploy image. This CI job
+      # installs requirements.txt straight onto the runner (not via Docker), so it needs its own
+      # copy of these system deps independently of the Dockerfile.
+      - name: Install system dependencies for Python native extensions
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libspeexdsp-dev swig
+
       - name: Install Python dependencies
         run: pip install --no-cache-dir -r backend/requirements.txt
 
