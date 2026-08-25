@@ -47,18 +47,9 @@ class CallSession:
     # stop playback of what's already been sent.
     current_turn_task: "asyncio.Task | None" = None
     # Last time we actually sent a playAudio frame — used for a short echo-suppression window
-    # on inbound VAD right after, as a secondary guard alongside the real AEC below.
+    # on inbound VAD right after, since there's no confirmed acoustic echo cancellation on this
+    # media path and the agent's own voice can otherwise bleed back up the line.
     last_agent_audio_sent_at: float | None = None
-
-    # Real AEC (see app/services/aec.py) — lazily created off the first inbound "media" frame's
-    # actual byte length, since Speex needs a fixed frame_size and Vobiz's chunking isn't
-    # documented. aec_frame_size is in samples (not bytes).
-    echo_canceller: object | None = None
-    aec_frame_size: int | None = None
-    # Rolling buffer of recently-sent outbound audio, already resampled down to
-    # inbound_sample_rate — the AEC "reference" signal. Trimmed from the front as it's consumed
-    # so it can't grow unbounded across a long agent turn.
-    reference_buffer: bytearray = field(default_factory=bytearray)
 
     last_stt_provider: str | None = None
     last_llm_provider: str | None = None
