@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -6,6 +7,15 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.routers import agents, calls, contacts, dashboard, knowledge, llm, providers, scheduled_calls, stt, telephony, tts
 from app.services.scheduler import run_scheduler_loop
+
+# Without this, every module's logging.getLogger("telephony")/("conversation_turn")/etc. call has
+# no handler attached — Python's default root logger sits at WARNING with no output configured,
+# so the vast majority of this app's diagnostic logging (every provider fallback, every barge-in,
+# every turn's latency, every crash) was silently never reaching the container's stdout/stderr at
+# all. Only uvicorn's own built-in access/connection logs were ever visible in `docker logs`,
+# making live-call incidents undiagnosable from production logs alone. Confirmed missing, not
+# assumed, while debugging a real "no response after greeting" incident.
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
 @asynccontextmanager

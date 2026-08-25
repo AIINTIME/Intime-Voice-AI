@@ -24,6 +24,14 @@ router = APIRouter(prefix="/api/telephony/vobiz", tags=["telephony"])
 
 GREETING_TEXT = "Hello, this is a live test from the Intime Voice AI platform. The call pipeline is working."
 
+# Safety-net ceiling on how long greeting_in_progress can stay set without Vobiz's playedStream
+# confirmation arriving. Without this, a missing/delayed playedStream event leaves a call unable
+# to hear anything for its entire remaining duration (every inbound frame gets silently dropped
+# while greeting_in_progress is True — see the "media" handler below). Deliberately generous so it
+# never fires during a legitimately long multi-sentence/multilingual greeting — a starting guess,
+# not yet tuned against real call data.
+GREETING_TIMEOUT_S = 20.0
+
 
 def _require_telephony_configured() -> None:
     if not settings.public_base_url:
@@ -215,6 +223,7 @@ async def audio_stream(websocket: WebSocket):
                 if audio_bytes:
                     session.is_agent_speaking = True
                     session.greeting_in_progress = True
+                    session.greeting_started_at = time.monotonic()
                     # Discard anything that may have already accumulated in the brief window
                     # between call-connect and the greeting being ready (e.g. a reflexive
                     # "hello?" the instant the customer picked up) — the greeting always plays
@@ -242,6 +251,21 @@ async def audio_stream(websocket: WebSocket):
 
                 frame_bytes = base64.b64decode(message["media"]["payload"])
                 now = time.monotonic()
+
+                if (
+                    session.greeting_in_progress
+                    and session.greeting_started_at is not None
+                    and now - session.greeting_started_at > GREETING_TIMEOUT_S
+                ):
+                    logger.warning(
+                        "Call %s: greeting_in_progress still set %.1fs after the greeting started — "
+                        "Vobiz's playedStream confirmation is missing or badly delayed; clearing it "
+                        "so listening can resume instead of staying silent for the rest of the call",
+                        call_id, now - session.greeting_started_at,
+                    )
+                    session.greeting_in_progress = False
+                    session.is_agent_speaking = False
+
                 speech = vad.is_speech(frame_bytes, session.inbound_sample_rate)
 
                 if session.is_agent_speaking:
@@ -250,7 +274,7 @@ async def audio_stream(websocket: WebSocket):
                         # loud or sustained the customer's speech is. Whatever they said during
                         # the greeting was already discarded when it started (see the "start"
                         # handler) and stays discarded; normal listening + barge-in resume once
-                        # playedStream ends this window.
+                        # playedStream ends this window (or the timeout above forces it).
                         continue
                     # Echo-suppression guard: ignore inbound "speech" for a short window right
                     # after we last sent the agent's own audio out — there's no acoustic echo
@@ -335,6 +359,16 @@ async def audio_stream(websocket: WebSocket):
 
             elif event == "clearedAudio":
                 logger.info("Stream event: %s (call %s)", event, call_id)
+
+            else:
+                # No event handled here before now — an unrecognized event name from Vobiz was
+                # previously just silently dropped, indistinguishable from nothing happening at
+                # all. Logging it is what let a real "no response after greeting" incident
+                # actually be diagnosed instead of guessed at.
+                logger.warning(
+                    "Call %s: unrecognized Vobiz stream event %r — message: %s",
+                    call_id, event, str(message)[:500],
+                )
 
     except WebSocketDisconnect:
         logger.info("Stream %s (call %s) disconnected", session.stream_id if session else None, call_id)

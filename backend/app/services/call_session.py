@@ -41,6 +41,10 @@ class CallSession:
     # Vobiz's playedStream confirms it finished). Barge-in is fully disabled during this window —
     # the greeting must always complete, regardless of what the customer says. See telephony.py.
     greeting_in_progress: bool = False
+    # When greeting_in_progress was set — used as a timeout safety-net so a missing/delayed
+    # playedStream confirmation from Vobiz can't leave a call silently deaf for its whole
+    # duration. See GREETING_TIMEOUT_S in telephony.py.
+    greeting_started_at: float | None = None
     barge_speech_start_ts: float | None = None
     # The currently-running handle_turn() task, so a confirmed barge-in can cancel it directly
     # (stop LLM/TTS generation and outbound audio immediately) instead of only asking Vobiz to
