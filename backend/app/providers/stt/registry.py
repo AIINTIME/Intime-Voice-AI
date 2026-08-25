@@ -4,12 +4,22 @@ from app.providers.stt.base import STTProvider
 from app.providers.stt.openai_stt import OpenAISTT
 from app.providers.stt.sarvam_stt import SarvamSTT
 
-_HAS_ADAPTER = {"sarvam-saaras-v3", "openai-gpt-4o-transcribe", "openai-mini-transcribe"}
+_HAS_ADAPTER = {
+    "sarvam-saaras-v3",
+    "openai-gpt-4o-transcribe",
+    "openai-mini-transcribe",
+    "openai-gpt-transcribe",
+    "openai-whisper-1",
+}
 
 CATALOG: dict[str, dict] = {
     "sarvam-saaras-v3": {"label": "Sarvam — Saaras v3", "configured": bool(settings.sarvam_api_key)},
     "openai-gpt-4o-transcribe": {"label": "OpenAI — GPT-4o Transcribe", "configured": bool(settings.openai_api_key)},
     "openai-mini-transcribe": {"label": "OpenAI — Mini Transcribe", "configured": bool(settings.openai_api_key)},
+    # OpenAI's newest, now-recommended default transcription model (July 2026) — supersedes
+    # whisper-1/gpt-4o-transcribe/gpt-4o-mini-transcribe as their suggested first choice.
+    "openai-gpt-transcribe": {"label": "OpenAI — GPT Transcribe", "configured": bool(settings.openai_api_key)},
+    "openai-whisper-1": {"label": "OpenAI — Whisper", "configured": bool(settings.openai_api_key)},
     "google-stt": {"label": "Google STT", "configured": bool(settings.google_stt_api_key)},
     "inworld-stt-1": {"label": "Inworld — STT 1", "configured": bool(settings.inworld_api_key)},
 }
@@ -39,6 +49,10 @@ def get_stt_provider(provider_id: str) -> STTProvider:
         instance = OpenAISTT(provider_id, label, "gpt-4o-transcribe", settings.openai_api_key)  # type: ignore[arg-type]
     elif provider_id == "openai-mini-transcribe":
         instance = OpenAISTT(provider_id, label, "gpt-4o-mini-transcribe", settings.openai_api_key)  # type: ignore[arg-type]
+    elif provider_id == "openai-gpt-transcribe":
+        instance = OpenAISTT(provider_id, label, "gpt-transcribe", settings.openai_api_key)  # type: ignore[arg-type]
+    elif provider_id == "openai-whisper-1":
+        instance = OpenAISTT(provider_id, label, "whisper-1", settings.openai_api_key)  # type: ignore[arg-type]
     else:
         raise ProviderNotConfigured(provider_id)
 
