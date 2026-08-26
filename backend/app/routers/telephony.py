@@ -123,6 +123,33 @@ def trigger_outbound_call(payload: PlaceCallRequest):
     return PlaceCallResponse(**result)
 
 
+# Confirmed empirically in production: Vobiz hits this same answer_url — not a separate
+# hangup_url — even when an outbound call never actually connects (e.g. Event="Hangup",
+# CallStatus="busy" the instant the callee's line is busy). Per Vobiz's own docs, these are the
+# CallStatus values an outbound call can end at without ever being answered; "completed"
+# deliberately excluded since that's also the normal end state of a call that DID connect.
+_UNCONNECTED_CALL_STATUSES = {"busy", "failed", "no-answer", "timeout", "cancel"}
+
+
+def _mark_call_unconnected(call_id: uuid.UUID, call_status: str | None, hangup_cause: str | None) -> None:
+    """Without this, a busy/failed/no-answer outbound call left its Call row at
+    disposition="in_progress" forever — no WebSocket ever connects to run finalize_call — which
+    then wedged the single-active-call guard until the stale-call reaper eventually caught it."""
+    db = SessionLocal()
+    try:
+        call = db.get(Call, call_id)
+        if call and call.disposition == "in_progress":
+            call.disposition = "no_answer" if call_status in ("busy", "no-answer", "timeout") else "failed"
+            call.ended_at = datetime.now(timezone.utc)
+            db.commit()
+            logger.warning(
+                "[call=%s] CALL_NEVER_CONNECTED status=%s hangup_cause=%s -> disposition=%s",
+                call_id, call_status, hangup_cause, call.disposition,
+            )
+    finally:
+        db.close()
+
+
 @router.post("/answer/{call_id}")
 async def answer_webhook(call_id: uuid.UUID, request: Request):
     """Vobiz POSTs here once the call connects. We respond with Voice XML telling it to fork
@@ -130,6 +157,11 @@ async def answer_webhook(call_id: uuid.UUID, request: Request):
     up which Agent (and its prompt/voice/LLM/STT config) is on this call."""
     form = await request.form()
     logger.info("[call=%s] ANSWER_WEBHOOK_RECEIVED: %s", call_id, dict(form))
+
+    call_status = form.get("CallStatus")
+    if call_status in _UNCONNECTED_CALL_STATUSES:
+        await asyncio.to_thread(_mark_call_unconnected, call_id, call_status, form.get("HangupCause"))
+        return Response(content="<Response></Response>", media_type="application/xml")
 
     ws_scheme = "wss" if settings.public_base_url and settings.public_base_url.startswith("https") else "ws"
     ws_host = (settings.public_base_url or "").split("://", 1)[-1]
