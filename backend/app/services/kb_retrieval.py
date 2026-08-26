@@ -1,43 +1,23 @@
-"""Shared vector-similarity search over a KnowledgeCollection's chunks — used by both the
-HTTP retrieval endpoint (app/routers/knowledge.py) and the live-call conversation loop
-(app/services/conversation_turn.py), so there's exactly one implementation of "search this
-collection" instead of two that can drift apart.
+"""Shared Knowledge Base search — used by both the HTTP retrieval endpoint
+(app/routers/knowledge.py) and the live-call conversation loop (app/services/conversation_turn.py),
+so there's exactly one implementation of "search the knowledge base" instead of two that can
+drift apart.
+
+Backed by Pinecone (see app/services/vector_store.py), not pgvector — `db`/`collection_id` are
+kept in the signature for compatibility with existing callers but are currently unused: ingestion
+is still manual (via the Pinecone console) and everything lives in one flat namespace rather than
+one per collection. Once our own ingestion pipeline also writes to Pinecone, this should scope
+the search to collection_id's namespace instead of the single shared one.
 """
 
 import uuid
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.knowledge import KnowledgeChunk, KnowledgeDocument
-from app.services.embeddings import embed_query
+from app.services import vector_store
 
 
 def search_collection(db: Session, collection_id: uuid.UUID, query: str, top_k: int = 5) -> list[dict]:
     """Returns [{id, text, source, score}, ...], best match first. Empty for a blank query or
-    a collection with no indexed chunks."""
-    if not query.strip():
-        return []
-
-    query_embedding = embed_query(query)
-
-    distance = KnowledgeChunk.embedding.cosine_distance(query_embedding)
-    stmt = (
-        select(KnowledgeChunk, KnowledgeDocument, distance.label("distance"))
-        .join(KnowledgeDocument, KnowledgeChunk.document_id == KnowledgeDocument.id)
-        .where(KnowledgeDocument.collection_id == collection_id)
-        .where(KnowledgeChunk.embedding.isnot(None))
-        .order_by(distance)
-        .limit(top_k)
-    )
-    rows = db.execute(stmt).all()
-
-    return [
-        {
-            "id": chunk.id,
-            "text": chunk.content,
-            "source": f"{doc.filename} · p.{chunk.page}" if chunk.page else doc.filename,
-            "score": max(0.0, 1 - dist),
-        }
-        for chunk, doc, dist in rows
-    ]
+    if Pinecone has no indexed data."""
+    return vector_store.search(query, top_k=top_k)

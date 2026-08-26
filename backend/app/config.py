@@ -74,5 +74,13 @@ class Settings(BaseSettings):
     # STT transcript text can be sensitive (caller PII) — off by default, opt-in per deployment.
     log_stt_transcripts: bool = False
 
+    # --- Knowledge Base retrieval — Pinecone (integrated embedding), see app/services/vector_store.py ---
+    # Ingestion is still manual for now (via the Pinecone console, not our own upload pipeline) —
+    # only retrieval has moved off pgvector. Everything currently lives in one flat namespace
+    # rather than one per collection; revisit once our own ingestion also writes to Pinecone.
+    pinecone_api_key: str | None = None
+    pinecone_index_host: str | None = None
+    pinecone_namespace: str = "__default__"
+
 
 settings = Settings()

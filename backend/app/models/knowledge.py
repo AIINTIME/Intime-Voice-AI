@@ -56,9 +56,12 @@ class KnowledgeChunk(Base):
     document_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("knowledge_documents.id"), nullable=False
     )
-    content: Mapped[str] = mapped_column(String, nullable=False)
+    # Content/embedding now live in Pinecone (see app/services/vector_store.py) — this row is
+    # just the location pointer (id matches the Pinecone record id). Nullable because new uploads
+    # no longer populate either; kept on old rows from before this migration for reference.
+    content: Mapped[str | None] = mapped_column(String, nullable=True)
     page: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # 1536-dim embedding (OpenAI text-embedding-3-small); adjust to match the chosen embeddings model.
+    # 1536-dim embedding (OpenAI text-embedding-3-small) — no longer written by new uploads.
     embedding = mapped_column(Vector(1536), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

@@ -39,9 +39,8 @@ from app.providers.errors import ProviderNotConfigured, ProviderUnknown
 from app.providers.llm.registry import get_llm_provider
 from app.providers.stt.registry import get_stt_provider
 from app.providers.tts.registry import get_tts_provider
-from app.services import post_call_analysis, vobiz
+from app.services import post_call_analysis, vector_store, vobiz
 from app.services.call_session import CallSession, CallState, transition_state
-from app.services.kb_retrieval import search_collection
 
 logger = logging.getLogger("conversation_turn")
 
@@ -171,33 +170,44 @@ def _transcribe(agent: Agent, wav_bytes: bytes, call_id: uuid.UUID | None = None
 
 
 def _retrieve_kb_context(agent_id: uuid.UUID, query: str, call_id: uuid.UUID | None = None) -> tuple[str, int]:
-    """Returns (prompt_context, chunk_count)."""
+    """Returns (prompt_context, chunk_count).
+
+    Only checks whether the agent has *any* Knowledge Base collection attached, then makes a
+    single retrieval call — not one per attached collection. That per-collection loop made sense
+    against pgvector (each collection was a genuinely separate, filtered search), but Pinecone
+    retrieval today has no per-collection isolation (everything lives in one shared namespace,
+    see app/services/vector_store.py) — looping would just re-run the identical query multiple
+    times, risking duplicate chunks in the prompt and wasting a real network round-trip per
+    extra collection on the voice-to-voice latency path."""
     db = SessionLocal()
     try:
         try:
-            collection_ids = db.scalars(
-                select(AgentKnowledgeCollection.collection_id).where(AgentKnowledgeCollection.agent_id == agent_id)
-            ).all()
+            has_kb = (
+                db.scalar(
+                    select(AgentKnowledgeCollection.collection_id)
+                    .where(AgentKnowledgeCollection.agent_id == agent_id)
+                    .limit(1)
+                )
+                is not None
+            )
         except Exception:
             logger.exception("[call=%s] KB collection lookup failed for agent %s — skipping KB grounding this turn", call_id, agent_id)
             return "", 0
-        if not collection_ids:
+        if not has_kb:
             return "", 0
-
-        chunks: list[str] = []
-        for collection_id in collection_ids:
-            try:
-                results = search_collection(db, collection_id, query, top_k=KB_CHUNKS_PER_COLLECTION)
-                chunks.extend(r["text"] for r in results)
-            except Exception:
-                logger.exception("[call=%s] KB retrieval failed for collection %s", call_id, collection_id)
-
-        if not chunks:
-            return "", 0
-        chunks = chunks[:KB_MAX_CHUNKS_IN_PROMPT]
-        return "Relevant context from the knowledge base:\n" + "\n---\n".join(chunks), len(chunks)
     finally:
         db.close()
+
+    try:
+        results = vector_store.search(query, top_k=KB_MAX_CHUNKS_IN_PROMPT)
+    except Exception:
+        logger.exception("[call=%s] KB retrieval failed", call_id)
+        return "", 0
+
+    chunks = [r["text"] for r in results]
+    if not chunks:
+        return "", 0
+    return "Relevant context from the knowledge base:\n" + "\n---\n".join(chunks), len(chunks)
 
 
 def generate_opening_line(

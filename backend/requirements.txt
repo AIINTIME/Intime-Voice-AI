@@ -16,3 +16,4 @@ python-docx==1.1.2
 pyVoIP==1.6.8
 audioop-lts==0.2.1; python_version >= "3.13"
 webrtcvad==2.0.10
+pinecone==9.1.0

@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import datetime
 
@@ -18,11 +19,12 @@ from app.schemas.knowledge import (
     RetrievalResponse,
     RetrievedChunkOut,
 )
-from app.services import storage
+from app.services import storage, vector_store
 from app.services.chunking import chunk_text
-from app.services.embeddings import embed_texts
 from app.services.kb_retrieval import search_collection
 from app.services.text_extraction import UnsupportedFileType, extract_pages
+
+logger = logging.getLogger("knowledge")
 
 router = APIRouter(prefix="/api/kb", tags=["knowledge-base"])
 
@@ -102,6 +104,13 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
 
     doc_ids = db.scalars(select(KnowledgeDocument.id).where(KnowledgeDocument.collection_id == collection_id)).all()
     if doc_ids:
+        chunk_ids = db.scalars(select(KnowledgeChunk.id).where(KnowledgeChunk.document_id.in_(doc_ids))).all()
+        # Namespace is currently shared across every collection (see vector_store.py) — delete
+        # specific chunk ids, never the whole namespace, so this can't wipe another collection's data.
+        try:
+            vector_store.delete([str(cid) for cid in chunk_ids])
+        except Exception:
+            logger.exception("Pinecone delete failed for collection %s — Postgres rows still removed", collection_id)
         db.query(KnowledgeChunk).filter(KnowledgeChunk.document_id.in_(doc_ids)).delete(synchronize_session=False)
         db.query(KnowledgeDocument).filter(KnowledgeDocument.id.in_(doc_ids)).delete(synchronize_session=False)
     db.delete(collection)
@@ -141,9 +150,17 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
                 chunk_records.append((chunk, page_index + 1 if len(pages) > 1 else None))
 
         if chunk_records:
-            embeddings = embed_texts([c[0] for c in chunk_records])
-            for (content, page), embedding in zip(chunk_records, embeddings):
-                db.add(KnowledgeChunk(document_id=document.id, content=content, page=page, embedding=embedding))
+            # Text + vector live in Pinecone (server-side embedding, see vector_store.py) — the
+            # KnowledgeChunk row in Postgres is just the location pointer (id/document_id/page),
+            # not a copy of the content.
+            pinecone_records = []
+            for chunk_index, (content, page) in enumerate(chunk_records):
+                chunk_id = uuid.uuid4()
+                db.add(KnowledgeChunk(id=chunk_id, document_id=document.id, page=page))
+                pinecone_records.append(
+                    {"_id": str(chunk_id), "text": content, "source": filename, "chunk_index": chunk_index}
+                )
+            vector_store.upsert(pinecone_records)
 
         document.status = "indexed"
         db.commit()
@@ -166,6 +183,11 @@ def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db)):
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
 
+    chunk_ids = db.scalars(select(KnowledgeChunk.id).where(KnowledgeChunk.document_id == document_id)).all()
+    try:
+        vector_store.delete([str(cid) for cid in chunk_ids])
+    except Exception:
+        logger.exception("Pinecone delete failed for document %s — Postgres rows still removed", document_id)
     db.query(KnowledgeChunk).filter(KnowledgeChunk.document_id == document_id).delete(synchronize_session=False)
     db.delete(document)
     db.commit()
