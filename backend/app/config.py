@@ -82,5 +82,13 @@ class Settings(BaseSettings):
     pinecone_index_host: str | None = None
     pinecone_namespace: str = "__default__"
 
+    # Sample rate for outbound TTS audio sent to Vobiz's playAudio (both greeting and per-turn
+    # replies). Was hardcoded at 24000 — Vobiz's own docs warn a 24kHz payload isn't guaranteed to
+    # reach the handset at 24kHz (the phone-facing SIP/PSTN leg downsamples it), which is the
+    # likely source of reported buzzing/distortion on real calls. 16000 matches the rate already
+    # negotiated for inbound caller audio; drop to 8000 (classic narrowband PSTN rate) if 16000
+    # still shows artifacts. See providers/tts/openai_tts.py and elevenlabs_tts.py.
+    tts_output_sample_rate: int = 16000
+
 
 settings = Settings()

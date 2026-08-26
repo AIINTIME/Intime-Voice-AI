@@ -1,6 +1,6 @@
 # Intime Voice AI (Omni Bound) — Product Requirements Document
 
-**Status as of:** 2026-08-25
+**Status as of:** 2026-08-26
 **Scope:** Phase 1 — Agent Studio (Agents + Knowledge Base), Contacts, Calls, Dashboard, **live outbound telephony with a real conversation loop**
 **Repository:** `frontend/Intime-Voice-AI` (Next.js) + `backend` (FastAPI), pushed to `AIINTIME/Intime-Voice-AI` on branch `dev_swap`
 
@@ -30,9 +30,12 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
     │   ├── schemas/                  Pydantic request/response schemas (camelCase over the wire)
     │   ├── routers/                  FastAPI route handlers — telephony.py is the live-call entry point
     │   ├── providers/                LLM / STT / TTS adapter layer (see §5)
-    │   └── services/                 vobiz.py (call placement), conversation_turn.py + call_session.py + vad.py
-    │                                 (the live conversation loop), kb_retrieval.py, scheduler.py (scheduled-call
-    │                                 poller), text extraction/chunking/embeddings, phone→country, local storage
+    │   └── services/                 vobiz.py (call placement + REST hangup), call_guard.py (single-active-call
+    │                                 guard + stale-call reaper, 2026-08-26), conversation_turn.py + call_session.py
+    │                                 + vad.py (the live conversation loop), kb_retrieval.py + vector_store.py
+    │                                 (Pinecone-backed KB retrieval, 2026-08-26), scheduler.py (scheduled-call
+    │                                 poller, now single-dial-per-tick), text extraction/chunking, phone→country,
+    │                                 local storage
     ├── alembic/versions/             Schema migrations (applied to Neon; now run automatically on container start)
     ├── Dockerfile                    Runs `alembic upgrade head` before `uvicorn` on every container start
     └── scripts/                      One-off raw-SIP connectivity spikes (superseded — see §7)
@@ -50,7 +53,8 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
 | Styling | Tailwind CSS, custom neumorphic design system | Pre-existing |
 | Backend framework | FastAPI (Python 3.13) | Chosen by client, replacing an earlier Node/Express spike |
 | ORM / migrations | SQLAlchemy 2.0 + Alembic | Migrations now run automatically on container start (`backend/Dockerfile`) — no separate manual step |
-| Database | **Neon** (managed serverless Postgres) + `pgvector` extension | Explicitly temporary/Phase-1 per client; schema avoids Neon-specific features so it can migrate to any Postgres host later |
+| Database | **Neon** (managed serverless Postgres) | Explicitly temporary/Phase-1 per client; schema avoids Neon-specific features so it can migrate to any Postgres host later |
+| Vector search (Knowledge Base) | **Pinecone** (integrated embedding, `multilingual-e5-large`) | Migrated 2026-08-26 from `pgvector` — see §7.9. Postgres now only stores the chunk id/document/page pointer; Pinecone holds the text + vector, embedding it server-side |
 | Telephony | **Vobiz** — REST API + Voice XML + bidirectional WebSocket `<Stream>` | Not raw SIP (see §7 for why that path was abandoned) |
 | File storage (Knowledge Base docs) | Local disk (`backend/storage/kb/`) | Stand-in — no S3 credentials provisioned yet; swappable behind `app/services/storage.py` without touching callers |
 | Reverse proxy (Webyne VPS) | nginx, installed directly on the VPS OS (not repo-managed) | **Must have `proxy_http_version 1.1` + `Upgrade`/`Connection` headers** on the backend `location` block — see §7, this is a hard requirement for the live call WebSocket to work at all |
@@ -86,8 +90,8 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
 > Confirmed with the client that "Knowledge Graph" refers to this document/RAG feature, not a literal entity-relationship graph — no graph feature exists in the codebase.
 
 - Real collections CRUD.
-- Real document upload pipeline (PDF via `pypdf`, DOCX via `python-docx`, TXT): extract text (page-aware for PDFs) → chunk (character sliding window) → embed (OpenAI `text-embedding-3-small`, 1536-dim, stored in a `pgvector` column) → store.
-- Real retrieval, factored into a single shared function (`app/services/kb_retrieval.py::search_collection`) used by **both** the standalone `POST /collections/{id}/retrieve` endpoint (for the builder's "Test Retrieval" panel) **and the live-call conversation loop** — one implementation, not two that could drift apart.
+- Real document upload pipeline (PDF via `pypdf`, DOCX via `python-docx`, TXT): extract text (page-aware for PDFs) → chunk (character sliding window) → **as of 2026-08-26, upserted to Pinecone** (`app/services/vector_store.py`; Pinecone embeds server-side via its integrated `multilingual-e5-large` model — no OpenAI embedding call anymore). `knowledge_chunks` in Postgres now just records `id`/`document_id`/`page` as a location pointer matching the Pinecone record id; the `content`/`embedding` columns still exist (nullable) but are no longer populated by new uploads. See §7.9 for the full migration writeup, including why the old `pgvector`-based chunks aren't backfilled (the client's real test data was ingested by hand directly into Pinecone, not through this pipeline, and is re-uploaded through the UI instead).
+- Real retrieval, factored into a single shared function (`app/services/kb_retrieval.py::search_collection`) used by **both** the standalone `POST /collections/{id}/retrieve` endpoint (for the builder's "Test Retrieval" panel) **and the live-call conversation loop** — one implementation, not two that could drift apart. Now backed by Pinecone (`vector_store.search`) instead of a `pgvector` cosine-distance query.
 - **Agent↔collection attachment is now real** (see §3.1.4) — attaching a collection to an agent means that agent's live calls will search it for grounding, not just that the builder's Knowledge tab shows it as selected.
 - Document delete.
 
@@ -149,16 +153,16 @@ Outbound calls now: connect reliably, open with either the agent's static `welco
 
 ---
 
-## 4. Database Schema (Neon Postgres + pgvector)
+## 4. Database Schema (Neon Postgres; Pinecone for Knowledge Base vectors, see §7.9)
 
 | Table | Purpose |
 |---|---|
 | `agents` | Full agent config — identity, prompt, LLM/STT/TTS/engine/call settings, **dynamic endpointing (mode, min/max delay, wait-for-more-input)**, extraction schema, background audio, live version |
 | `contacts` | Contact records, soft-delete, DND/consent status. **`client` now nullable; `email` added.** |
 | `contact_audit_logs` | DPDP erasure audit trail |
-| `calls` | Call records — direction, timing, disposition, breach tags, recording URL, **transcript JSON (now genuinely populated)**, provider trace |
-| `scheduled_calls` | **New.** Pending future calls from the Contacts "Schedule Calls" flow — contact, agent, phone, `scheduled_at`, status (`pending`/`placed`/`failed`/`cancelled`), linked `call_id` once placed |
-| `knowledge_collections` / `knowledge_documents` / `knowledge_chunks` | KB collections → documents → embedded chunks (`pgvector(1536)`) |
+| `calls` | Call records — direction, timing, disposition, breach tags, recording URL, **transcript JSON (now genuinely populated)**, provider trace, **`vobiz_call_uuid` (new, 2026-08-26)** — Vobiz's own call id, needed to hang up a call via their REST API when it can no longer produce any audio (see §7.7) |
+| `scheduled_calls` | Pending future calls from the Contacts "Schedule Calls" flow — contact, agent, phone, `scheduled_at`, status (`pending`/`placed`/`failed`/`cancelled`), linked `call_id` once placed |
+| `knowledge_collections` / `knowledge_documents` / `knowledge_chunks` | KB collections → documents → chunks. **As of 2026-08-26, `knowledge_chunks` is just a location pointer** (`id` matches the Pinecone record id, plus `document_id`/`page`) — the `content`/`embedding` (`pgvector(1536)`) columns still exist and are nullable, but new uploads no longer populate them; the actual text + vector live in Pinecone (see §7.9) |
 | `agent_knowledge_collections` | Agent↔collection join table — **now has real attach/detach endpoints and is read by the live-call KB retrieval step** |
 | `tools` / `agent_tools` | Tool catalog + agent attachment (Phase 2 — table exists, not actively used by Phase 1 flows) |
 | `sip_trunks` | SIP trunk records, tracks `direction` (outbound/inbound) separately to match Vobiz's actual state |
@@ -175,8 +179,11 @@ Backend reads from `backend/.env` (gitignored):
 - `OPENAI_API_KEY`, `SARVAM_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `ELEVENLABS_API_KEY`, `GOOGLE_STT_API_KEY` (unset), `INWORLD_API_KEY`
 - `VOBIZ_AUTH_ID`, `VOBIZ_AUTH_TOKEN` — the real REST API credentials (from the Vobiz Console dashboard, distinct from the earlier raw-SIP trunk username/password, which are unused now)
 - `VOBIZ_CALLER_ID` — the outbound caller-ID number
-- `PUBLIC_BASE_URL` — the deployed HTTPS URL Vobiz calls back into (trailing slash auto-stripped)
+- `PUBLIC_BASE_URL` — the deployed **backend** HTTPS URL Vobiz calls back into (trailing slash auto-stripped). **Distinct from `NEXT_PUBLIC_API_URL`** (a separate, frontend-build-time variable — see `docker-compose.yml`'s `NEXT_PUBLIC_API_URL` build arg for the frontend image — that tells the *browser* where to send API requests). A 2026-08-26 incident: editing the deploy secret to add `NEXT_PUBLIC_API_URL` accidentally blanked out `PUBLIC_BASE_URL`/`VOBIZ_CALLER_ID`, breaking outbound calling (`"Telephony not configured"`) until both were restored — worth remembering these are two unrelated settings that happen to often share the same domain value, not one setting under two names.
+- `PINECONE_API_KEY`, `PINECONE_INDEX_HOST` — **new, 2026-08-26** — Knowledge Base vector store (see §7.9). `PINECONE_NAMESPACE` defaults to `"__default__"` and is not currently set per-deployment (see §6 for the shared-namespace limitation).
 - `S3_*` (unset — file storage falls back to local disk)
+
+**Also new, 2026-08-26 (single-active-call stabilization, §7.7)** — orchestration timeouts and thresholds, all with defaults in `config.py` (not required in `.env` unless overriding): `WS_START_TIMEOUT_S` (10s), `STT_TIMEOUT_S`/`LLM_TIMEOUT_S` (15s each), `TTS_TIMEOUT_S` (10s), `TURN_TIMEOUT_S` (30s), `CALLER_SILENCE_TIMEOUT_S` (10s), `GREETING_PLAYBACK_TIMEOUT_S` (20s), `PLAYBACK_CHECKPOINT_TIMEOUT_S` (15s), `MAX_CALL_AGE_MINUTES` (10 — stale-`in_progress`-call reaper), `TTS_OUTPUT_SAMPLE_RATE` (16000 — see §7.10), `LOG_STT_TRANSCRIPTS` (off by default; caller PII).
 
 **Deployment (Webyne VPS) also requires** the nginx config at `/etc/nginx/sites-available/intime_voice_ai` to include `proxy_http_version 1.1;`, `proxy_set_header Upgrade $http_upgrade;`, and `proxy_set_header Connection "upgrade";` in the backend's `location /api/` block — without these, plain HTTP/REST calls work fine but the live-call WebSocket cannot upgrade at all (see §7's incident writeup). This is outside the repo (nginx is VPS-managed, not Docker-managed) but is a hard prerequisite for telephony to function.
 
@@ -200,6 +207,9 @@ These were flagged to the client in real time as they came up, not discovered la
 - **Tools/MCPs/Regression Tests pages are untouched mock UI** — never in Phase 1 scope.
 - **No call recording capture pipeline** — `Call.recordingUrl` exists in the schema and the UI can play one back, but nothing populates it yet.
 - **ElevenLabs TTS** — code and PCM-output support are in place; blocked on the client's ElevenLabs account billing.
+- **Knowledge Base retrieval/ingestion share one flat Pinecone namespace (`__default__`), not per-collection isolation** (added 2026-08-26, see §7.9). Every agent's KB search currently queries the same shared namespace regardless of which collection is attached — fine for the current single-namespace test setup, but means no real separation between different clients'/agents' documents yet. Proper per-collection namespacing (namespace = collection id) is a follow-on once ingestion volume needs it.
+- **TTS sample-rate fix (§7.10) applied but not yet reconfirmed against a real call** — unlike the rest of §7's telephony work, this one hasn't had a live-call listen-test yet at time of writing.
+- **No orchestration-level timeout on Knowledge Base retrieval** — STT/LLM/TTS/whole-turn all got explicit timeouts in the 2026-08-26 stabilization work (§7.7), but the KB retrieval step (now a real network call to Pinecone, not a local query) was not included in that pass; a slow/unreachable Pinecone could still stall a turn longer than ideal, though it degrades to "no KB context" on outright failure rather than crashing the turn.
 
 ---
 
@@ -303,6 +313,143 @@ This does **not** solve background noise suppression (§6) — it only changes w
 for turn-taking/barge-in decisions; it doesn't clean the audio itself, so STT accuracy in a noisy
 environment is unaffected by this change.
 
+### 7.7 Single-active-call stabilization (2026-08-26)
+
+A full audit of the outbound-call pipeline (creation → Vobiz → answer webhook → WebSocket →
+greeting → turns → hangup → DB finalization) surfaced several concrete gaps that only mattered
+once real calls were being placed regularly, not while the pipeline was still being built out:
+
+- **Commit-before-Vobiz race, fixed.** Two of the three call-creation paths (`Schedule Calls`
+  immediate dial, the scheduler) `flush()`ed the `Call` row but only committed it once at the end
+  of a whole batch/tick — meaning Vobiz's near-instant callback to the answer webhook could arrive
+  before that row was visible to the separate DB session handling it. Both now commit the row
+  immediately after creating it, before calling Vobiz, matching the pattern the direct
+  `/api/telephony/vobiz/call` path already used correctly.
+- **No single-active-call guard existed at all, added.** `app/services/call_guard.py` —
+  `has_active_call()` (any `Call.disposition == "in_progress"` blocks a new one) and
+  `reap_stale_active_call()` (a call stuck `in_progress` past `MAX_CALL_AGE_MINUTES`, default 10,
+  is auto-marked `failed` so a crash/dropped webhook can't permanently wedge the slot). Wired into
+  all three call-creation entry points; immediate calls get a `409`, scheduled calls just stay
+  `pending` and retry on the next poll.
+- **Scheduler now dials one due call per tick**, not every due row in one batch (`.first()` +
+  `ORDER BY scheduled_at`, not `.all()`) — consistent with "one active call at a time."
+- **Explicit `CallState` enum + logged transitions** (`call_session.py`) — `CONNECTED →
+  GREETING_GENERATING → GREETING_PLAYING → LISTENING ⇄ USER_SPEAKING → STT_PROCESSING →
+  KB_PROCESSING → LLM_PROCESSING → AGENT_SPEAKING → ... → ENDING`, logged as
+  `[call=<id>] STATE <old> -> <new>` — additive to the existing boolean flags, not a replacement,
+  purely for observability.
+- **Real Vobiz `checkpoint`/`playedStream` confirmation, for both the greeting and every turn's
+  reply** — previously, an in-turn reply's "done speaking" state was inferred from "our internal
+  audio queue is empty," which only proves the backend finished *sending* bytes, not that Vobiz
+  actually finished *playing* them. Every playback now sends a `checkpoint` with a unique name
+  (`greeting_done`, `turn_<n>_done`) and only clears `is_agent_speaking`/resumes listening once the
+  matching `playedStream` arrives — with a timeout fallback (`PLAYBACK_CHECKPOINT_TIMEOUT_S`,
+  15s; `GREETING_PLAYBACK_TIMEOUT_S`, 20s for the greeting specifically) so a lost confirmation
+  can't wedge the call silent for its remaining duration.
+- **STT total failure, empty LLM output, and total TTS failure no longer produce caller silence.**
+  Previously: STT failure returned silently with zero feedback; an empty LLM response wrote
+  `FALLBACK_REPLY` into the transcript but never actually spoke it (TTS had already run on zero
+  chunks by that point); total TTS failure just silently skipped the turn. All three now route
+  through a shared `speak_recovery_message()` helper that synthesizes and actually plays a
+  deterministic (non-LLM) recovery line, with its own checkpoint. Total TTS failure additionally
+  marks the call `disposition="failed"` and ends it (see next bullet) rather than leaving it open
+  with nothing left to say.
+- **`calls.vobiz_call_uuid` + `vobiz.hangup_call()`, new.** The `<Stream>` verb sets
+  `keepCallAlive="true"`, which means closing our WebSocket does **not** end the underlying phone
+  call — it just stops streaming, leaving the caller connected to dead air. When a call has to be
+  ended from our side (total TTS failure, or the caller-silence graceful-end below), it's now
+  actually hung up via Vobiz's real REST endpoint (`DELETE .../Call/{call_uuid}/`), using the
+  call's own Vobiz-assigned id (captured from `place_call()`'s response and stored on the `Call`
+  row — previously fetched but only logged once, never persisted).
+- **Orchestration-level timeouts added** for WS-`start`, STT, LLM (per-provider, so a hung primary
+  still lets the fallback run), TTS (per-provider), and the whole turn as a final backstop — all
+  configurable via `config.py` settings (see §5). None of these existed before; a hung provider
+  call could previously stall a turn indefinitely.
+- **Caller-silence handling, new.** If the caller goes quiet in `LISTENING` for
+  `CALLER_SILENCE_TIMEOUT_S` (10s), the agent asks "Hello, are you still there?"; a second
+  consecutive silence timeout ends the call gracefully (spoken line, then the real hangup above).
+- **`finalize_call` is now failure-safe** — its `db.commit()` is wrapped so a DB error there is
+  logged rather than silently escaping; the stale-call reaper is the ultimate backstop that still
+  frees the single-active-call slot even if finalization itself keeps failing.
+- **First backend test harness** (`backend/tests/`, pytest + pytest-asyncio — none existed before)
+  covering the new failure/recovery logic (STT/LLM/TTS failure paths, the active-call guard, the
+  scheduler's single-dial behavior) with mocked providers, no live call needed.
+
+Verified: compiles/imports cleanly, unit tests pass, and confirmed against real outbound test
+calls (see §7.8 for two bugs those real calls surfaced and fixed).
+
+### 7.8 Two bugs found from real-call logs (2026-08-26)
+
+- **`answer_webhook` didn't check the call's actual outcome.** Vobiz hits the same `answer_url`
+  even when an outbound call never connects (busy/failed/no-answer) — confirmed empirically on a
+  real test call: `Event: "Hangup"`, `CallStatus: "busy"`, `HangupCause: "USER_BUSY"` arrived at
+  the *answer* webhook, not a separate one. Previously this always returned the Stream XML and
+  left the `Call` row at `disposition="in_progress"` forever (no WebSocket ever connects to run
+  `finalize_call`), wedging the single-active-call guard (§7.7) until the 10-minute stale-call
+  reaper caught it. Now checks `CallStatus` and immediately marks the row `no_answer` (busy/no-
+  answer/timeout) or `failed` (other failure statuses) instead.
+- **Caller-silence timer wasn't reset when a turn was dispatched.** `CallSession.listening_since`
+  was only set when *entering* `LISTENING` (after a greeting/reply's `playedStream` or its timeout
+  fallback) — never refreshed once the caller actually started talking. A real call showed this
+  concretely: a 13-second caller answer ended, and the silence-timeout warning fired *immediately*
+  afterward, because the clock had been running since `LISTENING` began ~14 seconds earlier, not
+  since the caller actually stopped talking. This spawned a spurious "Hello, are you still there?"
+  that played concurrently with the real reply to what the caller had just said. Fixed by also
+  resetting `listening_since` at the point a turn's utterance is dispatched for processing
+  (`SPEECH_ENDED`), not only when a greeting/reply's checkpoint confirms.
+
+### 7.9 Knowledge Base migrated to Pinecone (2026-08-26)
+
+Both KB retrieval and ingestion moved from OpenAI-embeddings-into-`pgvector` to **Pinecone**
+(integrated embedding — Pinecone hosts the embedding model, `multilingual-e5-large`, and embeds
+text server-side; the app never computes or sends a raw vector). Prompted by the client's own
+existing Pinecone usage (a `hitingest` index with 202 manually-ingested chunks was found already
+in use for one client's KB, independent of this app's own upload pipeline).
+
+- **Retrieval** (`app/services/vector_store.py::search`, called from `kb_retrieval.py`): one
+  `index.search(namespace=, top_k=, inputs={"text": query})` call per turn, verified directly
+  against the installed `pinecone` SDK (v9.1.0) source rather than assumed from docs. Confirmed
+  live against real Pinecone request logs (`pinecone.index: Searching namespace '__default__'
+  with top_k=6`) during both the builder's Test Agent chat and a real phone call.
+- **`_retrieve_kb_context` now makes exactly one Pinecone query per turn**, regardless of how many
+  Knowledge Base collections an agent has attached — previously it looped once per attached
+  collection, which was correct against `pgvector` (each collection was a genuinely separate,
+  filtered search) but would mean duplicate queries/results against Pinecone's single shared
+  namespace (see the known-gap note in §6) if an agent ever has more than one collection attached.
+- **Ingestion** (`routers/knowledge.py::upload_document`): extraction/chunking unchanged; each
+  chunk is now upserted to Pinecone (`text`, `source`, `chunk_index` fields — matching the shape of
+  the client's own manually-ingested records) instead of embedded via OpenAI and written to
+  `pgvector`. `KnowledgeChunk` rows become the location pointer described in §4.
+  `delete_document`/`delete_collection` now also delete the corresponding Pinecone records by id
+  (the shared namespace means deletion must target specific ids, never wipe the whole namespace).
+- **Schema:** `knowledge_chunks.content` made nullable (migration `e1f4a9c2b8d3`) since new uploads
+  no longer populate it; `embedding` was already nullable. Neither column dropped yet.
+- Client's pre-existing 26 `HIT_KB` documents (ingested by hand into Pinecone, not through this
+  pipeline) are being deleted and re-uploaded through the UI to flow through the new pipeline — no
+  backfill script was needed since their real content already lives in Pinecone independently.
+
+### 7.10 TTS audio sample-rate fix for reported call-quality buzzing (2026-08-26)
+
+Client reported buzzing/distorted agent audio on real calls, and difficulty understanding the
+caller when they spoke over the agent. Root cause for the buzzing, confirmed against Vobiz's own
+docs rather than assumed: outbound `playAudio` audio was hardcoded at 24kHz
+(`TTS_PCM_SAMPLE_RATE`), and Vobiz's docs explicitly warn *"a 24 kHz outbound payload does not
+guarantee 24 kHz audio at the handset — the phone-facing carrier, SIP, or PSTN leg may use a
+lower-rate codec"* — i.e. real phone lines are narrowband, and whatever downsamples 24kHz to fit
+is the likely source of the artifacts.
+
+Fix: `settings.tts_output_sample_rate` (new, default 16000 — matches the rate already negotiated
+for *inbound* caller audio) replaces the hardcoded constant. ElevenLabs supports requesting the
+target rate directly (`pcm_16000`); OpenAI's TTS API has no such option (its raw PCM output is
+fixed at 24kHz by design), so `providers/tts/openai_tts.py` now resamples locally via the stdlib
+`audioop.ratecv`, maintaining resample state across streamed chunks to avoid clicks at chunk
+boundaries. Drop to 8000 (classic narrowband PSTN rate) via the same setting, no code change, if
+16000 still shows artifacts.
+
+The caller-talking-over-agent difficulty is a separate, already-documented limitation (§6 — no
+real acoustic echo cancellation on this media path); this fix may reduce its severity but doesn't
+resolve it on its own.
+
 ---
 
 ## 8. Verification Performed
@@ -317,3 +464,6 @@ Every feature above was live-tested against the real Neon database, real provide
 - Frontend: `npx tsc --noEmit` passes clean after every change described above; backend imports and route registration verified after every schema/router change.
 - **§7.5 (protected greeting) and §7.6 (webrtcvad speech classification): built, confirmed to build/install cleanly in the real CI and Docker deploy pipeline, not yet confirmed against a real live call** — unlike everything else in this section. Real-call verification (talk over the greeting loudly and confirm it doesn't cut off; confirm normal barge-in still works from turn 2 onward; play loud background noise near the caller's end and confirm it no longer false-triggers a barge-in) is the next step before this can be marked verified the same way the rest of §7 is.
 - **§7.5's AEC attempt was reverted, not shipped** — confirmed broken via two separate real deploy failures (a CI build failure, then a production startup crash), not a guess; see §7.5 for the full writeup. `app/services/aec.py` no longer exists in the codebase.
+- **§7.7/7.8 (single-active-call stabilization + the two bugs it surfaced): verified against real outbound test calls**, not just unit tests — placed multiple real calls, confirmed the full logged state sequence end-to-end (`DB_COMMITTED_BEFORE_VOBIZ` → ... → `FINALIZE_CALL_COMPLETE`), confirmed a busy-signal call now resolves to `no_answer` immediately instead of wedging the active-call guard, and confirmed the caller-silence false-trigger via real logs (root-caused, fix written, not yet re-verified live at time of writing).
+- **§7.9 (Pinecone KB migration): retrieval side verified against real Pinecone request logs** during both a Test Agent chat and a real phone call (`pinecone.index: Searching namespace ... top_k=6` appearing at the expected point in the turn pipeline). Ingestion side (upload → Pinecone) is code-complete and unit-tested but not yet exercised against a real document re-upload at time of writing.
+- **§7.10 (TTS sample-rate fix): code-complete, unit-tested, resample math verified**, but not yet re-confirmed by ear against a real call at time of writing.

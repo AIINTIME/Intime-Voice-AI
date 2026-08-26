@@ -495,6 +495,12 @@ async def audio_stream(websocket: WebSocket):
                     session.last_speech_ts = None
                     session.speech_segment_count = 0
                     session.prev_frame_was_speech = False
+                    # Reset the caller-silence clock here too, not just on entering LISTENING
+                    # from a checkpoint — otherwise a long utterance makes the very next silent
+                    # frame look like a long silence (measured from whenever LISTENING last
+                    # began, not from now), falsely triggering CALLER_SILENCE_TIMEOUT while the
+                    # turn is still being processed.
+                    session.listening_since = now
                     asyncio.create_task(conversation_turn.handle_turn(session, websocket, utterance))
 
             elif event == "playedStream":

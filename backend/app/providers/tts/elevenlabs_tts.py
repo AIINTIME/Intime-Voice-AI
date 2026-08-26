@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 
 import httpx
 
+from app.config import settings
 from app.providers.tts.base import TTSProvider
 
 ELEVENLABS_URL_TEMPLATE = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
@@ -19,8 +20,10 @@ class ElevenLabsTTS(TTSProvider):
     def synthesize(self, text: str, voice: str | None = None, output_format: str | None = None) -> tuple[bytes, str]:
         params = {}
         if output_format == "pcm":
-            # 24kHz 16-bit mono raw PCM, no container — matches Vobiz's playAudio requirements.
-            params["output_format"] = "pcm_24000"
+            # 16-bit mono raw PCM, no container — matches Vobiz's playAudio requirements.
+            # ElevenLabs supports requesting the target rate directly (pcm_8000/16000/24000/...),
+            # so this stays in sync with settings.tts_output_sample_rate with no local resampling.
+            params["output_format"] = f"pcm_{settings.tts_output_sample_rate}"
 
         response = httpx.post(
             ELEVENLABS_URL_TEMPLATE.format(voice_id=voice or DEFAULT_VOICE_ID),
@@ -38,7 +41,7 @@ class ElevenLabsTTS(TTSProvider):
     ) -> AsyncIterator[bytes]:
         params = {}
         if output_format == "pcm":
-            params["output_format"] = "pcm_24000"
+            params["output_format"] = f"pcm_{settings.tts_output_sample_rate}"
 
         async with httpx.AsyncClient(timeout=30.0) as client:
             async with client.stream(

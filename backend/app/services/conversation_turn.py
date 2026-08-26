@@ -44,7 +44,7 @@ from app.services.call_session import CallSession, CallState, transition_state
 
 logger = logging.getLogger("conversation_turn")
 
-TTS_PCM_SAMPLE_RATE = 24000
+TTS_PCM_SAMPLE_RATE = settings.tts_output_sample_rate
 FALLBACK_REPLY = "Sorry, I'm having trouble right now — could you say that again?"
 KB_CHUNKS_PER_COLLECTION = 3
 KB_MAX_CHUNKS_IN_PROMPT = 6
