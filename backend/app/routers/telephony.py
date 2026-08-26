@@ -16,7 +16,8 @@ from app.models.call import Call
 from app.models.contact import Contact
 from app.schemas.telephony import PlaceCallRequest, PlaceCallResponse
 from app.services import conversation_turn, vad, vobiz
-from app.services.call_session import CallSession
+from app.services.call_guard import has_active_call, reap_stale_active_call
+from app.services.call_session import CallSession, CallState, transition_state
 
 logger = logging.getLogger("telephony")
 
@@ -24,13 +25,9 @@ router = APIRouter(prefix="/api/telephony/vobiz", tags=["telephony"])
 
 GREETING_TEXT = "Hello, this is a live test from the Intime Voice AI platform. The call pipeline is working."
 
-# Safety-net ceiling on how long greeting_in_progress can stay set without Vobiz's playedStream
-# confirmation arriving. Without this, a missing/delayed playedStream event leaves a call unable
-# to hear anything for its entire remaining duration (every inbound frame gets silently dropped
-# while greeting_in_progress is True — see the "media" handler below). Deliberately generous so it
-# never fires during a legitimately long multi-sentence/multilingual greeting — a starting guess,
-# not yet tuned against real call data.
-GREETING_TIMEOUT_S = 20.0
+# Greeting/playback checkpoint timeouts live in settings.greeting_playback_timeout_s /
+# settings.playback_checkpoint_timeout_s (app/config.py) — safety nets for a missing/delayed
+# Vobiz playedStream confirmation, so a call can never stay silently deaf for its whole duration.
 
 
 def _require_telephony_configured() -> None:
@@ -60,7 +57,34 @@ def _create_call_row(agent_id: uuid.UUID | None, contact_id: uuid.UUID | None) -
         db.add(call)
         db.commit()
         db.refresh(call)
+        logger.info("[call=%s] DB_COMMITTED_BEFORE_VOBIZ", call.id)
         return call.id
+    finally:
+        db.close()
+
+
+def _mark_call_failed(call_id: uuid.UUID, error: str) -> None:
+    db = SessionLocal()
+    try:
+        call = db.get(Call, call_id)
+        if call:
+            call.disposition = "failed"
+            call.ended_at = datetime.now(timezone.utc)
+            db.commit()
+        logger.warning("[call=%s] VOBIZ_REQUEST_FAILED: %s", call_id, error)
+    finally:
+        db.close()
+
+
+def _store_vobiz_call_uuid(call_id: uuid.UUID, vobiz_call_uuid: str | None) -> None:
+    if not vobiz_call_uuid:
+        return
+    db = SessionLocal()
+    try:
+        call = db.get(Call, call_id)
+        if call:
+            call.vobiz_call_uuid = vobiz_call_uuid
+            db.commit()
     finally:
         db.close()
 
@@ -72,14 +96,30 @@ def trigger_outbound_call(payload: PlaceCallRequest):
     which Agent (if any) is attached to this specific call."""
     _require_telephony_configured()
 
+    db = SessionLocal()
+    try:
+        reap_stale_active_call(db)
+        if has_active_call(db):
+            raise HTTPException(status_code=409, detail="Another outbound call is currently active.")
+    finally:
+        db.close()
+
     agent_id = uuid.UUID(payload.agent_id) if payload.agent_id else None
     call_id = _create_call_row(agent_id=agent_id, contact_id=None)
 
     answer_url = f"{settings.public_base_url}/api/telephony/vobiz/answer/{call_id}"
+    logger.info("[call=%s] VOBIZ_REQUEST_SENT", call_id)
     try:
         result = vobiz.place_call(to=payload.to, from_=settings.vobiz_caller_id, answer_url=answer_url)
     except vobiz.VobizNotConfigured as e:
+        _mark_call_failed(call_id, str(e))
         raise HTTPException(status_code=400, detail=str(e)) from e
+    except Exception as e:
+        _mark_call_failed(call_id, str(e))
+        raise HTTPException(status_code=502, detail=f"Vobiz call placement failed: {e}") from e
+
+    _store_vobiz_call_uuid(call_id, result.get("request_uuid"))
+    logger.info("[call=%s] VOBIZ_REQUEST_ACCEPTED vobiz_call_uuid=%s", call_id, result.get("request_uuid"))
     return PlaceCallResponse(**result)
 
 
@@ -89,7 +129,7 @@ async def answer_webhook(call_id: uuid.UUID, request: Request):
     the call's audio to our WebSocket, carrying call_id through so the stream handler can look
     up which Agent (and its prompt/voice/LLM/STT config) is on this call."""
     form = await request.form()
-    logger.info("Vobiz answer_url hit for call %s: %s", call_id, dict(form))
+    logger.info("[call=%s] ANSWER_WEBHOOK_RECEIVED: %s", call_id, dict(form))
 
     ws_scheme = "wss" if settings.public_base_url and settings.public_base_url.startswith("https") else "ws"
     ws_host = (settings.public_base_url or "").split("://", 1)[-1]
@@ -150,7 +190,6 @@ async def audio_stream(websocket: WebSocket):
     answer_webhook for why: a path segment here broke the deployment's reverse-proxy WebSocket
     routing."""
     await websocket.accept()
-
     call_id_raw = websocket.query_params.get("call_id")
     try:
         call_id = uuid.UUID(call_id_raw) if call_id_raw else None
@@ -160,40 +199,54 @@ async def audio_stream(websocket: WebSocket):
         logger.error("Stream connected with missing/invalid call_id=%r — closing", call_id_raw)
         await websocket.close()
         return
+    logger.info("[call=%s] WEBSOCKET_ACCEPTED", call_id)
 
     session: CallSession | None = None
     try:
         call, agent, contact = await asyncio.to_thread(_load_call_and_agent, call_id)
         if not call:
-            logger.error("Stream connected for unknown call_id=%s — closing", call_id)
+            logger.error("[call=%s] Stream connected for unknown call_id — closing", call_id)
             await websocket.close()
             return
         if not agent:
-            logger.warning("Call %s has no agent attached — playing fallback greeting only, no conversation loop", call_id)
+            logger.warning("[call=%s] no agent attached — playing fallback greeting only, no conversation loop", call_id)
 
         session = CallSession(
             call_id=call_id,
             agent=agent,
             contact_name=contact.name if contact else None,
             contact_phone=contact.phone if contact else None,
+            vobiz_call_uuid=call.vobiz_call_uuid,
         )
 
+        started = False
         while True:
-            message = await websocket.receive_json()
+            if not started:
+                try:
+                    message = await asyncio.wait_for(websocket.receive_json(), timeout=settings.ws_start_timeout_s)
+                except asyncio.TimeoutError:
+                    logger.warning("[call=%s] WS_START_TIMEOUT after %.1fs — closing", call_id, settings.ws_start_timeout_s)
+                    transition_state(session, CallState.FAILED)
+                    await websocket.close()
+                    return
+            else:
+                message = await websocket.receive_json()
             event = message.get("event")
 
             if event == "start":
+                started = True
                 start_info = message["start"]
                 session.stream_id = start_info["streamId"]
                 media_format = start_info.get("mediaFormat") or {}
                 if "sampleRate" not in media_format:
                     logger.warning(
-                        "Call %s: Vobiz start event had no mediaFormat.sampleRate, defaulting to 8000 — "
+                        "[call=%s] Vobiz start event had no mediaFormat.sampleRate, defaulting to 8000 — "
                         "verify this matches the actual stream rate or STT input will be corrupted",
                         call_id,
                     )
                 session.inbound_sample_rate = media_format.get("sampleRate", 8000)
-                logger.info("Stream started for call %s: %s", call_id, start_info)
+                logger.info("[call=%s] START_RECEIVED: %s", call_id, start_info)
+                transition_state(session, CallState.GREETING_GENERATING)
 
                 greeting_text: str | None = None
                 if agent and agent.welcome_message:
@@ -211,6 +264,7 @@ async def audio_stream(websocket: WebSocket):
                     if llm_provider:
                         session.last_llm_provider = llm_provider
                 greeting_text = greeting_text or GREETING_TEXT
+                logger.info("[call=%s] GREETING_TEXT_READY", call_id)
 
                 if agent:
                     audio_bytes, tts_provider = await asyncio.to_thread(
@@ -221,9 +275,13 @@ async def audio_stream(websocket: WebSocket):
                     audio_bytes = await asyncio.to_thread(_fallback_greeting_pcm, greeting_text)
 
                 if audio_bytes:
+                    logger.info("[call=%s] GREETING_TTS_READY provider=%s", call_id, session.last_tts_provider)
                     session.is_agent_speaking = True
                     session.greeting_in_progress = True
                     session.greeting_started_at = time.monotonic()
+                    session.pending_checkpoint_name = "greeting_done"
+                    session.pending_checkpoint_started_at = time.monotonic()
+                    transition_state(session, CallState.GREETING_PLAYING)
                     # Discard anything that may have already accumulated in the brief window
                     # between call-connect and the greeting being ready (e.g. a reflexive
                     # "hello?" the instant the customer picked up) — the greeting always plays
@@ -238,12 +296,19 @@ async def audio_stream(websocket: WebSocket):
                     await conversation_turn.play_pcm(
                         websocket, session.stream_id, audio_bytes, conversation_turn.TTS_PCM_SAMPLE_RATE
                     )
+                    logger.info("[call=%s] PLAY_AUDIO_SENT (greeting)", call_id)
+                    await websocket.send_json(
+                        {"event": "checkpoint", "streamId": session.stream_id, "name": "greeting_done"}
+                    )
+                    logger.info("[call=%s] CHECKPOINT_SENT name=greeting_done", call_id)
                     session.history.append({"role": "assistant", "content": greeting_text})
                     session.transcript_log.append(
                         {"role": "assistant", "content": greeting_text, "ts": conversation_turn.now_iso()}
                     )
                 else:
-                    logger.warning("Call %s: no greeting audio produced (TTS unavailable)", call_id)
+                    logger.warning("[call=%s] no greeting audio produced (TTS unavailable)", call_id)
+                    session.listening_since = time.monotonic()
+                    transition_state(session, CallState.LISTENING)
 
             elif event == "media":
                 if not agent:
@@ -255,16 +320,35 @@ async def audio_stream(websocket: WebSocket):
                 if (
                     session.greeting_in_progress
                     and session.greeting_started_at is not None
-                    and now - session.greeting_started_at > GREETING_TIMEOUT_S
+                    and now - session.greeting_started_at > settings.greeting_playback_timeout_s
                 ):
                     logger.warning(
-                        "Call %s: greeting_in_progress still set %.1fs after the greeting started — "
-                        "Vobiz's playedStream confirmation is missing or badly delayed; clearing it "
-                        "so listening can resume instead of staying silent for the rest of the call",
+                        "[call=%s] GREETING_PLAYBACK_TIMEOUT after %.1fs — Vobiz's playedStream "
+                        "confirmation is missing or badly delayed; clearing it so listening can "
+                        "resume instead of staying silent for the rest of the call",
                         call_id, now - session.greeting_started_at,
                     )
                     session.greeting_in_progress = False
                     session.is_agent_speaking = False
+                    session.pending_checkpoint_name = None
+                    session.listening_since = now
+                    transition_state(session, CallState.LISTENING)
+                elif (
+                    session.is_agent_speaking
+                    and not session.greeting_in_progress
+                    and session.pending_checkpoint_name is not None
+                    and session.pending_checkpoint_started_at is not None
+                    and now - session.pending_checkpoint_started_at > settings.playback_checkpoint_timeout_s
+                ):
+                    logger.warning(
+                        "[call=%s] PLAYBACK_CHECKPOINT_TIMEOUT name=%s after %.1fs — Vobiz's "
+                        "playedStream confirmation is missing; resuming listening anyway",
+                        call_id, session.pending_checkpoint_name, now - session.pending_checkpoint_started_at,
+                    )
+                    session.is_agent_speaking = False
+                    session.pending_checkpoint_name = None
+                    session.listening_since = now
+                    transition_state(session, CallState.LISTENING)
 
                 speech = vad.is_speech(frame_bytes, session.inbound_sample_rate)
 
@@ -291,6 +375,7 @@ async def audio_stream(websocket: WebSocket):
                         if now - session.barge_speech_start_ts >= sustain_s:
                             await websocket.send_json({"event": "clearAudio", "streamId": session.stream_id})
                             session.is_agent_speaking = False
+                            session.pending_checkpoint_name = None
                             session.barge_speech_start_ts = None
                             # Real full-duplex interrupt: stop the in-flight turn's LLM/TTS
                             # generation and any further outbound audio immediately, not just
@@ -303,15 +388,42 @@ async def audio_stream(websocket: WebSocket):
                             session.last_speech_ts = now
                             session.speech_segment_count = 0
                             session.prev_frame_was_speech = True
+                            transition_state(session, CallState.USER_SPEAKING)
                     else:
                         session.barge_speech_start_ts = None
+                    continue
+
+                # Caller-silence handling: only while genuinely listening (no partial utterance
+                # buffered) — reprompt once, then end the call gracefully on the next timeout.
+                if not speech and not session.utterance_started and session.listening_since is not None:
+                    silence_elapsed = now - session.listening_since
+                    if silence_elapsed > settings.caller_silence_timeout_s:
+                        if session.consecutive_silence_timeouts == 0:
+                            session.consecutive_silence_timeouts = 1
+                            logger.warning("[call=%s] CALLER_SILENCE_TIMEOUT count=1 — reprompting", call_id)
+                            await conversation_turn.speak_recovery_message(
+                                session, websocket, agent, "Hello, are you still there?", "silence_prompt_done"
+                            )
+                        else:
+                            logger.warning("[call=%s] CALLER_SILENCE_TIMEOUT count=2 — ending call", call_id)
+                            transition_state(session, CallState.ENDING)
+                            await conversation_turn.speak_recovery_message(
+                                session, websocket, agent, "I'll end the call for now. Thank you.", "silence_end_done"
+                            )
+                            await asyncio.to_thread(conversation_turn.end_call_via_vobiz, session)
+                            await websocket.close()
+                            return
                     continue
 
                 if speech:
                     if not session.prev_frame_was_speech and session.utterance_started:
                         session.speech_segment_count += 1
+                    if not session.utterance_started:
+                        logger.info("[call=%s] SPEECH_STARTED", call_id)
+                        transition_state(session, CallState.USER_SPEAKING)
                     session.utterance_started = True
                     session.last_speech_ts = now
+                    session.consecutive_silence_timeouts = 0
                     if session.first_speech_ts is None:
                         session.first_speech_ts = now
                 session.prev_frame_was_speech = speech
@@ -343,6 +455,7 @@ async def audio_stream(websocket: WebSocket):
                     and session.first_speech_ts is not None
                     and (session.last_speech_ts - session.first_speech_ts) >= vad.MIN_SPEECH_SECONDS
                 ):
+                    logger.info("[call=%s] SPEECH_ENDED", call_id)
                     utterance = bytes(session.audio_buffer)
                     session.audio_buffer = bytearray()
                     session.utterance_started = False
@@ -353,30 +466,48 @@ async def audio_stream(websocket: WebSocket):
                     asyncio.create_task(conversation_turn.handle_turn(session, websocket, utterance))
 
             elif event == "playedStream":
+                # Flat like checkpoint/clearAudio ({"event": ..., "streamId": ...}), not nested
+                # under a "playedStream" key — falls back to the nested shape defensively in case
+                # the live payload differs from what Vobiz's docs describe.
+                name = message.get("name")
+                if name is None and isinstance(message.get("playedStream"), dict):
+                    name = message["playedStream"].get("name")
+                logger.info("[call=%s] PLAYED_STREAM name=%s", call_id, name)
+
+                if session.pending_checkpoint_name is not None and name is not None and name != session.pending_checkpoint_name:
+                    # Stale/mismatched confirmation (e.g. a delayed one arriving after a timeout
+                    # already moved on) — never clear state for a different playback than the one
+                    # actually pending.
+                    continue
+
                 session.is_agent_speaking = False
                 session.greeting_in_progress = False
-                logger.info("Stream event: %s (call %s)", event, call_id)
+                session.pending_checkpoint_name = None
+                session.listening_since = time.monotonic()
+                transition_state(session, CallState.LISTENING)
 
             elif event == "clearedAudio":
-                logger.info("Stream event: %s (call %s)", event, call_id)
+                logger.info("[call=%s] Stream event: clearedAudio", call_id)
 
             else:
                 # No event handled here before now — an unrecognized event name from Vobiz was
                 # previously just silently dropped, indistinguishable from nothing happening at
                 # all. Logging it is what let a real "no response after greeting" incident
-                # actually be diagnosed instead of guessed at.
+                # actually be diagnosed instead of guessed at. (Vobiz never sends an inbound
+                # "stop" — hangup is detected via WebSocketDisconnect below, per Vobiz's own docs.)
                 logger.warning(
-                    "Call %s: unrecognized Vobiz stream event %r — message: %s",
+                    "[call=%s] unrecognized Vobiz stream event %r — message: %s",
                     call_id, event, str(message)[:500],
                 )
 
     except WebSocketDisconnect:
-        logger.info("Stream %s (call %s) disconnected", session.stream_id if session else None, call_id)
+        logger.info("[call=%s] WEBSOCKET_DISCONNECTED stream=%s", call_id, session.stream_id if session else None)
     except Exception:
         # Wraps the DB lookup too now (not just the event loop) — a failure there used to be
         # invisible to this exact log line, which cost real debugging time on a prior incident.
-        logger.exception("Stream (call %s) crashed", call_id)
+        logger.exception("[call=%s] Stream crashed", call_id)
         raise
     finally:
         if session is not None:
+            transition_state(session, CallState.ENDING)
             await asyncio.to_thread(conversation_turn.finalize_call, call_id, session)

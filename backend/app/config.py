@@ -55,5 +55,24 @@ class Settings(BaseSettings):
         # address bar) — strip it so answer_url/stream_url concatenation never double-slashes.
         return v.rstrip("/") if v else v
 
+    # --- Single-active-call stabilization (see backend/app/services/call_guard.py) ---
+    # A Call stuck at disposition="in_progress" longer than this (crash, dropped webhook, etc.)
+    # is treated as stale and reaped so it can't permanently block the one-call-at-a-time slot.
+    max_call_age_minutes: int = 10
+
+    # Orchestration-level timeouts — these bound stages that only had provider-SDK-level (or no)
+    # timeouts before, so a hung call can never wait forever on any single stage.
+    ws_start_timeout_s: float = 10.0
+    stt_timeout_s: float = 15.0
+    llm_timeout_s: float = 15.0
+    tts_timeout_s: float = 10.0
+    turn_timeout_s: float = 30.0
+    caller_silence_timeout_s: float = 10.0
+    greeting_playback_timeout_s: float = 20.0
+    playback_checkpoint_timeout_s: float = 15.0
+
+    # STT transcript text can be sensitive (caller PII) — off by default, opt-in per deployment.
+    log_stt_transcripts: bool = False
+
 
 settings = Settings()

@@ -43,3 +43,19 @@ def place_call(to: str, from_: str, answer_url: str, time_limit: int | None = No
     )
     response.raise_for_status()
     return response.json()
+
+
+def hangup_call(call_uuid: str) -> None:
+    """DELETE /Account/{auth_id}/Call/{call_uuid}/ — ends an in-progress call programmatically.
+
+    Needed because the Stream verb is opened with keepCallAlive="true" (see
+    app/routers/telephony.py answer_webhook): closing our WebSocket does NOT end the underlying
+    phone call, it only stops streaming — the caller would otherwise be left connected to dead
+    air. This is the one real way to actually hang up a call we've decided to end (e.g. every
+    TTS provider failed and we have nothing left to say)."""
+    response = httpx.delete(
+        f"{VOBIZ_API_BASE}/Account/{settings.vobiz_auth_id}/Call/{call_uuid}/",
+        headers=_auth_headers(),
+        timeout=15.0,
+    )
+    response.raise_for_status()

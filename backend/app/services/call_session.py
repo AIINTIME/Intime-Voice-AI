@@ -4,10 +4,35 @@ incrementally by app/services/conversation_turn.py), this is just the working st
 """
 
 import asyncio
+import logging
 import uuid
 from dataclasses import dataclass, field
+from enum import Enum
 
 from app.models.agent import Agent
+
+logger = logging.getLogger("call_session")
+
+
+class CallState(str, Enum):
+    """Explicit, loggable view of where a call currently is. Additive to the existing boolean
+    flags below (greeting_in_progress, is_agent_speaking, turn_in_flight, utterance_started),
+    which still gate real behavior — this enum doesn't replace them, it makes their combined
+    meaning visible in logs as one value instead of having to reconstruct it by hand."""
+
+    CONNECTED = "connected"
+    GREETING_GENERATING = "greeting_generating"
+    GREETING_PLAYING = "greeting_playing"
+    LISTENING = "listening"
+    USER_SPEAKING = "user_speaking"
+    STT_PROCESSING = "stt_processing"
+    KB_PROCESSING = "kb_processing"
+    LLM_PROCESSING = "llm_processing"
+    TTS_PROCESSING = "tts_processing"
+    AGENT_SPEAKING = "agent_speaking"
+    ENDING = "ending"
+    COMPLETED = "completed"
+    FAILED = "failed"
 
 
 @dataclass
@@ -21,6 +46,12 @@ class CallSession:
     # system. None on ad-hoc test calls with no contact_id.
     contact_name: str | None = None
     contact_phone: str | None = None
+    # Vobiz's own call identifier (Call.vobiz_call_uuid) — carried onto the session so
+    # conversation_turn.py can hang up via the REST API (see vobiz.hangup_call) without an extra
+    # DB round-trip when every TTS provider fails mid-call.
+    vobiz_call_uuid: str | None = None
+
+    state: CallState = CallState.CONNECTED
 
     history: list[dict] = field(default_factory=list)
     transcript_log: list[dict] = field(default_factory=list)
@@ -43,7 +74,7 @@ class CallSession:
     greeting_in_progress: bool = False
     # When greeting_in_progress was set — used as a timeout safety-net so a missing/delayed
     # playedStream confirmation from Vobiz can't leave a call silently deaf for its whole
-    # duration. See GREETING_TIMEOUT_S in telephony.py.
+    # duration. See settings.greeting_playback_timeout_s in telephony.py.
     greeting_started_at: float | None = None
     barge_speech_start_ts: float | None = None
     # The currently-running handle_turn() task, so a confirmed barge-in can cancel it directly
@@ -55,6 +86,32 @@ class CallSession:
     # media path and the agent's own voice can otherwise bleed back up the line.
     last_agent_audio_sent_at: float | None = None
 
+    # The `name` of the checkpoint event we're currently waiting on a matching playedStream for
+    # (e.g. "greeting_done", "turn_3_done") — only one playback is ever in flight at a time in
+    # this single-call design, so a single pending name (not a queue/set) is enough to avoid a
+    # stale/mismatched playedStream incorrectly clearing state for a different chunk.
+    pending_checkpoint_name: str | None = None
+    pending_checkpoint_started_at: float | None = None
+    # Incremented once per finalized caller utterance — used to name that turn's completion
+    # checkpoint uniquely (turn_<n>_done).
+    turn_counter: int = 0
+
+    # When the call last entered LISTENING with no speech yet detected — used by the
+    # caller-silence reprompt/end-call logic in telephony.py. Reset on every real speech frame.
+    listening_since: float | None = None
+    consecutive_silence_timeouts: int = 0
+
     last_stt_provider: str | None = None
     last_llm_provider: str | None = None
     last_tts_provider: str | None = None
+
+    # Set when a fatal in-call failure (e.g. every TTS provider failed) forces the call to end —
+    # overrides finalize_call's normal "completed if any transcript exists" disposition logic.
+    force_failed_disposition: bool = False
+
+
+def transition_state(session: CallSession, new_state: CallState) -> None:
+    old = session.state
+    session.state = new_state
+    if old != new_state:
+        logger.info("[call=%s] STATE %s -> %s", session.call_id, old.value, new_state.value)

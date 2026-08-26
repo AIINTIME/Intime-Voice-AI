@@ -23,6 +23,10 @@ class Call(Base):
     disposition: Mapped[str] = mapped_column(String, server_default="in_progress", nullable=False)
     breach_tags: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)
     recording_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Vobiz's own call identifier (place_call()'s response, e.g. request_uuid) — needed to hang
+    # up a call programmatically via DELETE /Account/{auth_id}/Call/{call_uuid}/ (see
+    # app/services/vobiz.py:hangup_call). Not captured before this — previously only logged once.
+    vobiz_call_uuid: Mapped[str | None] = mapped_column(String, nullable=True)
     transcript: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
     stt_provider: Mapped[str | None] = mapped_column(String, nullable=True)
     llm_provider: Mapped[str | None] = mapped_column(String, nullable=True)

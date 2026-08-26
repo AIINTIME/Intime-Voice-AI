@@ -30,6 +30,7 @@ from datetime import datetime, timezone
 from fastapi import WebSocket
 from sqlalchemy import select
 
+from app.config import settings
 from app.database import SessionLocal
 from app.models.agent import Agent
 from app.models.call import Call
@@ -38,8 +39,8 @@ from app.providers.errors import ProviderNotConfigured, ProviderUnknown
 from app.providers.llm.registry import get_llm_provider
 from app.providers.stt.registry import get_stt_provider
 from app.providers.tts.registry import get_tts_provider
-from app.services import post_call_analysis
-from app.services.call_session import CallSession
+from app.services import post_call_analysis, vobiz
+from app.services.call_session import CallSession, CallState, transition_state
 from app.services.kb_retrieval import search_collection
 
 logger = logging.getLogger("conversation_turn")
@@ -141,7 +142,7 @@ class TurnTiming:
         }
 
 
-def _transcribe(agent: Agent, wav_bytes: bytes) -> tuple[str | None, str | None]:
+def _transcribe(agent: Agent, wav_bytes: bytes, call_id: uuid.UUID | None = None) -> tuple[str | None, str | None]:
     """Returns (transcript, provider_id_used) — (None, None) if every configured provider failed
     or produced an empty transcript. Single blocking call — see module docstring on why this
     isn't (yet) a streaming call the way LLM/TTS are below."""
@@ -152,20 +153,25 @@ def _transcribe(agent: Agent, wav_bytes: bytes) -> tuple[str | None, str | None]
             provider = get_stt_provider(provider_id)
             text = provider.transcribe(wav_bytes, "audio/wav", agent.stt_language)
             if text and text.strip():
+                logger.info(
+                    "[call=%s] STT_SUCCESS provider=%s%s",
+                    call_id, provider_id, f" text={text.strip()!r}" if settings.log_stt_transcripts else "",
+                )
                 return text.strip(), provider_id
             # An empty result isn't necessarily "caller was silent" — it can also mean this
             # provider's integration is broken (wrong key, format mismatch, etc.) and it just
             # didn't raise. Treating those the same used to mean the fallback provider never
             # got a real chance on the exact same audio. Try the next one before giving up.
-            logger.warning("STT provider %s returned an empty transcript, trying next", provider_id)
+            logger.warning("[call=%s] STT_EMPTY provider=%s, trying next", call_id, provider_id)
         except (ProviderNotConfigured, ProviderUnknown):
-            logger.warning("STT provider %s not usable, trying next", provider_id)
+            logger.warning("[call=%s] STT_FAILED provider=%s not usable, trying next", call_id, provider_id)
         except Exception:
-            logger.exception("STT provider %s failed, trying next", provider_id)
+            logger.exception("[call=%s] STT_FAILED provider=%s, trying next", call_id, provider_id)
     return None, None
 
 
-def _retrieve_kb_context(agent_id: uuid.UUID, query: str) -> str:
+def _retrieve_kb_context(agent_id: uuid.UUID, query: str, call_id: uuid.UUID | None = None) -> tuple[str, int]:
+    """Returns (prompt_context, chunk_count)."""
     db = SessionLocal()
     try:
         try:
@@ -173,10 +179,10 @@ def _retrieve_kb_context(agent_id: uuid.UUID, query: str) -> str:
                 select(AgentKnowledgeCollection.collection_id).where(AgentKnowledgeCollection.agent_id == agent_id)
             ).all()
         except Exception:
-            logger.exception("KB collection lookup failed for agent %s — skipping KB grounding this turn", agent_id)
-            return ""
+            logger.exception("[call=%s] KB collection lookup failed for agent %s — skipping KB grounding this turn", call_id, agent_id)
+            return "", 0
         if not collection_ids:
-            return ""
+            return "", 0
 
         chunks: list[str] = []
         for collection_id in collection_ids:
@@ -184,11 +190,12 @@ def _retrieve_kb_context(agent_id: uuid.UUID, query: str) -> str:
                 results = search_collection(db, collection_id, query, top_k=KB_CHUNKS_PER_COLLECTION)
                 chunks.extend(r["text"] for r in results)
             except Exception:
-                logger.exception("KB retrieval failed for collection %s", collection_id)
+                logger.exception("[call=%s] KB retrieval failed for collection %s", call_id, collection_id)
 
         if not chunks:
-            return ""
-        return "Relevant context from the knowledge base:\n" + "\n---\n".join(chunks[:KB_MAX_CHUNKS_IN_PROMPT])
+            return "", 0
+        chunks = chunks[:KB_MAX_CHUNKS_IN_PROMPT]
+        return "Relevant context from the knowledge base:\n" + "\n---\n".join(chunks), len(chunks)
     finally:
         db.close()
 
@@ -238,7 +245,7 @@ def generate_test_reply(agent: Agent, user_message: str, history: list[dict]) ->
     Builds the exact same system prompt (guardrails + Knowledge Base grounding) as the real
     call loop, just via each provider's synchronous generate_reply(). Returns (reply,
     provider_id_used) — (FALLBACK_REPLY, None) if every configured provider failed."""
-    kb_context = _retrieve_kb_context(agent.id, user_message)
+    kb_context, _kb_chunk_count = _retrieve_kb_context(agent.id, user_message)
     system_prompt = agent.system_prompt or ""
     if agent.guardrails:
         system_prompt = f"{system_prompt}\n\nGuardrails (follow these instructions): {agent.guardrails}"
@@ -295,6 +302,48 @@ async def play_pcm(websocket: WebSocket, stream_id: str, pcm_bytes: bytes, sampl
     )
 
 
+async def speak_recovery_message(
+    session: CallSession, websocket: WebSocket, agent: Agent, text: str, checkpoint_name: str
+) -> None:
+    """Deterministic, non-LLM spoken recovery line — STT total failure, LLM/caller-silence
+    reprompt/end, etc. Always goes through TTS + a checkpoint (never just appended to the
+    transcript) so the call can never silently drop back to LISTENING before the caller actually
+    heard it; if even this TTS attempt fails, that's logged but not chased further (this IS
+    already the fallback path)."""
+    audio_bytes, tts_provider = await asyncio.to_thread(synthesize_speech, agent, text)
+    if audio_bytes:
+        session.is_agent_speaking = True
+        session.last_agent_audio_sent_at = time.monotonic()
+        session.pending_checkpoint_name = checkpoint_name
+        session.pending_checkpoint_started_at = time.monotonic()
+        await play_pcm(websocket, session.stream_id, audio_bytes, TTS_PCM_SAMPLE_RATE)
+        await websocket.send_json({"event": "checkpoint", "streamId": session.stream_id, "name": checkpoint_name})
+        session.last_tts_provider = tts_provider
+        logger.info("[call=%s] CHECKPOINT_SENT name=%s (recovery message)", session.call_id, checkpoint_name)
+    else:
+        logger.error("[call=%s] recovery message TTS also failed — nothing spoken for %r", session.call_id, checkpoint_name)
+    session.transcript_log.append({"role": "assistant", "content": text, "ts": now_iso(), "degraded": True})
+
+
+def end_call_via_vobiz(session: CallSession) -> None:
+    """Actually hangs up the phone call via Vobiz's REST API — needed because the Stream verb
+    sets keepCallAlive="true" (see telephony.py answer_webhook), so closing our WebSocket alone
+    does NOT end the call, only the streaming. Falls back to a logged no-op (the caller then just
+    stays connected until they hang up themselves) if the call's Vobiz id was never captured."""
+    if not session.vobiz_call_uuid:
+        logger.warning(
+            "[call=%s] no vobiz_call_uuid known — cannot hang up via REST; relying on the caller/"
+            "Vobiz side to end the call eventually",
+            session.call_id,
+        )
+        return
+    try:
+        vobiz.hangup_call(session.vobiz_call_uuid)
+        logger.info("[call=%s] VOBIZ_HANGUP_SENT", session.call_id)
+    except Exception:
+        logger.exception("[call=%s] VOBIZ_HANGUP_FAILED", session.call_id)
+
+
 def _persist_transcript(call_id: uuid.UUID, transcript_log: list[dict]) -> None:
     db = SessionLocal()
     try:
@@ -333,38 +382,66 @@ def _sentence_chunks(buffer: str, flush_all: bool = False) -> tuple[list[str], s
     return chunks, remaining
 
 
-async def _stream_llm_reply(agent: Agent, system_prompt: str, history: list[dict], timing: TurnTiming):
+async def _stream_llm_reply(agent: Agent, system_prompt: str, history: list[dict], timing: TurnTiming, call_id: uuid.UUID):
     """Async generator over (delta_text, provider_id) from the agent's primary/then-fallback
     LLM. Clean fallback (try the next provider from scratch) only if the failing provider
     produced zero output yet — once some text has been generated and possibly already spoken,
     restarting with a different provider would sound broken (repeated/incoherent), so a
-    mid-stream failure after partial output just ends the stream there instead."""
+    mid-stream failure after partial output just ends the stream there instead.
+
+    Each provider gets an overall budget of settings.llm_timeout_s (orchestration-level, not
+    relying on the provider SDK's own default) — driven manually via anext()/wait_for rather than
+    wrapping the whole `async for` in one wait_for, since a streaming generator can't be bounded
+    by a single outer timeout without losing everything already received."""
     for provider_id in (agent.llm_primary, agent.llm_fallback):
         if not provider_id:
             continue
         produced_any = False
+        deadline = time.monotonic() + settings.llm_timeout_s
+        agen = None
         try:
             provider = get_llm_provider(provider_id)
-            async for delta in provider.generate_reply_stream(
+            agen = provider.generate_reply_stream(
                 system_prompt=system_prompt,
                 messages=history,
                 temperature=agent.temperature or 0.3,
                 max_tokens=agent.max_tokens or 512,
-            ):
+            )
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError
+                try:
+                    delta = await asyncio.wait_for(agen.__anext__(), timeout=remaining)
+                except StopAsyncIteration:
+                    break
                 if not produced_any:
                     timing.llm_first_token_at = time.monotonic()
                     produced_any = True
+                    logger.info("[call=%s] LLM_FIRST_TOKEN provider=%s", call_id, provider_id)
                 yield delta, provider_id
+            timing.llm_complete_at = time.monotonic()
+            logger.info("[call=%s] LLM_COMPLETE provider=%s", call_id, provider_id)
             return
+        except (asyncio.TimeoutError, TimeoutError):
+            logger.warning(
+                "[call=%s] LLM_TIMEOUT provider=%s after %.1fs%s",
+                call_id, provider_id, settings.llm_timeout_s, " (had partial output, stopping here)" if produced_any else ", trying next",
+            )
+            if agen is not None:
+                await agen.aclose()
+            if produced_any:
+                return
         except (ProviderNotConfigured, ProviderUnknown):
             if produced_any:
                 return
-            logger.warning("LLM provider %s not usable, trying next", provider_id)
+            logger.warning("[call=%s] LLM provider %s not usable, trying next", call_id, provider_id)
         except Exception:
             if produced_any:
-                logger.exception("LLM provider %s failed mid-stream after partial output — stopping here", provider_id)
+                logger.exception("[call=%s] LLM provider %s failed mid-stream after partial output — stopping here", call_id, provider_id)
                 return
-            logger.exception("LLM provider %s failed before producing output, trying next", provider_id)
+            logger.exception("[call=%s] LLM provider %s failed before producing output, trying next", call_id, provider_id)
+    logger.warning("[call=%s] LLM_EMPTY — no provider produced any output", call_id)
     return
 
 
@@ -376,9 +453,10 @@ async def _llm_producer(
     text_chunk_queue: asyncio.Queue,
     llm_provider_holder: list,
     full_reply_holder: list,
+    call_id: uuid.UUID,
 ) -> None:
     buffer = ""
-    async for delta, provider_id in _stream_llm_reply(agent, system_prompt, history, timing):
+    async for delta, provider_id in _stream_llm_reply(agent, system_prompt, history, timing, call_id):
         llm_provider_holder[0] = provider_id
         buffer += delta
         full_reply_holder[0] += delta
@@ -388,7 +466,10 @@ async def _llm_producer(
     chunks, buffer = _sentence_chunks(buffer, flush_all=True)
     for chunk in chunks:
         await text_chunk_queue.put(chunk)
-    timing.llm_complete_at = time.monotonic()
+    if timing.llm_complete_at is None:
+        timing.llm_complete_at = time.monotonic()
+    if not full_reply_holder[0].strip():
+        logger.warning("[call=%s] LLM_EMPTY_RESPONSE_FALLBACK", call_id)
     await text_chunk_queue.put(None)
 
 
@@ -399,12 +480,18 @@ async def _stream_tts_for_chunks(
     timing: TurnTiming,
     tts_provider_holder: list,
     spoken_text_holder: list,
+    tts_any_audio_holder: list,
+    call_id: uuid.UUID,
 ) -> None:
     """Consumes text chunks (sentinel None = LLM done) and pushes synthesized PCM byte chunks
     (sentinel None = done) onto audio_queue. `spoken_text_holder` is updated as each chunk
     starts synthesis — by the time chunk N is being spoken, chunks 1..N-1 are already queued/
     playing, so this is a close approximation of "what the caller has actually heard so far",
-    used to record an accurate partial reply if a barge-in cancels the turn mid-way."""
+    used to record an accurate partial reply if a barge-in cancels the turn mid-way.
+    `tts_any_audio_holder[0]` becomes True the moment ANY chunk in the turn actually produces
+    audio — used by handle_turn to detect total TTS failure (LLM replied, but nothing could be
+    spoken) distinctly from an empty LLM reply."""
+    logger.info("[call=%s] TTS_STARTED", call_id)
     while True:
         chunk = await text_chunk_queue.get()
         if chunk is None:
@@ -415,22 +502,40 @@ async def _stream_tts_for_chunks(
         for provider_id in (agent.tts_primary_voice, agent.tts_fallback_voice):
             if not provider_id:
                 continue
+            deadline = time.monotonic() + settings.tts_timeout_s
+            agen = None
             try:
                 provider = get_tts_provider(provider_id)
-                async for audio_bytes in provider.synthesize_stream(chunk, voice=None, output_format="pcm"):
+                agen = provider.synthesize_stream(chunk, voice=None, output_format="pcm")
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError
+                    try:
+                        audio_bytes = await asyncio.wait_for(agen.__anext__(), timeout=remaining)
+                    except StopAsyncIteration:
+                        break
                     if timing.tts_first_byte_at is None:
                         timing.tts_first_byte_at = time.monotonic()
+                        logger.info("[call=%s] TTS_FIRST_AUDIO provider=%s", call_id, provider_id)
                     await audio_queue.put(audio_bytes)
                     produced = True
+                    tts_any_audio_holder[0] = True
                 if produced:
                     tts_provider_holder[0] = provider_id
                     break
+            except (asyncio.TimeoutError, TimeoutError):
+                logger.warning("[call=%s] TTS_TIMEOUT provider=%s after %.1fs, trying next", call_id, provider_id, settings.tts_timeout_s)
+                if agen is not None:
+                    await agen.aclose()
             except (ProviderNotConfigured, ProviderUnknown):
-                logger.warning("TTS provider %s not usable, trying next", provider_id)
+                logger.warning("[call=%s] TTS_FAILED provider=%s not usable, trying next", call_id, provider_id)
             except Exception:
-                logger.exception("TTS provider %s failed, trying next", provider_id)
+                logger.exception("[call=%s] TTS_FAILED provider=%s, trying next", call_id, provider_id)
         # If nothing was produced for this chunk, it's silently skipped — that sentence goes
-        # unspoken rather than crashing the turn, consistent with the rest of this module.
+        # unspoken rather than crashing the turn, consistent with the rest of this module. If
+        # NO chunk in the whole turn produces audio, handle_turn treats that as total TTS failure.
+    logger.info("[call=%s] TTS_COMPLETE any_audio=%s", call_id, tts_any_audio_holder[0])
     await audio_queue.put(None)
 
 
@@ -443,6 +548,7 @@ async def _playback_consumer(websocket: WebSocket, session: CallSession, audio_q
         if first:
             timing.tts_playback_started_at = time.monotonic()
             first = False
+            transition_state(session, CallState.AGENT_SPEAKING)
         session.is_agent_speaking = True
         session.last_agent_audio_sent_at = time.monotonic()
         try:
@@ -455,38 +561,69 @@ async def _playback_consumer(websocket: WebSocket, session: CallSession, audio_q
             return
 
 
+STT_RETRY_MESSAGE = "Sorry, I didn't catch that clearly. Could you please repeat?"
+
+
 async def handle_turn(session: CallSession, websocket: WebSocket, pcm_bytes: bytes) -> None:
     """Runs one STT -> KB -> streaming-LLM -> streaming-TTS turn for a finalized caller
     utterance. Never lets an unexpected exception escape — a bad turn is logged and dropped,
     the call stays connected. A CancelledError (barge-in) cancels the in-flight LLM/TTS/
-    playback tasks and records whatever had actually been spoken so far as an interrupted turn."""
+    playback tasks and records whatever had actually been spoken so far as an interrupted turn.
+
+    Every path that ends with something having been spoken (recovery message or a normal reply)
+    leaves is_agent_speaking=True with a pending checkpoint name set — clearing it back to
+    LISTENING is telephony.py's job, driven by the matching playedStream (or its timeout
+    fallback), not this function. That's what makes a completed turn's *actual playback* on the
+    Vobiz side (not just "we finished sending bytes") the source of truth for when to listen
+    again."""
     if not session.agent:
         return
 
     session.turn_in_flight = True
+    session.turn_counter += 1
+    turn_no = session.turn_counter
+    call_id = session.call_id
+    transition_state(session, CallState.STT_PROCESSING)
     timing = TurnTiming(endpoint_fired_at=time.monotonic())
     agent = session.agent
     llm_provider_holder: list = [None]
     tts_provider_holder: list = [None]
     full_reply_holder: list = [""]
     spoken_text_holder: list = [""]
+    tts_any_audio_holder: list = [False]
     llm_task = tts_task = playback_task = None
     user_turn_recorded = False
 
     try:
         wav_bytes = _wrap_pcm_as_wav(pcm_bytes, session.inbound_sample_rate)
-        transcript, stt_provider = await asyncio.to_thread(_transcribe, agent, wav_bytes)
+        logger.info("[call=%s] STT_STARTED", call_id)
+        try:
+            # NOTE: asyncio.wait_for bounds how long we WAIT for the thread, it can't kill the
+            # underlying blocking HTTP call already in flight — acceptable for this stabilization
+            # phase; the point is the turn itself never waits past stt_timeout_s.
+            transcript, stt_provider = await asyncio.wait_for(
+                asyncio.to_thread(_transcribe, agent, wav_bytes, call_id), timeout=settings.stt_timeout_s
+            )
+        except asyncio.TimeoutError:
+            logger.warning("[call=%s] STT_TIMEOUT after %.1fs", call_id, settings.stt_timeout_s)
+            await speak_recovery_message(session, websocket, agent, STT_RETRY_MESSAGE, f"turn_{turn_no}_stt_timeout_done")
+            return
         timing.stt_final_at = time.monotonic()
         if not transcript:
-            return  # false trigger or STT failure — drop the turn, don't reply, don't crash
+            logger.warning("[call=%s] STT_TOTAL_FAILURE", call_id)
+            await speak_recovery_message(session, websocket, agent, STT_RETRY_MESSAGE, f"turn_{turn_no}_stt_retry_done")
+            return
         session.last_stt_provider = stt_provider
 
         session.history.append({"role": "user", "content": transcript})
         session.transcript_log.append({"role": "user", "content": transcript, "ts": now_iso()})
         user_turn_recorded = True
 
-        kb_context = await asyncio.to_thread(_retrieve_kb_context, agent.id, transcript)
+        transition_state(session, CallState.KB_PROCESSING)
+        logger.info("[call=%s] KB_STARTED", call_id)
+        kb_context, kb_chunk_count = await asyncio.to_thread(_retrieve_kb_context, agent.id, transcript, call_id)
         timing.kb_retrieval_done_at = time.monotonic()
+        logger.info("[call=%s] KB_COMPLETE count=%s", call_id, kb_chunk_count)
 
         system_prompt = agent.system_prompt or ""
         if agent.guardrails:
@@ -498,32 +635,70 @@ async def handle_turn(session: CallSession, websocket: WebSocket, pcm_bytes: byt
         text_chunk_queue: asyncio.Queue = asyncio.Queue()
         audio_queue: asyncio.Queue = asyncio.Queue()
 
+        transition_state(session, CallState.LLM_PROCESSING)
+        logger.info("[call=%s] LLM_STARTED", call_id)
         llm_task = asyncio.create_task(
-            _llm_producer(agent, system_prompt, session.history, timing, text_chunk_queue, llm_provider_holder, full_reply_holder)
+            _llm_producer(agent, system_prompt, session.history, timing, text_chunk_queue, llm_provider_holder, full_reply_holder, call_id)
         )
         tts_task = asyncio.create_task(
-            _stream_tts_for_chunks(agent, text_chunk_queue, audio_queue, timing, tts_provider_holder, spoken_text_holder)
+            _stream_tts_for_chunks(
+                agent, text_chunk_queue, audio_queue, timing, tts_provider_holder, spoken_text_holder, tts_any_audio_holder, call_id
+            )
         )
         playback_task = asyncio.create_task(_playback_consumer(websocket, session, audio_queue, timing))
         session.current_turn_task = asyncio.current_task()
 
-        await asyncio.gather(llm_task, tts_task, playback_task)
+        try:
+            await asyncio.wait_for(asyncio.gather(llm_task, tts_task, playback_task), timeout=settings.turn_timeout_s)
+        except asyncio.TimeoutError:
+            logger.warning("[call=%s] TURN_TIMEOUT after %.1fs — cancelling turn", call_id, settings.turn_timeout_s)
+            for t in (llm_task, tts_task, playback_task):
+                if t is not None and not t.done():
+                    t.cancel()
 
         reply_text = spoken_text_holder[0].strip() or full_reply_holder[0].strip()
         degraded = not reply_text
-        if degraded:
-            reply_text = FALLBACK_REPLY
         session.last_llm_provider = llm_provider_holder[0]
         session.last_tts_provider = tts_provider_holder[0]
+        session.history.append({"role": "assistant", "content": reply_text or FALLBACK_REPLY})
 
-        session.history.append({"role": "assistant", "content": reply_text})
-        entry = {"role": "assistant", "content": reply_text, "ts": now_iso(), "timing": timing.to_dict()}
         if degraded:
-            entry["degraded"] = True
-        session.transcript_log.append(entry)
-
-        await asyncio.to_thread(_persist_transcript, session.call_id, session.transcript_log)
-        logger.info("Turn latency (call %s): %s", session.call_id, timing.to_dict())
+            # LLM produced nothing at all (both providers empty/failed/timed out) — speak the
+            # deterministic fallback instead of only writing it to the transcript.
+            await speak_recovery_message(session, websocket, agent, FALLBACK_REPLY, f"turn_{turn_no}_fallback_done")
+        elif not tts_any_audio_holder[0]:
+            # LLM replied with real text, but every TTS provider failed to synthesize any of it —
+            # a total TTS failure, not an empty-reply case. Nothing more can be spoken (that's
+            # exactly what just failed), so log it, mark the call, and actually end it rather
+            # than leaving the caller connected to dead air for the rest of the call.
+            logger.error("[call=%s] TTS_TOTAL_FAILURE", call_id)
+            session.transcript_log.append(
+                {"role": "assistant", "content": reply_text, "ts": now_iso(), "timing": timing.to_dict(), "tts_failed": True}
+            )
+            await asyncio.to_thread(_persist_transcript, session.call_id, session.transcript_log)
+            session.force_failed_disposition = True
+            transition_state(session, CallState.ENDING)
+            await asyncio.to_thread(end_call_via_vobiz, session)
+            try:
+                await websocket.close()
+            except Exception:
+                pass
+            return
+        else:
+            session.transcript_log.append(
+                {"role": "assistant", "content": reply_text, "ts": now_iso(), "timing": timing.to_dict()}
+            )
+            await asyncio.to_thread(_persist_transcript, session.call_id, session.transcript_log)
+            # Real audio was sent — wait for Vobiz to actually confirm playback (or the
+            # playback-checkpoint timeout fallback in telephony.py) before resuming LISTENING,
+            # rather than assuming "queue empty" already means "caller heard it".
+            session.pending_checkpoint_name = f"turn_{turn_no}_done"
+            session.pending_checkpoint_started_at = time.monotonic()
+            await websocket.send_json(
+                {"event": "checkpoint", "streamId": session.stream_id, "name": f"turn_{turn_no}_done"}
+            )
+            logger.info("[call=%s] CHECKPOINT_SENT name=turn_%s_done", call_id, turn_no)
+            logger.info("[call=%s] Turn latency: %s", call_id, timing.to_dict())
 
     except asyncio.CancelledError:
         for t in (llm_task, tts_task, playback_task):
@@ -538,44 +713,40 @@ async def handle_turn(session: CallSession, websocket: WebSocket, pcm_bytes: byt
                 {"role": "assistant", "content": reply_text, "ts": now_iso(), "interrupted": True, "timing": timing.to_dict()}
             )
             await asyncio.to_thread(_persist_transcript, session.call_id, session.transcript_log)
-        logger.info("Turn interrupted by barge-in for call %s (said: %r)", session.call_id, reply_text[:80])
+        logger.info("[call=%s] Turn interrupted by barge-in (said: %r)", call_id, reply_text[:80])
     except Exception:
-        logger.exception("Turn processing crashed for call %s", session.call_id)
+        logger.exception("[call=%s] Turn processing crashed", call_id)
         for t in (llm_task, tts_task, playback_task):
             if t is not None and not t.done():
                 t.cancel()
         if user_turn_recorded:
             # The caller's turn was already transcribed and logged — going completely silent
-            # from here reads as a dead/broken call. Best-effort: speak the fallback line and
-            # record a degraded transcript entry so the call stays conversational and the
-            # incident is visible in Call.transcript, instead of just a server-side log line.
+            # from here reads as a dead/broken call. Best-effort: speak the fallback line so the
+            # call stays conversational and the incident is visible in Call.transcript.
             try:
-                audio_bytes, tts_provider = await asyncio.to_thread(synthesize_speech, agent, FALLBACK_REPLY)
-                if audio_bytes:
-                    session.is_agent_speaking = True
-                    session.last_agent_audio_sent_at = time.monotonic()
-                    await play_pcm(websocket, session.stream_id, audio_bytes, TTS_PCM_SAMPLE_RATE)
-                    session.last_tts_provider = tts_provider
-                session.history.append({"role": "assistant", "content": FALLBACK_REPLY})
-                session.transcript_log.append(
-                    {"role": "assistant", "content": FALLBACK_REPLY, "ts": now_iso(), "degraded": True, "error": True}
-                )
+                await speak_recovery_message(session, websocket, agent, FALLBACK_REPLY, f"turn_{turn_no}_crash_done")
                 await asyncio.to_thread(_persist_transcript, session.call_id, session.transcript_log)
             except Exception:
-                logger.exception("Fallback reply after crash also failed for call %s", session.call_id)
+                logger.exception("[call=%s] Fallback reply after crash also failed", call_id)
     finally:
         session.turn_in_flight = False
-        session.is_agent_speaking = False
         session.current_turn_task = None
 
 
 def finalize_call(call_id: uuid.UUID, session: CallSession) -> None:
-    """Called once on WebSocketDisconnect — writes final transcript, duration, disposition,
-    and which providers actually ended up handling the call (useful for debugging fallbacks)."""
+    """Called once on WebSocketDisconnect (or any other exit from the WS loop) — writes final
+    transcript, duration, disposition, and which providers actually ended up handling the call
+    (useful for debugging fallbacks). This is also the mechanism that frees the single-active-
+    call slot (app/services/call_guard.py checks disposition == "in_progress"), so a failure to
+    commit here is caught and logged rather than left to raise — see the acceptance criteria in
+    the stabilization plan: the slot must still eventually be reclaimed by call_guard's stale-call
+    reaper even if this commit itself keeps failing."""
+    logger.info("[call=%s] FINALIZE_CALL_STARTED", call_id)
     db = SessionLocal()
     try:
         call = db.get(Call, call_id)
         if not call:
+            logger.warning("[call=%s] FINALIZE_CALL: no matching Call row found", call_id)
             return
         now = datetime.now(timezone.utc)
         call.ended_at = now
@@ -584,7 +755,10 @@ def finalize_call(call_id: uuid.UUID, session: CallSession) -> None:
             if started.tzinfo is None:
                 started = started.replace(tzinfo=timezone.utc)
             call.duration_sec = max(0, int((now - started).total_seconds()))
-        call.disposition = "completed" if session.transcript_log else "no_answer"
+        if session.force_failed_disposition:
+            call.disposition = "failed"
+        else:
+            call.disposition = "completed" if session.transcript_log else "no_answer"
         call.transcript = session.transcript_log
         if session.last_stt_provider:
             call.stt_provider = session.last_stt_provider
@@ -599,8 +773,13 @@ def finalize_call(call_id: uuid.UUID, session: CallSession) -> None:
             except Exception:
                 # Never let a broken extraction pass block the call from finalizing correctly —
                 # the transcript/duration/disposition above are the durable record regardless.
-                logger.exception("Post-call extraction crashed for call %s", call_id)
+                logger.exception("[call=%s] Post-call extraction crashed", call_id)
 
-        db.commit()
+        try:
+            db.commit()
+            logger.info("[call=%s] FINALIZE_CALL_COMPLETE disposition=%s", call_id, call.disposition)
+        except Exception:
+            db.rollback()
+            logger.exception("[call=%s] FINALIZE_CALL_FAILED", call_id)
     finally:
         db.close()
