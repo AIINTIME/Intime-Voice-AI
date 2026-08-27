@@ -1,6 +1,6 @@
 # Intime Voice AI (Omni Bound) — Product Requirements Document
 
-**Status as of:** 2026-08-26
+**Status as of:** 2026-08-27
 **Scope:** Phase 1 — Agent Studio (Agents + Knowledge Base), Contacts, Calls, Dashboard, **live outbound telephony with a real conversation loop**
 **Repository:** `frontend/Intime-Voice-AI` (Next.js) + `backend` (FastAPI), pushed to `AIINTIME/Intime-Voice-AI` on branch `dev_swap`
 
@@ -496,6 +496,34 @@ setting allows.
 - **Still out of scope**: multi-*worker* safety (multiple backend processes/replicas) — the
   advisory lock only protects against races within one process/database, which is what's needed
   to go from 1→N on a single worker, not real horizontal scaling.
+
+### 7.12 Orphaned turn-task on disconnect fixed (2026-08-27)
+
+Real-call logs showed a caller hanging up mid-turn (while `handle_turn()` was still running
+STT/KB/LLM/TTS for their last utterance) producing three cascading
+`RuntimeError: Unexpected ASGI message 'websocket.send' ...` tracebacks — the WebSocket handler's
+`finally:` block ran `finalize_call` immediately on `WebSocketDisconnect`, but the in-flight
+`handle_turn()` task kept running in the background and later tried to send audio/checkpoints on
+the now-closed socket.
+
+- **`telephony.py`**, turn dispatch: `session.current_turn_task` is now captured at the moment the
+  task is created (`session.current_turn_task = asyncio.create_task(...)`), not partway through
+  `handle_turn` — so a disconnect during STT/KB (before the task would otherwise register itself)
+  can still find and cancel it, not only once it reaches the LLM/TTS stage.
+- **`telephony.py`**, `audio_stream()`'s outer `finally:`: before calling `finalize_call`, the
+  handler now cancels `session.current_turn_task` (if still running) and `await`s it (swallowing
+  whatever exception surfaces) so the task is guaranteed to have fully unwound — never mutating
+  `session.transcript_log` mid-read and never attempting a send — before finalize reads/writes the
+  call record.
+- **`conversation_turn.py`**: removed the now-redundant `session.current_turn_task =
+  asyncio.current_task()` self-assignment inside `handle_turn` (superseded by the dispatcher-side
+  assignment above).
+- `handle_turn`'s existing `except asyncio.CancelledError:` cleanup (`for t in (llm_task, tts_task,
+  playback_task): if t is not None and not t.done(): t.cancel()`) was confirmed safe for
+  cancellation at any stage, including before those three tasks exist (STT/KB) — they're
+  initialized to `None` up front, and the `if t is not None` guard skips them cleanly.
+- Applies per-call, independently — same as every other per-`CallSession` piece of this pipeline;
+  no interaction with the §7.11 multi-call capacity guard.
 
 ---
 

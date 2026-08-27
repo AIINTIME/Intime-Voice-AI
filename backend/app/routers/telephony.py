@@ -494,7 +494,12 @@ async def audio_stream(websocket: WebSocket):
                     # began, not from now), falsely triggering CALLER_SILENCE_TIMEOUT while the
                     # turn is still being processed.
                     session.listening_since = now
-                    asyncio.create_task(conversation_turn.handle_turn(session, websocket, utterance))
+                    # Captured immediately at dispatch (not left for handle_turn to self-assign
+                    # partway through, after STT/KB) so a disconnect during STT/KB can still find
+                    # and cancel this task, not just once it reaches the LLM/TTS stage.
+                    session.current_turn_task = asyncio.create_task(
+                        conversation_turn.handle_turn(session, websocket, utterance)
+                    )
 
             elif event == "playedStream":
                 # Flat like checkpoint/clearAudio ({"event": ..., "streamId": ...}), not nested
@@ -540,5 +545,17 @@ async def audio_stream(websocket: WebSocket):
         raise
     finally:
         if session is not None:
+            # A turn-processing task can still be mid-flight (STT/KB/LLM/TTS for the caller's
+            # last utterance) when the connection ends — cancel it and wait for it to actually
+            # unwind *before* finalizing, so it never tries to send audio on this now-closed
+            # WebSocket (which crashes with an ASGI "send after close" error), and so it isn't
+            # still mutating session.transcript_log while finalize_call is reading it.
+            task = session.current_turn_task
+            if task is not None and not task.done():
+                task.cancel()
+                try:
+                    await task
+                except Exception:
+                    pass
             transition_state(session, CallState.ENDING)
             await asyncio.to_thread(conversation_turn.finalize_call, call_id, session)

@@ -656,7 +656,9 @@ async def handle_turn(session: CallSession, websocket: WebSocket, pcm_bytes: byt
             )
         )
         playback_task = asyncio.create_task(_playback_consumer(websocket, session, audio_queue, timing))
-        session.current_turn_task = asyncio.current_task()
+        # session.current_turn_task is already set to this exact task by the dispatcher in
+        # telephony.py, at creation time — not (re-)assigned here, so a disconnect during the
+        # earlier STT/KB stages above can also find and cancel it, not just from this point on.
 
         try:
             await asyncio.wait_for(asyncio.gather(llm_task, tts_task, playback_task), timeout=settings.turn_timeout_s)
