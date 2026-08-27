@@ -1,7 +1,6 @@
 import uuid
 from datetime import datetime
 
-from pgvector.sqlalchemy import Vector
 from sqlalchemy import DateTime, ForeignKey, Integer, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -44,28 +43,9 @@ class KnowledgeDocument(Base):
     )
 
     collection: Mapped["KnowledgeCollection"] = relationship(back_populates="documents")
-    chunks: Mapped[list["KnowledgeChunk"]] = relationship(back_populates="document")
-
-
-class KnowledgeChunk(Base):
-    __tablename__ = "knowledge_chunks"
-
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
-    )
-    document_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("knowledge_documents.id"), nullable=False
-    )
-    # Content/embedding now live in Pinecone (see app/services/vector_store.py) — this row is
-    # just the location pointer (id matches the Pinecone record id). Nullable because new uploads
-    # no longer populate either; kept on old rows from before this migration for reference.
-    content: Mapped[str | None] = mapped_column(String, nullable=True)
-    page: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # 1536-dim embedding (OpenAI text-embedding-3-small) — no longer written by new uploads.
-    embedding = mapped_column(Vector(1536), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-    document: Mapped["KnowledgeDocument"] = relationship(back_populates="chunks")
+    # No chunk relationship by design: chunks exist only in Pinecone, keyed by an id derived from
+    # this document (see routers/knowledge.py::_chunk_id_prefix). The knowledge_chunks table that
+    # used to mirror them was dropped once it no longer held content or embeddings.
 
 
 class AgentKnowledgeCollection(Base):

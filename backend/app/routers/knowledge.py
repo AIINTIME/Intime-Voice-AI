@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.knowledge import KnowledgeChunk, KnowledgeCollection, KnowledgeDocument
+from app.models.knowledge import KnowledgeCollection, KnowledgeDocument
 from app.providers.errors import ProviderNotConfigured
 from app.schemas.knowledge import (
     CollectionCreate,
@@ -27,6 +27,14 @@ from app.services.text_extraction import UnsupportedFileType, extract_pages
 logger = logging.getLogger("knowledge")
 
 router = APIRouter(prefix="/api/kb", tags=["knowledge-base"])
+
+
+def _chunk_id_prefix(document_id: uuid.UUID) -> str:
+    """Every Pinecone chunk id for a document starts with this. Deriving ids from the document is
+    what lets a document's chunks be deleted without a Postgres ledger of them — so upload and
+    delete MUST build the id the same way, hence the single helper. `#` is Pinecone's documented
+    prefix separator."""
+    return f"{document_id}#"
 
 
 def _collection_stats(db: Session, collection: KnowledgeCollection) -> tuple[int, str, datetime]:
@@ -104,14 +112,18 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
 
     doc_ids = db.scalars(select(KnowledgeDocument.id).where(KnowledgeDocument.collection_id == collection_id)).all()
     if doc_ids:
-        chunk_ids = db.scalars(select(KnowledgeChunk.id).where(KnowledgeChunk.document_id.in_(doc_ids))).all()
         # Namespace is currently shared across every collection (see vector_store.py) — delete
-        # specific chunk ids, never the whole namespace, so this can't wipe another collection's data.
-        try:
-            vector_store.delete([str(cid) for cid in chunk_ids])
-        except Exception:
-            logger.exception("Pinecone delete failed for collection %s — Postgres rows still removed", collection_id)
-        db.query(KnowledgeChunk).filter(KnowledgeChunk.document_id.in_(doc_ids)).delete(synchronize_session=False)
+        # each document's own id prefix, never the whole namespace, so this can't wipe another
+        # collection's data.
+        for doc_id in doc_ids:
+            try:
+                vector_store.delete_by_prefix(_chunk_id_prefix(doc_id))
+            except Exception:
+                logger.exception(
+                    "Pinecone delete failed for document %s in collection %s — Postgres rows still removed",
+                    doc_id,
+                    collection_id,
+                )
         db.query(KnowledgeDocument).filter(KnowledgeDocument.id.in_(doc_ids)).delete(synchronize_session=False)
     db.delete(collection)
     db.commit()
@@ -150,16 +162,22 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
                 chunk_records.append((chunk, page_index + 1 if len(pages) > 1 else None))
 
         if chunk_records:
-            # Text + vector live in Pinecone (server-side embedding, see vector_store.py) — the
-            # KnowledgeChunk row in Postgres is just the location pointer (id/document_id/page),
-            # not a copy of the content.
+            # Text + vector live in Pinecone (server-side embedding, see vector_store.py) and
+            # nothing about a chunk is mirrored into Postgres. Ids are derived from the owning
+            # document rather than random, so a document's chunks can be found again (and deleted)
+            # by id prefix alone — that is what replaces the old knowledge_chunks ledger table.
+            # `page` rides along as metadata since there is no longer a row to hold it.
             pinecone_records = []
             for chunk_index, (content, page) in enumerate(chunk_records):
-                chunk_id = uuid.uuid4()
-                db.add(KnowledgeChunk(id=chunk_id, document_id=document.id, page=page))
-                pinecone_records.append(
-                    {"_id": str(chunk_id), "text": content, "source": filename, "chunk_index": chunk_index}
-                )
+                record = {
+                    "_id": f"{_chunk_id_prefix(document.id)}{chunk_index}",
+                    "text": content,
+                    "source": filename,
+                    "chunk_index": chunk_index,
+                }
+                if page is not None:
+                    record["page"] = page
+                pinecone_records.append(record)
             vector_store.upsert(pinecone_records)
 
         document.status = "indexed"
@@ -183,12 +201,10 @@ def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db)):
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
 
-    chunk_ids = db.scalars(select(KnowledgeChunk.id).where(KnowledgeChunk.document_id == document_id)).all()
     try:
-        vector_store.delete([str(cid) for cid in chunk_ids])
+        vector_store.delete_by_prefix(_chunk_id_prefix(document_id))
     except Exception:
         logger.exception("Pinecone delete failed for document %s — Postgres rows still removed", document_id)
-    db.query(KnowledgeChunk).filter(KnowledgeChunk.document_id == document_id).delete(synchronize_session=False)
     db.delete(document)
     db.commit()
     return None

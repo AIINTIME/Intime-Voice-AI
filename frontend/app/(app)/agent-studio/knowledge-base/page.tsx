@@ -11,15 +11,14 @@ import {
   getCollection,
   deleteDocument,
   uploadDocument,
-  retrieveChunks,
   type KnowledgeCollectionRecord,
   type KnowledgeCollectionDetail,
-  type RetrievedChunk,
 } from "@/lib/api/knowledge";
 import { clients } from "@/lib/calls-data";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
 import { NewCollectionModal } from "@/components/agent-studio/new-collection-modal";
+import { TestRetrievalModal } from "@/components/agent-studio/test-retrieval-modal";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
@@ -150,10 +149,7 @@ function CollectionCard({ collection, onOpen }: { collection: KnowledgeCollectio
 function CollectionDetail({ collectionId, onBack }: { collectionId: string; onBack: () => void }) {
   const t = useT();
   const [collection, setCollection] = useState<KnowledgeCollectionDetail | null>(null);
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<RetrievedChunk[]>([]);
-  const [querying, setQuerying] = useState(false);
-  const [queryError, setQueryError] = useState<string | null>(null);
+  const [queryOpen, setQueryOpen] = useState(false);
   const [uploading, setUploading] = useState<string[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -165,20 +161,6 @@ function CollectionDetail({ collectionId, onBack }: { collectionId: string; onBa
   };
 
   useEffect(refresh, [collectionId]);
-
-  async function runQuery() {
-    if (!query.trim()) return;
-    setQuerying(true);
-    setQueryError(null);
-    try {
-      const { results } = await retrieveChunks(collectionId, query);
-      setResults(results);
-    } catch {
-      setQueryError(t("agentStudio.knowledgeBase.detail.queryError", "Retrieval failed — is an embeddings provider configured?"));
-    } finally {
-      setQuerying(false);
-    }
-  }
 
   async function handleFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -214,64 +196,26 @@ function CollectionDetail({ collectionId, onBack }: { collectionId: string; onBa
         >
           <ArrowLeft size={15} /> {t("agentStudio.knowledgeBase.detail.backToCollections", "Back to Collections")}
         </button>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-3">
           <EmbeddingStatusPill status={collection.embeddingStatus} />
           <span className="text-xs text-ink-muted dark:text-ink-dark-muted">
             {collection.documents.length} {t("agentStudio.knowledgeBase.detail.documentsCount", "documents")}
           </span>
+          {/* Secondary utility, not a primary CTA — the page's job is managing documents, and
+              retrieval testing is occasional. Deliberately understated next to the status pill. */}
+          <button
+            onClick={() => setQueryOpen(true)}
+            className="flex items-center gap-1.5 rounded-xl border border-accent-teal-500/40 bg-accent-teal-50 px-3 py-1.5 text-xs font-medium text-accent-teal-700 transition-colors duration-200 ease-soft hover:bg-accent-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal-500/50 dark:border-accent-teal-400/25 dark:bg-accent-teal-500/[0.12] dark:text-accent-teal-300 dark:hover:bg-accent-teal-500/[0.2]"
+          >
+            <Search size={13} /> {t("agentStudio.knowledgeBase.detail.query", "Query")}
+          </button>
         </div>
       </ToolbarRow>
 
-      <ContentRegion className="flex flex-col gap-6 p-6">
-        {/* Test-retrieval panel */}
-        <div className="rounded-2xl border border-accent-teal-200/60 bg-accent-teal-50/40 p-5 dark:border-accent-teal-500/20 dark:bg-accent-teal-500/[0.06]">
-          <p className="mb-1 text-sm font-bold text-accent-teal-700 dark:text-accent-teal-300">{t("agentStudio.knowledgeBase.detail.testRetrieval", "Test Retrieval")}</p>
-          <p className="mb-3 text-xs text-ink-muted dark:text-ink-dark-muted">
-            {t(
-              "agentStudio.knowledgeBase.detail.testRetrievalDescription",
-              'Type a sample admissions question to see the top-k retrieved chunks and similarity scores — real vector search against the uploaded documents, not a canned response.'
-            )}
-          </p>
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted dark:text-ink-dark-muted" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && runQuery()}
-                placeholder={t("agentStudio.knowledgeBase.detail.queryPlaceholder", "e.g. What is the application fee this year?")}
-                className="w-full rounded-xl bg-white py-2 pl-8 pr-3 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
-              />
-            </div>
-            <button
-              onClick={runQuery}
-              disabled={querying}
-              className="flex items-center gap-1.5 rounded-xl bg-accent-teal-500 px-4 py-2 text-sm font-medium text-white hover:brightness-95 disabled:opacity-60"
-            >
-              {querying && <Loader2 size={14} className="animate-spin" />}
-              {t("agentStudio.knowledgeBase.detail.query", "Query")}
-            </button>
-          </div>
-
-          {queryError && <p className="mt-2 text-xs text-status-danger-text dark:text-status-danger">{queryError}</p>}
-
-          {results.length > 0 && (
-            <div className="mt-4 flex flex-col gap-2">
-              {results.map((r) => (
-                <div key={r.id} className="rounded-xl bg-white p-3 shadow-neu-raised-sm dark:bg-base-dark dark:shadow-neu-raised-dark">
-                  <div className="mb-1 flex items-center justify-between">
-                    <span className="text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted">{r.source}</span>
-                    <span className="rounded-full bg-accent-teal-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-accent-teal-700 dark:bg-accent-teal-500/20 dark:text-accent-teal-300">
-                      {t("agentStudio.knowledgeBase.detail.score", "score")} {r.score.toFixed(2)}
-                    </span>
-                  </div>
-                  <p className="text-sm text-ink dark:text-ink-dark">{r.text}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
+      {/* Flex column rather than a scrolling stack: the upload zone keeps its content height and
+          the document table takes every remaining pixel, so the visible row count follows the
+          viewport instead of a hardcoded max-height. */}
+      <ContentRegion className="flex flex-col gap-4 p-6">
         {/* Upload widget */}
         <input
           ref={fileInputRef}
@@ -288,20 +232,20 @@ function CollectionDetail({ collectionId, onBack }: { collectionId: string; onBa
             e.preventDefault();
             handleFiles(e.dataTransfer.files);
           }}
-          className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/15 bg-white/50 px-6 py-8 text-center hover:border-accent-purple-400 dark:border-white/15 dark:bg-white/[0.02]"
+          className="flex shrink-0 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/15 bg-white/50 px-6 py-6 text-center hover:border-accent-purple-400 dark:border-white/15 dark:bg-white/[0.02]"
         >
           <UploadCloud size={24} className="text-ink-muted dark:text-ink-dark-muted" />
           <p className="text-sm font-medium text-ink dark:text-ink-dark">{t("agentStudio.knowledgeBase.detail.dragDrop", "Drag & drop files, or click to browse")}</p>
           <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.knowledgeBase.detail.uploadHint", "PDF, DOCX, TXT — real extraction, chunking, and embedding on upload")}</p>
         </label>
-        {uploadError && <p className="text-xs text-status-danger-text dark:text-status-danger">{uploadError}</p>}
+        {uploadError && <p className="shrink-0 text-xs text-status-danger-text dark:text-status-danger">{uploadError}</p>}
 
-        {/* Document table — capped height so a collection with dozens of files scrolls in place
-            instead of running off the bottom of the page. Header stays pinned while the rows move;
-            it needs an opaque background and a box-shadow divider (a border on a sticky cell drops
+        {/* Document table — takes all remaining height (min-h-0 so it can shrink below its content
+            and scroll rather than pushing the page). Header stays pinned while the rows move; it
+            needs an opaque background and a box-shadow divider (a border on a sticky cell drops
             out under border-collapse) so rows don't bleed through it. */}
-        <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
-          <div className="scrollbar-visible max-h-[26rem] overflow-y-scroll">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
+          <div className="scrollbar-visible min-h-0 flex-1 overflow-y-scroll">
             <table className="w-full table-fixed border-collapse text-sm">
               <thead>
                 <tr className="text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-[#F1F2F5] [&>th]:shadow-[inset_0_-1px_0_rgba(15,18,32,0.10)] dark:[&>th]:bg-[#0E0F15] dark:[&>th]:shadow-[inset_0_-1px_0_rgba(255,255,255,0.10)]">
@@ -366,6 +310,8 @@ function CollectionDetail({ collectionId, onBack }: { collectionId: string; onBa
           </div>
         </div>
       </ContentRegion>
+
+      <TestRetrievalModal open={queryOpen} onClose={() => setQueryOpen(false)} collectionId={collectionId} />
     </>
   );
 }

@@ -50,11 +50,38 @@ def upsert(records: list[dict], namespace: str | None = None) -> None:
         index.upsert_records(namespace=ns, records=records[i : i + _UPSERT_BATCH_SIZE])
 
 
+# Pinecone caps a delete-by-id request at 1000 ids.
+_DELETE_BATCH_SIZE = 1000
+
+
 def delete(ids: list[str], namespace: str | None = None) -> None:
     if not ids:
         return
     index = _get_index()
-    index.delete(ids=ids, namespace=namespace or settings.pinecone_namespace)
+    ns = namespace or settings.pinecone_namespace
+    for i in range(0, len(ids), _DELETE_BATCH_SIZE):
+        index.delete(ids=ids[i : i + _DELETE_BATCH_SIZE], namespace=ns)
+
+
+def delete_by_prefix(prefix: str, namespace: str | None = None) -> None:
+    """Delete every record whose id starts with `prefix`.
+
+    Chunk ids are derived from the document that owns them (`{document_id}#{chunk_index}` — see
+    routers/knowledge.py), so Pinecone itself is now the only record of which chunks exist; there
+    is no Postgres ledger to look them up in. Deleting by metadata filter isn't supported on
+    serverless indexes, so this uses id-prefix listing, which is Pinecone's documented pattern for
+    exactly this case (hence the `#` separator convention).
+
+    Ids are collected fully before any delete is issued — deleting while still paginating the
+    listing would shift the pages underneath us and silently skip chunks.
+    """
+    index = _get_index()
+    ns = namespace or settings.pinecone_namespace
+    ids = [vector.id for page in index.list(prefix=prefix, namespace=ns) for vector in page.vectors]
+    if not ids:
+        return
+    logger.info("pinecone.index: deleting %d record(s) with prefix %s", len(ids), prefix)
+    delete(ids, namespace=ns)
 
 
 def search(query: str, top_k: int, namespace: str | None = None) -> list[dict]:
