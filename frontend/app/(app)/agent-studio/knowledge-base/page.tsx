@@ -296,69 +296,74 @@ function CollectionDetail({ collectionId, onBack }: { collectionId: string; onBa
         </label>
         {uploadError && <p className="text-xs text-status-danger-text dark:text-status-danger">{uploadError}</p>}
 
-        {/* Document table */}
+        {/* Document table — capped height so a collection with dozens of files scrolls in place
+            instead of running off the bottom of the page. Header stays pinned while the rows move;
+            it needs an opaque background and a box-shadow divider (a border on a sticky cell drops
+            out under border-collapse) so rows don't bleed through it. */}
         <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
-          <table className="w-full table-fixed border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-ink/10 bg-ink/[0.03] text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:border-white/10 dark:bg-white/[0.03] dark:text-ink-dark-muted">
-                <th className="w-[35%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.filename", "Filename")}</th>
-                <th className="w-[15%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.size", "Size")}</th>
-                <th className="w-[25%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.indexedStatus", "Indexed Status")}</th>
-                <th className="w-[17%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.updated", "Updated")}</th>
-                <th className="w-[8%] px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody>
-              {uploading.map((filename) => (
-                <tr key={filename} className="border-b border-ink/10 dark:border-white/10">
-                  <td className="truncate px-4 py-3 text-ink dark:text-ink-dark">
-                    <span className="flex items-center gap-2">
-                      <Loader2 size={14} className="animate-spin text-ink-muted dark:text-ink-dark-muted" />
-                      {filename}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">—</td>
-                  <td className="px-4 py-3 text-xs font-medium text-status-warning-text dark:text-status-warning">
-                    {t("agentStudio.knowledgeBase.detail.indexing", "Indexing")}…
-                  </td>
-                  <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.knowledgeBase.detail.justNow", "just now")}</td>
-                  <td className="px-4 py-3" />
+          <div className="scrollbar-visible max-h-[26rem] overflow-y-scroll">
+            <table className="w-full table-fixed border-collapse text-sm">
+              <thead>
+                <tr className="text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-[#F1F2F5] [&>th]:shadow-[inset_0_-1px_0_rgba(15,18,32,0.10)] dark:[&>th]:bg-[#0E0F15] dark:[&>th]:shadow-[inset_0_-1px_0_rgba(255,255,255,0.10)]">
+                  <th className="w-[35%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.filename", "Filename")}</th>
+                  <th className="w-[15%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.size", "Size")}</th>
+                  <th className="w-[25%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.indexedStatus", "Indexed Status")}</th>
+                  <th className="w-[17%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.updated", "Updated")}</th>
+                  <th className="w-[8%] px-4 py-3" />
                 </tr>
-              ))}
-              {collection.documents.map((d) => (
-                <tr key={d.id} className="border-b border-ink/10 last:border-0 dark:border-white/10">
-                  <td className="truncate px-4 py-3 text-ink dark:text-ink-dark">
-                    <span className="flex items-center gap-2">
-                      <FileText size={14} className="text-ink-muted dark:text-ink-dark-muted" />
-                      {d.filename}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{d.sizeKb} KB</td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={cn(
-                        "text-xs font-medium",
-                        d.indexedStatus === "indexed" && "text-status-success-text dark:text-status-success",
-                        d.indexedStatus === "indexing" && "text-status-warning-text dark:text-status-warning",
-                        d.indexedStatus === "failed" && "text-status-danger-text dark:text-status-danger"
-                      )}
-                    >
-                      {t(`agentStudio.knowledgeBase.detail.status.${d.indexedStatus}`, d.indexedStatus)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{fmtDate(d.updatedAt)}</td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      onClick={() => removeDocument(d.id)}
-                      className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/10"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {uploading.map((filename) => (
+                  <tr key={filename} className="border-b border-ink/10 dark:border-white/10">
+                    <td className="truncate px-4 py-3 text-ink dark:text-ink-dark">
+                      <span className="flex items-center gap-2">
+                        <Loader2 size={14} className="animate-spin text-ink-muted dark:text-ink-dark-muted" />
+                        {filename}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">—</td>
+                    <td className="px-4 py-3 text-xs font-medium text-status-warning-text dark:text-status-warning">
+                      {t("agentStudio.knowledgeBase.detail.indexing", "Indexing")}…
+                    </td>
+                    <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.knowledgeBase.detail.justNow", "just now")}</td>
+                    <td className="px-4 py-3" />
+                  </tr>
+                ))}
+                {collection.documents.map((d) => (
+                  <tr key={d.id} className="border-b border-ink/10 last:border-0 dark:border-white/10">
+                    <td className="truncate px-4 py-3 text-ink dark:text-ink-dark">
+                      <span className="flex items-center gap-2">
+                        <FileText size={14} className="shrink-0 text-ink-muted dark:text-ink-dark-muted" />
+                        <span className="truncate">{d.filename}</span>
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{d.sizeKb} KB</td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={cn(
+                          "text-xs font-medium",
+                          d.indexedStatus === "indexed" && "text-status-success-text dark:text-status-success",
+                          d.indexedStatus === "indexing" && "text-status-warning-text dark:text-status-warning",
+                          d.indexedStatus === "failed" && "text-status-danger-text dark:text-status-danger"
+                        )}
+                      >
+                        {t(`agentStudio.knowledgeBase.detail.status.${d.indexedStatus}`, d.indexedStatus)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{fmtDate(d.updatedAt)}</td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        onClick={() => removeDocument(d.id)}
+                        className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/10"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </ContentRegion>
     </>
