@@ -55,9 +55,15 @@ class Settings(BaseSettings):
         # address bar) — strip it so answer_url/stream_url concatenation never double-slashes.
         return v.rstrip("/") if v else v
 
-    # --- Single-active-call stabilization (see backend/app/services/call_guard.py) ---
+    # --- Active-call capacity (see backend/app/services/call_guard.py) ---
+    # How many outbound calls can be active at once. Deliberately backend-only — not exposed to
+    # or editable by end users — so it can be bumped later purely by changing this default/env
+    # value once the Vobiz account's own concurrency limit is increased. Currently 3, matching
+    # the account's real Vobiz "Capacity limits" concurrency cap as of 2026-08-26 (raising this
+    # past what Vobiz actually allows just means the extra calls get rejected on their end).
+    max_active_calls: int = 3
     # A Call stuck at disposition="in_progress" longer than this (crash, dropped webhook, etc.)
-    # is treated as stale and reaped so it can't permanently block the one-call-at-a-time slot.
+    # is treated as stale and reaped so it can't permanently occupy one of the limited slots.
     max_call_age_minutes: int = 10
 
     # Orchestration-level timeouts — these bound stages that only had provider-SDK-level (or no)

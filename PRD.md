@@ -30,8 +30,9 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
     │   ├── schemas/                  Pydantic request/response schemas (camelCase over the wire)
     │   ├── routers/                  FastAPI route handlers — telephony.py is the live-call entry point
     │   ├── providers/                LLM / STT / TTS adapter layer (see §5)
-    │   └── services/                 vobiz.py (call placement + REST hangup), call_guard.py (single-active-call
-    │                                 guard + stale-call reaper, 2026-08-26), conversation_turn.py + call_session.py
+    │   └── services/                 vobiz.py (call placement + REST hangup), call_guard.py (active-call
+    │                                 capacity guard + stale-call reaper, 2026-08-26; up to `MAX_ACTIVE_CALLS`
+    │                                 concurrent calls, see §7.11), conversation_turn.py + call_session.py
     │                                 + vad.py (the live conversation loop), kb_retrieval.py + vector_store.py
     │                                 (Pinecone-backed KB retrieval, 2026-08-26), scheduler.py (scheduled-call
     │                                 poller, now single-dial-per-tick), text extraction/chunking, phone→country,
@@ -183,7 +184,7 @@ Backend reads from `backend/.env` (gitignored):
 - `PINECONE_API_KEY`, `PINECONE_INDEX_HOST` — **new, 2026-08-26** — Knowledge Base vector store (see §7.9). `PINECONE_NAMESPACE` defaults to `"__default__"` and is not currently set per-deployment (see §6 for the shared-namespace limitation).
 - `S3_*` (unset — file storage falls back to local disk)
 
-**Also new, 2026-08-26 (single-active-call stabilization, §7.7)** — orchestration timeouts and thresholds, all with defaults in `config.py` (not required in `.env` unless overriding): `WS_START_TIMEOUT_S` (10s), `STT_TIMEOUT_S`/`LLM_TIMEOUT_S` (15s each), `TTS_TIMEOUT_S` (10s), `TURN_TIMEOUT_S` (30s), `CALLER_SILENCE_TIMEOUT_S` (10s), `GREETING_PLAYBACK_TIMEOUT_S` (20s), `PLAYBACK_CHECKPOINT_TIMEOUT_S` (15s), `MAX_CALL_AGE_MINUTES` (10 — stale-`in_progress`-call reaper), `TTS_OUTPUT_SAMPLE_RATE` (16000 — see §7.10), `LOG_STT_TRANSCRIPTS` (off by default; caller PII).
+**Also new, 2026-08-26 (single-active-call stabilization, §7.7)** — orchestration timeouts and thresholds, all with defaults in `config.py` (not required in `.env` unless overriding): `WS_START_TIMEOUT_S` (10s), `STT_TIMEOUT_S`/`LLM_TIMEOUT_S` (15s each), `TTS_TIMEOUT_S` (10s), `TURN_TIMEOUT_S` (30s), `CALLER_SILENCE_TIMEOUT_S` (10s), `GREETING_PLAYBACK_TIMEOUT_S` (20s), `PLAYBACK_CHECKPOINT_TIMEOUT_S` (15s), `MAX_CALL_AGE_MINUTES` (10 — stale-`in_progress`-call reaper), `TTS_OUTPUT_SAMPLE_RATE` (16000 — see §7.10), `LOG_STT_TRANSCRIPTS` (off by default; caller PII), **`MAX_ACTIVE_CALLS`** (3 — see §7.11; backend-only, not user-editable, matches the Vobiz account's real concurrency limit at time of writing).
 
 **Deployment (Webyne VPS) also requires** the nginx config at `/etc/nginx/sites-available/intime_voice_ai` to include `proxy_http_version 1.1;`, `proxy_set_header Upgrade $http_upgrade;`, and `proxy_set_header Connection "upgrade";` in the backend's `location /api/` block — without these, plain HTTP/REST calls work fine but the live-call WebSocket cannot upgrade at all (see §7's incident writeup). This is outside the repo (nginx is VPS-managed, not Docker-managed) but is a hard prerequisite for telephony to function.
 
@@ -314,6 +315,13 @@ for turn-taking/barge-in decisions; it doesn't clean the audio itself, so STT ac
 environment is unaffected by this change.
 
 ### 7.7 Single-active-call stabilization (2026-08-26)
+
+> **Superseded same day, see §7.11**: the guard built in this section originally allowed exactly
+> one active call at a time; later on 2026-08-26 it was generalized to allow up to
+> `settings.max_active_calls` (currently 3) concurrent calls. Everything below this note describes
+> what was true when originally built and is kept for the history — the mechanism (a
+> single-active-call *slot*) is what §7.11 turns into a *capacity* of several slots, not a
+> from-scratch replacement.
 
 A full audit of the outbound-call pipeline (creation → Vobiz → answer webhook → WebSocket →
 greeting → turns → hangup → DB finalization) surfaced several concrete gaps that only mattered
@@ -450,6 +458,45 @@ The caller-talking-over-agent difficulty is a separate, already-documented limit
 real acoustic echo cancellation on this media path); this fix may reduce its severity but doesn't
 resolve it on its own.
 
+### 7.11 Multi-call support: MAX_ACTIVE_CALLS (2026-08-26)
+
+The single-active-call guard from §7.7 is generalized into a **capacity** guard — up to
+`settings.max_active_calls` calls can now be active at once, not just one. Deliberately backend-
+only (`config.py`, not user-editable anywhere in the UI, same as every other setting added today)
+— **set to 3**, matching the account's actual Vobiz "Capacity limits" dashboard reading at the
+time this was built (3 concurrent calls, 1 CPS — calls-per-second, a separate limit on how fast
+new calls can be *initiated*). Bumping this past what the Vobiz account actually allows is a
+no-op — Vobiz rejects the excess calls on its own end (`429`/`SIP 503`) regardless of what this
+setting allows.
+
+- **`call_guard.py`**: `has_active_call()` (yes/no) replaced by `count_active_calls()` (how many)
+  and `reserve_call_slot()` (atomic reserve-or-reject). A genuine race exists once more than one
+  slot is available: two near-simultaneous call-creation attempts could both read the same
+  "count," both see room, and both proceed — overshooting the cap. `reserve_call_slot()` closes
+  this with a Postgres advisory transaction lock (`pg_advisory_xact_lock`) held only across the
+  check-then-insert-then-commit step (not across the slower Vobiz REST call that follows a
+  successful reservation), so unrelated concurrent calls' Vobiz round-trips still run in parallel
+  — only the brief "am I allowed to create a new call" decision is serialized.
+- **Scheduler** (`_place_due_calls`): now dials **up to** however many slots are free each tick,
+  not just the single earliest due call — looping reservation-then-dial until either no slot is
+  free or no more due calls exist.
+- **"Call Now" (immediate) on a batch of contacts now queues overflow instead of failing it.**
+  E.g. 5 contacts selected, only 3 slots free: the first 3 that fit dial immediately; the other 2
+  are converted into `pending` `ScheduledCall` rows (`scheduled_at=now()`) instead of coming back
+  as `"failed"` — the existing scheduler poller picks them up automatically (within
+  `POLL_INTERVAL_SECONDS`, ~30s) the moment a slot frees up. New `ScheduledCallResult.status`
+  value: `"queued"`.
+- **Vobiz's CPS=1 limit respected** whenever more than one call is dialed back-to-back in the same
+  tick/batch (the scheduler dialing multiple due calls, or an immediate batch of several
+  contacts) — successive `place_call()` calls are spaced ~1.1s apart so rapid-fire dialing can't
+  get rejected even while under the concurrency cap.
+- The per-call conversation pipeline itself (STT→KB→LLM→TTS, VAD, checkpoints, all of §7.7-7.10)
+  needed **no changes** — each call already had its own independent `CallSession`/WebSocket/state,
+  with no shared "the current call" global anywhere in that part of the code.
+- **Still out of scope**: multi-*worker* safety (multiple backend processes/replicas) — the
+  advisory lock only protects against races within one process/database, which is what's needed
+  to go from 1→N on a single worker, not real horizontal scaling.
+
 ---
 
 ## 8. Verification Performed
@@ -467,3 +514,4 @@ Every feature above was live-tested against the real Neon database, real provide
 - **§7.7/7.8 (single-active-call stabilization + the two bugs it surfaced): verified against real outbound test calls**, not just unit tests — placed multiple real calls, confirmed the full logged state sequence end-to-end (`DB_COMMITTED_BEFORE_VOBIZ` → ... → `FINALIZE_CALL_COMPLETE`), confirmed a busy-signal call now resolves to `no_answer` immediately instead of wedging the active-call guard, and confirmed the caller-silence false-trigger via real logs (root-caused, fix written, not yet re-verified live at time of writing).
 - **§7.9 (Pinecone KB migration): retrieval side verified against real Pinecone request logs** during both a Test Agent chat and a real phone call (`pinecone.index: Searching namespace ... top_k=6` appearing at the expected point in the turn pipeline). Ingestion side (upload → Pinecone) is code-complete and unit-tested but not yet exercised against a real document re-upload at time of writing.
 - **§7.10 (TTS sample-rate fix): code-complete, unit-tested, resample math verified**, but not yet re-confirmed by ear against a real call at time of writing.
+- **§7.11 (MAX_ACTIVE_CALLS=3): compiles/imports cleanly, unit tests updated and passing** (capacity-based guard, scheduler dialing up to remaining capacity, both against a real Postgres via the existing `TEST_DATABASE_URL`-gated test harness). **Not yet exercised against real simultaneous Vobiz calls** — the advisory-lock reservation logic is standard, well-understood Postgres usage but hasn't been observed under genuine concurrent load in this deployment yet, and the immediate-call queueing (overflow → `"queued"` `ScheduledCall`) hasn't been triggered against a real "5 contacts, 3 slots" batch yet either.

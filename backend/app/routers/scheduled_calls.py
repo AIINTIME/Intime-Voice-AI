@@ -1,4 +1,5 @@
 import logging
+import time
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -11,9 +12,13 @@ from app.models.contact import Contact
 from app.models.scheduled_call import ScheduledCall
 from app.schemas.scheduled_call import ScheduleCallsRequest, ScheduleCallsResponse, ScheduledCallResult
 from app.services import vobiz
-from app.services.call_guard import has_active_call, reap_stale_active_call
+from app.services.call_guard import reap_stale_active_call, reserve_call_slot
 
 logger = logging.getLogger("scheduled_calls")
+
+# Vobiz account limit: 1 call-per-second — see scheduler.py's identical constant. Applied here
+# too since an immediate batch can dial more than one contact back-to-back in one request.
+CPS_SPACING_SECONDS = 1.1
 
 router = APIRouter(prefix="/api/scheduled-calls", tags=["scheduled-calls"])
 
@@ -31,6 +36,7 @@ def schedule_calls(payload: ScheduleCallsRequest, db: Session = Depends(get_db))
     reap_stale_active_call(db)
 
     results: list[ScheduledCallResult] = []
+    dialed_this_request = 0
     for contact_id in payload.contact_ids:
         contact = contacts.get(contact_id)
         if not contact:
@@ -44,16 +50,35 @@ def schedule_calls(payload: ScheduleCallsRequest, db: Session = Depends(get_db))
                 )
                 continue
 
-            # Single-active-call guard (stabilization phase, single-worker deployment only).
-            # Re-checked per contact, not just once before the loop: placing one immediate call
-            # earlier in this same batch makes the next one active too.
-            if has_active_call(db):
+            # Capacity guard (settings.max_active_calls) — re-checked per contact, not just once
+            # before the loop: placing one immediate call earlier in this same batch may fill the
+            # last free slot before the next contact is reached.
+            if not reserve_call_slot(db):
+                # No room right now — queue it instead of failing outright. Scheduling it for
+                # "now" means the existing scheduler poller picks it up automatically (within
+                # ~POLL_INTERVAL_SECONDS) the moment a slot frees up, instead of this contact
+                # being silently dropped and needing a manual retry.
+                queued = ScheduledCall(
+                    contact_id=contact.id,
+                    agent_id=payload.agent_id,
+                    phone=contact.phone,
+                    scheduled_at=datetime.now(timezone.utc),
+                    status="pending",
+                )
+                db.add(queued)
+                db.commit()
                 results.append(
                     ScheduledCallResult(
-                        contact_id=contact_id, status="failed", error="Another outbound call is currently active."
+                        contact_id=contact_id,
+                        status="queued",
+                        scheduled_call_id=queued.id,
+                        error="Another outbound call is currently active — queued, will dial once a slot frees up.",
                     )
                 )
                 continue
+
+            if dialed_this_request > 0:
+                time.sleep(CPS_SPACING_SECONDS)  # Vobiz CPS=1 limit — see module constant above
 
             # Create the Call row before placing the call so its id can be embedded in
             # answer_url — that's how the WebSocket stream handler later resolves which Agent
@@ -97,6 +122,7 @@ def schedule_calls(payload: ScheduleCallsRequest, db: Session = Depends(get_db))
             logger.info("[call=%s] VOBIZ_REQUEST_ACCEPTED vobiz_call_uuid=%s", call.id, call.vobiz_call_uuid)
 
             results.append(ScheduledCallResult(contact_id=contact_id, status="placed", call_id=call.id))
+            dialed_this_request += 1
         else:
             scheduled_call = ScheduledCall(
                 contact_id=contact.id,

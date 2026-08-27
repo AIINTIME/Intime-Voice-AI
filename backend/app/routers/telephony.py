@@ -16,7 +16,7 @@ from app.models.call import Call
 from app.models.contact import Contact
 from app.schemas.telephony import PlaceCallRequest, PlaceCallResponse
 from app.services import conversation_turn, vad, vobiz
-from app.services.call_guard import has_active_call, reap_stale_active_call
+from app.services.call_guard import reap_stale_active_call, reserve_call_slot
 from app.services.call_session import CallSession, CallState, transition_state
 
 logger = logging.getLogger("telephony")
@@ -39,28 +39,6 @@ def _require_telephony_configured() -> None:
         )
     if not settings.vobiz_caller_id:
         raise HTTPException(status_code=400, detail="VOBIZ_CALLER_ID (the 'from' number) is not set.")
-
-
-def _create_call_row(agent_id: uuid.UUID | None, contact_id: uuid.UUID | None) -> uuid.UUID:
-    """Creates the Call row up front so its id can be embedded in answer_url/stream_url —
-    the WebSocket handler needs a way to know which Agent is on this call before Vobiz ever
-    connects back to us."""
-    db = SessionLocal()
-    try:
-        call = Call(
-            contact_id=contact_id,
-            agent_id=agent_id,
-            direction="outbound",
-            started_at=datetime.now(timezone.utc),
-            disposition="in_progress",
-        )
-        db.add(call)
-        db.commit()
-        db.refresh(call)
-        logger.info("[call=%s] DB_COMMITTED_BEFORE_VOBIZ", call.id)
-        return call.id
-    finally:
-        db.close()
 
 
 def _mark_call_failed(call_id: uuid.UUID, error: str) -> None:
@@ -96,16 +74,31 @@ def trigger_outbound_call(payload: PlaceCallRequest):
     which Agent (if any) is attached to this specific call."""
     _require_telephony_configured()
 
+    agent_id = uuid.UUID(payload.agent_id) if payload.agent_id else None
+
+    # Reservation + row creation happen in one session/transaction so the advisory lock (see
+    # call_guard.reserve_call_slot) actually covers the gap between "capacity checked" and "row
+    # committed" — doing them in two separate sessions (as before) would reopen that race window.
     db = SessionLocal()
     try:
         reap_stale_active_call(db)
-        if has_active_call(db):
+        if not reserve_call_slot(db):
             raise HTTPException(status_code=409, detail="Another outbound call is currently active.")
+
+        call = Call(
+            contact_id=None,
+            agent_id=agent_id,
+            direction="outbound",
+            started_at=datetime.now(timezone.utc),
+            disposition="in_progress",
+        )
+        db.add(call)
+        db.commit()  # also releases reserve_call_slot's advisory lock
+        db.refresh(call)
+        call_id = call.id
+        logger.info("[call=%s] DB_COMMITTED_BEFORE_VOBIZ", call_id)
     finally:
         db.close()
-
-    agent_id = uuid.UUID(payload.agent_id) if payload.agent_id else None
-    call_id = _create_call_row(agent_id=agent_id, contact_id=None)
 
     answer_url = f"{settings.public_base_url}/api/telephony/vobiz/answer/{call_id}"
     logger.info("[call=%s] VOBIZ_REQUEST_SENT", call_id)

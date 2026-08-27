@@ -1,7 +1,8 @@
-"""DB-backed tests for the scheduler's single-active-call / single-dial-per-tick behavior
-(app/services/scheduler.py). Same safety rule as test_call_guard.py: NEVER touches
-settings.database_url — only an explicit, separate TEST_DATABASE_URL, skipped entirely if unset
-or unreachable. See test_call_guard.py's module docstring for why that matters.
+"""DB-backed tests for the scheduler's capacity-aware dialing behavior
+(app/services/scheduler.py) — dials up to settings.max_active_calls due calls per tick, not just
+one. Same safety rule as test_call_guard.py: NEVER touches settings.database_url — only an
+explicit, separate TEST_DATABASE_URL, skipped entirely if unset or unreachable. See
+test_call_guard.py's module docstring for why that matters.
 """
 
 import os
@@ -43,6 +44,7 @@ def db_session(monkeypatch):
     monkeypatch.setattr(sch, "SessionLocal", TestSessionLocal)
     monkeypatch.setattr(settings, "public_base_url", "https://example.test")
     monkeypatch.setattr(settings, "vobiz_caller_id", "+10000000000")
+    monkeypatch.setattr(sch.time, "sleep", lambda seconds: None)  # skip real CPS-spacing delays
 
     session = TestSessionLocal()
     session.query(ScheduledCall).delete()
@@ -61,7 +63,8 @@ def _make_contact(session):
     return contact
 
 
-def test_scheduler_skips_when_a_call_is_already_active(db_session, monkeypatch):
+def test_scheduler_skips_when_at_capacity(db_session, monkeypatch):
+    monkeypatch.setattr(settings, "max_active_calls", 1)
     contact = _make_contact(db_session)
     active_call = Call(direction="outbound", started_at=datetime.now(timezone.utc), disposition="in_progress")
     db_session.add(active_call)
@@ -84,12 +87,41 @@ def test_scheduler_skips_when_a_call_is_already_active(db_session, monkeypatch):
     assert due.status == "pending"  # left alone, will be retried once the active call ends
 
 
-def test_scheduler_dials_only_the_earliest_due_call(db_session, monkeypatch):
+def test_scheduler_dials_up_to_remaining_capacity(db_session, monkeypatch):
+    monkeypatch.setattr(settings, "max_active_calls", 2)
     contact = _make_contact(db_session)
     now = datetime.now(timezone.utc)
-    earlier = ScheduledCall(contact_id=contact.id, phone=contact.phone, scheduled_at=now - timedelta(minutes=10), status="pending")
-    later = ScheduledCall(contact_id=contact.id, phone=contact.phone, scheduled_at=now - timedelta(minutes=1), status="pending")
-    db_session.add_all([earlier, later])
+    earliest = ScheduledCall(contact_id=contact.id, phone=contact.phone, scheduled_at=now - timedelta(minutes=10), status="pending")
+    middle = ScheduledCall(contact_id=contact.id, phone=contact.phone, scheduled_at=now - timedelta(minutes=5), status="pending")
+    latest = ScheduledCall(contact_id=contact.id, phone=contact.phone, scheduled_at=now - timedelta(minutes=1), status="pending")
+    db_session.add_all([earliest, middle, latest])
+    db_session.commit()
+
+    place_call_calls = []
+    monkeypatch.setattr(sch.vobiz, "place_call", lambda **kw: place_call_calls.append(kw) or {"request_uuid": "vobiz-abc"})
+
+    sch._place_due_calls()
+
+    # Capacity is 2 — exactly the two earliest-due calls get dialed, the third stays queued.
+    assert len(place_call_calls) == 2
+    db_session.refresh(earliest)
+    db_session.refresh(middle)
+    db_session.refresh(latest)
+    assert earliest.status == "placed"
+    assert middle.status == "placed"
+    assert latest.status == "pending"  # untouched this tick — will go out on a later poll
+
+    active_calls = db_session.query(Call).filter(Call.disposition == "in_progress").all()
+    assert len(active_calls) == 2
+
+
+def test_scheduler_stops_at_capacity_even_with_more_due_calls(db_session, monkeypatch):
+    monkeypatch.setattr(settings, "max_active_calls", 1)
+    contact = _make_contact(db_session)
+    now = datetime.now(timezone.utc)
+    a = ScheduledCall(contact_id=contact.id, phone=contact.phone, scheduled_at=now - timedelta(minutes=10), status="pending")
+    b = ScheduledCall(contact_id=contact.id, phone=contact.phone, scheduled_at=now - timedelta(minutes=5), status="pending")
+    db_session.add_all([a, b])
     db_session.commit()
 
     place_call_calls = []
@@ -98,11 +130,7 @@ def test_scheduler_dials_only_the_earliest_due_call(db_session, monkeypatch):
     sch._place_due_calls()
 
     assert len(place_call_calls) == 1
-    db_session.refresh(earlier)
-    db_session.refresh(later)
-    assert earlier.status == "placed"
-    assert later.status == "pending"  # untouched this tick — will go out on the next poll
-
-    active_calls = db_session.query(Call).filter(Call.disposition == "in_progress").all()
-    assert len(active_calls) == 1
-    assert active_calls[0].vobiz_call_uuid == "vobiz-abc"
+    db_session.refresh(a)
+    db_session.refresh(b)
+    assert a.status == "placed"
+    assert b.status == "pending"

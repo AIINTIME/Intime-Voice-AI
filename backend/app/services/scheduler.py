@@ -6,6 +6,7 @@ loop polling Postgres every POLL_INTERVAL_SECONDS is enough for Phase 1.
 
 import asyncio
 import logging
+import time
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -15,11 +16,15 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.models.scheduled_call import ScheduledCall
 from app.services import vobiz
-from app.services.call_guard import has_active_call, reap_stale_active_call
+from app.services.call_guard import reap_stale_active_call, reserve_call_slot
 
 logger = logging.getLogger("scheduler")
 
 POLL_INTERVAL_SECONDS = 30
+# Vobiz account limit: 1 call-per-second (CPS) — separate from the concurrency cap. If this tick
+# dials more than one call, successive place_call() calls are spaced out by this much so we never
+# fire faster than Vobiz allows, even while under settings.max_active_calls.
+CPS_SPACING_SECONDS = 1.1
 
 _DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
@@ -65,74 +70,90 @@ def _place_due_calls() -> None:
     try:
         reap_stale_active_call(db)
 
-        if has_active_call(db):
-            # Single-active-call guard (stabilization phase, single-worker deployment only —
-            # not safe against multiple scheduler replicas). Left `pending`, not failed: it will
-            # be retried on the next poll once the active call finishes.
-            return
-
         now = datetime.now(timezone.utc)
-        # Only the single earliest due call is dialed per tick — one active call at a time means
-        # there is never a reason to dial more than one here even if several are due.
-        sc = (
-            db.query(ScheduledCall)
-            .filter(ScheduledCall.status == "pending", ScheduledCall.scheduled_at <= now)
-            .order_by(ScheduledCall.scheduled_at.asc())
-            .first()
-        )
-        if sc is None:
-            return
+        dialed_this_tick = 0
 
-        if not settings.public_base_url or not settings.vobiz_caller_id:
-            sc.status = "failed"
-            sc.error = "PUBLIC_BASE_URL or VOBIZ_CALLER_ID not configured"
+        while True:
+            # reserve_call_slot() takes a Postgres advisory lock around the capacity check —
+            # see call_guard.py. Every iteration re-checks capacity, since a slot may have freed
+            # (or another entry point may have taken one) since the last iteration.
+            if not reserve_call_slot(db):
+                # No free slot right now (settings.max_active_calls reached). Any remaining due
+                # rows stay `pending` and are retried on the next poll once a slot frees up.
+                break
+
+            sc = (
+                db.query(ScheduledCall)
+                .filter(ScheduledCall.status == "pending", ScheduledCall.scheduled_at <= now)
+                .order_by(ScheduledCall.scheduled_at.asc())
+                .first()
+            )
+            if sc is None:
+                db.rollback()  # release the reservation's lock — nothing due to dial with it
+                break
+
+            if not settings.public_base_url or not settings.vobiz_caller_id:
+                sc.status = "failed"
+                sc.error = "PUBLIC_BASE_URL or VOBIZ_CALLER_ID not configured"
+                db.commit()
+                break  # a config issue blocks every call this tick, not just this one
+
+            # Left `pending` rather than failed, so the call goes out on the first poll after
+            # the agent's window opens instead of needing to be rescheduled by hand.
+            agent = db.get(Agent, sc.agent_id) if sc.agent_id else None
+            if not _within_outbound_window(agent, now):
+                db.rollback()
+                # Stop this tick rather than skipping to a later due row, to keep the existing
+                # earliest-due-first ordering guarantee simple — this row is retried every tick
+                # until its agent's window opens.
+                break
+
+            # Create the Call row before placing the call so its id can be embedded in
+            # answer_url — that's how the WebSocket stream handler later resolves which Agent
+            # (prompt/voice/LLM/STT config) is attached to this specific call.
+            call = Call(
+                contact_id=sc.contact_id,
+                agent_id=sc.agent_id,
+                direction="outbound",
+                started_at=now,
+                disposition="in_progress",
+            )
+            db.add(call)
+            db.flush()
+            # Committed BEFORE calling Vobiz (not batched with anything else): a WebSocket/webhook
+            # session opened by Vobiz's near-immediate callback must always be able to see this
+            # row. Also releases reserve_call_slot's advisory lock, letting other entry points
+            # make their own reservation while this call's (slower) Vobiz REST call is in flight.
             db.commit()
-            return
+            logger.info("[call=%s] DB_COMMITTED_BEFORE_VOBIZ scheduled_call_id=%s", call.id, sc.id)
 
-        # Left `pending` rather than failed, so the call goes out on the first poll after
-        # the agent's window opens instead of needing to be rescheduled by hand.
-        agent = db.get(Agent, sc.agent_id) if sc.agent_id else None
-        if not _within_outbound_window(agent, now):
-            return
+            answer_url = f"{settings.public_base_url}/api/telephony/vobiz/answer/{call.id}"
+            logger.info("[call=%s] VOBIZ_REQUEST_SENT scheduled_call_id=%s", call.id, sc.id)
+            try:
+                result = vobiz.place_call(to=sc.phone, from_=settings.vobiz_caller_id, answer_url=answer_url)
+            except Exception as e:
+                sc.status = "failed"
+                sc.error = str(e)
+                call.disposition = "failed"
+                call.ended_at = datetime.now(timezone.utc)
+                db.commit()
+                logger.exception("[call=%s] VOBIZ_REQUEST_FAILED scheduled_call_id=%s", call.id, sc.id)
+                # This due call failed, but its slot was never actually used — keep trying to
+                # fill remaining capacity with whatever else is due this tick.
+                continue
 
-        # Create the Call row before placing the call so its id can be embedded in
-        # answer_url — that's how the WebSocket stream handler later resolves which Agent
-        # (prompt/voice/LLM/STT config) is attached to this specific call.
-        call = Call(
-            contact_id=sc.contact_id,
-            agent_id=sc.agent_id,
-            direction="outbound",
-            started_at=now,
-            disposition="in_progress",
-        )
-        db.add(call)
-        db.flush()
-        # Committed BEFORE calling Vobiz (not batched with anything else): a WebSocket/webhook
-        # session opened by Vobiz's near-immediate callback must always be able to see this row.
-        db.commit()
-        logger.info("[call=%s] DB_COMMITTED_BEFORE_VOBIZ scheduled_call_id=%s", call.id, sc.id)
-
-        answer_url = f"{settings.public_base_url}/api/telephony/vobiz/answer/{call.id}"
-        logger.info("[call=%s] VOBIZ_REQUEST_SENT scheduled_call_id=%s", call.id, sc.id)
-        try:
-            result = vobiz.place_call(to=sc.phone, from_=settings.vobiz_caller_id, answer_url=answer_url)
-        except Exception as e:
-            sc.status = "failed"
-            sc.error = str(e)
-            call.disposition = "failed"
-            call.ended_at = datetime.now(timezone.utc)
+            sc.call_id = call.id
+            sc.status = "placed"
+            call.vobiz_call_uuid = result.get("request_uuid")
             db.commit()
-            logger.exception("[call=%s] VOBIZ_REQUEST_FAILED scheduled_call_id=%s", call.id, sc.id)
-            return
-
-        sc.call_id = call.id
-        sc.status = "placed"
-        call.vobiz_call_uuid = result.get("request_uuid")
-        db.commit()
-        logger.info(
-            "[call=%s] VOBIZ_REQUEST_ACCEPTED scheduled_call_id=%s vobiz_call_uuid=%s",
-            call.id, sc.id, call.vobiz_call_uuid,
-        )
+            logger.info(
+                "[call=%s] VOBIZ_REQUEST_ACCEPTED scheduled_call_id=%s vobiz_call_uuid=%s",
+                call.id, sc.id, call.vobiz_call_uuid,
+            )
+            dialed_this_tick += 1
+            if dialed_this_tick >= settings.max_active_calls:
+                break  # no point checking for another slot — we already know none are free
+            time.sleep(CPS_SPACING_SECONDS)
     finally:
         db.close()
 

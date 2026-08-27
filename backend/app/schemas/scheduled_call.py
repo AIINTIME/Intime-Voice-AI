@@ -13,7 +13,10 @@ class ScheduleCallsRequest(CamelModel):
 
 class ScheduledCallResult(CamelModel):
     contact_id: uuid.UUID
-    status: str  # "placed" | "scheduled" | "failed"
+    status: str  # "placed" | "scheduled" | "queued" | "failed"
+    # "queued": an immediate call that couldn't get a free concurrent-call slot right away — it's
+    # been converted into a pending ScheduledCall row instead, and the scheduler poller will dial
+    # it automatically once a slot frees up (see routers/scheduled_calls.py).
     call_id: uuid.UUID | None = None
     scheduled_call_id: uuid.UUID | None = None
     error: str | None = None
