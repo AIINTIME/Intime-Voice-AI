@@ -3,7 +3,6 @@ venv/
 __pycache__/
 *.pyc
 .env
-.env.example
 
 # Node / Frontend
 node_modules/

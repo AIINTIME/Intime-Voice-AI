@@ -1,7 +1,7 @@
 # voiceops-backend
 
-FastAPI backend for the Intime Voice AI / Omni Bound Phase 1 build. See the delivery plan at
-`C:\Users\Admin\.claude\plans\pleases-go-throuhg-on-crispy-bird.md` for full context.
+FastAPI backend for the Intime Voice AI / Omni Bound Phase 1 build. See `../PRD.md` (the repo's
+living product/engineering doc) for full context, architecture, and change history.
 
 ## Setup
 
@@ -10,7 +10,7 @@ FastAPI backend for the Intime Voice AI / Omni Bound Phase 1 build. See the deli
 venv/Scripts/python.exe -m pip install -r backend/requirements.txt
 
 cd backend
-cp .env.example .env   # then fill in DATABASE_URL at minimum
+cp .env.example .env   # then fill in DATABASE_URL at minimum — see PRD.md §5 for what each var does
 ```
 
 ## Run
@@ -34,19 +34,30 @@ Once `DATABASE_URL` points at a real Neon database with the `vector` and `pgcryp
 ../venv/Scripts/python.exe -m alembic upgrade head
 ```
 
-## Credentials/accounts needed from the client to keep unblocking Phase 1
+In deployment, migrations run automatically — `alembic upgrade head` executes in `Dockerfile`'s
+`CMD` before `uvicorn` starts, so there's no separate manual step to remember.
 
-Status as of this build — nothing below is wired to a live account yet, all are placeholders in `.env.example`:
+## Tests
 
-| Needed for | What we need | Status |
+```bash
+../venv/Scripts/python.exe -m pytest
+```
+
+## Credentials / accounts status
+
+All live in `backend/.env` (gitignored) — `.env.example` documents every var this app reads.
+Current status per PRD.md §5:
+
+| Needed for | What's used | Status |
 |---|---|---|
-| Database | Neon project connection string (`DATABASE_URL`) | **Blocking** — nothing runs against a real DB until this lands |
-| Knowledge Base file storage | S3-compatible bucket + access key/secret | Blocking for KB upload work (Day 3-4) |
-| Knowledge Base embeddings | API key for chosen embeddings provider | Blocking for KB retrieval work (Day 3-4) |
-| Voice pipeline — LLM | API key for chosen LLM provider | Blocking for voice pipeline (Day 3+) |
-| Voice pipeline — STT | API key for chosen STT provider | Blocking for voice pipeline (Day 2+) |
-| Voice pipeline — TTS | API key for chosen TTS provider | Blocking for voice pipeline (Day 4+) |
-| Outbound calling | Vobiz outbound SIP trunk host/username/password | Trunk is created on the client's side per the client — need the actual credentials handed to the team to start the outbound connectivity spike |
-| Inbound calling (Phase 1b) | A number linked to the Vobiz inbound trunk | Confirmed not ready yet — off the critical path for now, but flagged so it isn't a last-minute blocker |
+| Database | Neon connection string (`DATABASE_URL`) | **Live** — schema, CRUD, and telephony all run against it |
+| Voice pipeline — LLM | Gemini 2.5 Flash (primary), GPT-4.1-mini (fallback) | **Live** |
+| Voice pipeline — STT | Sarvam (primary), Google STT (fallback — `GOOGLE_STT_API_KEY` currently unset) | **Live** (primary only) |
+| Voice pipeline — TTS | ElevenLabs | **Live** |
+| Knowledge Base embeddings + vector search | Pinecone (`PINECONE_API_KEY`, `PINECONE_INDEX_HOST`) | **Live** — see PRD.md §7.9 |
+| Knowledge Base file storage | S3-compatible bucket + access key/secret | **Not provisioned** — falls back to local disk (`backend/storage/kb/`, gitignored); swappable behind `app/services/storage.py` without touching callers |
+| Outbound calling | Vobiz REST API (`VOBIZ_AUTH_ID`/`VOBIZ_AUTH_TOKEN`), not raw SIP | **Live** — real outbound calls placed and verified, see PRD.md §7 |
+| Inbound calling (Phase 1b) | A number linked to the Vobiz inbound trunk | **Not built** — outbound only in Phase 1, off the critical path |
 
-Everything else in this repo (schema, CRUD API for Contacts) works with zero external credentials and is already built/tested.
+See PRD.md §6 (Known Gaps / Explicit Simplifications) for everything else that's deliberately not
+built yet, and why.
