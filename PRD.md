@@ -2,7 +2,7 @@
 
 **Status as of:** 2026-08-27
 **Scope:** Phase 1 — Agent Studio (Agents + Knowledge Base), Contacts, Calls, Dashboard, **live outbound telephony with a real conversation loop**
-**Repository:** `frontend/Intime-Voice-AI` (Next.js) + `backend` (FastAPI), pushed to `AIINTIME/Intime-Voice-AI` on branch `dev_swap`
+**Repository:** `frontend` (Next.js) + `backend` (FastAPI), pushed to `AIINTIME/Intime-Voice-AI` on branch `dev_swap`
 
 ---
 
@@ -18,12 +18,21 @@ Intime Voice AI (product name in the frontend: **Omni Bound**) is a voice-AI ope
 
 ```
 Development/                          (monorepo root, git repo: AIINTIME/Intime-Voice-AI)
-├── frontend/Intime-Voice-AI/         Next.js 16 (App Router), React 19, TypeScript
-│   ├── app/(app)/...                 Pages (Agent Studio, Calls, Contacts, Dashboard, etc.)
-│   ├── components/                   UI components, incl. Agent Builder tabs, Schedule Calls / Add Contact modals
-│   └── lib/api/                      Typed fetch clients for the FastAPI backend
-│       ├── agents.ts, contacts.ts, knowledge.ts, calls.ts, dashboard.ts, scheduled-calls.ts
-│       └── providers.ts, llm.ts, tts.ts
+├── frontend/                         Next.js 16 (App Router), React 19, TypeScript
+│   └── src/                          Feature-sliced layout (restructured 2026-09-04, see below)
+│       ├── app/                      Routes only — thin page.tsx/layout.tsx files
+│       │   ├── (marketing)/          Public landing page
+│       │   └── (app)/                Logged-in product shell (Agent Studio, Calls, Dashboard, etc.)
+│       ├── features/<name>/          One folder per domain, each owning its own:
+│       │   ├── components/           feature UI
+│       │   ├── api/                  typed fetch clients for the FastAPI backend (where applicable)
+│       │   ├── data/                 mock/demo data (until the backend endpoint lands)
+│       │   └── context/              feature-local React context (e.g. settings)
+│       ├── components/               Cross-feature shared only: ui/ (primitives), layout/ (sidebar, top-bar)
+│       ├── providers/                App-wide providers (theme, i18n composition)
+│       ├── lib/                      Core infra only: api/client.ts (base fetch wrapper), i18n/, utils.ts
+│       ├── config/                   nav.ts (sidebar directory)
+│       └── types/                    Shared cross-feature types
 └── backend/                          FastAPI (Python), SQLAlchemy + Alembic
     ├── app/
     │   ├── models/                   SQLAlchemy ORM models (agents, contacts, calls, scheduled_calls, knowledge_*, tools, sip_trunks)
@@ -42,7 +51,7 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
     └── scripts/                      One-off raw-SIP connectivity spikes (superseded — see §7)
 ```
 
-**Data flow (CRUD/UI):** Frontend pages call typed functions in `lib/api/*.ts` → FastAPI routers → SQLAlchemy models → Neon Postgres. Pydantic schemas use a shared `CamelModel` base so the wire format is camelCase, matching the frontend's existing field naming with no translation layer needed on either side.
+**Data flow (CRUD/UI):** Frontend pages call typed functions in each feature's `src/features/<name>/api/*.ts` (built on the shared `src/lib/api/client.ts` wrapper) → FastAPI routers → SQLAlchemy models → Neon Postgres. Pydantic schemas use a shared `CamelModel` base so the wire format is camelCase, matching the frontend's existing field naming with no translation layer needed on either side.
 
 **Data flow (live call):** `POST /api/telephony/vobiz/call` (or the scheduler/Schedule-Calls path) creates a `Call` row, then calls Vobiz's REST API to place the call. Vobiz POSTs back to `/api/telephony/vobiz/answer/{call_id}` once the human picks up; the response is Voice XML forking the call's audio to a WebSocket (`/api/telephony/vobiz/stream?call_id=...`). From there, `app/services/conversation_turn.py` runs a real STT → Knowledge Base retrieval → LLM → TTS loop per caller utterance, using that specific `Call`'s attached `Agent` for every provider/prompt/voice choice.
 
@@ -50,7 +59,7 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
 
 | Layer | Choice | Notes |
 |---|---|---|
-| Frontend framework | Next.js 16 (App Router), React 19, TypeScript | Pre-existing; a modified/custom Next.js build (see `frontend/Intime-Voice-AI/AGENTS.md`) |
+| Frontend framework | Next.js 16 (App Router), React 19, TypeScript | Pre-existing; a modified/custom Next.js build (see `frontend/AGENTS.md`) |
 | Styling | Tailwind CSS, custom neumorphic design system | Pre-existing |
 | Backend framework | FastAPI (Python 3.13) | Chosen by client, replacing an earlier Node/Express spike |
 | ORM / migrations | SQLAlchemy 2.0 + Alembic | Migrations now run automatically on container start (`backend/Dockerfile`) — no separate manual step |
@@ -68,7 +77,7 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
 ### 3.1 Agent Studio → Agents
 
 **Backend:** `app/models/agent.py`, `app/schemas/agent.py`, `app/routers/agents.py`
-**Frontend:** `app/(app)/agent-studio/agents/`, `components/agent-studio/agent-builder/`
+**Frontend:** `src/app/(app)/agent-studio/agents/`, `src/features/agent-studio/components/agent-builder/`
 
 - Full CRUD (list with search/client/status filters, get, create, update, delete, status change) against Neon.
 - **Create and Edit share one UI.** "New Agent" creates a minimal draft record via `POST /api/agents` and immediately opens the same builder page used for editing — there is no separate creation wizard anymore.
@@ -86,7 +95,7 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
 ### 3.2 Agent Studio → Knowledge Base ("Knowledge Graph")
 
 **Backend:** `app/models/knowledge.py`, `app/routers/knowledge.py`, `app/services/{text_extraction,chunking,embeddings,storage,kb_retrieval}.py`
-**Frontend:** `app/(app)/agent-studio/knowledge-base/`, `components/agent-studio/agent-builder/tabs/knowledge-tab.tsx`
+**Frontend:** `src/app/(app)/agent-studio/knowledge-base/`, `src/features/agent-studio/components/agent-builder/tabs/knowledge-tab.tsx`
 
 > Confirmed with the client that "Knowledge Graph" refers to this document/RAG feature, not a literal entity-relationship graph — no graph feature exists in the codebase.
 
@@ -99,7 +108,7 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
 ### 3.3 Contacts
 
 **Backend:** `app/models/contact.py`, `app/routers/contacts.py`
-**Frontend:** `app/(app)/calls/contacts/`, `components/calls/{add-contact-modal,schedule-calls-modal,contact-detail-drawer}.tsx`
+**Frontend:** `src/app/(app)/calls/contacts/`, `src/features/calls/components/{add-contact-modal,schedule-calls-modal,contact-detail-drawer}.tsx`
 
 - Full CRUD with search/tag filtering and pagination. **`client` is now optional** (was `NOT NULL`) — contacts aren't inherently scoped to one client the way Agents are, so the field and its filter dropdown were removed from the Contacts UI; existing data is untouched, the column just isn't required or filtered on anymore.
 - **Add Contact is now a real, working button** (previously a `createContact()` function existed but no UI ever called it) — Name, Phone, Email (new field), Tags.
@@ -113,7 +122,7 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
 ### 3.4 Calls
 
 **Backend:** `app/routers/calls.py`
-**Frontend:** `app/(app)/calls/page.tsx`, `components/calls/call-detail-drawer.tsx`
+**Frontend:** `src/app/(app)/calls/page.tsx`, `src/features/calls/components/call-detail-drawer.tsx`
 
 - `GET /api/calls` — search, direction, disposition, agent, breach-tag, and `since_days` date-range filters.
 - `GET /api/calls/{id}`, `PATCH /api/calls/{id}` (QA breach-tag editing).
@@ -123,7 +132,7 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
 ### 3.5 Dashboard
 
 **Backend:** `app/routers/dashboard.py`, `app/services/phone_country.py`
-**Frontend:** `app/(app)/dashboard/page.tsx`, `components/dashboard/*`
+**Frontend:** `src/app/(app)/dashboard/page.tsx`, `src/features/dashboard/components/*`
 
 - `GET /api/dashboard/kpis`, `/call-volume`, `/country-volume` — all real aggregations over `calls`/`contacts`, now reflecting real call activity instead of an empty-state baseline.
 
@@ -537,6 +546,7 @@ Every feature above was live-tested against the real Neon database, real provide
 - Calls/Dashboard: real call data now populates every KPI/chart/aggregate — verified by placing real calls and confirming the numbers move accordingly, not just by seeding/deleting test rows.
 - **Telephony: multiple real outbound phone calls placed and completed**, including a full multi-turn conversation with an agent using a real system prompt, a real attached Knowledge Base collection, and a real transcript confirmed against the database afterward.
 - Frontend: `npx tsc --noEmit` passes clean after every change described above; backend imports and route registration verified after every schema/router change.
+- **Frontend restructure to `src/` + feature-sliced layout (2026-09-04):** removed a stray nested `frontend/Intime-Voice-AI/` directory (build artifacts plus one tracked stray `package-lock.json` — this had also been wrongly documented as the frontend's real path in §2, now fixed) and a stray `frontend/frontend/` build-cache directory, both caused by Next/Turbopack inferring the wrong workspace root; `next.config.ts` now pins `turbopack.root`/`outputFileTracingRoot` so they can't reappear. Moved `app/`, `components/`, `lib/` under `src/`, split each into `src/features/<domain>/{components,api,data,context}` (only genuinely shared code stayed in `src/components/ui`, `src/components/layout`, `src/lib`, `src/providers`, `src/config`), and split the old catch-all `lib/mock-data.ts` by consumer into `dashboard`, `campaigns`, and `settings` feature data. Verified with `npx tsc --noEmit` (0 errors), `next build` (all 34 routes compiled, no workspace-root warning, no stray dirs regenerated), and a real `next start` smoke test (200 OK on `/`, `/dashboard`, `/agent-studio/agents`, `/calls/contacts`, `/campaigns/customer-support`, `/settings`, `/widgets/roi-calculator`). No component logic, routes, or backend code changed — import paths only.
 - **§7.5 (protected greeting) and §7.6 (webrtcvad speech classification): built, confirmed to build/install cleanly in the real CI and Docker deploy pipeline, not yet confirmed against a real live call** — unlike everything else in this section. Real-call verification (talk over the greeting loudly and confirm it doesn't cut off; confirm normal barge-in still works from turn 2 onward; play loud background noise near the caller's end and confirm it no longer false-triggers a barge-in) is the next step before this can be marked verified the same way the rest of §7 is.
 - **§7.5's AEC attempt was reverted, not shipped** — confirmed broken via two separate real deploy failures (a CI build failure, then a production startup crash), not a guess; see §7.5 for the full writeup. `app/services/aec.py` no longer exists in the codebase.
 - **§7.7/7.8 (single-active-call stabilization + the two bugs it surfaced): verified against real outbound test calls**, not just unit tests — placed multiple real calls, confirmed the full logged state sequence end-to-end (`DB_COMMITTED_BEFORE_VOBIZ` → ... → `FINALIZE_CALL_COMPLETE`), confirmed a busy-signal call now resolves to `no_answer` immediately instead of wedging the active-call guard, and confirmed the caller-silence false-trigger via real logs (root-caused, fix written, not yet re-verified live at time of writing).

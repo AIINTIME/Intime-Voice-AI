@@ -24,3 +24,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# stray workspace-root artifacts (see next.config.ts turbopack.root)
+/Intime-Voice-AI/
+/frontend/
