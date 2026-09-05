@@ -1,13 +1,14 @@
-"""Knowledge Base retrieval backed by Pinecone's integrated-embedding index — Pinecone computes
-the query embedding itself server-side (the model configured on the index, e.g.
-multilingual-e5-large), so this module only ever sends/receives text and metadata, never raw
-vectors. Ingestion is still manual (via the Pinecone console) as of this writing — this only
-covers the retrieval side. See app/services/kb_retrieval.py for the caller.
+"""Knowledge Base retrieval backed by a plain (non-integrated-embedding) Pinecone index — the
+Pinecone index in use here has no embedding model attached, so this module computes embeddings
+itself via OpenAI (see app/services/embeddings.py) and upserts/queries raw vectors through
+Pinecone's vectors API, rather than the text-based records API (which requires an index created
+with Pinecone-hosted integrated embedding, which this one is not).
 
 API verified directly against the installed `pinecone` package (v9.1.0) source, not assumed from
-docs: `Index.search(namespace=, top_k=, inputs={"text": ...}, fields=[...])` returns a
-`SearchRecordsResponse` whose hits are at `response.result.hits`, each a `Hit` with `.id`,
-`.score`, `.fields` (dict).
+docs: `Index.upsert(namespace=, vectors=[{"id","values","metadata"}, ...])` and
+`Index.query(namespace=, top_k=, vector=[...], include_metadata=True)` returns a `QueryResponse`
+whose matches are at `response.matches`, each a `ScoredVector` with `.id`, `.score`, `.metadata`
+(dict, populated only when `include_metadata=True`).
 """
 
 import logging
@@ -16,6 +17,7 @@ from pinecone import Pinecone
 
 from app.config import settings
 from app.providers.errors import ProviderNotConfigured
+from app.services.embeddings import embed_query, embed_texts
 
 logger = logging.getLogger("vector_store")
 
@@ -33,21 +35,28 @@ def _get_index():
     return _index
 
 
-# Pinecone's per-request limit for text-based upserts (integrated-embedding indexes) — larger
-# batches are rejected, since each record has to be embedded server-side before it's stored.
+# Conservative per-request cap for raw-vector upserts (keeps each request comfortably under
+# Pinecone's request-size limit given ~1024 floats + text metadata per vector).
 _UPSERT_BATCH_SIZE = 96
 
 
 def upsert(records: list[dict], namespace: str | None = None) -> None:
     """Each record must have an `_id` plus a `text` field (and any extra metadata fields, e.g.
-    `source`, `chunk_index`) — Pinecone embeds `text` server-side. Batches into groups of
+    `source`, `chunk_index`) — `text` is embedded here via OpenAI before being sent to Pinecone as
+    a vector, since this index has no server-side embedding model. Batches into groups of
     `_UPSERT_BATCH_SIZE` automatically."""
     if not records:
         return
     index = _get_index()
     ns = namespace or settings.pinecone_namespace
-    for i in range(0, len(records), _UPSERT_BATCH_SIZE):
-        index.upsert_records(namespace=ns, records=records[i : i + _UPSERT_BATCH_SIZE])
+    texts = [r["text"] for r in records]
+    embedded = embed_texts(texts)
+    vectors = [
+        {"id": r["_id"], "values": values, "metadata": {k: v for k, v in r.items() if k != "_id"}}
+        for r, values in zip(records, embedded)
+    ]
+    for i in range(0, len(vectors), _UPSERT_BATCH_SIZE):
+        index.upsert(namespace=ns, vectors=vectors[i : i + _UPSERT_BATCH_SIZE])
 
 
 # Pinecone caps a delete-by-id request at 1000 ids.
@@ -90,18 +99,19 @@ def search(query: str, top_k: int, namespace: str | None = None) -> list[dict]:
         return []
 
     index = _get_index()
-    response = index.search(
+    query_vector = embed_query(query)
+    response = index.query(
         namespace=namespace or settings.pinecone_namespace,
         top_k=top_k,
-        inputs={"text": query},
-        fields=["text", "source"],
+        vector=query_vector,
+        include_metadata=True,
     )
     return [
         {
-            "id": hit.id,
-            "text": hit.fields.get("text", ""),
-            "source": hit.fields.get("source", ""),
-            "score": hit.score,
+            "id": match.id,
+            "text": match.metadata.get("text", ""),
+            "source": match.metadata.get("source", ""),
+            "score": match.score,
         }
-        for hit in response.result.hits
+        for match in response.matches
     ]

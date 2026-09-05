@@ -3,7 +3,8 @@ from openai import OpenAI
 from app.config import settings
 from app.providers.errors import ProviderNotConfigured
 
-EMBEDDING_MODEL = "text-embedding-3-small"  # 1536 dims — must match knowledge_chunks.embedding's Vector(1536)
+EMBEDDING_MODEL = "text-embedding-3-large"
+EMBEDDING_DIMENSIONS = 1024  # must match the Pinecone index's configured dimension (see vector_store.py)
 
 _client: OpenAI | None = None
 
@@ -20,7 +21,7 @@ def _get_client() -> OpenAI:
 def embed_texts(texts: list[str]) -> list[list[float]]:
     if not texts:
         return []
-    response = _get_client().embeddings.create(model=EMBEDDING_MODEL, input=texts)
+    response = _get_client().embeddings.create(model=EMBEDDING_MODEL, input=texts, dimensions=EMBEDDING_DIMENSIONS)
     return [item.embedding for item in response.data]
 
 

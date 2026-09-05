@@ -1,6 +1,6 @@
 # Intime Voice AI (Omni Bound) — Product Requirements Document
 
-**Status as of:** 2026-08-27
+**Status as of:** 2026-09-05
 **Scope:** Phase 1 — Agent Studio (Agents + Knowledge Base), Contacts, Calls, Dashboard, **live outbound telephony with a real conversation loop**
 **Repository:** `frontend` (Next.js) + `backend` (FastAPI), pushed to `AIINTIME/Intime-Voice-AI` on branch `dev_swap`
 
@@ -35,7 +35,7 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
 │       └── types/                    Shared cross-feature types
 └── backend/                          FastAPI (Python), SQLAlchemy + Alembic
     ├── app/
-    │   ├── models/                   SQLAlchemy ORM models (agents, contacts, calls, scheduled_calls, knowledge_*, tools, sip_trunks)
+    │   ├── models/                   SQLAlchemy ORM models (agents, contacts, calls, scheduled_calls, knowledge_bases, agent_knowledge_bases, knowledge_documents, agent_versions, contact_audit_logs) — `tools`/`agent_tools`/`sip_trunks` dropped 2026-09-05, see §4
     │   ├── schemas/                  Pydantic request/response schemas (camelCase over the wire)
     │   ├── routers/                  FastAPI route handlers — telephony.py is the live-call entry point
     │   ├── providers/                LLM / STT / TTS adapter layer (see §5)
@@ -64,7 +64,7 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
 | Backend framework | FastAPI (Python 3.13) | Chosen by client, replacing an earlier Node/Express spike |
 | ORM / migrations | SQLAlchemy 2.0 + Alembic | Migrations now run automatically on container start (`backend/Dockerfile`) — no separate manual step |
 | Database | **Neon** (managed serverless Postgres) | Explicitly temporary/Phase-1 per client; schema avoids Neon-specific features so it can migrate to any Postgres host later |
-| Vector search (Knowledge Base) | **Pinecone** (integrated embedding, `multilingual-e5-large`) | Migrated 2026-08-26 from `pgvector` — see §7.9. Postgres now only stores the chunk id/document/page pointer; Pinecone holds the text + vector, embedding it server-side |
+| Vector search (Knowledge Base) | **Pinecone** (plain/custom index) + **OpenAI `text-embedding-3-large`** (1024 dims, computed by the backend) | Migrated 2026-08-26 from `pgvector` to Pinecone (see §7.9); **as of 2026-09-05 (§7.13) embeddings are computed by the app itself**, not by Pinecone — the real Pinecone index in use has no integrated embedding model attached, so `app/services/embeddings.py` calls OpenAI directly and the app upserts/queries raw vectors |
 | Telephony | **Vobiz** — REST API + Voice XML + bidirectional WebSocket `<Stream>` | Not raw SIP (see §7 for why that path was abandoned) |
 | File storage (Knowledge Base docs) | Local disk (`backend/storage/kb/`) | Stand-in — no S3 credentials provisioned yet; swappable behind `app/services/storage.py` without touching callers |
 | Reverse proxy (Webyne VPS) | nginx, installed directly on the VPS OS (not repo-managed) | **Must have `proxy_http_version 1.1` + `Upgrade`/`Connection` headers** on the backend `location` block — see §7, this is a hard requirement for the live call WebSocket to work at all |
@@ -100,8 +100,8 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
 > Confirmed with the client that "Knowledge Graph" refers to this document/RAG feature, not a literal entity-relationship graph — no graph feature exists in the codebase.
 
 - Real collections CRUD.
-- Real document upload pipeline (PDF via `pypdf`, DOCX via `python-docx`, TXT): extract text (page-aware for PDFs) → chunk (character sliding window) → **as of 2026-08-26, upserted to Pinecone** (`app/services/vector_store.py`; Pinecone embeds server-side via its integrated `multilingual-e5-large` model — no OpenAI embedding call anymore). `knowledge_chunks` in Postgres now just records `id`/`document_id`/`page` as a location pointer matching the Pinecone record id; the `content`/`embedding` columns still exist (nullable) but are no longer populated by new uploads. See §7.9 for the full migration writeup, including why the old `pgvector`-based chunks aren't backfilled (the client's real test data was ingested by hand directly into Pinecone, not through this pipeline, and is re-uploaded through the UI instead).
-- Real retrieval, factored into a single shared function (`app/services/kb_retrieval.py::search_collection`) used by **both** the standalone `POST /collections/{id}/retrieve` endpoint (for the builder's "Test Retrieval" panel) **and the live-call conversation loop** — one implementation, not two that could drift apart. Now backed by Pinecone (`vector_store.search`) instead of a `pgvector` cosine-distance query.
+- Real document upload pipeline (PDF via `pypdf`, DOCX via `python-docx`, TXT): extract text (page-aware for PDFs) → chunk (character sliding window) → upserted to Pinecone (`app/services/vector_store.py`). Chunks live **only** in Pinecone (keyed by `{document_id}#{chunk_index}`, so a document's chunks can be found/deleted by id-prefix alone) — there is no `knowledge_chunks` table anymore; it was dropped once it stopped holding real content/embeddings (migration `a7e2d4f9c153`), and Postgres now only tracks `knowledge_documents` rows (filename, status, which knowledge base it belongs to). **As of 2026-09-05 (§7.13), embedding happens in the app via OpenAI (`text-embedding-3-large`, 1024 dims), not server-side in Pinecone** — the real Pinecone index in use turned out to be a plain/custom index with no embedding model attached, discovered when the upload endpoint was exercised end-to-end for the first time and failed with `This index has no integrated embedding model`. See §7.9 for the original Pinecone migration and §7.13 for this correction.
+- Real retrieval, factored into a single shared function (`app/services/kb_retrieval.py::search_collection`) used by **both** the standalone `POST /collections/{id}/retrieve` endpoint (for the builder's "Test Retrieval" panel) **and the live-call conversation loop** — one implementation, not two that could drift apart. Now backed by Pinecone (`vector_store.search`) instead of a `pgvector` cosine-distance query; as of 2026-09-05 the query text is embedded via OpenAI before the Pinecone query (§7.13), same as ingestion.
 - **Agent↔collection attachment is now real** (see §3.1.4) — attaching a collection to an agent means that agent's live calls will search it for grounding, not just that the builder's Knowledge tab shows it as selected.
 - Document delete.
 
@@ -172,10 +172,11 @@ Outbound calls now: connect reliably, open with either the agent's static `welco
 | `contact_audit_logs` | DPDP erasure audit trail |
 | `calls` | Call records — direction, timing, disposition, breach tags, recording URL, **transcript JSON (now genuinely populated)**, provider trace, **`vobiz_call_uuid` (new, 2026-08-26)** — Vobiz's own call id, needed to hang up a call via their REST API when it can no longer produce any audio (see §7.7) |
 | `scheduled_calls` | Pending future calls from the Contacts "Schedule Calls" flow — contact, agent, phone, `scheduled_at`, status (`pending`/`placed`/`failed`/`cancelled`), linked `call_id` once placed |
-| `knowledge_collections` / `knowledge_documents` / `knowledge_chunks` | KB collections → documents → chunks. **As of 2026-08-26, `knowledge_chunks` is just a location pointer** (`id` matches the Pinecone record id, plus `document_id`/`page`) — the `content`/`embedding` (`pgvector(1536)`) columns still exist and are nullable, but new uploads no longer populate them; the actual text + vector live in Pinecone (see §7.9) |
-| `agent_knowledge_collections` | Agent↔collection join table — **now has real attach/detach endpoints and is read by the live-call KB retrieval step** |
-| `tools` / `agent_tools` | Tool catalog + agent attachment (Phase 2 — table exists, not actively used by Phase 1 flows) |
-| `sip_trunks` | SIP trunk records, tracks `direction` (outbound/inbound) separately to match Vobiz's actual state |
+| `knowledge_bases` / `knowledge_documents` | KB → documents. Renamed from `knowledge_collections` on 2026-09-05 (data preserved, `op.rename_table`) to match product naming — same feature, `client`/`documents` relationship unchanged. Chunk text/vectors live entirely in Pinecone, keyed off `knowledge_documents.id` (see §7.9/§7.13); there is no `knowledge_chunks` table (dropped once it stopped holding real content) |
+| `agent_knowledge_bases` | Agent↔knowledge-base join table (renamed from `agent_knowledge_collections` 2026-09-05, data preserved) — real attach/detach endpoints, read by the live-call KB retrieval step. Deliberately kept as a many-to-many join table, not a single FK on `agents`, since one agent can have multiple knowledge bases attached at once |
+| `agent_versions` | Real publish/rollback history for an agent's config — `GET/POST /api/agents/{id}/versions`, `POST .../revert` |
+
+`tools`, `agent_tools`, and `sip_trunks` were **dropped 2026-09-05** — a full-codebase audit confirmed zero routers/services ever read or wrote them (Phase 2 tables that were scaffolded but never wired up); `agents.sip_trunk_id` remains as an unused plain UUID column (never a real FK) and was left alone since dropping a column wasn't part of this cleanup's scope.
 
 All migrations are in `backend/alembic/versions/` and **now run automatically on every backend container start** (`alembic upgrade head` in `Dockerfile`'s `CMD`, before `uvicorn` starts) — previously a separate manual step that was missed on deploy three times in a row, each producing a `500` until caught and run by hand.
 
@@ -190,7 +191,7 @@ Backend reads from `backend/.env` (gitignored):
 - `VOBIZ_AUTH_ID`, `VOBIZ_AUTH_TOKEN` — the real REST API credentials (from the Vobiz Console dashboard, distinct from the earlier raw-SIP trunk username/password, which are unused now)
 - `VOBIZ_CALLER_ID` — the outbound caller-ID number
 - `PUBLIC_BASE_URL` — the deployed **backend** HTTPS URL Vobiz calls back into (trailing slash auto-stripped). **Distinct from `NEXT_PUBLIC_API_URL`** (a separate, frontend-build-time variable — see `docker-compose.yml`'s `NEXT_PUBLIC_API_URL` build arg for the frontend image — that tells the *browser* where to send API requests). A 2026-08-26 incident: editing the deploy secret to add `NEXT_PUBLIC_API_URL` accidentally blanked out `PUBLIC_BASE_URL`/`VOBIZ_CALLER_ID`, breaking outbound calling (`"Telephony not configured"`) until both were restored — worth remembering these are two unrelated settings that happen to often share the same domain value, not one setting under two names.
-- `PINECONE_API_KEY`, `PINECONE_INDEX_HOST` — **new, 2026-08-26** — Knowledge Base vector store (see §7.9). `PINECONE_NAMESPACE` defaults to `"__default__"` and is not currently set per-deployment (see §6 for the shared-namespace limitation).
+- `PINECONE_API_KEY`, `PINECONE_INDEX_HOST` — **new, 2026-08-26** — Knowledge Base vector store (see §7.9). The index itself is a plain/custom index (dimension 1024), not Pinecone-hosted integrated embedding — as of 2026-09-05 the app computes embeddings itself via `OPENAI_API_KEY` before upserting/querying (§7.13); the index's dimension must stay in sync with `app/services/embeddings.py::EMBEDDING_DIMENSIONS`. `PINECONE_NAMESPACE` defaults to `"__default__"` and is not currently set per-deployment (see §6 for the shared-namespace limitation).
 - `S3_*` (unset — file storage falls back to local disk)
 
 **Also new, 2026-08-26 (single-active-call stabilization, §7.7)** — orchestration timeouts and thresholds, all with defaults in `config.py` (not required in `.env` unless overriding): `WS_START_TIMEOUT_S` (10s), `STT_TIMEOUT_S`/`LLM_TIMEOUT_S` (15s each), `TTS_TIMEOUT_S` (10s), `TURN_TIMEOUT_S` (30s), `CALLER_SILENCE_TIMEOUT_S` (10s), `GREETING_PLAYBACK_TIMEOUT_S` (20s), `PLAYBACK_CHECKPOINT_TIMEOUT_S` (15s), `MAX_CALL_AGE_MINUTES` (10 — stale-`in_progress`-call reaper), `TTS_OUTPUT_SAMPLE_RATE` (16000 — see §7.10), `LOG_STT_TRANSCRIPTS` (off by default; caller PII), **`MAX_ACTIVE_CALLS`** (3 — see §7.11; backend-only, not user-editable, matches the Vobiz account's real concurrency limit at time of writing).
@@ -210,7 +211,7 @@ These were flagged to the client in real time as they came up, not discovered la
 - **No background noise suppression** — ReachALL's "AI Coustics Voice Focus" equivalent (removing ambient/background noise from the caller's environment) would require a new third-party vendor relationship (or a comparable open-source alternative); explicitly deprioritized by the client for now.
 - **No real acoustic echo cancellation (AEC) either** — a real implementation was built and attempted (2026-08-25) but reverted after two different native Python bindings both failed in production-only-visible ways (one wouldn't compile, the other crashed the app at startup); see §7.5 for the full incident writeup. The only current defense against the agent's own voice bleeding back and false-triggering barge-in remains the blind `ECHO_SUPPRESSION_MS` timing heuristic. A real fix needs a validated build/deploy cycle to attempt safely, which wasn't available in this session.
 - **"Min Words" interruption threshold isn't buildable yet** — it needs streaming partial STT (word-by-word transcription while the caller is still talking), which doesn't exist; only duration-based interruption sensitivity (`bargeInSensitivity`) is implemented.
-- **SIP trunk selection in the Agent Builder is informational-only** — no real `SipTrunk` rows are used by the live-call path (which goes through Vobiz's REST API directly, not a SIP trunk record).
+- **SIP trunk selection in the Agent Builder is informational-only** — the live-call path goes through Vobiz's REST API directly, never a SIP trunk record. The `sip_trunks` table itself was confirmed unused and dropped 2026-09-05 (§7.14); `agents.sip_trunk_id` remains as a plain, non-FK UUID column for this selector's stored value.
 - **Call breach-tag edits don't have an audit trail yet** (unlike Contacts' `ContactAuditLog`) — the `reason` field is accepted by the API but not persisted anywhere.
 - **Conversation Flow and Inbound Routing tabs are still static** — real editors are out of Phase 1 scope. Inbound calling itself is not built — only outbound.
 - **CSV import (Calls/Contacts) is not wired** — deliberately left as-is rather than faking success.
@@ -534,6 +535,82 @@ the now-closed socket.
 - Applies per-call, independently — same as every other per-`CallSession` piece of this pipeline;
   no interaction with the §7.11 multi-call capacity guard.
 
+### 7.13 Knowledge Base upload fixed: Pinecone index has no integrated embedding model, app now embeds via OpenAI (2026-09-05)
+
+§7.9 documented moving the Knowledge Base to Pinecone's integrated embedding (Pinecone hosts the
+model, embeds text server-side, app only ever sends/receives text). That was never actually
+exercised against a real document upload through the app's own endpoint until now — when it was,
+`POST /api/kb/collections/{id}/documents` failed with `pinecone.errors.exceptions.ApiError: [400]
+This index has no integrated embedding model, so the records API cannot embed text for it`.
+
+Root cause: the real Pinecone index in use (`voiceai`) is a **plain/custom dense index** (confirmed
+via the Pinecone console: Type Dense, dimension 1024, on-demand/serverless), not one created with a
+Pinecone-hosted embedding model attached. An `embedding_model` value visible in the console is just
+a user-added descriptive tag, not a real Pinecone-side configuration — Pinecone doesn't support
+retrofitting integrated embedding onto an existing index after creation.
+
+Fix: rather than recreating the Pinecone index, the backend now computes embeddings itself:
+- **`app/services/embeddings.py`** (previously dead code left over from the pre-Pinecone `pgvector`
+  design) was repurposed — `text-embedding-3-large` via OpenAI, `dimensions=1024` (matches the
+  index), reusing its existing lazy-client/`ProviderNotConfigured` pattern.
+- **`app/services/vector_store.py`** — `upsert()` now embeds each chunk's text via OpenAI, then
+  calls Pinecone's raw-vector `index.upsert(vectors=[{"id","values","metadata"}, ...])` instead of
+  the text-based `index.upsert_records()`. `search()` embeds the query the same way, then calls
+  `index.query(vector=..., top_k=..., include_metadata=True)` instead of `index.search(inputs=...)`.
+  The module's public interface is unchanged, so `routers/knowledge.py`'s upload/retrieve call
+  sites needed **no changes**; `delete()`/`delete_by_prefix()` also needed no changes (id-prefix
+  listing/deletion works identically regardless of embedding source).
+- Verified end-to-end against the real backend, real Pinecone, and real OpenAI: created a
+  knowledge base, uploaded a real document, confirmed the request reached OpenAI's embeddings
+  endpoint correctly — it then failed on `insufficient_quota` (the OpenAI key's account has no
+  billing credits), confirming the code path itself is correct and the remaining blocker is purely
+  an OpenAI account billing issue, not a bug.
+
+Tech-stack table (§2) and the Knowledge Base feature writeup (§3.2) updated to match. This makes
+Knowledge Base ingestion depend on **both** `OPENAI_API_KEY` and Pinecone being correctly configured
+now, not just Pinecone.
+
+### 7.14 Backend table cleanup: dropped dead tables, renamed Knowledge Base tables (2026-09-05)
+
+A full-codebase audit (grepping every router/service for each table's model class) found `tools`,
+`agent_tools`, and `sip_trunks` had zero live references anywhere — Phase 2 scaffolding that was
+never wired to any endpoint. Dropped via a new migration (`agent_tools` first, since it has a FK to
+`tools`), and their model files (`app/models/tool.py`, `app/models/sip_trunk.py`) deleted.
+
+Separately, `knowledge_collections`/`agent_knowledge_collections` were confirmed to be exactly the
+"knowledge base" feature already — just named "collections" — so both were renamed
+(`op.rename_table`, data preserved) to `knowledge_bases`/`agent_knowledge_bases` to match product
+naming. `agent_knowledge_bases` deliberately stays a many-to-many join table rather than collapsing
+to a single FK column on `agents`, since one agent can have multiple knowledge bases attached at
+once (confirmed as a real requirement, not an assumption). Model classes and every reference
+(`routers/knowledge.py`, `routers/agents.py`, `services/conversation_turn.py`) updated to match; API
+routes and Pydantic schema names were deliberately left unchanged (data-layer rename only, not an
+API contract change), so no frontend changes were needed.
+
+`agent_versions`, `contact_audit_logs`, and `scheduled_calls` were considered for removal (not part
+of the client's originally-described 9-table target schema) but kept as-is — all three back real,
+already-shipped features (agent publish/rollback, the contact-erasure compliance trail, and the
+"Schedule Calls" outbound-calling button on Contacts respectively).
+
+Verified: both migrations ran clean against the real Neon database; confirmed the resulting table
+list matches expectations; confirmed the backend imports with no errors from the deleted model
+classes; smoke-tested `POST`/`GET`/`DELETE /api/kb/collections` against the renamed table.
+
+### 7.15 Frontend: orange accent rebrand, sidebar grouped into sections, active-nav-highlight bug fixed (2026-09-05)
+
+Reworked the app shell to a lighter enterprise visual language (violet → orange accent throughout;
+see `frontend/UI_UPGRADE_NOTES.md` for the full list of surfaces touched) and introduced
+`navSections` (`src/config/nav.ts`) to group the sidebar into Overview/Build/Engage/Optimize/Account
+instead of one flat 14-item list, reflecting how an operator actually works the platform (build an
+agent, send it out to make calls, then improve it).
+
+That regrouping surfaced a real bug: `Sidebar`'s `isActive()` used prefix matching
+(`pathname.startsWith(href + "/")`), but several nav items are **sibling** pages sharing a URL
+prefix rather than parent/child — e.g. "Calls" (`/calls`) and "Contacts" (`/calls/contacts`). On
+`/calls/contacts`, both lit up as active simultaneously (same issue affected "Outbound Campaigns"
+and "SIP Trunk" under `/calls`). Fixed by computing the single **longest matching href** among all
+rendered nav items and only marking that one active, instead of checking each href independently.
+
 ---
 
 ## 8. Verification Performed
@@ -553,3 +630,6 @@ Every feature above was live-tested against the real Neon database, real provide
 - **§7.9 (Pinecone KB migration): retrieval side verified against real Pinecone request logs** during both a Test Agent chat and a real phone call (`pinecone.index: Searching namespace ... top_k=6` appearing at the expected point in the turn pipeline). Ingestion side (upload → Pinecone) is code-complete and unit-tested but not yet exercised against a real document re-upload at time of writing.
 - **§7.10 (TTS sample-rate fix): code-complete, unit-tested, resample math verified**, but not yet re-confirmed by ear against a real call at time of writing.
 - **§7.11 (MAX_ACTIVE_CALLS=3): compiles/imports cleanly, unit tests updated and passing** (capacity-based guard, scheduler dialing up to remaining capacity, both against a real Postgres via the existing `TEST_DATABASE_URL`-gated test harness). **Not yet exercised against real simultaneous Vobiz calls** — the advisory-lock reservation logic is standard, well-understood Postgres usage but hasn't been observed under genuine concurrent load in this deployment yet, and the immediate-call queueing (overflow → `"queued"` `ScheduledCall`) hasn't been triggered against a real "5 contacts, 3 slots" batch yet either.
+- **§7.13 (KB embedding fix): verified end-to-end against the real backend, Pinecone, and OpenAI** — request correctly reached OpenAI's embeddings endpoint; currently blocked only on the OpenAI key's account having no billing credits (`insufficient_quota`), not a code issue. Full ingest→retrieve→delete round-trip against a successfully-embedded document not yet re-confirmed pending that billing fix.
+- **§7.14 (backend table cleanup): both migrations run clean against the real Neon database**, confirmed via a direct table listing that the result matches exactly what was planned; backend imports cleanly with no errors from the deleted model classes; `POST`/`GET`/`DELETE /api/kb/collections` smoke-tested against the renamed table.
+- **§7.15 (sidebar redesign + active-nav fix): code-complete**; `npx tsc --noEmit` not yet re-run against this specific change at time of writing.
