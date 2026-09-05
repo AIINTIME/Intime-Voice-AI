@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.knowledge import KnowledgeCollection, KnowledgeDocument
+from app.models.knowledge import KnowledgeBase, KnowledgeDocument
 from app.providers.errors import ProviderNotConfigured
 from app.schemas.knowledge import (
     CollectionCreate,
@@ -37,7 +37,7 @@ def _chunk_id_prefix(document_id: uuid.UUID) -> str:
     return f"{document_id}#"
 
 
-def _collection_stats(db: Session, collection: KnowledgeCollection) -> tuple[int, str, datetime]:
+def _collection_stats(db: Session, collection: KnowledgeBase) -> tuple[int, str, datetime]:
     docs = db.scalars(select(KnowledgeDocument).where(KnowledgeDocument.collection_id == collection.id)).all()
     document_count = len(docs)
     embedding_status = "syncing" if any(d.status == "indexing" for d in docs) else "synced"
@@ -45,7 +45,7 @@ def _collection_stats(db: Session, collection: KnowledgeCollection) -> tuple[int
     return document_count, embedding_status, last_synced_at
 
 
-def _to_collection_out(db: Session, collection: KnowledgeCollection) -> CollectionOut:
+def _to_collection_out(db: Session, collection: KnowledgeBase) -> CollectionOut:
     document_count, embedding_status, last_synced_at = _collection_stats(db, collection)
     return CollectionOut(
         id=collection.id,
@@ -72,16 +72,16 @@ def _to_document_out(doc: KnowledgeDocument) -> DocumentOut:
 
 @router.get("/collections", response_model=CollectionListResponse)
 def list_collections(client: str | None = None, db: Session = Depends(get_db)):
-    stmt = select(KnowledgeCollection)
+    stmt = select(KnowledgeBase)
     if client:
-        stmt = stmt.where(KnowledgeCollection.client == client)
-    collections = db.scalars(stmt.order_by(KnowledgeCollection.updated_at.desc())).all()
+        stmt = stmt.where(KnowledgeBase.client == client)
+    collections = db.scalars(stmt.order_by(KnowledgeBase.updated_at.desc())).all()
     return CollectionListResponse(collections=[_to_collection_out(db, c) for c in collections])
 
 
 @router.post("/collections", response_model=CollectionOut, status_code=201)
 def create_collection(payload: CollectionCreate, db: Session = Depends(get_db)):
-    collection = KnowledgeCollection(name=payload.name, client=payload.client)
+    collection = KnowledgeBase(name=payload.name, client=payload.client)
     db.add(collection)
     db.commit()
     db.refresh(collection)
@@ -90,7 +90,7 @@ def create_collection(payload: CollectionCreate, db: Session = Depends(get_db)):
 
 @router.get("/collections/{collection_id}", response_model=CollectionDetailOut)
 def get_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
-    collection = db.get(KnowledgeCollection, collection_id)
+    collection = db.get(KnowledgeBase, collection_id)
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
@@ -106,7 +106,7 @@ def get_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
 
 @router.delete("/collections/{collection_id}", status_code=204)
 def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
-    collection = db.get(KnowledgeCollection, collection_id)
+    collection = db.get(KnowledgeBase, collection_id)
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
@@ -134,7 +134,7 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
 async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...), db: Session = Depends(get_db)):
     """Real upload → extract → chunk → embed pipeline (synchronous — Phase 1 has no background
     job queue, so this request blocks until indexing finishes or fails)."""
-    collection = db.get(KnowledgeCollection, collection_id)
+    collection = db.get(KnowledgeBase, collection_id)
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
@@ -214,7 +214,7 @@ def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db)):
 def retrieve(collection_id: uuid.UUID, payload: RetrievalRequest, db: Session = Depends(get_db)):
     """Real vector similarity search — replaces the old mockRetrieval() which returned the
     same 4 hardcoded chunks regardless of query."""
-    collection = db.get(KnowledgeCollection, collection_id)
+    collection = db.get(KnowledgeBase, collection_id)
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 

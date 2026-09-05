@@ -8,8 +8,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
 
-class KnowledgeCollection(Base):
-    __tablename__ = "knowledge_collections"
+class KnowledgeBase(Base):
+    __tablename__ = "knowledge_bases"
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
@@ -31,7 +31,7 @@ class KnowledgeDocument(Base):
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
     )
     collection_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("knowledge_collections.id"), nullable=False
+        UUID(as_uuid=True), ForeignKey("knowledge_bases.id"), nullable=False
     )
     filename: Mapped[str] = mapped_column(String, nullable=False)
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -42,16 +42,16 @@ class KnowledgeDocument(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
-    collection: Mapped["KnowledgeCollection"] = relationship(back_populates="documents")
+    collection: Mapped["KnowledgeBase"] = relationship(back_populates="documents")
     # No chunk relationship by design: chunks exist only in Pinecone, keyed by an id derived from
     # this document (see routers/knowledge.py::_chunk_id_prefix). The knowledge_chunks table that
     # used to mirror them was dropped once it no longer held content or embeddings.
 
 
-class AgentKnowledgeCollection(Base):
-    __tablename__ = "agent_knowledge_collections"
+class AgentKnowledgeBase(Base):
+    __tablename__ = "agent_knowledge_bases"
 
     agent_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("agents.id"), primary_key=True)
     collection_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("knowledge_collections.id"), primary_key=True
+        UUID(as_uuid=True), ForeignKey("knowledge_bases.id"), primary_key=True
     )

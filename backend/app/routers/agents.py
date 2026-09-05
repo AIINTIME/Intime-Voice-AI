@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.agent import Agent
 from app.models.call import Call
-from app.models.knowledge import AgentKnowledgeCollection, KnowledgeCollection
+from app.models.knowledge import AgentKnowledgeBase, KnowledgeBase
 from app.schemas.agent import (
     AgentAnalyticsOut,
     AgentCreate,
@@ -37,7 +37,7 @@ def _to_agent_out(db: Session, agent: Agent) -> AgentOut:
     out.current_published_version = f"v{agent.live_version}" if agent.published_at and agent.live_version else None
     out.knowledge_collection_ids = list(
         db.scalars(
-            select(AgentKnowledgeCollection.collection_id).where(AgentKnowledgeCollection.agent_id == agent.id)
+            select(AgentKnowledgeBase.collection_id).where(AgentKnowledgeBase.agent_id == agent.id)
         )
     )
     return out
@@ -162,7 +162,7 @@ def list_agent_knowledge_collections(agent_id: uuid.UUID, db: Session = Depends(
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
     return list(
-        db.scalars(select(AgentKnowledgeCollection.collection_id).where(AgentKnowledgeCollection.agent_id == agent_id))
+        db.scalars(select(AgentKnowledgeBase.collection_id).where(AgentKnowledgeBase.agent_id == agent_id))
     )
 
 
@@ -173,19 +173,19 @@ def attach_knowledge_collection(agent_id: uuid.UUID, collection_id: uuid.UUID, d
     agent = db.get(Agent, agent_id)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
-    collection = db.get(KnowledgeCollection, collection_id)
+    collection = db.get(KnowledgeBase, collection_id)
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
-    if not db.get(AgentKnowledgeCollection, (agent_id, collection_id)):
-        db.add(AgentKnowledgeCollection(agent_id=agent_id, collection_id=collection_id))
+    if not db.get(AgentKnowledgeBase, (agent_id, collection_id)):
+        db.add(AgentKnowledgeBase(agent_id=agent_id, collection_id=collection_id))
         db.commit()
     return None
 
 
 @router.delete("/{agent_id}/knowledge-collections/{collection_id}", status_code=204)
 def detach_knowledge_collection(agent_id: uuid.UUID, collection_id: uuid.UUID, db: Session = Depends(get_db)):
-    link = db.get(AgentKnowledgeCollection, (agent_id, collection_id))
+    link = db.get(AgentKnowledgeBase, (agent_id, collection_id))
     if link:
         db.delete(link)
         db.commit()

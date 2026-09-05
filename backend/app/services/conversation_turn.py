@@ -34,7 +34,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models.agent import Agent
 from app.models.call import Call
-from app.models.knowledge import AgentKnowledgeCollection
+from app.models.knowledge import AgentKnowledgeBase
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
 from app.providers.llm.registry import get_llm_provider
 from app.providers.stt.registry import get_stt_provider
@@ -184,8 +184,8 @@ def _retrieve_kb_context(agent_id: uuid.UUID, query: str, call_id: uuid.UUID | N
         try:
             has_kb = (
                 db.scalar(
-                    select(AgentKnowledgeCollection.collection_id)
-                    .where(AgentKnowledgeCollection.agent_id == agent_id)
+                    select(AgentKnowledgeBase.collection_id)
+                    .where(AgentKnowledgeBase.agent_id == agent_id)
                     .limit(1)
                 )
                 is not None
