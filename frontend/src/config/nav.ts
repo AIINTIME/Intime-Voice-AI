@@ -36,6 +36,13 @@ export interface NavSingle {
 
 export type NavItem = NavGroup | NavSingle;
 
+// Section headings group the flat nav into the way an operator actually works a
+// voice-agent platform: build an agent, send it out to make calls, then improve it.
+export interface NavSection {
+  section: string;
+  items: NavItem[];
+}
+
 export function isNavGroup(item: NavItem): item is NavGroup {
   return "children" in item;
 }
@@ -110,5 +117,48 @@ export const navItems: NavItem[] = [
     label: "Settings",
     href: "/settings",
     icon: Settings,
+  },
+];
+
+// Grouped view of the same destinations. The sidebar renders these sections so the
+// nav reads as a workflow (Build -> Engage -> Optimize) instead of a flat 14-item list.
+// Every href here already exists in navItems above; nothing new is introduced.
+export const navSections: NavSection[] = [
+  {
+    section: "Overview",
+    items: [{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }],
+  },
+  {
+    section: "Build",
+    items: [
+      { label: "Agent Studio", href: "/agent-studio/agents", icon: Bot },
+      { label: "Second Brain", href: "/second-brain/telephone-gpt", icon: Sparkles },
+      { label: "SIP Trunk", href: "/calls/sip-trunk", icon: Network },
+      { label: "Widgets", href: "/widgets/email-marketing", icon: LayoutGrid },
+    ],
+  },
+  {
+    section: "Engage",
+    items: [
+      { label: "Calls", href: "/calls", icon: Phone },
+      { label: "Contacts", href: "/calls/contacts", icon: Contact },
+      { label: "Outbound Campaigns", href: "/calls/campaigns", icon: Megaphone },
+      { label: "Campaign Management", href: "/campaigns/management", icon: KanbanSquare },
+    ],
+  },
+  {
+    section: "Optimize",
+    items: [
+      { label: "Evaluations", href: "/evaluations/quality-analysis", icon: CheckCircle2 },
+      { label: "Integrations", href: "/integrations/crm", icon: Cable },
+      { label: "Developers", href: "/developers/api-keys", icon: Server },
+    ],
+  },
+  {
+    section: "Account",
+    items: [
+      { label: "Customer Support", href: "/campaigns/customer-support", icon: Headset },
+      { label: "Settings", href: "/settings", icon: Settings },
+    ],
   },
 ];
