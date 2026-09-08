@@ -137,4 +137,13 @@ jobs:
 
             echo "Deployment complete."
             docker ps --filter "name=intime_voice_ai" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+
+            # Give the backend a moment to run its alembic migration + uvicorn startup, then
+            # print its logs — the docker ps snapshot above only shows the instant after
+            # container start, not whether it then crashed/restart-looped afterward.
+            sleep 10
+            echo "--- backend container status ---"
+            docker ps -a --filter "name=intime_voice_ai_bcontainer" --format "table {{.Names}}\t{{.Status}}"
+            echo "--- backend logs (last 100 lines) ---"
+            docker compose logs backend --tail=100
           EOF
