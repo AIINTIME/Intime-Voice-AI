@@ -108,6 +108,13 @@ jobs:
             mkdir -p "${DEPLOY_PATH}"
             cd "${DEPLOY_PATH}"
 
+            # Wipe the previous release before extracting the new one. tar only adds/overwrites
+            # files present in the archive — it never deletes files that were removed or renamed
+            # in git — so without this, stale files from old commits (e.g. pre-refactor source
+            # under old paths) pile up on disk and get mixed into the build alongside the current
+            # commit's files, confusing module resolution during `next build`.
+            find . -mindepth 1 -delete
+
             tar -xzf /tmp/intime-voice-ai-release.tar.gz
             rm -f /tmp/intime-voice-ai-release.tar.gz
 
@@ -121,7 +128,9 @@ jobs:
               chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
             fi
 
-            docker compose build
+            # --no-cache: with the stale-file issue above already possible in past deploys, also
+            # avoid Docker reusing any image layers built from that stale/mixed source tree.
+            docker compose build --no-cache
             docker compose up -d --force-recreate
 
             docker image prune -f
