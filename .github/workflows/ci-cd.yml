@@ -6,6 +6,7 @@ on:
       - main
       - dev_swap
       - dev_parna
+      - dev_swap_updated
   pull_request:
     branches:
       - main
