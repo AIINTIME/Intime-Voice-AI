@@ -131,6 +131,14 @@ jobs:
             # --no-cache: with the stale-file issue above already possible in past deploys, also
             # avoid Docker reusing any image layers built from that stale/mixed source tree.
             docker compose build --no-cache
+
+            # Read-only diagnostic: the DB's alembic_version currently points at a revision from
+            # a different, diverged branch (dev_swap_Bolna). Print its actual current schema
+            # state before starting the app, so a merge migration can be written against ground
+            # truth rather than guessed from migration history alone. Makes no writes.
+            echo "--- DB introspection (read-only diagnostic) ---"
+            docker compose run --rm --entrypoint python backend scripts/db_introspect.py || true
+
             docker compose up -d --force-recreate
 
             docker image prune -f
