@@ -70,7 +70,7 @@ class Settings(BaseSettings):
     # timeouts before, so a hung call can never wait forever on any single stage.
     ws_start_timeout_s: float = 10.0
     stt_timeout_s: float = 15.0
-    llm_timeout_s: float = 15.0
+    llm_timeout_s: float = 5.0
     tts_timeout_s: float = 10.0
     turn_timeout_s: float = 30.0
     caller_silence_timeout_s: float = 10.0
