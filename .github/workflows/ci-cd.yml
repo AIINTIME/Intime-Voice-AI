@@ -95,7 +95,7 @@ jobs:
         run: |
           scp -P "${{ secrets.VPS_PORT }}" release.tar.gz "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/tmp/intime-voice-ai-release.tar.gz"
 
-      - name: Deploy on VPS with Docker Compose
+      - name: Prepare release on VPS
         env:
           DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets.VPS_APP_DIR || '/root/intime-voice-ai' }}
           BACKEND_ENV_FILE: ${{ secrets.BACKEND_ENV_FILE }}
@@ -127,28 +127,56 @@ jobs:
                 -o /usr/local/lib/docker/cli-plugins/docker-compose
               chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
             fi
+          EOF
 
-            # --no-cache: with the stale-file issue above already possible in past deploys, also
-            # avoid Docker reusing any image layers built from that stale/mixed source tree.
+      - name: Build images on VPS
+        env:
+          DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets.VPS_APP_DIR || '/root/intime-voice-ai' }}
+        run: |
+          ssh -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << EOF
+            set -e
+            cd "${DEPLOY_PATH}"
+            # --no-cache: avoid Docker reusing any image layers built from a stale/mixed source
+            # tree from before the deploy-dir cleanup above was added.
             docker compose build --no-cache
+          EOF
 
-            # Read-only diagnostic: the DB's alembic_version currently points at a revision from
-            # a different, diverged branch (dev_swap_Bolna). Print its actual current schema
-            # state before starting the app, so a merge migration can be written against ground
-            # truth rather than guessed from migration history alone. Makes no writes.
-            echo "--- DB introspection (read-only diagnostic) ---"
+      - name: DB introspection (read-only diagnostic)
+        env:
+          DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets.VPS_APP_DIR || '/root/intime-voice-ai' }}
+        run: |
+          ssh -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << EOF
+            set -e
+            cd "${DEPLOY_PATH}"
             docker compose run --rm --entrypoint python backend scripts/db_introspect.py || true
+          EOF
+
+      - name: Start containers and show status
+        env:
+          DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets.VPS_APP_DIR || '/root/intime-voice-ai' }}
+        run: |
+          ssh -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << EOF
+            set -e
+            cd "${DEPLOY_PATH}"
 
             docker compose up -d --force-recreate
-
             docker image prune -f
 
             echo "Deployment complete."
             docker ps --filter "name=intime_voice_ai" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+          EOF
 
-            # Give the backend a moment to run its alembic migration + uvicorn startup, then
-            # print its logs — the docker ps snapshot above only shows the instant after
-            # container start, not whether it then crashed/restart-looped afterward.
+      - name: Backend container status and logs
+        env:
+          DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets.VPS_APP_DIR || '/root/intime-voice-ai' }}
+        run: |
+          ssh -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << EOF
+            set -e
+            cd "${DEPLOY_PATH}"
+
+            # Give the backend a moment to run its alembic migration + uvicorn startup — the
+            # previous step's docker ps snapshot only shows the instant after container start,
+            # not whether it then crashed/restart-looped afterward.
             sleep 10
             echo "--- backend container status ---"
             docker ps -a --filter "name=intime_voice_ai_bcontainer" --format "table {{.Names}}\t{{.Status}}"
