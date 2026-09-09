@@ -105,6 +105,11 @@ class CallSession:
     last_llm_provider: str | None = None
     last_tts_provider: str | None = None
 
+    # Whether this call's agent has any Knowledge Base collection attached — checked once (a
+    # blocking Postgres query) on the first turn and cached here, instead of re-querying on
+    # every single turn. None means "not checked yet".
+    has_kb: bool | None = None
+
     # Set when a fatal in-call failure (e.g. every TTS provider failed) forces the call to end —
     # overrides finalize_call's normal "completed if any transcript exists" disposition logic.
     force_failed_disposition: bool = False

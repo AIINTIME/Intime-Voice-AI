@@ -54,6 +54,12 @@ KB_MAX_CHUNKS_IN_PROMPT = 6
 # TTS behind one very long unpunctuated clause).
 SENTENCE_END_CHARS = (".", "!", "?", "\n")
 MAX_CHUNK_CHARS_WITHOUT_PUNCTUATION = 180
+# A sentence-end boundary shorter than this is NOT flushed on its own — it's merged with the
+# following sentence(s) instead. Each chunk is a separate sequential TTS API round-trip
+# (~1-2s), so a 3-short-sentence reply was costing 3 round-trips back to back; batching short
+# sentences together cuts that to 1-2 calls per turn for typical replies, at the cost of a
+# slightly larger (still capped by MAX_CHUNK_CHARS_WITHOUT_PUNCTUATION) first chunk.
+MIN_CHUNK_CHARS_FOR_FLUSH = 120
 
 
 def now_iso() -> str:
@@ -169,35 +175,40 @@ def _transcribe(agent: Agent, wav_bytes: bytes, call_id: uuid.UUID | None = None
     return None, None
 
 
-def _retrieve_kb_context(agent_id: uuid.UUID, query: str, call_id: uuid.UUID | None = None) -> tuple[str, int]:
-    """Returns (prompt_context, chunk_count).
-
-    Only checks whether the agent has *any* Knowledge Base collection attached, then makes a
-    single retrieval call — not one per attached collection. That per-collection loop made sense
-    against pgvector (each collection was a genuinely separate, filtered search), but Pinecone
-    retrieval today has no per-collection isolation (everything lives in one shared namespace,
-    see app/services/vector_store.py) — looping would just re-run the identical query multiple
-    times, risking duplicate chunks in the prompt and wasting a real network round-trip per
-    extra collection on the voice-to-voice latency path."""
+def _agent_has_kb(agent_id: uuid.UUID, call_id: uuid.UUID | None = None) -> bool:
+    """Single blocking existence check — does this agent have *any* Knowledge Base collection
+    attached at all? Split out from the actual retrieval so a live call can check this once per
+    call (see CallSession.has_kb) instead of once per turn: for an agent with no KB attached
+    (the common case), that's a wasted Postgres round-trip on every single turn otherwise."""
     db = SessionLocal()
     try:
-        try:
-            has_kb = (
-                db.scalar(
-                    select(AgentKnowledgeBase.collection_id)
-                    .where(AgentKnowledgeBase.agent_id == agent_id)
-                    .limit(1)
-                )
-                is not None
+        return (
+            db.scalar(
+                select(AgentKnowledgeBase.collection_id)
+                .where(AgentKnowledgeBase.agent_id == agent_id)
+                .limit(1)
             )
-        except Exception:
-            logger.exception("[call=%s] KB collection lookup failed for agent %s — skipping KB grounding this turn", call_id, agent_id)
-            return "", 0
-        if not has_kb:
-            return "", 0
+            is not None
+        )
+    except Exception:
+        logger.exception("[call=%s] KB collection lookup failed for agent %s — assuming no KB", call_id, agent_id)
+        return False
     finally:
         db.close()
 
+
+def _retrieve_kb_context(query: str, call_id: uuid.UUID | None = None) -> tuple[str, int]:
+    """Returns (prompt_context, chunk_count). Assumes the caller has already confirmed (and
+    cached, per-call) that the agent has a KB attached — see _agent_has_kb — this only does the
+    actual vector search, which genuinely can't run before the query text (the caller's
+    transcribed utterance) is known.
+
+    Only makes a single retrieval call — not one per attached collection. That per-collection
+    loop made sense against pgvector (each collection was a genuinely separate, filtered
+    search), but Pinecone retrieval today has no per-collection isolation (everything lives in
+    one shared namespace, see app/services/vector_store.py) — looping would just re-run the
+    identical query multiple times, risking duplicate chunks in the prompt and wasting a real
+    network round-trip per extra collection on the voice-to-voice latency path."""
     try:
         results = vector_store.search(query, top_k=KB_MAX_CHUNKS_IN_PROMPT)
     except Exception:
@@ -208,6 +219,14 @@ def _retrieve_kb_context(agent_id: uuid.UUID, query: str, call_id: uuid.UUID | N
     if not chunks:
         return "", 0
     return "Relevant context from the knowledge base:\n" + "\n---\n".join(chunks), len(chunks)
+
+
+def retrieve_kb_context_for_agent(agent_id: uuid.UUID, query: str, call_id: uuid.UUID | None = None) -> tuple[str, int]:
+    """Convenience wrapper for single-shot, non-latency-critical callers (e.g. the Test Agent
+    chat) that have no per-call CallSession.has_kb to reuse — checks + retrieves in one call."""
+    if not _agent_has_kb(agent_id, call_id):
+        return "", 0
+    return _retrieve_kb_context(query, call_id)
 
 
 def generate_opening_line(
@@ -255,7 +274,7 @@ def generate_test_reply(agent: Agent, user_message: str, history: list[dict]) ->
     Builds the exact same system prompt (guardrails + Knowledge Base grounding) as the real
     call loop, just via each provider's synchronous generate_reply(). Returns (reply,
     provider_id_used) — (FALLBACK_REPLY, None) if every configured provider failed."""
-    kb_context, _kb_chunk_count = _retrieve_kb_context(agent.id, user_message)
+    kb_context, _kb_chunk_count = retrieve_kb_context_for_agent(agent.id, user_message)
     system_prompt = agent.system_prompt or ""
     if agent.guardrails:
         system_prompt = f"{system_prompt}\n\nGuardrails (follow these instructions): {agent.guardrails}"
@@ -368,16 +387,20 @@ def _persist_transcript(call_id: uuid.UUID, transcript_log: list[dict]) -> None:
 def _sentence_chunks(buffer: str, flush_all: bool = False) -> tuple[list[str], str]:
     """Splits `buffer` into complete sentence-ish chunks ready for TTS, returning
     (chunks_ready, remaining_unflushed_text). With flush_all=True (end of LLM stream), whatever
-    text is left over is returned as one final chunk too."""
+    text is left over is returned as one final chunk too.
+
+    A sentence-end boundary only flushes if the chunk built so far has reached
+    MIN_CHUNK_CHARS_FOR_FLUSH — short sentences keep accumulating into the same chunk instead of
+    each becoming their own TTS call, up to the MAX_CHUNK_CHARS_WITHOUT_PUNCTUATION hard cap."""
     chunks: list[str] = []
     remaining = buffer
     while True:
         cut = -1
         for i, ch in enumerate(remaining):
-            if ch in SENTENCE_END_CHARS:
+            if i >= MAX_CHUNK_CHARS_WITHOUT_PUNCTUATION:
                 cut = i + 1
                 break
-            if i >= MAX_CHUNK_CHARS_WITHOUT_PUNCTUATION:
+            if ch in SENTENCE_END_CHARS and i + 1 >= MIN_CHUNK_CHARS_FOR_FLUSH:
                 cut = i + 1
                 break
         if cut == -1:
@@ -631,7 +654,12 @@ async def handle_turn(session: CallSession, websocket: WebSocket, pcm_bytes: byt
 
         transition_state(session, CallState.KB_PROCESSING)
         logger.info("[call=%s] KB_STARTED", call_id)
-        kb_context, kb_chunk_count = await asyncio.to_thread(_retrieve_kb_context, agent.id, transcript, call_id)
+        if session.has_kb is None:
+            session.has_kb = await asyncio.to_thread(_agent_has_kb, agent.id, call_id)
+        if session.has_kb:
+            kb_context, kb_chunk_count = await asyncio.to_thread(_retrieve_kb_context, transcript, call_id)
+        else:
+            kb_context, kb_chunk_count = "", 0
         timing.kb_retrieval_done_at = time.monotonic()
         logger.info("[call=%s] KB_COMPLETE count=%s", call_id, kb_chunk_count)
 
