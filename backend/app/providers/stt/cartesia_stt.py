@@ -14,6 +14,11 @@ CARTESIA_BATCH_URL = "https://api.cartesia.ai/stt"
 CARTESIA_STREAM_URL = "wss://api.cartesia.ai/stt/websocket"
 CARTESIA_VERSION = "2026-08-14"
 
+# Confirmed empirically (a live test hung indefinitely on `async for raw in ws`): Cartesia
+# doesn't proactively close the socket once done producing results for audio it's already
+# received. Same idle-timeout-based shutdown as the Inworld/Smallest AI adapters.
+RECEIVE_IDLE_TIMEOUT_S = 2.0
+
 
 class CartesiaSTT(STTProvider):
     def __init__(self, provider_id: str, label: str, model: str, api_key: str):
@@ -56,7 +61,13 @@ class CartesiaSTT(STTProvider):
 
             sender_task = asyncio.create_task(_send_audio())
             try:
-                async for raw in ws:
+                while True:
+                    try:
+                        raw = await asyncio.wait_for(ws.recv(), timeout=RECEIVE_IDLE_TIMEOUT_S)
+                    except asyncio.TimeoutError:
+                        if sender_task.done():
+                            break
+                        continue
                     msg = json.loads(raw)
                     if msg.get("type") != "transcript":
                         continue
