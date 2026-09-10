@@ -1,0 +1,80 @@
+import asyncio
+import base64
+import json
+import uuid
+from collections.abc import AsyncIterator
+
+import httpx
+import websockets
+
+from app.config import settings
+from app.providers.tts.base import TTSProvider
+
+# Verified against Cartesia's current API reference (docs.cartesia.ai/get-started/
+# make-an-api-request, docs.cartesia.ai/api-reference/tts/bytes, docs.cartesia.ai/api-reference/
+# tts/tts for the websocket protocol).
+CARTESIA_BYTES_URL = "https://api.cartesia.ai/tts/bytes"
+CARTESIA_STREAM_URL = "wss://api.cartesia.ai/tts/websocket"
+CARTESIA_VERSION = "2026-08-14"
+RECEIVE_IDLE_TIMEOUT_S = 5.0
+# A real, documented default voice — Cartesia rejects any non-UUID voice id outright ("voice ID
+# must be a valid UUID"), confirmed via a live 400 response during testing.
+DEFAULT_VOICE_ID = "f786b574-daa5-4673-aa0c-cbe3e8534c02"
+
+
+def _output_format(output_format: str | None) -> dict:
+    if output_format == "pcm":
+        return {"container": "raw", "encoding": "pcm_s16le", "sample_rate": settings.tts_output_sample_rate}
+    return {"container": "mp3", "sample_rate": 44100, "bit_rate": 128000}
+
+
+class CartesiaTTS(TTSProvider):
+    def __init__(self, provider_id: str, label: str, model_id: str, api_key: str):
+        self.id = provider_id
+        self.label = label
+        self._model_id = model_id
+        self._api_key = api_key
+
+    def synthesize(self, text: str, voice: str | None = None, output_format: str | None = None) -> tuple[bytes, str]:
+        response = httpx.post(
+            CARTESIA_BYTES_URL,
+            headers={"Authorization": f"Bearer {self._api_key}", "Cartesia-Version": CARTESIA_VERSION},
+            json={
+                "model_id": self._model_id,
+                "transcript": text,
+                "voice": {"mode": "id", "id": voice or DEFAULT_VOICE_ID},
+                "output_format": _output_format(output_format),
+            },
+            timeout=30.0,
+        )
+        response.raise_for_status()
+        content_type = "audio/x-l16" if output_format == "pcm" else "audio/mpeg"
+        return response.content, content_type
+
+    async def synthesize_stream(
+        self, text: str, voice: str | None = None, output_format: str | None = None
+    ) -> AsyncIterator[bytes]:
+        url = f"{CARTESIA_STREAM_URL}?cartesia_version={CARTESIA_VERSION}&access_token={self._api_key}"
+        async with websockets.connect(url) as ws:
+            context_id = str(uuid.uuid4())
+            await ws.send(
+                json.dumps(
+                    {
+                        "context_id": context_id,
+                        "model_id": self._model_id,
+                        "transcript": text,
+                        "voice": {"mode": "id", "id": voice or DEFAULT_VOICE_ID},
+                        "output_format": _output_format(output_format),
+                    }
+                )
+            )
+            while True:
+                try:
+                    raw = await asyncio.wait_for(ws.recv(), timeout=RECEIVE_IDLE_TIMEOUT_S)
+                except (asyncio.TimeoutError, websockets.exceptions.ConnectionClosed):
+                    break
+                msg = json.loads(raw)
+                if msg.get("type") == "chunk" and msg.get("data"):
+                    yield base64.b64decode(msg["data"])
+                if msg.get("done") or msg.get("type") == "done":
+                    break

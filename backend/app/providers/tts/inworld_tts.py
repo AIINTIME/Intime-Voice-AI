@@ -1,0 +1,68 @@
+import base64
+import json
+from collections.abc import AsyncIterator
+
+import httpx
+
+from app.config import settings
+from app.providers.tts.base import TTSProvider
+
+# Verified against Inworld's own inworld-ai/inworld-api-examples repo
+# (tts/python/example_tts.py, example_tts_stream.py) — same verify-before-trust approach used
+# for inworld_stt.py. Reuses INWORLD_API_KEY (app/config.py) — already the final base64
+# `<api-key>:<api-secret>` value expected directly after "Basic ".
+INWORLD_TTS_URL = "https://api.inworld.ai/tts/v1/voice"
+INWORLD_TTS_STREAM_URL = "https://api.inworld.ai/tts/v1/voice:stream"
+DEFAULT_VOICE_ID = "Ashley"
+DEFAULT_MODEL_ID = "inworld-tts-1"
+
+
+class InworldTTS(TTSProvider):
+    def __init__(self, provider_id: str, label: str, api_key: str, model_id: str = DEFAULT_MODEL_ID):
+        self.id = provider_id
+        self.label = label
+        self._api_key = api_key
+        self._model_id = model_id
+
+    def _body(self, text: str, voice: str | None, output_format: str | None) -> dict:
+        if output_format == "pcm":
+            audio_config = {"audio_encoding": "LINEAR16", "sample_rate_hertz": settings.tts_output_sample_rate}
+        else:
+            audio_config = {"audio_encoding": "MP3", "sample_rate_hertz": 24000, "bit_rate": 32000}
+        return {
+            "text": text,
+            "voice_id": voice or DEFAULT_VOICE_ID,
+            "model_id": self._model_id,
+            "audio_config": audio_config,
+        }
+
+    def synthesize(self, text: str, voice: str | None = None, output_format: str | None = None) -> tuple[bytes, str]:
+        response = httpx.post(
+            INWORLD_TTS_URL,
+            headers={"Authorization": f"Basic {self._api_key}", "Content-Type": "application/json"},
+            json=self._body(text, voice, output_format),
+            timeout=30.0,
+        )
+        response.raise_for_status()
+        audio_bytes = base64.b64decode(response.json()["audioContent"])
+        content_type = "audio/x-l16" if output_format == "pcm" else "audio/mpeg"
+        return audio_bytes, content_type
+
+    async def synthesize_stream(
+        self, text: str, voice: str | None = None, output_format: str | None = None
+    ) -> AsyncIterator[bytes]:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            async with client.stream(
+                "POST",
+                INWORLD_TTS_STREAM_URL,
+                headers={"Authorization": f"Basic {self._api_key}", "Content-Type": "application/json"},
+                json=self._body(text, voice, output_format),
+            ) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line.strip():
+                        continue
+                    chunk = json.loads(line)
+                    result = chunk.get("result")
+                    if result and "audioContent" in result:
+                        yield base64.b64decode(result["audioContent"])
