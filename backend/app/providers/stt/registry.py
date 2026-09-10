@@ -1,10 +1,15 @@
 from app.config import settings
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
 from app.providers.stt.base import STTProvider
+from app.providers.stt.cartesia_stt import CartesiaSTT
+from app.providers.stt.deepgram_stt import DeepgramSTT
+from app.providers.stt.elevenlabs_stt import ElevenLabsSTT
 from app.providers.stt.google_stt import GoogleSTT
 from app.providers.stt.inworld_stt import InworldSTT
 from app.providers.stt.openai_stt import OpenAISTT
 from app.providers.stt.sarvam_stt import SarvamSTT
+from app.providers.stt.smallest_stt import SmallestSTT
+from app.providers.stt.soniox_stt import SonioxSTT
 
 _HAS_ADAPTER = {
     "sarvam-saaras-v3",
@@ -14,13 +19,27 @@ _HAS_ADAPTER = {
     "openai-whisper-1",
     "google-stt",
     "inworld-stt-1",
+    "deepgram-nova-3",
+    "cartesia-ink-whisper",
+    "cartesia-ink-2",
+    "elevenlabs-scribe",
+    "smallest-pulse",
+    "soniox-realtime",
 }
 
 # Providers whose transcribe_stream() is a genuine realtime implementation, not just
 # STTProvider's default (buffer everything, then one blocking call) — surfaced via
 # list_providers() so the frontend can show a "Realtime" badge and know picking this provider
 # changes turn-taking behavior, not just voice/accuracy.
-_SUPPORTS_STREAMING = {"inworld-stt-1"}
+_SUPPORTS_STREAMING = {
+    "inworld-stt-1",
+    "deepgram-nova-3",
+    "cartesia-ink-whisper",
+    "cartesia-ink-2",
+    "elevenlabs-scribe",
+    "smallest-pulse",
+    "soniox-realtime",
+}
 
 CATALOG: dict[str, dict] = {
     "sarvam-saaras-v3": {"label": "Sarvam — Saaras v3", "configured": bool(settings.sarvam_api_key)},
@@ -32,6 +51,12 @@ CATALOG: dict[str, dict] = {
     "openai-whisper-1": {"label": "OpenAI — Whisper", "configured": bool(settings.openai_api_key)},
     "google-stt": {"label": "Google STT", "configured": bool(settings.google_stt_api_key)},
     "inworld-stt-1": {"label": "Inworld — STT 1", "configured": bool(settings.inworld_api_key)},
+    "deepgram-nova-3": {"label": "Deepgram — Nova-3", "configured": bool(settings.deepgram_api_key)},
+    "cartesia-ink-whisper": {"label": "Cartesia — Ink-Whisper", "configured": bool(settings.cartesia_api_key)},
+    "cartesia-ink-2": {"label": "Cartesia — Ink-2", "configured": bool(settings.cartesia_api_key)},
+    "elevenlabs-scribe": {"label": "ElevenLabs — Scribe", "configured": bool(settings.elevenlabs_api_key)},
+    "smallest-pulse": {"label": "Smallest AI — Pulse", "configured": bool(settings.smallest_api_key)},
+    "soniox-realtime": {"label": "Soniox — Realtime STT", "configured": bool(settings.soniox_api_key)},
 }
 for _pid, _meta in CATALOG.items():
     _meta["configured"] = _meta["configured"] and _pid in _HAS_ADAPTER
@@ -68,6 +93,18 @@ def get_stt_provider(provider_id: str) -> STTProvider:
         instance = GoogleSTT(provider_id, label, settings.google_stt_api_key)  # type: ignore[arg-type]
     elif provider_id == "inworld-stt-1":
         instance = InworldSTT(provider_id, label, settings.inworld_api_key)  # type: ignore[arg-type]
+    elif provider_id == "deepgram-nova-3":
+        instance = DeepgramSTT(provider_id, label, "nova-3", settings.deepgram_api_key)  # type: ignore[arg-type]
+    elif provider_id == "cartesia-ink-whisper":
+        instance = CartesiaSTT(provider_id, label, "ink-whisper", settings.cartesia_api_key)  # type: ignore[arg-type]
+    elif provider_id == "cartesia-ink-2":
+        instance = CartesiaSTT(provider_id, label, "ink-2", settings.cartesia_api_key)  # type: ignore[arg-type]
+    elif provider_id == "elevenlabs-scribe":
+        instance = ElevenLabsSTT(provider_id, label, settings.elevenlabs_api_key)  # type: ignore[arg-type]
+    elif provider_id == "smallest-pulse":
+        instance = SmallestSTT(provider_id, label, "pulse", settings.smallest_api_key)  # type: ignore[arg-type]
+    elif provider_id == "soniox-realtime":
+        instance = SonioxSTT(provider_id, label, settings.soniox_api_key)  # type: ignore[arg-type]
     else:
         raise ProviderNotConfigured(provider_id)
 

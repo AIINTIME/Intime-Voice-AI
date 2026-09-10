@@ -33,6 +33,14 @@ class Settings(BaseSettings):
     elevenlabs_api_key: str | None = None
     google_stt_api_key: str | None = None
     inworld_api_key: str | None = None
+    cartesia_api_key: str | None = None
+    deepgram_api_key: str | None = None
+    soniox_api_key: str | None = None
+    smallest_api_key: str | None = None
+    groq_api_key: str | None = None
+    openrouter_api_key: str | None = None
+    livekit_api_key: str | None = None
+    livekit_api_secret: str | None = None
 
     # Raw-SIP path (superseded — see app/services/vobiz.py for the real REST API integration).
     vobiz_outbound_sip_host: str | None = None
