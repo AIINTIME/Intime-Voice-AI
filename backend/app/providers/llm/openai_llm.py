@@ -6,12 +6,15 @@ from app.providers.llm.base import ChatMessage, LLMProvider
 
 
 class OpenAILLM(LLMProvider):
-    def __init__(self, provider_id: str, label: str, model: str, api_key: str):
+    def __init__(self, provider_id: str, label: str, model: str, api_key: str, base_url: str | None = None):
+        """base_url lets this same adapter serve any OpenAI-chat-completions-compatible
+        vendor (Groq, OpenRouter) — both are documented as drop-in compatible with the OpenAI
+        client libraries via just a different base_url + API key, no protocol differences."""
         self.id = provider_id
         self.label = label
         self._model = model
-        self._client = OpenAI(api_key=api_key)
-        self._async_client = AsyncOpenAI(api_key=api_key)
+        self._client = OpenAI(api_key=api_key, base_url=base_url)
+        self._async_client = AsyncOpenAI(api_key=api_key, base_url=base_url)
 
     def generate_reply(
         self,
