@@ -60,6 +60,10 @@ class AgentBase(CamelModel):
     # TTS tab
     tts_primary_voice: str | None = None
     tts_fallback_voice: str | None = None
+    # The specific voice *within* tts_primary_voice/tts_fallback_voice's vendor catalog — None
+    # means "use that provider's built-in default voice". See TTSProvider.list_voices().
+    tts_primary_voice_id: str | None = None
+    tts_fallback_voice_id: str | None = None
 
     # TTS advanced configuration
     tts_speaking_rate: float = 1.0
@@ -174,6 +178,8 @@ class AgentUpdate(CamelModel):
     stt_fallback_prompt: str | None = None
     tts_primary_voice: str | None = None
     tts_fallback_voice: str | None = None
+    tts_primary_voice_id: str | None = None
+    tts_fallback_voice_id: str | None = None
     tts_speaking_rate: float | None = None
     tts_temperature: float | None = None
     tts_fallback_language: str | None = None

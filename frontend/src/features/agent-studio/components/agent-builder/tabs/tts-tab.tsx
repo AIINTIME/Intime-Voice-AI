@@ -13,10 +13,11 @@ import {
   SectionHeading,
   SectionHint,
   TabPanel,
+  VoiceSelect,
 } from "./shared";
 import { DuplicateFallbackWarning, FallbackConflictDialog, useFallbackGuard } from "./fallback-guard";
 import { PROVIDER_NOTES, STT_LANGUAGE_OPTIONS, TTS_EMOTION_OPTIONS } from "./provider-notes";
-import { getProviderCatalog, type ProviderInfo } from "@/features/agent-studio/api/providers";
+import { getProviderCatalog, getTtsVoices, type ProviderInfo, type VoiceInfo } from "@/features/agent-studio/api/providers";
 import { synthesizeSpeech } from "@/features/agent-studio/api/tts";
 import { useT } from "@/lib/i18n/language-provider";
 import type { AgentRecord } from "@/features/agent-studio/api/agents";
@@ -35,6 +36,8 @@ export function TtsTab({
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [comparing, setComparing] = useState(false);
+  const [primaryVoices, setPrimaryVoices] = useState<VoiceInfo[]>([]);
+  const [fallbackVoices, setFallbackVoices] = useState<VoiceInfo[]>([]);
   const { conflict, guard, dismiss, labelFor, duplicated } = useFallbackGuard(providers);
 
   useEffect(() => {
@@ -43,11 +46,34 @@ export function TtsTab({
       .catch(() => setProviders([]));
   }, []);
 
-  async function play(providerId: string) {
+  // Each vendor's voice catalog (ElevenLabs voice_ids, Cartesia voice UUIDs, etc.) is fetched
+  // fresh whenever the selected provider changes — an empty result means that provider has no
+  // selectable voices, so the picker stays hidden and synthesis just uses its one built-in voice.
+  useEffect(() => {
+    if (!agent.ttsPrimaryVoice) {
+      setPrimaryVoices([]);
+      return;
+    }
+    getTtsVoices(agent.ttsPrimaryVoice)
+      .then((res) => setPrimaryVoices(res.voices))
+      .catch(() => setPrimaryVoices([]));
+  }, [agent.ttsPrimaryVoice]);
+
+  useEffect(() => {
+    if (!agent.ttsFallbackVoice) {
+      setFallbackVoices([]);
+      return;
+    }
+    getTtsVoices(agent.ttsFallbackVoice)
+      .then((res) => setFallbackVoices(res.voices))
+      .catch(() => setFallbackVoices([]));
+  }, [agent.ttsFallbackVoice]);
+
+  async function play(providerId: string, voiceId?: string | null) {
     setError(null);
     setPlayingId(providerId);
     try {
-      const blob = await synthesizeSpeech(providerId, SAMPLE_TEXT);
+      const blob = await synthesizeSpeech(providerId, SAMPLE_TEXT, voiceId ?? undefined);
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audio.onended = () => setPlayingId(null);
@@ -120,13 +146,15 @@ export function TtsTab({
           <div className="flex-1">
             <ProviderSelect
               value={agent.ttsPrimaryVoice}
-              onChange={guard(agent.ttsFallbackVoice, "primary", (v) => onChange({ ttsPrimaryVoice: v }))}
+              onChange={guard(agent.ttsFallbackVoice, "primary", (v) =>
+                onChange({ ttsPrimaryVoice: v, ttsPrimaryVoiceId: null })
+              )}
               options={providers}
             />
           </div>
           <button
             type="button"
-            onClick={() => agent.ttsPrimaryVoice && play(agent.ttsPrimaryVoice)}
+            onClick={() => agent.ttsPrimaryVoice && play(agent.ttsPrimaryVoice, agent.ttsPrimaryVoiceId)}
             disabled={!agent.ttsPrimaryVoice || playingId === agent.ttsPrimaryVoice}
             className="rounded-lg bg-accent-teal-50 p-2 text-accent-teal-700 hover:brightness-95 disabled:opacity-40 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
             title={t("agentStudio.builder.tabs.tts.playSample", "Play sample")}
@@ -134,6 +162,15 @@ export function TtsTab({
             {playingId === agent.ttsPrimaryVoice ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}
           </button>
         </div>
+        {primaryVoices.length > 0 && (
+          <div className="mt-2">
+            <VoiceSelect
+              value={agent.ttsPrimaryVoiceId}
+              onChange={(v) => onChange({ ttsPrimaryVoiceId: v })}
+              options={primaryVoices}
+            />
+          </div>
+        )}
       </Field>
 
       <Collapsible label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}>
@@ -166,11 +203,35 @@ export function TtsTab({
         label={t("agentStudio.builder.tabs.tts.fallbackVoice", "Fallback Voice Model")}
         hint={t("agentStudio.builder.tabs.tts.fallbackVoiceHint", "Optional fallback voice model if the primary model fails.")}
       >
-        <ProviderSelect
-          value={agent.ttsFallbackVoice}
-          onChange={guard(agent.ttsPrimaryVoice, "fallback", (v) => onChange({ ttsFallbackVoice: v }))}
-          options={providers}
-        />
+        <div className="flex items-center gap-2">
+          <div className="flex-1">
+            <ProviderSelect
+              value={agent.ttsFallbackVoice}
+              onChange={guard(agent.ttsPrimaryVoice, "fallback", (v) =>
+                onChange({ ttsFallbackVoice: v, ttsFallbackVoiceId: null })
+              )}
+              options={providers}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => agent.ttsFallbackVoice && play(agent.ttsFallbackVoice, agent.ttsFallbackVoiceId)}
+            disabled={!agent.ttsFallbackVoice || playingId === agent.ttsFallbackVoice}
+            className="rounded-lg bg-accent-teal-50 p-2 text-accent-teal-700 hover:brightness-95 disabled:opacity-40 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
+            title={t("agentStudio.builder.tabs.tts.playSample", "Play sample")}
+          >
+            {playingId === agent.ttsFallbackVoice ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}
+          </button>
+        </div>
+        {fallbackVoices.length > 0 && (
+          <div className="mt-2">
+            <VoiceSelect
+              value={agent.ttsFallbackVoiceId}
+              onChange={(v) => onChange({ ttsFallbackVoiceId: v })}
+              options={fallbackVoices}
+            />
+          </div>
+        )}
         {duplicated(agent.ttsPrimaryVoice, agent.ttsFallbackVoice) && (
           <DuplicateFallbackWarning
             message={t(

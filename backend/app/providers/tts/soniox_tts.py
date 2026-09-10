@@ -13,6 +13,7 @@ from app.providers.tts.base import TTSProvider
 # Verified against Soniox's current API reference (soniox.com/docs/tts/rest-api/generate-speech
 # for batch; soniox.com/docs/api-reference/tts/websocket-api for streaming).
 SONIOX_TTS_REST_URL = "https://tts-rt.soniox.com/tts"
+SONIOX_TTS_MODELS_URL = "https://api.soniox.com/v1/tts-models"
 SONIOX_TTS_STREAM_URL = "wss://tts-rt.soniox.com/tts-websocket"
 DEFAULT_VOICE = "Adrian"
 RECEIVE_IDLE_TIMEOUT_S = 5.0
@@ -24,6 +25,17 @@ class SonioxTTS(TTSProvider):
         self.label = label
         self._model = model
         self._api_key = api_key
+
+    def list_voices(self) -> list[dict]:
+        response = httpx.get(
+            SONIOX_TTS_MODELS_URL, headers={"Authorization": f"Bearer {self._api_key}"}, timeout=15.0
+        )
+        response.raise_for_status()
+        voices = []
+        for model in response.json().get("models", []):
+            for v in model.get("voices", []):
+                voices.append({"id": v["id"], "name": v["id"], "gender": v.get("gender")})
+        return voices
 
     def synthesize(self, text: str, voice: str | None = None, output_format: str | None = None) -> tuple[bytes, str]:
         body = {

@@ -17,3 +17,17 @@ export interface ProviderCatalog {
 export function getProviderCatalog() {
   return apiRequest<ProviderCatalog>("/api/providers");
 }
+
+export interface VoiceInfo {
+  id: string;
+  name: string;
+  language?: string | null;
+  gender?: string | null;
+}
+
+/** Voices available within a specific TTS provider's own catalog (e.g. ElevenLabs' voice_ids,
+ *  Cartesia's voice UUIDs). An empty array means that provider has no selectable voices — it
+ *  always speaks with its own single built-in default. */
+export function getTtsVoices(providerId: string) {
+  return apiRequest<{ voices: VoiceInfo[] }>(`/api/providers/tts/${encodeURIComponent(providerId)}/voices`);
+}

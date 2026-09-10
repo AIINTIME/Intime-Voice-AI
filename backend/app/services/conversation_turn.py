@@ -306,12 +306,15 @@ def generate_test_reply(agent: Agent, user_message: str, history: list[dict]) ->
 def synthesize_speech(agent: Agent, text: str) -> tuple[bytes | None, str | None]:
     """Non-streaming synthesize — still used for the call-opening greeting (one short clip,
     not on the in-conversation latency path)."""
-    for provider_id in (agent.tts_primary_voice, agent.tts_fallback_voice):
+    for provider_id, voice_id in (
+        (agent.tts_primary_voice, agent.tts_primary_voice_id),
+        (agent.tts_fallback_voice, agent.tts_fallback_voice_id),
+    ):
         if not provider_id:
             continue
         try:
             provider = get_tts_provider(provider_id)
-            audio_bytes, _content_type = provider.synthesize(text, voice=None, output_format="pcm")
+            audio_bytes, _content_type = provider.synthesize(text, voice=voice_id, output_format="pcm")
             return audio_bytes, provider_id
         except (ProviderNotConfigured, ProviderUnknown):
             logger.warning("TTS provider %s not usable, trying next", provider_id)
@@ -532,14 +535,17 @@ async def _stream_tts_for_chunks(
         spoken_text_holder[0] = f"{spoken_text_holder[0]} {chunk}".strip()
 
         produced = False
-        for provider_id in (agent.tts_primary_voice, agent.tts_fallback_voice):
+        for provider_id, voice_id in (
+            (agent.tts_primary_voice, agent.tts_primary_voice_id),
+            (agent.tts_fallback_voice, agent.tts_fallback_voice_id),
+        ):
             if not provider_id:
                 continue
             deadline = time.monotonic() + settings.tts_timeout_s
             agen = None
             try:
                 provider = get_tts_provider(provider_id)
-                agen = provider.synthesize_stream(chunk, voice=None, output_format="pcm")
+                agen = provider.synthesize_stream(chunk, voice=voice_id, output_format="pcm")
                 while True:
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:

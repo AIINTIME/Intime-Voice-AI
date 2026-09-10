@@ -17,6 +17,15 @@ SARVAM_TTS_STREAM_URL = "wss://api.sarvam.ai/text-to-speech/ws"
 # "anushka" (a valid bulbul:v2 speaker) doesn't exist on bulbul:v3 — confirmed via a live 400
 # response listing v3's actual speaker set, which "anand" is part of.
 DEFAULT_SPEAKER = "anand"
+# bulbul:v3's full speaker set — confirmed live via that same 400 response body (Sarvam has no
+# separate "list voices" API; the speaker set is a fixed enum per model, same as Deepgram Aura).
+_V3_SPEAKERS = [
+    "aditya", "ritu", "ashutosh", "priya", "neha", "rahul", "pooja", "rohan", "simran", "kavya",
+    "amit", "dev", "ishita", "shreya", "ratan", "varun", "manan", "sumit", "roopa", "kabir",
+    "aayan", "shubh", "advait", "anand", "tanya", "tarun", "sunny", "mani", "gokul", "vijay",
+    "shruti", "suhani", "mohit", "kavitha", "rehan", "soham", "rupali",
+]
+_VOICES = [{"id": name, "name": name.capitalize(), "language": "en-IN"} for name in _V3_SPEAKERS]
 RECEIVE_IDLE_TIMEOUT_S = 5.0
 
 
@@ -26,6 +35,10 @@ class SarvamTTS(TTSProvider):
         self.label = label
         self._model = model
         self._api_key = api_key
+
+    def list_voices(self) -> list[dict]:
+        # Only bulbul:v3 is wired up in the registry today; this list is specific to that model.
+        return _VOICES if self._model == "bulbul:v3" else []
 
     def synthesize(self, text: str, voice: str | None = None, output_format: str | None = None) -> tuple[bytes, str]:
         codec = "wav" if output_format == "pcm" else "mp3"

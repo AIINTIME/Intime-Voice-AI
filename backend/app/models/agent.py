@@ -70,6 +70,12 @@ class Agent(Base):
     # TTS tab
     tts_primary_voice: Mapped[str | None] = mapped_column(String, nullable=True)
     tts_fallback_voice: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The specific voice *within* tts_primary_voice/tts_fallback_voice (each of those selects a
+    # vendor/model, e.g. "elevenlabs" or "cartesia-sonic" — this selects a voice id from that
+    # vendor's own catalog, e.g. an ElevenLabs voice_id or a Cartesia voice UUID). None means
+    # "use that provider's single built-in default voice" — see TTSProvider.list_voices().
+    tts_primary_voice_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    tts_fallback_voice_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
     # TTS "Advanced Configuration"
     tts_speaking_rate: Mapped[float] = mapped_column(Float, server_default="1.0", nullable=False)

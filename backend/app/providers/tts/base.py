@@ -7,6 +7,13 @@ class TTSProvider(ABC):
     id: str
     label: str
 
+    def list_voices(self) -> list[dict]:
+        """Returns this vendor's selectable voices as [{"id", "name", "language", "gender"}, ...]
+        (language/gender optional per vendor). Default: no picker — the provider always uses its
+        own built-in default voice when `voice=None` is passed to synthesize(). Override in a
+        subclass for any vendor with a real, selectable voice catalog."""
+        return []
+
     @abstractmethod
     def synthesize(self, text: str, voice: str | None = None, output_format: str | None = None) -> tuple[bytes, str]:
         """Return (audio_bytes, content_type) for the spoken version of `text`.

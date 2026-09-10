@@ -11,11 +11,19 @@ ELEVENLABS_URL_TEMPLATE = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id
 DEFAULT_VOICE_ID = "21m00Tcm4TlvDq8ikWAM"
 
 
+ELEVENLABS_VOICES_URL = "https://api.elevenlabs.io/v1/voices"
+
+
 class ElevenLabsTTS(TTSProvider):
     def __init__(self, provider_id: str, label: str, api_key: str):
         self.id = provider_id
         self.label = label
         self._api_key = api_key
+
+    def list_voices(self) -> list[dict]:
+        response = httpx.get(ELEVENLABS_VOICES_URL, headers={"xi-api-key": self._api_key}, timeout=15.0)
+        response.raise_for_status()
+        return [{"id": v["voice_id"], "name": v.get("name", v["voice_id"])} for v in response.json().get("voices", [])]
 
     def synthesize(self, text: str, voice: str | None = None, output_format: str | None = None) -> tuple[bytes, str]:
         params = {}

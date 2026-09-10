@@ -13,6 +13,27 @@ from app.providers.tts.base import TTSProvider
 OPENAI_PCM_SAMPLE_RATE = 24000
 
 
+# Verified against OpenAI's current TTS voice list (developers.openai.com/api/docs/guides/
+# text-to-speech) — the original 9 work on every model; the newer 4 (ballad/verse/marin/cedar)
+# are gpt-4o-mini-tts only, but listing them everywhere is harmless (an unsupported voice name
+# would just fail at synthesis time same as any other invalid param, not silently misbehave).
+_VOICES = [
+    {"id": "alloy", "name": "Alloy"},
+    {"id": "ash", "name": "Ash"},
+    {"id": "ballad", "name": "Ballad"},
+    {"id": "cedar", "name": "Cedar"},
+    {"id": "coral", "name": "Coral"},
+    {"id": "echo", "name": "Echo"},
+    {"id": "fable", "name": "Fable"},
+    {"id": "marin", "name": "Marin"},
+    {"id": "nova", "name": "Nova"},
+    {"id": "onyx", "name": "Onyx"},
+    {"id": "sage", "name": "Sage"},
+    {"id": "shimmer", "name": "Shimmer"},
+    {"id": "verse", "name": "Verse"},
+]
+
+
 class OpenAITTS(TTSProvider):
     def __init__(self, provider_id: str, label: str, model: str, api_key: str):
         self.id = provider_id
@@ -20,6 +41,9 @@ class OpenAITTS(TTSProvider):
         self._model = model
         self._client = OpenAI(api_key=api_key)
         self._async_client = AsyncOpenAI(api_key=api_key)
+
+    def list_voices(self) -> list[dict]:
+        return _VOICES
 
     def synthesize(self, text: str, voice: str | None = None, output_format: str | None = None) -> tuple[bytes, str]:
         if output_format == "pcm":

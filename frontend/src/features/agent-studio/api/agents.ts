@@ -134,6 +134,10 @@ export interface AgentRecord {
   // TTS tab
   ttsPrimaryVoice: string | null;
   ttsFallbackVoice: string | null;
+  /** The specific voice within ttsPrimaryVoice's vendor catalog — null uses that provider's built-in default. */
+  ttsPrimaryVoiceId: string | null;
+  /** Same, for ttsFallbackVoice. */
+  ttsFallbackVoiceId: string | null;
 
   // TTS advanced configuration
   ttsSpeakingRate: number;
@@ -290,6 +294,8 @@ export const WRITABLE_AGENT_KEYS = [
   "sttFallbackPrompt",
   "ttsPrimaryVoice",
   "ttsFallbackVoice",
+  "ttsPrimaryVoiceId",
+  "ttsFallbackVoiceId",
   "ttsSpeakingRate",
   "ttsTemperature",
   "ttsFallbackLanguage",
@@ -411,6 +417,8 @@ export function draftAgent(): AgentRecord {
 
     ttsPrimaryVoice: null,
     ttsFallbackVoice: null,
+    ttsPrimaryVoiceId: null,
+    ttsFallbackVoiceId: null,
 
     ttsSpeakingRate: 1.0,
     ttsTemperature: 1.0,

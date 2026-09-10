@@ -13,6 +13,7 @@ from app.providers.tts.base import TTSProvider
 # `<api-key>:<api-secret>` value expected directly after "Basic ".
 INWORLD_TTS_URL = "https://api.inworld.ai/tts/v1/voice"
 INWORLD_TTS_STREAM_URL = "https://api.inworld.ai/tts/v1/voice:stream"
+INWORLD_VOICES_URL = "https://api.inworld.ai/tts/v1/voices"
 DEFAULT_VOICE_ID = "Ashley"
 DEFAULT_MODEL_ID = "inworld-tts-1"
 
@@ -35,6 +36,24 @@ class InworldTTS(TTSProvider):
             "model_id": self._model_id,
             "audio_config": audio_config,
         }
+
+    def list_voices(self) -> list[dict]:
+        response = httpx.get(INWORLD_VOICES_URL, headers={"Authorization": f"Basic {self._api_key}"}, timeout=15.0)
+        response.raise_for_status()
+        voices = []
+        for v in response.json().get("voices", []):
+            tags = v.get("tags", [])
+            gender = next((t for t in tags if t in ("male", "female")), None)
+            languages = v.get("languages", [])
+            voices.append(
+                {
+                    "id": v["voiceId"],
+                    "name": v.get("displayName", v["voiceId"]),
+                    "language": languages[0] if languages else None,
+                    "gender": gender,
+                }
+            )
+        return voices
 
     def synthesize(self, text: str, voice: str | None = None, output_format: str | None = None) -> tuple[bytes, str]:
         response = httpx.post(

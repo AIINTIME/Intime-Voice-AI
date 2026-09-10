@@ -19,6 +19,17 @@ class ProviderCatalogResponse(CamelModel):
     tts: list[ProviderInfo]
 
 
+class VoiceInfo(CamelModel):
+    id: str
+    name: str
+    language: str | None = None
+    gender: str | None = None
+
+
+class VoiceListResponse(CamelModel):
+    voices: list[VoiceInfo]
+
+
 class ChatMessageIn(CamelModel):
     role: str
     content: str

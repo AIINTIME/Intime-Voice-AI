@@ -14,6 +14,7 @@ from app.providers.tts.base import TTSProvider
 # make-an-api-request, docs.cartesia.ai/api-reference/tts/bytes, docs.cartesia.ai/api-reference/
 # tts/tts for the websocket protocol).
 CARTESIA_BYTES_URL = "https://api.cartesia.ai/tts/bytes"
+CARTESIA_VOICES_URL = "https://api.cartesia.ai/voices"
 CARTESIA_STREAM_URL = "wss://api.cartesia.ai/tts/websocket"
 CARTESIA_VERSION = "2026-08-14"
 RECEIVE_IDLE_TIMEOUT_S = 5.0
@@ -34,6 +35,24 @@ class CartesiaTTS(TTSProvider):
         self.label = label
         self._model_id = model_id
         self._api_key = api_key
+
+    def list_voices(self) -> list[dict]:
+        headers = {"Authorization": f"Bearer {self._api_key}", "Cartesia-Version": CARTESIA_VERSION}
+        voices: list[dict] = []
+        cursor: str | None = None
+        # Paginated — cap at a few pages so a very large voice library can't turn this into an
+        # unbounded number of round-trips on a UI request.
+        for _ in range(5):
+            params = {"starting_after": cursor} if cursor else {}
+            response = httpx.get(CARTESIA_VOICES_URL, headers=headers, params=params, timeout=15.0)
+            response.raise_for_status()
+            body = response.json()
+            for v in body.get("data", []):
+                voices.append({"id": v["id"], "name": v.get("name", v["id"]), "language": v.get("language")})
+            if not body.get("has_more") or not body.get("data"):
+                break
+            cursor = body["data"][-1]["id"]
+        return voices
 
     def synthesize(self, text: str, voice: str | None = None, output_format: str | None = None) -> tuple[bytes, str]:
         response = httpx.post(

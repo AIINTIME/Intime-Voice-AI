@@ -78,6 +78,34 @@ export function ProviderSelect({
   );
 }
 
+export function VoiceSelect({
+  value,
+  onChange,
+  options,
+  defaultLabel = "Provider default",
+}: {
+  value: string | null;
+  onChange: (v: string | null) => void;
+  options: { id: string; name: string; language?: string | null; gender?: string | null }[];
+  defaultLabel?: string;
+}) {
+  return (
+    <select
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value || null)}
+      className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+    >
+      <option value="">{defaultLabel}</option>
+      {options.map((o) => (
+        <option key={o.id} value={o.id}>
+          {o.name}
+          {o.language ? ` (${o.language}${o.gender ? `, ${o.gender}` : ""})` : o.gender ? ` (${o.gender})` : ""}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export function SliderField({
   label,
   value,
