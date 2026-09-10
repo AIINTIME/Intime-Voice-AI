@@ -1,6 +1,8 @@
 from app.config import settings
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
 from app.providers.stt.base import STTProvider
+from app.providers.stt.google_stt import GoogleSTT
+from app.providers.stt.inworld_stt import InworldSTT
 from app.providers.stt.openai_stt import OpenAISTT
 from app.providers.stt.sarvam_stt import SarvamSTT
 
@@ -10,7 +12,15 @@ _HAS_ADAPTER = {
     "openai-mini-transcribe",
     "openai-gpt-transcribe",
     "openai-whisper-1",
+    "google-stt",
+    "inworld-stt-1",
 }
+
+# Providers whose transcribe_stream() is a genuine realtime implementation, not just
+# STTProvider's default (buffer everything, then one blocking call) — surfaced via
+# list_providers() so the frontend can show a "Realtime" badge and know picking this provider
+# changes turn-taking behavior, not just voice/accuracy.
+_SUPPORTS_STREAMING = {"inworld-stt-1"}
 
 CATALOG: dict[str, dict] = {
     "sarvam-saaras-v3": {"label": "Sarvam — Saaras v3", "configured": bool(settings.sarvam_api_key)},
@@ -25,6 +35,7 @@ CATALOG: dict[str, dict] = {
 }
 for _pid, _meta in CATALOG.items():
     _meta["configured"] = _meta["configured"] and _pid in _HAS_ADAPTER
+    _meta["streaming"] = _pid in _SUPPORTS_STREAMING
 
 _instances: dict[str, STTProvider] = {}
 
@@ -53,6 +64,10 @@ def get_stt_provider(provider_id: str) -> STTProvider:
         instance = OpenAISTT(provider_id, label, "gpt-transcribe", settings.openai_api_key)  # type: ignore[arg-type]
     elif provider_id == "openai-whisper-1":
         instance = OpenAISTT(provider_id, label, "whisper-1", settings.openai_api_key)  # type: ignore[arg-type]
+    elif provider_id == "google-stt":
+        instance = GoogleSTT(provider_id, label, settings.google_stt_api_key)  # type: ignore[arg-type]
+    elif provider_id == "inworld-stt-1":
+        instance = InworldSTT(provider_id, label, settings.inworld_api_key)  # type: ignore[arg-type]
     else:
         raise ProviderNotConfigured(provider_id)
 

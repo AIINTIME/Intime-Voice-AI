@@ -5,6 +5,12 @@ class ProviderInfo(CamelModel):
     id: str
     label: str
     configured: bool
+    # True only for a provider whose transcribe_stream()/synthesize_stream() is a genuine
+    # realtime implementation (e.g. Inworld STT's WebSocket), not just the base class's default
+    # fallback (buffer everything, then one blocking call under the hood). Absent/False for
+    # LLM and TTS entries today — TTS already streams uniformly for every current provider, and
+    # LLM streaming isn't a per-provider capability distinction here.
+    streaming: bool = False
 
 
 class ProviderCatalogResponse(CamelModel):
