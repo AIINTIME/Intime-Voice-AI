@@ -318,7 +318,9 @@ async def audio_stream(websocket: WebSocket):
                     session.last_speech_ts = None
                     session.speech_segment_count = 0
                     session.prev_frame_was_speech = False
-                    session.last_agent_audio_sent_at = time.monotonic()
+                    conversation_turn._mark_agent_audio_sent(
+                        session, audio_bytes, conversation_turn.TTS_PCM_SAMPLE_RATE
+                    )
                     await conversation_turn.play_pcm(
                         websocket, session.stream_id, audio_bytes, conversation_turn.TTS_PCM_SAMPLE_RATE
                     )
@@ -356,6 +358,7 @@ async def audio_stream(websocket: WebSocket):
                     )
                     session.greeting_in_progress = False
                     session.is_agent_speaking = False
+                    session.agent_audio_playing_until = None
                     session.pending_checkpoint_name = None
                     session.listening_since = now
                     transition_state(session, CallState.LISTENING)
@@ -372,6 +375,7 @@ async def audio_stream(websocket: WebSocket):
                         call_id, session.pending_checkpoint_name, now - session.pending_checkpoint_started_at,
                     )
                     session.is_agent_speaking = False
+                    session.agent_audio_playing_until = None
                     session.pending_checkpoint_name = None
                     session.listening_since = now
                     transition_state(session, CallState.LISTENING)
@@ -390,9 +394,14 @@ async def audio_stream(websocket: WebSocket):
                     # after we last sent the agent's own audio out — there's no acoustic echo
                     # cancellation on this media path, so the agent's own voice can otherwise
                     # bleed back up the line and false-trigger barge-in on itself.
+                    # Anchored to when the agent's queued audio actually FINISHES playing on the
+                    # caller's line, not when it was sent (sending is near-instant; playback of a
+                    # multi-second sentence is not) — otherwise this window lapses mid-playback
+                    # for anything longer than ECHO_SUPPRESSION_MS and the agent's own echo can
+                    # false-trigger a barge-in partway through its own reply.
                     in_echo_window = (
-                        session.last_agent_audio_sent_at is not None
-                        and (now - session.last_agent_audio_sent_at) < vad.ECHO_SUPPRESSION_MS / 1000
+                        session.agent_audio_playing_until is not None
+                        and now < session.agent_audio_playing_until + vad.ECHO_SUPPRESSION_MS / 1000
                     )
                     if speech and not in_echo_window:
                         if session.barge_speech_start_ts is None:
@@ -401,6 +410,7 @@ async def audio_stream(websocket: WebSocket):
                         if now - session.barge_speech_start_ts >= sustain_s:
                             await websocket.send_json({"event": "clearAudio", "streamId": session.stream_id})
                             session.is_agent_speaking = False
+                            session.agent_audio_playing_until = None
                             session.pending_checkpoint_name = None
                             session.barge_speech_start_ts = None
                             # Real full-duplex interrupt: stop the in-flight turn's LLM/TTS
@@ -522,6 +532,7 @@ async def audio_stream(websocket: WebSocket):
                     continue
 
                 session.is_agent_speaking = False
+                session.agent_audio_playing_until = None
                 session.greeting_in_progress = False
                 session.pending_checkpoint_name = None
                 session.listening_since = time.monotonic()

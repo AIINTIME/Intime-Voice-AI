@@ -85,6 +85,13 @@ class CallSession:
     # on inbound VAD right after, since there's no confirmed acoustic echo cancellation on this
     # media path and the agent's own voice can otherwise bleed back up the line.
     last_agent_audio_sent_at: float | None = None
+    # When the agent's currently-queued audio is expected to actually FINISH playing on the
+    # caller's line (monotonic clock) — distinct from last_agent_audio_sent_at, which only marks
+    # when a chunk was sent (near-instant), not how long it takes to play out. The echo-
+    # suppression window needs to stay open for the latter, not the former, or a multi-second
+    # TTS sentence's own echo can false-trigger a barge-in partway through playback. See
+    # conversation_turn._pcm_duration_s and its call sites.
+    agent_audio_playing_until: float | None = None
 
     # The `name` of the checkpoint event we're currently waiting on a matching playedStream for
     # (e.g. "greeting_done", "turn_3_done") — only one playback is ever in flight at a time in

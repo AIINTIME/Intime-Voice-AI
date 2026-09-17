@@ -437,6 +437,23 @@ def synthesize_speech(agent: Agent, text: str) -> tuple[bytes | None, str | None
     return None, None
 
 
+def _pcm_duration_s(pcm_bytes: bytes, sample_rate: int) -> float:
+    """Real-world playback duration of a 16-bit mono linear-PCM ("audio/x-l16") chunk — the
+    format every playAudio frame in this file uses. 2 bytes/sample, one channel."""
+    return len(pcm_bytes) / (2 * sample_rate) if sample_rate else 0.0
+
+
+def _mark_agent_audio_sent(session: CallSession, pcm_bytes: bytes, sample_rate: int) -> None:
+    """Stamps both when this chunk was sent AND how long its audio actually takes to finish
+    playing on the caller's line. Chunks play back-to-back on one audio channel (never
+    concurrently), so agent_audio_playing_until accumulates from whichever is later: "now" or
+    the still-in-the-future end of whatever was queued before this chunk."""
+    now = time.monotonic()
+    session.last_agent_audio_sent_at = now
+    start = max(now, session.agent_audio_playing_until or now)
+    session.agent_audio_playing_until = start + _pcm_duration_s(pcm_bytes, sample_rate)
+
+
 async def play_pcm(websocket: WebSocket, stream_id: str, pcm_bytes: bytes, sample_rate: int) -> None:
     payload = base64.b64encode(pcm_bytes).decode("ascii")
     await websocket.send_json(
@@ -459,7 +476,7 @@ async def speak_recovery_message(
     audio_bytes, tts_provider = await asyncio.to_thread(synthesize_speech, agent, text)
     if audio_bytes:
         session.is_agent_speaking = True
-        session.last_agent_audio_sent_at = time.monotonic()
+        _mark_agent_audio_sent(session, audio_bytes, TTS_PCM_SAMPLE_RATE)
         session.pending_checkpoint_name = checkpoint_name
         session.pending_checkpoint_started_at = time.monotonic()
         await play_pcm(websocket, session.stream_id, audio_bytes, TTS_PCM_SAMPLE_RATE)
@@ -703,7 +720,7 @@ async def _playback_consumer(websocket: WebSocket, session: CallSession, audio_q
             first = False
             transition_state(session, CallState.AGENT_SPEAKING)
         session.is_agent_speaking = True
-        session.last_agent_audio_sent_at = time.monotonic()
+        _mark_agent_audio_sent(session, pcm_chunk, TTS_PCM_SAMPLE_RATE)
         try:
             await play_pcm(websocket, session.stream_id, pcm_chunk, TTS_PCM_SAMPLE_RATE)
         except Exception:
