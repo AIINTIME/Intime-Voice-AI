@@ -20,6 +20,9 @@ class ElevenLabsSTT(STTProvider):
         self.id = provider_id
         self.label = label
         self._api_key = api_key
+        # Persistent client for the batch endpoint — avoids a fresh TCP+TLS handshake per call.
+        # transcribe_stream()'s raw websocket below stays per-call: tied to one utterance.
+        self._client = httpx.Client(headers={"xi-api-key": api_key}, timeout=30.0)
 
     def transcribe(self, audio_bytes: bytes, content_type: str, language: str | None = None) -> str:
         ext = "wav" if "wav" in content_type else "mp3" if "mp3" in content_type else "webm"
@@ -29,13 +32,7 @@ class ElevenLabsSTT(STTProvider):
         data = {"model_id": "scribe_v1"}
         if language:
             data["language_code"] = language
-        response = httpx.post(
-            ELEVENLABS_BATCH_URL,
-            headers={"xi-api-key": self._api_key},
-            files=files,
-            data=data,
-            timeout=30.0,
-        )
+        response = self._client.post(ELEVENLABS_BATCH_URL, files=files, data=data)
         response.raise_for_status()
         return response.json().get("text", "")
 

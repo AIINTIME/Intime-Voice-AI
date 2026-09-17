@@ -24,14 +24,14 @@ class SmallestSTT(STTProvider):
         self.label = label
         self._model = model
         self._api_key = api_key
+        # Persistent client for the batch endpoint — avoids a fresh TCP+TLS handshake per call.
+        self._client = httpx.Client(
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/octet-stream"}, timeout=60.0
+        )
 
     def transcribe(self, audio_bytes: bytes, content_type: str, language: str | None = None) -> str:
-        response = httpx.post(
-            SMALLEST_BATCH_URL,
-            params={"model": self._model, "language": language or "en"},
-            headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/octet-stream"},
-            content=audio_bytes,
-            timeout=60.0,
+        response = self._client.post(
+            SMALLEST_BATCH_URL, params={"model": self._model, "language": language or "en"}, content=audio_bytes
         )
         response.raise_for_status()
         return response.json().get("transcription", "")

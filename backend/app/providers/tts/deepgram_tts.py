@@ -35,6 +35,10 @@ class DeepgramTTS(TTSProvider):
         self.label = label
         self._model = model
         self._api_key = api_key
+        # Persistent client for the batch endpoint — avoids a fresh TCP+TLS handshake per call.
+        self._client = httpx.Client(
+            headers={"Authorization": f"Token {api_key}", "Content-Type": "application/json"}, timeout=30.0
+        )
 
     def list_voices(self) -> list[dict]:
         return _VOICES
@@ -44,13 +48,7 @@ class DeepgramTTS(TTSProvider):
         if output_format == "pcm":
             params["encoding"] = "linear16"
             params["sample_rate"] = settings.tts_output_sample_rate
-        response = httpx.post(
-            DEEPGRAM_SPEAK_URL,
-            params=params,
-            headers={"Authorization": f"Token {self._api_key}", "Content-Type": "application/json"},
-            json={"text": text},
-            timeout=30.0,
-        )
+        response = self._client.post(DEEPGRAM_SPEAK_URL, params=params, json={"text": text})
         response.raise_for_status()
         content_type = "audio/x-l16" if output_format == "pcm" else response.headers.get("Content-Type", "audio/mpeg")
         return response.content, content_type

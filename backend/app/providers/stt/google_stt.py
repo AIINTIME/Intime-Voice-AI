@@ -30,6 +30,8 @@ class GoogleSTT(STTProvider):
         self.label = label
         self._api_key = api_key
         self._sample_rate_hertz = sample_rate_hertz
+        # Persistent client — avoids a fresh TCP+TLS handshake per call.
+        self._client = httpx.Client(timeout=30.0)
 
     def transcribe(self, audio_bytes: bytes, content_type: str, language: str | None = None) -> str:
         encoding = _ENCODING_BY_CONTENT_TYPE.get(content_type.split(";")[0].strip(), "LINEAR16")
@@ -41,7 +43,7 @@ class GoogleSTT(STTProvider):
             },
             "audio": {"content": base64.b64encode(audio_bytes).decode("ascii")},
         }
-        response = httpx.post(GOOGLE_STT_URL, params={"key": self._api_key}, json=body, timeout=30.0)
+        response = self._client.post(GOOGLE_STT_URL, params={"key": self._api_key}, json=body)
         response.raise_for_status()
         results = response.json().get("results", [])
         if not results:

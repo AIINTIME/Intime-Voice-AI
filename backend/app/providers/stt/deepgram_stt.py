@@ -19,17 +19,18 @@ class DeepgramSTT(STTProvider):
         self.label = label
         self._model = model
         self._api_key = api_key
+        # Persistent client for the batch endpoint — avoids a fresh TCP+TLS handshake per call.
+        self._client = httpx.Client(headers={"Authorization": f"Token {api_key}"}, timeout=30.0)
 
     def transcribe(self, audio_bytes: bytes, content_type: str, language: str | None = None) -> str:
         params = {"model": self._model, "punctuate": "true"}
         if language:
             params["language"] = language
-        response = httpx.post(
+        response = self._client.post(
             DEEPGRAM_LISTEN_URL,
             params=params,
-            headers={"Authorization": f"Token {self._api_key}", "Content-Type": content_type},
+            headers={"Content-Type": content_type},
             content=audio_bytes,
-            timeout=30.0,
         )
         response.raise_for_status()
         results = response.json().get("results", {})

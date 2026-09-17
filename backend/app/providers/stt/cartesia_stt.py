@@ -26,18 +26,19 @@ class CartesiaSTT(STTProvider):
         self.label = label
         self._model = model
         self._api_key = api_key
+        # Persistent client for the batch endpoint — avoids a fresh TCP+TLS handshake on every
+        # call. Not applied to transcribe_stream()'s raw websocket below: each streaming call is
+        # inherently tied to one utterance's audio and naturally opens/closes with it, unlike a
+        # reusable HTTP connection pool.
+        self._client = httpx.Client(
+            headers={"Authorization": f"Bearer {api_key}", "Cartesia-Version": CARTESIA_VERSION}, timeout=30.0
+        )
 
     def transcribe(self, audio_bytes: bytes, content_type: str, language: str | None = None) -> str:
         ext = "wav" if "wav" in content_type else "mp3" if "mp3" in content_type else "flac"
         files = {"file": (f"audio.{ext}", audio_bytes, content_type)}
         data = {"model": self._model, "language": language or "en"}
-        response = httpx.post(
-            CARTESIA_BATCH_URL,
-            headers={"Authorization": f"Bearer {self._api_key}", "Cartesia-Version": CARTESIA_VERSION},
-            files=files,
-            data=data,
-            timeout=30.0,
-        )
+        response = self._client.post(CARTESIA_BATCH_URL, files=files, data=data)
         response.raise_for_status()
         return response.json().get("text", "")
 

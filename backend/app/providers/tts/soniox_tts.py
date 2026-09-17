@@ -25,11 +25,14 @@ class SonioxTTS(TTSProvider):
         self.label = label
         self._model = model
         self._api_key = api_key
+        # Persistent client for the REST endpoints — avoids a fresh TCP+TLS handshake per call.
+        # synthesize_stream()'s raw websocket below stays per-call: tied to one utterance.
+        self._client = httpx.Client(
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}, timeout=30.0
+        )
 
     def list_voices(self) -> list[dict]:
-        response = httpx.get(
-            SONIOX_TTS_MODELS_URL, headers={"Authorization": f"Bearer {self._api_key}"}, timeout=15.0
-        )
+        response = self._client.get(SONIOX_TTS_MODELS_URL, timeout=15.0)
         response.raise_for_status()
         voices = []
         for model in response.json().get("models", []):
@@ -47,12 +50,7 @@ class SonioxTTS(TTSProvider):
         }
         if output_format == "pcm":
             body["sample_rate"] = settings.tts_output_sample_rate
-        response = httpx.post(
-            SONIOX_TTS_REST_URL,
-            headers={"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"},
-            json=body,
-            timeout=30.0,
-        )
+        response = self._client.post(SONIOX_TTS_REST_URL, json=body)
         response.raise_for_status()
         content_type = "audio/x-l16" if output_format == "pcm" else "audio/mpeg"
         return response.content, content_type

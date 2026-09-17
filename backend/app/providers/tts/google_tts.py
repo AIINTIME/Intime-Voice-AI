@@ -24,9 +24,11 @@ class GoogleTTS(TTSProvider):
         self.label = label
         self._api_key = api_key
         self._language_code = language_code
+        # Persistent client — avoids a fresh TCP+TLS handshake per call.
+        self._client = httpx.Client(timeout=30.0)
 
     def list_voices(self) -> list[dict]:
-        response = httpx.get(
+        response = self._client.get(
             GOOGLE_TTS_VOICES_URL, params={"key": self._api_key, "languageCode": _VOICES_LANGUAGE_FILTER}, timeout=15.0
         )
         response.raise_for_status()
@@ -53,7 +55,7 @@ class GoogleTTS(TTSProvider):
                 **({"sampleRateHertz": settings.tts_output_sample_rate} if output_format == "pcm" else {}),
             },
         }
-        response = httpx.post(GOOGLE_TTS_URL, params={"key": self._api_key}, json=body, timeout=30.0)
+        response = self._client.post(GOOGLE_TTS_URL, params={"key": self._api_key}, json=body)
         response.raise_for_status()
         audio_bytes = base64.b64decode(response.json()["audioContent"])
         content_type = "audio/x-l16" if output_format == "pcm" else "audio/mpeg"

@@ -24,6 +24,12 @@ class InworldTTS(TTSProvider):
         self.label = label
         self._api_key = api_key
         self._model_id = model_id
+        headers = {"Authorization": f"Basic {api_key}", "Content-Type": "application/json"}
+        # Persistent clients for both the batch endpoint and the HTTP-streaming (NDJSON, not a
+        # websocket) endpoint — plain HTTP connections can be safely reused across calls, unlike
+        # the raw-websocket streaming used by inworld_stt.py's transcribe_stream().
+        self._client = httpx.Client(headers=headers, timeout=30.0)
+        self._async_client = httpx.AsyncClient(headers=headers, timeout=30.0)
 
     def _body(self, text: str, voice: str | None, output_format: str | None) -> dict:
         if output_format == "pcm":
@@ -38,7 +44,7 @@ class InworldTTS(TTSProvider):
         }
 
     def list_voices(self) -> list[dict]:
-        response = httpx.get(INWORLD_VOICES_URL, headers={"Authorization": f"Basic {self._api_key}"}, timeout=15.0)
+        response = self._client.get(INWORLD_VOICES_URL, timeout=15.0)
         response.raise_for_status()
         voices = []
         for v in response.json().get("voices", []):
@@ -56,12 +62,7 @@ class InworldTTS(TTSProvider):
         return voices
 
     def synthesize(self, text: str, voice: str | None = None, output_format: str | None = None) -> tuple[bytes, str]:
-        response = httpx.post(
-            INWORLD_TTS_URL,
-            headers={"Authorization": f"Basic {self._api_key}", "Content-Type": "application/json"},
-            json=self._body(text, voice, output_format),
-            timeout=30.0,
-        )
+        response = self._client.post(INWORLD_TTS_URL, json=self._body(text, voice, output_format))
         response.raise_for_status()
         audio_bytes = base64.b64decode(response.json()["audioContent"])
         content_type = "audio/x-l16" if output_format == "pcm" else "audio/mpeg"
@@ -70,18 +71,14 @@ class InworldTTS(TTSProvider):
     async def synthesize_stream(
         self, text: str, voice: str | None = None, output_format: str | None = None
     ) -> AsyncIterator[bytes]:
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            async with client.stream(
-                "POST",
-                INWORLD_TTS_STREAM_URL,
-                headers={"Authorization": f"Basic {self._api_key}", "Content-Type": "application/json"},
-                json=self._body(text, voice, output_format),
-            ) as response:
-                response.raise_for_status()
-                async for line in response.aiter_lines():
-                    if not line.strip():
-                        continue
-                    chunk = json.loads(line)
-                    result = chunk.get("result")
-                    if result and "audioContent" in result:
-                        yield base64.b64decode(result["audioContent"])
+        async with self._async_client.stream(
+            "POST", INWORLD_TTS_STREAM_URL, json=self._body(text, voice, output_format)
+        ) as response:
+            response.raise_for_status()
+            async for line in response.aiter_lines():
+                if not line.strip():
+                    continue
+                chunk = json.loads(line)
+                result = chunk.get("result")
+                if result and "audioContent" in result:
+                    yield base64.b64decode(result["audioContent"])

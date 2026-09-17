@@ -35,6 +35,9 @@ class SarvamTTS(TTSProvider):
         self.label = label
         self._model = model
         self._api_key = api_key
+        # Persistent client for the batch endpoint — avoids a fresh TCP+TLS handshake per call.
+        # synthesize_stream()'s raw websocket below stays per-call: tied to one utterance.
+        self._client = httpx.Client(headers={"api-subscription-key": api_key}, timeout=30.0)
 
     def list_voices(self) -> list[dict]:
         # Only bulbul:v3 is wired up in the registry today; this list is specific to that model.
@@ -51,9 +54,7 @@ class SarvamTTS(TTSProvider):
         }
         if output_format == "pcm":
             body["speech_sample_rate"] = settings.tts_output_sample_rate
-        response = httpx.post(
-            SARVAM_TTS_URL, headers={"api-subscription-key": self._api_key}, json=body, timeout=30.0
-        )
+        response = self._client.post(SARVAM_TTS_URL, json=body)
         response.raise_for_status()
         audios = response.json().get("audios", [])
         audio_bytes = base64.b64decode(audios[0]) if audios else b""

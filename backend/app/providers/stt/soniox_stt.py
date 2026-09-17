@@ -28,42 +28,40 @@ class SonioxSTT(STTProvider):
         self._api_key = api_key
         self._batch_model = batch_model
         self._rt_model = rt_model
+        # Persistent client for the batch (upload -> job -> poll -> fetch) flow — avoids a fresh
+        # TCP+TLS handshake for every one of those requests, on every call.
+        self._client = httpx.Client(headers={"Authorization": f"Bearer {api_key}"}, timeout=30.0)
 
     def transcribe(self, audio_bytes: bytes, content_type: str, language: str | None = None) -> str:
-        headers = {"Authorization": f"Bearer {self._api_key}"}
-        with httpx.Client(timeout=30.0) as client:
-            upload = client.post(
-                f"{SONIOX_API_BASE}/files", headers=headers, files={"file": ("audio", audio_bytes, content_type)}
-            )
-            upload.raise_for_status()
-            file_id = upload.json()["id"]
+        client = self._client
+        upload = client.post(f"{SONIOX_API_BASE}/files", files={"file": ("audio", audio_bytes, content_type)})
+        upload.raise_for_status()
+        file_id = upload.json()["id"]
 
-            body = {"model": self._batch_model, "file_id": file_id}
-            if language:
-                body["language_hints"] = [language]
-            job = client.post(f"{SONIOX_API_BASE}/transcriptions", headers=headers, json=body)
-            job.raise_for_status()
-            transcription_id = job.json()["id"]
+        body = {"model": self._batch_model, "file_id": file_id}
+        if language:
+            body["language_hints"] = [language]
+        job = client.post(f"{SONIOX_API_BASE}/transcriptions", json=body)
+        job.raise_for_status()
+        transcription_id = job.json()["id"]
 
-            deadline = time.monotonic() + POLL_TIMEOUT_S
-            while time.monotonic() < deadline:
-                status_resp = client.get(f"{SONIOX_API_BASE}/transcriptions/{transcription_id}", headers=headers)
-                status_resp.raise_for_status()
-                status = status_resp.json().get("status")
-                if status == "completed":
-                    break
-                if status == "error":
-                    return ""
-                time.sleep(POLL_INTERVAL_S)
-            else:
+        deadline = time.monotonic() + POLL_TIMEOUT_S
+        while time.monotonic() < deadline:
+            status_resp = client.get(f"{SONIOX_API_BASE}/transcriptions/{transcription_id}")
+            status_resp.raise_for_status()
+            status = status_resp.json().get("status")
+            if status == "completed":
+                break
+            if status == "error":
                 return ""
+            time.sleep(POLL_INTERVAL_S)
+        else:
+            return ""
 
-            transcript_resp = client.get(
-                f"{SONIOX_API_BASE}/transcriptions/{transcription_id}/transcript", headers=headers
-            )
-            transcript_resp.raise_for_status()
-            tokens = transcript_resp.json().get("tokens", [])
-            return "".join(t.get("text", "") for t in tokens).strip()
+        transcript_resp = client.get(f"{SONIOX_API_BASE}/transcriptions/{transcription_id}/transcript")
+        transcript_resp.raise_for_status()
+        tokens = transcript_resp.json().get("tokens", [])
+        return "".join(t.get("text", "") for t in tokens).strip()
 
     async def transcribe_stream(
         self,

@@ -35,16 +35,21 @@ class CartesiaTTS(TTSProvider):
         self.label = label
         self._model_id = model_id
         self._api_key = api_key
+        # Persistent client for the REST endpoints (bytes/voices) — avoids a fresh TCP+TLS
+        # handshake on every call. synthesize_stream()'s raw websocket below is left per-call:
+        # each streaming call is tied to one utterance and naturally opens/closes with it.
+        self._client = httpx.Client(
+            headers={"Authorization": f"Bearer {api_key}", "Cartesia-Version": CARTESIA_VERSION}, timeout=30.0
+        )
 
     def list_voices(self) -> list[dict]:
-        headers = {"Authorization": f"Bearer {self._api_key}", "Cartesia-Version": CARTESIA_VERSION}
         voices: list[dict] = []
         cursor: str | None = None
         # Paginated — cap at a few pages so a very large voice library can't turn this into an
         # unbounded number of round-trips on a UI request.
         for _ in range(5):
             params = {"starting_after": cursor} if cursor else {}
-            response = httpx.get(CARTESIA_VOICES_URL, headers=headers, params=params, timeout=15.0)
+            response = self._client.get(CARTESIA_VOICES_URL, params=params, timeout=15.0)
             response.raise_for_status()
             body = response.json()
             for v in body.get("data", []):
@@ -55,9 +60,8 @@ class CartesiaTTS(TTSProvider):
         return voices
 
     def synthesize(self, text: str, voice: str | None = None, output_format: str | None = None) -> tuple[bytes, str]:
-        response = httpx.post(
+        response = self._client.post(
             CARTESIA_BYTES_URL,
-            headers={"Authorization": f"Bearer {self._api_key}", "Cartesia-Version": CARTESIA_VERSION},
             json={
                 "model_id": self._model_id,
                 "transcript": text,

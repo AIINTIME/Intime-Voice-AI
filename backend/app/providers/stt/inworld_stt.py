@@ -39,6 +39,11 @@ class InworldSTT(STTProvider):
         self.label = label
         self._api_key = api_key
         self._model_id = model_id
+        # Persistent client for the batch endpoint — avoids a fresh TCP+TLS handshake per call.
+        # transcribe_stream()'s raw websocket below stays per-call: tied to one utterance.
+        self._client = httpx.Client(
+            headers={"Authorization": f"Basic {api_key}", "Content-Type": "application/json"}, timeout=30.0
+        )
 
     def transcribe(self, audio_bytes: bytes, content_type: str, language: str | None = None) -> str:
         """Normal mode — a single complete audio clip in, one transcript out."""
@@ -50,12 +55,7 @@ class InworldSTT(STTProvider):
             },
             "audioData": {"content": base64.b64encode(audio_bytes).decode("ascii")},
         }
-        response = httpx.post(
-            INWORLD_TRANSCRIBE_URL,
-            headers={"Authorization": f"Basic {self._api_key}", "Content-Type": "application/json"},
-            json=body,
-            timeout=30.0,
-        )
+        response = self._client.post(INWORLD_TRANSCRIBE_URL, json=body)
         response.raise_for_status()
         return response.json().get("transcription", {}).get("transcript", "")
 

@@ -15,6 +15,11 @@ class GeminiLLM(LLMProvider):
         self.label = label
         self._model = model
         self._api_key = api_key
+        # Persistent clients — avoids a fresh TCP+TLS handshake per call. Safe to reuse across
+        # calls even for the streaming (SSE-over-HTTP) method below, unlike a raw websocket
+        # session tied to one exchange.
+        self._client = httpx.Client(timeout=30.0)
+        self._async_client = httpx.AsyncClient(timeout=30.0)
 
     def generate_reply(
         self,
@@ -34,11 +39,8 @@ class GeminiLLM(LLMProvider):
         if system_prompt:
             body["systemInstruction"] = {"parts": [{"text": system_prompt}]}
 
-        response = httpx.post(
-            GEMINI_URL_TEMPLATE.format(model=self._model),
-            params={"key": self._api_key},
-            json=body,
-            timeout=30.0,
+        response = self._client.post(
+            GEMINI_URL_TEMPLATE.format(model=self._model), params={"key": self._api_key}, json=body
         )
         response.raise_for_status()
         data = response.json()
@@ -62,24 +64,23 @@ class GeminiLLM(LLMProvider):
         if system_prompt:
             body["systemInstruction"] = {"parts": [{"text": system_prompt}]}
 
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            async with client.stream(
-                "POST",
-                GEMINI_STREAM_URL_TEMPLATE.format(model=self._model),
-                params={"key": self._api_key, "alt": "sse"},
-                json=body,
-            ) as response:
-                response.raise_for_status()
-                async for line in response.aiter_lines():
-                    if not line.startswith("data:"):
-                        continue
-                    payload = line[len("data:") :].strip()
-                    if not payload:
-                        continue
-                    try:
-                        data = json.loads(payload)
-                        text = data["candidates"][0]["content"]["parts"][0]["text"]
-                    except (KeyError, IndexError, json.JSONDecodeError):
-                        continue
-                    if text:
-                        yield text
+        async with self._async_client.stream(
+            "POST",
+            GEMINI_STREAM_URL_TEMPLATE.format(model=self._model),
+            params={"key": self._api_key, "alt": "sse"},
+            json=body,
+        ) as response:
+            response.raise_for_status()
+            async for line in response.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                payload = line[len("data:") :].strip()
+                if not payload:
+                    continue
+                try:
+                    data = json.loads(payload)
+                    text = data["candidates"][0]["content"]["parts"][0]["text"]
+                except (KeyError, IndexError, json.JSONDecodeError):
+                    continue
+                if text:
+                    yield text
