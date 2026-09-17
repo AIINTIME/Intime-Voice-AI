@@ -25,6 +25,7 @@ import logging
 import time
 import uuid
 import wave
+from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 
 from fastapi import WebSocket
@@ -37,6 +38,7 @@ from app.models.call import Call
 from app.models.knowledge import AgentKnowledgeBase
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
 from app.providers.llm.registry import get_llm_provider
+from app.providers.stt import registry as stt_registry
 from app.providers.stt.registry import get_stt_provider
 from app.providers.tts.registry import get_tts_provider
 from app.services import post_call_analysis, vector_store, vobiz
@@ -173,6 +175,118 @@ def _transcribe(agent: Agent, wav_bytes: bytes, call_id: uuid.UUID | None = None
         except Exception:
             logger.exception("[call=%s] STT_FAILED provider=%s, trying next", call_id, provider_id)
     return None, None
+
+
+async def _stt_stream_audio_gen(queue: "asyncio.Queue[bytes | None]") -> AsyncIterator[bytes]:
+    while True:
+        chunk = await queue.get()
+        if chunk is None:
+            return
+        yield chunk
+
+
+async def _stt_stream_consumer(
+    provider, audio_gen: AsyncIterator[bytes], language: str | None, sample_rate: int, finals: list, call_id: uuid.UUID
+) -> None:
+    """Drains a realtime transcribe_stream() in the background as audio arrives, appending each
+    final segment to `finals` (shared with the CallSession) as it's produced. Never raises — a
+    failed/unsupported stream just leaves `finals` short or empty, and handle_turn's existing
+    batch _transcribe() runs on the complete audio exactly as it does today."""
+    try:
+        async for text, is_final in provider.transcribe_stream(audio_gen, "audio/pcm", language, sample_rate):
+            if is_final and text and text.strip():
+                finals.append(text.strip())
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        logger.exception("[call=%s] STT_STREAM_FAILED provider=%s", call_id, getattr(provider, "id", "?"))
+
+
+def maybe_start_stt_stream(session: "CallSession", agent: Agent) -> None:
+    """Called the moment an utterance starts (both a fresh one and a barge-in restart). If the
+    agent's primary STT provider has genuine realtime streaming support (catalog "streaming":
+    True — see app/providers/stt/registry.py), start feeding audio into it right now instead of
+    waiting for the caller to finish talking, so the transcript is already complete (or seconds
+    from it) by the time VAD fires "endpoint" in telephony.py, instead of only starting STT then.
+
+    A no-op — and therefore zero behavior change — for any agent whose primary STT provider is
+    batch-only (OpenAI, Sarvam, Google today): handle_turn's existing single blocking
+    _transcribe() call remains the only path for those, exactly as before this change."""
+    if session.stt_stream_task is not None:
+        return  # already streaming this utterance
+    provider_id = agent.stt_primary
+    if not provider_id or not stt_registry.CATALOG.get(provider_id, {}).get("streaming"):
+        return
+    try:
+        provider = stt_registry.get_stt_provider(provider_id)
+    except (ProviderNotConfigured, ProviderUnknown):
+        return
+    queue: "asyncio.Queue[bytes | None]" = asyncio.Queue()
+    finals: list[str] = []
+    session.stt_stream_queue = queue
+    session.stt_stream_finals = finals
+    session.stt_stream_provider_id = provider_id
+    session.stt_stream_task = asyncio.create_task(
+        _stt_stream_consumer(
+            provider,
+            _stt_stream_audio_gen(queue),
+            agent.stt_language,
+            session.inbound_sample_rate,
+            finals,
+            session.call_id,
+        )
+    )
+
+
+def feed_stt_stream(session: "CallSession", frame_bytes: bytes) -> None:
+    """Pushes one inbound audio frame into the in-flight STT stream, if any is active for the
+    current utterance. Safe to call unconditionally on every frame — a no-op when no stream was
+    started (batch-only provider)."""
+    if session.stt_stream_queue is not None:
+        session.stt_stream_queue.put_nowait(frame_bytes)
+
+
+def cancel_stt_stream(session: "CallSession") -> None:
+    """Discards an in-flight stream without waiting for a transcript — used when buffered audio
+    is being thrown away outright (e.g. stray pre-greeting noise), not finalized into a turn."""
+    task = session.stt_stream_task
+    if task is not None and not task.done():
+        task.cancel()
+    session.stt_stream_task = None
+    session.stt_stream_queue = None
+    session.stt_stream_provider_id = None
+    session.stt_stream_finals = []
+
+
+async def finish_stt_stream(session: "CallSession", call_id: uuid.UUID) -> tuple[str | None, str | None]:
+    """Signals end-of-audio to the in-flight stream (if any) for the utterance that just ended,
+    waits for it to finish, and returns (transcript, provider_id) built from its final segments.
+    Returns (None, None) when no stream was active — the caller (handle_turn) treats that
+    exactly like today's "nothing transcribed yet" case and runs the normal blocking
+    _transcribe() fallback on the complete audio, so a stream that never started, failed, or
+    produced nothing costs nothing beyond the wasted realtime attempt itself."""
+    queue = session.stt_stream_queue
+    task = session.stt_stream_task
+    provider_id = session.stt_stream_provider_id
+    finals = session.stt_stream_finals
+    session.stt_stream_task = None
+    session.stt_stream_queue = None
+    session.stt_stream_provider_id = None
+    session.stt_stream_finals = []
+    if queue is None or task is None:
+        return None, None
+    queue.put_nowait(None)
+    try:
+        await asyncio.wait_for(task, timeout=settings.stt_timeout_s)
+    except asyncio.TimeoutError:
+        logger.warning("[call=%s] STT_STREAM_DRAIN_TIMEOUT provider=%s", call_id, provider_id)
+        task.cancel()
+    except Exception:
+        pass
+    text = " ".join(finals).strip()
+    if not text:
+        return None, None
+    return text, provider_id
 
 
 def _agent_has_kb(agent_id: uuid.UUID, call_id: uuid.UUID | None = None) -> bool:
@@ -634,24 +748,37 @@ async def handle_turn(session: CallSession, websocket: WebSocket, pcm_bytes: byt
     user_turn_recorded = False
 
     try:
-        wav_bytes = _wrap_pcm_as_wav(pcm_bytes, session.inbound_sample_rate)
         logger.info("[call=%s] STT_STARTED", call_id)
-        try:
-            # NOTE: asyncio.wait_for bounds how long we WAIT for the thread, it can't kill the
-            # underlying blocking HTTP call already in flight — acceptable for this stabilization
-            # phase; the point is the turn itself never waits past stt_timeout_s.
-            transcript, stt_provider = await asyncio.wait_for(
-                asyncio.to_thread(_transcribe, agent, wav_bytes, call_id), timeout=settings.stt_timeout_s
+        # Realtime path: if audio was already being streamed into a provider as the caller
+        # spoke (see maybe_start_stt_stream/feed_stt_stream in telephony.py), drain it first —
+        # the transcript should already be complete or seconds old, not just starting. Falls
+        # through to the exact same blocking batch call as before for any agent whose STT
+        # provider is batch-only, or if the stream produced nothing usable.
+        transcript, stt_provider = await finish_stt_stream(session, call_id)
+        if transcript:
+            logger.info(
+                "[call=%s] STT_STREAM_SUCCESS provider=%s%s",
+                call_id, stt_provider, f" text={transcript!r}" if settings.log_stt_transcripts else "",
             )
-        except asyncio.TimeoutError:
-            logger.warning("[call=%s] STT_TIMEOUT after %.1fs", call_id, settings.stt_timeout_s)
-            await speak_recovery_message(session, websocket, agent, STT_RETRY_MESSAGE, f"turn_{turn_no}_stt_timeout_done")
-            return
-        timing.stt_final_at = time.monotonic()
-        if not transcript:
-            logger.warning("[call=%s] STT_TOTAL_FAILURE", call_id)
-            await speak_recovery_message(session, websocket, agent, STT_RETRY_MESSAGE, f"turn_{turn_no}_stt_retry_done")
-            return
+            timing.stt_final_at = time.monotonic()
+        else:
+            wav_bytes = _wrap_pcm_as_wav(pcm_bytes, session.inbound_sample_rate)
+            try:
+                # NOTE: asyncio.wait_for bounds how long we WAIT for the thread, it can't kill the
+                # underlying blocking HTTP call already in flight — acceptable for this
+                # stabilization phase; the point is the turn itself never waits past stt_timeout_s.
+                transcript, stt_provider = await asyncio.wait_for(
+                    asyncio.to_thread(_transcribe, agent, wav_bytes, call_id), timeout=settings.stt_timeout_s
+                )
+            except asyncio.TimeoutError:
+                logger.warning("[call=%s] STT_TIMEOUT after %.1fs", call_id, settings.stt_timeout_s)
+                await speak_recovery_message(session, websocket, agent, STT_RETRY_MESSAGE, f"turn_{turn_no}_stt_timeout_done")
+                return
+            timing.stt_final_at = time.monotonic()
+            if not transcript:
+                logger.warning("[call=%s] STT_TOTAL_FAILURE", call_id)
+                await speak_recovery_message(session, websocket, agent, STT_RETRY_MESSAGE, f"turn_{turn_no}_stt_retry_done")
+                return
         session.last_stt_provider = stt_provider
 
         session.history.append({"role": "user", "content": transcript})

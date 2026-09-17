@@ -110,6 +110,16 @@ class CallSession:
     # every single turn. None means "not checked yet".
     has_kb: bool | None = None
 
+    # In-flight realtime STT stream for the utterance currently being spoken — started the
+    # moment speech begins (see conversation_turn.maybe_start_stt_stream), fed frame-by-frame as
+    # audio arrives, and drained in handle_turn once VAD fires "endpoint" instead of only
+    # starting transcription then. None/None whenever no stream is active (e.g. the agent's STT
+    # provider is batch-only) — that's the built-in fallback to today's exact behavior.
+    stt_stream_task: "asyncio.Task | None" = None
+    stt_stream_queue: "asyncio.Queue | None" = None
+    stt_stream_provider_id: str | None = None
+    stt_stream_finals: list = field(default_factory=list)
+
     # Set when a fatal in-call failure (e.g. every TTS provider failed) forces the call to end —
     # overrides finalize_call's normal "completed if any transcript exists" disposition logic.
     force_failed_disposition: bool = False

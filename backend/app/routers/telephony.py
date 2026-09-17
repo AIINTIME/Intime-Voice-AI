@@ -311,6 +311,7 @@ async def audio_stream(websocket: WebSocket):
                     # between call-connect and the greeting being ready (e.g. a reflexive
                     # "hello?" the instant the customer picked up) — the greeting always plays
                     # from a clean slate and nothing said before/during it carries into turn 1.
+                    conversation_turn.cancel_stt_stream(session)
                     session.audio_buffer = bytearray()
                     session.utterance_started = False
                     session.first_speech_ts = None
@@ -413,6 +414,8 @@ async def audio_stream(websocket: WebSocket):
                             session.last_speech_ts = now
                             session.speech_segment_count = 0
                             session.prev_frame_was_speech = True
+                            conversation_turn.maybe_start_stt_stream(session, agent)
+                            conversation_turn.feed_stt_stream(session, frame_bytes)
                             transition_state(session, CallState.USER_SPEAKING)
                     else:
                         session.barge_speech_start_ts = None
@@ -446,6 +449,7 @@ async def audio_stream(websocket: WebSocket):
                     if not session.utterance_started:
                         logger.info("[call=%s] SPEECH_STARTED", call_id)
                         transition_state(session, CallState.USER_SPEAKING)
+                        conversation_turn.maybe_start_stt_stream(session, agent)
                     session.utterance_started = True
                     session.last_speech_ts = now
                     session.consecutive_silence_timeouts = 0
@@ -453,6 +457,7 @@ async def audio_stream(websocket: WebSocket):
                         session.first_speech_ts = now
                 session.prev_frame_was_speech = speech
                 session.audio_buffer.extend(frame_bytes)
+                conversation_turn.feed_stt_stream(session, frame_bytes)
 
                 if agent.endpointing_mode == "dynamic":
                     speech_duration_s = (
@@ -557,5 +562,6 @@ async def audio_stream(websocket: WebSocket):
                     await task
                 except Exception:
                     pass
+            conversation_turn.cancel_stt_stream(session)
             transition_state(session, CallState.ENDING)
             await asyncio.to_thread(conversation_turn.finalize_call, call_id, session)
