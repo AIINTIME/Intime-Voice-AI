@@ -22,6 +22,12 @@ class Agent(Base):
     industry: Mapped[str | None] = mapped_column(String, nullable=True)
     type: Mapped[str] = mapped_column(String, server_default="inbound", nullable=False)
     status: Mapped[str] = mapped_column(String, server_default="draft", nullable=False)
+    # Which call-orchestration engine places/runs this agent's calls: "custom" (the existing
+    # Vobiz REST+VoiceXML+WS hand-built conversation loop, app/services/conversation_turn.py) or
+    # "livekit" (a separate, parallel LiveKit Agents worker, backend/livekit_worker/). Defaults
+    # every existing and new agent to "custom" — deliberately not exposed in the Agent Builder UI
+    # yet; switching a real agent to "livekit" is a founder-approved decision, not a UI toggle.
+    realtime_engine: Mapped[str] = mapped_column(String, server_default="custom", nullable=False)
 
     # Wizard-only identity fields (New Agent modal step 1) — previously captured in the wizard
     # but never persisted anywhere the builder tabs could read them back.

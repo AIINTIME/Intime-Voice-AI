@@ -1,0 +1,76 @@
+"""Writes the exact same Call fields on call end that the "custom" engine's
+app/services/conversation_turn.py::finalize_call() does, so Calls/Dashboard/the frontend need
+zero changes regardless of which engine actually ran the call.
+
+Deliberately NOT a refactor of finalize_call() itself — that function reads from a CallSession
+(VAD/audio-buffer/turn-taking state specific to the custom engine's WebSocket loop), which has no
+equivalent here. This is a small, parallel function taking plain values instead, kept in exact
+field-for-field parity by comment and by the shared `app.services.post_call_analysis` extraction
+call — not by shared code, since the two engines' call lifecycles are genuinely different shapes.
+"""
+
+import logging
+import uuid
+from datetime import datetime, timezone
+
+from app.database import SessionLocal
+from app.models.agent import Agent
+from app.models.call import Call
+from app.services import post_call_analysis
+
+logger = logging.getLogger("livekit_call_finalizer")
+
+
+def finalize_livekit_call(
+    call_id: uuid.UUID,
+    transcript_log: list[dict],
+    *,
+    force_failed: bool = False,
+    stt_provider: str | None = None,
+    llm_provider: str | None = None,
+    tts_provider: str | None = None,
+    agent: Agent | None = None,
+) -> None:
+    """Call once when a LiveKit room/job for this call ends (participant disconnected, or the
+    job is otherwise done). `transcript_log` must be the same [{"role", "content", "ts"}, ...]
+    shape conversation_turn.py already writes to Call.transcript."""
+    logger.info("[call=%s] LIVEKIT_FINALIZE_CALL_STARTED", call_id)
+    db = SessionLocal()
+    try:
+        call = db.get(Call, call_id)
+        if not call:
+            logger.warning("[call=%s] LIVEKIT_FINALIZE_CALL: no matching Call row found", call_id)
+            return
+        now = datetime.now(timezone.utc)
+        call.ended_at = now
+        started = call.started_at
+        if started is not None:
+            if started.tzinfo is None:
+                started = started.replace(tzinfo=timezone.utc)
+            call.duration_sec = max(0, int((now - started).total_seconds()))
+        if force_failed:
+            call.disposition = "failed"
+        else:
+            call.disposition = "completed" if transcript_log else "no_answer"
+        call.transcript = transcript_log
+        if stt_provider:
+            call.stt_provider = stt_provider
+        if llm_provider:
+            call.llm_provider = llm_provider
+        if tts_provider:
+            call.tts_provider = tts_provider
+
+        if agent:
+            try:
+                call.extracted_data = post_call_analysis.extract_post_call_fields(agent, transcript_log)
+            except Exception:
+                logger.exception("[call=%s] LIVEKIT post-call extraction crashed", call_id)
+
+        try:
+            db.commit()
+            logger.info("[call=%s] LIVEKIT_FINALIZE_CALL_COMPLETE disposition=%s", call_id, call.disposition)
+        except Exception:
+            db.rollback()
+            logger.exception("[call=%s] LIVEKIT_FINALIZE_CALL_FAILED", call_id)
+    finally:
+        db.close()

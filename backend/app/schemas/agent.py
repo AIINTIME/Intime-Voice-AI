@@ -16,6 +16,9 @@ class AgentBase(CamelModel):
     client: str | None = None
     industry: str | None = None
     type: Literal["inbound", "outbound"] = "inbound"
+    # "custom" (existing Vobiz REST+VoiceXML+WS conversation loop) or "livekit" (parallel LiveKit
+    # Agents worker, backend/livekit_worker/) — not exposed in the Agent Builder UI yet.
+    realtime_engine: Literal["custom", "livekit"] = "custom"
 
     # Wizard identity fields
     designation: str | None = None
@@ -148,6 +151,7 @@ class AgentUpdate(CamelModel):
     client: str | None = None
     industry: str | None = None
     type: Literal["inbound", "outbound"] | None = None
+    realtime_engine: Literal["custom", "livekit"] | None = None
     designation: str | None = None
     company_name: str | None = None
     company_description: str | None = None

@@ -39,8 +39,16 @@ class Settings(BaseSettings):
     smallest_api_key: str | None = None
     groq_api_key: str | None = None
     openrouter_api_key: str | None = None
+    # LiveKit Agents — the parallel, opt-in realtime engine (backend/livekit_worker/,
+    # app/services/livekit_dispatch.py). Not used by any agent unless its realtime_engine="livekit".
+    livekit_url: str | None = None  # e.g. wss://<project>.livekit.cloud
     livekit_api_key: str | None = None
     livekit_api_secret: str | None = None
+    # The Vobiz SIP trunk (distinct from the REST API used by the "custom" engine, see
+    # app/services/vobiz.py) that LiveKit dispatches outbound calls through, and the caller-id
+    # number to originate from on that trunk.
+    livekit_sip_trunk_id: str | None = None
+    livekit_sip_caller_id: str | None = None
 
     # Raw-SIP path (superseded — see app/services/vobiz.py for the real REST API integration).
     vobiz_outbound_sip_host: str | None = None

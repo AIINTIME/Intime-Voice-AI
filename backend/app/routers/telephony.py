@@ -15,7 +15,7 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.models.contact import Contact
 from app.schemas.telephony import PlaceCallRequest, PlaceCallResponse
-from app.services import conversation_turn, vad, vobiz
+from app.services import conversation_turn, livekit_dispatch, vad, vobiz
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot
 from app.services.call_session import CallSession, CallState, transition_state
 
@@ -67,15 +67,10 @@ def _store_vobiz_call_uuid(call_id: uuid.UUID, vobiz_call_uuid: str | None) -> N
         db.close()
 
 
-@router.post("/call", response_model=PlaceCallResponse)
-def trigger_outbound_call(payload: PlaceCallRequest):
-    """Places a real outbound call via Vobiz's REST API. Creates the Call row first so its id
-    can be embedded in the answer/stream URLs — that's how the WebSocket handler later knows
-    which Agent (if any) is attached to this specific call."""
-    _require_telephony_configured()
-
-    agent_id = uuid.UUID(payload.agent_id) if payload.agent_id else None
-
+def _reserve_and_create_call(agent_id: uuid.UUID | None) -> tuple[uuid.UUID, str]:
+    """Sync DB work (advisory lock + Call row) — run off the event loop via asyncio.to_thread by
+    the async route below, same as every other blocking DB/HTTP call already is in this file's
+    conversation loop. Returns (call_id, realtime_engine)."""
     # Reservation + row creation happen in one session/transaction so the advisory lock (see
     # call_guard.reserve_call_slot) actually covers the gap between "capacity checked" and "row
     # committed" — doing them in two separate sessions (as before) would reopen that race window.
@@ -95,15 +90,48 @@ def trigger_outbound_call(payload: PlaceCallRequest):
         db.add(call)
         db.commit()  # also releases reserve_call_slot's advisory lock
         db.refresh(call)
-        call_id = call.id
-        logger.info("[call=%s] DB_COMMITTED_BEFORE_VOBIZ", call_id)
+        # Engine choice is read once, right here, from the same row/session used to create the
+        # Call — an ad-hoc test call with no agent_id has no Agent to read from and always stays
+        # on "custom", same as every agent that has never had realtime_engine touched.
+        realtime_engine = db.get(Agent, agent_id).realtime_engine if agent_id else "custom"
+        logger.info("[call=%s] DB_COMMITTED_BEFORE_VOBIZ engine=%s", call.id, realtime_engine)
+        return call.id, realtime_engine
     finally:
         db.close()
+
+
+@router.post("/call", response_model=PlaceCallResponse)
+async def trigger_outbound_call(payload: PlaceCallRequest):
+    """Places a real outbound call — via Vobiz's REST API for the default "custom" engine, or via
+    LiveKit's SIP dispatch for an agent with realtime_engine="livekit" (see
+    app/services/livekit_dispatch.py). Creates the Call row first so its id can be embedded in
+    the answer/stream URLs — that's how the WebSocket handler later knows which Agent (if any) is
+    attached to this specific call."""
+    _require_telephony_configured()
+
+    agent_id = uuid.UUID(payload.agent_id) if payload.agent_id else None
+    call_id, realtime_engine = await asyncio.to_thread(_reserve_and_create_call, agent_id)
+
+    if realtime_engine == "livekit":
+        logger.info("[call=%s] LIVEKIT_REQUEST_SENT", call_id)
+        try:
+            result = await livekit_dispatch.place_call(to=payload.to, call_id=call_id)
+        except livekit_dispatch.LiveKitNotConfigured as e:
+            _mark_call_failed(call_id, str(e))
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        except Exception as e:
+            _mark_call_failed(call_id, str(e))
+            raise HTTPException(status_code=502, detail=f"LiveKit call placement failed: {e}") from e
+        _store_vobiz_call_uuid(call_id, result.get("request_uuid"))
+        logger.info("[call=%s] LIVEKIT_REQUEST_ACCEPTED participant=%s", call_id, result.get("request_uuid"))
+        return PlaceCallResponse(**result)
 
     answer_url = f"{settings.public_base_url}/api/telephony/vobiz/answer/{call_id}"
     logger.info("[call=%s] VOBIZ_REQUEST_SENT", call_id)
     try:
-        result = vobiz.place_call(to=payload.to, from_=settings.vobiz_caller_id, answer_url=answer_url)
+        result = await asyncio.to_thread(
+            vobiz.place_call, to=payload.to, from_=settings.vobiz_caller_id, answer_url=answer_url
+        )
     except vobiz.VobizNotConfigured as e:
         _mark_call_failed(call_id, str(e))
         raise HTTPException(status_code=400, detail=str(e)) from e

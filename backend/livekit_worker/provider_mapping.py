@@ -1,0 +1,186 @@
+"""Maps this platform's own LLM/STT/TTS provider ids (app/providers/{llm,stt,tts}/registry.py) to
+constructed LiveKit Agents plugin instances, so a LiveKit AgentSession can be built from exactly
+the same per-agent config the "custom" engine already reads — no second provider-selection UI, no
+second source of truth for which model an agent uses.
+
+Every constructor kwarg and class name below was confirmed by introspecting the real, installed
+`livekit-plugins-*` packages (pip install + `inspect.signature`) — not assumed from documentation,
+per this project's live-verification standard. What that verification pass found, concretely:
+
+- Every LiveKit model string used here is the same literal string this project's own adapters
+  already send to that vendor's real API (see app/providers/{llm,stt,tts}/registry.py) — e.g.
+  "claude-sonnet-5" and "gemini-flash-latest" are passed through unchanged, since those are
+  already the real upstream model ids/aliases this project's adapters use directly.
+- Anthropic, Cartesia, Deepgram, ElevenLabs, and Inworld each only ship ONE of LLM/STT/TTS in
+  their LiveKit plugin (e.g. no anthropic.STT/TTS, no cartesia.LLM) — matches how this project
+  already only uses each of those vendors for the categories it has adapters for.
+- Soniox genuinely HAS both an STT and a TTS plugin (`soniox.STT`, `soniox.TTS`) — this contradicts
+  the original migration spec's assumption that Soniox TTS has no LiveKit plugin. It is mapped
+  below like every other vendor.
+- Smallest AI (STT "pulse") has NO LiveKit plugin on PyPI at all (`livekit-plugins-smallest` does
+  not exist) — confirmed by a direct PyPI lookup, not guessed. `smallest-pulse` is genuinely
+  unmapped; an agent using it as STT must stay on the "custom" engine.
+- OpenRouter has no dedicated LiveKit plugin either, matching the spec's own note — routed through
+  `openai.LLM` with `base_url` pointed at OpenRouter, the same OpenAI-compatible-endpoint pattern
+  this project's own `OpenAILLM` adapter already uses for both Groq and OpenRouter.
+
+NONE of this has been exercised against a real LiveKit room/call yet (see
+app/services/livekit_dispatch.py's docstring) — only verified at the "does it import and construct
+without raising" level, which is as far as verification can go without live LiveKit/SIP credentials.
+"""
+
+from livekit.agents import llm as lk_llm
+from livekit.agents import stt as lk_stt
+from livekit.agents import tts as lk_tts
+from livekit.plugins import anthropic, cartesia, deepgram, elevenlabs, google, inworld, openai, sarvam, soniox
+
+from app.config import settings
+
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+
+
+class UnmappedProvider(Exception):
+    """Raised when an agent's stored provider id has no LiveKit Agents plugin equivalent. The
+    caller (agent_session.py) should treat this as "this agent can't run on the livekit engine
+    yet" rather than silently falling back to some default voice/model."""
+
+    def __init__(self, category: str, provider_id: str):
+        super().__init__(f"No LiveKit plugin mapping for {category} provider {provider_id!r}")
+
+
+def _build_llm_leaf(provider_id: str) -> lk_llm.LLM:
+    if provider_id == "openai-gpt-4o":
+        return openai.LLM(model="gpt-4o", api_key=settings.openai_api_key)
+    if provider_id == "openai-gpt-4o-mini":
+        return openai.LLM(model="gpt-4o-mini", api_key=settings.openai_api_key)
+    if provider_id == "gemini-2.5-flash":
+        return google.LLM(model="gemini-flash-latest", api_key=settings.gemini_api_key)
+    if provider_id == "claude-sonnet-5":
+        return anthropic.LLM(model="claude-sonnet-5", api_key=settings.anthropic_api_key)
+    if provider_id == "claude-haiku-4-5":
+        return anthropic.LLM(model="claude-haiku-4-5-20251001", api_key=settings.anthropic_api_key)
+    if provider_id == "claude-opus-5":
+        return anthropic.LLM(model="claude-opus-5", api_key=settings.anthropic_api_key)
+    if provider_id == "groq-gpt-oss-120b":
+        return openai.LLM(model="openai/gpt-oss-120b", api_key=settings.groq_api_key, base_url=GROQ_BASE_URL)
+    if provider_id == "groq-gpt-oss-20b":
+        return openai.LLM(model="openai/gpt-oss-20b", api_key=settings.groq_api_key, base_url=GROQ_BASE_URL)
+    if provider_id == "openrouter":
+        return openai.LLM(
+            model="openai/gpt-4o-mini", api_key=settings.openrouter_api_key, base_url=OPENROUTER_BASE_URL
+        )
+    raise UnmappedProvider("llm", provider_id)
+
+
+def _build_stt_leaf(provider_id: str, language: str | None) -> lk_stt.STT:
+    if provider_id == "sarvam-saaras-v3":
+        return sarvam.STT(model="saaras:v3", language=language or "en-IN", api_key=settings.sarvam_api_key)
+    if provider_id == "openai-gpt-4o-transcribe":
+        return openai.STT(model="gpt-4o-transcribe", api_key=settings.openai_api_key)
+    if provider_id == "openai-mini-transcribe":
+        return openai.STT(model="gpt-4o-mini-transcribe", api_key=settings.openai_api_key)
+    if provider_id == "openai-gpt-transcribe":
+        return openai.STT(model="gpt-transcribe", api_key=settings.openai_api_key)
+    if provider_id == "openai-whisper-1":
+        return openai.STT(model="whisper-1", api_key=settings.openai_api_key)
+    if provider_id == "google-stt":
+        return google.STT(languages=language or "en-US")
+    if provider_id == "inworld-stt-1":
+        return inworld.STT(api_key=settings.inworld_api_key)
+    if provider_id == "deepgram-nova-3":
+        return deepgram.STT(model="nova-3", api_key=settings.deepgram_api_key)
+    if provider_id == "cartesia-ink-whisper":
+        return cartesia.STT(model="ink-whisper", api_key=settings.cartesia_api_key)
+    if provider_id == "cartesia-ink-2":
+        return cartesia.STT(model="ink-2", api_key=settings.cartesia_api_key)
+    if provider_id == "elevenlabs-scribe":
+        return elevenlabs.STT(api_key=settings.elevenlabs_api_key)
+    if provider_id == "soniox-realtime":
+        return soniox.STT(api_key=settings.soniox_api_key)
+    # smallest-pulse: no LiveKit plugin exists (confirmed via PyPI lookup) — falls through to
+    # UnmappedProvider below, same as any other genuinely unmapped id.
+    raise UnmappedProvider("stt", provider_id)
+
+
+def _build_tts_leaf(provider_id: str, voice_id: str | None) -> lk_tts.TTS:
+    if provider_id == "openai-tts":
+        return openai.TTS(model="tts-1", voice=voice_id or "ash", api_key=settings.openai_api_key)
+    if provider_id == "openai-gpt-4o-mini-tts":
+        return openai.TTS(model="gpt-4o-mini-tts", voice=voice_id or "ash", api_key=settings.openai_api_key)
+    if provider_id == "openai-tts-hd":
+        return openai.TTS(model="tts-1-hd", voice=voice_id or "ash", api_key=settings.openai_api_key)
+    if provider_id == "elevenlabs":
+        kwargs = {"api_key": settings.elevenlabs_api_key}
+        if voice_id:
+            kwargs["voice_id"] = voice_id
+        return elevenlabs.TTS(**kwargs)
+    if provider_id == "cartesia-sonic":
+        kwargs = {"model": "sonic-3.6", "api_key": settings.cartesia_api_key}
+        if voice_id:
+            kwargs["voice"] = voice_id
+        return cartesia.TTS(**kwargs)
+    if provider_id == "inworld-tts-1":
+        kwargs = {"api_key": settings.inworld_api_key}
+        if voice_id:
+            kwargs["voice"] = voice_id
+        return inworld.TTS(**kwargs)
+    if provider_id == "google-tts":
+        kwargs = {}
+        if voice_id:
+            kwargs["voice_name"] = voice_id
+        return google.TTS(**kwargs)
+    if provider_id == "deepgram-aura":
+        return deepgram.TTS(model=voice_id or "aura-2-thalia-en", api_key=settings.deepgram_api_key)
+    if provider_id == "sarvam-bulbul":
+        return sarvam.TTS(model="bulbul:v3", speaker=voice_id, api_key=settings.sarvam_api_key)
+    if provider_id == "soniox-tts":
+        kwargs = {"model": "tts-rt-v2", "api_key": settings.soniox_api_key}
+        if voice_id:
+            kwargs["voice"] = voice_id
+        return soniox.TTS(**kwargs)
+    raise UnmappedProvider("tts", provider_id)
+
+
+def build_llm(primary_id: str | None, fallback_id: str | None) -> lk_llm.LLM:
+    if not primary_id:
+        raise UnmappedProvider("llm", "<none configured>")
+    primary = _build_llm_leaf(primary_id)
+    if not fallback_id:
+        return primary
+    try:
+        fallback = _build_llm_leaf(fallback_id)
+    except UnmappedProvider:
+        return primary
+    return lk_llm.FallbackAdapter([primary, fallback])
+
+
+def build_stt(primary_id: str | None, fallback_id: str | None, language: str | None = None) -> lk_stt.STT:
+    if not primary_id:
+        raise UnmappedProvider("stt", "<none configured>")
+    primary = _build_stt_leaf(primary_id, language)
+    if not fallback_id:
+        return primary
+    try:
+        fallback = _build_stt_leaf(fallback_id, language)
+    except UnmappedProvider:
+        return primary
+    return lk_stt.FallbackAdapter([primary, fallback])
+
+
+def build_tts(
+    primary_id: str | None,
+    fallback_id: str | None,
+    primary_voice_id: str | None = None,
+    fallback_voice_id: str | None = None,
+) -> lk_tts.TTS:
+    if not primary_id:
+        raise UnmappedProvider("tts", "<none configured>")
+    primary = _build_tts_leaf(primary_id, primary_voice_id)
+    if not fallback_id:
+        return primary
+    try:
+        fallback = _build_tts_leaf(fallback_id, fallback_voice_id)
+    except UnmappedProvider:
+        return primary
+    return lk_tts.FallbackAdapter([primary, fallback])

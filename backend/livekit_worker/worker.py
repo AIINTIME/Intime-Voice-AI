@@ -1,0 +1,104 @@
+"""LiveKit Agents worker entrypoint — a separate, persistent job-dispatch process (NOT run inside
+the FastAPI backend container), per the migration plan's explicit risk note. Registers with
+LiveKit and is dispatched one job per room; app/services/livekit_dispatch.py names each room
+"call-{call_id}" when it originates an outbound call, so the entrypoint below recovers which
+Call/Agent row it's running for from the room name alone — no separate job-metadata channel
+needed.
+
+Run with: python -m livekit_worker.worker dev   (or `start` for production; see LiveKit's own
+`agents.cli.run_app` docs for the full subcommand list — unchanged from stock LiveKit usage).
+
+NOT YET RUN AGAINST A REAL LIVEKIT SERVER — see README.md for what's needed before this can be
+dispatched a real job.
+"""
+
+import logging
+import uuid
+from datetime import datetime, timezone
+
+from livekit import agents
+
+from app.config import settings
+from app.database import SessionLocal
+from app.models.agent import Agent as AgentModel
+from app.models.call import Call
+from livekit_worker.agent_session import build_agent, build_session, speak_protected_greeting
+from livekit_worker.call_finalizer import finalize_livekit_call
+
+logger = logging.getLogger("livekit_worker")
+
+
+def _call_id_from_room_name(room_name: str) -> uuid.UUID | None:
+    if not room_name.startswith("call-"):
+        return None
+    try:
+        return uuid.UUID(room_name.removeprefix("call-"))
+    except ValueError:
+        return None
+
+
+async def entrypoint(ctx: agents.JobContext) -> None:
+    await ctx.connect()
+
+    call_id = _call_id_from_room_name(ctx.room.name)
+    if call_id is None:
+        logger.warning("LIVEKIT_JOB_UNRECOGNIZED_ROOM room=%s — not one of our calls, skipping", ctx.room.name)
+        return
+
+    db = SessionLocal()
+    try:
+        call = db.get(Call, call_id)
+        agent_row = db.get(AgentModel, call.agent_id) if call and call.agent_id else None
+        if not agent_row:
+            logger.warning("[call=%s] LIVEKIT_JOB_NO_AGENT — nothing to run", call_id)
+            return
+
+        transcript_log: list[dict] = []
+        force_failed = False
+        try:
+            session = build_session(agent_row)
+            agent = build_agent(agent_row, db)
+            await session.start(agent, room=ctx.room)
+
+            greeting_text = await speak_protected_greeting(session, agent_row, call_id)
+            transcript_log.append(
+                {"role": "assistant", "content": greeting_text, "ts": datetime.now(timezone.utc).isoformat()}
+            )
+
+            # AgentSession's own chat history (session.history / on new-message events) is the
+            # durable source for what was actually said turn-by-turn from here on — wiring that
+            # into transcript_log incrementally (matching conversation_turn.py's per-turn
+            # session.transcript_log.append calls) is a Phase 2 feature-parity item, not this
+            # scaffolding pass; the greeting above is the one turn already reproduced end-to-end.
+
+            await ctx.wait_for_participant()
+        except Exception:
+            logger.exception("[call=%s] LIVEKIT_JOB_FAILED", call_id)
+            force_failed = True
+        finally:
+            finalize_livekit_call(
+                call_id,
+                transcript_log,
+                force_failed=force_failed,
+                llm_provider=agent_row.llm_primary,
+                stt_provider=agent_row.stt_primary,
+                tts_provider=agent_row.tts_primary_voice,
+                agent=agent_row,
+            )
+    finally:
+        db.close()
+
+
+def run() -> None:
+    agents.cli.run_app(
+        agents.WorkerOptions(
+            entrypoint_fnc=entrypoint,
+            ws_url=settings.livekit_url,
+            api_key=settings.livekit_api_key,
+            api_secret=settings.livekit_api_secret,
+        )
+    )
+
+
+if __name__ == "__main__":
+    run()

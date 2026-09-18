@@ -21,3 +21,22 @@ pinecone==9.1.0
 # transitively via uvicorn[standard]; pinned explicitly so it can't silently disappear if
 # uvicorn's own dependency set changes.
 websockets==16.1.1
+
+# LiveKit Agents — the parallel, opt-in "livekit" realtime engine (backend/livekit_worker/,
+# app/services/livekit_dispatch.py). Not imported by the main FastAPI app at all; only used by
+# the separate livekit_worker process and by telephony.py's engine branch for agents with
+# realtime_engine="livekit". Every plugin below is used by provider_mapping.py for a vendor this
+# project's own STT/TTS/LLM catalog already supports (app/providers/{llm,stt,tts}/registry.py) —
+# confirmed present on PyPI and its constructor signatures verified via real package introspection
+# before this list was written, not assumed.
+livekit-agents==1.8.2
+livekit-plugins-openai==1.8.2
+livekit-plugins-anthropic==1.8.2
+livekit-plugins-google==1.8.2
+livekit-plugins-deepgram==1.8.2
+livekit-plugins-cartesia==1.8.2
+livekit-plugins-elevenlabs==1.8.2
+livekit-plugins-sarvam==1.8.2
+livekit-plugins-inworld==1.8.2
+livekit-plugins-soniox==1.8.2
+livekit-plugins-silero==1.8.2
