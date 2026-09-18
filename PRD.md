@@ -1,8 +1,8 @@
 # Intime Voice AI (Omni Bound) — Product Requirements Document
 
-**Status as of:** 2026-09-05
-**Scope:** Phase 1 — Agent Studio (Agents + Knowledge Base), Contacts, Calls, Dashboard, **live outbound telephony with a real conversation loop**
-**Repository:** `frontend` (Next.js) + `backend` (FastAPI), pushed to `AIINTIME/Intime-Voice-AI` on branch `dev_swap`
+**Status as of:** 2026-09-18
+**Scope:** Phase 1 — Agent Studio (Agents + Knowledge Base), Contacts, Calls, Dashboard, **live outbound telephony with a real conversation loop**; Phase 1.5 — full multi-vendor STT/TTS/LLM provider catalog, per-provider voice selection, and two rounds of call-latency reduction
+**Repository:** `frontend` (Next.js) + `backend` (FastAPI), pushed to `AIINTIME/Intime-Voice-AI` on branch `dev_swap_updated`
 
 ---
 
@@ -11,6 +11,8 @@
 Intime Voice AI (product name in the frontend: **Omni Bound**) is a voice-AI operations platform: build voice agents, ground them in a knowledge base, place/receive calls through them, and monitor performance on a dashboard. The frontend (`Intime-Voice-AI`, a Next.js app) originally shipped as a fully-designed UI with **zero real backend** — every screen read from static mock data in `lib/*.ts`. Phase 1 of this engagement replaced the mock data behind five sections with a real backend and real persistence, and has since gone further: **outbound calls now actually connect, hold a real turn-by-turn conversation driven by each agent's own prompt/voice/LLM/STT configuration, and can ground their answers in an attached Knowledge Base** — not just a UI shell over empty tables.
 
 **What "Phase 1 done" means:** every field a user edits in Agents, Knowledge Base, Contacts, Calls, and Dashboard is read from and written to a real Postgres database (Neon), not local component state or `localStorage`. Live telephony (§7) is real and working end-to-end for outbound calls; a handful of conversational-quality items (documented in §6) are still being tuned against real call behavior.
+
+**Phase 1.5 (2026-09-08 → 2026-09-18)** went further than the original Phase 1 scope on explicit client request: every STT/TTS/LLM vendor the client listed now has a real, live-tested adapter behind it (§3.6) rather than only the handful shipped at the 2026-09-05 snapshot; each TTS vendor's full voice catalog is selectable per agent, not just its default voice (§3.6.1); and two dedicated rounds of call-latency work (§7.16, §7.17) plus a barge-in timing bug fix (§7.18) cut real turn latency from an initial 15-21s down to 3-6s and then attacked the remaining gap structurally (persistent connections + realtime streaming STT wired into the live call loop) rather than by further parameter tuning alone.
 
 ---
 
@@ -83,7 +85,7 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
 - **Create and Edit share one UI.** "New Agent" creates a minimal draft record via `POST /api/agents` and immediately opens the same builder page used for editing — there is no separate creation wizard anymore.
 - **Agent Builder is organized into 8 tabs**, each persisting to the real `agents` table with a debounced (700ms) autosave and a real "Saving… / All changes saved / Failed to save" indicator:
   1. **Basic Settings** — name, client, industry, type (inbound/outbound), main system prompt, persona name/tone, and a live LLM-backed "Sample-Utterance Preview" (calls the real configured LLM provider, not a canned string).
-  2. **Voice & Models** — LLM primary/fallback, temperature, max tokens; STT primary/fallback/language; TTS primary/fallback voice. Provider dropdowns are populated live from `GET /api/providers` and grey out any provider without a configured API key. **These fields now genuinely drive live calls** (§7) — previously captured but never read at call time.
+  2. **Voice & Models** — LLM primary/fallback, temperature, max tokens; STT primary/fallback/language; TTS primary/fallback provider **and now a specific voice within that provider's own catalog** (§3.6.1). Provider dropdowns are populated live from `GET /api/providers` and grey out any provider without a configured API key. **These fields now genuinely drive live calls** (§7) — previously captured but never read at call time.
   3. **Conversation Flow** — still a static, non-editable diagram (Phase 2: a real flow editor).
   4. **Tools** — Tools & Integrations attachment (Phase 2, not wired) + **Knowledge Base collection attachment — now real and persisted** (`POST`/`DELETE /api/agents/{id}/knowledge-collections/{collection_id}`, `GET` to list). Previously local-only UI state that reset on refresh; now genuinely used by the live-call KB retrieval step.
   5. **Advanced Settings** — barge-in sensitivity; **endpointing now supports two modes**: `fixed` (a single timeout, original behavior, unchanged default) or `dynamic` (a min/max delay range that scales with how long the caller has been talking, plus a "Wait for More Input" toggle that extends tolerance when the caller appears to be dictating digits/words with pauses between them — modeled on ReachALL's equivalent controls); echo cancellation (still just a stored toggle — a real implementation was attempted and reverted, see §7.5/§6); telephony/compliance (calling hours, DND-scrub requirement — persisted; SIP trunk selector is informational-only, see §6); Inbound Routing (still static, Phase 2).
@@ -140,20 +142,46 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
 
 **Backend:** `app/providers/{llm,stt,tts}/`, `app/routers/{providers,llm,stt,tts}.py`
 
-A shared adapter pattern — one interface per category, a real implementation per provider with a configured API key, and a `GET /api/providers` catalog endpoint the frontend uses to grey out unconfigured options. **These adapters are now called from two places**: the standalone playground endpoints (`/api/llm/generate` etc., used by builder-tab previews) and the live-call conversation loop (§7), via the exact same registry/calling convention in both.
+A shared adapter pattern — one interface per category, a real implementation per provider with a configured API key, and a `GET /api/providers` catalog endpoint the frontend uses to grey out unconfigured options. **These adapters are now called from two places**: the standalone playground endpoints (`/api/llm/generate` etc., used by builder-tab previews) and the live-call conversation loop (§7), via the exact same registry/calling convention in both. **Adding a new model to an already-supported vendor needs zero frontend changes** — the dropdowns are 100% data-driven off `GET /api/providers`.
+
+**2026-09-08 — full catalog expansion, on explicit client request** ("whatever the API key is present but not any adapter behind this, please fix this," followed by a complete vendor list to cover). Every listed vendor now has a real adapter, each verified with a live API call (not assumed from docs) before being marked done:
 
 | Category | Provider | Status |
 |---|---|---|
 | LLM | OpenAI (GPT-4o, GPT-4o mini) | ✅ Live-tested, used on real calls |
-| LLM | Google Gemini (`gemini-flash-latest` alias) | ✅ Live-tested, used on real calls |
-| LLM | Anthropic Claude Sonnet 5 | ✅ Live-tested |
-| STT | OpenAI (GPT-4o Transcribe / Mini Transcribe) | ✅ Used on real calls |
-| STT | Sarvam Saaras v3 (Hindi/Hinglish/Indian-accented English) | ✅ Now used as **primary** STT for the client's multilingual India-focused test agent — OpenAI's general-purpose Whisper-family models were found to mis-transcribe short utterances into the wrong script/language on real calls; Sarvam is purpose-built for this and is now the recommended default for Indian-language agents |
-| STT | Google STT, Inworld | ❌ No key yet |
-| TTS | OpenAI TTS | ✅ Live-tested, used on real calls — adapter now also supports raw PCM output (`output_format="pcm"`) in addition to the original mp3-for-browser-playback mode, required for Vobiz's `playAudio` |
-| TTS | ElevenLabs | ✅ Same PCM support added; still blocked on the account's own billing status for actual use |
+| LLM | Google Gemini (`gemini-flash-latest` alias) | ✅ Live-tested, used on real calls. Streaming replies (`generateContent` stream) show intermittent vendor-side `503 Service Unavailable` under load — confirmed via direct reproduction that this is Gemini's own infrastructure flakiness, not a code defect (the non-streaming call on the same client succeeds moments apart); existing LLM-fallback-to-OpenAI behavior absorbs this in production |
+| LLM | Anthropic Claude Sonnet 5, Haiku 4.5, Opus 5 | ⚠️ Code-complete, live-tested request path confirmed correct; currently blocked on the configured Anthropic account's credit balance ("credit balance too low" — a billing issue, not a bug: the error shape is billing-specific, not "model not found") |
+| LLM | Groq (GPT-OSS 120B, GPT-OSS 20B) | ✅ Live-tested — routed through the OpenAI-chat-completions-compatible adapter with `base_url` pointed at Groq |
+| LLM | OpenRouter | ✅ Live-tested — same OpenAI-compatible adapter, `base_url` pointed at OpenRouter, default model `openai/gpt-4o-mini` |
+| LLM | OpenAI Realtime, LiveKit (Gemma) | ⏭️ Explicitly descoped by the client for this pass ("skip it for now") |
+| STT | OpenAI (Whisper-1, GPT-4o Transcribe, Mini Transcribe, GPT Transcribe) | ✅ Used on real calls |
+| STT | Sarvam Saaras v3 (Hindi/Hinglish/Indian-accented English) | ✅ Used as **primary** STT for the client's multilingual India-focused test agent — OpenAI's general-purpose Whisper-family models were found to mis-transcribe short utterances into the wrong script/language on real calls; Sarvam is purpose-built for this |
+| STT | Deepgram (Nova-3) | ✅ Live-tested batch + realtime streaming |
+| STT | Cartesia (Ink-Whisper, Ink-2) | ✅ Live-tested batch + realtime streaming — a real streaming end-to-end test correctly transcribed synthesized speech word-for-word through the live call-loop wiring (§7.17) |
+| STT | ElevenLabs (Scribe) | ✅ Live-tested batch + realtime streaming |
+| STT | Inworld (STT-1) | ✅ Live-tested batch + realtime streaming |
+| STT | Soniox (Realtime STT v3) | ✅ Live-tested batch (upload→job→poll→fetch flow) + realtime streaming |
+| STT | Smallest AI (Pulse) | ⚠️ Code-complete, adapter built and structurally correct; the configured account returns `401 Unauthorized` on every call (a key/account issue on Smallest AI's side, not a code defect) |
+| STT | Google STT | ❌ No API key configured yet |
+| TTS | OpenAI (TTS, GPT-4o mini TTS, TTS HD) | ✅ Live-tested, used on real calls — supports raw PCM output (`output_format="pcm"`), required for Vobiz's `playAudio`, plus local resampling (§7.10) since OpenAI's PCM output is fixed at 24kHz |
+| TTS | ElevenLabs | ⚠️ Live-tested request path confirmed correct (both `eleven_multilingual_v2` and the newer low-latency `eleven_flash_v2_5`, §7.16); the account returns `402 Payment Required` specifically because the hardcoded default voice is a "library voice" that free-tier accounts can't use via the API — **not** a model-tier or billing-plan-wide block. Fixed operationally by the new voice picker (§3.6.1): selecting any voice the account actually owns works; the alternative is upgrading the ElevenLabs plan |
+| TTS | Cartesia (Sonic) | ✅ Live-tested batch + streaming |
+| TTS | Deepgram (Aura-2) | ✅ Live-tested |
+| TTS | Inworld (TTS-1) | ✅ Live-tested batch + streaming |
+| TTS | Sarvam (Bulbul v3) | ✅ Live-tested |
+| TTS | Soniox | ⚠️ Live-tested STT on the same account works; TTS specifically returns `402 Payment Required` (a separate billing entitlement on Soniox's side) |
+| TTS | Google TTS | ❌ No API key configured yet |
 
 `POST /api/llm/generate`, `/api/stt/transcribe`, `/api/tts/synthesize` back the "Sample-Utterance Preview" and "Play sample" builder features, independent of the live-call path.
+
+#### 3.6.1 Per-provider voice picker (2026-09-08)
+
+Previously, TTS always used a hardcoded default voice per provider (e.g. ElevenLabs' library voice "Rachel") — client request: *"I want to have full voice model from each TTS provider... added to the UI like ElevenLabs, Cartesia and others."*
+
+- **Backend:** `agents.tts_primary_voice_id` / `agents.tts_fallback_voice_id` (new nullable columns, migration `f4c8d2a9b6e1`) store an optional specific voice id alongside the existing provider selection. `TTSProvider.list_voices()` (new default in `app/providers/tts/base.py`, overridden per adapter) returns that vendor's real voice catalog; `GET /api/providers/tts/{provider_id}/voices` (`app/routers/providers.py`) exposes it. `conversation_turn.py`'s `synthesize_speech`/`_stream_tts_for_chunks` now pass the stored voice id through to `provider.synthesize(...)`/`synthesize_stream(...)` instead of always `voice=None`.
+- **Frontend:** the TTS tab (`tts-tab.tsx`) fetches each selected provider's voice list live and renders a second "Voice" dropdown (`VoiceSelect`, `shared.tsx`) under the existing provider dropdown for both Primary and Fallback — "Provider default" remains selectable. Switching the provider dropdown correctly clears the stored voice id so a stale voice from a different vendor can never be silently carried over.
+- **Live-verified voice counts per vendor** (real API calls): OpenAI 13, ElevenLabs 25, Cartesia 50, Inworld 282, Deepgram 41 (static list), Sarvam 37 (static list), Soniox 600.
+- The two dropdowns are **provider** (which vendor/model) and **voice** (a specific voice within that vendor's own catalog) — confirmed via direct investigation that there is no cross-provider mixing anywhere in the stack; a voice like Inworld's "Aarav (hi)" is genuine multilingual data from Inworld's own API, not a leaked value from another vendor (Sarvam's entire catalog, for comparison, is hardcoded to `language: "en-IN"` and has no such voice).
 
 ### 3.7 Live Telephony — real conversation loop (see §7 for full detail)
 
@@ -167,7 +195,7 @@ Outbound calls now: connect reliably, open with either the agent's static `welco
 
 | Table | Purpose |
 |---|---|
-| `agents` | Full agent config — identity, prompt, LLM/STT/TTS/engine/call settings, **dynamic endpointing (mode, min/max delay, wait-for-more-input)**, extraction schema, background audio, live version |
+| `agents` | Full agent config — identity, prompt, LLM/STT/TTS/engine/call settings, **`tts_primary_voice_id`/`tts_fallback_voice_id` (new, 2026-09-08 — a specific voice within the chosen TTS provider's catalog, §3.6.1)**, **dynamic endpointing (mode, min/max delay, wait-for-more-input)**, extraction schema, background audio, live version |
 | `contacts` | Contact records, soft-delete, DND/consent status. **`client` now nullable; `email` added.** |
 | `contact_audit_logs` | DPDP erasure audit trail |
 | `calls` | Call records — direction, timing, disposition, breach tags, recording URL, **transcript JSON (now genuinely populated)**, provider trace, **`vobiz_call_uuid` (new, 2026-08-26)** — Vobiz's own call id, needed to hang up a call via their REST API when it can no longer produce any audio (see §7.7) |
@@ -188,13 +216,14 @@ Backend reads from `backend/.env` (gitignored):
 
 - `DATABASE_URL` — Neon connection string (rewritten to the `postgresql+psycopg://` driver automatically)
 - `OPENAI_API_KEY`, `SARVAM_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `ELEVENLABS_API_KEY`, `GOOGLE_STT_API_KEY` (unset), `INWORLD_API_KEY`
+- **New, 2026-09-08 (full provider catalog expansion, §3.6):** `CARTESIA_API_KEY`, `DEEPGRAM_API_KEY`, `SONIOX_API_KEY`, `SMALLEST_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET` (fields exist in `config.py`; LiveKit's Gemma model was explicitly descoped for this pass, so these are currently unused)
 - `VOBIZ_AUTH_ID`, `VOBIZ_AUTH_TOKEN` — the real REST API credentials (from the Vobiz Console dashboard, distinct from the earlier raw-SIP trunk username/password, which are unused now)
 - `VOBIZ_CALLER_ID` — the outbound caller-ID number
 - `PUBLIC_BASE_URL` — the deployed **backend** HTTPS URL Vobiz calls back into (trailing slash auto-stripped). **Distinct from `NEXT_PUBLIC_API_URL`** (a separate, frontend-build-time variable — see `docker-compose.yml`'s `NEXT_PUBLIC_API_URL` build arg for the frontend image — that tells the *browser* where to send API requests). A 2026-08-26 incident: editing the deploy secret to add `NEXT_PUBLIC_API_URL` accidentally blanked out `PUBLIC_BASE_URL`/`VOBIZ_CALLER_ID`, breaking outbound calling (`"Telephony not configured"`) until both were restored — worth remembering these are two unrelated settings that happen to often share the same domain value, not one setting under two names.
 - `PINECONE_API_KEY`, `PINECONE_INDEX_HOST` — **new, 2026-08-26** — Knowledge Base vector store (see §7.9). The index itself is a plain/custom index (dimension 1024), not Pinecone-hosted integrated embedding — as of 2026-09-05 the app computes embeddings itself via `OPENAI_API_KEY` before upserting/querying (§7.13); the index's dimension must stay in sync with `app/services/embeddings.py::EMBEDDING_DIMENSIONS`. `PINECONE_NAMESPACE` defaults to `"__default__"` and is not currently set per-deployment (see §6 for the shared-namespace limitation).
 - `S3_*` (unset — file storage falls back to local disk)
 
-**Also new, 2026-08-26 (single-active-call stabilization, §7.7)** — orchestration timeouts and thresholds, all with defaults in `config.py` (not required in `.env` unless overriding): `WS_START_TIMEOUT_S` (10s), `STT_TIMEOUT_S`/`LLM_TIMEOUT_S` (15s each), `TTS_TIMEOUT_S` (10s), `TURN_TIMEOUT_S` (30s), `CALLER_SILENCE_TIMEOUT_S` (10s), `GREETING_PLAYBACK_TIMEOUT_S` (20s), `PLAYBACK_CHECKPOINT_TIMEOUT_S` (15s), `MAX_CALL_AGE_MINUTES` (10 — stale-`in_progress`-call reaper), `TTS_OUTPUT_SAMPLE_RATE` (16000 — see §7.10), `LOG_STT_TRANSCRIPTS` (off by default; caller PII), **`MAX_ACTIVE_CALLS`** (3 — see §7.11; backend-only, not user-editable, matches the Vobiz account's real concurrency limit at time of writing).
+**Also new, 2026-08-26 (single-active-call stabilization, §7.7)** — orchestration timeouts and thresholds, all with defaults in `config.py` (not required in `.env` unless overriding): `WS_START_TIMEOUT_S` (10s), `STT_TIMEOUT_S` (15s), `TTS_TIMEOUT_S` (10s), `TURN_TIMEOUT_S` (30s), `CALLER_SILENCE_TIMEOUT_S` (10s), `GREETING_PLAYBACK_TIMEOUT_S` (20s), `PLAYBACK_CHECKPOINT_TIMEOUT_S` (15s), `MAX_CALL_AGE_MINUTES` (10 — stale-`in_progress`-call reaper), `TTS_OUTPUT_SAMPLE_RATE` (16000 — see §7.10), `LOG_STT_TRANSCRIPTS` (off by default; caller PII), **`MAX_ACTIVE_CALLS`** (3 — see §7.11; backend-only, not user-editable, matches the Vobiz account's real concurrency limit at time of writing). **`LLM_TIMEOUT_S` lowered 15s → 5s on 2026-09-16 (§7.16)** — the original 15s was found to be a direct contributor to the 15-21s worst-case turn latency the client flagged as unacceptable for a live conversation; a hung/slow primary LLM now fails over to the fallback provider more than 3x sooner.
 
 **Deployment (Webyne VPS) also requires** the nginx config at `/etc/nginx/sites-available/intime_voice_ai` to include `proxy_http_version 1.1;`, `proxy_set_header Upgrade $http_upgrade;`, and `proxy_set_header Connection "upgrade";` in the backend's `location /api/` block — without these, plain HTTP/REST calls work fine but the live-call WebSocket cannot upgrade at all (see §7's incident writeup). This is outside the repo (nginx is VPS-managed, not Docker-managed) but is a hard prerequisite for telephony to function.
 
@@ -206,10 +235,10 @@ These were flagged to the client in real time as they came up, not discovered la
 
 - **No tool-calling / function-calling support in the LLM integration.** Some client-authored agent prompts (ported from a more capable prior platform) reference callback "tools" (e.g. firing a Make.com webhook, ending the call programmatically) and `{{template}}` context variables (candidate name, appointment date, etc.). Neither exists in this build — `LLMProvider.generate_reply()` is plain text-in/text-out, and there's no variable-substitution step before a prompt reaches the LLM. **Explicitly descoped by the client** ("not integrated with any automation... please ignore it") rather than silently attempted — worth a dedicated scoping conversation if/when automation integration becomes a priority.
 - **Turn-taking (VAD) was purely energy-threshold based; now backed by a real speech classifier as of 2026-08-25 (see §7.6).** `SPEECH_ENERGY_THRESHOLD` in `app/services/vad.py` is still an uncalibrated starting guess used as a cheap first-stage filter, but frames that pass it are now also confirmed by `webrtcvad` (a real speech/non-speech classifier) before counting as speech — so loud non-speech noise (a TV, a barking dog) is less likely to false-trigger turn-taking or barge-in than with energy alone. Dynamic endpointing (§3.1.5) improves *how* the delay adapts but doesn't fix threshold miscalibration itself.
-- **Reply latency is architecturally sequential, not streaming.** Every turn today runs STT → KB retrieval → LLM → TTS fully in sequence with no overlap — a real, noticeable latency source on longer replies. A production-grade fix (partial/streaming STT feeding a streaming LLM feeding streaming TTS) is a meaningfully larger build, scoped as a follow-on, not attempted piecemeal.
+- **Reply latency — largely addressed as of 2026-09-16/17 (§7.16/§7.17), down from an initial 15-21s to 3-6s and further from there.** The pipeline is no longer purely sequential-and-unstreamed: LLM replies stream and are sent to TTS in batched sentence chunks as they arrive (not one call per sentence, not wait-for-the-whole-reply), TTS/STT/LLM adapters hold persistent connections instead of reconnecting every turn, and — the structural fix — audio for the 6 STT providers with genuine realtime support now streams into transcription *while the caller is still talking*, so the transcript is often complete before the caller even finishes speaking, instead of only starting STT afterward. Agents on a batch-only STT provider (OpenAI, Sarvam, Google) are unaffected and keep the original sequential behavior. The system still isn't sub-second real-time (a fixed ~700ms endpointing wait remains a flat per-turn tax, intentionally left alone — shortening it risks cutting callers off mid-sentence), but the single biggest lever (STT never starting until the caller finished) has been pulled.
 - **ML-based turn detection and ML-based interruption detection are not built** — current implementation is pure audio-energy VAD for both. ReachALL-style "Multilingual & VAD" turn-completion models and adaptive/ML interruption detection would need a real classifier or LLM-judged completion check layered on top; scoped as a separate, larger project.
 - **No background noise suppression** — ReachALL's "AI Coustics Voice Focus" equivalent (removing ambient/background noise from the caller's environment) would require a new third-party vendor relationship (or a comparable open-source alternative); explicitly deprioritized by the client for now.
-- **No real acoustic echo cancellation (AEC) either** — a real implementation was built and attempted (2026-08-25) but reverted after two different native Python bindings both failed in production-only-visible ways (one wouldn't compile, the other crashed the app at startup); see §7.5 for the full incident writeup. The only current defense against the agent's own voice bleeding back and false-triggering barge-in remains the blind `ECHO_SUPPRESSION_MS` timing heuristic. A real fix needs a validated build/deploy cycle to attempt safely, which wasn't available in this session.
+- **No real acoustic echo cancellation (AEC) either** — a real implementation was built and attempted (2026-08-25) but reverted after two different native Python bindings both failed in production-only-visible ways (one wouldn't compile, the other crashed the app at startup); see §7.5 for the full incident writeup. The only current defense against the agent's own voice bleeding back and false-triggering barge-in remains the `ECHO_SUPPRESSION_MS` timing heuristic — **its anchoring bug was found and fixed 2026-09-17 (§7.18)**: it now stays open for the audio's actual real-world playback duration rather than lapsing while a multi-second reply was still audibly playing, which was causing the agent to audibly cut itself off mid-word. This is a corrected heuristic, not real AEC — a caller's genuine echo on a bad line can still theoretically slip through; a real fix still needs a validated build/deploy cycle to attempt safely, which wasn't available in this session.
 - **"Min Words" interruption threshold isn't buildable yet** — it needs streaming partial STT (word-by-word transcription while the caller is still talking), which doesn't exist; only duration-based interruption sensitivity (`bargeInSensitivity`) is implemented.
 - **SIP trunk selection in the Agent Builder is informational-only** — the live-call path goes through Vobiz's REST API directly, never a SIP trunk record. The `sip_trunks` table itself was confirmed unused and dropped 2026-09-05 (§7.14); `agents.sip_trunk_id` remains as a plain, non-FK UUID column for this selector's stored value.
 - **Call breach-tag edits don't have an audit trail yet** (unlike Contacts' `ContactAuditLog`) — the `reason` field is accepted by the API but not persisted anywhere.
@@ -217,7 +246,11 @@ These were flagged to the client in real time as they came up, not discovered la
 - **CSV import (Calls/Contacts) is not wired** — deliberately left as-is rather than faking success.
 - **Tools/MCPs/Regression Tests pages are untouched mock UI** — never in Phase 1 scope.
 - **No call recording capture pipeline** — `Call.recordingUrl` exists in the schema and the UI can play one back, but nothing populates it yet.
-- **ElevenLabs TTS** — code and PCM-output support are in place; blocked on the client's ElevenLabs account billing.
+- **ElevenLabs TTS** — code and PCM-output support are in place and live-tested correct; blocked specifically on the hardcoded default voice being a paid-plan-only "library voice" (§3.6) — resolved operationally by picking any voice the account owns via the new voice picker, or by upgrading the plan.
+- **Smallest AI STT returns `401 Unauthorized`** on the configured account/key — adapter is code-complete and structurally correct (confirmed by comparing against the same failure shape other correctly-configured providers don't produce); needs the client to check that account's key.
+- **Soniox TTS returns `402 Payment Required`** on the configured account even though Soniox STT on the same account works fine — a separate billing entitlement on Soniox's side, not a code issue.
+- **Anthropic Claude (Sonnet 5, Haiku 4.5, Opus 5) blocked on account credit balance** — "credit balance too low," confirmed to be a billing-shaped error (not "model not found"), so the model ids/adapter are correct and this is purely a top-up-the-account item.
+- **Gemini streaming replies occasionally return `503 Service Unavailable`** under Google's own load — confirmed as pre-existing vendor-side flakiness (a fresh, unrelated client hits the identical error), not something introduced by this project's code; the existing LLM-fallback-to-OpenAI behavior already absorbs this when it happens on a real call.
 - **Knowledge Base retrieval/ingestion share one flat Pinecone namespace (`__default__`), not per-collection isolation** (added 2026-08-26, see §7.9). Every agent's KB search currently queries the same shared namespace regardless of which collection is attached — fine for the current single-namespace test setup, but means no real separation between different clients'/agents' documents yet. Proper per-collection namespacing (namespace = collection id) is a follow-on once ingestion volume needs it.
 - **TTS sample-rate fix (§7.10) applied but not yet reconfirmed against a real call** — unlike the rest of §7's telephony work, this one hasn't had a live-call listen-test yet at time of writing.
 - **No orchestration-level timeout on Knowledge Base retrieval** — STT/LLM/TTS/whole-turn all got explicit timeouts in the 2026-08-26 stabilization work (§7.7), but the KB retrieval step (now a real network call to Pinecone, not a local query) was not included in that pass; a slow/unreachable Pinecone could still stall a turn longer than ideal, though it degrades to "no KB context" on outright failure rather than crashing the turn.
@@ -611,6 +644,104 @@ prefix rather than parent/child — e.g. "Calls" (`/calls`) and "Contacts" (`/ca
 and "SIP Trunk" under `/calls`). Fixed by computing the single **longest matching href** among all
 rendered nav items and only marking that one active, instead of checking each href independently.
 
+### 7.16 Latency reduction, Phase 1: 15-21s → 3-6s (2026-09-16)
+
+Real production call logs showed `Turn latency` of 15-21 seconds — explicit client feedback: *"if
+user/student needs to wait 15 sec then they will not like to make conversation with this calling
+agent... Please take it seriously."* Root-caused directly from logs and code, not guessed:
+
+- **LLM provider order was backwards.** The primary/fallback chain was trying a slower provider
+  first on some agents; reordering to try the faster provider first cut LLM-stage latency directly.
+- **`LLM_TIMEOUT_S` lowered 15s → 5s** (§5) — the original value meant a slow/hung primary LLM could
+  by itself consume the entire latency budget before the fallback ever got a turn.
+- **TTS sentence-chunk batching.** `_sentence_chunks()` (`conversation_turn.py`) previously flushed
+  a TTS call at every sentence boundary, meaning a 3-sentence reply made 3 separate TTS round-trips.
+  A new `MIN_CHUNK_CHARS_FOR_FLUSH` (120) threshold merges short sentences into fewer, larger TTS
+  calls — verified directly: a 3-sentence greeting collapsed from 3 TTS calls to 1.
+- **Redundant per-turn KB existence check removed.** `_retrieve_kb_context` used to re-check "does
+  this agent have a KB attached at all" on every single turn; split into `_agent_has_kb()` (checked
+  once per call, cached on `CallSession.has_kb`) and the actual retrieval (still per-turn, since the
+  query text is real and can't be cached ahead of time) — removes one wasted Postgres round-trip per
+  turn for the common case of an agent with no KB at all.
+
+Verified via real repeat test calls: latency dropped from the original 15-21s to a consistent 3-6s.
+Confirmed by the client directly ("It is really doing well and as expected... improved from 15 sec
+to 6 sec") before requesting the further reduction below.
+
+### 7.17 Latency reduction, Phase 2: persistent connections + realtime streaming STT wired into the live call loop (2026-09-17)
+
+3-6s was a real improvement but still not "real-time" by the client's own standard (*"it is not
+standard for realtime conversation... User/Student will not [be] satisfied"*). Root causes this
+time were structural, not a single bug, confirmed by a dedicated code-reading pass rather than
+guessed — full detail written up as a mentoring document for the client's team, summarized here:
+
+1. **STT never started until the caller finished talking, even though 6 providers already had real
+   streaming support built and unused.** `handle_turn()` only ever called the blocking
+   `provider.transcribe(...)` on the caller's complete, already-buffered utterance — a grep for
+   `transcribe_stream` usage in `app/services/` returned zero matches despite Inworld, Deepgram,
+   Cartesia, ElevenLabs, Smallest AI, and Soniox all having a genuine realtime `transcribe_stream()`
+   implementation already shipped (§3.6). This was the single biggest remaining lever.
+2. **ElevenLabs TTS was hardcoded to the quality tier** (`eleven_multilingual_v2`) instead of the
+   vendor's dedicated low-latency tier (`eleven_flash_v2_5`, ~75ms model latency) — now
+   parameterized like every other TTS adapter, defaulting to the flash tier.
+3. **Nearly every provider adapter opened a brand-new TCP+TLS connection (or WebSocket) per call.**
+   Only the OpenAI/Anthropic SDK-based adapters held a persistent client; the other ~16 adapter
+   files (Cartesia, Deepgram, ElevenLabs, Google, Inworld, Sarvam, Smallest AI, Soniox, Gemini)
+   opened a fresh connection every single turn — a fresh TLS handshake alone typically costs
+   100-300ms, paid repeatedly for no reason.
+
+**Fix, Phase A (mechanical):** every listed adapter now holds a persistent `httpx.Client`/
+`AsyncClient` created once in `__init__` instead of per call (raw-`websockets`-based *streaming*
+methods are deliberately left per-call, since each is tied to one utterance's lifecycle, not
+reusable). Each changed adapter was live-tested against its real vendor API afterward.
+
+**Fix, Phase B (the structural one):** for agents whose STT provider has genuine streaming support,
+audio is now fed into `transcribe_stream()` continuously as the caller speaks — started the moment
+speech begins, fed frame-by-frame, and drained the instant VAD fires "endpoint" — so the transcript
+is usually already complete (or seconds old) by the time the caller finishes, instead of only
+starting STT then. `CallSession` gained `stt_stream_task`/`stt_stream_queue`/
+`stt_stream_provider_id`/`stt_stream_finals` to hold this in-flight state; `handle_turn()` drains it
+first and falls back to the original single blocking `_transcribe()` call only if no stream was
+active or it produced nothing — so agents on a batch-only STT provider (OpenAI, Sarvam, Google) are
+completely unaffected, confirmed directly by a test showing the new code is a true no-op for them.
+
+Verified end-to-end against the real Cartesia API: real synthesized speech ("The quick brown fox
+jumps over the lazy dog.") fed frame-by-frame through the new streaming wiring produced the correct
+transcript word-for-word, both via the raw adapter and through the full
+`maybe_start_stt_stream`/`feed_stt_stream`/`finish_stt_stream` helper chain telephony.py actually
+uses. Full backend test suite green throughout both phases.
+
+### 7.18 Barge-in echo-suppression window anchored to actual playback duration, not send time (2026-09-17)
+
+Reported by the client immediately after §7.17 shipped: the agent's own voice was occasionally
+"interrupting with unexpected sounds" mid-reply. Investigated from scratch (the client's own
+hypothesis — a setting changed from 1600ms to 800ms — didn't match anything in the codebase; a full
+search confirmed no such value exists anywhere) and confirmed via direct code-reading to be a
+**pre-existing bug**, not something either latency phase introduced:
+
+`ECHO_SUPPRESSION_MS` (250ms, `app/services/vad.py`) — the window that ignores inbound "speech"
+right after the agent spoke, since there's no real acoustic echo cancellation on this media path
+(§6) — was anchored to `last_agent_audio_sent_at`, the moment a TTS chunk was *sent* over the
+WebSocket. Sending is near-instant; the audio itself can take several real seconds to actually
+finish playing on the caller's line. For any reply longer than a quarter-second, the guard expired
+while the agent's own audio was still audibly playing, so leaked echo could get picked up as a real
+interruption and trigger `clearAudio` — abruptly cutting the agent off mid-word. That abrupt cut was
+the "unexpected sound."
+
+**Fix:** `CallSession.agent_audio_playing_until` (new) tracks when the agent's queued audio is
+actually expected to *finish* playing — computed from each chunk's real PCM duration
+(`_pcm_duration_s`) and accumulated back-to-back across chunks on the same audio channel via a new
+`_mark_agent_audio_sent()` helper, used at every playback call site (single-shot greeting/recovery
+messages and the streaming per-chunk playback consumer). The echo-suppression check in
+`telephony.py` now stays open until that computed end time (+ the existing 250ms buffer), and is
+reset wherever the agent stops speaking so a stale future timestamp can't suppress a genuine
+barge-in on the next turn. Genuine barge-in (the caller actually talking over the agent) is
+unaffected — this only corrects the anchor point of an existing safety window.
+
+Verified with a direct unit check of the duration/accumulation math (a 2s chunk followed by a 1s
+chunk correctly totals 3.0s, accumulating onto the end of the previous chunk rather than onto
+"now") and the full backend test suite green.
+
 ---
 
 ## 8. Verification Performed
@@ -633,3 +764,8 @@ Every feature above was live-tested against the real Neon database, real provide
 - **§7.13 (KB embedding fix): verified end-to-end against the real backend, Pinecone, and OpenAI** — request correctly reached OpenAI's embeddings endpoint; currently blocked only on the OpenAI key's account having no billing credits (`insufficient_quota`), not a code issue. Full ingest→retrieve→delete round-trip against a successfully-embedded document not yet re-confirmed pending that billing fix.
 - **§7.14 (backend table cleanup): both migrations run clean against the real Neon database**, confirmed via a direct table listing that the result matches exactly what was planned; backend imports cleanly with no errors from the deleted model classes; `POST`/`GET`/`DELETE /api/kb/collections` smoke-tested against the renamed table.
 - **§7.15 (sidebar redesign + active-nav fix): code-complete**; `npx tsc --noEmit` not yet re-run against this specific change at time of writing.
+- **§3.6 (full provider catalog expansion): every adapter live-tested against its real vendor API** with synthetic audio (a 440Hz tone WAV) or short text before being marked done, batch and streaming both where applicable — not assumed working from documentation. This caught several real, since-fixed bugs before they could ship silently: a wrong Cartesia voice-ID format, a deprecated Sarvam model version, a hanging websocket shutdown pattern shared by Cartesia/Inworld/Smallest AI (none of these vendors proactively close the socket, so an idle-timeout-based close was added to each). Account-level (non-code) blockers were confirmed by inspecting raw HTTP status codes/response bodies, never assumed: Smallest AI `401`, Soniox TTS `402`, Anthropic "credit balance too low," ElevenLabs `402` "library voices" restriction.
+- **§3.6.1 (TTS voice picker): live-verified against every vendor's real voice-list endpoint** — exact counts returned: OpenAI 13, ElevenLabs 25, Cartesia 50, Inworld 282, Deepgram 41, Sarvam 37, Soniox 600. Frontend build passes `npx tsc --noEmit`; backend migration `f4c8d2a9b6e1` applied clean.
+- **§7.16 (latency Phase 1): verified via real repeat outbound test calls**, comparing `Turn latency` log lines before/after — confirmed the drop from 15-21s to a consistent 3-6s, and confirmed by the client directly on a live call.
+- **§7.17 (latency Phase 2): every converted adapter live-tested individually after its change** (same standard as §3.6); the new streaming-STT call-loop wiring verified end-to-end with real synthesized speech streamed through the real Cartesia API producing a correct, exact transcript, plus a direct test confirming batch-only-provider agents are an unaffected no-op. Full `pytest backend/tests/` green after each change.
+- **§7.18 (echo-suppression timing fix): verified with a direct unit check** of the new duration/accumulation math against known inputs (exact expected totals reproduced), plus the full backend test suite green. Not yet re-confirmed by ear against a real live call with a multi-sentence reply at time of writing — recommended next step before closing this item out.
