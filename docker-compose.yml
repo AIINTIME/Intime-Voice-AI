@@ -26,7 +26,14 @@ services:
     build:
       context: ./frontend
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://138.252.200.244}
+        # Must be the same scheme+host the browser actually loads the frontend from — nginx
+        # terminates real TLS on the voiceops...nip.io hostname, so an http:// (or bare-IP)
+        # default here gets baked into the frontend build and every dashboard/API fetch from
+        # that origin gets silently blocked by the browser as mixed content (a secure page can't
+        # call an insecure address) — this happened for real (2026-09-21), traced directly by
+        # confirming the backend API itself returns real data via curl while the browser's
+        # Network tab showed the exact 3 cross-origin fetches failing with no HTTP status at all.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://voiceops.138.252.200.244.nip.io}
     image: intime_voice_ai_fimg
     container_name: intime_voice_ai_fcontainer
     restart: unless-stopped
