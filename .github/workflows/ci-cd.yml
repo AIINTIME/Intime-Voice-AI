@@ -182,4 +182,8 @@ jobs:
             docker ps -a --filter "name=intime_voice_ai_bcontainer" --format "table {{.Names}}\t{{.Status}}"
             echo "--- backend logs (last 100 lines) ---"
             docker compose logs backend --tail=100
+            echo "--- livekit-worker container status ---"
+            docker ps -a --filter "name=intime_voice_ai_lkworker" --format "table {{.Names}}\t{{.Status}}"
+            echo "--- livekit-worker logs (last 100 lines) ---"
+            docker compose logs livekit-worker --tail=100
           EOF
