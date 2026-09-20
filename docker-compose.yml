@@ -13,10 +13,10 @@ services:
   livekit-worker:
     build:
       context: ./backend
-    image: intime_voice_ai_bimg
+      dockerfile: livekit_worker/Dockerfile
+    image: intime_voice_ai_lkimg
     container_name: intime_voice_ai_lkworker
     restart: unless-stopped
-    command: ["python", "-m", "livekit_worker.worker", "start"]
     env_file:
       - .env
     depends_on:
