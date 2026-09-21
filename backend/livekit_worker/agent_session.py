@@ -9,15 +9,19 @@ since this API has changed release to release (the older `livekit.plugins.turn_d
 already deprecated in favor of `livekit.agents.inference.TurnDetector`, confirmed directly).
 """
 
+import asyncio
 import logging
 import uuid
 
 from livekit import agents
 from livekit.agents import inference
 from livekit.plugins import silero
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.database import SessionLocal
 from app.models.agent import Agent as AgentModel
+from app.models.knowledge import AgentKnowledgeBase
 from app.services import kb_retrieval
 from livekit_worker import provider_mapping
 
@@ -32,25 +36,61 @@ def _apply_guardrails(system_prompt: str, agent: AgentModel) -> str:
     return system_prompt
 
 
+def _agent_has_kb(agent_id: uuid.UUID) -> bool:
+    """Same check as app.services.conversation_turn::_agent_has_kb, deliberately duplicated
+    rather than imported — that module also imports FastAPI and every STT/TTS vendor adapter
+    (each with its own SDK dependency), none of which belong in this worker's deliberately
+    trimmed, separately-versioned dependency set (see livekit_worker/requirements.txt). This
+    query itself is only SQLAlchemy, already a shared dependency, so duplicating just this ~10
+    lines is far cheaper than pulling in that whole module's import graph."""
+    db = SessionLocal()
+    try:
+        return (
+            db.scalar(select(AgentKnowledgeBase.collection_id).where(AgentKnowledgeBase.agent_id == agent_id).limit(1))
+            is not None
+        )
+    except Exception:
+        logger.exception("[agent=%s] LIVEKIT_KB_LOOKUP_FAILED — assuming no KB", agent_id)
+        return False
+    finally:
+        db.close()
+
+
 class OmniBoundAgent(agents.Agent):
     """A LiveKit Agent whose one addition over the plain base class is Knowledge Base grounding:
     on every completed caller turn, search the same shared Pinecone-backed KB
     (app/services/kb_retrieval.py::search_collection) the "custom" engine's
     conversation_turn.py::_retrieve_kb_context uses, and inject whatever comes back as a system
     message before the LLM runs — mirrors that function's behavior without sharing its code,
-    since the two engines' turn lifecycles don't share a common call shape."""
+    since the two engines' turn lifecycles don't share a common call shape.
 
-    def __init__(self, *, instructions: str, agent_row: AgentModel, db: Session, **kwargs):
+    `has_kb` is checked exactly ONCE, by the caller (see build_agent), not on every turn — same
+    optimization conversation_turn.py already applies for the custom engine. For an agent with no
+    KB attached (this pilot agent included), on_user_turn_completed is now a true no-op instead of
+    unconditionally paying for a real OpenAI-embedding + Pinecone round-trip on every single turn.
+
+    When a KB IS attached, the search still runs via asyncio.to_thread — LiveKit's entire voice
+    pipeline (listening, interruption detection, streaming the reply) runs on one single-threaded
+    event loop; a blocking network call made directly inside this async hook (as the earlier
+    version of this file did, unconditionally) freezes that whole loop for the duration of the
+    call — audio processing and barge-in detection included, not just this one turn's reply."""
+
+    def __init__(self, *, instructions: str, agent_row: AgentModel, db: Session, has_kb: bool, **kwargs):
         super().__init__(instructions=instructions, **kwargs)
         self._agent_row = agent_row
         self._db = db
+        self._has_kb = has_kb
 
     async def on_user_turn_completed(self, turn_ctx: agents.llm.ChatContext, new_message: agents.llm.ChatMessage) -> None:
+        if not self._has_kb:
+            return
         query = new_message.text_content
         if not query:
             return
         try:
-            results = kb_retrieval.search_collection(self._db, self._agent_row.id, query, top_k=KB_MAX_CHUNKS_IN_PROMPT)
+            results = await asyncio.to_thread(
+                kb_retrieval.search_collection, self._db, self._agent_row.id, query, KB_MAX_CHUNKS_IN_PROMPT
+            )
         except Exception:
             logger.exception("[agent=%s] LIVEKIT_KB_RETRIEVAL_FAILED", self._agent_row.id)
             return
@@ -63,10 +103,12 @@ class OmniBoundAgent(agents.Agent):
 
 def build_agent(agent_row: AgentModel, db: Session) -> OmniBoundAgent:
     system_prompt = _apply_guardrails(agent_row.system_prompt or "", agent_row)
+    has_kb = _agent_has_kb(agent_row.id)
     return OmniBoundAgent(
         instructions=system_prompt,
         agent_row=agent_row,
         db=db,
+        has_kb=has_kb,
         stt=provider_mapping.build_stt(agent_row.stt_primary, agent_row.stt_fallback, agent_row.stt_language),
         llm=provider_mapping.build_llm(agent_row.llm_primary, agent_row.llm_fallback),
         tts=provider_mapping.build_tts(
@@ -82,10 +124,28 @@ def build_session(agent_row: AgentModel) -> agents.AgentSession:
     """LiveKit's own Silero VAD + semantic turn-detector model replace the custom engine's
     energy/webrtcvad + fixed/dynamic-endpointing heuristics entirely — deliberately not ported,
     per the migration plan (this is one of the concrete gaps the LiveKit engine can close, not a
-    behavior to preserve)."""
+    behavior to preserve).
+
+    `interruption.enabled=True` is set explicitly (not left implicit) after a real test call
+    showed no barge-in behavior at all — confirmed by reading livekit-agents' own source
+    (voice/turn.py) that this is already the framework's default (`_INTERRUPTION_DEFAULTS`), so
+    it was never disabled by configuration in the first place. The real root cause found was the
+    blocking KB-search bug in OmniBoundAgent (see its docstring): that bug froze the whole event
+    loop on every turn for this exact pilot agent (it has a real KB attached), which starves
+    interruption detection right along with everything else sharing that loop, regardless of
+    this setting. Kept explicit here so the next real test isn't ambiguous about whether
+    interruption is off by config or still broken for some other reason.
+
+    Uses `turn_handling=TurnHandlingOptions(...)` (livekit-agents' current, documented API) rather
+    than the older `allow_interruptions=`/`turn_detection=` kwargs, which the installed 1.8.2
+    package's own deprecation warning says will be removed in v2.0 — confirmed by reading the
+    source directly (voice/turn.py's `_migrate_turn_handling`), not guessed."""
     return agents.AgentSession(
         vad=silero.VAD.load(),
-        turn_detection=inference.TurnDetector(),
+        turn_handling=agents.TurnHandlingOptions(
+            turn_detection=inference.TurnDetector(),
+            interruption={"enabled": True},
+        ),
     )
 
 
