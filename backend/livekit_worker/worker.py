@@ -23,7 +23,13 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models.agent import Agent as AgentModel
 from app.models.call import Call
-from livekit_worker.agent_session import attach_call_diagnostics, build_agent, build_session, speak_protected_greeting
+from livekit_worker.agent_session import (
+    _cached_kb_search_texts,
+    attach_call_diagnostics,
+    build_agent,
+    build_session,
+    speak_protected_greeting,
+)
 from livekit_worker.call_finalizer import finalize_livekit_call
 
 logger = logging.getLogger("livekit_worker")
@@ -35,8 +41,21 @@ def prewarm(proc: agents.JobProcess) -> None:
     Confirmed necessary directly from production: the previous per-call silero.VAD.load() call
     was caught by LiveKit's own event-loop watchdog as real, multi-hundred-ms-to-1.6s+ blocking
     with substantial real CPU time consumed, across multiple worker processes in the same short
-    window."""
+    window.
+
+    Also warms the OpenAI-embeddings and Pinecone clients KB retrieval depends on
+    (app/services/embeddings.py / vector_store.py both lazily create a global singleton client
+    on first real use) — measured directly: a genuinely cold first KB search took ~7.5s versus
+    ~1.4s for a real, different-query search once the clients were already warm. Without this,
+    that cold-start cost lands on whichever caller's turn happens to be the first KB-grounded
+    turn a freshly-dispatched process ever handles, instead of during idle startup. Goes through
+    the same _cached_kb_search_texts() real calls use, so this is the exact same code path, not
+    a separate warm-up mechanism that could drift from it."""
     proc.userdata["vad"] = silero.VAD.load()
+    try:
+        _cached_kb_search_texts("__prewarm__", 1)
+    except Exception:
+        logger.exception("LIVEKIT_KB_PREWARM_FAILED — first real KB search on this process will pay the cold-start cost instead")
 
 
 def _call_id_from_room_name(room_name: str) -> uuid.UUID | None:
@@ -69,7 +88,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         try:
             session = build_session(agent_row, ctx.proc.userdata["vad"])
             attach_call_diagnostics(session, call_id)
-            agent = build_agent(agent_row, db)
+            agent = build_agent(agent_row)
             await session.start(agent, room=ctx.room)
 
             greeting_text = await speak_protected_greeting(session, agent_row, call_id)

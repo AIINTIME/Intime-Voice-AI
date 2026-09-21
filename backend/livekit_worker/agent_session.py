@@ -10,6 +10,7 @@ already deprecated in favor of `livekit.agents.inference.TurnDetector`, confirme
 """
 
 import asyncio
+import functools
 import logging
 import uuid
 
@@ -17,7 +18,6 @@ from livekit import agents
 from livekit.agents import inference
 from livekit.plugins import silero
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.models.agent import Agent as AgentModel
@@ -34,6 +34,25 @@ def _apply_guardrails(system_prompt: str, agent: AgentModel) -> str:
     if agent.guardrails:
         return f"{system_prompt}\n\nGuardrails (follow these instructions): {agent.guardrails}"
     return system_prompt
+
+
+@functools.lru_cache(maxsize=256)
+def _cached_kb_search_texts(query: str, top_k: int) -> tuple[str, ...]:
+    """Exact-text KB cache — safe by construction: a cache miss (any query not seen verbatim
+    before) always falls through to the real Pinecone search below, so a different question can
+    never be answered from a stale/wrong cache entry. Only helps when the exact same question
+    text recurs; for a personalized, dynamic conversation most real questions won't repeat
+    verbatim, so this is a real but narrow latency shave, not a fix for the dominant per-turn
+    cost (see agent_session.py's on_user_turn_completed docstring history for what those were).
+
+    Keyed on (query, top_k) only, not agent/collection id: `kb_retrieval.search_collection`'s own
+    `db`/`collection_id` parameters are already unused (everything lives in one shared Pinecone
+    namespace, confirmed by reading kb_retrieval.py's own docstring) — the real dependency, the
+    query text, is what's cached on. `db=None` below is safe for the same reason.
+    Thread-safe: functools.lru_cache serializes concurrent access internally, and this is called
+    via asyncio.to_thread, possibly from more than one in-flight call at once."""
+    results = kb_retrieval.search_collection(None, uuid.UUID(int=0), query, top_k)
+    return tuple(r["text"] for r in results if r.get("text"))
 
 
 def _agent_has_kb(agent_id: uuid.UUID) -> bool:
@@ -75,10 +94,9 @@ class OmniBoundAgent(agents.Agent):
     version of this file did, unconditionally) freezes that whole loop for the duration of the
     call — audio processing and barge-in detection included, not just this one turn's reply."""
 
-    def __init__(self, *, instructions: str, agent_row: AgentModel, db: Session, has_kb: bool, **kwargs):
+    def __init__(self, *, instructions: str, agent_row: AgentModel, has_kb: bool, **kwargs):
         super().__init__(instructions=instructions, **kwargs)
         self._agent_row = agent_row
-        self._db = db
         self._has_kb = has_kb
 
     async def on_user_turn_completed(self, turn_ctx: agents.llm.ChatContext, new_message: agents.llm.ChatMessage) -> None:
@@ -88,26 +106,23 @@ class OmniBoundAgent(agents.Agent):
         if not query:
             return
         try:
-            results = await asyncio.to_thread(
-                kb_retrieval.search_collection, self._db, self._agent_row.id, query, KB_MAX_CHUNKS_IN_PROMPT
-            )
+            texts = await asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT)
         except Exception:
             logger.exception("[agent=%s] LIVEKIT_KB_RETRIEVAL_FAILED", self._agent_row.id)
             return
-        if not results:
+        if not texts:
             return
-        context_text = "\n\n".join(r["text"] for r in results if r.get("text"))
+        context_text = "\n\n".join(texts)
         if context_text:
             turn_ctx.add_message(role="system", content=f"Relevant knowledge base context:\n{context_text}")
 
 
-def build_agent(agent_row: AgentModel, db: Session) -> OmniBoundAgent:
+def build_agent(agent_row: AgentModel) -> OmniBoundAgent:
     system_prompt = _apply_guardrails(agent_row.system_prompt or "", agent_row)
     has_kb = _agent_has_kb(agent_row.id)
     return OmniBoundAgent(
         instructions=system_prompt,
         agent_row=agent_row,
-        db=db,
         has_kb=has_kb,
         stt=provider_mapping.build_stt(agent_row.stt_primary, agent_row.stt_fallback, agent_row.stt_language),
         llm=provider_mapping.build_llm(agent_row.llm_primary, agent_row.llm_fallback),
