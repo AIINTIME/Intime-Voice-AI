@@ -144,9 +144,71 @@ def build_session(agent_row: AgentModel) -> agents.AgentSession:
         vad=silero.VAD.load(),
         turn_handling=agents.TurnHandlingOptions(
             turn_detection=inference.TurnDetector(),
-            interruption={"enabled": True},
+            # mode="vad" (not the SDK's auto-picked "adaptive") — confirmed by reading
+            # livekit-agents' own source (voice/turn.py's InterruptionOptions/_INTERRUPTION_DEFAULTS)
+            # that "adaptive" mode can classify an overlapping-speech attempt as a "false
+            # interruption" and RESUME the agent's original speech from where it paused
+            # (resume_false_interruption defaults to True). A real test call showed exactly this
+            # symptom — the transcript logged the agent's turn as "Interrupted," but the agent kept
+            # talking anyway. "vad" is the simpler, literal strategy: real speech past the
+            # min_duration/min_words thresholds interrupts immediately, no second-guessing.
+            interruption={"enabled": True, "mode": "vad"},
         ),
     )
+
+
+def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID) -> None:
+    """Logs LiveKit's own real per-stage timing and interruption-decision events for one call —
+    the LiveKit-engine equivalent of the custom engine's TurnTiming (conversation_turn.py). Not
+    guessed at: every event name and field here was confirmed by introspecting the real, installed
+    livekit-agents package (livekit.agents.voice.events / livekit.agents.metrics) before being
+    used. Call once, right after build_session(), before session.start().
+
+    "metrics_collected" logs a deprecation warning in this SDK version (replaced by
+    ChatMessage.metrics / session_usage_updated in a future release) but is still fully
+    functional — confirmed it still fires with real data. Not migrated off it in this pass:
+    the replacement requires re-deriving the same per-stage breakdown from a differently-shaped
+    event, which is worth doing once this SDK's actual removal timeline requires it, not while
+    diagnosing the real, currently-open latency/interruption bug this instrumentation exists to
+    catch."""
+
+    @session.on("metrics_collected")
+    def _on_metrics(ev) -> None:
+        m = ev.metrics
+        kind = getattr(m, "type", type(m).__name__)
+        if kind == "stt_metrics":
+            logger.info("[call=%s] LIVEKIT_METRIC stt duration=%.3fs audio_duration=%.3fs", call_id, m.duration, m.audio_duration)
+        elif kind == "eou_metrics":
+            logger.info(
+                "[call=%s] LIVEKIT_METRIC eou end_of_utterance_delay=%.3fs transcription_delay=%.3fs "
+                "on_user_turn_completed_delay=%.3fs",
+                call_id, m.end_of_utterance_delay, m.transcription_delay, m.on_user_turn_completed_delay,
+            )
+        elif kind == "llm_metrics":
+            logger.info("[call=%s] LIVEKIT_METRIC llm ttft=%.3fs duration=%.3fs tokens_per_second=%.1f", call_id, m.ttft, m.duration, m.tokens_per_second)
+        elif kind == "tts_metrics":
+            logger.info("[call=%s] LIVEKIT_METRIC tts ttfb=%.3fs duration=%.3fs audio_duration=%.3fs", call_id, m.ttfb, m.duration, m.audio_duration)
+        else:
+            logger.info("[call=%s] LIVEKIT_METRIC %s %s", call_id, kind, m)
+
+    @session.on("overlapping_speech")
+    def _on_overlap(ev) -> None:
+        logger.info(
+            "[call=%s] LIVEKIT_OVERLAPPING_SPEECH is_interruption=%s detection_delay=%.3fs total_duration=%.3fs probability=%s",
+            call_id, ev.is_interruption, ev.detection_delay, ev.total_duration, getattr(ev, "probability", None),
+        )
+
+    @session.on("agent_false_interruption")
+    def _on_false_interruption(ev) -> None:
+        logger.warning("[call=%s] LIVEKIT_FALSE_INTERRUPTION resumed=%s message=%r", call_id, ev.resumed, ev.message)
+
+    @session.on("user_state_changed")
+    def _on_user_state(ev) -> None:
+        logger.info("[call=%s] LIVEKIT_USER_STATE %s -> %s", call_id, ev.old_state, ev.new_state)
+
+    @session.on("agent_state_changed")
+    def _on_agent_state(ev) -> None:
+        logger.info("[call=%s] LIVEKIT_AGENT_STATE %s -> %s", call_id, ev.old_state, ev.new_state)
 
 
 async def speak_protected_greeting(session: agents.AgentSession, agent_row: AgentModel, call_id: uuid.UUID) -> str:

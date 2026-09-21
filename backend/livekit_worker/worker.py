@@ -22,7 +22,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models.agent import Agent as AgentModel
 from app.models.call import Call
-from livekit_worker.agent_session import build_agent, build_session, speak_protected_greeting
+from livekit_worker.agent_session import attach_call_diagnostics, build_agent, build_session, speak_protected_greeting
 from livekit_worker.call_finalizer import finalize_livekit_call
 
 logger = logging.getLogger("livekit_worker")
@@ -57,6 +57,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         force_failed = False
         try:
             session = build_session(agent_row)
+            attach_call_diagnostics(session, call_id)
             agent = build_agent(agent_row, db)
             await session.start(agent, room=ctx.room)
 
