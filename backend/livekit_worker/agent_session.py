@@ -120,11 +120,22 @@ def build_agent(agent_row: AgentModel, db: Session) -> OmniBoundAgent:
     )
 
 
-def build_session(agent_row: AgentModel) -> agents.AgentSession:
+def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession:
     """LiveKit's own Silero VAD + semantic turn-detector model replace the custom engine's
     energy/webrtcvad + fixed/dynamic-endpointing heuristics entirely — deliberately not ported,
     per the migration plan (this is one of the concrete gaps the LiveKit engine can close, not a
     behavior to preserve).
+
+    `vad` must be a pre-loaded instance from worker.py's prewarm_fnc, not built here —
+    `silero.VAD.load()` loads real ONNX model weights and initializes a runtime session (measured
+    ~0.1-0.35s on a fast dev machine, real CPU-bound work, not I/O wait), and this function used to
+    call it fresh on every single call. LiveKit's own event-loop watchdog caught this directly in
+    production: real "event loop blocked for Nms ... move it to a thread or an async client"
+    warnings, hundreds of ms to 1.6s+, with substantial real CPU time consumed (not idle waiting),
+    across multiple worker processes in the same short window — consistent with several calls each
+    paying this same fresh-load cost around the same time. Fixed by loading the VAD model once per
+    worker process at prewarm time (see worker.py's prewarm()) and reusing that same instance for
+    every call the process ever handles, per LiveKit's own documented pattern for expensive models.
 
     `interruption.enabled=True` is set explicitly (not left implicit) after a real test call
     showed no barge-in behavior at all — confirmed by reading livekit-agents' own source
@@ -141,7 +152,7 @@ def build_session(agent_row: AgentModel) -> agents.AgentSession:
     package's own deprecation warning says will be removed in v2.0 — confirmed by reading the
     source directly (voice/turn.py's `_migrate_turn_handling`), not guessed."""
     return agents.AgentSession(
-        vad=silero.VAD.load(),
+        vad=vad,
         turn_handling=agents.TurnHandlingOptions(
             turn_detection=inference.TurnDetector(),
             # mode="vad" (not the SDK's auto-picked "adaptive") — confirmed by reading

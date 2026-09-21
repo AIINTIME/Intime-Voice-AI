@@ -17,6 +17,7 @@ import uuid
 from datetime import datetime, timezone
 
 from livekit import agents
+from livekit.plugins import silero
 
 from app.config import settings
 from app.database import SessionLocal
@@ -26,6 +27,16 @@ from livekit_worker.agent_session import attach_call_diagnostics, build_agent, b
 from livekit_worker.call_finalizer import finalize_livekit_call
 
 logger = logging.getLogger("livekit_worker")
+
+
+def prewarm(proc: agents.JobProcess) -> None:
+    """Runs once per worker process, before any job is dispatched to it — LiveKit's documented
+    place for loading expensive models exactly once instead of paying that cost on every call.
+    Confirmed necessary directly from production: the previous per-call silero.VAD.load() call
+    was caught by LiveKit's own event-loop watchdog as real, multi-hundred-ms-to-1.6s+ blocking
+    with substantial real CPU time consumed, across multiple worker processes in the same short
+    window."""
+    proc.userdata["vad"] = silero.VAD.load()
 
 
 def _call_id_from_room_name(room_name: str) -> uuid.UUID | None:
@@ -56,7 +67,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         transcript_log: list[dict] = []
         force_failed = False
         try:
-            session = build_session(agent_row)
+            session = build_session(agent_row, ctx.proc.userdata["vad"])
             attach_call_diagnostics(session, call_id)
             agent = build_agent(agent_row, db)
             await session.start(agent, room=ctx.room)
@@ -94,6 +105,7 @@ def run() -> None:
     agents.cli.run_app(
         agents.WorkerOptions(
             entrypoint_fnc=entrypoint,
+            prewarm_fnc=prewarm,
             ws_url=settings.livekit_url,
             api_key=settings.livekit_api_key,
             api_secret=settings.livekit_api_secret,
