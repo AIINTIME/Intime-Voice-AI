@@ -75,10 +75,20 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         logger.warning("LIVEKIT_JOB_UNRECOGNIZED_ROOM room=%s — not one of our calls, skipping", ctx.room.name)
         return
 
+    logger.info("[call=%s] LIVEKIT_JOB_STARTED room=%s", call_id, ctx.room.name)
     db = SessionLocal()
     try:
-        call = db.get(Call, call_id)
-        agent_row = db.get(AgentModel, call.agent_id) if call and call.agent_id else None
+        try:
+            call = db.get(Call, call_id)
+            agent_row = db.get(AgentModel, call.agent_id) if call and call.agent_id else None
+        except Exception:
+            # Previously uncaught: a failure here (DB hiccup, connection pool issue, etc.) used
+            # to propagate all the way out of entrypoint() with zero logging from our code —
+            # found by re-reading this function after a real test call left absolutely no trace
+            # anywhere in this worker's logs, not even a failure. Every path through this
+            # function must now log something, so a silent call can never happen again.
+            logger.exception("[call=%s] LIVEKIT_JOB_SETUP_FAILED — could not load Call/Agent rows", call_id)
+            return
         if not agent_row:
             logger.warning("[call=%s] LIVEKIT_JOB_NO_AGENT — nothing to run", call_id)
             return
