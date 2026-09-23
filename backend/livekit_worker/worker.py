@@ -136,6 +136,12 @@ def run() -> None:
             entrypoint_fnc=entrypoint,
             prewarm_fnc=prewarm,
             agent_name=LIVEKIT_AGENT_NAME,
+            # Defaults to 4 in production mode. Reduced to 1 for the current solo-testing phase —
+            # real production evidence showed one prewarm process (pid 42) timing out and being
+            # auto-killed/replaced while 4 processes warmed up simultaneously, on top of two
+            # earlier findings of event-loop contention under this same 4-process load. Revisit
+            # once call volume justifies more than one warm process standing by.
+            num_idle_processes=1,
             ws_url=settings.livekit_url,
             api_key=settings.livekit_api_key,
             api_secret=settings.livekit_api_secret,
