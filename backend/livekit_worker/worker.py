@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from livekit import agents
 from livekit.plugins import silero
 
-from app.config import settings
+from app.config import LIVEKIT_AGENT_NAME, settings
 from app.database import SessionLocal
 from app.models.agent import Agent as AgentModel
 from app.models.call import Call
@@ -135,6 +135,7 @@ def run() -> None:
         agents.WorkerOptions(
             entrypoint_fnc=entrypoint,
             prewarm_fnc=prewarm,
+            agent_name=LIVEKIT_AGENT_NAME,
             ws_url=settings.livekit_url,
             api_key=settings.livekit_api_key,
             api_secret=settings.livekit_api_secret,

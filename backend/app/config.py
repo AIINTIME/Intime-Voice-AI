@@ -1,6 +1,14 @@
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# The name the LiveKit worker (backend/livekit_worker/worker.py) registers under, and the name
+# app/services/livekit_dispatch.py must request when explicitly dispatching a job — a plain shared
+# constant (not a secret/per-deployment setting) so both sides can import it from one place
+# without livekit_dispatch.py (used inside the main backend) needing the heavy livekit-agents SDK
+# the worker depends on. See livekit_dispatch.py's docstring for why explicit dispatch is used
+# instead of relying on LiveKit's "automatic dispatch" default.
+LIVEKIT_AGENT_NAME = "omnibound-agent"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

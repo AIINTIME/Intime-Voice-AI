@@ -5,12 +5,18 @@ through the Vobiz SIP trunk (the trunk product, not the REST API vobiz.py uses) 
 configured to route through LiveKit's SIP endpoint. A `livekit-agents` worker (backend/livekit_worker/)
 must already be running and registered to actually join that room and run the conversation.
 
-NOT YET LIVE-TESTED — the one deliberate exception to this project's usual "never claim a provider
-integration works without a real API call" standard. Every other adapter in this codebase was
-live-verified before being called done; this one can't be, because there is no real LiveKit
-project/SIP trunk wired up yet in this environment. This must be the first thing verified against a
-real call once LIVEKIT_URL/LIVEKIT_API_KEY/LIVEKIT_API_SECRET and the Vobiz SIP trunk id are added
-to .env — see backend/livekit_worker/README.md.
+Explicitly requests agent dispatch (`agent_dispatch.create_dispatch`) right after creating the SIP
+participant, rather than relying on LiveKit's "automatic dispatch" (any new room gets a job sent to
+any worker with a matching `agent_name`, which is documented as the default when `agent_name` is
+left empty). Switched to explicit dispatch after real production evidence: across ~16 hours and 3
+separate worker connection sessions, with exactly one worker confirmed connected (checked directly
+in the LiveKit Cloud dashboard) and a real test call confirmed placed during that window, the
+worker's own logs never showed a single trace of a dispatched job — not even the earliest possible
+log line. LiveKit's own docs, fetched directly, could not confirm one way or the other whether
+automatic dispatch reliably applies to a room created via `CreateSIPParticipant` specifically on
+LiveKit Cloud. Explicit dispatch has no such ambiguity — it's the one documented mechanism
+guaranteed to deliver a job for a specific, named agent to a specific room, so this removes the
+open question entirely rather than trying to explain it.
 """
 
 import logging
@@ -18,7 +24,7 @@ import uuid
 
 from livekit import api
 
-from app.config import settings
+from app.config import LIVEKIT_AGENT_NAME, settings
 
 logger = logging.getLogger("livekit_dispatch")
 
@@ -65,10 +71,15 @@ async def place_call(to: str, call_id: uuid.UUID) -> dict:
                 participant_identity=f"caller-{call_id}",
             )
         )
+        logger.info("[call=%s] LIVEKIT_SIP_PARTICIPANT_CREATED room=%s", call_id, room_name)
+
+        await lk_api.agent_dispatch.create_dispatch(
+            api.CreateAgentDispatchRequest(agent_name=LIVEKIT_AGENT_NAME, room=room_name)
+        )
+        logger.info("[call=%s] LIVEKIT_AGENT_DISPATCH_REQUESTED room=%s agent_name=%s", call_id, room_name, LIVEKIT_AGENT_NAME)
     finally:
         await lk_api.aclose()
 
-    logger.info("[call=%s] LIVEKIT_SIP_PARTICIPANT_CREATED room=%s", call_id, room_name)
     return {"request_uuid": participant.participant_id, "room_name": room_name}
 
 
