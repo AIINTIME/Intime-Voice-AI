@@ -96,6 +96,7 @@ class Settings(BaseSettings):
     stt_timeout_s: float = 15.0
     llm_timeout_s: float = 5.0
     tts_timeout_s: float = 10.0
+    kb_timeout_s: float = 3.0
     turn_timeout_s: float = 30.0
     caller_silence_timeout_s: float = 10.0
     greeting_playback_timeout_s: float = 20.0

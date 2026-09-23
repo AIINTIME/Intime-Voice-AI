@@ -19,6 +19,7 @@ from livekit.agents import inference
 from livekit.plugins import silero
 from sqlalchemy import select
 
+from app.config import settings
 from app.database import SessionLocal
 from app.models.agent import Agent as AgentModel
 from app.models.knowledge import AgentKnowledgeBase
@@ -106,7 +107,16 @@ class OmniBoundAgent(agents.Agent):
         if not query:
             return
         try:
-            texts = await asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT)
+            texts = await asyncio.wait_for(
+                asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT),
+                timeout=settings.kb_timeout_s,
+            )
+        except asyncio.TimeoutError:
+            logger.warning(
+                "[agent=%s] LIVEKIT_KB_TIMEOUT after %.1fs — replying without KB context",
+                self._agent_row.id, settings.kb_timeout_s,
+            )
+            return
         except Exception:
             logger.exception("[agent=%s] LIVEKIT_KB_RETRIEVAL_FAILED", self._agent_row.id)
             return
