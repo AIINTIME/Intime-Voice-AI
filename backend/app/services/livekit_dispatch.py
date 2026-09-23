@@ -19,6 +19,7 @@ guaranteed to deliver a job for a specific, named agent to a specific room, so t
 open question entirely rather than trying to explain it.
 """
 
+import asyncio
 import logging
 import uuid
 
@@ -81,6 +82,15 @@ async def place_call(to: str, call_id: uuid.UUID) -> dict:
         await lk_api.aclose()
 
     return {"request_uuid": participant.participant_id, "room_name": room_name}
+
+
+def place_call_sync(to: str, call_id: uuid.UUID) -> dict:
+    """Sync wrapper around place_call() for the two call-placement sites that are plain (sync)
+    functions rather than async FastAPI routes — scheduled_calls.py's immediate-call branch and
+    scheduler.py's due-call poller. Both already run off the event loop (a threadpool-run sync
+    route, and a function invoked via asyncio.to_thread), so asyncio.run() here is safe: it starts
+    a fresh event loop in that thread rather than colliding with one already running there."""
+    return asyncio.run(place_call(to=to, call_id=call_id))
 
 
 async def end_call(room_name: str) -> None:

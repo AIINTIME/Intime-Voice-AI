@@ -15,7 +15,7 @@ from app.database import SessionLocal
 from app.models.agent import Agent
 from app.models.call import Call
 from app.models.scheduled_call import ScheduledCall
-from app.services import vobiz
+from app.services import livekit_dispatch, vobiz
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot
 
 logger = logging.getLogger("scheduler")
@@ -127,27 +127,45 @@ def _place_due_calls() -> None:
             db.commit()
             logger.info("[call=%s] DB_COMMITTED_BEFORE_VOBIZ scheduled_call_id=%s", call.id, sc.id)
 
-            answer_url = f"{settings.public_base_url}/api/telephony/vobiz/answer/{call.id}"
-            logger.info("[call=%s] VOBIZ_REQUEST_SENT scheduled_call_id=%s", call.id, sc.id)
-            try:
-                result = vobiz.place_call(to=sc.phone, from_=settings.vobiz_caller_id, answer_url=answer_url)
-            except Exception as e:
-                sc.status = "failed"
-                sc.error = str(e)
-                call.disposition = "failed"
-                call.ended_at = datetime.now(timezone.utc)
-                db.commit()
-                logger.exception("[call=%s] VOBIZ_REQUEST_FAILED scheduled_call_id=%s", call.id, sc.id)
-                # This due call failed, but its slot was never actually used — keep trying to
-                # fill remaining capacity with whatever else is due this tick.
-                continue
+            # Engine choice mirrors telephony.py::trigger_outbound_call() exactly — this branch
+            # was missing here until a real production bug showed every scheduled call silently
+            # went through Vobiz even for agents configured for realtime_engine="livekit".
+            # `agent` was already fetched above for the outbound-hours check — reused, not
+            # re-queried.
+            if agent and agent.realtime_engine == "livekit":
+                logger.info("[call=%s] LIVEKIT_REQUEST_SENT scheduled_call_id=%s", call.id, sc.id)
+                try:
+                    result = livekit_dispatch.place_call_sync(to=sc.phone, call_id=call.id)
+                except Exception as e:
+                    sc.status = "failed"
+                    sc.error = str(e)
+                    call.disposition = "failed"
+                    call.ended_at = datetime.now(timezone.utc)
+                    db.commit()
+                    logger.exception("[call=%s] LIVEKIT_REQUEST_FAILED scheduled_call_id=%s", call.id, sc.id)
+                    continue
+            else:
+                answer_url = f"{settings.public_base_url}/api/telephony/vobiz/answer/{call.id}"
+                logger.info("[call=%s] VOBIZ_REQUEST_SENT scheduled_call_id=%s", call.id, sc.id)
+                try:
+                    result = vobiz.place_call(to=sc.phone, from_=settings.vobiz_caller_id, answer_url=answer_url)
+                except Exception as e:
+                    sc.status = "failed"
+                    sc.error = str(e)
+                    call.disposition = "failed"
+                    call.ended_at = datetime.now(timezone.utc)
+                    db.commit()
+                    logger.exception("[call=%s] VOBIZ_REQUEST_FAILED scheduled_call_id=%s", call.id, sc.id)
+                    # This due call failed, but its slot was never actually used — keep trying to
+                    # fill remaining capacity with whatever else is due this tick.
+                    continue
 
             sc.call_id = call.id
             sc.status = "placed"
             call.vobiz_call_uuid = result.get("request_uuid")
             db.commit()
             logger.info(
-                "[call=%s] VOBIZ_REQUEST_ACCEPTED scheduled_call_id=%s vobiz_call_uuid=%s",
+                "[call=%s] REQUEST_ACCEPTED scheduled_call_id=%s vobiz_call_uuid=%s",
                 call.id, sc.id, call.vobiz_call_uuid,
             )
             dialed_this_tick += 1
