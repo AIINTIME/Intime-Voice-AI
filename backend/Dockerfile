@@ -1,3 +1,7 @@
+# Single image, shared by both the `backend` and `livekit-worker` services in docker-compose.yml
+# — the livekit-worker service overrides CMD via `command:` to run `python -m app.livekit.worker
+# start` instead of serving HTTP. One requirements.txt, one Dockerfile: the custom calling engine
+# that used to require a second image (for an older openai/pydantic pin) has been removed.
 FROM python:3.10-slim
 WORKDIR /app
 

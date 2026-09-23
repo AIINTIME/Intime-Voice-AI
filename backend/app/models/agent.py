@@ -22,11 +22,11 @@ class Agent(Base):
     industry: Mapped[str | None] = mapped_column(String, nullable=True)
     type: Mapped[str] = mapped_column(String, server_default="inbound", nullable=False)
     status: Mapped[str] = mapped_column(String, server_default="draft", nullable=False)
-    # Which call-orchestration engine places/runs this agent's calls: "custom" (the existing
-    # Vobiz REST+VoiceXML+WS hand-built conversation loop, app/services/conversation_turn.py) or
-    # "livekit" (a separate, parallel LiveKit Agents worker, backend/livekit_worker/). Defaults
-    # every existing and new agent to "custom" — deliberately not exposed in the Agent Builder UI
-    # yet; switching a real agent to "livekit" is a founder-approved decision, not a UI toggle.
+    # Historical column from when a second, parallel "custom" calling engine existed
+    # (app/services/conversation_turn.py, since removed) — every agent runs on "livekit" now, and
+    # nothing branches on this value anymore (app/routers/agents.py::_auto_select_realtime_engine
+    # always writes "livekit"). Kept rather than dropped via migration since a column nothing
+    # reads is zero risk; the DB default still says "custom" only because that predates removal.
     realtime_engine: Mapped[str] = mapped_column(String, server_default="custom", nullable=False)
 
     # Wizard-only identity fields (New Agent modal step 1) — previously captured in the wizard
@@ -157,7 +157,7 @@ class Agent(Base):
     mcp_servers: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
     # kb_tools holds per-collection retrieval tuning only. Which collections a live call actually
     # searches is still the agent_knowledge_collections join table (see the attach/detach
-    # endpoints) — conversation_turn.py::_retrieve_kb_context reads that, not this column.
+    # endpoints) — app/services/prompt_context.py::retrieve_kb_context reads that, not this column.
     # kb_tools: [{ collectionId, toolDescription, messageBeforeToolRuns, resultsPerSearch,
     #   semanticWeight, keywordWeight, enabled }]
     kb_tools: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)

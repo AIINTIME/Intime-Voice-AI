@@ -18,14 +18,12 @@ import uuid
 from livekit import agents, rtc
 from livekit.agents import inference
 from livekit.plugins import silero
-from sqlalchemy import select
 
 from app.config import settings
-from app.database import SessionLocal
+from app.livekit import provider_mapping
 from app.models.agent import Agent as AgentModel
-from app.models.knowledge import AgentKnowledgeBase
 from app.services import kb_retrieval
-from livekit_worker import provider_mapping
+from app.services.prompt_context import agent_has_kb
 
 logger = logging.getLogger("livekit_agent_session")
 
@@ -55,26 +53,6 @@ def _cached_kb_search_texts(query: str, top_k: int) -> tuple[str, ...]:
     via asyncio.to_thread, possibly from more than one in-flight call at once."""
     results = kb_retrieval.search_collection(None, uuid.UUID(int=0), query, top_k)
     return tuple(r["text"] for r in results if r.get("text"))
-
-
-def _agent_has_kb(agent_id: uuid.UUID) -> bool:
-    """Same check as app.services.conversation_turn::_agent_has_kb, deliberately duplicated
-    rather than imported — that module also imports FastAPI and every STT/TTS vendor adapter
-    (each with its own SDK dependency), none of which belong in this worker's deliberately
-    trimmed, separately-versioned dependency set (see livekit_worker/requirements.txt). This
-    query itself is only SQLAlchemy, already a shared dependency, so duplicating just this ~10
-    lines is far cheaper than pulling in that whole module's import graph."""
-    db = SessionLocal()
-    try:
-        return (
-            db.scalar(select(AgentKnowledgeBase.collection_id).where(AgentKnowledgeBase.agent_id == agent_id).limit(1))
-            is not None
-        )
-    except Exception:
-        logger.exception("[agent=%s] LIVEKIT_KB_LOOKUP_FAILED — assuming no KB", agent_id)
-        return False
-    finally:
-        db.close()
 
 
 class OmniBoundAgent(agents.Agent):
@@ -248,23 +226,15 @@ def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID) ->
 
 
 def _generate_opening_line(agent_row: AgentModel) -> str:
-    """Worker-local, trimmed equivalent of conversation_turn.generate_opening_line() — NOT
-    imported from there for the same reason _agent_has_kb/_cached_kb_search_texts above are
-    duplicated rather than imported: conversation_turn.py's own module-level imports (FastAPI,
-    every STT/TTS vendor adapter, Vobiz) don't belong in this worker's deliberately trimmed,
-    separately-versioned dependency set (see livekit_worker/requirements.txt).
+    """Asks the configured LLM for a dynamic opening line when the agent has no static
+    welcome_message set. Uses app.providers.llm.registry.get_llm_provider directly — the same
+    synchronous call this project's other LLM-preview features make, NOT any
+    livekit-agents-specific API (AgentSession.say() just needs a plain text string up front;
+    nothing here touches the LiveKit SDK at all). Now that the whole backend shares one
+    dependency set (see requirements.txt), there's no import-graph reason to avoid this registry.
 
-    Uses this project's own app.providers.llm.registry.get_llm_provider — the same synchronous
-    call the custom engine makes, NOT any livekit-agents-specific LLM API (AgentSession.say()
-    just needs a plain text string up front; nothing here touches the LiveKit SDK at all). This
-    does pull app.providers.llm.registry into the worker's process, which is a heavier import
-    than the ~10-line duplications elsewhere in this file — if that turns out to conflict with
-    this worker's pinned (newer) openai/pydantic versions, rebuilding livekit_worker's Docker
-    image is what will catch it; the fallback if it does is a hand-rolled, single-provider HTTP
-    call instead of reusing this shared registry.
-
-    Returns "" (not an exception) on total failure — same contract as the custom engine's
-    version — so the caller can fall back to a static greeting."""
+    Returns "" (not an exception) on total failure, so the caller can fall back to a static
+    greeting."""
     from app.providers.errors import ProviderNotConfigured, ProviderUnknown
     from app.providers.llm.registry import get_llm_provider
 

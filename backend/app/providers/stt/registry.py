@@ -58,12 +58,16 @@ CATALOG: dict[str, dict] = {
     "smallest-pulse": {"label": "Smallest AI — Pulse", "configured": bool(settings.smallest_api_key)},
     "soniox-realtime": {"label": "Soniox — Realtime STT", "configured": bool(settings.soniox_api_key)},
 }
-# livekit_worker/provider_mapping.py has no case for these — no livekit-plugins-* package exists
-# for them (confirmed via PyPI lookup for smallest-pulse) — an agent on realtime_engine="livekit"
-# can never use one of these, so the catalog flags them for the frontend/router to gate on.
-_LIVEKIT_UNSUPPORTED = {
-    "smallest-pulse",
-}
+# app/livekit/provider_mapping.py has no case for whatever's listed here — no livekit-plugins-*
+# package exists for it, and no project-local plugin has been written either (see
+# app/livekit/smallest_stt.py for the one provider — Smallest AI's Pulse — that used to be in this
+# set until a real plugin was written for it). LiveKit is the platform's only engine now, so an
+# agent using a provider still listed here would simply fail at call time — this set/the
+# `livekit_compatible` catalog flag is no longer consulted by any routing decision
+# (app/routers/agents.py's _auto_select_realtime_engine always returns "livekit"), but is kept as
+# a real, maintained record so the gap is visible in the provider catalog rather than only
+# discovered by a failed call, and so a save-time rejection can be added back here if wanted.
+_LIVEKIT_UNSUPPORTED: set[str] = set()
 
 for _pid, _meta in CATALOG.items():
     _meta["configured"] = _meta["configured"] and _pid in _HAS_ADAPTER

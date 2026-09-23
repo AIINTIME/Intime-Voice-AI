@@ -1,8 +1,8 @@
-"""Shared system-prompt-building and Knowledge Base retrieval helpers used by BOTH the live
-call pipeline (app/services/conversation_turn.py) and the Test Agent chat preview
-(app/services/test_reply.py). Split out from conversation_turn.py so Test Agent chat — a plain
-HTTP request/response feature with nothing to do with live calls — never needs to import that
-module's much heavier dependency graph (FastAPI, every STT/TTS vendor adapter, Vobiz). This
+"""Shared system-prompt-building and Knowledge Base retrieval helpers used by both the live-call
+pipeline (app/livekit/agent_session.py, app/livekit/worker.py) and the Test Agent chat preview
+(app/services/test_reply.py). Originally split out of the now-removed custom engine's
+conversation_turn.py so Test Agent chat — a plain HTTP request/response feature with nothing to
+do with live calls — never needed to import that module's much heavier dependency graph. This
 module's own dependencies are deliberately limited to what these functions actually use:
 SQLAlchemy (already a shared dependency) and app.services.vector_store.
 """

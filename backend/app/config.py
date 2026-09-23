@@ -1,7 +1,7 @@
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# The name the LiveKit worker (backend/livekit_worker/worker.py) registers under, and the name
+# The name the LiveKit worker (backend/app/livekit/worker.py) registers under, and the name
 # app/services/livekit_dispatch.py must request when explicitly dispatching a job — a plain shared
 # constant (not a secret/per-deployment setting) so both sides can import it from one place
 # without livekit_dispatch.py (used inside the main backend) needing the heavy livekit-agents SDK
@@ -47,37 +47,14 @@ class Settings(BaseSettings):
     smallest_api_key: str | None = None
     groq_api_key: str | None = None
     openrouter_api_key: str | None = None
-    # LiveKit Agents — the parallel, opt-in realtime engine (backend/livekit_worker/,
-    # app/services/livekit_dispatch.py). Not used by any agent unless its realtime_engine="livekit".
+    # LiveKit Agents — the platform's calling engine (app/livekit/, app/services/livekit_dispatch.py).
     livekit_url: str | None = None  # e.g. wss://<project>.livekit.cloud
     livekit_api_key: str | None = None
     livekit_api_secret: str | None = None
-    # The Vobiz SIP trunk (distinct from the REST API used by the "custom" engine, see
-    # app/services/vobiz.py) that LiveKit dispatches outbound calls through, and the caller-id
-    # number to originate from on that trunk.
+    # The Vobiz SIP trunk that LiveKit dispatches outbound calls through, and the caller-id number
+    # to originate from on that trunk.
     livekit_sip_trunk_id: str | None = None
     livekit_sip_caller_id: str | None = None
-
-    # Raw-SIP path (superseded — see app/services/vobiz.py for the real REST API integration).
-    vobiz_outbound_sip_host: str | None = None
-    vobiz_outbound_sip_username: str | None = None
-    vobiz_outbound_sip_password: str | None = None
-
-    # Vobiz REST API — the actual documented integration path.
-    vobiz_auth_id: str | None = None
-    vobiz_auth_token: str | None = None
-    # Public base URL Vobiz can reach for webhooks (answer_url) and the WebSocket stream.
-    # Needs a real HTTPS/WSS-reachable URL (e.g. an ngrok tunnel or deployed host) — Vobiz's
-    # servers must be able to call back into this, so localhost will not work.
-    public_base_url: str | None = None
-    vobiz_caller_id: str | None = None  # the "from" number Vobiz assigns for outbound calls
-
-    @field_validator("public_base_url")
-    @classmethod
-    def _strip_trailing_slash(cls, v: str | None) -> str | None:
-        # Client-supplied deployment URLs tend to have a trailing slash (e.g. from a browser
-        # address bar) — strip it so answer_url/stream_url concatenation never double-slashes.
-        return v.rstrip("/") if v else v
 
     # --- Active-call capacity (see backend/app/services/call_guard.py) ---
     # How many outbound calls can be active at once. Deliberately backend-only — not exposed to
@@ -90,17 +67,10 @@ class Settings(BaseSettings):
     # is treated as stale and reaped so it can't permanently occupy one of the limited slots.
     max_call_age_minutes: int = 10
 
-    # Orchestration-level timeouts — these bound stages that only had provider-SDK-level (or no)
-    # timeouts before, so a hung call can never wait forever on any single stage.
-    ws_start_timeout_s: float = 10.0
-    stt_timeout_s: float = 15.0
-    llm_timeout_s: float = 5.0
-    tts_timeout_s: float = 10.0
+    # Orchestration-level timeouts used by app/livekit/agent_session.py — bound stages that would
+    # otherwise have no timeout of their own, so a hung call can never wait forever on one stage.
     kb_timeout_s: float = 3.0
-    turn_timeout_s: float = 30.0
     caller_silence_timeout_s: float = 10.0
-    greeting_playback_timeout_s: float = 20.0
-    playback_checkpoint_timeout_s: float = 15.0
 
     # STT transcript text can be sensitive (caller PII) — off by default, opt-in per deployment.
     log_stt_transcripts: bool = False

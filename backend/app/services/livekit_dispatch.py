@@ -1,8 +1,8 @@
-"""LiveKit call-placement client — the "livekit" engine's equivalent of app/services/vobiz.py.
+"""LiveKit call-placement client — originates a real outbound call.
 
 Originates an outbound call by asking LiveKit to create a SIP participant in a room, dialing out
-through the Vobiz SIP trunk (the trunk product, not the REST API vobiz.py uses) that's already
-configured to route through LiveKit's SIP endpoint. A `livekit-agents` worker (backend/livekit_worker/)
+through the Vobiz SIP trunk (a distinct product from Vobiz's own REST API) that's already
+configured to route through LiveKit's SIP endpoint. A `livekit-agents` worker (backend/app/livekit/)
 must already be running and registered to actually join that room and run the conversation.
 
 Explicitly requests agent dispatch (`agent_dispatch.create_dispatch`) right after creating the SIP
@@ -52,10 +52,10 @@ def _require_configured() -> None:
 
 async def place_call(to: str, call_id: uuid.UUID) -> dict:
     """Creates a LiveKit room (named after our own call_id, so the dispatched agent worker job
-    can look up the matching Agent/Call row the same way telephony.py's WebSocket handler does
-    for the "custom" engine) and asks LiveKit to dial `to` into it via the configured Vobiz SIP
-    trunk. Returns a dict shaped like vobiz.place_call()'s result (a "request_uuid"-equivalent
-    identifier) so the caller (telephony.py) can store it on the Call row the same way.
+    can recover the matching Agent/Call row from the room name alone — see
+    app/livekit/worker.py's `_call_id_from_room_name`) and asks LiveKit to dial `to` into it via
+    the configured Vobiz SIP trunk. Returns a dict with a "request_uuid"-equivalent identifier so
+    the caller (app/routers/outbound.py) can store it on the Call row.
     """
     _require_configured()
 

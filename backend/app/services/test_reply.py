@@ -1,8 +1,7 @@
-"""Test Agent chat preview (app/routers/agents.py) — deliberately independent of
-app/services/conversation_turn.py (the live-call pipeline), so this plain HTTP
-request/response feature never pulls in FastAPI-websocket/STT/TTS/Vobiz-vendor
-dependencies it doesn't need. Shares only the prompt-building/KB-retrieval helpers in
-app/services/prompt_context.py, which both this module and conversation_turn.py depend on.
+"""Test Agent chat preview (app/routers/agents.py) — deliberately independent of the live-call
+pipeline (app/livekit/), so this plain HTTP request/response feature only needs
+app.providers.llm.registry and the shared prompt-building/KB-retrieval helpers in
+app/services/prompt_context.py, not anything call-specific.
 """
 
 import logging

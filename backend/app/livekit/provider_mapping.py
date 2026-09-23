@@ -98,8 +98,14 @@ def _build_stt_leaf(provider_id: str, language: str | None) -> lk_stt.STT:
         return elevenlabs.STT(api_key=settings.elevenlabs_api_key)
     if provider_id == "soniox-realtime":
         return soniox.STT(api_key=settings.soniox_api_key)
-    # smallest-pulse: no LiveKit plugin exists (confirmed via PyPI lookup) — falls through to
-    # UnmappedProvider below, same as any other genuinely unmapped id.
+    if provider_id == "smallest-pulse":
+        # No official livekit-plugins-* package exists for Smallest AI (confirmed via PyPI
+        # lookup) — smallest_stt.py is this project's own plugin, written directly against the
+        # real, installed livekit-agents==1.8.2 stt.STT/stt.SpeechStream interfaces (confirmed
+        # via package introspection, not guessed — see that file's own docstring).
+        from app.livekit.smallest_stt import STT as SmallestSTT
+
+        return SmallestSTT(api_key=settings.smallest_api_key, model="pulse", language=language or "en")
     raise UnmappedProvider("stt", provider_id)
 
 

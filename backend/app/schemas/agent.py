@@ -16,8 +16,8 @@ class AgentBase(CamelModel):
     client: str | None = None
     industry: str | None = None
     type: Literal["inbound", "outbound"] = "inbound"
-    # "custom" (existing Vobiz REST+VoiceXML+WS conversation loop) or "livekit" (parallel LiveKit
-    # Agents worker, backend/livekit_worker/) — not exposed in the Agent Builder UI yet.
+    # Historical field — see app/models/agent.py's comment. Always "livekit" in practice now;
+    # kept in the schema so AgentOut can still report it, but not user-settable.
     realtime_engine: Literal["custom", "livekit"] = "custom"
 
     # Wizard identity fields

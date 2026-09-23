@@ -11,11 +11,15 @@ services:
       - .env
 
   livekit-worker:
+    # Same image as `backend` (one Dockerfile, one requirements.txt for the whole repo now that
+    # the custom calling engine — the reason for a second, separately-pinned image — is gone).
+    # This service just overrides the default CMD to run the LiveKit worker's own job-dispatch
+    # loop instead of serving HTTP.
     build:
       context: ./backend
-      dockerfile: livekit_worker/Dockerfile
-    image: intime_voice_ai_lkimg
+    image: intime_voice_ai_bimg
     container_name: intime_voice_ai_lkworker
+    command: ["python", "-m", "app.livekit.worker", "start"]
     restart: unless-stopped
     env_file:
       - .env

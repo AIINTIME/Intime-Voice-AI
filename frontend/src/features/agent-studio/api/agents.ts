@@ -265,7 +265,6 @@ export const WRITABLE_AGENT_KEYS = [
   "client",
   "industry",
   "type",
-  "realtimeEngine",
   "designation",
   "companyName",
   "companyDescription",

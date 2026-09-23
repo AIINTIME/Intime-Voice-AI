@@ -5,14 +5,12 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.config import settings
 from app.database import get_db
-from app.models.agent import Agent
 from app.models.call import Call
 from app.models.contact import Contact
 from app.models.scheduled_call import ScheduledCall
 from app.schemas.scheduled_call import ScheduleCallsRequest, ScheduleCallsResponse, ScheduledCallResult
-from app.services import livekit_dispatch, vobiz
+from app.services import livekit_dispatch
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot
 
 logger = logging.getLogger("scheduled_calls")
@@ -45,12 +43,6 @@ def schedule_calls(payload: ScheduleCallsRequest, db: Session = Depends(get_db))
             continue
 
         if payload.immediate:
-            if not settings.public_base_url or not settings.vobiz_caller_id:
-                results.append(
-                    ScheduledCallResult(contact_id=contact_id, status="failed", error="Telephony not configured")
-                )
-                continue
-
             # Capacity guard (settings.max_active_calls) — re-checked per contact, not just once
             # before the loop: placing one immediate call earlier in this same batch may fill the
             # last free slot before the next contact is reached.
@@ -79,11 +71,11 @@ def schedule_calls(payload: ScheduleCallsRequest, db: Session = Depends(get_db))
                 continue
 
             if dialed_this_request > 0:
-                time.sleep(CPS_SPACING_SECONDS)  # Vobiz CPS=1 limit — see module constant above
+                time.sleep(CPS_SPACING_SECONDS)  # rate limit on the underlying SIP trunk — see module constant above
 
-            # Create the Call row before placing the call so its id can be embedded in
-            # answer_url — that's how the WebSocket stream handler later resolves which Agent
-            # is attached to this specific call.
+            # Create the Call row before placing the call so its id can be embedded in the
+            # LiveKit room name (call-{call.id}) — that's how the dispatched worker job later
+            # resolves which Agent is attached to this specific call.
             call = Call(
                 contact_id=contact.id,
                 agent_id=payload.agent_id,
@@ -93,54 +85,29 @@ def schedule_calls(payload: ScheduleCallsRequest, db: Session = Depends(get_db))
             )
             db.add(call)
             db.flush()
-            # Committed BEFORE calling Vobiz: a WebSocket/webhook session opened by Vobiz's
-            # near-immediate callback must always be able to see this row (previously this
-            # commit only happened once, after the whole contact_ids batch had been dialed).
+            # Committed BEFORE dispatching: LiveKit's near-immediate job dispatch must always be
+            # able to see this row (previously this commit only happened once, after the whole
+            # contact_ids batch had been dialed).
             db.commit()
-            logger.info("[call=%s] DB_COMMITTED_BEFORE_VOBIZ", call.id)
+            logger.info("[call=%s] DB_COMMITTED_BEFORE_LIVEKIT", call.id)
 
-            # Engine choice mirrors telephony.py::trigger_outbound_call() exactly — this branch
-            # was missing here until a real production bug showed every call placed through this
-            # endpoint (the app's actual "Schedule Calls" UI) silently went through Vobiz even for
-            # agents configured for realtime_engine="livekit".
-            agent = db.get(Agent, payload.agent_id) if payload.agent_id else None
-            if agent and agent.realtime_engine == "livekit":
-                logger.info("[call=%s] LIVEKIT_REQUEST_SENT", call.id)
-                try:
-                    result = livekit_dispatch.place_call_sync(to=contact.phone, call_id=call.id)
-                except livekit_dispatch.LiveKitNotConfigured as e:
-                    call.disposition = "failed"
-                    call.ended_at = datetime.now(timezone.utc)
-                    db.commit()
-                    logger.warning("[call=%s] LIVEKIT_REQUEST_FAILED: %s", call.id, e)
-                    results.append(ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)))
-                    continue
-                except Exception as e:
-                    call.disposition = "failed"
-                    call.ended_at = datetime.now(timezone.utc)
-                    db.commit()
-                    logger.exception("[call=%s] LIVEKIT_REQUEST_FAILED", call.id)
-                    results.append(ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)))
-                    continue
-            else:
-                answer_url = f"{settings.public_base_url}/api/telephony/vobiz/answer/{call.id}"
-                logger.info("[call=%s] VOBIZ_REQUEST_SENT", call.id)
-                try:
-                    result = vobiz.place_call(to=contact.phone, from_=settings.vobiz_caller_id, answer_url=answer_url)
-                except vobiz.VobizNotConfigured as e:
-                    call.disposition = "failed"
-                    call.ended_at = datetime.now(timezone.utc)
-                    db.commit()
-                    logger.warning("[call=%s] VOBIZ_REQUEST_FAILED: %s", call.id, e)
-                    results.append(ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)))
-                    continue
-                except Exception as e:
-                    call.disposition = "failed"
-                    call.ended_at = datetime.now(timezone.utc)
-                    db.commit()
-                    logger.exception("[call=%s] VOBIZ_REQUEST_FAILED", call.id)
-                    results.append(ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)))
-                    continue
+            logger.info("[call=%s] LIVEKIT_REQUEST_SENT", call.id)
+            try:
+                result = livekit_dispatch.place_call_sync(to=contact.phone, call_id=call.id)
+            except livekit_dispatch.LiveKitNotConfigured as e:
+                call.disposition = "failed"
+                call.ended_at = datetime.now(timezone.utc)
+                db.commit()
+                logger.warning("[call=%s] LIVEKIT_REQUEST_FAILED: %s", call.id, e)
+                results.append(ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)))
+                continue
+            except Exception as e:
+                call.disposition = "failed"
+                call.ended_at = datetime.now(timezone.utc)
+                db.commit()
+                logger.exception("[call=%s] LIVEKIT_REQUEST_FAILED", call.id)
+                results.append(ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)))
+                continue
 
             call.vobiz_call_uuid = result.get("request_uuid")
             db.commit()

@@ -1,7 +1,7 @@
 """Post-call structured data extraction — pulls exactly the fields declared in an agent's
 Post-Call Analysis tab (Agent.extraction_schema) out of the call's transcript, and nothing
 else, even if the conversation touched on other {{}}-style variables from the prompt that
-aren't declared here. Runs once, after the call ends (see conversation_turn.py::finalize_call).
+aren't declared here. Runs once, after the call ends (see app/livekit/call_finalizer.py).
 """
 
 import json

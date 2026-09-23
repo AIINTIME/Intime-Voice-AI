@@ -1,15 +1,15 @@
-"""LiveKit Agents worker entrypoint — a separate, persistent job-dispatch process (NOT run inside
-the FastAPI backend container), per the migration plan's explicit risk note. Registers with
-LiveKit and is dispatched one job per room; app/services/livekit_dispatch.py names each room
-"call-{call_id}" when it originates an outbound call, so the entrypoint below recovers which
-Call/Agent row it's running for from the room name alone — no separate job-metadata channel
-needed.
+"""LiveKit Agents worker entrypoint — runs as its own container/process (the `livekit-worker`
+service in docker-compose.yml, sharing the same image as the `backend` service via a `command:`
+override — not run inside the FastAPI process itself). Registers with LiveKit and is dispatched
+one job per room; app/services/livekit_dispatch.py names each room "call-{call_id}" when it
+originates an outbound call, so the entrypoint below recovers which Call/Agent row it's running
+for from the room name alone — no separate job-metadata channel needed.
 
-Run with: python -m livekit_worker.worker dev   (or `start` for production; see LiveKit's own
+Run with: python -m app.livekit.worker dev   (or `start` for production; see LiveKit's own
 `agents.cli.run_app` docs for the full subcommand list — unchanged from stock LiveKit usage).
 
-NOT YET RUN AGAINST A REAL LIVEKIT SERVER — see README.md for what's needed before this can be
-dispatched a real job.
+This is now the platform's only calling engine — the previous "custom" Vobiz REST+VoiceXML+WS
+engine has been removed after being fully verified and migrated off of.
 """
 
 import asyncio
@@ -23,10 +23,7 @@ from livekit.plugins import silero
 
 from app.config import LIVEKIT_AGENT_NAME, settings
 from app.database import SessionLocal
-from app.models.agent import Agent as AgentModel
-from app.models.call import Call
-from livekit_worker.agent_session import (
-    _agent_has_kb,
+from app.livekit.agent_session import (
     _cached_kb_search_texts,
     attach_call_diagnostics,
     build_agent,
@@ -34,7 +31,10 @@ from livekit_worker.agent_session import (
     speak_protected_greeting,
     watch_caller_silence,
 )
-from livekit_worker.call_finalizer import finalize_livekit_call
+from app.livekit.call_finalizer import finalize_livekit_call
+from app.models.agent import Agent as AgentModel
+from app.models.call import Call
+from app.services.prompt_context import agent_has_kb
 
 logger = logging.getLogger("livekit_worker")
 
@@ -102,7 +102,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         try:
             session = build_session(agent_row, ctx.proc.userdata["vad"])
             attach_call_diagnostics(session, call_id)
-            has_kb = await asyncio.to_thread(_agent_has_kb, agent_row.id)
+            has_kb = await asyncio.to_thread(agent_has_kb, agent_row.id)
             agent = build_agent(agent_row, has_kb=has_kb)
             await session.start(agent, room=ctx.room)
 

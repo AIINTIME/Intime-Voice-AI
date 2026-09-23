@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import agents, calls, contacts, dashboard, knowledge, llm, providers, scheduled_calls, stt, telephony, tts
+from app.routers import agents, calls, contacts, dashboard, knowledge, llm, outbound, providers, scheduled_calls, stt, tts
 from app.services.scheduler import run_scheduler_loop
 
 # Without this, every module's logging.getLogger("telephony")/("conversation_turn")/etc. call has
@@ -43,7 +43,7 @@ app.include_router(providers.router)
 app.include_router(llm.router)
 app.include_router(stt.router)
 app.include_router(tts.router)
-app.include_router(telephony.router)
+app.include_router(outbound.router)
 app.include_router(scheduled_calls.router)
 
 

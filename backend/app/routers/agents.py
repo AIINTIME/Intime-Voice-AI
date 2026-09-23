@@ -24,23 +24,20 @@ from app.schemas.agent_version import (
     TestChatRequest,
     TestChatResponse,
 )
-from app.providers.stt.registry import _LIVEKIT_UNSUPPORTED
 from app.services import agent_versions
 from app.services.test_reply import generate_test_reply
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
 
 
-def _reject_if_livekit_incompatible(realtime_engine: str | None, stt_primary: str | None) -> None:
-    """Called with the RESULTING values (after merging a PATCH onto the existing row, or from a
-    fresh create) — an agent can never actually run on realtime_engine="livekit" with an STT
-    provider that has no livekit-plugins-* package at all (see
-    app/providers/stt/registry.py's _LIVEKIT_UNSUPPORTED / livekit_compatible catalog flag)."""
-    if realtime_engine == "livekit" and stt_primary in _LIVEKIT_UNSUPPORTED:
-        raise HTTPException(
-            status_code=400,
-            detail=f"STT provider {stt_primary!r} has no LiveKit plugin — not usable with realtime_engine='livekit'.",
-        )
+def _auto_select_realtime_engine(stt_primary: str | None, stt_fallback: str | None) -> str:
+    """LiveKit is the platform's only calling engine — the previous "custom" engine this used to
+    be able to fall back to (when an STT provider had no LiveKit plugin) has been removed, so
+    there's nowhere else to route a call regardless of provider choice. Kept as a real function
+    (not inlined) so the write site stays obvious if a future STT provider without a LiveKit
+    implementation needs a real decision (write a plugin, as was done for Smallest AI's Pulse —
+    see app/livekit/smallest_stt.py — or reject that combination here at save time)."""
+    return "livekit"
 
 
 def _to_agent_out(db: Session, agent: Agent) -> AgentOut:
@@ -95,8 +92,9 @@ def get_agent(agent_id: uuid.UUID, db: Session = Depends(get_db)):
 
 @router.post("", response_model=AgentOut, status_code=201)
 def create_agent(payload: AgentCreate, db: Session = Depends(get_db)):
-    _reject_if_livekit_incompatible(payload.realtime_engine, payload.stt_primary)
-    agent = Agent(**payload.model_dump())
+    data = payload.model_dump()
+    data["realtime_engine"] = _auto_select_realtime_engine(data.get("stt_primary"), data.get("stt_fallback"))
+    agent = Agent(**data)
     db.add(agent)
     db.commit()
     db.refresh(agent)
@@ -113,12 +111,12 @@ def update_agent(agent_id: uuid.UUID, payload: AgentUpdate, db: Session = Depend
         raise HTTPException(status_code=404, detail="Agent not found")
 
     updates = payload.model_dump(exclude_unset=True)
-    resulting_engine = updates.get("realtime_engine", agent.realtime_engine)
-    resulting_stt = updates.get("stt_primary", agent.stt_primary)
-    _reject_if_livekit_incompatible(resulting_engine, resulting_stt)
+    updates.pop("realtime_engine", None)  # not a client-settable field — always derived below
 
     for field, value in updates.items():
         setattr(agent, field, value)
+
+    agent.realtime_engine = _auto_select_realtime_engine(agent.stt_primary, agent.stt_fallback)
 
     db.commit()
     db.refresh(agent)
@@ -282,9 +280,8 @@ def revert_to_version(agent_id: uuid.UUID, version_number: int, db: Session = De
 @router.post("/{agent_id}/test-chat", response_model=TestChatResponse)
 def test_chat(agent_id: uuid.UUID, payload: TestChatRequest, db: Session = Depends(get_db)):
     """Text-only sanity check of the agent's *published* configuration (prompt, LLM, Knowledge
-    Base) without placing a real phone call — same underlying reply-generation function the
-    live-call pipeline uses (app/services/conversation_turn.py::generate_test_reply), just driven
-    by typed messages instead of transcribed speech, and with no TTS/audio involved."""
+    Base) without placing a real phone call — app/services/test_reply.py::generate_test_reply,
+    driven by typed messages instead of transcribed speech, with no TTS/audio involved."""
     agent = db.get(Agent, agent_id)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")

@@ -57,15 +57,6 @@ export function SttTab({
   const primaryNote = agent.sttPrimary ? PROVIDER_NOTES[agent.sttPrimary] : undefined;
   const fallbackNote = agent.sttFallback ? PROVIDER_NOTES[agent.sttFallback] : undefined;
 
-  const sttOptions =
-    agent.realtimeEngine === "livekit"
-      ? providers.map((p) => ({
-          ...p,
-          disabled: p.livekitCompatible === false,
-          disabledReason: "no LiveKit plugin",
-        }))
-      : providers;
-
   return (
     <TabPanel>
       <SectionHeading icon={Mic}>{t("agentStudio.builder.tabs.stt.sectionTitle", "Speech-to-Text (STT)")}</SectionHeading>
@@ -83,7 +74,7 @@ export function SttTab({
         <ProviderSelect
           value={agent.sttPrimary}
           onChange={guard(agent.sttFallback, "primary", (v) => onChange({ sttPrimary: v }))}
-          options={sttOptions}
+          options={providers}
         />
       </Field>
 
@@ -127,7 +118,7 @@ export function SttTab({
         <ProviderSelect
           value={agent.sttFallback}
           onChange={guard(agent.sttPrimary, "fallback", (v) => onChange({ sttFallback: v }))}
-          options={sttOptions}
+          options={providers}
         />
         {duplicated(agent.sttPrimary, agent.sttFallback) && (
           <DuplicateFallbackWarning

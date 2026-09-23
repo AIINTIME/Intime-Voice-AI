@@ -1,34 +1,48 @@
+# Single dependency set for the whole backend (FastAPI app + LiveKit worker, see app/livekit/) —
+# these used to be two separate requirements.txt/Docker images specifically because the full
+# livekit-agents SDK needed openai>=2,<3 and pydantic>=2.12.5, which conflicted with the versions
+# the (now-removed) custom calling engine's adapters pinned. With that engine gone, there's only
+# one set of constraints to satisfy, and this exact set was verified via a real dependency-
+# resolution pass (a clean venv, not just `pip install` on top of an existing environment) to
+# resolve and install with zero conflicts, then sanity-checked by importing fastapi/pydantic/
+# openai/anthropic/sqlalchemy/livekit.agents together in the same process.
+#
+# websockets is intentionally left unpinned: it used to be pinned to 16.1.1 (for Inworld STT's
+# realtime streaming), but that version conflicts with openai[realtime]'s `websockets<16`
+# requirement (surfaced by the dependency-resolution pass above) — letting pip resolve it lands on
+# 15.0.1, which satisfies every consumer (uvicorn[standard], google-genai, openai[realtime],
+# Inworld's own streaming adapter).
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
 sqlalchemy==2.0.36
 alembic==1.14.0
 psycopg[binary]==3.2.3
-pydantic==2.10.4
+pydantic==2.12.5
 pydantic-settings==2.7.1
 pgvector==0.3.6
 python-dotenv==1.0.1
-openai==1.59.6
+openai==2.54.0
 anthropic==0.42.0
 httpx==0.28.1
 python-multipart==0.0.20
 pypdf==5.1.0
 python-docx==1.1.2
-pyVoIP==1.6.8
-audioop-lts==0.2.1; python_version >= "3.13"
-webrtcvad==2.0.10
 pinecone==9.1.0
-# Direct dependency now (Inworld STT's realtime streaming) — previously only pulled in
-# transitively via uvicorn[standard]; pinned explicitly so it can't silently disappear if
-# uvicorn's own dependency set changes.
-websockets==16.1.1
+websockets
 
-# LiveKit — only the lightweight room/SIP-management client, used by
-# app/services/livekit_dispatch.py (called from the main backend, not the worker) to originate a
-# call via CreateSIPParticipant and to delete a room to hang up. Deliberately NOT livekit-agents —
-# that full SDK (needed only by the separate livekit_worker process, see its own requirements.txt)
-# pulls in openai>=2 and pydantic>=2.12.5, which conflict with this file's pins above. Verified via
-# a real dependency-resolution pass that livekit-api alone has zero conflicts with anything else in
-# this file, and that it alone provides everything livekit_dispatch.py actually calls
-# (LiveKitAPI, CreateSIPParticipantRequest, DeleteRoomRequest) — confirmed by installing it
-# standalone and constructing/inspecting those exact classes.
+# LiveKit — the lightweight room/SIP-management client, used by app/services/livekit_dispatch.py
+# to originate a call via CreateSIPParticipant and to delete a room to hang up.
 livekit-api==1.2.1
+
+# LiveKit Agents — the calling engine's SDK (app/livekit/).
+livekit-agents==1.8.2
+livekit-plugins-openai==1.8.2
+livekit-plugins-anthropic==1.8.2
+livekit-plugins-google==1.8.2
+livekit-plugins-deepgram==1.8.2
+livekit-plugins-cartesia==1.8.2
+livekit-plugins-elevenlabs==1.8.2
+livekit-plugins-sarvam==1.8.2
+livekit-plugins-inworld==1.8.2
+livekit-plugins-soniox==1.8.2
+livekit-plugins-silero==1.8.2

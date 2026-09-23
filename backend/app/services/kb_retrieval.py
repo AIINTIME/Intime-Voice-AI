@@ -1,7 +1,7 @@
 """Shared Knowledge Base search — used by both the HTTP retrieval endpoint
-(app/routers/knowledge.py) and the live-call conversation loop (app/services/conversation_turn.py),
-so there's exactly one implementation of "search the knowledge base" instead of two that can
-drift apart.
+(app/routers/knowledge.py) and the live-call pipeline (app/livekit/agent_session.py,
+app/services/prompt_context.py), so there's exactly one implementation of "search the knowledge
+base" instead of two that can drift apart.
 
 Backed by Pinecone (see app/services/vector_store.py), not pgvector — `db`/`collection_id` are
 kept in the signature for compatibility with existing callers but are currently unused: ingestion
