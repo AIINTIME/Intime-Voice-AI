@@ -24,10 +24,23 @@ from app.schemas.agent_version import (
     TestChatRequest,
     TestChatResponse,
 )
+from app.providers.stt.registry import _LIVEKIT_UNSUPPORTED
 from app.services import agent_versions
-from app.services.conversation_turn import generate_test_reply
+from app.services.test_reply import generate_test_reply
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
+
+
+def _reject_if_livekit_incompatible(realtime_engine: str | None, stt_primary: str | None) -> None:
+    """Called with the RESULTING values (after merging a PATCH onto the existing row, or from a
+    fresh create) — an agent can never actually run on realtime_engine="livekit" with an STT
+    provider that has no livekit-plugins-* package at all (see
+    app/providers/stt/registry.py's _LIVEKIT_UNSUPPORTED / livekit_compatible catalog flag)."""
+    if realtime_engine == "livekit" and stt_primary in _LIVEKIT_UNSUPPORTED:
+        raise HTTPException(
+            status_code=400,
+            detail=f"STT provider {stt_primary!r} has no LiveKit plugin — not usable with realtime_engine='livekit'.",
+        )
 
 
 def _to_agent_out(db: Session, agent: Agent) -> AgentOut:
@@ -82,6 +95,7 @@ def get_agent(agent_id: uuid.UUID, db: Session = Depends(get_db)):
 
 @router.post("", response_model=AgentOut, status_code=201)
 def create_agent(payload: AgentCreate, db: Session = Depends(get_db)):
+    _reject_if_livekit_incompatible(payload.realtime_engine, payload.stt_primary)
     agent = Agent(**payload.model_dump())
     db.add(agent)
     db.commit()
@@ -98,7 +112,12 @@ def update_agent(agent_id: uuid.UUID, payload: AgentUpdate, db: Session = Depend
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    resulting_engine = updates.get("realtime_engine", agent.realtime_engine)
+    resulting_stt = updates.get("stt_primary", agent.stt_primary)
+    _reject_if_livekit_incompatible(resulting_engine, resulting_stt)
+
+    for field, value in updates.items():
         setattr(agent, field, value)
 
     db.commit()

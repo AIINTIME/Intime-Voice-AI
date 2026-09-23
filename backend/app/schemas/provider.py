@@ -11,6 +11,10 @@ class ProviderInfo(CamelModel):
     # LLM and TTS entries today — TTS already streams uniformly for every current provider, and
     # LLM streaming isn't a per-provider capability distinction here.
     streaming: bool = False
+    # False only for an STT provider with no livekit-plugins-* package at all (e.g. Smallest AI's
+    # "pulse") — an agent on realtime_engine="livekit" can never use it. True (the default) for
+    # every LLM/TTS entry and every other STT provider today.
+    livekit_compatible: bool = True
 
 
 class ProviderCatalogResponse(CamelModel):

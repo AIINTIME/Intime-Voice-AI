@@ -13,6 +13,7 @@ dispatched a real job.
 """
 
 import asyncio
+import contextlib
 import logging
 import uuid
 from datetime import datetime, timezone
@@ -31,6 +32,7 @@ from livekit_worker.agent_session import (
     build_agent,
     build_session,
     speak_protected_greeting,
+    watch_caller_silence,
 )
 from livekit_worker.call_finalizer import finalize_livekit_call
 
@@ -115,7 +117,13 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             # session.transcript_log.append calls) is a Phase 2 feature-parity item, not this
             # scaffolding pass; the greeting above is the one turn already reproduced end-to-end.
 
-            await ctx.wait_for_participant()
+            silence_watchdog = asyncio.create_task(watch_caller_silence(session, ctx.room, call_id))
+            try:
+                await ctx.wait_for_participant()
+            finally:
+                silence_watchdog.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await silence_watchdog
         except Exception:
             logger.exception("[call=%s] LIVEKIT_JOB_FAILED", call_id)
             force_failed = True

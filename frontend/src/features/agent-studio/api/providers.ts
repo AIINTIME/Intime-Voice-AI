@@ -6,6 +6,9 @@ export interface ProviderInfo {
   configured: boolean;
   /** True only for a provider with genuine realtime (streaming) support, e.g. Inworld STT. */
   streaming?: boolean;
+  /** False only for a provider with no livekit-plugins-* package at all (e.g. Smallest AI's
+   *  "pulse") — unusable when the agent's realtimeEngine is "livekit". Defaults true. */
+  livekitCompatible?: boolean;
 }
 
 export interface ProviderCatalog {

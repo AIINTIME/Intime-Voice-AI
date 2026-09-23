@@ -85,8 +85,8 @@ def make_session(agent):
 def _no_db_side_effects(monkeypatch):
     # KB retrieval and transcript persistence both touch a real DB — irrelevant to what these
     # tests are checking (turn-orchestration failure/recovery behavior), so bypass them.
-    monkeypatch.setattr(ct, "_agent_has_kb", lambda agent_id, call_id=None: False)
-    monkeypatch.setattr(ct, "_retrieve_kb_context", lambda query, call_id=None: ("", 0))
+    monkeypatch.setattr(ct, "agent_has_kb", lambda agent_id, call_id=None: False)
+    monkeypatch.setattr(ct, "retrieve_kb_context", lambda query, call_id=None: ("", 0))
     monkeypatch.setattr(ct, "_persist_transcript", lambda call_id, transcript_log: None)
 
 

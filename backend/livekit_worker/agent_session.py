@@ -12,9 +12,10 @@ already deprecated in favor of `livekit.agents.inference.TurnDetector`, confirme
 import asyncio
 import functools
 import logging
+import time
 import uuid
 
-from livekit import agents
+from livekit import agents, rtc
 from livekit.agents import inference
 from livekit.plugins import silero
 from sqlalchemy import select
@@ -246,20 +247,123 @@ def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID) ->
         logger.info("[call=%s] LIVEKIT_AGENT_STATE %s -> %s", call_id, ev.old_state, ev.new_state)
 
 
+def _generate_opening_line(agent_row: AgentModel) -> str:
+    """Worker-local, trimmed equivalent of conversation_turn.generate_opening_line() — NOT
+    imported from there for the same reason _agent_has_kb/_cached_kb_search_texts above are
+    duplicated rather than imported: conversation_turn.py's own module-level imports (FastAPI,
+    every STT/TTS vendor adapter, Vobiz) don't belong in this worker's deliberately trimmed,
+    separately-versioned dependency set (see livekit_worker/requirements.txt).
+
+    Uses this project's own app.providers.llm.registry.get_llm_provider — the same synchronous
+    call the custom engine makes, NOT any livekit-agents-specific LLM API (AgentSession.say()
+    just needs a plain text string up front; nothing here touches the LiveKit SDK at all). This
+    does pull app.providers.llm.registry into the worker's process, which is a heavier import
+    than the ~10-line duplications elsewhere in this file — if that turns out to conflict with
+    this worker's pinned (newer) openai/pydantic versions, rebuilding livekit_worker's Docker
+    image is what will catch it; the fallback if it does is a hand-rolled, single-provider HTTP
+    call instead of reusing this shared registry.
+
+    Returns "" (not an exception) on total failure — same contract as the custom engine's
+    version — so the caller can fall back to a static greeting."""
+    from app.providers.errors import ProviderNotConfigured, ProviderUnknown
+    from app.providers.llm.registry import get_llm_provider
+
+    system_prompt = agent_row.system_prompt or ""
+    if agent_row.guardrails:
+        system_prompt = f"{system_prompt}\n\nGuardrails (follow these instructions): {agent_row.guardrails}"
+
+    kickoff = [
+        {"role": "user", "content": "(The call has just connected. Speak your opening line now, exactly as your instructions specify.)"}
+    ]
+
+    for provider_id in (agent_row.llm_primary, agent_row.llm_fallback):
+        if not provider_id:
+            continue
+        try:
+            provider = get_llm_provider(provider_id)
+            reply = provider.generate_reply(
+                system_prompt=system_prompt,
+                messages=kickoff,
+                temperature=agent_row.temperature or 0.3,
+                max_tokens=agent_row.max_tokens or 512,
+            )
+            if reply and reply.strip():
+                return reply.strip()
+        except (ProviderNotConfigured, ProviderUnknown):
+            logger.warning("[agent=%s] LLM provider %s not usable for opening line, trying next", agent_row.id, provider_id)
+        except Exception:
+            logger.exception("[agent=%s] LLM provider %s failed generating opening line", agent_row.id, provider_id)
+
+    return ""
+
+
 async def speak_protected_greeting(session: agents.AgentSession, agent_row: AgentModel, call_id: uuid.UUID) -> str:
     """Plays the agent's greeting with allow_interruptions=False — the LiveKit-engine equivalent
     of the custom engine's CallSession.greeting_in_progress flag (app/routers/telephony.py),
     which disables barge-in entirely for the duration of the opening line. Returns the text
     actually spoken, for the transcript.
 
-    Unlike the custom engine, this doesn't need a separate LLM call to generate a dynamic opening
-    line when welcome_message is unset — AgentSession.say() with no text isn't valid, so a static
-    fallback greeting is used in that case; wiring in an LLM-generated opening line (matching
-    conversation_turn.generate_opening_line's behavior) is a Phase 2 feature-parity item, not
-    done in this scaffolding pass."""
-    greeting_text = agent_row.welcome_message or "Hello, thanks for taking my call."
+    Matches conversation_turn.generate_opening_line's behavior: a static welcome_message always
+    wins if set; otherwise, if system_prompt is set, ask the LLM for the real opening line (see
+    _generate_opening_line above) before falling back to a generic static greeting."""
+    greeting_text = agent_row.welcome_message
+    if not greeting_text and agent_row.system_prompt:
+        greeting_text = await asyncio.to_thread(_generate_opening_line, agent_row)
+    greeting_text = greeting_text or "Hello, thanks for taking my call."
     logger.info("[call=%s] LIVEKIT_GREETING_STARTED", call_id)
     handle = session.say(greeting_text, allow_interruptions=False)
     await handle.wait_for_playout()
     logger.info("[call=%s] LIVEKIT_GREETING_DONE", call_id)
     return greeting_text
+
+
+async def watch_caller_silence(session: agents.AgentSession, room: rtc.Room, call_id: uuid.UUID) -> None:
+    """LiveKit-engine port of the custom engine's caller-silence reprompt/hangup
+    (app/routers/telephony.py's CALLER_SILENCE_TIMEOUT logic, app/services/call_session.py's
+    listening_since/consecutive_silence_timeouts fields) — first silence timeout past
+    settings.caller_silence_timeout_s speaks a reprompt; a second CONSECUTIVE one (no real
+    speech from the caller in between) ends the call. Meant to run as a background task for the
+    call's lifetime, started right after the greeting and cancelled in entrypoint()'s cleanup.
+
+    "listening"/"speaking"/"away" are the real values LiveKit's user_state_changed event carries
+    for this SDK version — confirmed directly from this exact worker's own production logs
+    (LIVEKIT_USER_STATE listening -> speaking, etc., logged by attach_call_diagnostics above),
+    not assumed from docs. The clock runs while the caller is anything other than "speaking" and
+    resets to 0 the moment they actually speak, mirroring the custom engine's semantics.
+
+    Ending the call uses room.disconnect() (confirmed via direct introspection of the installed
+    base `livekit` rtc package: rtc.Room.disconnect(self, *, reason=...) exists) rather than a
+    Vobiz REST hangup — the custom engine's end_call_via_vobiz is unusable here since it lives
+    in conversation_turn.py's heavier import graph, deliberately not pulled into this worker."""
+    listening_since: float | None = time.monotonic()
+    consecutive_silence_timeouts = 0
+
+    def _on_user_state(ev) -> None:
+        nonlocal listening_since, consecutive_silence_timeouts
+        if ev.new_state == "speaking":
+            consecutive_silence_timeouts = 0
+            listening_since = None
+        elif listening_since is None:
+            listening_since = time.monotonic()
+
+    session.on("user_state_changed", _on_user_state)
+
+    while True:
+        await asyncio.sleep(1.0)
+        if listening_since is None:
+            continue
+        if time.monotonic() - listening_since <= settings.caller_silence_timeout_s:
+            continue
+
+        if consecutive_silence_timeouts == 0:
+            consecutive_silence_timeouts = 1
+            listening_since = time.monotonic()
+            logger.warning("[call=%s] LIVEKIT_CALLER_SILENCE_TIMEOUT count=1 — reprompting", call_id)
+            handle = session.say("Hello, are you still there?", allow_interruptions=False)
+            await handle.wait_for_playout()
+        else:
+            logger.warning("[call=%s] LIVEKIT_CALLER_SILENCE_TIMEOUT count=2 — ending call", call_id)
+            handle = session.say("I'll end the call for now. Thank you.", allow_interruptions=False)
+            await handle.wait_for_playout()
+            await room.disconnect()
+            return

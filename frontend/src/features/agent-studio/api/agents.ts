@@ -90,6 +90,7 @@ export interface AgentRecord {
   industry: string | null;
   type: AgentType;
   status: AgentStatus;
+  realtimeEngine: "custom" | "livekit";
 
   // Wizard identity fields
   designation: string | null;
@@ -264,6 +265,7 @@ export const WRITABLE_AGENT_KEYS = [
   "client",
   "industry",
   "type",
+  "realtimeEngine",
   "designation",
   "companyName",
   "companyDescription",
@@ -380,6 +382,7 @@ export function draftAgent(): AgentRecord {
     industry: null,
     type: "inbound",
     status: "draft",
+    realtimeEngine: "custom",
 
     designation: null,
     companyName: null,

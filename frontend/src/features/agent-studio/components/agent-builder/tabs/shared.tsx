@@ -56,7 +56,7 @@ export function ProviderSelect({
 }: {
   value: string | null;
   onChange: (v: string) => void;
-  options: { id: string; label: string; configured: boolean }[];
+  options: { id: string; label: string; configured: boolean; disabled?: boolean; disabledReason?: string }[];
   placeholder?: string;
 }) {
   return (
@@ -68,12 +68,16 @@ export function ProviderSelect({
       <option value="" disabled>
         {placeholder}
       </option>
-      {options.map((o) => (
-        <option key={o.id} value={o.id} disabled={!o.configured}>
-          {o.label}
-          {!o.configured ? " (not configured)" : ""}
-        </option>
-      ))}
+      {options.map((o) => {
+        const isDisabled = !o.configured || Boolean(o.disabled);
+        const reason = !o.configured ? "not configured" : o.disabled ? o.disabledReason ?? "unavailable" : null;
+        return (
+          <option key={o.id} value={o.id} disabled={isDisabled}>
+            {o.label}
+            {reason ? ` (${reason})` : ""}
+          </option>
+        );
+      })}
     </select>
   );
 }

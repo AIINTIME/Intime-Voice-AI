@@ -29,27 +29,29 @@ from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 
 from fastapi import WebSocket
-from sqlalchemy import select
 
 from app.config import settings
 from app.database import SessionLocal
 from app.models.agent import Agent
 from app.models.call import Call
-from app.models.knowledge import AgentKnowledgeBase
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
 from app.providers.llm.registry import get_llm_provider
 from app.providers.stt import registry as stt_registry
 from app.providers.stt.registry import get_stt_provider
 from app.providers.tts.registry import get_tts_provider
-from app.services import post_call_analysis, vector_store, vobiz
+from app.services import post_call_analysis, vobiz
 from app.services.call_session import CallSession, CallState, transition_state
+from app.services.prompt_context import (
+    FALLBACK_REPLY,
+    agent_has_kb,
+    apply_known_context_vars,
+    retrieve_kb_context,
+)
 
 logger = logging.getLogger("conversation_turn")
 
 TTS_PCM_SAMPLE_RATE = settings.tts_output_sample_rate
-FALLBACK_REPLY = "Sorry, I'm having trouble right now — could you say that again?"
 KB_CHUNKS_PER_COLLECTION = 3
-KB_MAX_CHUNKS_IN_PROMPT = 6
 
 # Sentence-chunking heuristic for streaming LLM text into TTS-sized pieces: flush on a
 # terminal-punctuation boundary, or after this many characters with none (avoids stalling
@@ -76,42 +78,6 @@ def _wrap_pcm_as_wav(pcm_bytes: bytes, sample_rate: int) -> bytes:
         wf.setframerate(sample_rate)
         wf.writeframes(pcm_bytes)
     return buf.getvalue()
-
-
-# Scripts written for a more capable platform (this one was ported from ReachALL) assume a
-# templating engine that fills in {{context.candidate_name}}-style placeholders before the LLM
-# ever sees the prompt. No such engine exists here — that's a real, larger feature (tool-calling,
-# per-call context variables, webhook automation) explicitly out of scope for now. This is a
-# narrow, deliberate exception: the two placeholders below are already known before the call
-# starts (they're just the linked Contact's name/phone), so substituting them is safe and cheap.
-# Everything else ({{selected_date}}, {{wbjee_rank}}, etc.) is only known mid-call and stays
-# unresolved — the guardrail appended below stops those from being read aloud as raw syntax.
-UNRESOLVED_TEMPLATE_GUARDRAIL = (
-    "\n\nIMPORTANT: if any instruction above still contains a placeholder written like "
-    "{{something}} that has not been replaced with a real value, do not say that placeholder "
-    "text out loud under any circumstances. Skip that detail naturally instead — for example, "
-    "use a generic greeting with no name rather than reading raw template syntax."
-)
-
-# Mitigates a real observed bug: when replying in Hindi/Bengali or code-switching between
-# languages, the LLM sometimes transliterates English proper nouns into the local script (e.g.
-# "Haldia" -> "हल्त्या"), which sounds broken when spoken. This is a heuristic guardrail, not a
-# guarantee — the durable fix is the agent's own system prompt being explicit about this, which
-# is client content we don't edit on their behalf.
-PROPER_NOUN_SCRIPT_GUARDRAIL = (
-    "\n\nIMPORTANT: proper nouns — institute names, company names, product names, and people's "
-    "names — must always be spoken in their original Latin-script spelling, even when the rest "
-    "of your reply is in Hindi, Bengali, or any other language or code-switched mix. Never "
-    "transliterate a proper noun into a different script."
-)
-
-
-def _apply_known_context_vars(system_prompt: str, contact_name: str | None, contact_phone: str | None) -> str:
-    if contact_name:
-        system_prompt = system_prompt.replace("{{context.candidate_name}}", contact_name)
-    if contact_phone:
-        system_prompt = system_prompt.replace("{{context.caller_number}}", contact_phone)
-    return system_prompt + UNRESOLVED_TEMPLATE_GUARDRAIL + PROPER_NOUN_SCRIPT_GUARDRAIL
 
 
 class TurnTiming:
@@ -289,60 +255,6 @@ async def finish_stt_stream(session: "CallSession", call_id: uuid.UUID) -> tuple
     return text, provider_id
 
 
-def _agent_has_kb(agent_id: uuid.UUID, call_id: uuid.UUID | None = None) -> bool:
-    """Single blocking existence check — does this agent have *any* Knowledge Base collection
-    attached at all? Split out from the actual retrieval so a live call can check this once per
-    call (see CallSession.has_kb) instead of once per turn: for an agent with no KB attached
-    (the common case), that's a wasted Postgres round-trip on every single turn otherwise."""
-    db = SessionLocal()
-    try:
-        return (
-            db.scalar(
-                select(AgentKnowledgeBase.collection_id)
-                .where(AgentKnowledgeBase.agent_id == agent_id)
-                .limit(1)
-            )
-            is not None
-        )
-    except Exception:
-        logger.exception("[call=%s] KB collection lookup failed for agent %s — assuming no KB", call_id, agent_id)
-        return False
-    finally:
-        db.close()
-
-
-def _retrieve_kb_context(query: str, call_id: uuid.UUID | None = None) -> tuple[str, int]:
-    """Returns (prompt_context, chunk_count). Assumes the caller has already confirmed (and
-    cached, per-call) that the agent has a KB attached — see _agent_has_kb — this only does the
-    actual vector search, which genuinely can't run before the query text (the caller's
-    transcribed utterance) is known.
-
-    Only makes a single retrieval call — not one per attached collection. That per-collection
-    loop made sense against pgvector (each collection was a genuinely separate, filtered
-    search), but Pinecone retrieval today has no per-collection isolation (everything lives in
-    one shared namespace, see app/services/vector_store.py) — looping would just re-run the
-    identical query multiple times, risking duplicate chunks in the prompt and wasting a real
-    network round-trip per extra collection on the voice-to-voice latency path."""
-    try:
-        results = vector_store.search(query, top_k=KB_MAX_CHUNKS_IN_PROMPT)
-    except Exception:
-        logger.exception("[call=%s] KB retrieval failed", call_id)
-        return "", 0
-
-    chunks = [r["text"] for r in results]
-    if not chunks:
-        return "", 0
-    return "Relevant context from the knowledge base:\n" + "\n---\n".join(chunks), len(chunks)
-
-
-def retrieve_kb_context_for_agent(agent_id: uuid.UUID, query: str, call_id: uuid.UUID | None = None) -> tuple[str, int]:
-    """Convenience wrapper for single-shot, non-latency-critical callers (e.g. the Test Agent
-    chat) that have no per-call CallSession.has_kb to reuse — checks + retrieves in one call."""
-    if not _agent_has_kb(agent_id, call_id):
-        return "", 0
-    return _retrieve_kb_context(query, call_id)
-
-
 def generate_opening_line(
     agent: Agent, contact_name: str | None = None, contact_phone: str | None = None
 ) -> tuple[str, str | None]:
@@ -355,7 +267,7 @@ def generate_opening_line(
     system_prompt = agent.system_prompt or ""
     if agent.guardrails:
         system_prompt = f"{system_prompt}\n\nGuardrails (follow these instructions): {agent.guardrails}"
-    system_prompt = _apply_known_context_vars(system_prompt, contact_name, contact_phone)
+    system_prompt = apply_known_context_vars(system_prompt, contact_name, contact_phone)
 
     kickoff = [
         {"role": "user", "content": "(The call has just connected. Speak your opening line now, exactly as your instructions specify.)"}
@@ -380,41 +292,6 @@ def generate_opening_line(
             logger.exception("LLM provider %s failed generating opening line", provider_id)
 
     return "", None
-
-
-def generate_test_reply(agent: Agent, user_message: str, history: list[dict]) -> tuple[str, str | None]:
-    """Non-streaming single reply generation for the Test Agent chat (app/routers/agents.py) —
-    a plain HTTP request/response, not a live call, so there's no latency reason to stream here.
-    Builds the exact same system prompt (guardrails + Knowledge Base grounding) as the real
-    call loop, just via each provider's synchronous generate_reply(). Returns (reply,
-    provider_id_used) — (FALLBACK_REPLY, None) if every configured provider failed."""
-    kb_context, _kb_chunk_count = retrieve_kb_context_for_agent(agent.id, user_message)
-    system_prompt = agent.system_prompt or ""
-    if agent.guardrails:
-        system_prompt = f"{system_prompt}\n\nGuardrails (follow these instructions): {agent.guardrails}"
-    if kb_context:
-        system_prompt = f"{system_prompt}\n\n{kb_context}"
-    system_prompt = _apply_known_context_vars(system_prompt, None, None)
-
-    for provider_id in (agent.llm_primary, agent.llm_fallback):
-        if not provider_id:
-            continue
-        try:
-            provider = get_llm_provider(provider_id)
-            reply = provider.generate_reply(
-                system_prompt=system_prompt,
-                messages=history,
-                temperature=agent.temperature or 0.3,
-                max_tokens=agent.max_tokens or 512,
-            )
-            if reply and reply.strip():
-                return reply.strip(), provider_id
-        except (ProviderNotConfigured, ProviderUnknown):
-            logger.warning("LLM provider %s not usable for test chat, trying next", provider_id)
-        except Exception:
-            logger.exception("LLM provider %s failed for test chat", provider_id)
-
-    return FALLBACK_REPLY, None
 
 
 def synthesize_speech(agent: Agent, text: str) -> tuple[bytes | None, str | None]:
@@ -805,9 +682,9 @@ async def handle_turn(session: CallSession, websocket: WebSocket, pcm_bytes: byt
         transition_state(session, CallState.KB_PROCESSING)
         logger.info("[call=%s] KB_STARTED", call_id)
         if session.has_kb is None:
-            session.has_kb = await asyncio.to_thread(_agent_has_kb, agent.id, call_id)
+            session.has_kb = await asyncio.to_thread(agent_has_kb, agent.id, call_id)
         if session.has_kb:
-            kb_context, kb_chunk_count = await asyncio.to_thread(_retrieve_kb_context, transcript, call_id)
+            kb_context, kb_chunk_count = await asyncio.to_thread(retrieve_kb_context, transcript, call_id)
         else:
             kb_context, kb_chunk_count = "", 0
         timing.kb_retrieval_done_at = time.monotonic()
@@ -818,7 +695,7 @@ async def handle_turn(session: CallSession, websocket: WebSocket, pcm_bytes: byt
             system_prompt = f"{system_prompt}\n\nGuardrails (follow these instructions): {agent.guardrails}"
         if kb_context:
             system_prompt = f"{system_prompt}\n\n{kb_context}"
-        system_prompt = _apply_known_context_vars(system_prompt, session.contact_name, session.contact_phone)
+        system_prompt = apply_known_context_vars(system_prompt, session.contact_name, session.contact_phone)
 
         text_chunk_queue: asyncio.Queue = asyncio.Queue()
         audio_queue: asyncio.Queue = asyncio.Queue()

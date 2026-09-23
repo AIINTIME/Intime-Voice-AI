@@ -58,9 +58,17 @@ CATALOG: dict[str, dict] = {
     "smallest-pulse": {"label": "Smallest AI — Pulse", "configured": bool(settings.smallest_api_key)},
     "soniox-realtime": {"label": "Soniox — Realtime STT", "configured": bool(settings.soniox_api_key)},
 }
+# livekit_worker/provider_mapping.py has no case for these — no livekit-plugins-* package exists
+# for them (confirmed via PyPI lookup for smallest-pulse) — an agent on realtime_engine="livekit"
+# can never use one of these, so the catalog flags them for the frontend/router to gate on.
+_LIVEKIT_UNSUPPORTED = {
+    "smallest-pulse",
+}
+
 for _pid, _meta in CATALOG.items():
     _meta["configured"] = _meta["configured"] and _pid in _HAS_ADAPTER
     _meta["streaming"] = _pid in _SUPPORTS_STREAMING
+    _meta["livekit_compatible"] = _pid not in _LIVEKIT_UNSUPPORTED
 
 _instances: dict[str, STTProvider] = {}
 
