@@ -117,9 +117,8 @@ class OmniBoundAgent(agents.Agent):
             turn_ctx.add_message(role="system", content=f"Relevant knowledge base context:\n{context_text}")
 
 
-def build_agent(agent_row: AgentModel) -> OmniBoundAgent:
+def build_agent(agent_row: AgentModel, *, has_kb: bool) -> OmniBoundAgent:
     system_prompt = _apply_guardrails(agent_row.system_prompt or "", agent_row)
-    has_kb = _agent_has_kb(agent_row.id)
     return OmniBoundAgent(
         instructions=system_prompt,
         agent_row=agent_row,

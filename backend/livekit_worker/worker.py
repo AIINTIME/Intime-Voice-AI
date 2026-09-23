@@ -12,6 +12,7 @@ NOT YET RUN AGAINST A REAL LIVEKIT SERVER — see README.md for what's needed be
 dispatched a real job.
 """
 
+import asyncio
 import logging
 import uuid
 from datetime import datetime, timezone
@@ -24,6 +25,7 @@ from app.database import SessionLocal
 from app.models.agent import Agent as AgentModel
 from app.models.call import Call
 from livekit_worker.agent_session import (
+    _agent_has_kb,
     _cached_kb_search_texts,
     attach_call_diagnostics,
     build_agent,
@@ -98,7 +100,8 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         try:
             session = build_session(agent_row, ctx.proc.userdata["vad"])
             attach_call_diagnostics(session, call_id)
-            agent = build_agent(agent_row)
+            has_kb = await asyncio.to_thread(_agent_has_kb, agent_row.id)
+            agent = build_agent(agent_row, has_kb=has_kb)
             await session.start(agent, room=ctx.room)
 
             greeting_text = await speak_protected_greeting(session, agent_row, call_id)
@@ -117,7 +120,8 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             logger.exception("[call=%s] LIVEKIT_JOB_FAILED", call_id)
             force_failed = True
         finally:
-            finalize_livekit_call(
+            await asyncio.to_thread(
+                finalize_livekit_call,
                 call_id,
                 transcript_log,
                 force_failed=force_failed,
