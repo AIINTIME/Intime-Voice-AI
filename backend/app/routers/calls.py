@@ -39,7 +39,7 @@ def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> Ca
         contact_phone=contact.phone if contact else None,
         client=contact.client if contact else None,
         agent_id=agent.id if agent else None,
-        agent_name=agent.name if agent else None,
+        agent_name=(f"{agent.name} (Deleted)" if agent.deleted_at else agent.name) if agent else None,
         has_recording=call.recording_url is not None,
         has_transcript=call.transcript is not None,
     )
@@ -137,7 +137,7 @@ def export_calls_csv(
             call.disposition,
             contact.name if contact else "",
             contact.phone if contact else "",
-            agent_obj.name if agent_obj else "",
+            (f"{agent_obj.name} (Deleted)" if agent_obj.deleted_at else agent_obj.name) if agent_obj else "",
         ] + [extracted.get(col) if extracted.get(col) is not None else "" for col in extraction_columns]
         writer.writerow(row)
 

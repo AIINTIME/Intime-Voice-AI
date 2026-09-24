@@ -23,7 +23,7 @@ from app.config import settings
 from app.livekit import provider_mapping
 from app.models.agent import Agent as AgentModel
 from app.services import kb_retrieval
-from app.services.prompt_context import agent_has_kb
+from app.services.prompt_context import agent_has_kb, apply_known_context_vars
 
 logger = logging.getLogger("livekit_agent_session")
 
@@ -108,6 +108,10 @@ class OmniBoundAgent(agents.Agent):
 
 def build_agent(agent_row: AgentModel, *, has_kb: bool) -> OmniBoundAgent:
     system_prompt = _apply_guardrails(agent_row.system_prompt or "", agent_row)
+    # No Contact is loaded at LiveKit call setup today, so contact_name/contact_phone are always
+    # None here — this call's real purpose is appending UNRESOLVED_TEMPLATE_GUARDRAIL, which stops
+    # the LLM from reading raw {{...}} placeholders out loud instead of skipping them naturally.
+    system_prompt = apply_known_context_vars(system_prompt, None, None)
     return OmniBoundAgent(
         instructions=system_prompt,
         agent_row=agent_row,
@@ -238,9 +242,8 @@ def _generate_opening_line(agent_row: AgentModel) -> str:
     from app.providers.errors import ProviderNotConfigured, ProviderUnknown
     from app.providers.llm.registry import get_llm_provider
 
-    system_prompt = agent_row.system_prompt or ""
-    if agent_row.guardrails:
-        system_prompt = f"{system_prompt}\n\nGuardrails (follow these instructions): {agent_row.guardrails}"
+    system_prompt = _apply_guardrails(agent_row.system_prompt or "", agent_row)
+    system_prompt = apply_known_context_vars(system_prompt, None, None)
 
     kickoff = [
         {"role": "user", "content": "(The call has just connected. Speak your opening line now, exactly as your instructions specify.)"}

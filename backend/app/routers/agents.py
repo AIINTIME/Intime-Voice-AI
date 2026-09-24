@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_, select
@@ -62,7 +63,7 @@ def list_agents(
     page_size: int = Query(default=50, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
-    stmt = select(Agent)
+    stmt = select(Agent).where(Agent.deleted_at.is_(None))
     if client:
         stmt = stmt.where(Agent.client == client)
     if status:
@@ -85,7 +86,7 @@ def list_agents(
 @router.get("/{agent_id}", response_model=AgentOut)
 def get_agent(agent_id: uuid.UUID, db: Session = Depends(get_db)):
     agent = db.get(Agent, agent_id)
-    if not agent:
+    if not agent or agent.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Agent not found")
     return _to_agent_out(db, agent)
 
@@ -164,11 +165,17 @@ def get_agent_analytics(agent_id: uuid.UUID, db: Session = Depends(get_db)):
 
 @router.delete("/{agent_id}", status_code=204)
 def delete_agent(agent_id: uuid.UUID, db: Session = Depends(get_db)):
+    """Soft delete, not a real row delete — agents.id is referenced by agent_versions and
+    agent_knowledge_collections (no ondelete, so a real DELETE would 500 on Postgres's FK
+    constraint the moment either has a row for this agent, which every real/test agent does) and
+    by calls/scheduled_calls, whose history should keep showing the agent's real name (see
+    app/routers/calls.py::_to_call_out), not lose it to a nulled-out foreign key. list_agents
+    filters deleted_at IS NULL; get_agent 404s once this is set."""
     agent = db.get(Agent, agent_id)
-    if not agent:
+    if not agent or agent.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Agent not found")
 
-    db.delete(agent)
+    agent.deleted_at = datetime.now(timezone.utc)
     db.commit()
     return None
 

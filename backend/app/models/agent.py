@@ -22,6 +22,13 @@ class Agent(Base):
     industry: Mapped[str | None] = mapped_column(String, nullable=True)
     type: Mapped[str] = mapped_column(String, server_default="inbound", nullable=False)
     status: Mapped[str] = mapped_column(String, server_default="draft", nullable=False)
+    # Soft-delete marker. Deleting an agent can't be a real row delete — agents.id is referenced
+    # by agent_versions/agent_knowledge_collections (no ondelete) and by calls/scheduled_calls
+    # (which should keep showing the agent's real name in history, just marked deleted, not lose
+    # it to a nulled-out foreign key). Set by app/routers/agents.py::delete_agent; list_agents
+    # filters these out, get_agent 404s on them, and app/routers/calls.py renders
+    # "{name} (Deleted)" for a call whose agent has this set.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Historical column from when a second, parallel "custom" calling engine existed
     # (app/services/conversation_turn.py, since removed) — every agent runs on "livekit" now, and
     # nothing branches on this value anymore (app/routers/agents.py::_auto_select_realtime_engine
