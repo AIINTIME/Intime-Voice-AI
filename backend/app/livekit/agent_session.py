@@ -12,6 +12,7 @@ already deprecated in favor of `livekit.agents.inference.TurnDetector`, confirme
 import asyncio
 import functools
 import logging
+import re
 import time
 import uuid
 
@@ -229,6 +230,23 @@ def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID) ->
         logger.info("[call=%s] LIVEKIT_AGENT_STATE %s -> %s", call_id, ev.old_state, ev.new_state)
 
 
+_TEMPLATE_PLACEHOLDER_RE = re.compile(r"\{\{[^{}]*\}\}")
+
+
+def _strip_unresolved_placeholders(text: str) -> str:
+    """Last-resort, deterministic safety net — not an LLM instruction, so it can't be ignored.
+    UNRESOLVED_TEMPLATE_GUARDRAIL (applied via apply_known_context_vars below) only reaches the
+    LLM, but agent_row.welcome_message is a static field spoken via session.say() with NO LLM in
+    the loop at all when it's set — a real {{context.candidate_name}}-style placeholder left in
+    that field would be read out verbatim regardless of any guardrail. Applied to whatever
+    speak_protected_greeting is about to actually say, covering both that static path and an
+    LLM-generated opening line that ignored the guardrail anyway."""
+    cleaned = _TEMPLATE_PLACEHOLDER_RE.sub("", text)
+    cleaned = re.sub(r"\s+,", ",", cleaned)  # "Hi , this" -> "Hi, this"
+    cleaned = re.sub(r",\s*,", ",", cleaned)  # doubled commas from adjacent placeholders
+    return re.sub(r"[ \t]{2,}", " ", cleaned).strip()
+
+
 def _generate_opening_line(agent_row: AgentModel) -> str:
     """Asks the configured LLM for a dynamic opening line when the agent has no static
     welcome_message set. Uses app.providers.llm.registry.get_llm_provider directly — the same
@@ -283,6 +301,7 @@ async def speak_protected_greeting(session: agents.AgentSession, agent_row: Agen
     if not greeting_text and agent_row.system_prompt:
         greeting_text = await asyncio.to_thread(_generate_opening_line, agent_row)
     greeting_text = greeting_text or "Hello, thanks for taking my call."
+    greeting_text = _strip_unresolved_placeholders(greeting_text)
     logger.info("[call=%s] LIVEKIT_GREETING_STARTED", call_id)
     handle = session.say(greeting_text, allow_interruptions=False)
     await handle.wait_for_playout()
