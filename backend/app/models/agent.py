@@ -149,9 +149,12 @@ class Agent(Base):
     # Inbound routing tab, stored as JSON array of { did, routesTo, note }
     inbound_routes: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
 
-    # Transfers tab. Agent-to-agent handoffs and human/phone handoffs are separate tools with
-    # different shapes, so they get separate columns rather than one polymorphic list.
-    # agent_transfers: [{ targetAgentId, toolName, description, speakBeforeTransfer,
+    # Transfers tab. Agent-to-agent transfer (handing a live call to a different AI agent) was
+    # removed entirely — UI (add-agent-transfer-modal.tsx, deleted) and API (no longer in
+    # AgentBase/AgentUpdate, see app/schemas/agent.py) — only phone/human transfer is a real,
+    # supported feature. This column is kept, unread, rather than a drop-column migration: zero
+    # risk, matches this model's established pattern for removed features (e.g. realtime_engine).
+    # Old shape, for reference only: [{ targetAgentId, toolName, description, speakBeforeTransfer,
     #   speakMessage, preserveChatContext, excludeSystemMessages, customHandoffInstructions }]
     agent_transfers: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
     # call_transfers: [{ name, description, destinationMode, phoneNumber, phoneFormat,
@@ -160,6 +163,13 @@ class Agent(Base):
     call_transfers: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
 
     # Tools tab.
+    # Custom webhook tools attached to this agent: [{ toolId, messageBeforeToolRuns, enabled }].
+    # The reusable tool definition (name/description/url/parameters) lives in the tools table
+    # (see app/models/tool.py) — this is only which of them this agent uses, plus its own
+    # pre-call announcement override, mirroring kb_tools' per-agent-override-of-a-shared-thing
+    # shape below rather than agent_knowledge_bases' plain join table, since a message-before-
+    # tool-runs override has nowhere else to live.
+    tool_configs: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
     # mcp_servers: [{ name, url, timeoutMs, headers: [{key, value}], messageBeforeToolRuns, enabled }]
     mcp_servers: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
     # kb_tools holds per-collection retrieval tuning only. Which collections a live call actually
@@ -169,14 +179,21 @@ class Agent(Base):
     #   semanticWeight, keywordWeight, enabled }]
     kb_tools: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
 
-    # Background Audio tab. The three scalars below are the original single-track form; they are
-    # kept so existing rows aren't dropped on the floor, and the builder migrates them into the
-    # first background_audio_configs entry on load.
+    # Background Audio tab, wired into real calls via app/livekit/agent_session.py's
+    # build_background_audio (a real livekit.agents.voice.BackgroundAudioPlayer). audioType is
+    # "ambient" (continuous loop) or "thinking" (plays only while the agent is composing a reply);
+    # audioClip names a real bundled clip from app/schemas/background_audio.py's CLIP_CATALOG.
+    # [{ audioType, audioClip, volume, probability }] — probability picks one clip per call, when
+    # multiple configs of the same audioType are present.
+    background_audio_configs: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+    # background_audio_enabled removed from the API (no master toggle — an empty configs list is
+    # itself "off") and background_audio_url/background_audio_volume are the pre-multi-config
+    # single-track form, now unread by both the UI and the live-call code below: kept as columns,
+    # unused, rather than a drop-column migration, matching this model's established pattern for
+    # removed fields (e.g. realtime_engine, agent_transfers).
     background_audio_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
     background_audio_url: Mapped[str | None] = mapped_column(String, nullable=True)
     background_audio_volume: Mapped[float] = mapped_column(Float, server_default="0.3", nullable=False)
-    # [{ audioType, audioClip, volume, probability }] — probability picks one clip per call.
-    background_audio_configs: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
 
     # Advanced Analytics tab — post-call quality scoring configuration.
     advanced_analytics_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)

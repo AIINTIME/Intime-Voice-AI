@@ -24,7 +24,9 @@ def _transcript_to_text(transcript: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def _build_extraction_system_prompt(fields: list[dict]) -> str:
+def _build_extraction_system_prompt(
+    fields: list[dict], *, agent_prompt_summary: str | None = None, analysis_system_prompt: str | None = None
+) -> str:
     field_lines = []
     for f in fields:
         name = f.get("name")
@@ -38,16 +40,36 @@ def _build_extraction_system_prompt(fields: list[dict]) -> str:
             line += f" Allowed values: {', '.join(str(v) for v in enum_values)}."
         field_lines.append(line)
 
+    # agent_prompt_summary gives the extractor situational context about who/what the agent
+    # represents (e.g. "admissions counselor for HIT university") without carrying the agent's
+    # full system_prompt into this call — this is the real use its own doc comment
+    # (app/models/agent.py) describes; previously declared but never actually consumed anywhere.
+    context_block = f"\nContext about this agent: {agent_prompt_summary.strip()}\n" if agent_prompt_summary and agent_prompt_summary.strip() else ""
+
+    # analysis_system_prompt is the Post-Call Analysis tab's free-text field for extra,
+    # agent-specific extraction instructions (e.g. "only mark interested=true if the caller
+    # explicitly agrees to a follow-up call") — appended as additional rules, not a replacement
+    # for the schema-derived field list/rules above, since the declared fields are still what
+    # determines the required JSON shape.
+    custom_instructions = (
+        f"\nAdditional instructions from this agent's configuration:\n{analysis_system_prompt.strip()}\n"
+        if analysis_system_prompt and analysis_system_prompt.strip()
+        else ""
+    )
+
     return (
         "You are a post-call data extraction assistant. You will be given a transcript of a "
         "phone conversation between an AI agent and a caller. Extract ONLY the following fields, "
-        "based strictly on what was actually said in the conversation:\n\n"
+        "based strictly on what was actually said in the conversation:\n"
+        + context_block
+        + "\n"
         + "\n".join(field_lines)
         + "\n\nRules:\n"
         "- Return a single JSON object with exactly these keys, nothing else — no markdown, no code fences, no commentary.\n"
         "- If a field's value cannot be determined from the conversation, set it to null. Never guess or invent a value.\n"
         "- For boolean fields use true/false, for number fields use a plain number, for array fields use a JSON array.\n"
         "- Do not include any keys other than the ones listed above."
+        + custom_instructions
     )
 
 
@@ -78,7 +100,11 @@ def extract_post_call_fields(agent: Agent, transcript: list[dict]) -> dict | Non
     if not transcript_text.strip():
         return None
 
-    system_prompt = _build_extraction_system_prompt(fields)
+    system_prompt = _build_extraction_system_prompt(
+        fields,
+        agent_prompt_summary=agent.agent_prompt_summary,
+        analysis_system_prompt=agent.analysis_system_prompt,
+    )
     declared_names = [f["name"] for f in fields if f.get("name")]
     if not declared_names:
         return None

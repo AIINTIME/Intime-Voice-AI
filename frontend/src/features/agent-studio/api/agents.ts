@@ -22,17 +22,6 @@ export interface KeyValuePair {
   value: string;
 }
 
-export interface AgentTransfer {
-  targetAgentId: string;
-  toolName: string;
-  description: string;
-  speakBeforeTransfer: boolean;
-  speakMessage: string;
-  preserveChatContext: boolean;
-  excludeSystemMessages: boolean;
-  customHandoffInstructions: string;
-}
-
 export interface CallTransfer {
   name: string;
   description: string;
@@ -47,6 +36,14 @@ export interface CallTransfer {
   customSipHeaders: KeyValuePair[];
   talkWhileWaiting: boolean;
   talkWhileWaitingMessage: string;
+}
+
+/** One agent's attachment of a Tools-tab webhook tool (see api/tools.ts's ToolRecord for the
+ *  reusable definition itself). */
+export interface ToolAttachment {
+  toolId: string;
+  messageBeforeToolRuns: string;
+  enabled: boolean;
 }
 
 export interface McpServerConfig {
@@ -69,7 +66,8 @@ export interface KbToolConfig {
 }
 
 export interface BackgroundAudioConfig {
-  audioType: string;
+  audioType: "ambient" | "thinking";
+  /** A real BuiltinAudioClip name from api/background-audio.ts's catalog (e.g. "OFFICE_AMBIENCE"). */
   audioClip: string;
   volume: number;
   probability: number;
@@ -183,10 +181,10 @@ export interface AgentRecord {
   inboundRoutes: Record<string, unknown>[] | null;
 
   // Transfers tab
-  agentTransfers: AgentTransfer[] | null;
   callTransfers: CallTransfer[] | null;
 
   // Tools tab
+  toolConfigs: ToolAttachment[] | null;
   mcpServers: McpServerConfig[] | null;
   kbTools: KbToolConfig[] | null;
 
@@ -205,8 +203,7 @@ export interface AgentRecord {
   closingLine: string | null;
   hangupPrompt: string | null;
 
-  // Background Audio tab
-  backgroundAudioEnabled: boolean;
+  // Background Audio tab. No enabled flag — an empty backgroundAudioConfigs list is itself "off".
   backgroundAudioUrl: string | null;
   backgroundAudioVolume: number;
   backgroundAudioConfigs: BackgroundAudioConfig[] | null;
@@ -325,8 +322,8 @@ export const WRITABLE_AGENT_KEYS = [
   "analysisSystemPrompt",
   "agentPromptSummary",
   "inboundRoutes",
-  "agentTransfers",
   "callTransfers",
+  "toolConfigs",
   "mcpServers",
   "kbTools",
   "advancedAnalyticsEnabled",
@@ -340,7 +337,6 @@ export const WRITABLE_AGENT_KEYS = [
   "conversationFlow",
   "closingLine",
   "hangupPrompt",
-  "backgroundAudioEnabled",
   "backgroundAudioUrl",
   "backgroundAudioVolume",
   "backgroundAudioConfigs",
@@ -457,9 +453,9 @@ export function draftAgent(): AgentRecord {
     agentPromptSummary: null,
     inboundRoutes: null,
 
-    agentTransfers: null,
     callTransfers: null,
 
+    toolConfigs: null,
     mcpServers: null,
     kbTools: null,
 
@@ -476,7 +472,6 @@ export function draftAgent(): AgentRecord {
     closingLine: null,
     hangupPrompt: null,
 
-    backgroundAudioEnabled: false,
     backgroundAudioUrl: null,
     backgroundAudioVolume: 0.3,
     backgroundAudioConfigs: null,

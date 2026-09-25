@@ -22,10 +22,12 @@ open question entirely rather than trying to explain it.
 import asyncio
 import logging
 import uuid
+from datetime import timedelta
 
 from livekit import api
 
 from app.config import LIVEKIT_AGENT_NAME, settings
+from app.schemas.call_transfer import CallTransfer
 
 logger = logging.getLogger("livekit_dispatch")
 
@@ -50,6 +52,16 @@ def _require_configured() -> None:
         raise LiveKitNotConfigured()
 
 
+def build_lk_api() -> api.LiveKitAPI:
+    """The one place that constructs a LiveKit control-plane client — reused by every function in
+    this module (and, for call transfers, by app/livekit/agent_session.py) instead of repeating
+    this 3-line construction at each call site."""
+    _require_configured()
+    return api.LiveKitAPI(
+        url=settings.livekit_url, api_key=settings.livekit_api_key, api_secret=settings.livekit_api_secret
+    )
+
+
 async def place_call(to: str, call_id: uuid.UUID) -> dict:
     """Creates a LiveKit room (named after our own call_id, so the dispatched agent worker job
     can recover the matching Agent/Call row from the room name alone — see
@@ -57,12 +69,8 @@ async def place_call(to: str, call_id: uuid.UUID) -> dict:
     the configured Vobiz SIP trunk. Returns a dict with a "request_uuid"-equivalent identifier so
     the caller (app/routers/outbound.py) can store it on the Call row.
     """
-    _require_configured()
-
     room_name = f"call-{call_id}"
-    lk_api = api.LiveKitAPI(
-        url=settings.livekit_url, api_key=settings.livekit_api_key, api_secret=settings.livekit_api_secret
-    )
+    lk_api = build_lk_api()
     try:
         participant = await lk_api.sip.create_sip_participant(
             api.CreateSIPParticipantRequest(
@@ -97,12 +105,67 @@ async def end_call(room_name: str) -> None:
     """Deletes the LiveKit room, ending the call — the "livekit" engine's equivalent of
     vobiz.hangup_call(). Unlike Vobiz's keepCallAlive="true" quirk, a LiveKit room's SIP
     participant is dropped and the underlying call ended as soon as the room is deleted."""
-    _require_configured()
-    lk_api = api.LiveKitAPI(
-        url=settings.livekit_url, api_key=settings.livekit_api_key, api_secret=settings.livekit_api_secret
-    )
+    lk_api = build_lk_api()
     try:
         await lk_api.room.delete_room(api.DeleteRoomRequest(room=room_name))
     finally:
         await lk_api.aclose()
     logger.info("LIVEKIT_ROOM_DELETED room=%s", room_name)
+
+
+def _sip_from_header(transfer: CallTransfer, caller_phone: str | None) -> api.SIPNamedDest | None:
+    """`displayed_caller_id: "caller"` overrides the SIP From header on the dial-out so the human
+    sees the original caller's real number, not the platform/trunk's own — a real field
+    (CreateSIPParticipantRequest.sip_from_header), confirmed by inspecting the installed
+    livekit-api package directly, not guessed. "agent" (the default) leaves it unset, so the
+    trunk's own configured caller id is used, unchanged from how place_call() already dials out."""
+    if transfer.displayed_caller_id == "caller" and caller_phone:
+        return api.SIPNamedDest(raw=caller_phone)
+    return None
+
+
+async def dial_transfer_participant(
+    *, room_name: str, call_id: uuid.UUID, transfer: CallTransfer, caller_phone: str | None
+) -> api.SIPParticipantInfo:
+    """Warm transfer: dials transfer.phone_number into the already-live call room as a new SIP
+    participant — the exact same create_sip_participant call place_call() already makes to
+    originate outbound calls, just fired mid-call instead of at call start. The agent and the
+    original caller both stay in the room; the human simply joins them."""
+    lk_api = build_lk_api()
+    try:
+        return await lk_api.sip.create_sip_participant(
+            api.CreateSIPParticipantRequest(
+                sip_trunk_id=settings.livekit_sip_trunk_id,
+                sip_call_to=transfer.phone_number,
+                room_name=room_name,
+                participant_identity=f"transfer-{call_id}",
+                headers={h.key: h.value for h in transfer.custom_sip_headers},
+                ringing_timeout=timedelta(seconds=transfer.ring_duration_sec or 30),
+                sip_from_header=_sip_from_header(transfer, caller_phone),
+            )
+        )
+    finally:
+        await lk_api.aclose()
+
+
+async def cold_transfer_caller(
+    *, room_name: str, caller_identity: str, transfer: CallTransfer
+) -> api.TransferSIPParticipantResponse:
+    """Cold transfer: a real SIP REFER (TransferSIPParticipant) that moves the CALLER's own phone
+    leg to transfer.phone_number and removes it from the LiveKit room — the caller ends up talking
+    directly to the human, off-platform; the agent is not part of that conversation afterward.
+    Distinct from dial_transfer_participant, which only adds a participant and never removes one.
+    """
+    lk_api = build_lk_api()
+    try:
+        return await lk_api.sip.transfer_sip_participant(
+            api.TransferSIPParticipantRequest(
+                participant_identity=caller_identity,
+                room_name=room_name,
+                transfer_to=transfer.phone_number,
+                headers={h.key: h.value for h in transfer.custom_sip_headers},
+                ringing_timeout=timedelta(seconds=transfer.ring_duration_sec or 30),
+            )
+        )
+    finally:
+        await lk_api.aclose()

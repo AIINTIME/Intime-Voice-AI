@@ -1,41 +1,61 @@
 "use client";
 
-import { useState } from "react";
-import { Wrench, FlaskConical, X } from "lucide-react";
-import { tools } from "@/features/agent-studio/data/agent-studio";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Wrench, ExternalLink, X } from "lucide-react";
+import { listTools, type ToolRecord } from "@/features/agent-studio/api/tools";
 import { LabeledSelect, SectionHint, TabPanel } from "./shared";
 import { PRERUN_MESSAGE_OPTIONS } from "./mcp-servers-section";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
+import type { AgentRecord, ToolAttachment } from "@/features/agent-studio/api/agents";
 
-export function ToolsKbTab({ agentId }: { agentId: string }) {
+export function ToolsKbTab({
+  agent,
+  onChange,
+}: {
+  agent: AgentRecord;
+  onChange: (patch: Partial<AgentRecord>) => void;
+}) {
   const t = useT();
-  const [attachedTools, setAttachedTools] = useState<string[]>(
-    tools.filter((tool) => tool.usedByAgentIds.includes(agentId)).map((tool) => tool.id)
-  );
-  // Per-tool pre-run announcement, keyed by tool id.
-  const [preRunMessages, setPreRunMessages] = useState<Record<string, string>>({});
-  const [testingId, setTestingId] = useState<string | null>(null);
-  const [testResult, setTestResult] = useState<string | null>(null);
+  const [catalog, setCatalog] = useState<ToolRecord[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const attachments = agent.toolConfigs ?? [];
 
-  function toggleTool(id: string) {
-    setAttachedTools((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  useEffect(() => {
+    listTools()
+      .then(setCatalog)
+      .catch(() => setCatalog([]))
+      .finally(() => setLoaded(true));
+  }, []);
+
+  function toggleTool(toolId: string) {
+    const attached = attachments.some((a) => a.toolId === toolId);
+    onChange({
+      toolConfigs: attached
+        ? attachments.filter((a) => a.toolId !== toolId)
+        : [...attachments, { toolId, messageBeforeToolRuns: "", enabled: true }],
+    });
   }
 
-  function testInContext(id: string, name: string) {
-    setTestingId(id);
-    setTestResult(null);
-    setTimeout(() => {
-      setTestResult(`{"tool":"${name}","status":200,"latency_ms":312,"response":{"ok":true}}`);
-      setTestingId(null);
-    }, 900);
+  function updateAttachment(toolId: string, patch: Partial<ToolAttachment>) {
+    onChange({ toolConfigs: attachments.map((a) => (a.toolId === toolId ? { ...a, ...patch } : a)) });
   }
 
   return (
     <TabPanel>
-      <div className="flex items-center gap-2 border-b border-accent-teal-200/50 pb-2 text-accent-teal-700 dark:border-accent-teal-500/20 dark:text-accent-teal-300">
-        <Wrench size={15} />
-        <h3 className="text-sm font-bold">{t("agentStudio.builder.tabs.tools.toolsSectionTitle", "Tools")}</h3>
+      <div className="flex items-center justify-between gap-2 border-b border-accent-teal-200/50 pb-2 text-accent-teal-700 dark:border-accent-teal-500/20 dark:text-accent-teal-300">
+        <div className="flex items-center gap-2">
+          <Wrench size={15} />
+          <h3 className="text-sm font-bold">{t("agentStudio.builder.tabs.tools.toolsSectionTitle", "Tools")}</h3>
+        </div>
+        <Link
+          href="/agent-studio/tools"
+          className="flex items-center gap-1 text-[11px] font-medium hover:underline"
+        >
+          {t("agentStudio.builder.tabs.tools.manageTools", "Manage tools")}
+          <ExternalLink size={11} />
+        </Link>
       </div>
       <SectionHint>
         {t(
@@ -44,21 +64,21 @@ export function ToolsKbTab({ agentId }: { agentId: string }) {
         )}
       </SectionHint>
 
-      {tools.length === 0 && (
+      {loaded && catalog.length === 0 && (
         <div className="flex flex-col items-center justify-center gap-2 rounded-xl bg-base px-6 py-10 text-center shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
           <Wrench className="text-ink-muted dark:text-ink-dark-muted" size={24} />
           <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
             {t(
               "agentStudio.builder.tabs.tools.toolsEmpty",
-              "No tools available. Create tools in the Tools section to enable them for your agents."
+              "No tools available. Create tools on the Tools page to enable them for your agents."
             )}
           </p>
         </div>
       )}
 
       <div className="flex flex-wrap gap-2">
-        {tools.map((tool) => {
-          const attached = attachedTools.includes(tool.id);
+        {catalog.map((tool) => {
+          const attached = attachments.some((a) => a.toolId === tool.id);
           return (
             <button
               key={tool.id}
@@ -76,51 +96,62 @@ export function ToolsKbTab({ agentId }: { agentId: string }) {
         })}
       </div>
 
-      {attachedTools.length > 0 && (
+      {attachments.length > 0 && (
         <div className="flex flex-col gap-2">
-          {attachedTools.map((id) => {
-            const tool = tools.find((x) => x.id === id)!;
+          {attachments.map((attachment) => {
+            const tool = catalog.find((x) => x.id === attachment.toolId);
             return (
-              <div key={id} className="flex flex-col gap-2 rounded-xl bg-base px-4 py-3 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+              <div
+                key={attachment.toolId}
+                className="flex flex-col gap-2 rounded-xl bg-base px-4 py-3 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark"
+              >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-ink dark:text-ink-dark">{tool.name}</span>
-                    <button onClick={() => toggleTool(id)} className="text-ink-muted hover:text-status-danger-text dark:text-ink-dark-muted">
+                    <span className="text-sm font-medium text-ink dark:text-ink-dark">
+                      {tool?.name ?? t("agentStudio.builder.tabs.tools.unknownTool", "Deleted tool")}
+                    </span>
+                    <button
+                      onClick={() => toggleTool(attachment.toolId)}
+                      className="text-ink-muted hover:text-status-danger-text dark:text-ink-dark-muted"
+                    >
                       <X size={13} />
                     </button>
                   </div>
-                  <button
-                    onClick={() => testInContext(id, tool.name)}
-                    className="flex items-center gap-1.5 rounded-lg bg-accent-teal-50 px-2.5 py-1 text-[11px] font-medium text-accent-teal-700 hover:brightness-95 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
-                  >
-                    <FlaskConical size={11} />
-                    {testingId === id ? t("agentStudio.builder.tabs.tools.testing", "Testing…") : t("agentStudio.builder.tabs.tools.testInContext", "Test in context")}
-                  </button>
+                  {tool && (
+                    <span className="rounded-lg bg-ink/5 px-2 py-1 font-mono text-[10px] text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted">
+                      {tool.httpMethod}
+                    </span>
+                  )}
                 </div>
+                {tool?.description && (
+                  <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{tool.description}</p>
+                )}
                 <div className="flex items-center gap-2">
                   <span className="whitespace-nowrap text-[11px] text-ink-muted dark:text-ink-dark-muted">
                     {t("agentStudio.builder.tabs.tools.messageBeforeToolRuns", "Message before tool runs")}
                   </span>
                   <div className="flex-1">
                     <LabeledSelect
-                      value={preRunMessages[id] ?? ""}
-                      onChange={(v) => setPreRunMessages((p) => ({ ...p, [id]: v }))}
+                      value={attachment.messageBeforeToolRuns}
+                      onChange={(v) => updateAttachment(attachment.toolId, { messageBeforeToolRuns: v })}
                       options={PRERUN_MESSAGE_OPTIONS}
                     />
                   </div>
                 </div>
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-muted dark:text-ink-dark-muted">
+                  <input
+                    type="checkbox"
+                    checked={attachment.enabled}
+                    onChange={(e) => updateAttachment(attachment.toolId, { enabled: e.target.checked })}
+                    className="h-3.5 w-3.5 rounded accent-accent-teal-500"
+                  />
+                  {t("agentStudio.builder.tabs.tools.toolEnabled", "Enabled — the agent may call this tool")}
+                </label>
               </div>
             );
           })}
         </div>
       )}
-
-      {testResult && (
-        <pre className="scrollbar-thin overflow-x-auto rounded-xl bg-[#0F1220] px-4 py-3 font-mono text-xs text-accent-teal-300">
-          {testResult}
-        </pre>
-      )}
-
     </TabPanel>
   );
 }

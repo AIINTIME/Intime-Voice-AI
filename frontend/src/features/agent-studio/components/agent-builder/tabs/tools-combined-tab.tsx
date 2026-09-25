@@ -17,7 +17,7 @@ export function ToolsCombinedTab({
 }) {
   return (
     <div className="flex flex-col divide-y divide-ink/10 dark:divide-white/10">
-      <ToolsKbTab agentId={agentId} />
+      <ToolsKbTab agent={agent} onChange={onChange} />
       <TabPanel>
         <McpServersSection agent={agent} onChange={onChange} />
       </TabPanel>

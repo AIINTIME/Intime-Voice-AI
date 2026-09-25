@@ -16,7 +16,6 @@ import asyncio
 import contextlib
 import logging
 import uuid
-from datetime import datetime, timezone
 
 from livekit import agents
 from livekit.plugins import silero
@@ -27,14 +26,17 @@ from app.livekit.agent_session import (
     _cached_kb_search_texts,
     attach_call_diagnostics,
     build_agent,
+    build_background_audio,
     build_noise_cancellation,
     build_session,
+    record_conversation_transcript,
     speak_protected_greeting,
     watch_caller_silence,
 )
 from app.livekit.call_finalizer import finalize_livekit_call
 from app.models.agent import Agent as AgentModel
 from app.models.call import Call
+from app.models.contact import Contact
 from app.services.prompt_context import agent_has_kb
 
 logger = logging.getLogger("livekit_worker")
@@ -86,6 +88,13 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         try:
             call = db.get(Call, call_id)
             agent_row = db.get(AgentModel, call.agent_id) if call and call.agent_id else None
+            # Best-effort only — used purely for Call Transfers' displayed_caller_id="caller"
+            # override (app/livekit/agent_session.py::build_transfer_tools); every other part of
+            # call setup deliberately has no Contact loaded (see build_agent's own comment) since
+            # nothing else needs it. A missing/deleted Contact must not fail call setup, so this
+            # is resolved separately from agent_row above, not folded into the same expression.
+            contact = db.get(Contact, call.contact_id) if call and call.contact_id else None
+            caller_phone = contact.phone if contact else None
         except Exception:
             # Previously uncaught: a failure here (DB hiccup, connection pool issue, etc.) used
             # to propagate all the way out of entrypoint() with zero logging from our code —
@@ -100,11 +109,21 @@ async def entrypoint(ctx: agents.JobContext) -> None:
 
         transcript_log: list[dict] = []
         force_failed = False
+        background_audio = None
         try:
             session = build_session(agent_row, ctx.proc.userdata["vad"])
             attach_call_diagnostics(session, call_id)
             has_kb = await asyncio.to_thread(agent_has_kb, agent_row.id)
-            agent = build_agent(agent_row, has_kb=has_kb, vad=ctx.proc.userdata["vad"])
+            agent = build_agent(
+                agent_row,
+                has_kb=has_kb,
+                vad=ctx.proc.userdata["vad"],
+                db=db,
+                session=session,
+                room=ctx.room,
+                call_id=call_id,
+                caller_phone=caller_phone,
+            )
             noise_cancellation = build_noise_cancellation(agent_row)
             if noise_cancellation is not None:
                 await session.start(
@@ -115,16 +134,17 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             else:
                 await session.start(agent, room=ctx.room)
 
-            greeting_text = await speak_protected_greeting(session, agent_row, call_id)
-            transcript_log.append(
-                {"role": "assistant", "content": greeting_text, "ts": datetime.now(timezone.utc).isoformat()}
-            )
+            background_audio = build_background_audio(agent_row)
+            if background_audio is not None:
+                await background_audio.start(room=ctx.room, agent_session=session)
 
-            # AgentSession's own chat history (session.history / on new-message events) is the
-            # durable source for what was actually said turn-by-turn from here on — wiring that
-            # into transcript_log incrementally (matching conversation_turn.py's per-turn
-            # session.transcript_log.append calls) is a Phase 2 feature-parity item, not this
-            # scaffolding pass; the greeting above is the one turn already reproduced end-to-end.
+            # Real, full transcript capture — every caller and agent turn for the whole call, not
+            # just the greeting (see record_conversation_transcript's own docstring for the real
+            # gap this closes). Registered before the greeting is spoken so the greeting itself
+            # is captured through this same path, not hand-appended separately.
+            record_conversation_transcript(session, transcript_log)
+
+            await speak_protected_greeting(session, agent_row, call_id)
 
             silence_watchdog = asyncio.create_task(watch_caller_silence(session, ctx.room, call_id))
             try:
@@ -137,6 +157,9 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             logger.exception("[call=%s] LIVEKIT_JOB_FAILED", call_id)
             force_failed = True
         finally:
+            if background_audio is not None:
+                with contextlib.suppress(Exception):
+                    await background_audio.aclose()
             await asyncio.to_thread(
                 finalize_livekit_call,
                 call_id,

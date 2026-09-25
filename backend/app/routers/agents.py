@@ -91,9 +91,21 @@ def get_agent(agent_id: uuid.UUID, db: Session = Depends(get_db)):
     return _to_agent_out(db, agent)
 
 
+def _dump_call_transfers(call_transfers: list | None) -> list[dict] | None:
+    """`AgentCreate`/`AgentUpdate.model_dump()` (no by_alias) would otherwise store this JSON
+    column's nested objects with snake_case keys, silently diverging from every other JSON column
+    on this model (mcp_servers, kb_tools, ...), which are untyped dicts that keep whatever
+    camelCase shape the frontend sent. Re-dumped with by_alias=True so call_transfers' on-disk
+    shape stays camelCase too, matching frontend's CallTransfer TS type unchanged."""
+    if call_transfers is None:
+        return None
+    return [ct.model_dump(by_alias=True) for ct in call_transfers]
+
+
 @router.post("", response_model=AgentOut, status_code=201)
 def create_agent(payload: AgentCreate, db: Session = Depends(get_db)):
     data = payload.model_dump()
+    data["call_transfers"] = _dump_call_transfers(payload.call_transfers)
     data["realtime_engine"] = _auto_select_realtime_engine(data.get("stt_primary"), data.get("stt_fallback"))
     agent = Agent(**data)
     db.add(agent)
@@ -113,6 +125,8 @@ def update_agent(agent_id: uuid.UUID, payload: AgentUpdate, db: Session = Depend
 
     updates = payload.model_dump(exclude_unset=True)
     updates.pop("realtime_engine", None)  # not a client-settable field — always derived below
+    if "call_transfers" in updates:
+        updates["call_transfers"] = _dump_call_transfers(payload.call_transfers)
 
     for field, value in updates.items():
         setattr(agent, field, value)

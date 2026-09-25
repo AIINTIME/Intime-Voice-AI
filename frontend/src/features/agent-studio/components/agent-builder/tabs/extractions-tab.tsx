@@ -26,13 +26,15 @@ const FIELD_TYPES: { value: ExtractionField["type"]; label: string }[] = [
   { value: "object", label: "Object" },
 ];
 
-const DEFAULT_ANALYSIS_PROMPT = `You are a call analyst. Listen to the provided conversation audio, cross-check it against the transcript, and extract factual insights that satisfy the requested JSON schema.
+// Analysis runs against the call's text transcript only — there is no audio-based analysis in
+// this product, so this default deliberately doesn't claim one. These are ADDITIONAL rules
+// appended after the schema-derived field list/instructions (see backend's
+// post_call_analysis.py::_build_extraction_system_prompt) — not a replacement for the schema.
+const DEFAULT_ANALYSIS_PROMPT = `Additional rules for the analyst reading this call's transcript:
 
-Rules:
-- Prefer evidence from the audio as transcript is often imperfect.
-- Only produce JSON that matches the schema, filling every optional field with null when unknown.
 - Never infer a value the conversation does not support. When the caller did not state something, return null rather than a plausible guess.
-- Normalise dates to DD/MM/YYYY and times to 24h HH:MM.`;
+- Normalise dates to DD/MM/YYYY and times to 24h HH:MM.
+- If the caller and agent discussed a field but never reached a clear conclusion, prefer null over a guess.`;
 
 const GUIDELINES = [
   {
@@ -140,7 +142,7 @@ export function ExtractionsTab({
         label={t("agentStudio.builder.tabs.extractions.analysisPrompt", "Analysis System Prompt")}
         hint={t(
           "agentStudio.builder.tabs.extractions.analysisPromptHint",
-          "Defines the structure and instructions for your call analysis."
+          "Extra instructions for the analyst, added on top of the Analysis Fields below — the fields still define what's actually extracted."
         )}
       >
         <div className="mb-1.5 flex items-center gap-2">
@@ -195,7 +197,7 @@ export function ExtractionsTab({
             <span className="text-ink-muted dark:text-ink-dark-muted">
               {t(
                 "agentStudio.builder.tabs.extractions.noSummary",
-                "No summary generated yet. Analysis is using the full agent prompt."
+                "No summary generated yet — analysis runs with no extra context about this agent until you generate one."
               )}
             </span>
           )}

@@ -34,8 +34,11 @@ websockets
 # to originate a call via CreateSIPParticipant and to delete a room to hang up.
 livekit-api==1.2.1
 
-# LiveKit Agents — the calling engine's SDK (app/livekit/).
-livekit-agents==1.8.2
+# LiveKit Agents — the calling engine's SDK (app/livekit/). The [mcp] extra pulls in the `mcp`
+# package that livekit.agents.llm.mcp (MCPServerHTTP/MCPToolset — used to wire the Tools tab's
+# already-persisted MCP Servers section into a real call) imports at module load time; without it,
+# importing that submodule raises ImportError, confirmed directly against a clean venv.
+livekit-agents[mcp]==1.8.2
 livekit-plugins-openai==1.8.2
 livekit-plugins-anthropic==1.8.2
 livekit-plugins-google==1.8.2

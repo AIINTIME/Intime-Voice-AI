@@ -1,15 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ArrowLeftRight, Plus, PhoneForwarded, Pencil, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Plus, PhoneForwarded, Pencil, Trash2 } from "lucide-react";
 import { SectionHeading, TabPanel } from "./shared";
-import { AddAgentTransferModal } from "./add-agent-transfer-modal";
 import { AddCallTransferModal } from "./add-call-transfer-modal";
-import { listAgents, type AgentRecord, type AgentTransfer, type CallTransfer } from "@/features/agent-studio/api/agents";
-import { cn } from "@/lib/utils";
+import type { AgentRecord, CallTransfer } from "@/features/agent-studio/api/agents";
 import { useT } from "@/lib/i18n/language-provider";
-
-type Mode = "agent" | "phone";
 
 export function TransfersTab({
   agent,
@@ -19,21 +15,10 @@ export function TransfersTab({
   onChange: (patch: Partial<AgentRecord>) => void;
 }) {
   const t = useT();
-  const [mode, setMode] = useState<Mode>("agent");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
-  const [agentNames, setAgentNames] = useState<Record<string, string>>({});
 
-  const agentTransfers = agent.agentTransfers ?? [];
   const callTransfers = agent.callTransfers ?? [];
-
-  // Transfers store a target agent id; the list needs to show a name.
-  useEffect(() => {
-    if (agentTransfers.length === 0) return;
-    listAgents({ pageSize: 100 })
-      .then((res) => setAgentNames(Object.fromEntries(res.agents.map((a) => [a.id, a.name]))))
-      .catch(() => setAgentNames({}));
-  }, [agentTransfers.length]);
 
   function openNew() {
     setEditingIndex(null);
@@ -45,15 +30,6 @@ export function TransfersTab({
     setModalOpen(true);
   }
 
-  function saveAgentTransfer(transfer: AgentTransfer) {
-    const next =
-      editingIndex === null
-        ? [...agentTransfers, transfer]
-        : agentTransfers.map((tr, i) => (i === editingIndex ? transfer : tr));
-    onChange({ agentTransfers: next });
-    setModalOpen(false);
-  }
-
   function saveCallTransfer(transfer: CallTransfer) {
     const next =
       editingIndex === null
@@ -63,35 +39,10 @@ export function TransfersTab({
     setModalOpen(false);
   }
 
-  const isAgentMode = mode === "agent";
-  const items = isAgentMode ? agentTransfers : callTransfers;
-
   return (
     <TabPanel>
-      <div className="flex w-fit items-center gap-1 rounded-xl bg-base p-1 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
-        {(
-          [
-            { key: "agent" as const, label: t("agentStudio.builder.tabs.transfers.toAgent", "To Agent") },
-            { key: "phone" as const, label: t("agentStudio.builder.tabs.transfers.toPhone", "To Phone / Human") },
-          ]
-        ).map((tab) => (
-          <button
-            key={tab.key}
-            onClick={() => setMode(tab.key)}
-            className={cn(
-              "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-              mode === tab.key
-                ? "bg-accent-purple-500 text-white"
-                : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
       <SectionHeading
-        icon={isAgentMode ? ArrowLeftRight : PhoneForwarded}
+        icon={PhoneForwarded}
         action={
           <button
             onClick={openNew}
@@ -101,40 +52,21 @@ export function TransfersTab({
           </button>
         }
       >
-        {isAgentMode
-          ? t("agentStudio.builder.tabs.transfers.agentTransfers", "Agent Transfers")
-          : t("agentStudio.builder.tabs.transfers.callTransfers", "Call Transfers")}
+        {t("agentStudio.builder.tabs.transfers.callTransfers", "Call Transfers")}
       </SectionHeading>
 
       <p className="-mt-2 text-xs text-ink-muted dark:text-ink-dark-muted">
-        {isAgentMode
-          ? t(
-              "agentStudio.builder.tabs.transfers.agentTransfersHint",
-              "Configure which agents this agent can transfer conversations to"
-            )
-          : t(
-              "agentStudio.builder.tabs.transfers.callTransfersHint",
-              "Configure how this agent hands live calls off to a human"
-            )}
+        {t("agentStudio.builder.tabs.transfers.callTransfersHint", "Configure how this agent hands live calls off to a human")}
       </p>
 
-      {items.length === 0 ? (
+      {callTransfers.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 rounded-xl bg-base px-6 py-12 text-center shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
-          {isAgentMode ? (
-            <ArrowLeftRight className="text-ink-muted dark:text-ink-dark-muted" size={26} />
-          ) : (
-            <PhoneForwarded className="text-ink-muted dark:text-ink-dark-muted" size={26} />
-          )}
+          <PhoneForwarded className="text-ink-muted dark:text-ink-dark-muted" size={26} />
           <p className="max-w-sm text-sm text-ink-muted dark:text-ink-dark-muted">
-            {isAgentMode
-              ? t(
-                  "agentStudio.builder.tabs.transfers.agentEmpty",
-                  "No transfers configured. Add a transfer to allow this agent to hand off conversations to other agents."
-                )
-              : t(
-                  "agentStudio.builder.tabs.transfers.callEmpty",
-                  "No call transfers configured. Add one to let this agent escalate a live call to a human."
-                )}
+            {t(
+              "agentStudio.builder.tabs.transfers.callEmpty",
+              "No call transfers configured. Add one to let this agent escalate a live call to a human."
+            )}
           </p>
           <button
             onClick={openNew}
@@ -145,48 +77,29 @@ export function TransfersTab({
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          {isAgentMode
-            ? agentTransfers.map((transfer, index) => (
-                <TransferRow
-                  key={index}
-                  title={transfer.toolName || t("agentStudio.builder.tabs.transfers.untitled", "Untitled transfer")}
-                  subtitle={`→ ${agentNames[transfer.targetAgentId] ?? t("agentStudio.builder.tabs.transfers.unknownAgent", "Unknown agent")}`}
-                  description={transfer.description}
-                  onEdit={() => openEdit(index)}
-                  onDelete={() => onChange({ agentTransfers: agentTransfers.filter((_, i) => i !== index) })}
-                />
-              ))
-            : callTransfers.map((transfer, index) => (
-                <TransferRow
-                  key={index}
-                  title={transfer.name}
-                  subtitle={
-                    transfer.destinationMode === "dynamic"
-                      ? t("agentStudio.builder.tabs.transfers.dynamicRouting", "Dynamic Routing")
-                      : `→ ${transfer.phoneNumber}${transfer.extension ? ` ext. ${transfer.extension}` : ""}`
-                  }
-                  description={transfer.description}
-                  badge={
-                    transfer.handoffMode === "warm"
-                      ? t("agentStudio.builder.tabs.transfers.warm", "Warm")
-                      : t("agentStudio.builder.tabs.transfers.cold", "Cold")
-                  }
-                  onEdit={() => openEdit(index)}
-                  onDelete={() => onChange({ callTransfers: callTransfers.filter((_, i) => i !== index) })}
-                />
-              ))}
+          {callTransfers.map((transfer, index) => (
+            <TransferRow
+              key={index}
+              title={transfer.name}
+              subtitle={
+                transfer.destinationMode === "dynamic"
+                  ? t("agentStudio.builder.tabs.transfers.dynamicRouting", "Dynamic Routing")
+                  : `→ ${transfer.phoneNumber}${transfer.extension ? ` ext. ${transfer.extension}` : ""}`
+              }
+              description={transfer.description}
+              badge={
+                transfer.handoffMode === "warm"
+                  ? t("agentStudio.builder.tabs.transfers.warm", "Warm")
+                  : t("agentStudio.builder.tabs.transfers.cold", "Cold")
+              }
+              onEdit={() => openEdit(index)}
+              onDelete={() => onChange({ callTransfers: callTransfers.filter((_, i) => i !== index) })}
+            />
+          ))}
         </div>
       )}
 
-      {modalOpen && isAgentMode && (
-        <AddAgentTransferModal
-          currentAgentId={agent.id}
-          initial={editingIndex !== null ? agentTransfers[editingIndex] : undefined}
-          onCancel={() => setModalOpen(false)}
-          onSave={saveAgentTransfer}
-        />
-      )}
-      {modalOpen && !isAgentMode && (
+      {modalOpen && (
         <AddCallTransferModal
           initial={editingIndex !== null ? callTransfers[editingIndex] : undefined}
           onCancel={() => setModalOpen(false)}

@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from app.schemas.base import CamelModel
+from app.schemas.call_transfer import CallTransfer
 
 # Shared across AgentBase and AgentUpdate so the two can't drift apart.
 ThinkingLevel = Literal["low", "medium", "high"]
@@ -110,11 +111,14 @@ class AgentBase(CamelModel):
     agent_prompt_summary: str | None = None
     inbound_routes: list[dict[str, Any]] | None = None
 
-    # Transfers tab
-    agent_transfers: list[dict[str, Any]] | None = None
-    call_transfers: list[dict[str, Any]] | None = None
+    # Transfers tab. Agent-to-agent transfer was removed (UI and API both) — only phone/human
+    # transfer is a real, supported feature. Agent.agent_transfers stays in the DB (unread, zero
+    # risk) rather than a drop-column migration, matching this model's established pattern for
+    # removed features (see e.g. realtime_engine's own comment).
+    call_transfers: list[CallTransfer] | None = None
 
     # Tools tab
+    tool_configs: list[dict[str, Any]] | None = None
     mcp_servers: list[dict[str, Any]] | None = None
     kb_tools: list[dict[str, Any]] | None = None
 
@@ -133,8 +137,8 @@ class AgentBase(CamelModel):
     closing_line: str | None = None
     hangup_prompt: str | None = None
 
-    # Background Audio tab
-    background_audio_enabled: bool = False
+    # Background Audio tab. No master enable/disable flag — an empty background_audio_configs
+    # list is itself "off", same as mcp_servers/tool_configs having no top-level switch either.
     background_audio_url: str | None = None
     background_audio_volume: float = 0.3
     background_audio_configs: list[dict[str, Any]] | None = None
@@ -212,8 +216,8 @@ class AgentUpdate(CamelModel):
     analysis_system_prompt: str | None = None
     agent_prompt_summary: str | None = None
     inbound_routes: list[dict[str, Any]] | None = None
-    agent_transfers: list[dict[str, Any]] | None = None
-    call_transfers: list[dict[str, Any]] | None = None
+    call_transfers: list[CallTransfer] | None = None
+    tool_configs: list[dict[str, Any]] | None = None
     mcp_servers: list[dict[str, Any]] | None = None
     kb_tools: list[dict[str, Any]] | None = None
     advanced_analytics_enabled: bool | None = None
@@ -227,7 +231,6 @@ class AgentUpdate(CamelModel):
     conversation_flow: list[Any] | None = None
     closing_line: str | None = None
     hangup_prompt: str | None = None
-    background_audio_enabled: bool | None = None
     background_audio_url: str | None = None
     background_audio_volume: float | None = None
     background_audio_configs: list[dict[str, Any]] | None = None

@@ -15,16 +15,24 @@ import logging
 import re
 import time
 import uuid
+from datetime import datetime, timezone
 
-from livekit import agents, rtc
+from livekit import agents, api as lk_api, rtc
 from livekit.agents import inference
+from livekit.agents import mcp as lk_mcp
+from livekit.agents.voice import background_audio as bg_audio
 from livekit.plugins import silero
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.livekit import provider_mapping
 from app.models.agent import Agent as AgentModel
-from app.services import kb_retrieval
+from app.models.tool import Tool as ToolModel
+from app.schemas.call_transfer import CallTransfer
+from app.services import kb_retrieval, livekit_dispatch
 from app.services.prompt_context import agent_has_kb, apply_known_context_vars
+from app.services.tool_webhook import call_tool_webhook
 
 logger = logging.getLogger("livekit_agent_session")
 
@@ -107,16 +115,182 @@ class OmniBoundAgent(agents.Agent):
             turn_ctx.add_message(role="system", content=f"Relevant knowledge base context:\n{context_text}")
 
 
-def build_agent(agent_row: AgentModel, *, has_kb: bool, vad: silero.VAD) -> OmniBoundAgent:
+def _tool_parameters_to_json_schema(parameters: list[dict] | None) -> dict:
+    """Turns a Tool row's builder-friendly parameter list ([{name, type, description, required}])
+    into the JSON Schema `function_tool(raw_schema=...)` needs — confirmed via
+    RawFunctionDescription in the installed package: {name, description, parameters: <JSON Schema
+    object>}."""
+    properties: dict[str, dict] = {}
+    required: list[str] = []
+    for p in parameters or []:
+        name = p.get("name")
+        if not name:
+            continue
+        properties[name] = {"type": p.get("type") or "string", "description": p.get("description") or ""}
+        if p.get("required", True):
+            required.append(name)
+    return {"type": "object", "properties": properties, "required": required}
+
+
+def _make_webhook_tool(tool_row: ToolModel) -> agents.llm.RawFunctionTool:
+    """Wraps one Tool DB row as a real LiveKit tool the LLM can call mid-call. Confirmed via
+    direct construction against the installed package: a dynamically (DB-)defined tool is built by
+    calling `function_tool()` as a plain function — not decorator syntax — passing `raw_schema=`,
+    wrapping an `async def _call(raw_arguments: dict[str, object])` function; the framework's own
+    tool executor (voice/tool_executor.py -> llm/utils.py::_prepare_function_arguments) always
+    calls a RawFunctionTool with a single `raw_arguments` dict keyword, never per-parameter kwargs
+    — confirmed by reading that source directly, not assumed."""
+    headers = {h["key"]: h["value"] for h in (tool_row.headers or []) if h.get("key")}
+
+    async def _call(raw_arguments: dict[str, object]) -> str:
+        try:
+            result = await call_tool_webhook(
+                url=tool_row.url,
+                http_method=tool_row.http_method or "POST",
+                headers=headers,
+                timeout_ms=tool_row.timeout_ms,
+                arguments=raw_arguments,
+            )
+            result["response"].raise_for_status()
+            # Truncated so a large/binary response can't blow up the LLM's context on the next turn.
+            return result["body"]
+        except Exception as e:
+            logger.exception("LIVEKIT_TOOL_CALL_FAILED tool=%s url=%s", tool_row.name, tool_row.url)
+            # ToolError's message is the one thing the LLM actually sees back — a plain exception
+            # would surface as an opaque failure it can't react to or explain to the caller.
+            raise agents.llm.ToolError(f"The {tool_row.name} tool failed: {e}") from e
+
+    return agents.llm.function_tool(
+        _call,
+        raw_schema={
+            "name": tool_row.name,
+            "description": tool_row.description,
+            "parameters": _tool_parameters_to_json_schema(tool_row.parameters),
+        },
+    )
+
+
+def build_custom_tools(agent_row: AgentModel, db: Session) -> list[agents.llm.RawFunctionTool]:
+    """Loads this agent's enabled Tools-tab webhook tools (app/models/tool.py rows referenced by
+    agent_row.tool_configs) and wraps each as a real callable LiveKit tool. A tool_configs entry
+    whose toolId no longer resolves to a real Tool row (deleted after being attached) is silently
+    skipped, not a crash — same "stale reference is dropped, not fatal" behavior as everywhere else
+    an id is stored in a JSON blob on this model (e.g. mcp_servers, knowledge_collection_ids)."""
+    configs = agent_row.tool_configs or []
+    enabled_ids = [c["toolId"] for c in configs if c.get("enabled", True) and c.get("toolId")]
+    if not enabled_ids:
+        return []
+    rows = db.scalars(select(ToolModel).where(ToolModel.id.in_(enabled_ids))).all()
+    return [_make_webhook_tool(row) for row in rows]
+
+
+def build_mcp_toolsets(agent_row: AgentModel) -> list[lk_mcp.MCPToolset]:
+    """Wires the already-persisted Tools-tab "MCP Servers" section into the real call — this data
+    was already saved to agent_row.mcp_servers and shaped almost exactly like
+    `agents.llm.mcp.MCPServerHTTP`'s own constructor (name/url/timeoutMs/headers/enabled), but
+    nothing previously read it when building a session. `MCPToolset` (not passing `mcp_servers=`
+    directly to Agent/AgentSession) is used because the latter is confirmed deprecated in the
+    installed package: constructing it logs "passing MCP servers to AgentSession or Agent is
+    deprecated... Use `MCPToolset` instead" even though it still works."""
+    servers = agent_row.mcp_servers or []
+    toolsets: list[agents.llm.mcp.MCPToolset] = []
+    for i, server in enumerate(servers):
+        if not server.get("enabled", True) or not server.get("url"):
+            continue
+        headers = {h["key"]: h["value"] for h in server.get("headers", []) if h.get("key")}
+        timeout_s = (server.get("timeoutMs") or 10000) / 1000
+        mcp_server = lk_mcp.MCPServerHTTP(url=server["url"], headers=headers, timeout=timeout_s)
+        toolsets.append(lk_mcp.MCPToolset(id=server.get("name") or f"mcp_server_{i}", mcp_server=mcp_server))
+    return toolsets
+
+
+def _make_transfer_tool(
+    transfer: CallTransfer, *, session: agents.AgentSession, room: rtc.Room, call_id: uuid.UUID, caller_phone: str | None
+) -> agents.llm.RawFunctionTool:
+    """Wraps one Call Transfers-tab entry as a real LLM-callable tool. sip_method — not
+    handoff_mode — drives the actual mechanism, since it names the real SIP operation
+    ("invite" vs "refer") the code below performs; see app/schemas/call_transfer.py's docstring.
+    Failure handling mirrors _make_webhook_tool exactly: any failure, including a
+    TransferSIPParticipant call that returns successfully but reports STS_TRANSFER_FAILED (it does
+    not always raise on failure — confirmed against the real response shape), is surfaced as a
+    ToolError so the LLM can apologize and offer an alternative instead of the call going silent."""
+
+    async def _call(raw_arguments: dict[str, object]) -> str:
+        if transfer.talk_while_waiting and transfer.talk_while_waiting_message:
+            # Not awaited — dialing out can take several seconds, and the caller shouldn't sit in
+            # silence while it's in flight. session.say() is the one primitive already proven for
+            # speaking outside the LLM's own turn (the greeting, the silence-watchdog prompts).
+            session.say(transfer.talk_while_waiting_message, allow_interruptions=True)
+        try:
+            if transfer.sip_method == "invite":
+                await livekit_dispatch.dial_transfer_participant(
+                    room_name=room.name, call_id=call_id, transfer=transfer, caller_phone=caller_phone
+                )
+                return f"Transferred the call: {transfer.name} has joined and is now on the line with the caller."
+
+            result = await livekit_dispatch.cold_transfer_caller(
+                room_name=room.name, caller_identity=f"caller-{call_id}", transfer=transfer
+            )
+            if result.status != lk_api.SIPTransferStatus.STS_TRANSFER_SUCCESSFUL:
+                raise RuntimeError(f"transfer status={result.status} reason={result.reason}")
+            return f"Transferred the call: the caller is now connected directly to {transfer.name}."
+        except Exception as e:
+            logger.exception("LIVEKIT_TRANSFER_FAILED transfer=%s call=%s", transfer.name, call_id)
+            raise agents.llm.ToolError(
+                f"The transfer to {transfer.name} could not be completed ({e}). "
+                "Let the caller know and offer to keep helping directly."
+            ) from e
+
+    tool_name = "transfer_to_" + re.sub(r"[^a-z0-9_]", "_", transfer.name.lower()).strip("_")
+    return agents.llm.function_tool(
+        _call,
+        raw_schema={
+            "name": tool_name or "transfer_call",
+            "description": transfer.description or f"Transfer the call to {transfer.name}.",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    )
+
+
+def build_transfer_tools(
+    agent_row: AgentModel, *, session: agents.AgentSession, room: rtc.Room, call_id: uuid.UUID, caller_phone: str | None
+) -> list[agents.llm.RawFunctionTool]:
+    """Loads this agent's enabled Call Transfers (Agent.call_transfers) and wraps each as a real
+    callable LiveKit tool — same "DB config becomes a live tool" shape as build_custom_tools."""
+    raw = agent_row.call_transfers or []
+    transfers = [CallTransfer.model_validate(t) for t in raw if t.get("enabled", True)]
+    return [
+        _make_transfer_tool(t, session=session, room=room, call_id=call_id, caller_phone=caller_phone)
+        for t in transfers
+    ]
+
+
+def build_agent(
+    agent_row: AgentModel,
+    *,
+    has_kb: bool,
+    vad: silero.VAD,
+    db: Session,
+    session: agents.AgentSession,
+    room: rtc.Room,
+    call_id: uuid.UUID,
+    caller_phone: str | None = None,
+) -> OmniBoundAgent:
     system_prompt = _apply_guardrails(agent_row.system_prompt or "", agent_row)
     # No Contact is loaded at LiveKit call setup today, so contact_name/contact_phone are always
     # None here — this call's real purpose is appending UNRESOLVED_TEMPLATE_GUARDRAIL, which stops
     # the LLM from reading raw {{...}} placeholders out loud instead of skipping them naturally.
     system_prompt = apply_known_context_vars(system_prompt, None, None)
+    tools: list = [
+        *build_custom_tools(agent_row, db),
+        *build_mcp_toolsets(agent_row),
+        *build_transfer_tools(agent_row, session=session, room=room, call_id=call_id, caller_phone=caller_phone),
+    ]
     return OmniBoundAgent(
         instructions=system_prompt,
         agent_row=agent_row,
         has_kb=has_kb,
+        tools=tools,
         stt=provider_mapping.build_stt(
             agent_row.stt_primary,
             agent_row.stt_fallback,
@@ -316,6 +490,50 @@ def build_noise_cancellation(agent_row: AgentModel) -> rtc.FrameProcessor | None
     return None
 
 
+def _background_audio_sources(
+    agent_row: AgentModel, category: str
+) -> bg_audio.AudioConfig | list[bg_audio.AudioConfig] | None:
+    """Turns this agent's Background Audio configs of one category ("ambient" or "thinking") into
+    the real `AudioConfig`/`BuiltinAudioClip` shapes `BackgroundAudioPlayer` expects — confirmed
+    directly against the installed livekit-agents==1.8.2 package (voice/background_audio.py):
+    `AudioConfig(source=BuiltinAudioClip, volume=..., probability=...)`, and either a single one or
+    a list (the player itself picks by probability when more than one is given for a category).
+    A config whose audioClip no longer names a real BuiltinAudioClip member (e.g. after this
+    catalog changes) is silently skipped, not a crash — same pattern as every other DB-config-id
+    lookup in this file."""
+    configs = []
+    for c in agent_row.background_audio_configs or []:
+        if c.get("audioType") != category:
+            continue
+        try:
+            clip = bg_audio.BuiltinAudioClip[c["audioClip"]]
+        except KeyError:
+            logger.warning(
+                "[agent=%s] LIVEKIT_BACKGROUND_AUDIO_UNKNOWN_CLIP clip=%s — skipping", agent_row.id, c.get("audioClip")
+            )
+            continue
+        configs.append(bg_audio.AudioConfig(source=clip, volume=c.get("volume", 1.0), probability=c.get("probability", 1.0)))
+    if not configs:
+        return None
+    return configs[0] if len(configs) == 1 else configs
+
+
+def build_background_audio(agent_row: AgentModel) -> bg_audio.BackgroundAudioPlayer | None:
+    """Wires the Background Audio tab into a real call via LiveKit's own
+    `BackgroundAudioPlayer` — confirmed as a real, purpose-built component in the installed
+    package (livekit.agents.voice.background_audio), not a hand-rolled audio mixer. "ambient"
+    plays continuously for the whole call; "thinking" plays only while `agent_session` reports the
+    agent is composing a reply (the player subscribes to the session's own `agent_state_changed`
+    event itself — this function does not need to drive that). Returns None (no player, call
+    proceeds silently on this track) when no configs of either category are set, rather than
+    starting a player with nothing to play."""
+    ambient = _background_audio_sources(agent_row, "ambient")
+    thinking = _background_audio_sources(agent_row, "thinking")
+    if ambient is None and thinking is None:
+        return None
+    return bg_audio.BackgroundAudioPlayer(ambient_sound=ambient, thinking_sound=thinking)
+
+
 def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID) -> None:
     """Logs LiveKit's own real per-stage timing and interruption-decision events for one call —
     the LiveKit-engine equivalent of the custom engine's TurnTiming (conversation_turn.py). Not
@@ -368,6 +586,38 @@ def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID) ->
     @session.on("agent_state_changed")
     def _on_agent_state(ev) -> None:
         logger.info("[call=%s] LIVEKIT_AGENT_STATE %s -> %s", call_id, ev.old_state, ev.new_state)
+
+
+def record_conversation_transcript(session: agents.AgentSession, transcript_log: list[dict]) -> None:
+    """Fixes a real, confirmed gap: transcript_log was previously only ever populated with the
+    single opening greeting (worker.py appended it manually right after speak_protected_greeting),
+    so app/services/post_call_analysis.py — and every other consumer of a completed call's
+    transcript — never saw anything the caller said, or anything the agent said after the
+    greeting. Post-Call Analysis's extraction_schema fields could never be filled from real
+    conversation content because there was no real conversation content to extract from.
+
+    Fixed via the real "conversation_item_added" event (livekit.agents.voice.events.
+    ConversationItemAddedEvent, confirmed against the installed livekit-agents==1.8.2 package) —
+    fires once per finalized chat item, for BOTH the caller's turns and the agent's own (including
+    the greeting itself, since session.say()'s default add_to_chat_ctx=True adds it to the same
+    chat history this event reports on — so call this once, right after session.start(), instead
+    of also hand-appending the greeting separately, or it would be double-logged).
+
+    Filters to user/assistant roles only — an AgentHandoff item (agent-to-agent handoff, not used
+    in this codebase yet) or a system-role item (e.g. the Knowledge Base context injected by
+    OmniBoundAgent.on_user_turn_completed) would otherwise pollute the transcript a human/LLM
+    reads back later."""
+
+    @session.on("conversation_item_added")
+    def _on_item(ev) -> None:
+        item = ev.item
+        role = getattr(item, "role", None)
+        if role not in ("user", "assistant"):
+            return
+        text = item.text_content
+        if not text:
+            return
+        transcript_log.append({"role": role, "content": text, "ts": datetime.fromtimestamp(ev.created_at, tz=timezone.utc).isoformat()})
 
 
 _TEMPLATE_PLACEHOLDER_RE = re.compile(r"\{\{[^{}]*\}\}")
