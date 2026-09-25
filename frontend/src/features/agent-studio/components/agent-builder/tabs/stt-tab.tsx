@@ -7,13 +7,11 @@ import {
   Field,
   LabeledSelect,
   ModelNote,
-  MultiSelect,
   ProviderSelect,
   SectionHeading,
   SectionHint,
   Select,
   TabPanel,
-  TextAreaField,
   Toggle,
 } from "./shared";
 import { DuplicateFallbackWarning, FallbackConflictDialog, useFallbackGuard } from "./fallback-guard";
@@ -89,24 +87,13 @@ export function SttTab({
           />
         </Field>
 
-        <MultiSelect
-          label={t("agentStudio.builder.tabs.stt.languageHints", "Language hints")}
-          selected={agent.sttLanguageHints}
-          onChange={(v) => onChange({ sttLanguageHints: v })}
-          options={STT_LANGUAGE_OPTIONS}
-          hint={t(
-            "agentStudio.builder.tabs.stt.languageHintsHint",
-            "Bias recognition toward the languages you expect on this line."
-          )}
-        />
-
         <Toggle
-          label={t("agentStudio.builder.tabs.stt.strictLanguageHints", "Strict language hints")}
+          label={t("agentStudio.builder.tabs.stt.strictLanguageHints", "Strict language")}
           checked={agent.sttStrictLanguageHints}
           onChange={(v) => onChange({ sttStrictLanguageHints: v })}
           description={t(
             "agentStudio.builder.tabs.stt.strictLanguageHintsHint",
-            "When enabled, restricts recognition to only the languages listed in language hints. Useful when you are certain of the caller's language and want to prevent false detections."
+            "When enabled, recognition is locked to the Language selected above — auto-detection of other languages is disabled. Useful when you are certain of the caller's language and want to prevent false detections."
           )}
         />
       </Collapsible>
@@ -160,17 +147,6 @@ export function SttTab({
             options={STT_MODES}
           />
         </Field>
-
-        <TextAreaField
-          label={t("agentStudio.builder.tabs.stt.fallbackPrompt", "Prompt")}
-          value={agent.sttFallbackPrompt ?? ""}
-          onChange={(v) => onChange({ sttFallbackPrompt: v })}
-          rows={3}
-          hint={t(
-            "agentStudio.builder.tabs.stt.fallbackPromptHint",
-            "Optional context hint to improve transcription accuracy. Useful for domain-specific vocabulary or expected topics."
-          )}
-        />
       </Collapsible>
 
       <FallbackConflictDialog

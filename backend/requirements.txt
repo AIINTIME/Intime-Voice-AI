@@ -46,3 +46,8 @@ livekit-plugins-sarvam==1.8.2
 livekit-plugins-inworld==1.8.2
 livekit-plugins-soniox==1.8.2
 livekit-plugins-silero==1.8.2
+
+# Noise cancellation (Advanced Settings > Engine tab) — installed and constructed against
+# real, verified in a scratch venv alongside the pins above with no resolver conflicts.
+livekit-plugins-ai-coustics==0.3.2
+livekit-plugins-noise-cancellation==0.3.2

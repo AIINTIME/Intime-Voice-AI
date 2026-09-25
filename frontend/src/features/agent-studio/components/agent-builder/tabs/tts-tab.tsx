@@ -24,6 +24,13 @@ import type { AgentRecord } from "@/features/agent-studio/api/agents";
 
 const SAMPLE_TEXT = "Hi, this is your voice agent. This is a sample of how I sound.";
 
+// Which TTS providers' underlying voice engine actually exposes these controls — confirmed by
+// inspecting the real installed livekit-plugins-* packages (see backend's provider_mapping.py).
+// Every other provider's plugin simply has no matching parameter at all, so the dial would be
+// visible but silently do nothing — blurred + explained here instead of leaving that a surprise.
+const TTS_TEMPERATURE_PROVIDERS = new Set(["inworld-tts-1", "sarvam-bulbul"]);
+const TTS_EMOTION_PROVIDERS = new Set(["cartesia-sonic"]);
+
 export function TtsTab({
   agent,
   onChange,
@@ -87,6 +94,18 @@ export function TtsTab({
 
   const primaryNote = agent.ttsPrimaryVoice ? PROVIDER_NOTES[agent.ttsPrimaryVoice] : undefined;
   const fallbackNote = agent.ttsFallbackVoice ? PROVIDER_NOTES[agent.ttsFallbackVoice] : undefined;
+
+  // No provider picked yet -> nothing to compare against, so don't blur pre-emptively.
+  const temperatureSupported = !agent.ttsPrimaryVoice || TTS_TEMPERATURE_PROVIDERS.has(agent.ttsPrimaryVoice);
+  const emotionsSupported = !agent.ttsFallbackVoice || TTS_EMOTION_PROVIDERS.has(agent.ttsFallbackVoice);
+  const temperatureDisabledReason = t(
+    "agentStudio.builder.tabs.tts.temperatureUnsupported",
+    "The selected voice provider doesn't expose a temperature control — this won't have any effect until you pick Inworld or Sarvam."
+  );
+  const emotionsDisabledReason = t(
+    "agentStudio.builder.tabs.tts.emotionsUnsupported",
+    "The selected fallback voice provider doesn't expose emotion controls — this won't have any effect until you pick Cartesia."
+  );
 
   return (
     <TabPanel>
@@ -185,18 +204,27 @@ export function TtsTab({
           step={0.1}
           hint={t("agentStudio.builder.tabs.tts.speakingRateHint", "Speech rate multiplier (0.5–2.0).")}
         />
-        <NumberField
-          label={t("agentStudio.builder.tabs.tts.temperature", "Temperature")}
-          value={agent.ttsTemperature}
-          onChange={(v) => onChange({ ttsTemperature: v })}
-          min={0}
-          max={2}
-          step={0.1}
-          hint={t(
-            "agentStudio.builder.tabs.tts.temperatureHint",
-            "Controls voice randomness (0–2). Higher values sound more natural but less predictable."
-          )}
-        />
+        <div
+          className={temperatureSupported ? undefined : "pointer-events-none opacity-40"}
+          title={temperatureSupported ? undefined : temperatureDisabledReason}
+        >
+          <NumberField
+            label={t("agentStudio.builder.tabs.tts.temperature", "Temperature")}
+            value={agent.ttsTemperature}
+            onChange={(v) => onChange({ ttsTemperature: v })}
+            min={0}
+            max={2}
+            step={0.1}
+            hint={
+              temperatureSupported
+                ? t(
+                    "agentStudio.builder.tabs.tts.temperatureHint",
+                    "Controls voice randomness (0–2). Higher values sound more natural but less predictable."
+                  )
+                : temperatureDisabledReason
+            }
+          />
+        </div>
       </Collapsible>
 
       <Field
@@ -257,16 +285,22 @@ export function TtsTab({
           />
         </Field>
 
-        <MultiSelect
-          label={t("agentStudio.builder.tabs.tts.emotions", "Emotions")}
-          selected={agent.ttsEmotions}
-          onChange={(v) => onChange({ ttsEmotions: v })}
-          options={TTS_EMOTION_OPTIONS}
-          hint={t(
-            "agentStudio.builder.tabs.tts.emotionsHint",
-            "Delivery styles to steer the voice toward, where the provider supports it."
-          )}
-        />
+        <div
+          className={emotionsSupported ? undefined : "pointer-events-none opacity-40"}
+          title={emotionsSupported ? undefined : emotionsDisabledReason}
+        >
+          <MultiSelect
+            label={t("agentStudio.builder.tabs.tts.emotions", "Emotions")}
+            selected={agent.ttsEmotions}
+            onChange={(v) => onChange({ ttsEmotions: v })}
+            options={TTS_EMOTION_OPTIONS}
+            hint={
+              emotionsSupported
+                ? t("agentStudio.builder.tabs.tts.emotionsHint", "Delivery styles to steer the voice toward.")
+                : emotionsDisabledReason
+            }
+          />
+        </div>
       </Collapsible>
 
       <FallbackConflictDialog

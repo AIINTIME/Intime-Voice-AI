@@ -34,6 +34,19 @@ const NOISE_CANCELLATION_OPTIONS: { value: NoiseCancellationType; label: string 
 const msToSec = (ms: number) => Math.round((ms / 1000) * 100) / 100;
 const secToMs = (sec: number) => Math.round(sec * 1000);
 
+// Barge-in Sensitivity is the one dial the LiveKit engine actually reads for interruption
+// strictness — Min Duration/Min Words below are derived from it (not independently settable),
+// since the real API only exposes those two more granular numbers, not a single 0-100 scale.
+// Mirrors app/livekit/agent_session.py::_resolve_interruption_from_sensitivity exactly.
+function sensitivityToMinDuration(sensitivity: number): number {
+  const frac = Math.max(0, Math.min(100, sensitivity)) / 100;
+  return Math.round((1.5 - frac * 1.3) * 100) / 100;
+}
+function sensitivityToMinWords(sensitivity: number): number {
+  const frac = Math.max(0, Math.min(100, sensitivity)) / 100;
+  return Math.round(3 - frac * 3);
+}
+
 export function EngineTab({
   agent,
   onChange,
@@ -43,6 +56,8 @@ export function EngineTab({
 }) {
   const t = useT();
   const isDynamic = agent.endpointingMode === "dynamic";
+  const derivedMinDuration = sensitivityToMinDuration(agent.bargeInSensitivity);
+  const derivedMinWords = sensitivityToMinWords(agent.bargeInSensitivity);
 
   return (
     <TabPanel>
@@ -161,28 +176,28 @@ export function EngineTab({
       />
 
       <div className="grid grid-cols-2 gap-3">
-        <NumberField
-          label={t("agentStudio.builder.tabs.engine.interruptionMinDuration", "Min Duration (seconds)")}
-          value={agent.interruptionMinDurationSec}
-          onChange={(v) => onChange({ interruptionMinDurationSec: v })}
-          min={0}
-          step={0.1}
-          hint={t(
-            "agentStudio.builder.tabs.engine.interruptionMinDurationHint",
-            "Minimum duration of user speech to be considered an interruption."
-          )}
-        />
-        <NumberField
-          label={t("agentStudio.builder.tabs.engine.interruptionMinWords", "Min Words")}
-          value={agent.interruptionMinWords}
-          onChange={(v) => onChange({ interruptionMinWords: v })}
-          min={0}
-          step={1}
-          hint={t(
-            "agentStudio.builder.tabs.engine.interruptionMinWordsHint",
-            "Minimum number of words to be considered an interruption."
-          )}
-        />
+        <div className="pointer-events-none opacity-70">
+          <NumberField
+            label={t("agentStudio.builder.tabs.engine.interruptionMinDuration", "Min Duration (seconds)")}
+            value={derivedMinDuration}
+            onChange={() => {}}
+            hint={t(
+              "agentStudio.builder.tabs.engine.interruptionMinDurationHint",
+              "Auto-computed from Barge-in Sensitivity above — not independently editable."
+            )}
+          />
+        </div>
+        <div className="pointer-events-none opacity-70">
+          <NumberField
+            label={t("agentStudio.builder.tabs.engine.interruptionMinWords", "Min Words")}
+            value={derivedMinWords}
+            onChange={() => {}}
+            hint={t(
+              "agentStudio.builder.tabs.engine.interruptionMinWordsHint",
+              "Auto-computed from Barge-in Sensitivity above — not independently editable."
+            )}
+          />
+        </div>
       </div>
 
       <SectionHeading icon={Waves}>
@@ -213,16 +228,6 @@ export function EngineTab({
           unit="%"
         />
       )}
-
-      <Toggle
-        label={t("agentStudio.builder.tabs.engine.echoCancellation", "Echo Cancellation")}
-        checked={agent.echoCancellation}
-        onChange={(v) => onChange({ echoCancellation: v })}
-        description={t(
-          "agentStudio.builder.tabs.engine.echoCancellationHint",
-          "Suppresses agent audio bleeding back into the caller's mic on speaker-phone calls."
-        )}
-      />
     </TabPanel>
   );
 }

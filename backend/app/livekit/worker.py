@@ -27,6 +27,7 @@ from app.livekit.agent_session import (
     _cached_kb_search_texts,
     attach_call_diagnostics,
     build_agent,
+    build_noise_cancellation,
     build_session,
     speak_protected_greeting,
     watch_caller_silence,
@@ -103,8 +104,16 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             session = build_session(agent_row, ctx.proc.userdata["vad"])
             attach_call_diagnostics(session, call_id)
             has_kb = await asyncio.to_thread(agent_has_kb, agent_row.id)
-            agent = build_agent(agent_row, has_kb=has_kb)
-            await session.start(agent, room=ctx.room)
+            agent = build_agent(agent_row, has_kb=has_kb, vad=ctx.proc.userdata["vad"])
+            noise_cancellation = build_noise_cancellation(agent_row)
+            if noise_cancellation is not None:
+                await session.start(
+                    agent,
+                    room=ctx.room,
+                    room_input_options=agents.RoomInputOptions(noise_cancellation=noise_cancellation),
+                )
+            else:
+                await session.start(agent, room=ctx.room)
 
             greeting_text = await speak_protected_greeting(session, agent_row, call_id)
             transcript_log.append(

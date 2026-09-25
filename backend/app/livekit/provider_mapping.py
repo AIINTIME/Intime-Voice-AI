@@ -32,7 +32,7 @@ without raising" level, which is as far as verification can go without live Live
 from livekit.agents import llm as lk_llm
 from livekit.agents import stt as lk_stt
 from livekit.agents import tts as lk_tts
-from livekit.plugins import anthropic, cartesia, deepgram, elevenlabs, google, inworld, openai, sarvam, soniox
+from livekit.plugins import anthropic, cartesia, deepgram, elevenlabs, google, inworld, openai, sarvam, silero, soniox
 
 from app.config import settings
 
@@ -128,30 +128,63 @@ def _build_llm_leaf(provider_id: str, *, temperature: float | None = None, max_t
     raise UnmappedProvider("llm", provider_id)
 
 
-def _build_stt_leaf(provider_id: str, language: str | None) -> lk_stt.STT:
+# "Strict language" (Agent Builder's STT tab) only forces detect_language=False (or elevenlabs'
+# include_language_detection=False) on vendors whose plugin actually has that concept (confirmed
+# via inspect.signature on the real installed packages) — cartesia/inworld/soniox/sarvam have no
+# such flag at all, so the toggle is a no-op for those (nothing to disable). Left unset (not
+# explicitly True) when not strict, so a vendor's own default behavior is preserved for anyone
+# who's never touched this toggle.
+def _build_stt_leaf(provider_id: str, language: str | None, *, strict: bool = False) -> lk_stt.STT:
     if provider_id == "sarvam-saaras-v3":
         return sarvam.STT(model="saaras:v3", language=language or "en-IN", api_key=settings.sarvam_api_key)
     if provider_id == "openai-gpt-4o-transcribe":
-        return openai.STT(model="gpt-4o-transcribe", api_key=settings.openai_api_key)
+        return openai.STT(model="gpt-4o-transcribe", api_key=settings.openai_api_key, **_openai_stt_kwargs(language, strict))
     if provider_id == "openai-mini-transcribe":
-        return openai.STT(model="gpt-4o-mini-transcribe", api_key=settings.openai_api_key)
+        return openai.STT(
+            model="gpt-4o-mini-transcribe", api_key=settings.openai_api_key, **_openai_stt_kwargs(language, strict)
+        )
     if provider_id == "openai-gpt-transcribe":
-        return openai.STT(model="gpt-transcribe", api_key=settings.openai_api_key)
+        return openai.STT(model="gpt-transcribe", api_key=settings.openai_api_key, **_openai_stt_kwargs(language, strict))
     if provider_id == "openai-whisper-1":
-        return openai.STT(model="whisper-1", api_key=settings.openai_api_key)
+        return openai.STT(model="whisper-1", api_key=settings.openai_api_key, **_openai_stt_kwargs(language, strict))
     if provider_id == "google-stt":
-        return google.STT(languages=language or "en-US")
+        kwargs = {"languages": language} if language else {}
+        if strict:
+            kwargs["detect_language"] = False
+        return google.STT(**kwargs)
     if provider_id == "inworld-stt-1":
-        return inworld.STT(api_key=settings.inworld_api_key)
+        kwargs = {"api_key": settings.inworld_api_key}
+        if language:
+            kwargs["language"] = language
+        return inworld.STT(**kwargs)
     if provider_id == "deepgram-nova-3":
-        return deepgram.STT(model="nova-3", api_key=settings.deepgram_api_key)
+        kwargs = {"model": "nova-3", "api_key": settings.deepgram_api_key}
+        if language:
+            kwargs["language"] = language
+        if strict:
+            kwargs["detect_language"] = False
+        return deepgram.STT(**kwargs)
     if provider_id == "cartesia-ink-whisper":
-        return cartesia.STT(model="ink-whisper", api_key=settings.cartesia_api_key)
+        kwargs = {"model": "ink-whisper", "api_key": settings.cartesia_api_key}
+        if language:
+            kwargs["language"] = language
+        return cartesia.STT(**kwargs)
     if provider_id == "cartesia-ink-2":
-        return cartesia.STT(model="ink-2", api_key=settings.cartesia_api_key)
+        kwargs = {"model": "ink-2", "api_key": settings.cartesia_api_key}
+        if language:
+            kwargs["language"] = language
+        return cartesia.STT(**kwargs)
     if provider_id == "elevenlabs-scribe":
-        return elevenlabs.STT(api_key=settings.elevenlabs_api_key)
+        kwargs = {"api_key": settings.elevenlabs_api_key}
+        if language:
+            kwargs["language_code"] = language
+        if strict:
+            kwargs["include_language_detection"] = False
+        return elevenlabs.STT(**kwargs)
     if provider_id == "soniox-realtime":
+        # soniox.STT takes a single `params: STTOptions | None` object rather than top-level
+        # kwargs (confirmed via inspect.signature) — no language override wired here since that
+        # would mean constructing soniox's own STTOptions type, out of scope for this pass.
         return soniox.STT(api_key=settings.soniox_api_key)
     if provider_id == "smallest-pulse":
         # No official livekit-plugins-* package exists for Smallest AI (confirmed via PyPI
@@ -162,6 +195,15 @@ def _build_stt_leaf(provider_id: str, language: str | None) -> lk_stt.STT:
 
         return SmallestSTT(api_key=settings.smallest_api_key, model="pulse", language=language or "en")
     raise UnmappedProvider("stt", provider_id)
+
+
+def _openai_stt_kwargs(language: str | None, strict: bool) -> dict:
+    kwargs: dict = {}
+    if language:
+        kwargs["language"] = language
+    if strict:
+        kwargs["detect_language"] = False
+    return kwargs
 
 
 class _TTSTuning:
@@ -288,17 +330,37 @@ def build_llm(
     return lk_llm.FallbackAdapter([primary, fallback])
 
 
-def build_stt(primary_id: str | None, fallback_id: str | None, language: str | None = None) -> lk_stt.STT:
+def build_stt(
+    primary_id: str | None,
+    fallback_id: str | None,
+    language: str | None = None,
+    *,
+    strict: bool = False,
+    fallback_language: str | None = None,
+    vad: silero.VAD | None = None,
+) -> lk_stt.STT:
     if not primary_id:
         raise UnmappedProvider("stt", "<none configured>")
-    primary = _build_stt_leaf(primary_id, language)
+    primary = _build_stt_leaf(primary_id, language, strict=strict)
     if not fallback_id:
         return primary
     try:
-        fallback = _build_stt_leaf(fallback_id, language)
+        # fallback_language of "unknown" (the Agent Builder's own sentinel, meaning "automatic
+        # language detection" per that field's own hint text) or unset both mean "no override" —
+        # None here, not primary's language, so the vendor's own auto-detect/default applies.
+        resolved_fallback_language = fallback_language if fallback_language and fallback_language != "unknown" else None
+        fallback = _build_stt_leaf(fallback_id, resolved_fallback_language, strict=strict)
     except UnmappedProvider:
         return primary
-    return lk_stt.FallbackAdapter([primary, fallback])
+    # Real, confirmed bug this fixes: some STT vendors (e.g. openai.STT) don't support real
+    # streaming at all (only one-shot batch recognition) — FallbackAdapter raises immediately at
+    # construction time if handed a non-streaming STT with no way to fake streaming for it. Per
+    # FallbackAdapter's own signature (confirmed via inspect.signature on the real installed
+    # package), passing `vad=` makes it auto-wrap any non-streaming leg in a StreamAdapter (VAD
+    # detects utterance boundaries, batch-recognizes each one) instead of crashing. Confirmed by
+    # actually constructing FallbackAdapter([openai.STT(...)], vad=silero.VAD.load()) — it raises
+    # without `vad=` and succeeds with it.
+    return lk_stt.FallbackAdapter([primary, fallback], vad=vad)
 
 
 def build_tts(

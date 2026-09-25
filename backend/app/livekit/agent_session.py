@@ -107,7 +107,7 @@ class OmniBoundAgent(agents.Agent):
             turn_ctx.add_message(role="system", content=f"Relevant knowledge base context:\n{context_text}")
 
 
-def build_agent(agent_row: AgentModel, *, has_kb: bool) -> OmniBoundAgent:
+def build_agent(agent_row: AgentModel, *, has_kb: bool, vad: silero.VAD) -> OmniBoundAgent:
     system_prompt = _apply_guardrails(agent_row.system_prompt or "", agent_row)
     # No Contact is loaded at LiveKit call setup today, so contact_name/contact_phone are always
     # None here — this call's real purpose is appending UNRESOLVED_TEMPLATE_GUARDRAIL, which stops
@@ -117,7 +117,17 @@ def build_agent(agent_row: AgentModel, *, has_kb: bool) -> OmniBoundAgent:
         instructions=system_prompt,
         agent_row=agent_row,
         has_kb=has_kb,
-        stt=provider_mapping.build_stt(agent_row.stt_primary, agent_row.stt_fallback, agent_row.stt_language),
+        stt=provider_mapping.build_stt(
+            agent_row.stt_primary,
+            agent_row.stt_fallback,
+            agent_row.stt_language,
+            strict=agent_row.stt_strict_language_hints,
+            fallback_language=agent_row.stt_fallback_language,
+            # Fixes a real, confirmed crash: some STT vendors (e.g. OpenAI) don't support
+            # streaming at all, and FallbackAdapter raises at construction time unless given a
+            # VAD to auto-wrap them in a StreamAdapter instead. See build_stt's own docstring.
+            vad=vad,
+        ),
         llm=provider_mapping.build_llm(
             agent_row.llm_primary,
             agent_row.llm_fallback,
@@ -139,13 +149,81 @@ def build_agent(agent_row: AgentModel, *, has_kb: bool) -> OmniBoundAgent:
     )
 
 
-def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession:
-    """LiveKit's own Silero VAD + semantic turn-detector model replace the custom engine's
-    energy/webrtcvad + fixed/dynamic-endpointing heuristics entirely — deliberately not ported,
-    per the migration plan (this is one of the concrete gaps the LiveKit engine can close, not a
-    behavior to preserve).
+def _resolve_turn_detection(model: str) -> str | inference.TurnDetector:
+    """Maps the Agent Builder's Engine tab "Model" field to a real turn_detection value —
+    confirmed via inspect.signature on the real installed package: the real type is
+    Literal["stt", "vad", "realtime_llm", "manual"] | TurnDetector | StreamingTurnDetector, which
+    does NOT match this schema's literal values 1:1 (there is no real "english" vs "multilingual"
+    distinction in the plain string modes).
 
-    `vad` must be a pre-loaded instance from worker.py's prewarm_fnc, not built here —
+    "none" deliberately does NOT map to the real "manual" mode, even though that looks like the
+    literal match for a "No turn detection" label — "manual" means the caller's own code must
+    explicitly signal every turn boundary, and nothing in this codebase does that. Selecting the
+    real "manual" mode would silently and permanently break the agent (it would never detect the
+    caller finished speaking, so it would never reply). Mapped to "vad" instead — the safest
+    always-functional fallback — rather than reproducing a selectable option that can brick a
+    live call with no warning.
+
+    "english_vad"/"multilingual_vad" both use the semantic TurnDetector model (the one already in
+    use here previously) rather than the plain "vad" string, since that model is qualitatively
+    better at real end-of-turn detection than raw VAD. The specific version split is a judgment
+    call, not an officially documented distinction: "multilingual_vad" uses version="v1-mini",
+    the one version whose own source (inference/eot/languages.py's LOCAL_LANGUAGES table) ships
+    explicit per-language thresholds for ar/de/en/es/fr/hi/id/it/ja/ko/nl/pt/tr/zh — relevant
+    here since this project's agents script in Hindi/Bengali-adjacent languages. "english_vad"
+    uses the plain default TurnDetector() (version unset), matching this project's prior,
+    already-verified default behavior."""
+    if model == "vad_only" or model == "none":
+        return "vad"
+    if model == "stt_only":
+        return "stt"
+    if model == "multilingual_vad":
+        return inference.TurnDetector(version="v1-mini")
+    # "english_vad" and any unrecognized value fall back to the pre-existing default.
+    return inference.TurnDetector()
+
+
+def _resolve_endpointing(agent_row: AgentModel) -> dict:
+    """Maps Engine tab fields to a real EndpointingOptions dict (confirmed via
+    inspect.getsource on the real installed package: mode/min_delay/max_delay/alpha, seconds not
+    ms — this project's columns store milliseconds, converted here at the boundary).
+
+    wait_for_more_input's own documented intent (see app/models/agent.py's comment) is narrower
+    than what's wired here — it describes detecting mid-dictation pauses specifically (phone
+    numbers, addresses) and extending the delay just for those. The real API has no such
+    pattern-specific detector; "dynamic" mode's own continuous EMA-based delay scaling (see
+    EndpointingOptions.alpha's docstring) is the closest real behavior that also naturally waits
+    longer through hesitant/paused speech, so wait_for_more_input=True forces dynamic mode
+    (overriding the explicit endpointing_mode field) as the nearest real equivalent, not a literal
+    reproduction of the originally-described heuristic."""
+    mode = "dynamic" if agent_row.wait_for_more_input else agent_row.endpointing_mode
+    if mode == "dynamic":
+        return {
+            "mode": "dynamic",
+            "min_delay": (agent_row.endpointing_min_ms or 500) / 1000,
+            "max_delay": (agent_row.endpointing_max_ms or 3000) / 1000,
+        }
+    return {"mode": "fixed", "min_delay": (agent_row.endpointing_timeout_ms or 500) / 1000}
+
+
+def _sensitivity_to_interruption_thresholds(sensitivity: int | None) -> tuple[float, float]:
+    """Barge-in Sensitivity (0-100, Agent Builder's Engine tab) is the only interruption-
+    strictness dial exposed to the user — the real API instead exposes two separate, more
+    granular numbers (InterruptionOptions.min_duration/min_words). Rather than have three
+    controls that could disagree, sensitivity is the sole source of truth and these two are
+    derived from it: 100% (most sensitive) -> min_duration=0.2s/min_words=0 (barges in almost
+    instantly); 0% (least sensitive) -> min_duration=1.5s/min_words=3 (requires a long, clear
+    interruption). Linear interpolation between. Mirrors engine-tab.tsx's own copy of this exact
+    formula (sensitivityToMinDuration/sensitivityToMinWords) so the UI's live preview matches
+    what the call actually does."""
+    frac = max(0, min(100, sensitivity if sensitivity is not None else 50)) / 100
+    min_duration = round(1.5 - frac * 1.3, 2)
+    min_words = round(3 - frac * 3)
+    return min_duration, min_words
+
+
+def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession:
+    """`vad` must be a pre-loaded instance from worker.py's prewarm_fnc, not built here —
     `silero.VAD.load()` loads real ONNX model weights and initializes a runtime session (measured
     ~0.1-0.35s on a fast dev machine, real CPU-bound work, not I/O wait), and this function used to
     call it fresh on every single call. LiveKit's own event-loop watchdog caught this directly in
@@ -156,35 +234,86 @@ def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession
     worker process at prewarm time (see worker.py's prewarm()) and reusing that same instance for
     every call the process ever handles, per LiveKit's own documented pattern for expensive models.
 
-    `interruption.enabled=True` is set explicitly (not left implicit) after a real test call
-    showed no barge-in behavior at all — confirmed by reading livekit-agents' own source
-    (voice/turn.py) that this is already the framework's default (`_INTERRUPTION_DEFAULTS`), so
-    it was never disabled by configuration in the first place. The real root cause found was the
-    blocking KB-search bug in OmniBoundAgent (see its docstring): that bug froze the whole event
-    loop on every turn for this exact pilot agent (it has a real KB attached), which starves
-    interruption detection right along with everything else sharing that loop, regardless of
-    this setting. Kept explicit here so the next real test isn't ambiguous about whether
-    interruption is off by config or still broken for some other reason.
-
-    Uses `turn_handling=TurnHandlingOptions(...)` (livekit-agents' current, documented API) rather
-    than the older `allow_interruptions=`/`turn_detection=` kwargs, which the installed 1.8.2
-    package's own deprecation warning says will be removed in v2.0 — confirmed by reading the
-    source directly (voice/turn.py's `_migrate_turn_handling`), not guessed."""
+    Every Engine-tab field is now wired (see _resolve_turn_detection/_resolve_endpointing/
+    _sensitivity_to_interruption_thresholds above for the specific, sometimes-approximate
+    mappings and why). `resume_false_interruption=False` is set unconditionally, adaptive mode or
+    not: a real test call previously showed "adaptive" mode misclassify an overlapping-speech
+    attempt as a false interruption and RESUME the agent's original speech from where it paused
+    (resume_false_interruption's own real default is True) — the transcript logged the turn as
+    "Interrupted" but the agent kept talking anyway. That's why this file previously hardcoded
+    mode="vad" and never offered "adaptive" at all. Now that Adaptive Interruption is a real,
+    user-facing toggle, disabling resume_false_interruption is the actual fix for that failure
+    mode (worst case: a false interruption stops the agent, which is a normal, safe outcome)
+    rather than avoiding "adaptive" mode entirely."""
+    min_duration, min_words = _sensitivity_to_interruption_thresholds(agent_row.barge_in_sensitivity)
     return agents.AgentSession(
         vad=vad,
         turn_handling=agents.TurnHandlingOptions(
-            turn_detection=inference.TurnDetector(),
-            # mode="vad" (not the SDK's auto-picked "adaptive") — confirmed by reading
-            # livekit-agents' own source (voice/turn.py's InterruptionOptions/_INTERRUPTION_DEFAULTS)
-            # that "adaptive" mode can classify an overlapping-speech attempt as a "false
-            # interruption" and RESUME the agent's original speech from where it paused
-            # (resume_false_interruption defaults to True). A real test call showed exactly this
-            # symptom — the transcript logged the agent's turn as "Interrupted," but the agent kept
-            # talking anyway. "vad" is the simpler, literal strategy: real speech past the
-            # min_duration/min_words thresholds interrupts immediately, no second-guessing.
-            interruption={"enabled": True, "mode": "vad"},
+            turn_detection=_resolve_turn_detection(agent_row.turn_detection_model),
+            endpointing=_resolve_endpointing(agent_row),
+            interruption={
+                "enabled": True,
+                "mode": "adaptive" if agent_row.adaptive_interruption else "vad",
+                "min_duration": min_duration,
+                "min_words": min_words,
+                "resume_false_interruption": False,
+            },
         ),
     )
+
+
+def build_noise_cancellation(agent_row: AgentModel) -> rtc.FrameProcessor | None:
+    """Maps the Engine tab's Noise Cancellation type/level to a real audio FrameProcessor, passed
+    to session.start(..., room_input_options=RoomInputOptions(noise_cancellation=...)) — not
+    AgentSession itself, confirmed via inspect.signature that RoomInputOptions is where this
+    attaches.
+
+    "ai_coustics_voice_focus" is a real, confirmed plugin (livekit-plugins-ai-coustics) —
+    EnhancerModel.QUAIL_VF_S is used (the "VF" = Voice Focus variant, matching this option's own
+    name, and the "S"/small variant for lower real-time latency over the "L" one). Billed through
+    LiveKit Cloud (Auth.livekit_cloud(), that package's own documented default) — no separate
+    ai-coustics API key needed since this project already has LiveKit Cloud credentials.
+    VadSettings' three fields have no matching Agent Builder controls, so reasonable fixed
+    defaults are used.
+
+    "rnnoise" has no dedicated LiveKit plugin under that exact name (confirmed via a real PyPI
+    lookup) — mapped to livekit-plugins-noise-cancellation's generic, vendor-unbranded NC()
+    option, the closest real equivalent, though it isn't confirmed to literally be RNNoise under
+    the hood.
+
+    Returns None (no processor attached, same as before this was wired at all) on "none", on an
+    unrecognized type, or if construction fails for any reason (e.g. a plugin package not
+    installed in a given deployment) — noise cancellation is a real enhancement, not something
+    that should be able to break call setup if misconfigured."""
+    nc_type = agent_row.noise_cancellation_type
+    if not nc_type or nc_type == "none":
+        return None
+    try:
+        if nc_type == "ai_coustics_voice_focus":
+            from livekit.plugins.ai_coustics import (
+                AICousticsAudioEnhancer,
+                Auth,
+                EnhancerModel,
+                ModelParameters,
+                VadSettings,
+            )
+
+            level = (agent_row.noise_cancellation_level or 80) / 100
+            return AICousticsAudioEnhancer(
+                model=EnhancerModel.QUAIL_VF_S,
+                vad_settings=VadSettings(speech_hold_duration=0.5, sensitivity=0.5, minimum_speech_duration=0.1),
+                model_parameters=ModelParameters(enhancement_level=level),
+                auth=Auth.livekit_cloud(),
+            )
+        if nc_type == "rnnoise":
+            from livekit.plugins import noise_cancellation
+
+            return noise_cancellation.NC()
+    except Exception:
+        logger.exception(
+            "[agent=%s] LIVEKIT_NOISE_CANCELLATION_FAILED type=%s — continuing without it", agent_row.id, nc_type
+        )
+    return None
 
 
 def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID) -> None:

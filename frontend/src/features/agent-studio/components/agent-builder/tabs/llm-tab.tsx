@@ -5,7 +5,6 @@ import { Cpu } from "lucide-react";
 import {
   Collapsible,
   Field,
-  LabeledSelect,
   ModelNote,
   NumberField,
   ProviderSelect,
@@ -13,19 +12,12 @@ import {
   SectionHint,
   SliderField,
   TabPanel,
-  Toggle,
 } from "./shared";
 import { DuplicateFallbackWarning, FallbackConflictDialog, useFallbackGuard } from "./fallback-guard";
 import { PROVIDER_NOTES } from "./provider-notes";
 import { getProviderCatalog, type ProviderInfo } from "@/features/agent-studio/api/providers";
 import { useT } from "@/lib/i18n/language-provider";
-import type { AgentRecord, ThinkingLevel } from "@/features/agent-studio/api/agents";
-
-const THINKING_LEVELS: { value: ThinkingLevel; label: string }[] = [
-  { value: "low", label: "Low" },
-  { value: "medium", label: "Medium" },
-  { value: "high", label: "High" },
-];
+import type { AgentRecord } from "@/features/agent-studio/api/agents";
 
 export function LlmTab({
   agent,
@@ -90,24 +82,6 @@ export function LlmTab({
           step={64}
           hint={t("agentStudio.builder.tabs.llm.maxTokensHint", "Maximum number of tokens to generate.")}
         />
-        <Toggle
-          label={t("agentStudio.builder.tabs.llm.thinking", "Thinking")}
-          checked={agent.llmThinkingEnabled}
-          onChange={(v) => onChange({ llmThinkingEnabled: v })}
-          description={t("agentStudio.builder.tabs.llm.thinkingHint", "Extended thinking for reasoning tasks.")}
-        />
-        {agent.llmThinkingEnabled && (
-          <Field
-            label={t("agentStudio.builder.tabs.llm.thinkingLevel", "Thinking level")}
-            hint={t("agentStudio.builder.tabs.llm.thinkingLevelHint", "Amount of reasoning effort.")}
-          >
-            <LabeledSelect
-              value={agent.llmThinkingLevel}
-              onChange={(v) => onChange({ llmThinkingLevel: v })}
-              options={THINKING_LEVELS}
-            />
-          </Field>
-        )}
       </Collapsible>
 
       <Field
@@ -152,19 +126,6 @@ export function LlmTab({
             "Maximum number of tokens to generate in the response."
           )}
         />
-        <Field
-          label={t("agentStudio.builder.tabs.llm.reasoningEffort", "Reasoning effort")}
-          hint={t(
-            "agentStudio.builder.tabs.llm.reasoningEffortHint",
-            "Amount of additional reasoning budget to allocate."
-          )}
-        >
-          <LabeledSelect
-            value={agent.llmFallbackReasoningEffort}
-            onChange={(v) => onChange({ llmFallbackReasoningEffort: v })}
-            options={THINKING_LEVELS}
-          />
-        </Field>
       </Collapsible>
 
       <FallbackConflictDialog
