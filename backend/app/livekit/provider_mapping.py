@@ -49,26 +49,81 @@ class UnmappedProvider(Exception):
         super().__init__(f"No LiveKit plugin mapping for {category} provider {provider_id!r}")
 
 
-def _build_llm_leaf(provider_id: str) -> lk_llm.LLM:
+def _openai_llm_kwargs(temperature: float | None, max_tokens: int | None) -> dict:
+    # Confirmed via inspect.signature(openai.LLM.__init__) on the real, installed package: this
+    # class's kwarg is max_completion_tokens, not max_tokens.
+    kwargs: dict = {}
+    if temperature is not None:
+        kwargs["temperature"] = temperature
+    if max_tokens is not None:
+        kwargs["max_completion_tokens"] = max_tokens
+    return kwargs
+
+
+def _anthropic_llm_kwargs(temperature: float | None, max_tokens: int | None) -> dict:
+    kwargs: dict = {}
+    if temperature is not None:
+        kwargs["temperature"] = temperature
+    if max_tokens is not None:
+        kwargs["max_tokens"] = max_tokens
+    return kwargs
+
+
+def _google_llm_kwargs(temperature: float | None, max_tokens: int | None) -> dict:
+    # google.LLM's kwarg is max_output_tokens, confirmed the same way as openai's above.
+    kwargs: dict = {}
+    if temperature is not None:
+        kwargs["temperature"] = temperature
+    if max_tokens is not None:
+        kwargs["max_output_tokens"] = max_tokens
+    return kwargs
+
+
+def _build_llm_leaf(provider_id: str, *, temperature: float | None = None, max_tokens: int | None = None) -> lk_llm.LLM:
     if provider_id == "openai-gpt-4o":
-        return openai.LLM(model="gpt-4o", api_key=settings.openai_api_key)
+        return openai.LLM(model="gpt-4o", api_key=settings.openai_api_key, **_openai_llm_kwargs(temperature, max_tokens))
     if provider_id == "openai-gpt-4o-mini":
-        return openai.LLM(model="gpt-4o-mini", api_key=settings.openai_api_key)
+        return openai.LLM(
+            model="gpt-4o-mini", api_key=settings.openai_api_key, **_openai_llm_kwargs(temperature, max_tokens)
+        )
     if provider_id == "gemini-2.5-flash":
-        return google.LLM(model="gemini-flash-latest", api_key=settings.gemini_api_key)
+        return google.LLM(
+            model="gemini-flash-latest", api_key=settings.gemini_api_key, **_google_llm_kwargs(temperature, max_tokens)
+        )
     if provider_id == "claude-sonnet-5":
-        return anthropic.LLM(model="claude-sonnet-5", api_key=settings.anthropic_api_key)
+        return anthropic.LLM(
+            model="claude-sonnet-5", api_key=settings.anthropic_api_key, **_anthropic_llm_kwargs(temperature, max_tokens)
+        )
     if provider_id == "claude-haiku-4-5":
-        return anthropic.LLM(model="claude-haiku-4-5-20251001", api_key=settings.anthropic_api_key)
+        return anthropic.LLM(
+            model="claude-haiku-4-5-20251001",
+            api_key=settings.anthropic_api_key,
+            **_anthropic_llm_kwargs(temperature, max_tokens),
+        )
     if provider_id == "claude-opus-5":
-        return anthropic.LLM(model="claude-opus-5", api_key=settings.anthropic_api_key)
+        return anthropic.LLM(
+            model="claude-opus-5", api_key=settings.anthropic_api_key, **_anthropic_llm_kwargs(temperature, max_tokens)
+        )
     if provider_id == "groq-gpt-oss-120b":
-        return openai.LLM(model="openai/gpt-oss-120b", api_key=settings.groq_api_key, base_url=GROQ_BASE_URL)
+        return openai.LLM(
+            model="openai/gpt-oss-120b",
+            api_key=settings.groq_api_key,
+            base_url=GROQ_BASE_URL,
+            **_openai_llm_kwargs(temperature, max_tokens),
+        )
     if provider_id == "groq-gpt-oss-20b":
-        return openai.LLM(model="openai/gpt-oss-20b", api_key=settings.groq_api_key, base_url=GROQ_BASE_URL)
+        return openai.LLM(
+            model="openai/gpt-oss-20b",
+            api_key=settings.groq_api_key,
+            base_url=GROQ_BASE_URL,
+            **_openai_llm_kwargs(temperature, max_tokens),
+        )
     if provider_id == "openrouter":
         return openai.LLM(
-            model="openai/gpt-4o-mini", api_key=settings.openrouter_api_key, base_url=OPENROUTER_BASE_URL
+            model="openai/gpt-4o-mini",
+            api_key=settings.openrouter_api_key,
+            base_url=OPENROUTER_BASE_URL,
+            **_openai_llm_kwargs(temperature, max_tokens),
         )
     raise UnmappedProvider("llm", provider_id)
 
@@ -109,53 +164,125 @@ def _build_stt_leaf(provider_id: str, language: str | None) -> lk_stt.STT:
     raise UnmappedProvider("stt", provider_id)
 
 
-def _build_tts_leaf(provider_id: str, voice_id: str | None) -> lk_tts.TTS:
+class _TTSTuning:
+    """Advanced TTS tuning knobs from the Agent Builder's Voice & Models tab. Support for each
+    varies by vendor — confirmed per-class via inspect.signature() on the real installed
+    livekit-plugins-* packages, not assumed. Every field here is optional; a vendor whose plugin
+    class has no matching kwarg simply never has it set (its own default applies), rather than
+    raising or silently no-op'ing something the caller thinks took effect."""
+
+    def __init__(
+        self,
+        speaking_rate: float | None = None,
+        temperature: float | None = None,
+        emotions: list[str] | None = None,
+        language: str | None = None,
+    ):
+        self.speaking_rate = speaking_rate
+        self.temperature = temperature
+        self.emotions = emotions
+        self.language = language
+
+
+def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning | None = None) -> lk_tts.TTS:
+    tuning = tuning or _TTSTuning()
     if provider_id == "openai-tts":
-        return openai.TTS(model="tts-1", voice=voice_id or "ash", api_key=settings.openai_api_key)
+        kwargs = {"model": "tts-1", "voice": voice_id or "ash", "api_key": settings.openai_api_key}
+        if tuning.speaking_rate is not None:
+            kwargs["speed"] = tuning.speaking_rate
+        return openai.TTS(**kwargs)
     if provider_id == "openai-gpt-4o-mini-tts":
-        return openai.TTS(model="gpt-4o-mini-tts", voice=voice_id or "ash", api_key=settings.openai_api_key)
+        kwargs = {"model": "gpt-4o-mini-tts", "voice": voice_id or "ash", "api_key": settings.openai_api_key}
+        if tuning.speaking_rate is not None:
+            kwargs["speed"] = tuning.speaking_rate
+        return openai.TTS(**kwargs)
     if provider_id == "openai-tts-hd":
-        return openai.TTS(model="tts-1-hd", voice=voice_id or "ash", api_key=settings.openai_api_key)
+        kwargs = {"model": "tts-1-hd", "voice": voice_id or "ash", "api_key": settings.openai_api_key}
+        if tuning.speaking_rate is not None:
+            kwargs["speed"] = tuning.speaking_rate
+        return openai.TTS(**kwargs)
     if provider_id == "elevenlabs":
+        # elevenlabs.TTS has no speaking-rate/temperature/emotion kwarg at all (confirmed via
+        # inspect.signature) — those only take effect through voice_settings, a per-voice object
+        # this project doesn't currently expose a UI for; language is supported and applied.
         kwargs = {"api_key": settings.elevenlabs_api_key}
         if voice_id:
             kwargs["voice_id"] = voice_id
+        if tuning.language:
+            kwargs["language"] = tuning.language
         return elevenlabs.TTS(**kwargs)
     if provider_id == "cartesia-sonic":
         kwargs = {"model": "sonic-3.6", "api_key": settings.cartesia_api_key}
         if voice_id:
             kwargs["voice"] = voice_id
+        if tuning.speaking_rate is not None:
+            kwargs["speed"] = tuning.speaking_rate
+        if tuning.emotions:
+            kwargs["emotion"] = tuning.emotions
+        if tuning.language:
+            kwargs["language"] = tuning.language
         return cartesia.TTS(**kwargs)
     if provider_id == "inworld-tts-1":
         kwargs = {"api_key": settings.inworld_api_key}
         if voice_id:
             kwargs["voice"] = voice_id
+        if tuning.speaking_rate is not None:
+            kwargs["speaking_rate"] = tuning.speaking_rate
+        if tuning.temperature is not None:
+            kwargs["temperature"] = tuning.temperature
+        if tuning.language:
+            kwargs["language"] = tuning.language
         return inworld.TTS(**kwargs)
     if provider_id == "google-tts":
         kwargs = {}
         if voice_id:
             kwargs["voice_name"] = voice_id
+        if tuning.speaking_rate is not None:
+            kwargs["speaking_rate"] = tuning.speaking_rate
+        if tuning.language:
+            kwargs["language"] = tuning.language
         return google.TTS(**kwargs)
     if provider_id == "deepgram-aura":
+        # deepgram.TTS has no speaking-rate/temperature/emotion/language kwarg at all (confirmed
+        # via inspect.signature) — Aura voices don't expose these controls in this plugin version.
         return deepgram.TTS(model=voice_id or "aura-2-thalia-en", api_key=settings.deepgram_api_key)
     if provider_id == "sarvam-bulbul":
-        return sarvam.TTS(model="bulbul:v3", speaker=voice_id, api_key=settings.sarvam_api_key)
+        kwargs = {"model": "bulbul:v3", "speaker": voice_id, "api_key": settings.sarvam_api_key}
+        if tuning.speaking_rate is not None:
+            kwargs["pace"] = tuning.speaking_rate  # sarvam's own name for this concept
+        if tuning.temperature is not None:
+            kwargs["temperature"] = tuning.temperature
+        if tuning.language:
+            kwargs["target_language_code"] = tuning.language
+        return sarvam.TTS(**kwargs)
     if provider_id == "soniox-tts":
         kwargs = {"model": "tts-rt-v2", "api_key": settings.soniox_api_key}
         if voice_id:
             kwargs["voice"] = voice_id
+        if tuning.speaking_rate is not None:
+            kwargs["speed"] = tuning.speaking_rate
+        if tuning.language:
+            kwargs["language"] = tuning.language
         return soniox.TTS(**kwargs)
     raise UnmappedProvider("tts", provider_id)
 
 
-def build_llm(primary_id: str | None, fallback_id: str | None) -> lk_llm.LLM:
+def build_llm(
+    primary_id: str | None,
+    fallback_id: str | None,
+    *,
+    temperature: float | None = None,
+    max_tokens: int | None = None,
+    fallback_temperature: float | None = None,
+    fallback_max_tokens: int | None = None,
+) -> lk_llm.LLM:
     if not primary_id:
         raise UnmappedProvider("llm", "<none configured>")
-    primary = _build_llm_leaf(primary_id)
+    primary = _build_llm_leaf(primary_id, temperature=temperature, max_tokens=max_tokens)
     if not fallback_id:
         return primary
     try:
-        fallback = _build_llm_leaf(fallback_id)
+        fallback = _build_llm_leaf(fallback_id, temperature=fallback_temperature, max_tokens=fallback_max_tokens)
     except UnmappedProvider:
         return primary
     return lk_llm.FallbackAdapter([primary, fallback])
@@ -179,14 +306,24 @@ def build_tts(
     fallback_id: str | None,
     primary_voice_id: str | None = None,
     fallback_voice_id: str | None = None,
+    *,
+    speaking_rate: float | None = None,
+    temperature: float | None = None,
+    emotions: list[str] | None = None,
+    fallback_language: str | None = None,
 ) -> lk_tts.TTS:
     if not primary_id:
         raise UnmappedProvider("tts", "<none configured>")
-    primary = _build_tts_leaf(primary_id, primary_voice_id)
+    primary = _build_tts_leaf(primary_id, primary_voice_id, _TTSTuning(speaking_rate, temperature, emotions))
     if not fallback_id:
         return primary
     try:
-        fallback = _build_tts_leaf(fallback_id, fallback_voice_id)
+        # Only fallback_language has its own distinct Agent Builder field (see tts-tab.tsx) —
+        # speaking_rate/temperature/emotions apply to both legs identically, matching how the
+        # tab presents them as one set of tuning knobs, not separate primary/fallback ones.
+        fallback = _build_tts_leaf(
+            fallback_id, fallback_voice_id, _TTSTuning(speaking_rate, temperature, emotions, fallback_language)
+        )
     except UnmappedProvider:
         return primary
     return lk_tts.FallbackAdapter([primary, fallback])

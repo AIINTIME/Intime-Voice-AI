@@ -25,7 +25,6 @@ import { TestAgentModal } from "./test-agent-modal";
 
 import { BasicSettingsTab } from "./tabs/basic-settings-tab";
 import { VoiceModelsTab } from "./tabs/voice-models-tab";
-import { FlowTab } from "./tabs/flow-tab";
 import { ToolsCombinedTab } from "./tabs/tools-combined-tab";
 import { TransfersTab } from "./tabs/transfers-tab";
 import { AdvancedSettingsTab } from "./tabs/advanced-settings-tab";
@@ -36,7 +35,6 @@ import { AdvancedAnalyticsTab } from "./tabs/advanced-analytics-tab";
 const internalTabs = [
   "Basic Settings",
   "Voice & Models",
-  "Conversation Flow",
   "Tools",
   "Transfers",
   "Advanced Settings",
@@ -49,7 +47,6 @@ type InternalTab = (typeof internalTabs)[number];
 const internalTabKeys: Record<InternalTab, string> = {
   "Basic Settings": "agentStudio.builder.tabs.basicSettings.tabLabel",
   "Voice & Models": "agentStudio.builder.tabs.voiceModels.tabLabel",
-  "Conversation Flow": "agentStudio.builder.tabs.flow.tabLabel",
   "Tools": "agentStudio.builder.tabs.tools.tabLabel",
   "Transfers": "agentStudio.builder.tabs.transfers.tabLabel",
   "Advanced Settings": "agentStudio.builder.tabs.advancedSettings.tabLabel",
@@ -336,17 +333,16 @@ export function AgentBuilder({
         ))}
       </div>
 
-      {/* Inner content region — the only scroll region while inside the builder (Conversation Flow and Basic Settings manage their own internal scrolling instead) */}
+      {/* Inner content region — the only scroll region while inside the builder (Basic Settings manages its own internal scrolling instead) */}
       <div
         className={cn(
-          activeTab === "Conversation Flow" || activeTab === "Basic Settings"
+          activeTab === "Basic Settings"
             ? "min-h-0 flex-1 overflow-hidden"
             : "scrollbar-thin min-h-0 flex-1 overflow-y-auto"
         )}
       >
         {activeTab === "Basic Settings" && <BasicSettingsTab agent={agent} onChange={patchAgent} />}
         {activeTab === "Voice & Models" && <VoiceModelsTab agent={agent} onChange={patchAgent} />}
-        {activeTab === "Conversation Flow" && <FlowTab />}
         {activeTab === "Tools" &&
           (isCreate ? (
             <SaveFirstNotice message={t("agentStudio.builder.saveFirst.tools", "Save this agent first to attach tools and knowledge bases.")} />

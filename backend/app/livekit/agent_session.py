@@ -118,12 +118,23 @@ def build_agent(agent_row: AgentModel, *, has_kb: bool) -> OmniBoundAgent:
         agent_row=agent_row,
         has_kb=has_kb,
         stt=provider_mapping.build_stt(agent_row.stt_primary, agent_row.stt_fallback, agent_row.stt_language),
-        llm=provider_mapping.build_llm(agent_row.llm_primary, agent_row.llm_fallback),
+        llm=provider_mapping.build_llm(
+            agent_row.llm_primary,
+            agent_row.llm_fallback,
+            temperature=agent_row.temperature,
+            max_tokens=agent_row.max_tokens,
+            fallback_temperature=agent_row.llm_fallback_temperature,
+            fallback_max_tokens=agent_row.llm_fallback_max_tokens,
+        ),
         tts=provider_mapping.build_tts(
             agent_row.tts_primary_voice,
             agent_row.tts_fallback_voice,
             agent_row.tts_primary_voice_id,
             agent_row.tts_fallback_voice_id,
+            speaking_rate=agent_row.tts_speaking_rate,
+            temperature=agent_row.tts_temperature,
+            emotions=agent_row.tts_emotions or None,
+            fallback_language=agent_row.tts_fallback_language,
         ),
     )
 
