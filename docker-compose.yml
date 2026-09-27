@@ -9,6 +9,16 @@ services:
       - "127.0.0.1:8065:8065"
     env_file:
       - .env
+    # The database hostname resolves to both an IPv4 and an IPv6 address, but this VPS/Docker's
+    # default bridge network has no real outbound IPv6 route — glibc's getaddrinfo returns the
+    # AAAA (IPv6) record first, psycopg tries it, and the connection fails with "Network is
+    # unreachable" even though the database itself is fine and reachable over IPv4. Disabling
+    # IPv6 inside the container forces every DNS lookup (DB, LiveKit, OpenAI, etc.) to resolve to
+    # its IPv4 address instead, which does have a real route out. Confirmed as the real cause via
+    # this exact traceback in production (2026-09-27): psycopg.OperationalError on a
+    # 2406:da18:...:5432 address from app/services/scheduler.py's DB poll.
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=1
 
   livekit-worker:
     # Same image as `backend` (one Dockerfile, one requirements.txt for the whole repo now that
@@ -25,6 +35,10 @@ services:
       - .env
     depends_on:
       - backend
+    # Same real IPv6-unreachable issue as `backend` (see its comment above) — this worker also
+    # connects to the database directly (app.database.SessionLocal), so it needs the same fix.
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=1
 
   frontend:
     build:
