@@ -4,9 +4,20 @@ import { useEffect, useState } from "react";
 import { PhoneCall, Loader2 } from "lucide-react";
 import { TelephonyPageHeader, ContentRegion } from "@/features/telephony/components/telephony-shell";
 import { GlassCard } from "@/components/ui/glass-card";
-import { listPhoneNumbers, updatePhoneNumber, type PhoneNumberRecord } from "@/features/telephony/api/phone-numbers";
+import {
+  listPhoneNumbers,
+  updatePhoneNumber,
+  type PhoneNumberCallType,
+  type PhoneNumberRecord,
+} from "@/features/telephony/api/phone-numbers";
 import { listAgents, type AgentRecord } from "@/features/agent-studio/api/agents";
 import { useT } from "@/lib/i18n/language-provider";
+
+const CALL_TYPE_OPTIONS: { value: PhoneNumberCallType; label: string }[] = [
+  { value: "inbound", label: "Handle Inbound Calls" },
+  { value: "outbound", label: "Handle Outbound Calls" },
+  { value: "both", label: "Handle Both" },
+];
 
 export default function AgentMappingPage() {
   const t = useT();
@@ -42,6 +53,20 @@ export default function AgentMappingPage() {
     }
   }
 
+  async function handleCallTypeChange(number: PhoneNumberRecord, callType: PhoneNumberCallType) {
+    setSavingId(number.id);
+    const previous = number.callType;
+    setNumbers((prev) => prev.map((n) => (n.id === number.id ? { ...n, callType } : n)));
+    try {
+      const updated = await updatePhoneNumber(number.id, { callType });
+      setNumbers((prev) => prev.map((n) => (n.id === number.id ? updated : n)));
+    } catch {
+      setNumbers((prev) => prev.map((n) => (n.id === number.id ? { ...n, callType: previous } : n)));
+    } finally {
+      setSavingId(null);
+    }
+  }
+
   async function handleEnabledChange(number: PhoneNumberRecord, enabled: boolean) {
     setSavingId(number.id);
     setNumbers((prev) => prev.map((n) => (n.id === number.id ? { ...n, enabled } : n)));
@@ -72,13 +97,14 @@ export default function AgentMappingPage() {
           </div>
         ) : (
           <GlassCard className="flex flex-col divide-y divide-ink/10 p-0 dark:divide-white/10">
-            <div className="grid grid-cols-[1fr_1fr_auto] gap-3 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+            <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-3 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
               <span>{t("telephony.agentMapping.number", "Phone Number")}</span>
               <span>{t("telephony.agentMapping.agent", "Assigned Agent")}</span>
+              <span>{t("telephony.agentMapping.type", "Type")}</span>
               <span>{t("telephony.agentMapping.enabled", "Enabled")}</span>
             </div>
             {numbers.map((number) => (
-              <div key={number.id} className="grid grid-cols-[1fr_1fr_auto] items-center gap-3 px-5 py-4">
+              <div key={number.id} className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-3 px-5 py-4">
                 <div>
                   <p className="font-mono text-sm font-medium text-ink dark:text-ink-dark">{number.number}</p>
                   {number.label && <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{number.label}</p>}
@@ -98,6 +124,17 @@ export default function AgentMappingPage() {
                   </select>
                   {savingId === number.id && <Loader2 size={14} className="shrink-0 animate-spin text-ink-muted" />}
                 </div>
+                <select
+                  value={number.callType}
+                  onChange={(e) => handleCallTypeChange(number, e.target.value as PhoneNumberCallType)}
+                  className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+                >
+                  {CALL_TYPE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {t(`telephony.agentMapping.callType.${opt.value}`, opt.label)}
+                    </option>
+                  ))}
+                </select>
                 <label className="flex cursor-pointer items-center justify-center">
                   <input
                     type="checkbox"

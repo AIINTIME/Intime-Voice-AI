@@ -15,11 +15,31 @@ import logging
 import uuid
 
 from livekit import api
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.config import LIVEKIT_AGENT_NAME
+from app.models.phone_number import PhoneNumber
 from app.services.livekit_dispatch import build_lk_api
 
 logger = logging.getLogger("livekit_inbound")
+
+
+def resolve_outbound_caller_number(db: Session, agent_id: uuid.UUID | None) -> str | None:
+    """The real Caller ID an outbound call should present, if the placing agent has a Telephony
+    number assigned with Type "Handle Outbound Calls" or "Handle Both" — see
+    app/services/livekit_dispatch.py::place_call's `from_number` param. Returns None (trunk's
+    own default caller id, unchanged prior behavior) if the agent has no such number, or none at
+    all."""
+    if not agent_id:
+        return None
+    return db.scalar(
+        select(PhoneNumber.number).where(
+            PhoneNumber.agent_id == agent_id,
+            PhoneNumber.enabled.is_(True),
+            PhoneNumber.call_type.in_(("outbound", "both")),
+        )
+    )
 
 
 async def provision_inbound_number(*, number: str, phone_number_id: uuid.UUID, label: str | None) -> tuple[str, str]:

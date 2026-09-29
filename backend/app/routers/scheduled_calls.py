@@ -12,6 +12,7 @@ from app.models.scheduled_call import ScheduledCall
 from app.schemas.scheduled_call import ScheduleCallsRequest, ScheduleCallsResponse, ScheduledCallResult
 from app.services import livekit_dispatch
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot
+from app.services.livekit_inbound import resolve_outbound_caller_number
 
 logger = logging.getLogger("scheduled_calls")
 
@@ -92,8 +93,9 @@ def schedule_calls(payload: ScheduleCallsRequest, db: Session = Depends(get_db))
             logger.info("[call=%s] DB_COMMITTED_BEFORE_LIVEKIT", call.id)
 
             logger.info("[call=%s] LIVEKIT_REQUEST_SENT", call.id)
+            from_number = resolve_outbound_caller_number(db, payload.agent_id)
             try:
-                result = livekit_dispatch.place_call_sync(to=contact.phone, call_id=call.id)
+                result = livekit_dispatch.place_call_sync(to=contact.phone, call_id=call.id, from_number=from_number)
             except livekit_dispatch.LiveKitNotConfigured as e:
                 call.disposition = "failed"
                 call.ended_at = datetime.now(timezone.utc)

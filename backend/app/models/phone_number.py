@@ -26,6 +26,12 @@ class PhoneNumber(Base):
         UUID(as_uuid=True), ForeignKey("agents.id"), nullable=True
     )
     enabled: Mapped[bool] = mapped_column(Boolean, server_default="true", nullable=False)
+    # "inbound" (default): a real LiveKit inbound trunk/dispatch rule is provisioned so this
+    # number rings into the assigned agent. "outbound": no inbound trunk is provisioned at all —
+    # instead this number is used as the real Caller ID when the assigned agent places an
+    # outbound call (see app/services/livekit_dispatch.py::place_call's sip_from_header use).
+    # "both": both behaviors for the same number/agent pair.
+    call_type: Mapped[str] = mapped_column(String, server_default="inbound", nullable=False)
 
     # Real LiveKit SIP resources this number is currently registered as — None until the number
     # has been assigned to an agent at least once (a number with no agent assigned has no real

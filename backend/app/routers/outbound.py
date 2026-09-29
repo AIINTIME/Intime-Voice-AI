@@ -10,6 +10,7 @@ from app.models.call import Call
 from app.schemas.telephony import PlaceCallRequest, PlaceCallResponse
 from app.services import livekit_dispatch
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot
+from app.services.livekit_inbound import resolve_outbound_caller_number
 
 logger = logging.getLogger("outbound")
 
@@ -29,6 +30,14 @@ def _mark_call_failed(call_id: uuid.UUID, error: str) -> None:
             call.ended_at = datetime.now(timezone.utc)
             db.commit()
         logger.warning("[call=%s] LIVEKIT_REQUEST_FAILED: %s", call_id, error)
+    finally:
+        db.close()
+
+
+def _resolve_outbound_caller_number(agent_id: uuid.UUID | None) -> str | None:
+    db = SessionLocal()
+    try:
+        return resolve_outbound_caller_number(db, agent_id)
     finally:
         db.close()
 
@@ -79,10 +88,11 @@ async def trigger_outbound_call(payload: PlaceCallRequest):
     worker job later recovers which Agent (if any) is attached to this specific call."""
     agent_id = uuid.UUID(payload.agent_id) if payload.agent_id else None
     call_id = await asyncio.to_thread(_reserve_and_create_call, agent_id)
+    from_number = await asyncio.to_thread(_resolve_outbound_caller_number, agent_id)
 
     logger.info("[call=%s] LIVEKIT_REQUEST_SENT", call_id)
     try:
-        result = await livekit_dispatch.place_call(to=payload.to, call_id=call_id)
+        result = await livekit_dispatch.place_call(to=payload.to, call_id=call_id, from_number=from_number)
     except livekit_dispatch.LiveKitNotConfigured as e:
         _mark_call_failed(call_id, str(e))
         raise HTTPException(status_code=400, detail=str(e)) from e

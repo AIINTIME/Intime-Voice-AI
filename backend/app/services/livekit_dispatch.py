@@ -62,12 +62,19 @@ def build_lk_api() -> api.LiveKitAPI:
     )
 
 
-async def place_call(to: str, call_id: uuid.UUID) -> dict:
+async def place_call(to: str, call_id: uuid.UUID, *, from_number: str | None = None) -> dict:
     """Creates a LiveKit room (named after our own call_id, so the dispatched agent worker job
     can recover the matching Agent/Call row from the room name alone — see
     app/livekit/worker.py's `_call_id_from_room_name`) and asks LiveKit to dial `to` into it via
     the configured Vobiz SIP trunk. Returns a dict with a "request_uuid"-equivalent identifier so
     the caller (app/routers/outbound.py) can store it on the Call row.
+
+    `from_number` overrides the SIP From header (the Caller ID the callee sees) — passed by the
+    caller when the placing agent has a Telephony "Handle Outbound"/"Handle Both" number assigned
+    (app/services/livekit_inbound.py::resolve_outbound_caller_number). None (the default) leaves
+    the trunk's own configured caller id in place, unchanged from this function's original
+    behavior. Kept as a plain string param rather than resolving it here — this module stays
+    LiveKit-API-only with no DB dependency of its own, same as before this feature existed.
     """
     room_name = f"call-{call_id}"
     lk_api = build_lk_api()
@@ -78,6 +85,7 @@ async def place_call(to: str, call_id: uuid.UUID) -> dict:
                 sip_call_to=to,
                 room_name=room_name,
                 participant_identity=f"caller-{call_id}",
+                sip_from_header=api.SIPNamedDest(raw=from_number) if from_number else None,
             )
         )
         logger.info("[call=%s] LIVEKIT_SIP_PARTICIPANT_CREATED room=%s", call_id, room_name)
@@ -92,13 +100,13 @@ async def place_call(to: str, call_id: uuid.UUID) -> dict:
     return {"request_uuid": participant.participant_id, "room_name": room_name}
 
 
-def place_call_sync(to: str, call_id: uuid.UUID) -> dict:
+def place_call_sync(to: str, call_id: uuid.UUID, *, from_number: str | None = None) -> dict:
     """Sync wrapper around place_call() for the two call-placement sites that are plain (sync)
     functions rather than async FastAPI routes — scheduled_calls.py's immediate-call branch and
     scheduler.py's due-call poller. Both already run off the event loop (a threadpool-run sync
     route, and a function invoked via asyncio.to_thread), so asyncio.run() here is safe: it starts
     a fresh event loop in that thread rather than colliding with one already running there."""
-    return asyncio.run(place_call(to=to, call_id=call_id))
+    return asyncio.run(place_call(to=to, call_id=call_id, from_number=from_number))
 
 
 async def end_call(room_name: str) -> None:

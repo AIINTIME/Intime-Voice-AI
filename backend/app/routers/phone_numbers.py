@@ -24,6 +24,7 @@ def _to_out(db: Session, phone: PhoneNumber) -> PhoneNumberOut:
         agent_id=phone.agent_id,
         agent_name=agent_name,
         enabled=phone.enabled,
+        call_type=phone.call_type,
         provisioned=bool(phone.livekit_inbound_trunk_id and phone.livekit_dispatch_rule_id),
         created_at=phone.created_at,
         updated_at=phone.updated_at,
@@ -32,9 +33,11 @@ def _to_out(db: Session, phone: PhoneNumber) -> PhoneNumberOut:
 
 async def _reprovision(db: Session, phone: PhoneNumber) -> None:
     """Tears down whatever LiveKit resources this number currently has (if any), then — if it's
-    enabled and has an agent assigned — provisions fresh ones. A number with no agent assigned, or
-    a disabled one, is left with no real LiveKit resources at all, since there's nothing valid to
-    route an inbound call to."""
+    enabled, has an agent assigned, AND its Type includes "inbound" — provisions fresh ones.
+    "outbound"-only numbers deliberately get no LiveKit inbound trunk/dispatch rule at all: they're
+    never meant to ring in, only to be used as the agent's outbound Caller ID (see
+    app/services/livekit_dispatch.py::place_call). A number with no agent assigned, a disabled
+    one, or an outbound-only one is left with no real LiveKit inbound resources."""
     if phone.livekit_inbound_trunk_id or phone.livekit_dispatch_rule_id:
         await deprovision_inbound_number(
             trunk_id=phone.livekit_inbound_trunk_id, dispatch_rule_id=phone.livekit_dispatch_rule_id
@@ -42,7 +45,7 @@ async def _reprovision(db: Session, phone: PhoneNumber) -> None:
         phone.livekit_inbound_trunk_id = None
         phone.livekit_dispatch_rule_id = None
 
-    if phone.enabled and phone.agent_id:
+    if phone.enabled and phone.agent_id and phone.call_type in ("inbound", "both"):
         trunk_id, rule_id = await provision_inbound_number(
             number=phone.number, phone_number_id=phone.id, label=phone.label
         )
@@ -66,7 +69,9 @@ async def create_phone_number(payload: PhoneNumberCreate, db: Session = Depends(
     if payload.agent_id and not db.get(Agent, payload.agent_id):
         raise HTTPException(status_code=404, detail="Agent not found")
 
-    phone = PhoneNumber(number=payload.number, label=payload.label, agent_id=payload.agent_id)
+    phone = PhoneNumber(
+        number=payload.number, label=payload.label, agent_id=payload.agent_id, call_type=payload.call_type
+    )
     db.add(phone)
     db.commit()
     db.refresh(phone)
@@ -77,9 +82,9 @@ async def create_phone_number(payload: PhoneNumberCreate, db: Session = Depends(
 
 @router.patch("/{phone_id}", response_model=PhoneNumberOut)
 async def update_phone_number(phone_id: uuid.UUID, payload: PhoneNumberUpdate, db: Session = Depends(get_db)):
-    """Reassigning the agent, or toggling enabled, both change which (if any) LiveKit dispatch
-    rule should exist for this number — so any change here re-provisions from scratch rather than
-    trying to patch the live LiveKit resources in place."""
+    """Reassigning the agent, toggling enabled, or changing Type all change which (if any)
+    LiveKit dispatch rule should exist for this number — so any change here re-provisions from
+    scratch rather than trying to patch the live LiveKit resources in place."""
     phone = db.get(PhoneNumber, phone_id)
     if not phone:
         raise HTTPException(status_code=404, detail="Phone number not found")
@@ -88,7 +93,7 @@ async def update_phone_number(phone_id: uuid.UUID, payload: PhoneNumberUpdate, d
     if "agent_id" in updates and updates["agent_id"] and not db.get(Agent, updates["agent_id"]):
         raise HTTPException(status_code=404, detail="Agent not found")
 
-    needs_reprovision = "agent_id" in updates or "enabled" in updates
+    needs_reprovision = "agent_id" in updates or "enabled" in updates or "call_type" in updates
     for field, value in updates.items():
         setattr(phone, field, value)
     db.commit()

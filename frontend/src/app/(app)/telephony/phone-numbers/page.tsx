@@ -108,13 +108,22 @@ function NumberCard({ number, onDelete }: { number: PhoneNumberRecord; onDelete:
         )}
       </div>
 
-      <div className="mt-auto flex items-center gap-2 border-t border-ink/10 pt-3 dark:border-white/10">
+      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3 dark:border-white/10">
         {!number.enabled ? (
           <StatusPill status="neutral">{t("telephony.phoneNumbers.disabled", "Disabled")}</StatusPill>
+        ) : number.callType === "outbound" ? (
+          <StatusPill status={number.agentName ? "success" : "warning"}>
+            {number.agentName
+              ? t("telephony.phoneNumbers.outboundOnly", "Outbound Caller ID")
+              : t("telephony.phoneNumbers.outboundNoAgent", "No agent — inactive")}
+          </StatusPill>
         ) : number.provisioned ? (
           <StatusPill status="success">{t("telephony.phoneNumbers.live", "Live")}</StatusPill>
         ) : (
           <StatusPill status="warning">{t("telephony.phoneNumbers.unassigned", "Not receiving calls")}</StatusPill>
+        )}
+        {number.callType === "both" && (
+          <StatusPill status="neutral">{t("telephony.phoneNumbers.alsoOutbound", "+ Outbound Caller ID")}</StatusPill>
         )}
       </div>
     </GlassCard>
