@@ -96,35 +96,13 @@ function NumberCard({ number, onDelete }: { number: PhoneNumberRecord; onDelete:
 
       {number.label && <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{number.label}</p>}
 
-      <div className="flex items-center gap-2">
-        {number.agentName ? (
-          <span className="rounded-full bg-ink/5 px-2.5 py-1 text-xs text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted">
-            → {number.agentName}
-          </span>
-        ) : (
-          <span className="text-xs text-ink-muted dark:text-ink-dark-muted">
-            {t("telephony.phoneNumbers.noAgent", "No agent assigned")}
-          </span>
-        )}
-      </div>
-
-      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3 dark:border-white/10">
-        {!number.enabled ? (
-          <StatusPill status="neutral">{t("telephony.phoneNumbers.disabled", "Disabled")}</StatusPill>
-        ) : number.callType === "outbound" ? (
-          <StatusPill status={number.agentName ? "success" : "warning"}>
-            {number.agentName
-              ? t("telephony.phoneNumbers.outboundOnly", "Outbound Caller ID")
-              : t("telephony.phoneNumbers.outboundNoAgent", "No agent — inactive")}
-          </StatusPill>
-        ) : number.provisioned ? (
-          <StatusPill status="success">{t("telephony.phoneNumbers.live", "Live")}</StatusPill>
-        ) : (
-          <StatusPill status="warning">{t("telephony.phoneNumbers.unassigned", "Not receiving calls")}</StatusPill>
-        )}
-        {number.callType === "both" && (
-          <StatusPill status="neutral">{t("telephony.phoneNumbers.alsoOutbound", "+ Outbound Caller ID")}</StatusPill>
-        )}
+      <div className="mt-auto flex items-center gap-2 border-t border-ink/10 pt-3 dark:border-white/10">
+        <StatusPill status={number.enabled ? "success" : "neutral"}>
+          {number.enabled ? t("telephony.phoneNumbers.enabled", "Enabled") : t("telephony.phoneNumbers.disabled", "Disabled")}
+        </StatusPill>
+        <span className="text-xs text-ink-muted dark:text-ink-dark-muted">
+          {t("telephony.phoneNumbers.seeAgentMapping", "See Agent Mapping for routing")}
+        </span>
       </div>
     </GlassCard>
   );

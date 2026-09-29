@@ -22,20 +22,18 @@ class PhoneNumber(Base):
     )
     number: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)
     label: Mapped[str | None] = mapped_column(String, nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default="true", nullable=False)
+
+    # Which agent(s) use this number, for what direction, now live entirely in
+    # app/models/agent_routing_rule.py::AgentRoutingRule (a real many-to-many: one number can
+    # have several outbound rules from different agents, plus at most one inbound rule). The four
+    # columns below are this table's *retired* one-number-one-agent design — kept, unused, rather
+    # than dropped via migration (same established pattern as every other retired field on this
+    # schema; f19c8a3d7e42's migration backfills any real data here into AgentRoutingRule once).
     agent_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("agents.id"), nullable=True
     )
-    enabled: Mapped[bool] = mapped_column(Boolean, server_default="true", nullable=False)
-    # "inbound" (default): a real LiveKit inbound trunk/dispatch rule is provisioned so this
-    # number rings into the assigned agent. "outbound": no inbound trunk is provisioned at all —
-    # instead this number is used as the real Caller ID when the assigned agent places an
-    # outbound call (see app/services/livekit_dispatch.py::place_call's sip_from_header use).
-    # "both": both behaviors for the same number/agent pair.
     call_type: Mapped[str] = mapped_column(String, server_default="inbound", nullable=False)
-
-    # Real LiveKit SIP resources this number is currently registered as — None until the number
-    # has been assigned to an agent at least once (a number with no agent assigned has no real
-    # LiveKit trunk/rule yet, since there's nothing to dispatch an inbound call to).
     livekit_inbound_trunk_id: Mapped[str | None] = mapped_column(String, nullable=True)
     livekit_dispatch_rule_id: Mapped[str | None] = mapped_column(String, nullable=True)
 

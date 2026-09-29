@@ -87,8 +87,23 @@ async def trigger_outbound_call(payload: PlaceCallRequest):
     the LiveKit room name (`call-{call_id}`, see livekit_dispatch.py), which is how the dispatched
     worker job later recovers which Agent (if any) is attached to this specific call."""
     agent_id = uuid.UUID(payload.agent_id) if payload.agent_id else None
+
+    # Enforced going forward (2026-09-29): an agent must have a real Telephony "Agent Mapping"
+    # outbound rule before it can place a call at all — checked before reserving a call slot or
+    # creating a Call row, so a doomed request never occupies either. Agent-less calls (no
+    # agent_id at all) are unaffected; this only blocks a *named* agent with no assigned number.
+    if agent_id is not None:
+        from_number = await asyncio.to_thread(_resolve_outbound_caller_number, agent_id)
+        if from_number is None:
+            raise HTTPException(
+                status_code=400,
+                detail="This agent has no outbound phone number assigned. Add one under "
+                "Telephony → Agent Mapping before placing outbound calls.",
+            )
+    else:
+        from_number = None
+
     call_id = await asyncio.to_thread(_reserve_and_create_call, agent_id)
-    from_number = await asyncio.to_thread(_resolve_outbound_caller_number, agent_id)
 
     logger.info("[call=%s] LIVEKIT_REQUEST_SENT", call_id)
     try:

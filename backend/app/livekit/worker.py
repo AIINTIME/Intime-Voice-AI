@@ -43,6 +43,7 @@ from app.livekit.agent_session import (
 )
 from app.livekit.call_finalizer import finalize_livekit_call
 from app.models.agent import Agent as AgentModel
+from app.models.agent_routing_rule import AgentRoutingRule
 from app.models.call import Call
 from app.models.contact import Contact
 from app.models.phone_number import PhoneNumber
@@ -88,16 +89,18 @@ def _call_id_from_room_name(room_name: str) -> uuid.UUID | None:
         return None
 
 
-def _phone_number_id_from_job_metadata(metadata: str | None) -> uuid.UUID | None:
+def _routing_rule_id_from_job_metadata(metadata: str | None) -> uuid.UUID | None:
     """Real LiveKit job metadata for an inbound call — set by app/services/livekit_inbound.py's
     dispatch rule (`room_config.agents[].metadata`) at provisioning time, confirmed via
     inspecting the installed package that `JobContext.job.metadata` carries this through
     unchanged to the dispatched worker. This is the only routing signal used for inbound — no
-    guessing from the room name or SIP headers."""
+    guessing from the room name or SIP headers. Identifies the specific AgentRoutingRule (not
+    just the phone number) since a number can now have rules for multiple agents — see
+    app/models/agent_routing_rule.py."""
     if not metadata:
         return None
     try:
-        return uuid.UUID(json.loads(metadata)["phone_number_id"])
+        return uuid.UUID(json.loads(metadata)["routing_rule_id"])
     except (ValueError, KeyError, TypeError, json.JSONDecodeError):
         return None
 
@@ -115,20 +118,24 @@ def _caller_phone_from_room(room: rtc.Room) -> str | None:
     return None
 
 
-def _create_inbound_call(db, phone_number_id: uuid.UUID, caller_phone: str | None) -> tuple[uuid.UUID, AgentModel] | None:
+def _create_inbound_call(db, routing_rule_id: uuid.UUID, caller_phone: str | None) -> tuple[uuid.UUID, AgentModel] | None:
     """No Call row exists yet for an inbound call — nobody on our side dialed out — so this
-    creates one on the spot, resolving which Agent to use from the Telephony "Agent Mapping"
-    assignment (app/models/phone_number.py) the dispatch rule's embedded metadata points at.
-    Returns None (logged, caller hangs up gracefully by the entrypoint returning) if the number's
-    mapping is missing, disabled, or was deleted/reassigned after the dispatch rule was created
-    but before this particular call landed."""
-    phone = db.get(PhoneNumber, phone_number_id)
-    if not phone or not phone.enabled or not phone.agent_id:
-        logger.warning("LIVEKIT_INBOUND_NO_AGENT_MAPPED phone_number_id=%s", phone_number_id)
+    creates one on the spot, resolving which Agent to use from the specific Telephony "Agent
+    Mapping" rule (app/models/agent_routing_rule.py::AgentRoutingRule) the dispatch rule's
+    embedded metadata points at. Returns None (logged, caller hangs up gracefully by the
+    entrypoint returning) if that rule was disabled/deleted, or its number/agent was, after the
+    dispatch rule was created but before this particular call landed."""
+    rule = db.get(AgentRoutingRule, routing_rule_id)
+    if not rule or not rule.enabled or rule.direction != "inbound":
+        logger.warning("LIVEKIT_INBOUND_RULE_MISSING routing_rule_id=%s", routing_rule_id)
         return None
-    agent_row = db.get(AgentModel, phone.agent_id)
+    phone = db.get(PhoneNumber, rule.phone_number_id)
+    if not phone or not phone.enabled:
+        logger.warning("[rule=%s] LIVEKIT_INBOUND_NUMBER_DISABLED", routing_rule_id)
+        return None
+    agent_row = db.get(AgentModel, rule.agent_id)
     if not agent_row or agent_row.deleted_at is not None:
-        logger.warning("[phone=%s] LIVEKIT_INBOUND_AGENT_MISSING agent_id=%s", phone.number, phone.agent_id)
+        logger.warning("[phone=%s] LIVEKIT_INBOUND_AGENT_MISSING agent_id=%s", phone.number, rule.agent_id)
         return None
 
     call = Call(
@@ -172,14 +179,14 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             else:
                 # Inbound — no pre-existing Call row; resolve which agent answers from the
                 # dispatch rule's job metadata and create the Call row now.
-                phone_number_id = _phone_number_id_from_job_metadata(ctx.job.metadata)
-                if phone_number_id is None:
+                routing_rule_id = _routing_rule_id_from_job_metadata(ctx.job.metadata)
+                if routing_rule_id is None:
                     logger.warning(
                         "LIVEKIT_JOB_UNRECOGNIZED_ROOM room=%s — not one of our calls, skipping", ctx.room.name
                     )
                     return
                 caller_phone = _caller_phone_from_room(ctx.room)
-                resolved = _create_inbound_call(db, phone_number_id, caller_phone)
+                resolved = _create_inbound_call(db, routing_rule_id, caller_phone)
                 if resolved is None:
                     return
                 call_id, agent_row = resolved

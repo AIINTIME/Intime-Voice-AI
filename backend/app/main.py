@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routers import (
+    agent_routing_rules,
     agents,
     background_audio,
     calls,
@@ -63,6 +64,7 @@ app.include_router(scheduled_calls.router)
 app.include_router(tools.router)
 app.include_router(background_audio.router)
 app.include_router(phone_numbers.router)
+app.include_router(agent_routing_rules.router)
 
 
 @app.get("/health")

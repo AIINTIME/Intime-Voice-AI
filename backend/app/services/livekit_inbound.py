@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import LIVEKIT_AGENT_NAME
+from app.models.agent_routing_rule import AgentRoutingRule
 from app.models.phone_number import PhoneNumber
 from app.services.livekit_dispatch import build_lk_api
 
@@ -26,31 +27,33 @@ logger = logging.getLogger("livekit_inbound")
 
 
 def resolve_outbound_caller_number(db: Session, agent_id: uuid.UUID | None) -> str | None:
-    """The real Caller ID an outbound call should present, if the placing agent has a Telephony
-    number assigned with Type "Handle Outbound Calls" or "Handle Both" — see
-    app/services/livekit_dispatch.py::place_call's `from_number` param. Returns None (trunk's
-    own default caller id, unchanged prior behavior) if the agent has no such number, or none at
-    all."""
+    """The real Caller ID an outbound call should present — the phone number behind this agent's
+    enabled "outbound" AgentRoutingRule, if any (see app/services/livekit_dispatch.py::place_call's
+    `from_number` param). Returns None (trunk's own default caller id) if the agent has no such
+    rule."""
     if not agent_id:
         return None
     return db.scalar(
-        select(PhoneNumber.number).where(
-            PhoneNumber.agent_id == agent_id,
+        select(PhoneNumber.number)
+        .join(AgentRoutingRule, AgentRoutingRule.phone_number_id == PhoneNumber.id)
+        .where(
+            AgentRoutingRule.agent_id == agent_id,
+            AgentRoutingRule.direction == "outbound",
+            AgentRoutingRule.enabled.is_(True),
             PhoneNumber.enabled.is_(True),
-            PhoneNumber.call_type.in_(("outbound", "both")),
         )
     )
 
 
-async def provision_inbound_number(*, number: str, phone_number_id: uuid.UUID, label: str | None) -> tuple[str, str]:
+async def provision_inbound_number(*, number: str, routing_rule_id: uuid.UUID, label: str | None) -> tuple[str, str]:
     """Creates a real SIP inbound trunk for `number`, then a dispatch rule that auto-dispatches
-    our worker into a fresh room per call, with this row's own id embedded as job metadata —
-    app/livekit/worker.py reads that metadata to know which Agent to load, without needing to
-    parse or guess anything from the call itself. Returns (trunk_id, dispatch_rule_id).
+    our worker into a fresh room per call, with this AgentRoutingRule's own id embedded as job
+    metadata — app/livekit/worker.py reads that metadata to know which Agent to load, without
+    needing to parse or guess anything from the call itself. Returns (trunk_id, dispatch_rule_id).
 
-    Raises on failure — the caller (the /api/phone-numbers router) is expected to not persist a
-    "provisioned" state if this raises, since a half-created trunk-with-no-rule can never route a
-    real call anyway.
+    Raises on failure — the caller (app/routers/agent_routing_rules.py) is expected to not persist
+    a "provisioned" state if this raises, since a half-created trunk-with-no-rule can never route
+    a real call anyway.
     """
     lk_api = build_lk_api()
     try:
@@ -75,7 +78,7 @@ async def provision_inbound_number(*, number: str, phone_number_id: uuid.UUID, l
                     agents=[
                         api.RoomAgentDispatch(
                             agent_name=LIVEKIT_AGENT_NAME,
-                            metadata=json.dumps({"phone_number_id": str(phone_number_id)}),
+                            metadata=json.dumps({"routing_rule_id": str(routing_rule_id)}),
                         )
                     ]
                 ),

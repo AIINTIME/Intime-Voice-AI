@@ -31,6 +31,17 @@ def schedule_calls(payload: ScheduleCallsRequest, db: Session = Depends(get_db))
         if payload.scheduled_at <= datetime.now(timezone.utc):
             raise HTTPException(status_code=400, detail="scheduledAt must be in the future")
 
+    # Enforced going forward (2026-09-29): a named agent must have a real Telephony "Agent
+    # Mapping" outbound rule before it can place any call at all — checked once for the whole
+    # batch (payload.agent_id is one value shared by every contact in this request), before any
+    # Contact/Call/ScheduledCall row is touched. Agent-less requests (no agent_id) are unaffected.
+    if payload.agent_id is not None and resolve_outbound_caller_number(db, payload.agent_id) is None:
+        raise HTTPException(
+            status_code=400,
+            detail="This agent has no outbound phone number assigned. Add one under "
+            "Telephony → Agent Mapping before placing outbound calls.",
+        )
+
     contacts = {c.id: c for c in db.query(Contact).filter(Contact.id.in_(payload.contact_ids)).all()}
 
     reap_stale_active_call(db)

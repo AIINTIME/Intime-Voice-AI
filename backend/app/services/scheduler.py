@@ -103,6 +103,20 @@ def _place_due_calls() -> None:
                 # until its agent's window opens.
                 break
 
+            # Enforced going forward (2026-09-29): a named agent must have a real Telephony
+            # "Agent Mapping" outbound rule before it can place any call at all — checked before
+            # creating a Call row or spending the just-reserved capacity slot. Left `pending`
+            # (like the outbound-window check above), not failed: fixing the agent's mapping and
+            # letting this same row dial on the next poll is the expected recovery path, no manual
+            # resubmission needed.
+            from_number = resolve_outbound_caller_number(db, sc.agent_id) if sc.agent_id else None
+            if sc.agent_id is not None and from_number is None:
+                db.rollback()
+                logger.warning(
+                    "[scheduled_call=%s] LIVEKIT_NO_OUTBOUND_NUMBER agent_id=%s — leaving pending", sc.id, sc.agent_id
+                )
+                break
+
             # Create the Call row before placing the call so its id can be embedded in the
             # LiveKit room name (call-{call.id}) — that's how the dispatched worker job later
             # resolves which Agent (prompt/voice/LLM/STT config) is attached to this specific call.
@@ -123,7 +137,6 @@ def _place_due_calls() -> None:
             logger.info("[call=%s] DB_COMMITTED_BEFORE_LIVEKIT scheduled_call_id=%s", call.id, sc.id)
 
             logger.info("[call=%s] LIVEKIT_REQUEST_SENT scheduled_call_id=%s", call.id, sc.id)
-            from_number = resolve_outbound_caller_number(db, sc.agent_id)
             try:
                 result = livekit_dispatch.place_call_sync(to=sc.phone, call_id=call.id, from_number=from_number)
             except Exception as e:

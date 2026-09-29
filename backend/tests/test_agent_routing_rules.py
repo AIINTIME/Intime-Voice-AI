@@ -1,0 +1,239 @@
+"""Mock-based logic tests for the Agent Routing Rules redesign (no real DB or LiveKit calls) —
+covers the one real technical constraint (at most one enabled inbound rule per number), the
+provision/deprovision branching in _reprovision, and the "must have an outbound rule before
+placing a call" enforcement added to outbound.py / scheduled_calls.py / scheduler.py.
+"""
+
+import uuid
+from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from app.routers import agent_routing_rules as arr
+
+
+def _rule(**kw):
+    defaults = dict(
+        id=uuid.uuid4(),
+        agent_id=uuid.uuid4(),
+        phone_number_id=uuid.uuid4(),
+        direction="inbound",
+        enabled=True,
+        livekit_inbound_trunk_id=None,
+        livekit_dispatch_rule_id=None,
+    )
+    defaults.update(kw)
+    rule = MagicMock()
+    for k, v in defaults.items():
+        setattr(rule, k, v)
+    return rule
+
+
+def _phone(**kw):
+    defaults = dict(id=uuid.uuid4(), number="+15551234567", label="Test", enabled=True)
+    defaults.update(kw)
+    phone = MagicMock()
+    for k, v in defaults.items():
+        setattr(phone, k, v)
+    return phone
+
+
+def test_conflicting_inbound_rule_true_when_another_enabled_inbound_rule_exists():
+    db = MagicMock()
+    db.scalar.return_value = _rule()  # a matching row is found
+    assert arr._conflicting_inbound_rule(db, uuid.uuid4(), exclude_rule_id=None) is True
+
+
+def test_conflicting_inbound_rule_false_when_none_found():
+    db = MagicMock()
+    db.scalar.return_value = None
+    assert arr._conflicting_inbound_rule(db, uuid.uuid4(), exclude_rule_id=None) is False
+
+
+def test_conflicting_inbound_rule_excludes_self_on_update():
+    """update_rule passes its own rule_id as exclude_rule_id — verifies the where-clause building
+    doesn't blow up and still delegates the actual exclusion to the query (mocked here), i.e. the
+    call signature contract update_rule relies on stays intact."""
+    db = MagicMock()
+    db.scalar.return_value = None
+    rule_id = uuid.uuid4()
+    result = arr._conflicting_inbound_rule(db, uuid.uuid4(), exclude_rule_id=rule_id)
+    assert result is False
+    assert db.scalar.called
+
+
+@pytest.mark.asyncio
+async def test_reprovision_provisions_for_enabled_inbound_rule_on_enabled_number(monkeypatch):
+    rule = _rule(direction="inbound", enabled=True)
+    phone = _phone(enabled=True)
+    db = MagicMock()
+
+    provision_mock = AsyncMock(return_value=("trunk-1", "dispatch-1"))
+    deprovision_mock = AsyncMock()
+    monkeypatch.setattr(arr, "provision_inbound_number", provision_mock)
+    monkeypatch.setattr(arr, "deprovision_inbound_number", deprovision_mock)
+
+    await arr._reprovision(db, rule, phone)
+
+    provision_mock.assert_awaited_once_with(number=phone.number, routing_rule_id=rule.id, label=phone.label)
+    deprovision_mock.assert_not_awaited()
+    assert rule.livekit_inbound_trunk_id == "trunk-1"
+    assert rule.livekit_dispatch_rule_id == "dispatch-1"
+
+
+@pytest.mark.asyncio
+async def test_reprovision_skips_provisioning_for_outbound_rule(monkeypatch):
+    rule = _rule(direction="outbound", enabled=True, livekit_inbound_trunk_id=None, livekit_dispatch_rule_id=None)
+    phone = _phone(enabled=True)
+    db = MagicMock()
+
+    provision_mock = AsyncMock()
+    deprovision_mock = AsyncMock()
+    monkeypatch.setattr(arr, "provision_inbound_number", provision_mock)
+    monkeypatch.setattr(arr, "deprovision_inbound_number", deprovision_mock)
+
+    await arr._reprovision(db, rule, phone)
+
+    provision_mock.assert_not_awaited()
+    deprovision_mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_reprovision_skips_provisioning_for_disabled_rule_but_tears_down_existing(monkeypatch):
+    rule = _rule(direction="inbound", enabled=False, livekit_inbound_trunk_id="old-trunk", livekit_dispatch_rule_id="old-rule")
+    phone = _phone(enabled=True)
+    db = MagicMock()
+
+    provision_mock = AsyncMock()
+    deprovision_mock = AsyncMock()
+    monkeypatch.setattr(arr, "provision_inbound_number", provision_mock)
+    monkeypatch.setattr(arr, "deprovision_inbound_number", deprovision_mock)
+
+    await arr._reprovision(db, rule, phone)
+
+    deprovision_mock.assert_awaited_once_with(trunk_id="old-trunk", dispatch_rule_id="old-rule")
+    provision_mock.assert_not_awaited()
+    assert rule.livekit_inbound_trunk_id is None
+    assert rule.livekit_dispatch_rule_id is None
+
+
+@pytest.mark.asyncio
+async def test_reprovision_skips_provisioning_when_number_itself_disabled(monkeypatch):
+    rule = _rule(direction="inbound", enabled=True, livekit_inbound_trunk_id=None, livekit_dispatch_rule_id=None)
+    phone = _phone(enabled=False)
+    db = MagicMock()
+
+    provision_mock = AsyncMock()
+    monkeypatch.setattr(arr, "provision_inbound_number", provision_mock)
+    monkeypatch.setattr(arr, "deprovision_inbound_number", AsyncMock())
+
+    await arr._reprovision(db, rule, phone)
+
+    provision_mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_create_rule_rejects_conflicting_enabled_inbound_rule(monkeypatch):
+    from fastapi import HTTPException
+
+    from app.schemas.agent_routing_rule import AgentRoutingRuleCreate
+
+    agent_id, phone_id = uuid.uuid4(), uuid.uuid4()
+    db = MagicMock()
+    db.get.side_effect = lambda model, id_: object() if True else None  # agent + phone both "exist"
+    monkeypatch.setattr(arr, "_conflicting_inbound_rule", lambda *a, **kw: True)
+
+    payload = AgentRoutingRuleCreate(agent_id=agent_id, phone_number_id=phone_id, direction="inbound", enabled=True)
+
+    with pytest.raises(HTTPException) as exc:
+        await arr.create_rule(payload, db)
+    assert exc.value.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_create_rule_allows_conflict_free_outbound_rule_sharing_a_number(monkeypatch):
+    from app.schemas.agent_routing_rule import AgentRoutingRuleCreate
+
+    agent_id, phone_id = uuid.uuid4(), uuid.uuid4()
+    phone = _phone(id=phone_id)
+    db = MagicMock()
+    db.get.side_effect = lambda model, id_: phone if model.__name__ == "PhoneNumber" else object()
+    monkeypatch.setattr(arr, "_conflicting_inbound_rule", lambda *a, **kw: (_ for _ in ()).throw(AssertionError("must not check conflict for outbound")))
+    monkeypatch.setattr(arr, "_reprovision", AsyncMock())
+    monkeypatch.setattr(arr, "_to_out", lambda db, rule: rule)
+
+    payload = AgentRoutingRuleCreate(agent_id=agent_id, phone_number_id=phone_id, direction="outbound", enabled=True)
+    result = await arr.create_rule(payload, db)
+    assert result is not None
+
+
+def test_resolve_outbound_caller_number_none_without_agent_id():
+    from app.services.livekit_inbound import resolve_outbound_caller_number
+
+    db = MagicMock()
+    assert resolve_outbound_caller_number(db, None) is None
+    db.scalar.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_trigger_outbound_call_blocks_agent_with_no_outbound_rule(monkeypatch):
+    from fastapi import HTTPException
+
+    from app.routers import outbound
+    from app.schemas.telephony import PlaceCallRequest
+
+    monkeypatch.setattr(outbound, "_resolve_outbound_caller_number", lambda agent_id: None)
+    reserve_mock = MagicMock()
+    monkeypatch.setattr(outbound, "_reserve_and_create_call", reserve_mock)
+
+    payload = PlaceCallRequest(to="+15559998888", agent_id=str(uuid.uuid4()))
+
+    with pytest.raises(HTTPException) as exc:
+        await outbound.trigger_outbound_call(payload)
+    assert exc.value.status_code == 400
+    reserve_mock.assert_not_called()  # doomed request must never reserve a call slot / create a Call row
+
+
+@pytest.mark.asyncio
+async def test_trigger_outbound_call_allows_agentless_calls_through(monkeypatch):
+    from app.routers import outbound
+    from app.schemas.telephony import PlaceCallRequest
+
+    resolve_mock = MagicMock()
+    monkeypatch.setattr(outbound, "_resolve_outbound_caller_number", resolve_mock)
+    monkeypatch.setattr(outbound, "_reserve_and_create_call", lambda agent_id: uuid.uuid4())
+    monkeypatch.setattr(
+        outbound.livekit_dispatch, "place_call", AsyncMock(return_value={"request_uuid": "abc"})
+    )
+    monkeypatch.setattr(outbound, "_store_vobiz_call_uuid", MagicMock())
+
+    payload = PlaceCallRequest(to="+15559998888", agent_id=None)
+    result = await outbound.trigger_outbound_call(payload)
+
+    resolve_mock.assert_not_called()  # no agent_id at all -> enforcement doesn't apply
+    assert result is not None
+
+
+def test_scheduler_leaves_pending_when_agent_has_no_outbound_rule(monkeypatch):
+    from app.services import scheduler as sch
+
+    db = MagicMock()
+    sc = MagicMock(id=uuid.uuid4(), agent_id=uuid.uuid4(), status="pending")
+
+    monkeypatch.setattr(sch, "resolve_outbound_caller_number", lambda db_, agent_id: None)
+    monkeypatch.setattr(sch, "reap_stale_active_call", MagicMock())
+    monkeypatch.setattr(sch, "reserve_call_slot", lambda db_: True)
+    monkeypatch.setattr(sch, "SessionLocal", lambda: db)
+
+    query_mock = MagicMock()
+    query_mock.filter.return_value.order_by.return_value.first.return_value = sc
+    db.query.return_value = query_mock
+
+    place_call_mock = MagicMock()
+    monkeypatch.setattr(sch.livekit_dispatch, "place_call_sync", place_call_mock)
+
+    sch._place_due_calls()
+
+    place_call_mock.assert_not_called()
+    db.rollback.assert_called()
