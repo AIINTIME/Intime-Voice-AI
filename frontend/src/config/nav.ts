@@ -14,6 +14,7 @@ import {
   Contact,
   Megaphone,
   Network,
+  PhoneCall,
 } from "lucide-react";
 
 export interface NavChild {
@@ -72,6 +73,11 @@ export const navItems: NavItem[] = [
     label: "SIP Trunk",
     href: "/calls/sip-trunk",
     icon: Network,
+  },
+  {
+    label: "Telephony",
+    href: "/telephony/phone-numbers",
+    icon: PhoneCall,
   },
   {
     label: "Agent Studio",
@@ -134,6 +140,7 @@ export const navSections: NavSection[] = [
       { label: "Agent Studio", href: "/agent-studio/agents", icon: Bot },
       { label: "Second Brain", href: "/second-brain/telephone-gpt", icon: Sparkles },
       { label: "SIP Trunk", href: "/calls/sip-trunk", icon: Network },
+      { label: "Telephony", href: "/telephony/phone-numbers", icon: PhoneCall },
       { label: "Widgets", href: "/widgets/email-marketing", icon: LayoutGrid },
     ],
   },

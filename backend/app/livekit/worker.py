@@ -1,9 +1,15 @@
 """LiveKit Agents worker entrypoint — runs as its own container/process (the `livekit-worker`
 service in docker-compose.yml, sharing the same image as the `backend` service via a `command:`
 override — not run inside the FastAPI process itself). Registers with LiveKit and is dispatched
-one job per room; app/services/livekit_dispatch.py names each room "call-{call_id}" when it
-originates an outbound call, so the entrypoint below recovers which Call/Agent row it's running
-for from the room name alone — no separate job-metadata channel needed.
+one job per room.
+
+Two ways a job's Call/Agent row is recovered, no separate job-metadata channel needed for the
+first: outbound (app/services/livekit_dispatch.py names the room "call-{call_id}" when it
+originates the call, and the Call row already exists) vs. inbound (app/services/
+livekit_inbound.py's dispatch rule embeds `{"phone_number_id": ...}` as real LiveKit job
+metadata — confirmed via inspecting the installed package that `ctx.job.metadata` carries
+whatever a SIPDispatchRule's `room_config.agents[].metadata` set — and no Call row exists yet
+until this entrypoint creates one on the spot, since nobody on our side dialed out).
 
 Run with: python -m app.livekit.worker dev   (or `start` for production; see LiveKit's own
 `agents.cli.run_app` docs for the full subcommand list — unchanged from stock LiveKit usage).
@@ -14,10 +20,12 @@ engine has been removed after being fully verified and migrated off of.
 
 import asyncio
 import contextlib
+import json
 import logging
 import uuid
+from datetime import datetime, timezone
 
-from livekit import agents
+from livekit import agents, rtc
 from livekit.plugins import silero
 
 from app.config import LIVEKIT_AGENT_NAME, settings
@@ -37,6 +45,7 @@ from app.livekit.call_finalizer import finalize_livekit_call
 from app.models.agent import Agent as AgentModel
 from app.models.call import Call
 from app.models.contact import Contact
+from app.models.phone_number import PhoneNumber
 from app.services.prompt_context import agent_has_kb
 
 logger = logging.getLogger("livekit_worker")
@@ -66,7 +75,12 @@ def prewarm(proc: agents.JobProcess) -> None:
 
 
 def _call_id_from_room_name(room_name: str) -> uuid.UUID | None:
-    if not room_name.startswith("call-"):
+    """Outbound rooms only — app/services/livekit_dispatch.py names them "call-{call_id}".
+    Inbound rooms are named "call-in-{random}" by the dispatch rule's room_prefix
+    (app/services/livekit_inbound.py), which this deliberately does NOT match, since an inbound
+    room has no pre-existing Call row to recover this way at all (see _phone_number_id_from_job_
+    metadata instead)."""
+    if not room_name.startswith("call-") or room_name.startswith("call-in-"):
         return None
     try:
         return uuid.UUID(room_name.removeprefix("call-"))
@@ -74,27 +88,101 @@ def _call_id_from_room_name(room_name: str) -> uuid.UUID | None:
         return None
 
 
+def _phone_number_id_from_job_metadata(metadata: str | None) -> uuid.UUID | None:
+    """Real LiveKit job metadata for an inbound call — set by app/services/livekit_inbound.py's
+    dispatch rule (`room_config.agents[].metadata`) at provisioning time, confirmed via
+    inspecting the installed package that `JobContext.job.metadata` carries this through
+    unchanged to the dispatched worker. This is the only routing signal used for inbound — no
+    guessing from the room name or SIP headers."""
+    if not metadata:
+        return None
+    try:
+        return uuid.UUID(json.loads(metadata)["phone_number_id"])
+    except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+        return None
+
+
+def _caller_phone_from_room(room: rtc.Room) -> str | None:
+    """Best-effort: `sip.phoneNumber` is the real SIP participant attribute LiveKit populates for
+    the caller's own number on an inbound call — confirmed directly against the installed
+    livekit-agents package (voice/agent_session.py checks this exact key). Never raises; a
+    missing attribute (e.g. no SIP participant yet, or a non-telephony test room) must not fail
+    call setup, so this returns None rather than propagating."""
+    for participant in room.remote_participants.values():
+        phone = participant.attributes.get("sip.phoneNumber")
+        if phone:
+            return phone
+    return None
+
+
+def _create_inbound_call(db, phone_number_id: uuid.UUID, caller_phone: str | None) -> tuple[uuid.UUID, AgentModel] | None:
+    """No Call row exists yet for an inbound call — nobody on our side dialed out — so this
+    creates one on the spot, resolving which Agent to use from the Telephony "Agent Mapping"
+    assignment (app/models/phone_number.py) the dispatch rule's embedded metadata points at.
+    Returns None (logged, caller hangs up gracefully by the entrypoint returning) if the number's
+    mapping is missing, disabled, or was deleted/reassigned after the dispatch rule was created
+    but before this particular call landed."""
+    phone = db.get(PhoneNumber, phone_number_id)
+    if not phone or not phone.enabled or not phone.agent_id:
+        logger.warning("LIVEKIT_INBOUND_NO_AGENT_MAPPED phone_number_id=%s", phone_number_id)
+        return None
+    agent_row = db.get(AgentModel, phone.agent_id)
+    if not agent_row or agent_row.deleted_at is not None:
+        logger.warning("[phone=%s] LIVEKIT_INBOUND_AGENT_MISSING agent_id=%s", phone.number, phone.agent_id)
+        return None
+
+    call = Call(
+        contact_id=None,
+        agent_id=agent_row.id,
+        direction="inbound",
+        started_at=datetime.now(timezone.utc),
+        disposition="in_progress",
+    )
+    db.add(call)
+    db.commit()
+    db.refresh(call)
+    logger.info(
+        "[call=%s] LIVEKIT_INBOUND_CALL_CREATED phone=%s agent=%s caller=%s",
+        call.id, phone.number, agent_row.name, caller_phone,
+    )
+    return call.id, agent_row
+
+
 async def entrypoint(ctx: agents.JobContext) -> None:
     await ctx.connect()
 
     call_id = _call_id_from_room_name(ctx.room.name)
-    if call_id is None:
-        logger.warning("LIVEKIT_JOB_UNRECOGNIZED_ROOM room=%s — not one of our calls, skipping", ctx.room.name)
-        return
-
-    logger.info("[call=%s] LIVEKIT_JOB_STARTED room=%s", call_id, ctx.room.name)
+    direction = "outbound" if call_id is not None else "inbound"
     db = SessionLocal()
+    agent_row: AgentModel | None = None
+    caller_phone: str | None = None
     try:
         try:
-            call = db.get(Call, call_id)
-            agent_row = db.get(AgentModel, call.agent_id) if call and call.agent_id else None
-            # Best-effort only — used purely for Call Transfers' displayed_caller_id="caller"
-            # override (app/livekit/agent_session.py::build_transfer_tools); every other part of
-            # call setup deliberately has no Contact loaded (see build_agent's own comment) since
-            # nothing else needs it. A missing/deleted Contact must not fail call setup, so this
-            # is resolved separately from agent_row above, not folded into the same expression.
-            contact = db.get(Contact, call.contact_id) if call and call.contact_id else None
-            caller_phone = contact.phone if contact else None
+            if call_id is not None:
+                # Outbound — the Call row already exists (created before we dialed out).
+                call = db.get(Call, call_id)
+                agent_row = db.get(AgentModel, call.agent_id) if call and call.agent_id else None
+                # Best-effort only — used purely for Call Transfers' displayed_caller_id="caller"
+                # override (app/livekit/agent_session.py::build_transfer_tools); every other part
+                # of call setup deliberately has no Contact loaded (see build_agent's own
+                # comment) since nothing else needs it. A missing/deleted Contact must not fail
+                # call setup, so this is resolved separately from agent_row above.
+                contact = db.get(Contact, call.contact_id) if call and call.contact_id else None
+                caller_phone = contact.phone if contact else None
+            else:
+                # Inbound — no pre-existing Call row; resolve which agent answers from the
+                # dispatch rule's job metadata and create the Call row now.
+                phone_number_id = _phone_number_id_from_job_metadata(ctx.job.metadata)
+                if phone_number_id is None:
+                    logger.warning(
+                        "LIVEKIT_JOB_UNRECOGNIZED_ROOM room=%s — not one of our calls, skipping", ctx.room.name
+                    )
+                    return
+                caller_phone = _caller_phone_from_room(ctx.room)
+                resolved = _create_inbound_call(db, phone_number_id, caller_phone)
+                if resolved is None:
+                    return
+                call_id, agent_row = resolved
         except Exception:
             # Previously uncaught: a failure here (DB hiccup, connection pool issue, etc.) used
             # to propagate all the way out of entrypoint() with zero logging from our code —
@@ -106,6 +194,8 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         if not agent_row:
             logger.warning("[call=%s] LIVEKIT_JOB_NO_AGENT — nothing to run", call_id)
             return
+
+        logger.info("[call=%s] LIVEKIT_JOB_STARTED room=%s direction=%s", call_id, ctx.room.name, direction)
 
         transcript_log: list[dict] = []
         force_failed = False

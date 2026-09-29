@@ -14,6 +14,7 @@ from app.routers import (
     knowledge,
     llm,
     outbound,
+    phone_numbers,
     providers,
     scheduled_calls,
     stt,
@@ -61,6 +62,7 @@ app.include_router(outbound.router)
 app.include_router(scheduled_calls.router)
 app.include_router(tools.router)
 app.include_router(background_audio.router)
+app.include_router(phone_numbers.router)
 
 
 @app.get("/health")
