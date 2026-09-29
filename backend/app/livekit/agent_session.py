@@ -380,22 +380,6 @@ def _resolve_endpointing(agent_row: AgentModel) -> dict:
     return {"mode": "fixed", "min_delay": (agent_row.endpointing_timeout_ms or 500) / 1000}
 
 
-def _sensitivity_to_interruption_thresholds(sensitivity: int | None) -> tuple[float, float]:
-    """Barge-in Sensitivity (0-100, Agent Builder's Engine tab) is the only interruption-
-    strictness dial exposed to the user — the real API instead exposes two separate, more
-    granular numbers (InterruptionOptions.min_duration/min_words). Rather than have three
-    controls that could disagree, sensitivity is the sole source of truth and these two are
-    derived from it: 100% (most sensitive) -> min_duration=0.2s/min_words=0 (barges in almost
-    instantly); 0% (least sensitive) -> min_duration=1.5s/min_words=3 (requires a long, clear
-    interruption). Linear interpolation between. Mirrors engine-tab.tsx's own copy of this exact
-    formula (sensitivityToMinDuration/sensitivityToMinWords) so the UI's live preview matches
-    what the call actually does."""
-    frac = max(0, min(100, sensitivity if sensitivity is not None else 50)) / 100
-    min_duration = round(1.5 - frac * 1.3, 2)
-    min_words = round(3 - frac * 3)
-    return min_duration, min_words
-
-
 def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession:
     """`vad` must be a pre-loaded instance from worker.py's prewarm_fnc, not built here —
     `silero.VAD.load()` loads real ONNX model weights and initializes a runtime session (measured
@@ -408,9 +392,10 @@ def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession
     worker process at prewarm time (see worker.py's prewarm()) and reusing that same instance for
     every call the process ever handles, per LiveKit's own documented pattern for expensive models.
 
-    Every Engine-tab field is now wired (see _resolve_turn_detection/_resolve_endpointing/
-    _sensitivity_to_interruption_thresholds above for the specific, sometimes-approximate
-    mappings and why). `resume_false_interruption=False` is set unconditionally, adaptive mode or
+    Every Engine-tab field is now wired (see _resolve_turn_detection/_resolve_endpointing above
+    for the specific, sometimes-approximate mappings and why; Min Duration/Min Words below are
+    real, independently user-set columns, not derived from anything).
+    `resume_false_interruption=False` is set unconditionally, adaptive mode or
     not: a real test call previously showed "adaptive" mode misclassify an overlapping-speech
     attempt as a false interruption and RESUME the agent's original speech from where it paused
     (resume_false_interruption's own real default is True) — the transcript logged the turn as
@@ -418,8 +403,11 @@ def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession
     mode="vad" and never offered "adaptive" at all. Now that Adaptive Interruption is a real,
     user-facing toggle, disabling resume_false_interruption is the actual fix for that failure
     mode (worst case: a false interruption stops the agent, which is a normal, safe outcome)
-    rather than avoiding "adaptive" mode entirely."""
-    min_duration, min_words = _sensitivity_to_interruption_thresholds(agent_row.barge_in_sensitivity)
+    rather than avoiding "adaptive" mode entirely.
+
+    Min Duration/Min Words now come straight from agent_row's own columns (real user input from
+    the Engine tab), not derived from Barge-in Sensitivity — see _sensitivity_to_interruption_
+    thresholds's docstring for why that changed."""
     return agents.AgentSession(
         vad=vad,
         turn_handling=agents.TurnHandlingOptions(
@@ -428,8 +416,8 @@ def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession
             interruption={
                 "enabled": True,
                 "mode": "adaptive" if agent_row.adaptive_interruption else "vad",
-                "min_duration": min_duration,
-                "min_words": min_words,
+                "min_duration": agent_row.interruption_min_duration_sec,
+                "min_words": agent_row.interruption_min_words,
                 "resume_false_interruption": False,
             },
         ),
