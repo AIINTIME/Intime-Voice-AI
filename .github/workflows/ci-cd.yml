@@ -7,9 +7,9 @@ on:
       - dev_swap
       - dev_parna
       - dev_swap_updated
-  pull_request:
-    branches:
-      - main
+  # pull_request:
+  #   branches:
+  #     - main
   workflow_dispatch:
 
 # ──────────────────────────────────────────────────────────────────────────
