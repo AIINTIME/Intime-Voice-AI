@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronsLeft, ChevronsRight, Mic } from "lucide-react";
+import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import { navSections } from "@/config/nav";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
@@ -69,13 +70,28 @@ export function Sidebar() {
     >
       {/* Logo */}
       <div className="flex h-16 shrink-0 items-center gap-2.5 px-5">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-accent shadow-lg shadow-accent-violet-500/25">
-          <Mic size={18} className="text-white" />
-        </div>
-        {!collapsed && (
-          <span className="font-display text-lg font-bold tracking-tight text-ink dark:text-ink-dark">
-            {t("sidebar.brand", "InTime Voice AI")}
-          </span>
+        {collapsed ? (
+          <div className="relative h-9 w-9 shrink-0">
+            <Image
+              src="/brand/intime-mark.png"
+              alt={t("sidebar.brand", "InTime Voice AI")}
+              fill
+              sizes="36px"
+              className="object-contain"
+              priority
+            />
+          </div>
+        ) : (
+          <div className="relative h-8 w-[168px] shrink-0">
+            <Image
+              src="/brand/intime-logo.png"
+              alt={t("sidebar.brand", "InTime Voice AI")}
+              fill
+              sizes="168px"
+              className="object-contain object-left"
+              priority
+            />
+          </div>
         )}
       </div>
 

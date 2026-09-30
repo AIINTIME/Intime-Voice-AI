@@ -22,6 +22,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import re
 import uuid
 from datetime import datetime, timezone
 
@@ -118,6 +119,30 @@ def _caller_phone_from_room(room: rtc.Room) -> str | None:
     return None
 
 
+def _find_contact_by_phone(db, caller_phone: str | None) -> Contact | None:
+    """Matches an inbound caller's number against the existing Contacts list, so a known caller
+    is recognized the same way an outbound Contact already is (see worker.py's outbound branch,
+    which loads Contact straight from Call.contact_id). Tries an exact match first (the common
+    case — both sides use E.164), then falls back to comparing the last 10 digits so small
+    formatting differences (missing "+", a different/missing country code) don't hide a real
+    match. Returns None (not a KeyError/exception) for no match or no caller_phone at all — an
+    unrecognized inbound caller is a completely normal, expected case, not an error."""
+    if not caller_phone:
+        return None
+    exact = db.query(Contact).filter(Contact.phone == caller_phone, Contact.deleted_at.is_(None)).first()
+    if exact:
+        return exact
+    digits = re.sub(r"\D", "", caller_phone)
+    if len(digits) < 10:
+        return None
+    last10 = digits[-10:]
+    return (
+        db.query(Contact)
+        .filter(Contact.phone.like(f"%{last10}"), Contact.deleted_at.is_(None))
+        .first()
+    )
+
+
 def _create_inbound_call(db, routing_rule_id: uuid.UUID, caller_phone: str | None) -> tuple[uuid.UUID, AgentModel] | None:
     """No Call row exists yet for an inbound call — nobody on our side dialed out — so this
     creates one on the spot, resolving which Agent to use from the specific Telephony "Agent
@@ -138,8 +163,9 @@ def _create_inbound_call(db, routing_rule_id: uuid.UUID, caller_phone: str | Non
         logger.warning("[phone=%s] LIVEKIT_INBOUND_AGENT_MISSING agent_id=%s", phone.number, rule.agent_id)
         return None
 
+    contact = _find_contact_by_phone(db, caller_phone)
     call = Call(
-        contact_id=None,
+        contact_id=contact.id if contact else None,
         agent_id=agent_row.id,
         direction="inbound",
         started_at=datetime.now(timezone.utc),
@@ -149,8 +175,8 @@ def _create_inbound_call(db, routing_rule_id: uuid.UUID, caller_phone: str | Non
     db.commit()
     db.refresh(call)
     logger.info(
-        "[call=%s] LIVEKIT_INBOUND_CALL_CREATED phone=%s agent=%s caller=%s",
-        call.id, phone.number, agent_row.name, caller_phone,
+        "[call=%s] LIVEKIT_INBOUND_CALL_CREATED phone=%s agent=%s caller=%s contact=%s",
+        call.id, phone.number, agent_row.name, caller_phone, contact.name if contact else None,
     )
     return call.id, agent_row
 
@@ -243,9 +269,27 @@ async def entrypoint(ctx: agents.JobContext) -> None:
 
             await speak_protected_greeting(session, agent_row, call_id)
 
+            # Real, confirmed bug fixed here (2026-09-30): `ctx.wait_for_participant()` returns
+            # IMMEDIATELY if the participant has already joined (confirmed via its own docstring
+            # and via production evidence — every single call's Call.duration_sec/transcript
+            # showed only ~13-19s / one entry, the time to speak the greeting, regardless of how
+            # long the real conversation in LiveKit's own dashboard actually ran). By the time this
+            # entrypoint runs, the caller's SIP participant is already in the room for both
+            # inbound and outbound calls, so that call was resolving on the spot and finalizing
+            # the call right after the greeting — while the real audio/LLM conversation kept
+            # going in LiveKit, invisible to our own Call row from that point on. Fixed by
+            # actually waiting for the call to end: either the caller's participant leaves
+            # ("participant_disconnected", confirmed real event name via the installed livekit
+            # rtc package) or the room itself disconnects ("disconnected" — fires when
+            # watch_caller_silence's own room.disconnect() ends the call, or an end_call tool
+            # deletes the room).
+            call_ended = asyncio.Event()
+            ctx.room.on("participant_disconnected", lambda *_a: call_ended.set())
+            ctx.room.on("disconnected", lambda *_a: call_ended.set())
+
             silence_watchdog = asyncio.create_task(watch_caller_silence(session, ctx.room, call_id))
             try:
-                await ctx.wait_for_participant()
+                await call_ended.wait()
             finally:
                 silence_watchdog.cancel()
                 with contextlib.suppress(asyncio.CancelledError):

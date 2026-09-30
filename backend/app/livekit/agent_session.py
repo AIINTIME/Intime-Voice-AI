@@ -431,8 +431,14 @@ def build_noise_cancellation(agent_row: AgentModel) -> rtc.FrameProcessor | None
     attaches.
 
     "ai_coustics_voice_focus" is a real, confirmed plugin (livekit-plugins-ai-coustics) —
-    EnhancerModel.QUAIL_VF_S is used (the "VF" = Voice Focus variant, matching this option's own
-    name, and the "S"/small variant for lower real-time latency over the "L" one). Billed through
+    EnhancerModel.QUAIL_L is used (the pinned package version's own documented default, "best for
+    voice enhancement"). QUAIL_VF_S was used originally but failed the native core's own parameter
+    validation on every real telephony call ("Failed to initialize plugin core: ... Parameter
+    value is outside the acceptable range", confirmed via production worker logs, 2026-09-30, on
+    literally every call, not intermittently) — that model variant isn't even mentioned in this
+    package version's own README (only QUAIL_L/QUAIL_VF_L are documented), and the native core is
+    built lazily from the live SIP frame's actual sample_rate/num_channels, so it most likely just
+    doesn't support telephony's narrowband audio format. Billed through
     LiveKit Cloud (Auth.livekit_cloud(), that package's own documented default) — no separate
     ai-coustics API key needed since this project already has LiveKit Cloud credentials.
     VadSettings' three fields have no matching Agent Builder controls, so reasonable fixed
@@ -462,7 +468,7 @@ def build_noise_cancellation(agent_row: AgentModel) -> rtc.FrameProcessor | None
 
             level = (agent_row.noise_cancellation_level or 80) / 100
             return AICousticsAudioEnhancer(
-                model=EnhancerModel.QUAIL_VF_S,
+                model=EnhancerModel.QUAIL_L,
                 vad_settings=VadSettings(speech_hold_duration=0.5, sensitivity=0.5, minimum_speech_duration=0.1),
                 model_parameters=ModelParameters(enhancement_level=level),
                 auth=Auth.livekit_cloud(),
