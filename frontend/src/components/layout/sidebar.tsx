@@ -74,7 +74,7 @@ export function Sidebar() {
         </div>
         {!collapsed && (
           <span className="font-display text-lg font-bold tracking-tight text-ink dark:text-ink-dark">
-            {t("sidebar.brand", "Omni Bound")}
+            {t("sidebar.brand", "InTime Voice AI")}
           </span>
         )}
       </div>

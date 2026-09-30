@@ -85,7 +85,12 @@ async def place_call(to: str, call_id: uuid.UUID, *, from_number: str | None = N
                 sip_call_to=to,
                 room_name=room_name,
                 participant_identity=f"caller-{call_id}",
-                sip_from_header=api.SIPNamedDest(raw=from_number) if from_number else None,
+                # SIPNamedDest(raw=...) is rejected by LiveKit server for this field -- real
+                # production error: "from header must specify values, not raw uri". Confirmed
+                # via the installed protobuf descriptors that values (a structured SIPUri with
+                # user/host/etc.) is what the From header actually requires; only user needs
+                # setting here -- the trunk supplies the rest of the URI itself.
+                sip_from_header=api.SIPNamedDest(values=api.SIPUri(user=from_number)) if from_number else None,
             )
         )
         logger.info("[call=%s] LIVEKIT_SIP_PARTICIPANT_CREATED room=%s", call_id, room_name)
@@ -128,7 +133,9 @@ def _sip_from_header(transfer: CallTransfer, caller_phone: str | None) -> api.SI
     livekit-api package directly, not guessed. "agent" (the default) leaves it unset, so the
     trunk's own configured caller id is used, unchanged from how place_call() already dials out."""
     if transfer.displayed_caller_id == "caller" and caller_phone:
-        return api.SIPNamedDest(raw=caller_phone)
+        # See place_call() comment: LiveKit server requires the structured values field for
+        # sip_from_header, not raw -- confirmed by the real from-header production error.
+        return api.SIPNamedDest(values=api.SIPUri(user=caller_phone))
     return None
 
 
