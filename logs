@@ -1,304 +1,86 @@
 root@AiForEveryone:~# docker logs --tail 200 --timestamps intime_voice_ai_lkworker
-2026-09-30T09: 22: 28.343712734Z {
-    "message": "event loop blocked for 140ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+2026-09-30T09: 55: 27.792143249Z {
+    "message": "event loop blocked for 202ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "duration": 0.1398,
+    "duration": 0.2022,
     "threshold": 0.1,
     "gc_time": 0.0,
     "cpu_time": 0.0001,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "timestamp": "2026-09-30T09:22:28.342451+00:00"
+    "pid": 70,
+    "timestamp": "2026-09-30T09:55:27.781873+00:00"
 }
-2026-09-30T09: 22: 33.237052624Z {
+2026-09-30T09: 55: 28.112994482Z {
+    "message": "event loop blocked for 127ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1268,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:55:28.112673+00:00"
+}
+2026-09-30T09: 55: 28.436302723Z {
+    "message": "event loop blocked for 120ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1204,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:55:28.435550+00:00"
+}
+2026-09-30T09: 55: 29.880124353Z {
+    "message": "event loop blocked for 121ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.121,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:55:29.879047+00:00"
+}
+2026-09-30T09: 55: 36.346866497Z {
     "message": "event loop blocked for 141ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "duration": 0.1413,
+    "duration": 0.1414,
     "threshold": 0.1,
     "gc_time": 0.0,
     "cpu_time": 0.0001,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:22:33.218230+00:00"
+    "pid": 70,
+    "timestamp": "2026-09-30T09:55:36.345910+00:00"
 }
-2026-09-30T09: 22: 34.045512912Z {
-    "message": "event loop blocked for 259ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+2026-09-30T09: 55: 38.595213802Z {
+    "message": "event loop blocked for 120ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "duration": 0.2588,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "timestamp": "2026-09-30T09:22:34.043902+00:00"
-}
-2026-09-30T09: 22: 44.073698751Z {
-    "message": "event loop blocked for 135ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1355,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "timestamp": "2026-09-30T09:22:44.070319+00:00"
-}
-2026-09-30T09: 22: 52.731932513Z {
-    "message": "event loop blocked for 166ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1655,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:22:52.731289+00:00"
-}
-2026-09-30T09: 22: 53.468678336Z {
-    "message": "event loop blocked for 169ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1689,
+    "duration": 0.1201,
     "threshold": 0.1,
     "gc_time": 0.0,
     "cpu_time": 0.0002,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:22:53.468440+00:00"
+    "pid": 70,
+    "timestamp": "2026-09-30T09:55:38.591440+00:00"
 }
-2026-09-30T09: 23: 03.232662082Z {
-    "message": "event loop blocked for 213ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+2026-09-30T09: 56: 10.980101189Z {
+    "message": "event loop blocked for 176ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "duration": 0.2132,
+    "duration": 0.1762,
     "threshold": 0.1,
     "gc_time": 0.0,
     "cpu_time": 0.0001,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "timestamp": "2026-09-30T09:23:03.231735+00:00"
+    "pid": 70,
+    "timestamp": "2026-09-30T09:56:10.979055+00:00"
 }
-2026-09-30T09: 23: 14.870254838Z {
-    "message": "event loop blocked for 119ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1188,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:23:14.869770+00:00"
-}
-2026-09-30T09: 23: 24.236935549Z {
-    "message": "event loop blocked for 136ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1362,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:23:24.234619+00:00"
-}
-2026-09-30T09: 23: 33.474167523Z {
-    "message": "event loop blocked for 163ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1631,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0003,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "timestamp": "2026-09-30T09:23:33.473181+00:00"
-}
-2026-09-30T09: 23: 34.629125221Z {
-    "message": "event loop blocked for 167ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1669,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:23:34.624352+00:00"
-}
-2026-09-30T09: 23: 44.056480010Z {
-    "message": "event loop blocked for 140ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1395,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "timestamp": "2026-09-30T09:23:44.048853+00:00"
-}
-2026-09-30T09: 23: 47.636358797Z {
-    "message": "event loop blocked for 148ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1484,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0002,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "timestamp": "2026-09-30T09:23:47.601165+00:00"
-}
-2026-09-30T09: 23: 48.169509708Z {
-    "message": "event loop blocked for 143ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.143,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0002,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "timestamp": "2026-09-30T09:23:48.165275+00:00"
-}
-2026-09-30T09: 23: 53.584159758Z {
-    "message": "event loop blocked for 123ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1233,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:23:53.583726+00:00"
-}
-2026-09-30T09: 23: 57.738710074Z {
-    "message": "event loop blocked for 205ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.2046,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:23:57.731924+00:00"
-}
-2026-09-30T09: 24: 04.019187900Z {
-    "message": "event loop blocked for 249ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.2489,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "timestamp": "2026-09-30T09:24:04.014379+00:00"
-}
-2026-09-30T09: 24: 20.769125253Z {
-    "message": "event loop blocked for 136ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1355,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0004,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:24:20.768763+00:00"
-}
-2026-09-30T09: 24: 26.436998729Z {
-    "message": "event loop blocked for 147ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1472,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:24:26.431194+00:00"
-}
-2026-09-30T09: 24: 35.094157496Z {
-    "message": "event loop blocked for 172ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1715,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "timestamp": "2026-09-30T09:24:35.050324+00:00"
-}
-2026-09-30T09: 24: 35.762014927Z {
-    "message": "event loop blocked for 143ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1432,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:24:35.761745+00:00"
-}
-2026-09-30T09: 24: 54.206773309Z {
-    "message": "event loop blocked for 148ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1482,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:24:54.205766+00:00"
-}
-2026-09-30T09: 24: 56.402108964Z {
-    "message": "event loop blocked for 152ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1524,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "timestamp": "2026-09-30T09:24:56.400962+00:00"
-}
-2026-09-30T09: 24: 58.963949567Z {
-    "message": "event loop blocked for 140ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1396,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0002,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:24:58.962823+00:00"
-}
-2026-09-30T09: 24: 59.675536666Z {
-    "message": "event loop blocked for 151ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.151,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "timestamp": "2026-09-30T09:24:59.674925+00:00"
-}
-2026-09-30T09: 25: 00.815084879Z {
-    "message": "event loop blocked for 170ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1703,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "timestamp": "2026-09-30T09:25:00.811978+00:00"
-}
-2026-09-30T09: 25: 05.113766734Z {
+2026-09-30T09: 56: 28.576902383Z {
     "message": "event loop blocked for 177ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
@@ -307,1362 +89,967 @@ root@AiForEveryone:~# docker logs --tail 200 --timestamps intime_voice_ai_lkwork
     "gc_time": 0.0,
     "cpu_time": 0.0001,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "timestamp": "2026-09-30T09:25:05.108689+00:00"
+    "pid": 70,
+    "timestamp": "2026-09-30T09:56:28.575733+00:00"
 }
-2026-09-30T09: 25: 27.871475878Z {
-    "message": "received job request",
-    "level": "INFO",
-    "name": "livekit.agents",
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "dispatch_id": "AD_Pj2TsSuSwHus",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "agent_name": "omnibound-agent",
-    "resuming": false,
-    "enable_recording": true,
-    "timestamp": "2026-09-30T09:25:27.871223+00:00"
-}
-2026-09-30T09: 25: 27.946667322Z {
-    "message": "initializing process",
-    "level": "INFO",
-    "name": "livekit.agents",
-    "pid": 439,
-    "timestamp": "2026-09-30T09:25:27.946414+00:00"
-}
-2026-09-30T09: 25: 28.964295474Z {
-    "message": "event loop blocked for 181ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+2026-09-30T09: 56: 30.536730957Z {
+    "message": "event loop blocked for 146ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "duration": 0.1807,
+    "duration": 0.1456,
     "threshold": 0.1,
     "gc_time": 0.0,
     "cpu_time": 0.0001,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:25:28.963968+00:00"
+    "timestamp": "2026-09-30T09:56:30.535078+00:00"
 }
-2026-09-30T09: 25: 29.295892104Z {
-    "message": "Index client created for host https://voiceai-r4cnxnj.svc.aped-4627-b74a.pinecone.io",
-    "level": "INFO",
-    "name": "pinecone.index",
-    "pid": 439,
-    "timestamp": "2026-09-30T09:25:29.294628+00:00"
-}
-2026-09-30T09: 25: 29.540800520Z {
-    "message": "event loop blocked for 142ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+2026-09-30T09: 56: 30.982008098Z {
+    "message": "event loop blocked for 244ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "duration": 0.1422,
+    "duration": 0.2435,
     "threshold": 0.1,
     "gc_time": 0.0,
-    "cpu_time": 0.0001,
+    "cpu_time": 0.0002,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:25:29.537444+00:00"
+    "timestamp": "2026-09-30T09:56:30.981465+00:00"
 }
-2026-09-30T09: 25: 30.269968309Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_JOB_STARTED room=call-2c203a15-342a-45da-82da-37bdc52bbdf9 direction=outbound",
-    "level": "INFO",
-    "name": "livekit_worker",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:30.265906+00:00"
-}
-2026-09-30T09: 25: 30.270181920Z {
-    "message": "metrics_collected is deprecated. Use session_usage_updated for usage tracking and ChatMessage.metrics for per-turn latency.",
+2026-09-30T09: 56: 32.481538180Z {
+    "message": "event loop blocked for 144ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:30.267093+00:00"
-}
-2026-09-30T09: 25: 31.099512441Z {
-    "message": "resampling livekit.plugins.sarvam.tts.TTS from 22050Hz to 24000Hz",
-    "level": "INFO",
-    "name": "livekit.agents",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:31.097368+00:00"
-}
-2026-09-30T09: 25: 31.118686103Z {
-    "message": "RoomInputOptions and RoomOutputOptions are deprecated, use RoomOptions instead",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:31.117623+00:00"
-}
-2026-09-30T09: 25: 31.121467070Z {
-    "message": "RoomIO linked to participant",
-    "level": "INFO",
-    "name": "livekit.agents",
-    "lk.pii.participant_identity": "caller-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "lk.pii.room_name": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:31.120861+00:00"
-}
-2026-09-30T09: 25: 31.129324505Z {
-    "message": "adaptive interruption detector initialized",
-    "level": "INFO",
-    "name": "livekit.agents",
-    "base_url": "https://agent-gateway.livekit.cloud/v1",
-    "detection_interval": 0.1,
-    "audio_prefix_duration": 1.0,
-    "max_audio_duration": 3,
-    "min_frames": 2,
-    "threshold": null,
-    "inference_timeout": 0.7,
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:31.122289+00:00"
-}
-2026-09-30T09: 25: 31.164353913Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_AGENT_STATE initializing -> listening",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:31.153727+00:00"
-}
-2026-09-30T09: 25: 31.164735850Z {
-    "message": "[agent=cef6e57f-064d-4b73-bccd-33af5c61f1c5] LIVEKIT_BACKGROUND_AUDIO_UNKNOWN_CLIP clip=office_ambience — skipping",
-    "level": "WARNING",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:31.155526+00:00"
-}
-2026-09-30T09: 25: 31.393923457Z {
-    "message": "Failed to initialize plugin core: Model error: Parameter value is outside the acceptable range. Check documentation for valid values. - Disabling noise cancellation for all following audio frames.",
-    "level": "ERROR",
-    "name": "livekit.plugins.ai_coustics",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:31.391997+00:00"
-}
-2026-09-30T09: 25: 31.729999136Z {
-    "message": "Querying index with top_k=1",
-    "level": "INFO",
-    "name": "pinecone.index",
-    "pid": 439,
-    "timestamp": "2026-09-30T09:25:31.728344+00:00"
-}
-2026-09-30T09: 25: 32.168506811Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760332.1669674 idle_time=1.0301630720496178 inference_duration_total=0.02817552536725998 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:32.167436+00:00"
-}
-2026-09-30T09: 25: 33.244969401Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760333.2435262 idle_time=2.1067218892276287 inference_duration_total=0.02877350151538849 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:33.243770+00:00"
-}
-2026-09-30T09: 25: 33.588099092Z {
-    "message": "process initialized",
-    "level": "INFO",
-    "name": "livekit.agents",
-    "pid": 439,
-    "elapsed_time": 5.64,
-    "timestamp": "2026-09-30T09:25:33.587777+00:00"
-}
-2026-09-30T09: 25: 33.592938696Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=2.160s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:33.591208+00:00"
-}
-2026-09-30T09: 25: 34.238093779Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760334.2362356 idle_time=3.0994313061237335 inference_duration_total=0.04739587754011154 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:34.236441+00:00"
-}
-2026-09-30T09: 25: 34.515191473Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_GREETING_STARTED",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:34.513685+00:00"
-}
-2026-09-30T09: 25: 34.825341172Z {
-    "message": "event loop blocked for 150ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1495,
+    "duration": 0.1442,
     "threshold": 0.1,
     "gc_time": 0.0,
-    "cpu_time": 0.0001,
+    "cpu_time": 0.0005,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 439,
-    "timestamp": "2026-09-30T09:25:34.820643+00:00"
+    "timestamp": "2026-09-30T09:56:32.479463+00:00"
 }
-2026-09-30T09: 25: 34.828779136Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:34.827406+00:00"
-}
-2026-09-30T09: 25: 35.216153302Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760335.2145581 idle_time=4.077753819525242 inference_duration_total=0.04186061955988407 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:35.214807+00:00"
-}
-2026-09-30T09: 25: 35.512302978Z {
-    "message": "event loop blocked for 127ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1268,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0011,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:35.510326+00:00"
-}
-2026-09-30T09: 25: 35.887994789Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:35.885828+00:00"
-}
-2026-09-30T09: 25: 36.294120585Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760336.2914038 idle_time=5.154599592089653 inference_duration_total=0.04679462872445583 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:36.291628+00:00"
-}
-2026-09-30T09: 25: 36.300764618Z {
-    "message": "Context created confirmed by server",
-    "level": "INFO",
-    "name": "livekit.plugins.inworld",
-    "context_id": "b399ec28d6aa",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:36.300033+00:00"
-}
-2026-09-30T09: 25: 36.437223425Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_AGENT_STATE listening -> speaking",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:36.431943+00:00"
-}
-2026-09-30T09: 25: 36.726106126Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_USER_STATE listening -> speaking",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:36.725302+00:00"
-}
-2026-09-30T09: 25: 37.004016620Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:37.002811+00:00"
-}
-2026-09-30T09: 25: 37.289883526Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760337.2877069 idle_time=0.5620758943259716 inference_duration_total=0.05194701440632343 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:37.287873+00:00"
-}
-2026-09-30T09: 25: 37.681445693Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC tts ttfb=0.446s duration=1.693s audio_duration=8.590s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:37.678205+00:00"
-}
-2026-09-30T09: 25: 38.002419781Z {
-    "message": "event loop blocked for 170ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.17,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 439,
-    "timestamp": "2026-09-30T09:25:37.999595+00:00"
-}
-2026-09-30T09: 25: 38.046767508Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:38.045902+00:00"
-}
-2026-09-30T09: 25: 38.116624672Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_USER_STATE speaking -> listening",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:38.115703+00:00"
-}
-2026-09-30T09: 25: 38.417507124Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760338.4155111 idle_time=0.299364672973752 inference_duration_total=0.060725344344973564 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:38.415802+00:00"
-}
-2026-09-30T09: 25: 39.122276996Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=0.960s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:39.107635+00:00"
-}
-2026-09-30T09: 25: 39.317283602Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760339.3151605 idle_time=1.1990142073482275 inference_duration_total=0.03827092610299587 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:39.315415+00:00"
-}
-2026-09-30T09: 25: 40.286170124Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:40.284475+00:00"
-}
-2026-09-30T09: 25: 40.365559269Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760340.3640318 idle_time=2.2478854283690453 inference_duration_total=0.027717120945453644 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:40.364232+00:00"
-}
-2026-09-30T09: 25: 41.447812969Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:41.446459+00:00"
-}
-2026-09-30T09: 25: 41.461179068Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760341.4595335 idle_time=3.343387559056282 inference_duration_total=0.041848063468933105 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:41.459797+00:00"
-}
-2026-09-30T09: 25: 42.396297652Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=0.960s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:42.393739+00:00"
-}
-2026-09-30T09: 25: 42.416264078Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760342.4141817 idle_time=4.298035340383649 inference_duration_total=0.03875052370131016 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:42.414518+00:00"
-}
-2026-09-30T09: 25: 42.844073373Z {
-    "message": "event loop blocked for 210ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.21,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:25:42.842779+00:00"
-}
-2026-09-30T09: 25: 43.368249280Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=0.840s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:43.367114+00:00"
-}
-2026-09-30T09: 25: 43.416036066Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760343.414787 idle_time=5.298640539869666 inference_duration_total=0.03399439714848995 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:43.414958+00:00"
-}
-2026-09-30T09: 25: 44.455170146Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.440s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:44.454077+00:00"
-}
-2026-09-30T09: 25: 44.468109982Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760344.46365 idle_time=6.347503645345569 inference_duration_total=0.04559159092605114 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:44.463825+00:00"
-}
-2026-09-30T09: 25: 45.234975419Z {
-    "message": "event loop blocked for 177ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1771,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 439,
-    "timestamp": "2026-09-30T09:25:45.234176+00:00"
-}
-2026-09-30T09: 25: 45.350820779Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_AGENT_STATE speaking -> listening",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:45.349419+00:00"
-}
-2026-09-30T09: 25: 45.354330008Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_GREETING_DONE",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:45.353122+00:00"
-}
-2026-09-30T09: 25: 45.606343038Z {
-    "message": "event loop blocked for 169ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1694,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 439,
-    "timestamp": "2026-09-30T09:25:45.605280+00:00"
-}
-2026-09-30T09: 25: 45.608496663Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=0.960s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:45.607139+00:00"
-}
-2026-09-30T09: 25: 45.616645646Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760345.614987 idle_time=7.498840816318989 inference_duration_total=0.03613755665719509 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:45.615157+00:00"
-}
-2026-09-30T09: 25: 46.518353196Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760346.5159957 idle_time=8.399849489331245 inference_duration_total=0.04556387476623058 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:46.516300+00:00"
-}
-2026-09-30T09: 25: 46.782842236Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:46.778997+00:00"
-}
-2026-09-30T09: 25: 47.164760850Z {
-    "message": "event loop blocked for 185ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1845,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 439,
-    "timestamp": "2026-09-30T09:25:47.163649+00:00"
-}
-2026-09-30T09: 25: 47.316382324Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_USER_STATE listening -> speaking",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:47.315288+00:00"
-}
-2026-09-30T09: 25: 47.584915898Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760347.5835817 idle_time=0.26790282502770424 inference_duration_total=0.042352112010121346 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:47.583744+00:00"
-}
-2026-09-30T09: 25: 47.639286139Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:47.637885+00:00"
-}
-2026-09-30T09: 25: 48.167418982Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_USER_STATE speaking -> listening",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:48.165982+00:00"
-}
-2026-09-30T09: 25: 48.565296722Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760348.5635636 idle_time=0.3969751950353384 inference_duration_total=0.03351800702512264 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:48.563805+00:00"
-}
-2026-09-30T09: 25: 48.832011728Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=0.960s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:48.829863+00:00"
-}
-2026-09-30T09: 25: 49.586197085Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760349.584695 idle_time=1.4181066527962685 inference_duration_total=0.03269021399319172 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:49.584892+00:00"
-}
-2026-09-30T09: 25: 49.983194471Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:49.981723+00:00"
-}
-2026-09-30T09: 25: 50.725630822Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC llm ttft=1.521s duration=1.889s tokens_per_second=28.1",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:50.722232+00:00"
-}
-2026-09-30T09: 25: 50.732387189Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760350.7306197 idle_time=2.5640312619507313 inference_duration_total=0.040389159694314 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:50.730802+00:00"
-}
-2026-09-30T09: 25: 51.107746702Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:51.106504+00:00"
-}
-2026-09-30T09: 25: 51.615784698Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760351.6142445 idle_time=3.4476560708135366 inference_duration_total=0.03205409087240696 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:51.614461+00:00"
-}
-2026-09-30T09: 25: 52.056902275Z {
-    "message": "Querying index with top_k=5",
-    "level": "INFO",
-    "name": "pinecone.index",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:52.055677+00:00"
-}
-2026-09-30T09: 25: 52.272126135Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:52.270540+00:00"
-}
-2026-09-30T09: 25: 52.665315255Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760352.6638432 idle_time=4.497254757210612 inference_duration_total=0.036135999485850334 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:52.664115+00:00"
-}
-2026-09-30T09: 25: 53.442979819Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:53.441325+00:00"
-}
-2026-09-30T09: 25: 53.802402891Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC eou end_of_utterance_delay=3.128s transcription_delay=1.234s on_user_turn_completed_delay=3.081s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:53.801131+00:00"
-}
-2026-09-30T09: 25: 53.806289411Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_AGENT_STATE listening -> thinking",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:53.805248+00:00"
-}
-2026-09-30T09: 25: 53.813045359Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760353.810839 idle_time=5.644250720739365 inference_duration_total=0.0351868961006403 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:53.810962+00:00"
-}
-2026-09-30T09: 25: 54.173610454Z {
-    "message": "Context created confirmed by server",
-    "level": "INFO",
-    "name": "livekit.plugins.inworld",
-    "context_id": "be573118e253",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:54.172117+00:00"
-}
-2026-09-30T09: 25: 54.242693454Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:54.241314+00:00"
-}
-2026-09-30T09: 25: 54.260347081Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_AGENT_STATE thinking -> speaking",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:54.259283+00:00"
-}
-2026-09-30T09: 25: 54.715496380Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760354.7135885 idle_time=6.547000037506223 inference_duration_total=0.05207495205104351 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:54.713775+00:00"
-}
-2026-09-30T09: 25: 55.431103263Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=0.960s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:55.429160+00:00"
-}
-2026-09-30T09: 25: 55.820816801Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760355.8195226 idle_time=7.652934292331338 inference_duration_total=0.0970502495765686 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:55.819696+00:00"
-}
-2026-09-30T09: 25: 56.285688137Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC tts ttfb=0.446s duration=2.472s audio_duration=13.630s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:56.284653+00:00"
-}
-2026-09-30T09: 25: 56.517790611Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:56.512774+00:00"
-}
-2026-09-30T09: 25: 56.972074095Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760356.9702466 idle_time=8.803658409044147 inference_duration_total=0.05029003135859966 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:56.970436+00:00"
-}
-2026-09-30T09: 25: 57.672908597Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:57.670536+00:00"
-}
-2026-09-30T09: 25: 57.900075411Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760357.8975902 idle_time=9.731002308428288 inference_duration_total=0.03508525714278221 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:57.897807+00:00"
-}
-2026-09-30T09: 25: 58.315410041Z {
-    "message": "event loop blocked for 218ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.2181,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:58.314057+00:00"
-}
-2026-09-30T09: 25: 58.730397075Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_CALLER_SILENCE_TIMEOUT count=1 — reprompting",
-    "level": "WARNING",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:58.729424+00:00"
-}
-2026-09-30T09: 25: 58.734942234Z {
-    "message": "VAD inference is slower than realtime",
-    "level": "WARNING",
-    "name": "livekit.plugins.silero",
-    "delay": 0.1874058522582054,
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:58.732682+00:00"
-}
-2026-09-30T09: 25: 58.735043261Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=0.960s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:58.733481+00:00"
-}
-2026-09-30T09: 25: 58.766298273Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760358.7648668 idle_time=10.59827851317823 inference_duration_total=0.2544226236641407 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:58.765033+00:00"
-}
-2026-09-30T09: 25: 59.792980087Z {
-    "message": "event loop blocked for 118ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.118,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:25:59.791225+00:00"
-}
-2026-09-30T09: 25: 59.798565442Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:59.797122+00:00"
-}
-2026-09-30T09: 25: 59.820445169Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760359.8185294 idle_time=11.651940982788801 inference_duration_total=0.03336058557033539 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:25:59.818733+00:00"
-}
-2026-09-30T09: 26: 00.866946535Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760360.8655384 idle_time=12.69894994981587 inference_duration_total=0.06752899289131165 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:00.865711+00:00"
-}
-2026-09-30T09: 26: 00.936940266Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:00.935627+00:00"
-}
-2026-09-30T09: 26: 01.200431937Z {
-    "message": "event loop blocked for 123ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1234,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0001,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:26:01.200167+00:00"
-}
-2026-09-30T09: 26: 01.207346809Z {
+2026-09-30T09: 56: 36.651961054Z {
     "message": "event loop blocked for 145ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "duration": 0.1454,
+    "duration": 0.1447,
     "threshold": 0.1,
     "gc_time": 0.0,
     "cpu_time": 0.0002,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:01.205815+00:00"
+    "pid": 70,
+    "timestamp": "2026-09-30T09:56:36.650546+00:00"
 }
-2026-09-30T09: 26: 01.865563775Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760361.8641436 idle_time=13.697555243968964 inference_duration_total=0.03227127902209759 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:01.864325+00:00"
-}
-2026-09-30T09: 26: 02.098814716Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:02.097566+00:00"
-}
-2026-09-30T09: 26: 02.464296543Z {
-    "message": "event loop blocked for 162ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+2026-09-30T09: 56: 39.038439678Z {
+    "message": "event loop blocked for 181ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "duration": 0.1625,
-    "threshold": 0.1,
-    "gc_time": 0.0,
-    "cpu_time": 0.0004,
-    "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:02.461564+00:00"
-}
-2026-09-30T09: 26: 02.868685985Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760362.8673825 idle_time=14.700794082134962 inference_duration_total=0.036882877349853516 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:02.867559+00:00"
-}
-2026-09-30T09: 26: 03.252203362Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:03.250495+00:00"
-}
-2026-09-30T09: 26: 04.065749504Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760364.0633574 idle_time=15.896769315004349 inference_duration_total=0.22921672649681568 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:04.063634+00:00"
-}
-2026-09-30T09: 26: 04.340205602Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:04.338799+00:00"
-}
-2026-09-30T09: 26: 05.058903117Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760365.0572991 idle_time=16.89071076735854 inference_duration_total=0.04073148965835571 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:05.057463+00:00"
-}
-2026-09-30T09: 26: 05.448505763Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:05.446851+00:00"
-}
-2026-09-30T09: 26: 05.849695424Z {
-    "message": "closing agent session due to participant disconnect (disable via `RoomInputOptions.close_on_disconnect=False`)",
-    "level": "INFO",
-    "name": "livekit.agents",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "participant": "caller-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "reason": "CLIENT_INITIATED",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:05.848293+00:00"
-}
-2026-09-30T09: 26: 05.853196132Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_FINALIZE_CALL_STARTED",
-    "level": "INFO",
-    "name": "livekit_call_finalizer",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:05.852032+00:00"
-}
-2026-09-30T09: 26: 05.859292273Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_AGENT_STATE speaking -> listening",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:05.858520+00:00"
-}
-2026-09-30T09: 26: 06.587575188Z {
-    "message": "[call=2c203a15-342a-45da-82da-37bdc52bbdf9] LIVEKIT_FINALIZE_CALL_COMPLETE disposition=completed",
-    "level": "INFO",
-    "name": "livekit_call_finalizer",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:06.586675+00:00"
-}
-2026-09-30T09: 26: 08.516101509Z {
-    "message": "event loop blocked for 150ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "duration": 0.1502,
+    "duration": 0.181,
     "threshold": 0.1,
     "gc_time": 0.0,
     "cpu_time": 0.0001,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:08.514018+00:00"
+    "timestamp": "2026-09-30T09:56:39.038027+00:00"
 }
-2026-09-30T09: 26: 25.745505722Z {
-    "message": "livekit_api::signal_client:660:livekit_api::signal_client - dropping pass-through signal — no stream available",
-    "level": "WARNING",
-    "name": "livekit",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:25.743366+00:00"
-}
-2026-09-30T09: 26: 27.925525658Z {
-    "message": "process exiting",
-    "level": "INFO",
-    "name": "livekit.agents",
-    "reason": "parent process shutdown",
-    "pid": 283,
-    "job_id": "AJ_3ccxaZWmGDBA",
-    "room": "call-2c203a15-342a-45da-82da-37bdc52bbdf9",
-    "room_id": "RM_JU7znRw3C3i8",
-    "timestamp": "2026-09-30T09:26:27.924922+00:00"
-}
-2026-09-30T09: 26: 34.117146069Z {
-    "message": "event loop blocked for 121ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+2026-09-30T09: 56: 39.841428505Z {
+    "message": "event loop blocked for 202ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "duration": 0.1209,
+    "duration": 0.2017,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:56:39.840529+00:00"
+}
+2026-09-30T09: 56: 40.217794837Z {
+    "message": "event loop blocked for 173ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1726,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:56:40.216314+00:00"
+}
+2026-09-30T09: 56: 46.647042740Z {
+    "message": "event loop blocked for 131ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1312,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:56:46.645597+00:00"
+}
+2026-09-30T09: 57: 16.667399084Z {
+    "message": "event loop blocked for 148ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1482,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:57:16.652468+00:00"
+}
+2026-09-30T09: 57: 30.973894847Z {
+    "message": "event loop blocked for 235ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.2346,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:57:30.972928+00:00"
+}
+2026-09-30T09: 57: 31.769347482Z {
+    "message": "event loop blocked for 203ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.2025,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:57:31.768333+00:00"
+}
+2026-09-30T09: 57: 33.269154776Z {
+    "message": "event loop blocked for 174ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1737,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:57:33.268579+00:00"
+}
+2026-09-30T09: 57: 37.124103956Z {
+    "message": "event loop blocked for 159ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1592,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:57:37.123738+00:00"
+}
+2026-09-30T09: 57: 37.494265512Z {
+    "message": "event loop blocked for 167ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1669,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:57:37.493709+00:00"
+}
+2026-09-30T09: 57: 40.632663127Z {
+    "message": "event loop blocked for 120ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1196,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:57:40.631381+00:00"
+}
+2026-09-30T09: 57: 40.986573464Z {
+    "message": "event loop blocked for 133ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1326,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0005,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:57:40.986198+00:00"
+}
+2026-09-30T09: 57: 43.322428140Z {
+    "message": "event loop blocked for 157ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1572,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0003,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:57:43.321974+00:00"
+}
+2026-09-30T09: 57: 48.194059868Z {
+    "message": "event loop blocked for 163ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1631,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:57:48.193484+00:00"
+}
+2026-09-30T09: 58: 22.665260026Z {
+    "message": "event loop blocked for 133ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1331,
     "threshold": 0.1,
     "gc_time": 0.0,
     "cpu_time": 0.0002,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:26:34.116833+00:00"
+    "pid": 70,
+    "timestamp": "2026-09-30T09:58:22.625774+00:00"
 }
-2026-09-30T09: 26: 35.282176362Z {
+2026-09-30T09: 58: 34.600581181Z {
+    "message": "event loop blocked for 147ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1465,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:58:34.594579+00:00"
+}
+2026-09-30T09: 58: 38.288384682Z {
+    "message": "event loop blocked for 131ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1308,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:58:38.287805+00:00"
+}
+2026-09-30T09: 58: 39.397327449Z {
+    "message": "event loop blocked for 173ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1735,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0002,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:58:39.391984+00:00"
+}
+2026-09-30T09: 58: 41.234695021Z {
+    "message": "event loop blocked for 143ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1432,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:58:41.233982+00:00"
+}
+2026-09-30T09: 58: 43.601515985Z {
+    "message": "event loop blocked for 182ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1823,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0007,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:58:43.600819+00:00"
+}
+2026-09-30T09: 58: 44.295353884Z {
+    "message": "event loop blocked for 138ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1383,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0005,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:58:44.294778+00:00"
+}
+2026-09-30T09: 58: 45.750600249Z {
+    "message": "event loop blocked for 148ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1483,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0002,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:58:45.750016+00:00"
+}
+2026-09-30T09: 58: 47.825241992Z {
+    "message": "event loop blocked for 170ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1703,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0002,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:58:47.822690+00:00"
+}
+2026-09-30T09: 58: 56.459238312Z {
+    "message": "event loop blocked for 164ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1641,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:58:56.458469+00:00"
+}
+2026-09-30T09: 59: 23.049009979Z {
+    "message": "event loop blocked for 178ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1781,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:59:23.042579+00:00"
+}
+2026-09-30T09: 59: 38.952989853Z {
+    "message": "event loop blocked for 113ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1134,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0002,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:59:38.950819+00:00"
+}
+2026-09-30T09: 59: 41.251589431Z {
+    "message": "event loop blocked for 211ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.2108,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:59:41.251149+00:00"
+}
+2026-09-30T09: 59: 44.010121472Z {
+    "message": "event loop blocked for 129ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1292,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.1295,
+    "stack": "# no sample: the loop thread held the GIL for the whole stall, so the sampler could not run (a native call that does not release the GIL)",
+    "timestamp": "2026-09-30T09:59:44.009661+00:00"
+}
+2026-09-30T09: 59: 44.809049712Z {
+    "message": "event loop blocked for 154ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.154,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:59:44.808448+00:00"
+}
+2026-09-30T09: 59: 45.158630827Z {
+    "message": "event loop blocked for 147ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1474,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0002,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:59:45.158123+00:00"
+}
+2026-09-30T09: 59: 45.512433692Z {
+    "message": "event loop blocked for 131ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1314,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:59:45.511882+00:00"
+}
+2026-09-30T09: 59: 46.290306272Z {
+    "message": "event loop blocked for 160ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1599,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T09:59:46.290001+00:00"
+}
+2026-09-30T09: 59: 48.572078163Z {
+    "message": "event loop blocked for 174ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1738,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:59:48.570866+00:00"
+}
+2026-09-30T09: 59: 59.664855689Z {
+    "message": "event loop blocked for 163ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1635,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0002,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T09:59:59.662268+00:00"
+}
+2026-09-30T10: 00: 27.753143382Z {
+    "message": "event loop blocked for 150ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1504,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:00:27.743476+00:00"
+}
+2026-09-30T10: 00: 41.234383404Z {
+    "message": "event loop blocked for 142ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1419,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:00:41.233150+00:00"
+}
+2026-09-30T10: 00: 42.621269758Z {
+    "message": "event loop blocked for 167ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.167,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:00:42.610714+00:00"
+}
+2026-09-30T10: 00: 44.072099898Z {
+    "message": "event loop blocked for 148ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1479,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:00:44.059736+00:00"
+}
+2026-09-30T10: 00: 47.761342181Z {
+    "message": "event loop blocked for 150ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1498,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:00:47.760612+00:00"
+}
+2026-09-30T10: 00: 48.185794484Z {
+    "message": "event loop blocked for 160ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1598,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:00:48.184734+00:00"
+}
+2026-09-30T10: 00: 48.516344383Z {
+    "message": "event loop blocked for 127ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1273,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0002,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:00:48.515386+00:00"
+}
+2026-09-30T10: 00: 49.311638474Z {
+    "message": "event loop blocked for 180ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1795,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:00:49.309629+00:00"
+}
+2026-09-30T10: 00: 57.195884610Z {
+    "message": "event loop blocked for 120ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1199,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:00:57.195527+00:00"
+}
+2026-09-30T10: 01: 00.521436737Z {
+    "message": "event loop blocked for 217ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.2167,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:01:00.518260+00:00"
+}
+2026-09-30T10: 01: 28.004358031Z {
+    "message": "event loop blocked for 159ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1594,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:01:28.002682+00:00"
+}
+2026-09-30T10: 01: 42.634331679Z {
+    "message": "event loop blocked for 162ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1618,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:01:42.634013+00:00"
+}
+2026-09-30T10: 01: 44.154389805Z {
+    "message": "event loop blocked for 223ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.2235,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:01:44.151426+00:00"
+}
+2026-09-30T10: 01: 45.342329525Z {
     "message": "event loop blocked for 164ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
     "duration": 0.1642,
     "threshold": 0.1,
     "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:01:45.323075+00:00"
+}
+2026-09-30T10: 01: 48.241834253Z {
+    "message": "event loop blocked for 158ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1584,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:01:48.241135+00:00"
+}
+2026-09-30T10: 01: 50.110530292Z {
+    "message": "event loop blocked for 145ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1451,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:01:50.083227+00:00"
+}
+2026-09-30T10: 01: 55.888775662Z {
+    "message": "event loop blocked for 163ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1628,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:01:55.884646+00:00"
+}
+2026-09-30T10: 02: 01.290987709Z {
+    "message": "event loop blocked for 145ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1449,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:02:01.290082+00:00"
+}
+2026-09-30T10: 02: 02.023313470Z {
+    "message": "event loop blocked for 171ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1715,
+    "threshold": 0.1,
+    "gc_time": 0.0,
     "cpu_time": 0.0003,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:26:35.277726+00:00"
+    "timestamp": "2026-09-30T10:02:02.021453+00:00"
 }
-2026-09-30T09: 26: 39.149879546Z {
-    "message": "event loop blocked for 132ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+2026-09-30T10: 02: 03.791416204Z {
+    "message": "event loop blocked for 157ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "duration": 0.1316,
+    "duration": 0.1574,
     "threshold": 0.1,
     "gc_time": 0.0,
     "cpu_time": 0.0001,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 439,
-    "timestamp": "2026-09-30T09:26:39.147271+00:00"
+    "timestamp": "2026-09-30T10:02:03.788722+00:00"
 }
-2026-09-30T09: 26: 40.590419363Z {
-    "message": "event loop blocked for 138ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+2026-09-30T10: 02: 29.531961502Z {
+    "message": "event loop blocked for 131ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "duration": 0.1385,
+    "duration": 0.1312,
     "threshold": 0.1,
     "gc_time": 0.0,
     "cpu_time": 0.0001,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 439,
-    "timestamp": "2026-09-30T09:26:40.583867+00:00"
+    "pid": 70,
+    "timestamp": "2026-09-30T10:02:29.526809+00:00"
 }
-2026-09-30T09: 26: 40.684409509Z {
+2026-09-30T10: 02: 45.307369096Z {
+    "message": "event loop blocked for 170ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1698,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0002,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:02:45.306892+00:00"
+}
+2026-09-30T10: 02: 47.578596843Z {
+    "message": "event loop blocked for 165ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1655,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:02:47.570602+00:00"
+}
+2026-09-30T10: 02: 50.326481339Z {
+    "message": "event loop blocked for 205ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.2053,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0002,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:02:50.324792+00:00"
+}
+2026-09-30T10: 02: 53.083940453Z {
+    "message": "event loop blocked for 199ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1986,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:02:53.083312+00:00"
+}
+2026-09-30T10: 02: 56.430286836Z {
+    "message": "event loop blocked for 170ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1696,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:02:56.429080+00:00"
+}
+2026-09-30T10: 02: 59.210948580Z {
+    "message": "event loop blocked for 176ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1757,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0002,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:02:59.195814+00:00"
+}
+2026-09-30T10: 03: 02.672168896Z {
+    "message": "event loop blocked for 131ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1311,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:03:02.671231+00:00"
+}
+2026-09-30T10: 03: 08.143357127Z {
+    "message": "event loop blocked for 168ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1678,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:03:08.141602+00:00"
+}
+2026-09-30T10: 03: 09.629322848Z {
+    "message": "event loop blocked for 175ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1747,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:03:09.629004+00:00"
+}
+2026-09-30T10: 03: 33.022581690Z {
+    "message": "event loop blocked for 163ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1635,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:03:33.020525+00:00"
+}
+2026-09-30T10: 03: 46.791453389Z {
+    "message": "event loop blocked for 147ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1465,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0002,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:03:46.790150+00:00"
+}
+2026-09-30T10: 03: 48.066580507Z {
+    "message": "event loop blocked for 225ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.2247,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:03:48.064817+00:00"
+}
+2026-09-30T10: 03: 54.485307433Z {
+    "message": "event loop blocked for 166ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1664,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0002,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:03:54.479100+00:00"
+}
+2026-09-30T10: 03: 55.703953292Z {
+    "message": "event loop blocked for 195ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1955,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:03:55.702577+00:00"
+}
+2026-09-30T10: 03: 58.018421873Z {
+    "message": "event loop blocked for 196ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1956,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "timestamp": "2026-09-30T10:03:58.012730+00:00"
+}
+2026-09-30T10: 03: 59.523874248Z {
+    "message": "event loop blocked for 153ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1533,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:03:59.523549+00:00"
+}
+2026-09-30T10: 04: 04.247548762Z {
     "message": "received job request",
     "level": "INFO",
     "name": "livekit.agents",
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "dispatch_id": "AD_qr7pe4S7sMaj",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
+    "job_id": "AJ_fxczAGA47BbZ",
+    "dispatch_id": "AD_uU823QsowgMS",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
     "agent_name": "omnibound-agent",
     "resuming": false,
     "enable_recording": true,
-    "timestamp": "2026-09-30T09:26:40.683958+00:00"
+    "timestamp": "2026-09-30T10:04:04.247153+00:00"
 }
-2026-09-30T09: 26: 40.798892351Z {
+2026-09-30T10: 04: 04.312439261Z {
     "message": "initializing process",
     "level": "INFO",
     "name": "livekit.agents",
-    "pid": 521,
-    "timestamp": "2026-09-30T09:26:40.798458+00:00"
+    "pid": 193,
+    "timestamp": "2026-09-30T10:04:04.312198+00:00"
 }
-2026-09-30T09: 26: 42.247789941Z {
+2026-09-30T10: 04: 05.809374491Z {
     "message": "Index client created for host https://voiceai-r4cnxnj.svc.aped-4627-b74a.pinecone.io",
     "level": "INFO",
     "name": "pinecone.index",
-    "pid": 521,
-    "timestamp": "2026-09-30T09:26:42.246709+00:00"
+    "pid": 193,
+    "timestamp": "2026-09-30T10:04:05.808275+00:00"
 }
-2026-09-30T09: 26: 44.412699096Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_INBOUND_CALL_CREATED phone=+917965854239 agent=HIT_Inbound caller=918972325833 contact=Swapnanil Das",
+2026-09-30T10: 04: 07.090373677Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_JOB_STARTED room=call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7 direction=outbound",
     "level": "INFO",
     "name": "livekit_worker",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:44.410478+00:00"
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:07.086321+00:00"
 }
-2026-09-30T09: 26: 44.412949661Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_JOB_STARTED room=call-in-_918972325833_oHhJxJR2RXNc direction=inbound",
-    "level": "INFO",
-    "name": "livekit_worker",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:44.410695+00:00"
-}
-2026-09-30T09: 26: 44.412962139Z {
+2026-09-30T10: 04: 07.090403980Z {
     "message": "metrics_collected is deprecated. Use session_usage_updated for usage tracking and ChatMessage.metrics for per-turn latency.",
     "level": "WARNING",
     "name": "livekit.agents",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:44.411637+00:00"
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:07.087484+00:00"
 }
-2026-09-30T09: 26: 44.905221482Z {
+2026-09-30T10: 04: 07.097614995Z {
+    "message": "event loop blocked for 2050ms at \"/usr/local/lib/python3.10/site-packages/psycopg/connection.py\", line 394, in wait; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 2.05,
+    "threshold": 0.1,
+    "gc_time": 0.0025,
+    "cpu_time": 0.0839,
+    "task": "job_user_entrypoint",
+    "stack": "# loop thread sampled 1110ms into the stall\n  File \"/usr/local/lib/python3.10/site-packages/sqlalchemy/engine/base.py\", line 3302, in raw_connection\n    return self.pool.connect()\n  File \"/usr/local/lib/python3.10/site-packages/sqlalchemy/pool/base.py\", line 449, in connect\n    return _ConnectionFairy._checkout(self)\n  File \"/usr/local/lib/python3.10/site-packages/sqlalchemy/pool/base.py\", line 1263, in _checkout\n    fairy = _ConnectionRecord.checkout(pool)\n  File \"/usr/local/lib/python3.10/site-packages/sqlalchemy/pool/base.py\", line 712, in checkout\n    rec = pool._do_get()\n  File \"/usr/local/lib/python3.10/site-packages/sqlalchemy/pool/impl.py\", line 177, in _do_get\n    return self._create_connection()\n  File \"/usr/local/lib/python3.10/site-packages/sqlalchemy/pool/base.py\", line 390, in _create_connection\n    return _ConnectionRecord(self)\n  File \"/usr/local/lib/python3.10/site-packages/sqlalchemy/pool/base.py\", line 674, in __init__\n    self.__connect()\n  File \"/usr/local/lib/python3.10/site-packages/sqlalchemy/pool/base.py\", line 914, in __connect\n    )._exec_w_sync_on_first_run(self.dbapi_connection, self)\n  File \"/usr/local/lib/python3.10/site-packages/sqlalchemy/event/attr.py\", line 483, in _exec_w_sync_on_first_run\n    self(*args, **kw)\n  File \"/usr/local/lib/python3.10/site-packages/sqlalchemy/event/attr.py\", line 497, in __call__\n    fn(*args, **kw)\n  File \"/usr/local/lib/python3.10/site-packages/sqlalchemy/util/langhelpers.py\", line 1912, in go\n    return once_fn(*arg, **kw)\n  File \"/usr/local/lib/python3.10/site-packages/sqlalchemy/engine/create.py\", line 749, in first_connect\n    dialect.initialize(c)\n  File \"/usr/local/lib/python3.10/site-packages/sqlalchemy/dialects/postgresql/psycopg.py\", line 393, in initialize\n    info = self._type_info_fetch(connection, \"hstore\")\n  File \"/usr/local/lib/python3.10/site-packages/sqlalchemy/dialects/postgresql/psycopg.py\", line 379, in _type_info_fetch\n    return TypeInfo.fetch(connection.connection.driver_connection, name)\n  File \"/usr/local/lib/python3.10/site-packages/psycopg/_typeinfo.py\", line 85, in fetch\n    return cls._fetch(conn, name)\n  File \"/usr/local/lib/python3.10/site-packages/psycopg/_typeinfo.py\", line 101, in _fetch\n    with conn.transaction(), Cursor(conn, row_factory=dict_row) as cur:\n  File \"/usr/local/lib/python3.10/contextlib.py\", line 135, in __enter__\n    return next(self.gen)\n  File \"/usr/local/lib/python3.10/site-packages/psycopg/connection.py\", line 313, in transaction\n    with tx:\n  File \"/usr/local/lib/python3.10/site-packages/psycopg/transaction.py\", line 244, in __enter__\n    self._conn.wait(self._enter_gen())\n  File \"/usr/local/lib/python3.10/site-packages/psycopg/connection.py\", line 394, in wait\n    return waiting.wait(gen, self.pgconn.socket, interval=interval)",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:07.096332+00:00"
+}
+2026-09-30T10: 04: 07.602848540Z {
     "message": "resampling livekit.plugins.sarvam.tts.TTS from 22050Hz to 24000Hz",
     "level": "INFO",
     "name": "livekit.agents",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:44.903941+00:00"
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:07.601697+00:00"
 }
-2026-09-30T09: 26: 44.914439603Z {
+2026-09-30T10: 04: 07.614469262Z {
     "message": "RoomInputOptions and RoomOutputOptions are deprecated, use RoomOptions instead",
     "level": "WARNING",
     "name": "livekit.agents",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:44.913549+00:00"
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:07.613388+00:00"
 }
-2026-09-30T09: 26: 44.916976561Z {
+2026-09-30T10: 04: 07.617793447Z {
     "message": "RoomIO linked to participant",
     "level": "INFO",
     "name": "livekit.agents",
-    "lk.pii.participant_identity": "sip_918972325833",
-    "lk.pii.room_name": "call-in-_918972325833_oHhJxJR2RXNc",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:44.916223+00:00"
+    "lk.pii.participant_identity": "caller-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "lk.pii.room_name": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:07.616985+00:00"
 }
-2026-09-30T09: 26: 44.921651347Z {
+2026-09-30T10: 04: 07.626373957Z {
     "message": "adaptive interruption detector initialized",
     "level": "INFO",
     "name": "livekit.agents",
@@ -1673,426 +1060,1094 @@ root@AiForEveryone:~# docker logs --tail 200 --timestamps intime_voice_ai_lkwork
     "min_frames": 2,
     "threshold": null,
     "inference_timeout": 0.7,
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:44.917236+00:00"
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:07.618642+00:00"
 }
-2026-09-30T09: 26: 44.942138498Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_AGENT_STATE initializing -> listening",
+2026-09-30T10: 04: 07.651518021Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_AGENT_STATE initializing -> listening",
     "level": "INFO",
     "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:44.941010+00:00"
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:07.649314+00:00"
 }
-2026-09-30T09: 26: 45.254980802Z {
+2026-09-30T10: 04: 07.651872045Z {
+    "message": "[agent=cef6e57f-064d-4b73-bccd-33af5c61f1c5] LIVEKIT_BACKGROUND_AUDIO_UNKNOWN_CLIP clip=office_ambience — skipping",
+    "level": "WARNING",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:07.649744+00:00"
+}
+2026-09-30T10: 04: 07.875506442Z {
+    "message": "Querying index with top_k=1",
+    "level": "INFO",
+    "name": "pinecone.index",
+    "pid": 193,
+    "timestamp": "2026-09-30T10:04:07.874418+00:00"
+}
+2026-09-30T10: 04: 07.930384089Z {
     "message": "Failed to initialize plugin core: Model error: Parameter value is outside the acceptable range. Check documentation for valid values. - Disabling noise cancellation for all following audio frames.",
     "level": "ERROR",
     "name": "livekit.plugins.ai_coustics",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:45.253877+00:00"
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:07.928976+00:00"
 }
-2026-09-30T09: 26: 45.257532352Z {
-    "message": "event loop blocked for 291ms at \"/usr/local/lib/python3.10/site-packages/livekit/plugins/ai_coustics/_ffi.py\", line 293, in _uniffi_rust_call_with_error; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+2026-09-30T10: 04: 08.671894521Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762648.6697462 idle_time=1.033983876928687 inference_duration_total=0.026637019589543343 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:08.670465+00:00"
+}
+2026-09-30T10: 04: 09.766677209Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762649.7654467 idle_time=2.129684377461672 inference_duration_total=0.20908740907907486 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:09.765654+00:00"
+}
+2026-09-30T10: 04: 09.802702979Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_GREETING_STARTED",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:09.794383+00:00"
+}
+2026-09-30T10: 04: 10.171130719Z {
+    "message": "process initialized",
+    "level": "INFO",
+    "name": "livekit.agents",
+    "pid": 193,
+    "elapsed_time": 5.86,
+    "timestamp": "2026-09-30T10:04:10.170652+00:00"
+}
+2026-09-30T10: 04: 10.175911441Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=2.160s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:10.171601+00:00"
+}
+2026-09-30T10: 04: 10.717538696Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762650.7153943 idle_time=3.079631954431534 inference_duration_total=0.03684167377650738 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:10.715618+00:00"
+}
+2026-09-30T10: 04: 10.904212872Z {
+    "message": "event loop blocked for 175ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "duration": 0.2907,
+    "duration": 0.1751,
     "threshold": 0.1,
     "gc_time": 0.0,
-    "cpu_time": 0.2983,
-    "task": "Task-19",
-    "stack": "# loop thread sampled 237ms into the stall\n  File \"/usr/local/lib/python3.10/site-packages/livekit/rtc/audio_stream.py\", line 304, in _run\n    frame = self._processor._process(frame)\n  File \"/usr/local/lib/python3.10/site-packages/livekit/plugins/ai_coustics/plugin.py\", line 178, in _process\n    self._enhancer = Enhancer(auth_mode, self._settings)\n  File \"/usr/local/lib/python3.10/site-packages/livekit/plugins/ai_coustics/_ffi.py\", line 1719, in __init__\n    _uniffi_ffi_result = _uniffi_rust_call_with_error(\n  File \"/usr/local/lib/python3.10/site-packages/livekit/plugins/ai_coustics/_ffi.py\", line 293, in _uniffi_rust_call_with_error\n    result = fn(*args_with_error)",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:45.255639+00:00"
+    "cpu_time": 0.0002,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:04:10.902738+00:00"
 }
-2026-09-30T09: 26: 46.065672338Z {
-    "message": "event loop blocked for 228ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+2026-09-30T10: 04: 11.018357497Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_USER_STATE listening -> speaking",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:11.017167+00:00"
+}
+2026-09-30T10: 04: 11.271079107Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=0.960s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:11.268842+00:00"
+}
+2026-09-30T10: 04: 11.718382785Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762651.716919 idle_time=0.6994351763278246 inference_duration_total=0.036597464233636856 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:11.717132+00:00"
+}
+2026-09-30T10: 04: 12.166413691Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_USER_STATE speaking -> listening",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:12.165354+00:00"
+}
+2026-09-30T10: 04: 12.402463300Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:12.401363+00:00"
+}
+2026-09-30T10: 04: 12.789575115Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762652.7880502 idle_time=0.6223806031048298 inference_duration_total=0.024965506047010422 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:12.788318+00:00"
+}
+2026-09-30T10: 04: 13.618247298Z {
+    "message": "event loop blocked for 154ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "duration": 0.2282,
+    "duration": 0.154,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0005,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "timestamp": "2026-09-30T10:04:13.614931+00:00"
+}
+2026-09-30T10: 04: 13.626782605Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:13.625473+00:00"
+}
+2026-09-30T10: 04: 13.772957762Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762653.7664802 idle_time=1.6008105669170618 inference_duration_total=0.02598142810165882 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:13.766709+00:00"
+}
+2026-09-30T10: 04: 13.816699077Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_USER_STATE listening -> speaking",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:13.815650+00:00"
+}
+2026-09-30T10: 04: 14.801709616Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:14.800397+00:00"
+}
+2026-09-30T10: 04: 14.816878391Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762654.8154976 idle_time=0.999462915584445 inference_duration_total=0.03355668485164642 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:14.815676+00:00"
+}
+2026-09-30T10: 04: 15.717232796Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_USER_STATE speaking -> listening",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:15.716004+00:00"
+}
+2026-09-30T10: 04: 15.865616127Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:15.864064+00:00"
+}
+2026-09-30T10: 04: 15.874396518Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762655.8730516 idle_time=0.15672318823635578 inference_duration_total=0.04889819771051407 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:15.873296+00:00"
+}
+2026-09-30T10: 04: 16.883655688Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:16.879089+00:00"
+}
+2026-09-30T10: 04: 16.894932186Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762656.8933651 idle_time=1.1770369336009026 inference_duration_total=0.031592993065714836 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:16.893529+00:00"
+}
+2026-09-30T10: 04: 17.867795247Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762657.8664284 idle_time=2.15010005235672 inference_duration_total=0.027002716436982155 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:17.866638+00:00"
+}
+2026-09-30T10: 04: 17.993799628Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=0.960s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:17.992604+00:00"
+}
+2026-09-30T10: 04: 18.916002017Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762658.9146483 idle_time=3.1983200553804636 inference_duration_total=0.026924334466457367 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:18.914818+00:00"
+}
+2026-09-30T10: 04: 19.232188236Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:19.231186+00:00"
+}
+2026-09-30T10: 04: 19.599001049Z {
+    "message": "event loop blocked for 165ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1654,
     "threshold": 0.1,
     "gc_time": 0.0,
     "cpu_time": 0.0001,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "timestamp": "2026-09-30T09:26:46.065116+00:00"
+    "pid": 193,
+    "timestamp": "2026-09-30T10:04:19.598280+00:00"
 }
-2026-09-30T09: 26: 46.079346823Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760406.0767798 idle_time=1.147326136007905 inference_duration_total=0.049748845398426056 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+2026-09-30T10: 04: 20.010907983Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762660.0097208 idle_time=4.293392570689321 inference_duration_total=0.21271305158734322 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
     "level": "INFO",
     "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:46.077646+00:00"
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:20.009903+00:00"
 }
-2026-09-30T09: 26: 46.863979561Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_USER_STATE listening -> speaking",
+2026-09-30T10: 04: 20.107258303Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
     "level": "INFO",
     "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:46.863003+00:00"
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:20.106358+00:00"
 }
-2026-09-30T09: 26: 46.960194751Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760406.9589553 idle_time=0.09562565200030804 inference_duration_total=0.032326165586709976 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+2026-09-30T10: 04: 20.974701734Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762660.973307 idle_time=5.256978660821915 inference_duration_total=0.030463682487607002 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
     "level": "INFO",
     "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:46.959161+00:00"
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:20.973517+00:00"
 }
-2026-09-30T09: 26: 47.594809771Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC stt duration=0.000s audio_duration=2.160s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:47.592205+00:00"
-}
-2026-09-30T09: 26: 47.615329932Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_USER_STATE speaking -> listening",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:47.613771+00:00"
-}
-2026-09-30T09: 26: 47.971915603Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_USER_STATE listening -> speaking",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:47.970756+00:00"
-}
-2026-09-30T09: 26: 48.009458005Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760408.0081632 idle_time=0.037058595567941666 inference_duration_total=0.05067258141934872 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:48.008347+00:00"
-}
-2026-09-30T09: 26: 48.445779566Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_GREETING_STARTED",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:48.444232+00:00"
-}
-2026-09-30T09: 26: 48.696132722Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:48.694845+00:00"
-}
-2026-09-30T09: 26: 48.734689869Z {
-    "message": "Querying index with top_k=1",
-    "level": "INFO",
-    "name": "pinecone.index",
-    "pid": 521,
-    "timestamp": "2026-09-30T09:26:48.686152+00:00"
-}
-2026-09-30T09: 26: 48.876625225Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_USER_STATE speaking -> listening",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:48.875325+00:00"
-}
-2026-09-30T09: 26: 48.992511960Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC stt duration=0.000s audio_duration=0.360s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:48.991465+00:00"
-}
-2026-09-30T09: 26: 49.011239106Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760409.0097342 idle_time=0.13404997996985912 inference_duration_total=0.04068162105977535 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:49.010033+00:00"
-}
-2026-09-30T09: 26: 49.034614129Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC stt duration=0.000s audio_duration=0.120s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:49.032960+00:00"
-}
-2026-09-30T09: 26: 49.035770455Z {
-    "message": "skipping reply to user input, current speech generation cannot be interrupted",
-    "level": "WARNING",
-    "name": "livekit.agents",
-    "lk.pii.user_input": "ഹലോ.",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:49.034716+00:00"
-}
-2026-09-30T09: 26: 49.663409387Z {
+2026-09-30T10: 04: 21.068421967Z {
     "message": "Context created confirmed by server",
     "level": "INFO",
     "name": "livekit.plugins.inworld",
-    "context_id": "4d99037079a6",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:49.662562+00:00"
+    "context_id": "a5801e0b7932",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:21.067636+00:00"
 }
-2026-09-30T09: 26: 49.826265307Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_AGENT_STATE listening -> speaking",
+2026-09-30T10: 04: 21.353146338Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
     "level": "INFO",
     "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:49.819980+00:00"
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:21.351939+00:00"
 }
-2026-09-30T09: 26: 50.081046245Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
+2026-09-30T10: 04: 21.360236367Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_AGENT_STATE listening -> speaking",
     "level": "INFO",
     "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:50.079328+00:00"
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:21.354895+00:00"
 }
-2026-09-30T09: 26: 50.095800973Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760410.0942945 idle_time=1.218610294163227 inference_duration_total=0.03189887851476669 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+2026-09-30T10: 04: 21.769349687Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_USER_STATE listening -> speaking",
     "level": "INFO",
     "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:50.094466+00:00"
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:21.766976+00:00"
 }
-2026-09-30T09: 26: 50.803613344Z {
-    "message": "killing process",
-    "level": "INFO",
-    "name": "livekit.agents",
-    "pid": 521,
-    "timestamp": "2026-09-30T09:26:50.803396+00:00"
-}
-2026-09-30T09: 26: 50.803711787Z {
-    "message": "sending SIGUSR1 signal to process",
-    "level": "INFO",
-    "name": "livekit.agents",
-    "pid": 521,
-    "timestamp": "2026-09-30T09:26:50.803601+00:00"
-}
-2026-09-30T09: 26: 50.835360174Z {
-    "message": "process exited with non-zero exit code -10",
-    "level": "ERROR",
-    "name": "livekit.agents",
-    "pid": 521,
-    "timestamp": "2026-09-30T09:26:50.834866+00:00"
-}
-2026-09-30T09: 26: 51.199932233Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC stt duration=0.000s audio_duration=0.960s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:51.198679+00:00"
-}
-2026-09-30T09: 26: 51.208943232Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760411.2079353 idle_time=2.3322510085999966 inference_duration_total=0.05727699026465416 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:51.208077+00:00"
-}
-2026-09-30T09: 26: 51.260505305Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC tts ttfb=0.525s duration=1.965s audio_duration=8.830s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:51.259094+00:00"
-}
-2026-09-30T09: 26: 51.306421156Z {
-    "message": "error initializing process",
-    "level": "ERROR",
-    "name": "livekit.agents",
-    "exc_info": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.10/site-packages/livekit/agents/ipc/channel.py\", line 47, in arecv_message\n    return _read_message(await dplx.recv_bytes(), messages)\n  File \"/usr/local/lib/python3.10/site-packages/livekit/agents/utils/aio/duplex_unix.py\", line 35, in recv_bytes\n    len_bytes = await self._reader.readexactly(4)\n  File \"/usr/local/lib/python3.10/asyncio/streams.py\", line 708, in readexactly\n    await self._wait_for_data('readexactly')\n  File \"/usr/local/lib/python3.10/asyncio/streams.py\", line 501, in _wait_for_data\n    await self._waiter\nasyncio.exceptions.CancelledError\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"/usr/local/lib/python3.10/asyncio/tasks.py\", line 456, in wait_for\n    return fut.result()\nasyncio.exceptions.CancelledError\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/usr/local/lib/python3.10/site-packages/livekit/agents/ipc/proc_pool.py\", line 252, in _proc_spawn_task\n    await proc.initialize()\n  File \"/usr/local/lib/python3.10/site-packages/livekit/agents/ipc/supervised_proc.py\", line 278, in initialize\n    init_res = await asyncio.wait_for(\n  File \"/usr/local/lib/python3.10/asyncio/tasks.py\", line 458, in wait_for\n    raise exceptions.TimeoutError() from exc\nasyncio.exceptions.TimeoutError",
-    "pid": 521,
-    "timestamp": "2026-09-30T09:26:51.304853+00:00"
-}
-2026-09-30T09: 26: 51.581068633Z {
-    "message": "initializing process",
-    "level": "INFO",
-    "name": "livekit.agents",
-    "pid": 582,
-    "timestamp": "2026-09-30T09:26:51.580825+00:00"
-}
-2026-09-30T09: 26: 52.076146160Z {
-    "message": "event loop blocked for 303ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+2026-09-30T10: 04: 22.190129577Z {
+    "message": "event loop blocked for 237ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "duration": 0.3027,
+    "duration": 0.237,
     "threshold": 0.1,
     "gc_time": 0.0,
-    "cpu_time": 0.0022,
+    "cpu_time": 0.0001,
     "stack": "# no sample: the block ended before the watchdog looked",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:52.073298+00:00"
+    "pid": 193,
+    "timestamp": "2026-09-30T10:04:22.189500+00:00"
 }
-2026-09-30T09: 26: 52.110031830Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760412.1086044 idle_time=3.232920315116644 inference_duration_total=0.05857713520526886 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+2026-09-30T10: 04: 22.227282150Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762662.2256448 idle_time=0.45798156782984734 inference_duration_total=0.06307046674191952 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
     "level": "INFO",
     "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:52.108876+00:00"
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:22.225830+00:00"
 }
-2026-09-30T09: 26: 52.526515068Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:52.522945+00:00"
-}
-2026-09-30T09: 26: 52.909738789Z {
-    "message": "Index client created for host https://voiceai-r4cnxnj.svc.aped-4627-b74a.pinecone.io",
-    "level": "INFO",
-    "name": "pinecone.index",
-    "pid": 582,
-    "timestamp": "2026-09-30T09:26:52.719980+00:00"
-}
-2026-09-30T09: 26: 53.113216530Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760413.1118782 idle_time=4.236193923279643 inference_duration_total=0.05422033183276653 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:53.112093+00:00"
-}
-2026-09-30T09: 26: 53.358831469Z {
-    "message": "Querying index with top_k=1",
-    "level": "INFO",
-    "name": "pinecone.index",
-    "pid": 582,
-    "timestamp": "2026-09-30T09:26:53.356972+00:00"
-}
-2026-09-30T09: 26: 53.384962527Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.320s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:53.383371+00:00"
-}
-2026-09-30T09: 26: 54.161081128Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760414.159343 idle_time=5.283658979460597 inference_duration_total=0.03890031576156616 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:54.159576+00:00"
-}
-2026-09-30T09: 26: 54.497066757Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC stt duration=0.000s audio_duration=0.840s",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:54.494637+00:00"
-}
-2026-09-30T09: 26: 55.301467624Z {
-    "message": "[call=a0d1284c-7779-42a2-95bf-9e6cb6646dbe] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790760415.1596715 idle_time=6.283987443894148 inference_duration_total=0.04740264639258385 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
-    "level": "INFO",
-    "name": "livekit_agent_session",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:55.159895+00:00"
-}
-2026-09-30T09: 26: 55.304027938Z {
-    "message": "event loop blocked for 139ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+2026-09-30T10: 04: 22.542311527Z {
+    "message": "event loop blocked for 128ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
     "level": "WARNING",
     "name": "livekit.agents",
-    "duration": 0.1394,
+    "duration": 0.1278,
     "threshold": 0.1,
     "gc_time": 0.0,
-    "cpu_time": 0.1448,
+    "cpu_time": 0.1463,
     "stack": "# no sample: the loop thread held the GIL for the whole stall, so the sampler could not run (a native call that does not release the GIL)",
-    "pid": 439,
-    "job_id": "AJ_zwaCXDTqSMw2",
-    "room": "call-in-_918972325833_oHhJxJR2RXNc",
-    "room_id": "RM_uo7gQRSx7R9X",
-    "timestamp": "2026-09-30T09:26:55.302493+00:00"
+    "pid": 193,
+    "timestamp": "2026-09-30T10:04:22.541047+00:00"
+}
+2026-09-30T10: 04: 22.550361027Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:22.547998+00:00"
+}
+2026-09-30T10: 04: 22.600845674Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_USER_STATE speaking -> listening",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:22.599853+00:00"
+}
+2026-09-30T10: 04: 22.650565139Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC tts ttfb=0.599s duration=1.895s audio_duration=9.890s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:22.648149+00:00"
+}
+2026-09-30T10: 04: 23.018458074Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762663.0159526 idle_time=0.41567214019596577 inference_duration_total=0.1368885263800621 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:23.016205+00:00"
+}
+2026-09-30T10: 04: 23.637421970Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:23.635656+00:00"
+}
+2026-09-30T10: 04: 24.016243065Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762664.0147545 idle_time=1.4144739508628845 inference_duration_total=0.03354296833276749 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:24.014980+00:00"
+}
+2026-09-30T10: 04: 24.756973577Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:24.755814+00:00"
+}
+2026-09-30T10: 04: 25.220657141Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762665.2195504 idle_time=2.619269924238324 inference_duration_total=0.039013586938381195 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:25.219716+00:00"
+}
+2026-09-30T10: 04: 26.007375962Z {
+    "message": "event loop blocked for 204ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.2036,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 193,
+    "timestamp": "2026-09-30T10:04:26.006187+00:00"
+}
+2026-09-30T10: 04: 26.010334264Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:26.009206+00:00"
+}
+2026-09-30T10: 04: 26.067199474Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762666.0659156 idle_time=3.4656351301819086 inference_duration_total=0.029336070641875267 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:26.066088+00:00"
+}
+2026-09-30T10: 04: 26.345386029Z {
+    "message": "event loop blocked for 134ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1336,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0001,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 193,
+    "timestamp": "2026-09-30T10:04:26.343221+00:00"
+}
+2026-09-30T10: 04: 27.151376031Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:27.150051+00:00"
+}
+2026-09-30T10: 04: 27.160084439Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762667.1589184 idle_time=4.558637790381908 inference_duration_total=0.03597819060087204 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:27.159055+00:00"
+}
+2026-09-30T10: 04: 28.116307897Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762668.1150527 idle_time=5.514772294089198 inference_duration_total=0.021425332874059677 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:28.115229+00:00"
+}
+2026-09-30T10: 04: 28.450626534Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:28.449201+00:00"
+}
+2026-09-30T10: 04: 29.251492186Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762669.2501745 idle_time=6.649893846362829 inference_duration_total=0.026471272110939026 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:29.250333+00:00"
+}
+2026-09-30T10: 04: 29.257570655Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:29.256678+00:00"
+}
+2026-09-30T10: 04: 30.167405679Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762670.165959 idle_time=7.565678479149938 inference_duration_total=0.03515811078250408 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:30.166161+00:00"
+}
+2026-09-30T10: 04: 30.359119750Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=0.960s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:30.357327+00:00"
+}
+2026-09-30T10: 04: 31.217916337Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762671.2155728 idle_time=8.615292262285948 inference_duration_total=0.04048401676118374 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:31.215794+00:00"
+}
+2026-09-30T10: 04: 31.300256113Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_AGENT_STATE speaking -> listening",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:31.298103+00:00"
+}
+2026-09-30T10: 04: 31.302172405Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_GREETING_DONE",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:31.301507+00:00"
+}
+2026-09-30T10: 04: 31.491150762Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:31.489921+00:00"
+}
+2026-09-30T10: 04: 32.226113080Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762672.2246568 idle_time=9.624376304447651 inference_duration_total=0.038484975695610046 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:32.224873+00:00"
+}
+2026-09-30T10: 04: 32.558929223Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:32.557393+00:00"
+}
+2026-09-30T10: 04: 32.718275050Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_USER_STATE listening -> speaking",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:32.716972+00:00"
+}
+2026-09-30T10: 04: 33.354932110Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762673.3535714 idle_time=0.6361630689352751 inference_duration_total=0.04460696317255497 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:33.353780+00:00"
+}
+2026-09-30T10: 04: 33.725093341Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:33.724132+00:00"
+}
+2026-09-30T10: 04: 34.270386101Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762674.2680075 idle_time=1.550599018111825 inference_duration_total=0.03989432007074356 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:34.268228+00:00"
+}
+2026-09-30T10: 04: 34.270630933Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_USER_STATE speaking -> listening",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:34.269333+00:00"
+}
+2026-09-30T10: 04: 34.480599491Z {
+    "message": "event loop blocked for 151ms; synchronous work on the agent loop delays audio and turn handling, move it to a thread or an async client",
+    "level": "WARNING",
+    "name": "livekit.agents",
+    "duration": 0.1511,
+    "threshold": 0.1,
+    "gc_time": 0.0,
+    "cpu_time": 0.0037,
+    "stack": "# no sample: the block ended before the watchdog looked",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:34.479602+00:00"
+}
+2026-09-30T10: 04: 34.492441308Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=0.840s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:34.488647+00:00"
+}
+2026-09-30T10: 04: 35.268962525Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762675.2667751 idle_time=0.9968664478510618 inference_duration_total=0.04034137725830078 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:35.267034+00:00"
+}
+2026-09-30T10: 04: 35.710504201Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:35.709637+00:00"
+}
+2026-09-30T10: 04: 36.083219488Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC llm ttft=1.219s duration=1.589s tokens_per_second=33.4",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:36.080522+00:00"
+}
+2026-09-30T10: 04: 36.447277470Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762676.4460676 idle_time=2.176158929243684 inference_duration_total=0.20964205637574196 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:36.446246+00:00"
+}
+2026-09-30T10: 04: 36.748414583Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:36.746978+00:00"
+}
+2026-09-30T10: 04: 37.317140427Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762677.3158052 idle_time=3.0458964500576258 inference_duration_total=0.041177112609148026 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:37.315988+00:00"
+}
+2026-09-30T10: 04: 37.557698409Z {
+    "message": "Querying index with top_k=5",
+    "level": "INFO",
+    "name": "pinecone.index",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:37.554347+00:00"
+}
+2026-09-30T10: 04: 37.860510619Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:37.859447+00:00"
+}
+2026-09-30T10: 04: 37.867605925Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_USER_STATE listening -> speaking",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:37.866805+00:00"
+}
+2026-09-30T10: 04: 38.367196755Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762678.365702 idle_time=0.4986153021454811 inference_duration_total=0.04164150170981884 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:38.365925+00:00"
+}
+2026-09-30T10: 04: 38.703714312Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_USER_STATE speaking -> listening",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:38.702764+00:00"
+}
+2026-09-30T10: 04: 39.087254391Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:39.085454+00:00"
+}
+2026-09-30T10: 04: 39.502501062Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC eou end_of_utterance_delay=3.048s transcription_delay=0.790s on_user_turn_completed_delay=2.755s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:39.498981+00:00"
+}
+2026-09-30T10: 04: 39.502835157Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_AGENT_STATE listening -> thinking",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:39.499938+00:00"
+}
+2026-09-30T10: 04: 39.518132850Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762679.5166214 idle_time=0.8135193455964327 inference_duration_total=0.035233546048402786 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:39.516775+00:00"
+}
+2026-09-30T10: 04: 40.012510769Z {
+    "message": "Context created confirmed by server",
+    "level": "INFO",
+    "name": "livekit.plugins.inworld",
+    "context_id": "16f5f43d7b85",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:40.010376+00:00"
+}
+2026-09-30T10: 04: 40.021639002Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_AGENT_STATE thinking -> speaking",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:40.020715+00:00"
+}
+2026-09-30T10: 04: 40.380884752Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:40.379231+00:00"
+}
+2026-09-30T10: 04: 40.431377917Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762680.4300318 idle_time=1.72693014703691 inference_duration_total=0.04037522338330746 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:40.430241+00:00"
+}
+2026-09-30T10: 04: 41.568201892Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.320s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:41.562038+00:00"
+}
+2026-09-30T10: 04: 41.595405217Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762681.5934188 idle_time=2.89031726680696 inference_duration_total=0.09366004727780819 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:41.593597+00:00"
+}
+2026-09-30T10: 04: 41.965776555Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC tts ttfb=0.506s duration=2.456s audio_duration=13.530s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:41.963626+00:00"
+}
+2026-09-30T10: 04: 42.470702864Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762682.468864 idle_time=3.7657621167600155 inference_duration_total=0.2424628846347332 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:42.469033+00:00"
+}
+2026-09-30T10: 04: 42.687159229Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:42.685508+00:00"
+}
+2026-09-30T10: 04: 43.483978380Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762683.4825232 idle_time=4.77942125312984 inference_duration_total=0.03425920940935612 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:43.482695+00:00"
+}
+2026-09-30T10: 04: 43.822899560Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.080s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:43.821383+00:00"
+}
+2026-09-30T10: 04: 44.582001074Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762684.579515 idle_time=5.876412997022271 inference_duration_total=0.04162208363413811 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:44.579756+00:00"
+}
+2026-09-30T10: 04: 44.925460617Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:44.922476+00:00"
+}
+2026-09-30T10: 04: 45.517737187Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762685.5162315 idle_time=6.813129484653473 inference_duration_total=0.039369143545627594 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:45.516455+00:00"
+}
+2026-09-30T10: 04: 46.231034526Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC stt duration=0.000s audio_duration=1.200s",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:46.230031+00:00"
+}
+2026-09-30T10: 04: 46.618025951Z {
+    "message": "[call=21ac66c4-73d8-4dc9-9326-70c9aa65b2d7] LIVEKIT_METRIC vad_metrics type='vad_metrics' label='livekit.plugins.silero.vad.VAD' timestamp=1790762686.616376 idle_time=7.913273861631751 inference_duration_total=0.03216511383652687 inference_count=32 metadata=Metadata(model_name='silero', model_provider='ONNX')",
+    "level": "INFO",
+    "name": "livekit_agent_session",
+    "pid": 70,
+    "job_id": "AJ_fxczAGA47BbZ",
+    "room": "call-21ac66c4-73d8-4dc9-9326-70c9aa65b2d7",
+    "room_id": "RM_G2DWCGFNp8m3",
+    "timestamp": "2026-09-30T10:04:46.616763+00:00"
 }
 root@AiForEveryone:~#

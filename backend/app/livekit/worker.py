@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 
 from livekit import agents, rtc
 from livekit.plugins import silero
+from sqlalchemy.orm import Session
 
 from app.config import LIVEKIT_AGENT_NAME, settings
 from app.database import SessionLocal
@@ -181,49 +182,66 @@ def _create_inbound_call(db, routing_rule_id: uuid.UUID, caller_phone: str | Non
     return call.id, agent_row
 
 
+def _resolve_call_setup(
+    ctx: agents.JobContext, call_id: uuid.UUID | None
+) -> tuple[Session, uuid.UUID | None, AgentModel | None, str | None]:
+    """All the synchronous DB/room lookups needed before a call can start — split out so
+    entrypoint() can run it via asyncio.to_thread instead of directly on the async event loop.
+    Confirmed necessary from real production evidence (2026-09-30): a freshly-spawned worker
+    process's very first database connection incurs a real, synchronous round trip to Neon
+    (SQLAlchemy's own one-time `first_connect` dialect-init hook) — measured at 2050ms in
+    production — and every db.get() after that still costs real network time to a remote DB.
+    All of this used to run directly inside entrypoint()'s coroutine, freezing live call audio
+    for however long each query took. Returns (db, call_id, agent_row, caller_phone); call_id/
+    agent_row are None on any resolution failure — callers already handle that as "nothing to
+    run", same as before this was split out."""
+    db = SessionLocal()
+    agent_row: AgentModel | None = None
+    caller_phone: str | None = None
+    try:
+        if call_id is not None:
+            # Outbound — the Call row already exists (created before we dialed out).
+            call = db.get(Call, call_id)
+            agent_row = db.get(AgentModel, call.agent_id) if call and call.agent_id else None
+            # Best-effort only — used purely for Call Transfers' displayed_caller_id="caller"
+            # override (app/livekit/agent_session.py::build_transfer_tools); every other part
+            # of call setup deliberately has no Contact loaded (see build_agent's own
+            # comment) since nothing else needs it. A missing/deleted Contact must not fail
+            # call setup, so this is resolved separately from agent_row above.
+            contact = db.get(Contact, call.contact_id) if call and call.contact_id else None
+            caller_phone = contact.phone if contact else None
+        else:
+            # Inbound — no pre-existing Call row; resolve which agent answers from the
+            # dispatch rule's job metadata and create the Call row now.
+            routing_rule_id = _routing_rule_id_from_job_metadata(ctx.job.metadata)
+            if routing_rule_id is None:
+                logger.warning(
+                    "LIVEKIT_JOB_UNRECOGNIZED_ROOM room=%s — not one of our calls, skipping", ctx.room.name
+                )
+                return db, None, None, None
+            caller_phone = _caller_phone_from_room(ctx.room)
+            resolved = _create_inbound_call(db, routing_rule_id, caller_phone)
+            if resolved is None:
+                return db, None, None, None
+            call_id, agent_row = resolved
+    except Exception:
+        # Previously uncaught: a failure here (DB hiccup, connection pool issue, etc.) used
+        # to propagate all the way out of entrypoint() with zero logging from our code —
+        # found by re-reading this function after a real test call left absolutely no trace
+        # anywhere in this worker's logs, not even a failure. Every path through this
+        # function must now log something, so a silent call can never happen again.
+        logger.exception("[call=%s] LIVEKIT_JOB_SETUP_FAILED — could not load Call/Agent rows", call_id)
+        return db, None, None, None
+    return db, call_id, agent_row, caller_phone
+
+
 async def entrypoint(ctx: agents.JobContext) -> None:
     await ctx.connect()
 
     call_id = _call_id_from_room_name(ctx.room.name)
     direction = "outbound" if call_id is not None else "inbound"
-    db = SessionLocal()
-    agent_row: AgentModel | None = None
-    caller_phone: str | None = None
+    db, call_id, agent_row, caller_phone = await asyncio.to_thread(_resolve_call_setup, ctx, call_id)
     try:
-        try:
-            if call_id is not None:
-                # Outbound — the Call row already exists (created before we dialed out).
-                call = db.get(Call, call_id)
-                agent_row = db.get(AgentModel, call.agent_id) if call and call.agent_id else None
-                # Best-effort only — used purely for Call Transfers' displayed_caller_id="caller"
-                # override (app/livekit/agent_session.py::build_transfer_tools); every other part
-                # of call setup deliberately has no Contact loaded (see build_agent's own
-                # comment) since nothing else needs it. A missing/deleted Contact must not fail
-                # call setup, so this is resolved separately from agent_row above.
-                contact = db.get(Contact, call.contact_id) if call and call.contact_id else None
-                caller_phone = contact.phone if contact else None
-            else:
-                # Inbound — no pre-existing Call row; resolve which agent answers from the
-                # dispatch rule's job metadata and create the Call row now.
-                routing_rule_id = _routing_rule_id_from_job_metadata(ctx.job.metadata)
-                if routing_rule_id is None:
-                    logger.warning(
-                        "LIVEKIT_JOB_UNRECOGNIZED_ROOM room=%s — not one of our calls, skipping", ctx.room.name
-                    )
-                    return
-                caller_phone = _caller_phone_from_room(ctx.room)
-                resolved = _create_inbound_call(db, routing_rule_id, caller_phone)
-                if resolved is None:
-                    return
-                call_id, agent_row = resolved
-        except Exception:
-            # Previously uncaught: a failure here (DB hiccup, connection pool issue, etc.) used
-            # to propagate all the way out of entrypoint() with zero logging from our code —
-            # found by re-reading this function after a real test call left absolutely no trace
-            # anywhere in this worker's logs, not even a failure. Every path through this
-            # function must now log something, so a silent call can never happen again.
-            logger.exception("[call=%s] LIVEKIT_JOB_SETUP_FAILED — could not load Call/Agent rows", call_id)
-            return
         if not agent_row:
             logger.warning("[call=%s] LIVEKIT_JOB_NO_AGENT — nothing to run", call_id)
             return
@@ -237,7 +255,11 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             session = build_session(agent_row, ctx.proc.userdata["vad"])
             attach_call_diagnostics(session, call_id)
             has_kb = await asyncio.to_thread(agent_has_kb, agent_row.id)
-            agent = build_agent(
+            # build_agent() itself runs a real, synchronous DB query when the agent has any
+            # Tools-tab webhook tools attached (agent_session.py::build_custom_tools) — same
+            # off-the-event-loop treatment as the call/agent lookups above, for the same reason.
+            agent = await asyncio.to_thread(
+                build_agent,
                 agent_row,
                 has_kb=has_kb,
                 vad=ctx.proc.userdata["vad"],
