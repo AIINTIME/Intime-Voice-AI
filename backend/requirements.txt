@@ -54,3 +54,7 @@ livekit-plugins-silero==1.8.2
 # real, verified in a scratch venv alongside the pins above with no resolver conflicts.
 livekit-plugins-ai-coustics==0.3.2
 livekit-plugins-noise-cancellation==0.3.2
+
+# Call recording (Calls tab) — generates short-lived presigned GET URLs for playback from the
+# private S3 bucket LiveKit's own Egress uploads recordings to (app/services/s3_storage.py).
+boto3==1.35.36

@@ -25,6 +25,7 @@ def finalize_livekit_call(
     call_id: uuid.UUID,
     transcript_log: list[dict],
     *,
+    recording_object_key: str | None = None,
     force_failed: bool = False,
     stt_provider: str | None = None,
     llm_provider: str | None = None,
@@ -53,6 +54,14 @@ def finalize_livekit_call(
         else:
             call.disposition = "completed" if transcript_log else "no_answer"
         call.transcript = transcript_log
+        # Real value repurposing (2026-09-30): this column now holds the S3 object KEY, not a
+        # playable URL directly — the bucket is private, so app/routers/calls.py generates a
+        # fresh, short-lived presigned URL from this key on every request instead of one being
+        # stored permanently (app/services/s3_storage.py::presigned_recording_url). None (no
+        # recording) is left untouched rather than overwritten, since a later retry of this same
+        # call's finalize (e.g. a crash-recovery re-run) should never erase an already-recorded key.
+        if recording_object_key:
+            call.recording_url = recording_object_key
         if stt_provider:
             call.stt_provider = stt_provider
         if llm_provider:

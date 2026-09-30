@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Play, Pause, FileText, Mic, Cpu, Volume2, Plus, X as XIcon, ChevronDown, ClipboardList, Info } from "lucide-react";
+import { useEffect, useState } from "react";
+import { FileText, Mic, Cpu, Volume2, Plus, X as XIcon, ChevronDown, ClipboardList, Info } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { StatusPill } from "@/components/ui/status-pill";
 import { BreachChip } from "@/features/calls/components/breach-chip";
+import { RecordingPlayer } from "@/features/calls/components/recording-player";
 import { fmtDuration, fmtFullDateTime, dispositionStatus, breachTypes, type Disposition, type BreachType } from "@/features/calls/data/calls";
 import { updateCallBreach, type CallRecord } from "@/features/calls/api/calls";
 import { cn } from "@/lib/utils";
@@ -126,12 +127,10 @@ export function CallDetailDrawer({
 }) {
   const t = useT();
   const [tab, setTab] = useState<Tab>("conversation");
-  const [playing, setPlaying] = useState(false);
   const [editingBreach, setEditingBreach] = useState(false);
   const [tags, setTags] = useState<string[]>(call?.breachTags ?? []);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
-  const audioRef = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
     setTags(call?.breachTags ?? []);
@@ -144,16 +143,6 @@ export function CallDetailDrawer({
 
   const toggleTag = (tag: string) => {
     setTags((prev) => (prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag]));
-  };
-
-  const togglePlay = () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (playing) {
-      audio.pause();
-    } else {
-      audio.play();
-    }
   };
 
   const saveTagChange = async () => {
@@ -210,24 +199,7 @@ export function CallDetailDrawer({
               {t("calls.detailDrawer.recording", "Recording")}
             </h3>
             {call.hasRecording && call.recordingUrl ? (
-              <div className="flex items-center gap-3 rounded-xl bg-base px-4 py-3 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
-                <audio
-                  ref={audioRef}
-                  src={call.recordingUrl}
-                  onPlay={() => setPlaying(true)}
-                  onPause={() => setPlaying(false)}
-                  onEnded={() => setPlaying(false)}
-                  className="hidden"
-                />
-                <button
-                  onClick={togglePlay}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-accent text-white shadow-neu-raised-sm dark:shadow-none"
-                  aria-label={playing ? t("calls.detailDrawer.pause", "Pause") : t("calls.detailDrawer.play", "Play")}
-                >
-                  {playing ? <Pause size={15} /> : <Play size={15} className="ml-0.5" />}
-                </button>
-                <span className="text-xs text-ink-muted dark:text-ink-dark-muted">{fmtDuration(call.durationSec ?? 0)}</span>
-              </div>
+              <RecordingPlayer key={call.recordingUrl} url={call.recordingUrl} />
             ) : (
               <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.noRecording", "No recording captured for this call.")}</p>
             )}

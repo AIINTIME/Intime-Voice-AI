@@ -22,6 +22,13 @@ class Call(Base):
     duration_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
     disposition: Mapped[str] = mapped_column(String, server_default="in_progress", nullable=False)
     breach_tags: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)
+    # Despite the name, this holds the S3 OBJECT KEY the recording is stored at
+    # (app/services/s3_storage.py::recording_object_key), not a directly playable URL — the
+    # bucket is private (real recordings are sensitive candidate/customer audio), so
+    # app/routers/calls.py generates a fresh, short-lived presigned URL from this key on every
+    # request instead. Column name kept as-is (not renamed) since this is the exact field the
+    # pre-LiveKit "custom" engine used for a real playable URL, and every existing consumer
+    # (dashboard, exports) already expects this name.
     recording_url: Mapped[str | None] = mapped_column(String, nullable=True)
     # Vobiz's own call identifier (place_call()'s response, e.g. request_uuid) — needed to hang
     # up a call programmatically via DELETE /Account/{auth_id}/Call/{call_uuid}/ (see

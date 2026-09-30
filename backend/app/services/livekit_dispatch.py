@@ -163,6 +163,68 @@ async def dial_transfer_participant(
         await lk_api.aclose()
 
 
+async def start_call_recording(room_name: str, call_id: uuid.UUID) -> str | None:
+    """Starts a real LiveKit Room Composite Egress — audio-only — that uploads directly to the
+    private S3 bucket configured in settings (app/services/s3_storage.py owns reading it back).
+    The resulting object's key is fully deterministic (same computation as
+    s3_storage.recording_object_key), so nothing needs to correlate an egress_id back to a file
+    location — the caller (app/livekit/worker.py) can commit that key to the Call row immediately,
+    before the recording even finishes uploading.
+
+    Returns the started egress_id (to be passed to stop_call_recording when the call ends), or
+    None if S3 isn't configured or starting the egress failed — recording is a real enhancement,
+    not something that should be able to break call setup if misconfigured, same posture as
+    build_noise_cancellation.
+    """
+    from app.services.s3_storage import is_configured, recording_object_key
+
+    if not is_configured():
+        logger.warning("[call=%s] LIVEKIT_RECORDING_SKIPPED — S3 not configured", call_id)
+        return None
+
+    lk_api = build_lk_api()
+    try:
+        info = await lk_api.egress.start_room_composite_egress(
+            api.RoomCompositeEgressRequest(
+                room_name=room_name,
+                audio_only=True,
+                file_outputs=[
+                    api.EncodedFileOutput(
+                        file_type=api.EncodedFileType.MP3,
+                        filepath=recording_object_key(str(call_id)),
+                        s3=api.S3Upload(
+                            access_key=settings.s3_access_key_id,
+                            secret=settings.s3_secret_access_key,
+                            region=settings.s3_region,
+                            bucket=settings.s3_bucket,
+                        ),
+                    )
+                ],
+            )
+        )
+        logger.info("[call=%s] LIVEKIT_RECORDING_STARTED egress_id=%s", call_id, info.egress_id)
+        return info.egress_id
+    except Exception:
+        logger.exception("[call=%s] LIVEKIT_RECORDING_START_FAILED — continuing without recording", call_id)
+        return None
+    finally:
+        await lk_api.aclose()
+
+
+async def stop_call_recording(egress_id: str, call_id: uuid.UUID) -> None:
+    """Best-effort: LiveKit also auto-stops a room composite egress when the room itself closes
+    (every participant gone), so this is a belt-and-braces explicit stop for the common case where
+    our own code already knows the call is over, not the only way it ever ends."""
+    lk_api = build_lk_api()
+    try:
+        await lk_api.egress.stop_egress(api.StopEgressRequest(egress_id=egress_id))
+        logger.info("[call=%s] LIVEKIT_RECORDING_STOPPED egress_id=%s", call_id, egress_id)
+    except Exception:
+        logger.exception("[call=%s] LIVEKIT_RECORDING_STOP_FAILED egress_id=%s", call_id, egress_id)
+    finally:
+        await lk_api.aclose()
+
+
 async def cold_transfer_caller(
     *, room_name: str, caller_identity: str, transfer: CallTransfer
 ) -> api.TransferSIPParticipantResponse:

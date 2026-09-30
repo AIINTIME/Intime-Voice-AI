@@ -49,7 +49,9 @@ from app.models.agent_routing_rule import AgentRoutingRule
 from app.models.call import Call
 from app.models.contact import Contact
 from app.models.phone_number import PhoneNumber
+from app.services.livekit_dispatch import start_call_recording, stop_call_recording
 from app.services.prompt_context import agent_has_kb
+from app.services.s3_storage import recording_object_key as s3_recording_object_key
 
 logger = logging.getLogger("livekit_worker")
 
@@ -251,6 +253,8 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         transcript_log: list[dict] = []
         force_failed = False
         background_audio = None
+        recording_egress_id: str | None = None
+        recording_object_key: str | None = None
         try:
             session = build_session(agent_row, ctx.proc.userdata["vad"])
             attach_call_diagnostics(session, call_id)
@@ -278,6 +282,19 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                 )
             else:
                 await session.start(agent, room=ctx.room)
+
+            # Real call recording (Calls tab "Recording" panel) — a LiveKit Room Composite
+            # Egress uploading directly to S3 (app/services/livekit_dispatch.py::
+            # start_call_recording); the object's key is deterministic
+            # (app/services/s3_storage.py::recording_object_key), computed here and stored on
+            # the Call row immediately rather than waiting for the egress to finish uploading —
+            # a presigned URL is generated fresh from that key whenever the recording is
+            # actually requested (app/routers/calls.py), never stored as a fixed URL. None
+            # (recording_object_key stays None) if S3 isn't configured or starting the egress
+            # failed — same "real enhancement, never breaks the call" posture as noise
+            # cancellation and background audio.
+            recording_egress_id = await start_call_recording(ctx.room.name, call_id)
+            recording_object_key = s3_recording_object_key(str(call_id)) if recording_egress_id else None
 
             background_audio = build_background_audio(agent_row)
             if background_audio is not None:
@@ -325,10 +342,14 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             if background_audio is not None:
                 with contextlib.suppress(Exception):
                     await background_audio.aclose()
+            if recording_egress_id is not None:
+                with contextlib.suppress(Exception):
+                    await stop_call_recording(recording_egress_id, call_id)
             await asyncio.to_thread(
                 finalize_livekit_call,
                 call_id,
                 transcript_log,
+                recording_object_key=recording_object_key,
                 force_failed=force_failed,
                 llm_provider=agent_row.llm_primary,
                 stt_provider=agent_row.stt_primary,

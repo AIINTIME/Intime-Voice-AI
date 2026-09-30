@@ -1,4 +1,4 @@
-from pydantic import field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The name the LiveKit worker (backend/app/livekit/worker.py) registers under, and the name
@@ -25,10 +25,23 @@ class Settings(BaseSettings):
         return v
     port: int = 8000
 
-    s3_bucket: str | None = None
-    s3_region: str | None = None
-    s3_access_key_id: str | None = None
-    s3_secret_access_key: str | None = None
+    # AliasChoices also accepts the AWS_-prefixed names already present in this deployment's real
+    # .env (AWS_S3_BUCKET/AWS_REGION/AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY, added earlier for an
+    # unrelated project's LMS media bucket) — reusing that same account/credential rather than
+    # asking for a second set, per real decision 2026-09-30. s3_* remains the primary/canonical
+    # name for any future, S3-specific-only credential.
+    s3_bucket: str | None = Field(default=None, validation_alias=AliasChoices("s3_bucket", "AWS_S3_BUCKET"))
+    s3_region: str | None = Field(default=None, validation_alias=AliasChoices("s3_region", "AWS_REGION"))
+    s3_access_key_id: str | None = Field(
+        default=None, validation_alias=AliasChoices("s3_access_key_id", "AWS_ACCESS_KEY_ID")
+    )
+    s3_secret_access_key: str | None = Field(
+        default=None, validation_alias=AliasChoices("s3_secret_access_key", "AWS_SECRET_ACCESS_KEY")
+    )
+    # Real per-decision isolation (2026-09-30): call recordings are sensitive (candidate/customer
+    # audio) and share the bucket above with an unrelated app's LMS media — every recording is
+    # written under this key prefix so the two are never mixed, without needing a second bucket.
+    s3_recordings_prefix: str = "voiceai-recordings"
 
     # KB document storage falls back to local disk until S3 credentials are provided —
     # fine for Phase 1 dev/demo, not for a real multi-instance deployment.

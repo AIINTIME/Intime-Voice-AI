@@ -13,11 +13,16 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.models.contact import Contact
 from app.schemas.call import CallBreachUpdate, CallCreate, CallListResponse, CallOut
+from app.services.s3_storage import presigned_recording_url
 
 router = APIRouter(prefix="/api/calls", tags=["calls"])
 
 
 def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> CallOut:
+    # call.recording_url actually holds the S3 object key (private bucket — see the model's own
+    # docstring); a fresh, short-lived presigned URL is generated here on every request rather
+    # than ever being stored, so a leaked/cached link can't grant standing access to call audio.
+    recording_playback_url = presigned_recording_url(call.recording_url) if call.recording_url else None
     return CallOut(
         id=call.id,
         direction=call.direction,
@@ -26,7 +31,7 @@ def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> Ca
         duration_sec=call.duration_sec,
         disposition=call.disposition,
         breach_tags=call.breach_tags,
-        recording_url=call.recording_url,
+        recording_url=recording_playback_url,
         transcript=call.transcript,
         stt_provider=call.stt_provider,
         llm_provider=call.llm_provider,
