@@ -1,6 +1,6 @@
 "use client";
 
-import { AudioWaveform, Scissors, Waves } from "lucide-react";
+import { AudioWaveform, Clock, Scissors, Waves } from "lucide-react";
 import {
   Field,
   LabeledSelect,
@@ -215,6 +215,23 @@ export function EngineTab({
           )}
         />
       </div>
+
+      <SectionHeading icon={Clock}>
+        {t("agentStudio.builder.tabs.engine.callerSilenceTitle", "Caller Silence")}
+      </SectionHeading>
+
+      <NumberField
+        label={t("agentStudio.builder.tabs.engine.callerSilenceTimeout", "Silence Timeout (seconds)")}
+        value={agent.callerSilenceTimeoutS}
+        onChange={(v) => onChange({ callerSilenceTimeoutS: v })}
+        min={5}
+        max={60}
+        step={1}
+        hint={t(
+          "agentStudio.builder.tabs.engine.callerSilenceTimeoutHint",
+          "How long the caller can stay silent before the agent asks \"Are you still there?\". A second consecutive timeout ends the call."
+        )}
+      />
 
       <SectionHeading icon={Waves}>
         {t("agentStudio.builder.tabs.engine.noiseCancellationTitle", "Noise Cancellation")}

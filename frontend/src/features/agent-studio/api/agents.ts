@@ -159,6 +159,9 @@ export interface AgentRecord {
   interruptionMinDurationSec: number;
   interruptionMinWords: number;
 
+  // Seconds of continuous caller silence before the agent reprompts ("Are you still there?")
+  callerSilenceTimeoutS: number;
+
   // Noise cancellation
   noiseCancellationType: NoiseCancellationType;
   noiseCancellationLevel: number;
@@ -309,6 +312,7 @@ export const WRITABLE_AGENT_KEYS = [
   "adaptiveInterruption",
   "interruptionMinDurationSec",
   "interruptionMinWords",
+  "callerSilenceTimeoutS",
   "noiseCancellationType",
   "noiseCancellationLevel",
   "callingHoursStart",
@@ -435,6 +439,7 @@ export function draftAgent(): AgentRecord {
     adaptiveInterruption: false,
     interruptionMinDurationSec: 1.0,
     interruptionMinWords: 3,
+    callerSilenceTimeoutS: 15.0,
 
     noiseCancellationType: "none",
     noiseCancellationLevel: 80,

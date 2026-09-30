@@ -693,13 +693,17 @@ async def speak_protected_greeting(session: agents.AgentSession, agent_row: Agen
     return greeting_text
 
 
-async def watch_caller_silence(session: agents.AgentSession, room: rtc.Room, call_id: uuid.UUID) -> None:
+async def watch_caller_silence(
+    session: agents.AgentSession, room: rtc.Room, call_id: uuid.UUID, silence_timeout_s: float
+) -> None:
     """LiveKit-engine port of the custom engine's caller-silence reprompt/hangup
     (app/routers/telephony.py's CALLER_SILENCE_TIMEOUT logic, app/services/call_session.py's
     listening_since/consecutive_silence_timeouts fields) — first silence timeout past
-    settings.caller_silence_timeout_s speaks a reprompt; a second CONSECUTIVE one (no real
-    speech from the caller in between) ends the call. Meant to run as a background task for the
-    call's lifetime, started right after the greeting and cancelled in entrypoint()'s cleanup.
+    `silence_timeout_s` (the agent's own Agent.caller_silence_timeout_s — previously a single
+    hardcoded platform-wide value, app/config.py::caller_silence_timeout_s, now a real per-agent
+    Agent Studio setting) speaks a reprompt; a second CONSECUTIVE one (no real speech from the
+    caller in between) ends the call. Meant to run as a background task for the call's lifetime,
+    started right after the greeting and cancelled in entrypoint()'s cleanup.
 
     "listening"/"speaking"/"away" are the real values LiveKit's user_state_changed event carries
     for this SDK version — confirmed directly from this exact worker's own production logs
@@ -728,7 +732,7 @@ async def watch_caller_silence(session: agents.AgentSession, room: rtc.Room, cal
         await asyncio.sleep(1.0)
         if listening_since is None:
             continue
-        if time.monotonic() - listening_since <= settings.caller_silence_timeout_s:
+        if time.monotonic() - listening_since <= silence_timeout_s:
             continue
 
         if consecutive_silence_timeouts == 0:

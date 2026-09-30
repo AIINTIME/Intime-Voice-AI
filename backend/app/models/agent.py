@@ -120,6 +120,14 @@ class Agent(Base):
     interruption_min_duration_sec: Mapped[float] = mapped_column(Float, server_default="1.0", nullable=False)
     interruption_min_words: Mapped[int] = mapped_column(Integer, server_default="3", nullable=False)
 
+    # How many seconds of continuous caller silence before the agent reprompts ("Are you still
+    # there?") — a second consecutive timeout ends the call (app/livekit/agent_session.py::
+    # watch_caller_silence). Previously a single hardcoded platform-wide value
+    # (app/config.py::caller_silence_timeout_s, still used as this column's seed default and as
+    # the fallback for any pre-existing agent row) — moved to a real per-agent setting since a
+    # single fixed 10s value doesn't fit every agent's real STT/LLM/TTS round-trip latency.
+    caller_silence_timeout_s: Mapped[float] = mapped_column(Float, server_default="15.0", nullable=False)
+
     # Noise cancellation: none | ai_coustics_voice_focus | rnnoise
     noise_cancellation_type: Mapped[str] = mapped_column(String, server_default="none", nullable=False)
     noise_cancellation_level: Mapped[int] = mapped_column(Integer, server_default="80", nullable=False)

@@ -309,7 +309,9 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             ctx.room.on("participant_disconnected", lambda *_a: call_ended.set())
             ctx.room.on("disconnected", lambda *_a: call_ended.set())
 
-            silence_watchdog = asyncio.create_task(watch_caller_silence(session, ctx.room, call_id))
+            silence_watchdog = asyncio.create_task(
+                watch_caller_silence(session, ctx.room, call_id, agent_row.caller_silence_timeout_s)
+            )
             try:
                 await call_ended.wait()
             finally:

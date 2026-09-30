@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     # Orchestration-level timeouts used by app/livekit/agent_session.py — bound stages that would
     # otherwise have no timeout of their own, so a hung call can never wait forever on one stage.
     kb_timeout_s: float = 3.0
+    # Retired (2026-09-30): moved to Agent.caller_silence_timeout_s, a real per-agent Agent
+    # Studio setting, since one fixed platform-wide value didn't fit every agent's real STT/
+    # LLM/TTS round-trip latency. Kept, unused, rather than removed — same established pattern
+    # as every other retired field on this schema.
     caller_silence_timeout_s: float = 10.0
 
     # STT transcript text can be sensitive (caller PII) — off by default, opt-in per deployment.

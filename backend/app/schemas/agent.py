@@ -90,6 +90,11 @@ class AgentBase(CamelModel):
     interruption_min_duration_sec: float = 1.0
     interruption_min_words: int = 3
 
+    # Seconds of continuous caller silence before the agent reprompts ("Are you still there?");
+    # a second consecutive timeout ends the call (app/livekit/agent_session.py::
+    # watch_caller_silence).
+    caller_silence_timeout_s: float = 15.0
+
     # Noise cancellation
     noise_cancellation_type: NoiseCancellationType = "none"
     noise_cancellation_level: int = 80
@@ -203,6 +208,7 @@ class AgentUpdate(CamelModel):
     adaptive_interruption: bool | None = None
     interruption_min_duration_sec: float | None = None
     interruption_min_words: int | None = None
+    caller_silence_timeout_s: float | None = None
     noise_cancellation_type: NoiseCancellationType | None = None
     noise_cancellation_level: int | None = None
     calling_hours_start: str | None = None
