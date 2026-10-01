@@ -712,21 +712,44 @@ async def watch_caller_silence(
     not assumed from docs. The clock runs while the caller is anything other than "speaking" and
     resets to 0 the moment they actually speak, mirroring the custom engine's semantics.
 
+    Real, confirmed bug fixed here (2026-10-01): this previously only listened to
+    `user_state_changed`, never `agent_state_changed` — so the clock kept ticking through the
+    ENTIRE time the agent itself was talking (speaking/thinking), since the caller's own state is
+    naturally "listening" (not "speaking") the whole time they're listening to the agent. Any
+    agent turn longer than `silence_timeout_s`, or several shorter ones back-to-back, silently
+    pushed the elapsed time past the threshold — firing the reprompt right as/after the agent
+    finished speaking, exactly as the caller was starting to respond or had just interrupted.
+    Fixed by also tracking the agent's own state (LiveKit's real "initializing"/"listening"/
+    "speaking"/"thinking" values, confirmed from this exact worker's own production logs): the
+    clock is paused entirely while the agent is "speaking" or "thinking" (not the caller's turn
+    to talk yet) and only starts counting once the agent returns to "listening" — i.e. once it's
+    genuinely the caller's turn and they've gone quiet.
+
     Ending the call uses room.disconnect() (confirmed via direct introspection of the installed
     base `livekit` rtc package: rtc.Room.disconnect(self, *, reason=...) exists) rather than a
     Vobiz REST hangup — the custom engine's end_call_via_vobiz is unusable here since it lives
     in conversation_turn.py's heavier import graph, deliberately not pulled into this worker."""
     listening_since: float | None = time.monotonic()
     consecutive_silence_timeouts = 0
+    agent_has_the_floor = False  # True while the agent is speaking/thinking — not the caller's turn
+
+    def _on_agent_state(ev) -> None:
+        nonlocal listening_since, agent_has_the_floor
+        agent_has_the_floor = ev.new_state in ("speaking", "thinking")
+        if agent_has_the_floor:
+            listening_since = None  # pause — the caller can't be "silent" while the agent talks
+        elif ev.new_state == "listening":
+            listening_since = time.monotonic()  # agent just finished — give the caller a fresh window
 
     def _on_user_state(ev) -> None:
         nonlocal listening_since, consecutive_silence_timeouts
         if ev.new_state == "speaking":
             consecutive_silence_timeouts = 0
             listening_since = None
-        elif listening_since is None:
+        elif listening_since is None and not agent_has_the_floor:
             listening_since = time.monotonic()
 
+    session.on("agent_state_changed", _on_agent_state)
     session.on("user_state_changed", _on_user_state)
 
     while True:
