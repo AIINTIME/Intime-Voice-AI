@@ -24,6 +24,10 @@ class CallOut(CamelModel):
     breach_tags: list[str]
     recording_url: str | None
     transcript: list[dict[str, Any]] | None
+    # Multi-lane Recording timeline data (Audio/Agent/Delay/User/Events) — see
+    # app/models/call.py's own comment for the real event shape. None for calls placed before
+    # this shipped, or for calls where no events happened to fire (e.g. a near-instant hangup).
+    session_events: list[dict[str, Any]] | None = None
     stt_provider: str | None
     llm_provider: str | None
     tts_provider: str | None

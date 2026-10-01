@@ -33,6 +33,7 @@ def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> Ca
         breach_tags=call.breach_tags,
         recording_url=recording_playback_url,
         transcript=call.transcript,
+        session_events=call.session_events,
         stt_provider=call.stt_provider,
         llm_provider=call.llm_provider,
         tts_provider=call.tts_provider,

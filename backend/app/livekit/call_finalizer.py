@@ -25,6 +25,7 @@ def finalize_livekit_call(
     call_id: uuid.UUID,
     transcript_log: list[dict],
     *,
+    session_events: list[dict] | None = None,
     recording_object_key: str | None = None,
     force_failed: bool = False,
     stt_provider: str | None = None,
@@ -54,6 +55,8 @@ def finalize_livekit_call(
         else:
             call.disposition = "completed" if transcript_log else "no_answer"
         call.transcript = transcript_log
+        if session_events:
+            call.session_events = session_events
         # Real value repurposing (2026-09-30): this column now holds the S3 object KEY, not a
         # playable URL directly — the bucket is private, so app/routers/calls.py generates a
         # fresh, short-lived presigned URL from this key on every request instead of one being

@@ -288,13 +288,16 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         logger.info("[call=%s] LIVEKIT_JOB_STARTED room=%s direction=%s", call_id, ctx.room.name, direction)
 
         transcript_log: list[dict] = []
+        events_log: list[dict] = []
         force_failed = False
         background_audio = None
         recording_egress_id: str | None = None
         recording_object_key: str | None = None
         try:
             session = build_session(agent_row, ctx.proc.userdata["vad"])
-            attach_call_diagnostics(session, call_id)
+            # events_log skipped for test sessions (no Call row to store it on) — same
+            # "test the voice, don't bother persisting" posture as recording/finalize below.
+            attach_call_diagnostics(session, call_id, events_log=None if is_test else events_log)
             has_kb = await asyncio.to_thread(agent_has_kb, agent_row.id)
             # build_agent() itself runs a real, synchronous DB query when the agent has any
             # Tools-tab webhook tools attached (agent_session.py::build_custom_tools) — same
@@ -393,6 +396,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                     finalize_livekit_call,
                     call_id,
                     transcript_log,
+                    session_events=events_log,
                     recording_object_key=recording_object_key,
                     force_failed=force_failed,
                     llm_provider=agent_row.llm_primary,

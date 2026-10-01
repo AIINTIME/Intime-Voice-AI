@@ -529,7 +529,11 @@ def build_background_audio(agent_row: AgentModel) -> bg_audio.BackgroundAudioPla
     return bg_audio.BackgroundAudioPlayer(ambient_sound=ambient, thinking_sound=thinking)
 
 
-def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID) -> None:
+def _new_event_id() -> str:
+    return f"evt_{uuid.uuid4().hex[:12]}"
+
+
+def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID, events_log: list[dict] | None = None) -> None:
     """Logs LiveKit's own real per-stage timing and interruption-decision events for one call —
     the LiveKit-engine equivalent of the custom engine's TurnTiming (conversation_turn.py). Not
     guessed at: every event name and field here was confirmed by introspecting the real, installed
@@ -542,7 +546,24 @@ def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID) ->
     the replacement requires re-deriving the same per-stage breakdown from a differently-shaped
     event, which is worth doing once this SDK's actual removal timeline requires it, not while
     diagnosing the real, currently-open latency/interruption bug this instrumentation exists to
-    catch."""
+    catch.
+
+    `events_log`, when passed (2026-10-01), is additionally built up into the structured per-call
+    timeline that powers the Calls tab's multi-lane Recording view (Audio/Agent/Delay/User/Events
+    lanes, matching LiveKit Cloud's own session-observability page) — stored on
+    Call.session_events once the call ends. Agent/User lane segments come from the real
+    agent_state_changed/user_state_changed "speaking" windows (not estimated from the
+    transcript), Delay lane entries from the same real metrics_collected data already logged
+    above, and Events lane entries from real interruption/false-interruption signals. All
+    timestamps are seconds since this function was called (i.e. call setup, before the greeting),
+    using time.monotonic() so they're immune to wall-clock adjustments mid-call."""
+    t0 = time.monotonic()
+
+    def _elapsed() -> float:
+        return time.monotonic() - t0
+
+    agent_speaking_since: float | None = None
+    user_speaking_since: float | None = None
 
     @session.on("metrics_collected")
     def _on_metrics(ev) -> None:
@@ -550,18 +571,31 @@ def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID) ->
         kind = getattr(m, "type", type(m).__name__)
         if kind == "stt_metrics":
             logger.info("[call=%s] LIVEKIT_METRIC stt duration=%.3fs audio_duration=%.3fs", call_id, m.duration, m.audio_duration)
+            data = {"duration": m.duration, "audio_duration": m.audio_duration}
         elif kind == "eou_metrics":
             logger.info(
                 "[call=%s] LIVEKIT_METRIC eou end_of_utterance_delay=%.3fs transcription_delay=%.3fs "
                 "on_user_turn_completed_delay=%.3fs",
                 call_id, m.end_of_utterance_delay, m.transcription_delay, m.on_user_turn_completed_delay,
             )
+            data = {
+                "end_of_utterance_delay": m.end_of_utterance_delay,
+                "transcription_delay": m.transcription_delay,
+                "on_user_turn_completed_delay": m.on_user_turn_completed_delay,
+            }
         elif kind == "llm_metrics":
             logger.info("[call=%s] LIVEKIT_METRIC llm ttft=%.3fs duration=%.3fs tokens_per_second=%.1f", call_id, m.ttft, m.duration, m.tokens_per_second)
+            data = {"ttft": m.ttft, "duration": m.duration, "tokens_per_second": m.tokens_per_second}
         elif kind == "tts_metrics":
             logger.info("[call=%s] LIVEKIT_METRIC tts ttfb=%.3fs duration=%.3fs audio_duration=%.3fs", call_id, m.ttfb, m.duration, m.audio_duration)
+            data = {"ttfb": m.ttfb, "duration": m.duration, "audio_duration": m.audio_duration}
         else:
             logger.info("[call=%s] LIVEKIT_METRIC %s %s", call_id, kind, m)
+            data = {}
+        if events_log is not None:
+            events_log.append(
+                {"id": _new_event_id(), "type": kind, "lane": "delay", "start": _elapsed(), "data": data}
+            )
 
     @session.on("overlapping_speech")
     def _on_overlap(ev) -> None:
@@ -569,18 +603,84 @@ def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID) ->
             "[call=%s] LIVEKIT_OVERLAPPING_SPEECH is_interruption=%s detection_delay=%.3fs total_duration=%.3fs probability=%s",
             call_id, ev.is_interruption, ev.detection_delay, ev.total_duration, getattr(ev, "probability", None),
         )
+        if events_log is not None:
+            events_log.append(
+                {
+                    "id": _new_event_id(),
+                    "type": "overlapping_speech",
+                    "lane": "events",
+                    "start": _elapsed(),
+                    "data": {
+                        "is_interruption": ev.is_interruption,
+                        "detection_delay": ev.detection_delay,
+                        "total_duration": ev.total_duration,
+                        "probability": getattr(ev, "probability", None),
+                    },
+                }
+            )
 
     @session.on("agent_false_interruption")
     def _on_false_interruption(ev) -> None:
         logger.warning("[call=%s] LIVEKIT_FALSE_INTERRUPTION resumed=%s message=%r", call_id, ev.resumed, ev.message)
+        if events_log is not None:
+            events_log.append(
+                {
+                    "id": _new_event_id(),
+                    "type": "agent_false_interruption",
+                    "lane": "events",
+                    "start": _elapsed(),
+                    "data": {"resumed": ev.resumed, "message": ev.message},
+                }
+            )
 
     @session.on("user_state_changed")
     def _on_user_state(ev) -> None:
+        nonlocal user_speaking_since
         logger.info("[call=%s] LIVEKIT_USER_STATE %s -> %s", call_id, ev.old_state, ev.new_state)
+        if events_log is None:
+            return
+        if ev.new_state == "speaking" and user_speaking_since is None:
+            user_speaking_since = _elapsed()
+        elif ev.old_state == "speaking" and user_speaking_since is not None:
+            events_log.append(
+                {"id": _new_event_id(), "type": "user_turn", "lane": "user", "start": user_speaking_since, "end": _elapsed()}
+            )
+            user_speaking_since = None
 
     @session.on("agent_state_changed")
     def _on_agent_state(ev) -> None:
+        nonlocal agent_speaking_since
         logger.info("[call=%s] LIVEKIT_AGENT_STATE %s -> %s", call_id, ev.old_state, ev.new_state)
+        if events_log is None:
+            return
+        if ev.new_state == "speaking" and agent_speaking_since is None:
+            agent_speaking_since = _elapsed()
+        elif ev.old_state == "speaking" and agent_speaking_since is not None:
+            events_log.append(
+                {"id": _new_event_id(), "type": "agent_turn", "lane": "agent", "start": agent_speaking_since, "end": _elapsed()}
+            )
+            agent_speaking_since = None
+
+    @session.on("conversation_item_added")
+    def _on_item_added(ev) -> None:
+        if events_log is None:
+            return
+        item = ev.item
+        role = getattr(item, "role", None)
+        if role not in ("user", "assistant"):
+            return
+        text = item.text_content
+        if not text:
+            return
+        events_log.append(
+            {
+                "id": getattr(item, "id", None) or _new_event_id(),
+                "type": "conversation_item",
+                "lane": "events",
+                "start": _elapsed(),
+                "data": {"role": role, "content": text},
+            }
+        )
 
 
 def record_conversation_transcript(session: agents.AgentSession, transcript_log: list[dict]) -> None:

@@ -5,6 +5,7 @@ import { FileText, Mic, Cpu, Volume2, Plus, X as XIcon, ChevronDown, ClipboardLi
 import { Drawer } from "@/components/ui/drawer";
 import { StatusPill } from "@/components/ui/status-pill";
 import { BreachChip } from "@/features/calls/components/breach-chip";
+import { CallTimeline } from "@/features/calls/components/call-timeline";
 import { RecordingPlayer } from "@/features/calls/components/recording-player";
 import { fmtDuration, fmtFullDateTime, dispositionStatus, breachTypes, type Disposition, type BreachType } from "@/features/calls/data/calls";
 import { updateCallBreach, type CallRecord } from "@/features/calls/api/calls";
@@ -199,7 +200,16 @@ export function CallDetailDrawer({
               {t("calls.detailDrawer.recording", "Recording")}
             </h3>
             {call.hasRecording && call.recordingUrl ? (
-              <RecordingPlayer key={call.recordingUrl} url={call.recordingUrl} />
+              call.sessionEvents && call.sessionEvents.length > 0 ? (
+                <CallTimeline
+                  key={call.recordingUrl}
+                  url={call.recordingUrl}
+                  durationSec={call.durationSec ?? 0}
+                  events={call.sessionEvents}
+                />
+              ) : (
+                <RecordingPlayer key={call.recordingUrl} url={call.recordingUrl} />
+              )
             ) : (
               <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.noRecording", "No recording captured for this call.")}</p>
             )}

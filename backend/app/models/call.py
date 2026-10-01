@@ -35,6 +35,17 @@ class Call(Base):
     # app/services/vobiz.py:hangup_call). Not captured before this — previously only logged once.
     vobiz_call_uuid: Mapped[str | None] = mapped_column(String, nullable=True)
     transcript: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+    # Per-call event timeline powering the Calls tab's multi-lane Recording view (Audio/Agent/
+    # Delay/User/Events lanes, matching LiveKit Cloud's own session-observability page) — each
+    # entry is {id, type, lane, start, end?, ...type-specific fields}, "start"/"end" in seconds
+    # since call start. Built from real session events only (app/livekit/agent_session.py::
+    # attach_call_diagnostics) — agent/user speaking segments from the real agent_state_changed/
+    # user_state_changed transitions, delay markers from the real metrics_collected event already
+    # used for log-only diagnostics, and one "events" lane entry per real conversation turn/
+    # interruption. Separate from `transcript` (that one stays flat role/content/ts for the
+    # existing colored-bubble view and Post-Call Analysis) since this is strictly richer,
+    # timeline-positioned data the simpler view doesn't need.
+    session_events: Mapped[list | None] = mapped_column(JSON, nullable=True)
     stt_provider: Mapped[str | None] = mapped_column(String, nullable=True)
     llm_provider: Mapped[str | None] = mapped_column(String, nullable=True)
     tts_provider: Mapped[str | None] = mapped_column(String, nullable=True)

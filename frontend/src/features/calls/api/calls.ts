@@ -2,6 +2,20 @@ import { apiDownload, apiRequest } from "@/lib/api/client";
 
 export type CallDirection = "inbound" | "outbound";
 
+/** One entry in the Calls tab's multi-lane Recording timeline (Audio/Agent/Delay/User/Events),
+ *  matching LiveKit Cloud's own session-observability page. "start"/"end" are seconds since call
+ *  start; "end" is only present for lane "agent"/"user" (speaking-segment duration bars) — lanes
+ *  "delay"/"events" are point-in-time markers. See backend app/models/call.py's own comment for
+ *  the authoritative shape this mirrors. */
+export interface CallSessionEvent {
+  id: string;
+  type: string;
+  lane: "agent" | "user" | "delay" | "events";
+  start: number;
+  end?: number;
+  data?: Record<string, unknown>;
+}
+
 export interface CallRecord {
   id: string;
   direction: CallDirection;
@@ -12,6 +26,7 @@ export interface CallRecord {
   breachTags: string[];
   recordingUrl: string | null;
   transcript: Record<string, unknown>[] | null;
+  sessionEvents: CallSessionEvent[] | null;
   sttProvider: string | null;
   llmProvider: string | null;
   ttsProvider: string | null;
