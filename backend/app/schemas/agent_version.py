@@ -40,3 +40,15 @@ class TestChatResponse(CamelModel):
     reply: str
     used_version: int | None
     llm_provider: str | None
+
+
+class TestCallTokenResponse(CamelModel):
+    """Connection info for a real-time voice test of the agent's *published* configuration —
+    a browser joins a real LiveKit room (over WebRTC, no phone/SIP leg at all) that the same
+    production worker (app/livekit/worker.py) is explicitly dispatched into, so this exercises
+    the exact STT/LLM/TTS/interruption/noise-cancellation pipeline a real call would, without
+    placing one. See app/routers/agents.py::create_test_call_token."""
+
+    url: str
+    token: str
+    room_name: str

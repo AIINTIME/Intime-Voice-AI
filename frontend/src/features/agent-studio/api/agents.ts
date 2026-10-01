@@ -581,3 +581,19 @@ export function testAgentChat(agentId: string, messages: TestChatMessage[]) {
     body: JSON.stringify({ messages }),
   });
 }
+
+export interface TestCallTokenResponse {
+  url: string;
+  token: string;
+  roomName: string;
+}
+
+/** Real-time VOICE test of the agent's published config — connects the browser to a real
+ *  LiveKit room (WebRTC, no phone/SIP leg) with the production worker dispatched into it, so it
+ *  sounds and behaves exactly like a real call. See backend app/routers/agents.py::
+ *  create_test_call_token. */
+export function createTestCallToken(agentId: string) {
+  return apiRequest<TestCallTokenResponse>(`/api/agents/${agentId}/test-call/token`, {
+    method: "POST",
+  });
+}

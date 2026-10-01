@@ -134,9 +134,20 @@ def _build_llm_leaf(provider_id: str, *, temperature: float | None = None, max_t
 # such flag at all, so the toggle is a no-op for those (nothing to disable). Left unset (not
 # explicitly True) when not strict, so a vendor's own default behavior is preserved for anyone
 # who's never touched this toggle.
-def _build_stt_leaf(provider_id: str, language: str | None, *, strict: bool = False) -> lk_stt.STT:
+def _build_stt_leaf(provider_id: str, language: str | None, *, strict: bool = False, mode: str | None = None) -> lk_stt.STT:
     if provider_id == "sarvam-saaras-v3":
-        return sarvam.STT(model="saaras:v3", language=language or "en-IN", api_key=settings.sarvam_api_key)
+        kwargs = {"model": "saaras:v3", "language": language or "en-IN", "api_key": settings.sarvam_api_key}
+        # Real, confirmed parameter (installed livekit-plugins-sarvam==1.8.2, inspected directly):
+        # sarvam.STT.__init__'s `mode: SarvamSTTModes | str = "transcribe"`, where
+        # `SarvamSTTModes = Literal["transcribe", "translate", "verbatim", "translit",
+        # "codemix"]` — an exact match for the Agent Builder's own STT Fallback Mode dropdown
+        # (frontend stt-tab.tsx), confirming that field was built specifically for Sarvam's real
+        # API. Only passed when set, so the vendor's own "transcribe" default still applies
+        # otherwise. `mode` is only ever meaningful here, not for any other vendor in this
+        # function — no other plugin construction below accepts anything resembling it.
+        if mode:
+            kwargs["mode"] = mode
+        return sarvam.STT(**kwargs)
     if provider_id == "openai-gpt-4o-transcribe":
         return openai.STT(model="gpt-4o-transcribe", api_key=settings.openai_api_key, **_openai_stt_kwargs(language, strict))
     if provider_id == "openai-mini-transcribe":
@@ -337,6 +348,7 @@ def build_stt(
     *,
     strict: bool = False,
     fallback_language: str | None = None,
+    fallback_mode: str | None = None,
     vad: silero.VAD | None = None,
 ) -> lk_stt.STT:
     if not primary_id:
@@ -349,7 +361,11 @@ def build_stt(
         # language detection" per that field's own hint text) or unset both mean "no override" —
         # None here, not primary's language, so the vendor's own auto-detect/default applies.
         resolved_fallback_language = fallback_language if fallback_language and fallback_language != "unknown" else None
-        fallback = _build_stt_leaf(fallback_id, resolved_fallback_language, strict=strict)
+        # `fallback_mode` (Agent.stt_fallback_mode) only applies to the FALLBACK leg — there is
+        # no primary-STT equivalent field in the Agent Builder, by design (see stt-tab.tsx: it
+        # lives in the Fallback STT's own "Advanced Configuration" block, next to
+        # fallback_language/fallback_prompt).
+        fallback = _build_stt_leaf(fallback_id, resolved_fallback_language, strict=strict, mode=fallback_mode)
     except UnmappedProvider:
         return primary
     # Real, confirmed bug this fixes: some STT vendors (e.g. openai.STT) don't support real

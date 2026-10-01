@@ -1,10 +1,13 @@
+import json
 import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from livekit import api
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.config import LIVEKIT_AGENT_NAME, settings
 from app.database import get_db
 from app.models.agent import Agent
 from app.models.call import Call
@@ -22,10 +25,11 @@ from app.schemas.agent_version import (
     AgentVersionListResponse,
     AgentVersionSummary,
     PublishVersionRequest,
+    TestCallTokenResponse,
     TestChatRequest,
     TestChatResponse,
 )
-from app.services import agent_versions
+from app.services import agent_versions, livekit_dispatch
 from app.services.test_reply import generate_test_reply
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
@@ -314,3 +318,55 @@ def test_chat(agent_id: uuid.UUID, payload: TestChatRequest, db: Session = Depen
 
     reply, llm_provider = generate_test_reply(agent, last_user_message, history)
     return TestChatResponse(reply=reply, used_version=agent.live_version, llm_provider=llm_provider)
+
+
+@router.post("/{agent_id}/test-call/token", response_model=TestCallTokenResponse)
+async def create_test_call_token(agent_id: uuid.UUID, db: Session = Depends(get_db)):
+    """Real-time VOICE sanity check of the agent's *published* configuration — unlike
+    `test-chat` (text only), this dispatches the exact same production worker
+    (app/livekit/worker.py::entrypoint) into a real LiveKit room that the browser joins over
+    WebRTC, so STT/LLM/TTS/interruption handling/noise cancellation all run exactly as they
+    would on a real call. No phone number or SIP leg is involved anywhere — this never reaches
+    Vobiz. The room is created here (not left to the browser's own join to create it) with the
+    agent dispatch embedded directly in `CreateRoomRequest.agents` — the same real,
+    already-proven mechanism app/services/livekit_inbound.py uses for inbound SIP dispatch
+    (`RoomConfiguration.agents` / `RoomAgentDispatch`), just attached to an explicit room-create
+    call instead of a SIP dispatch rule, so the agent is guaranteed to be dispatched before (or
+    exactly as) the browser connects rather than racing a separate dispatch call against the
+    client's own join. `empty_timeout` ensures a token that's generated but never used by the
+    browser doesn't leave an orphaned room running the agent indefinitely."""
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    livekit_dispatch._require_configured()
+
+    room_name = f"test-{uuid.uuid4()}"
+    identity = f"tester-{uuid.uuid4()}"
+
+    lk_api = livekit_dispatch.build_lk_api()
+    try:
+        await lk_api.room.create_room(
+            api.CreateRoomRequest(
+                name=room_name,
+                empty_timeout=120,
+                agents=[
+                    api.RoomAgentDispatch(
+                        agent_name=LIVEKIT_AGENT_NAME,
+                        metadata=json.dumps({"test_agent_id": str(agent_id)}),
+                    )
+                ],
+            )
+        )
+    finally:
+        await lk_api.aclose()
+
+    token = (
+        api.AccessToken(settings.livekit_api_key, settings.livekit_api_secret)
+        .with_identity(identity)
+        .with_name("Tester")
+        .with_grants(
+            api.VideoGrants(room_join=True, room=room_name, can_publish=True, can_subscribe=True)
+        )
+        .to_jwt()
+    )
+    return TestCallTokenResponse(url=settings.livekit_url, token=token, room_name=room_name)

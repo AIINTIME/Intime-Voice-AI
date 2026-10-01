@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BarChart3, PhoneCall, Gauge } from "lucide-react";
-import { Field, NumberField, SectionHeading, SectionHint, TabPanel, Toggle } from "./shared";
+import { Field, SectionHeading, SectionHint, TabPanel, Toggle } from "./shared";
 import { getAgentAnalytics, type AgentAnalytics, type AgentRecord } from "@/features/agent-studio/api/agents";
 import { useT } from "@/lib/i18n/language-provider";
 
@@ -83,7 +83,9 @@ export function AdvancedAnalyticsTab({
           >
             {/* There is no evaluator registry in the backend yet, so this deliberately renders
                 an empty state rather than a dropdown of options that don't exist. The chosen id
-                still persists once evaluators are introduced. */}
+                still persists once evaluators are introduced. Kept as-is per explicit decision
+                (2026-10-01) — the user is building the real Evaluators page/registry separately;
+                the auto-evaluate controls that depended on it were removed below. */}
             <div className="rounded-xl bg-base px-3 py-2 text-sm text-ink-muted shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-pressed-dark">
               {t(
                 "agentStudio.builder.tabs.advancedAnalytics.noEvaluators",
@@ -91,65 +93,6 @@ export function AdvancedAnalyticsTab({
               )}
             </div>
           </Field>
-
-          <Toggle
-            label={t("agentStudio.builder.tabs.advancedAnalytics.autoEvaluate", "Auto-evaluate calls")}
-            checked={agent.autoEvaluateCalls}
-            onChange={(v) => onChange({ autoEvaluateCalls: v })}
-            description={t(
-              "agentStudio.builder.tabs.advancedAnalytics.autoEvaluateHint",
-              "Automatically run quality analysis on all calls to this agent."
-            )}
-          />
-
-          {agent.autoEvaluateCalls && (
-            <div className="flex flex-col gap-4 rounded-xl bg-ink/[0.03] p-4 dark:bg-white/[0.03]">
-              <div>
-                <p className="text-sm font-semibold text-ink dark:text-ink-dark">
-                  {t("agentStudio.builder.tabs.advancedAnalytics.sampling", "Evaluation sampling")}
-                </p>
-                <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
-                  {t(
-                    "agentStudio.builder.tabs.advancedAnalytics.samplingHint",
-                    "Reduce cost by evaluating only a subset of production calls. Does not affect playground sessions."
-                  )}
-                </p>
-              </div>
-
-              <NumberField
-                label={t("agentStudio.builder.tabs.advancedAnalytics.samplePercentage", "Sample percentage")}
-                value={agent.evaluationSamplePercentage}
-                onChange={(v) => onChange({ evaluationSamplePercentage: v })}
-                min={0}
-                max={100}
-                hint={t(
-                  "agentStudio.builder.tabs.advancedAnalytics.samplePercentageHint",
-                  "Percent of eligible production calls to evaluate (0–100). 100 = evaluate all."
-                )}
-              />
-
-              <NumberField
-                label={t("agentStudio.builder.tabs.advancedAnalytics.minDuration", "Minimum call duration (seconds)")}
-                value={agent.evaluationMinCallDurationSec}
-                onChange={(v) => onChange({ evaluationMinCallDurationSec: v })}
-                min={0}
-                hint={t(
-                  "agentStudio.builder.tabs.advancedAnalytics.minDurationHint",
-                  "Skip evaluation for calls shorter than this. 0 = no minimum."
-                )}
-              />
-            </div>
-          )}
-
-          <Toggle
-            label={t("agentStudio.builder.tabs.advancedAnalytics.autoEvaluatePlayground", "Auto-evaluate playground sessions")}
-            checked={agent.autoEvaluatePlaygroundSessions}
-            onChange={(v) => onChange({ autoEvaluatePlaygroundSessions: v })}
-            description={t(
-              "agentStudio.builder.tabs.advancedAnalytics.autoEvaluatePlaygroundHint",
-              "Automatically run quality analysis on playground test sessions for this agent."
-            )}
-          />
         </div>
       )}
 

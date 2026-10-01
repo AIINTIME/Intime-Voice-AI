@@ -1,13 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Send, X } from "lucide-react";
+import { MessageSquare, Phone, Send, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { testAgentChat, type TestChatMessage } from "@/features/agent-studio/api/agents";
+import { VoiceTestPanel } from "./voice-test-panel";
 import { useT } from "@/lib/i18n/language-provider";
+
+type Mode = "text" | "voice";
 
 export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose: () => void }) {
   const t = useT();
+  const [mode, setMode] = useState<Mode>("text");
   const [messages, setMessages] = useState<TestChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -44,7 +48,9 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
             <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
               {usedVersion
                 ? `${t("agentStudio.builder.testAgent.testingVersion", "Testing published")} v${usedVersion}`
-                : t("agentStudio.builder.testAgent.description", "Text-only test of the published version — no call is placed.")}
+                : mode === "text"
+                  ? t("agentStudio.builder.testAgent.description", "Text-only test of the published version — no call is placed.")
+                  : t("agentStudio.builder.testAgent.voiceDescription", "Voice test of the published version — no phone call is placed.")}
             </p>
           </div>
           <button onClick={onClose} className="text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark">
@@ -52,6 +58,31 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
           </button>
         </div>
 
+        <div className="flex shrink-0 gap-1 border-b border-ink/10 px-4 pt-3 dark:border-white/10">
+          {([
+            { key: "text" as const, label: t("agentStudio.builder.testAgent.textMode", "Text"), icon: MessageSquare },
+            { key: "voice" as const, label: t("agentStudio.builder.testAgent.voiceMode", "Voice"), icon: Phone },
+          ]).map((tabDef) => (
+            <button
+              key={tabDef.key}
+              onClick={() => setMode(tabDef.key)}
+              className={cn(
+                "flex items-center gap-1.5 rounded-t-lg px-3 py-2 text-sm font-medium transition-colors",
+                mode === tabDef.key
+                  ? "border-b-2 border-accent-blue-500 text-ink dark:text-ink-dark"
+                  : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+              )}
+            >
+              <tabDef.icon size={14} />
+              {tabDef.label}
+            </button>
+          ))}
+        </div>
+
+        {mode === "voice" ? (
+          <VoiceTestPanel agentId={agentId} />
+        ) : (
+          <>
         <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
           {messages.length === 0 && (
             <p className="mt-8 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
@@ -96,6 +127,8 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
             <Send size={16} />
           </button>
         </div>
+          </>
+        )}
       </div>
     </div>
   );

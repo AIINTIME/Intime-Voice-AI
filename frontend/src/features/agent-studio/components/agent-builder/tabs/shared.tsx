@@ -319,17 +319,20 @@ export function LabeledSelect<T extends string>({
   onChange,
   options,
   placeholder,
+  disabled,
 }: {
   value: T;
   onChange: (v: T) => void;
   options: { value: T; label: string }[];
   placeholder?: string;
+  disabled?: boolean;
 }) {
   return (
     <select
       value={value}
       onChange={(e) => onChange(e.target.value as T)}
-      className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+      disabled={disabled}
+      className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none disabled:cursor-not-allowed disabled:opacity-40 dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
     >
       {placeholder && (
         <option value="" disabled>

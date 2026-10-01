@@ -297,6 +297,7 @@ def build_agent(
             agent_row.stt_language,
             strict=agent_row.stt_strict_language_hints,
             fallback_language=agent_row.stt_fallback_language,
+            fallback_mode=agent_row.stt_fallback_mode,
             # Fixes a real, confirmed crash: some STT vendors (e.g. OpenAI) don't support
             # streaming at all, and FallbackAdapter raises at construction time unless given a
             # VAD to auto-wrap them in a StreamAdapter instead. See build_stt's own docstring.

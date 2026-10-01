@@ -35,6 +35,12 @@ const FALLBACK_LANGUAGES = [
   ...STT_LANGUAGE_OPTIONS,
 ];
 
+// The "Mode" dropdown maps directly to Sarvam's own real STT API parameter
+// (SarvamSTTModes — confirmed against the installed livekit-plugins-sarvam package); no other
+// STT vendor has an equivalent capability, so the control is disabled rather than silently
+// no-op'd when a different fallback provider is selected.
+const SARVAM_FALLBACK_PROVIDER_ID = "sarvam-saaras-v3";
+
 export function SttTab({
   agent,
   onChange,
@@ -54,6 +60,7 @@ export function SttTab({
 
   const primaryNote = agent.sttPrimary ? PROVIDER_NOTES[agent.sttPrimary] : undefined;
   const fallbackNote = agent.sttFallback ? PROVIDER_NOTES[agent.sttFallback] : undefined;
+  const isSarvamFallback = agent.sttFallback === SARVAM_FALLBACK_PROVIDER_ID;
 
   return (
     <TabPanel>
@@ -136,15 +143,23 @@ export function SttTab({
 
         <Field
           label={t("agentStudio.builder.tabs.stt.fallbackMode", "Mode")}
-          hint={t(
-            "agentStudio.builder.tabs.stt.fallbackModeHint",
-            "Output mode for recognition results: 'transcribe' for standard transcription, 'translate' for English translation, 'verbatim' for word-for-word output, 'translit' for transliteration, 'codemix' for code-mixed output."
-          )}
+          hint={
+            isSarvamFallback
+              ? t(
+                  "agentStudio.builder.tabs.stt.fallbackModeHint",
+                  "Output mode for recognition results: 'transcribe' for standard transcription, 'translate' for English translation, 'verbatim' for word-for-word output, 'translit' for transliteration, 'codemix' for code-mixed output."
+                )
+              : t(
+                  "agentStudio.builder.tabs.stt.fallbackModeUnsupportedHint",
+                  "Only available for the Sarvam fallback provider — the provider you've selected above doesn't support this."
+                )
+          }
         >
           <LabeledSelect
             value={agent.sttFallbackMode}
             onChange={(v) => onChange({ sttFallbackMode: v })}
             options={STT_MODES}
+            disabled={!isSarvamFallback}
           />
         </Field>
       </Collapsible>
