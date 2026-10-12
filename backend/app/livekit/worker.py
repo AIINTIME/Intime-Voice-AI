@@ -51,7 +51,7 @@ from app.models.contact import Contact
 from app.models.phone_number import PhoneNumber
 from app.services import agent_versions
 from app.services.livekit_dispatch import start_call_recording, stop_call_recording
-from app.services.prompt_context import agent_has_kb
+from app.services.prompt_context import get_agent_kb_collection_ids
 from app.services.s3_storage import recording_object_key as s3_recording_object_key
 
 logger = logging.getLogger("livekit_worker")
@@ -298,14 +298,14 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             # events_log skipped for test sessions (no Call row to store it on) — same
             # "test the voice, don't bother persisting" posture as recording/finalize below.
             attach_call_diagnostics(session, call_id, events_log=None if is_test else events_log)
-            has_kb = await asyncio.to_thread(agent_has_kb, agent_row.id)
+            kb_collection_ids = await asyncio.to_thread(get_agent_kb_collection_ids, agent_row.id)
             # build_agent() itself runs a real, synchronous DB query when the agent has any
             # Tools-tab webhook tools attached (agent_session.py::build_custom_tools) — same
             # off-the-event-loop treatment as the call/agent lookups above, for the same reason.
             agent = await asyncio.to_thread(
                 build_agent,
                 agent_row,
-                has_kb=has_kb,
+                kb_collection_ids=kb_collection_ids,
                 vad=ctx.proc.userdata["vad"],
                 db=db,
                 session=session,

@@ -112,12 +112,12 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
 
     doc_ids = db.scalars(select(KnowledgeDocument.id).where(KnowledgeDocument.collection_id == collection_id)).all()
     if doc_ids:
-        # Namespace is currently shared across every collection (see vector_store.py) — delete
-        # each document's own id prefix, never the whole namespace, so this can't wipe another
-        # collection's data.
+        # Each collection has its own Pinecone namespace (str(collection_id)) — delete each
+        # document's own id prefix within that namespace, never the whole namespace in one call,
+        # so a partial failure can't wipe more than the specific document it failed on.
         for doc_id in doc_ids:
             try:
-                vector_store.delete_by_prefix(_chunk_id_prefix(doc_id))
+                vector_store.delete_by_prefix(_chunk_id_prefix(doc_id), namespace=str(collection_id))
             except Exception:
                 logger.exception(
                     "Pinecone delete failed for document %s in collection %s — Postgres rows still removed",
@@ -178,7 +178,9 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
                 if page is not None:
                     record["page"] = page
                 pinecone_records.append(record)
-            vector_store.upsert(pinecone_records)
+            # Namespaced per collection so one client's documents are never visible to a search
+            # scoped to a different collection (see vector_store.py's namespace support).
+            vector_store.upsert(pinecone_records, namespace=str(collection_id))
 
         document.status = "indexed"
         db.commit()
@@ -202,7 +204,7 @@ def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Document not found")
 
     try:
-        vector_store.delete_by_prefix(_chunk_id_prefix(document_id))
+        vector_store.delete_by_prefix(_chunk_id_prefix(document_id), namespace=str(document.collection_id))
     except Exception:
         logger.exception("Pinecone delete failed for document %s — Postgres rows still removed", document_id)
     db.delete(document)

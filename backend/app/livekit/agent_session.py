@@ -31,7 +31,7 @@ from app.models.agent import Agent as AgentModel
 from app.models.tool import Tool as ToolModel
 from app.schemas.call_transfer import CallTransfer
 from app.services import kb_retrieval, livekit_dispatch
-from app.services.prompt_context import agent_has_kb, apply_known_context_vars
+from app.services.prompt_context import apply_known_context_vars
 from app.services.tool_webhook import call_tool_webhook
 
 logger = logging.getLogger("livekit_agent_session")
@@ -46,7 +46,7 @@ def _apply_guardrails(system_prompt: str, agent: AgentModel) -> str:
 
 
 @functools.lru_cache(maxsize=256)
-def _cached_kb_search_texts(query: str, top_k: int) -> tuple[str, ...]:
+def _cached_kb_search_texts(query: str, top_k: int, collection_ids: tuple[uuid.UUID, ...]) -> tuple[str, ...]:
     """Exact-text KB cache — safe by construction: a cache miss (any query not seen verbatim
     before) always falls through to the real Pinecone search below, so a different question can
     never be answered from a stale/wrong cache entry. Only helps when the exact same question
@@ -54,28 +54,31 @@ def _cached_kb_search_texts(query: str, top_k: int) -> tuple[str, ...]:
     verbatim, so this is a real but narrow latency shave, not a fix for the dominant per-turn
     cost (see agent_session.py's on_user_turn_completed docstring history for what those were).
 
-    Keyed on (query, top_k) only, not agent/collection id: `kb_retrieval.search_collection`'s own
-    `db`/`collection_id` parameters are already unused (everything lives in one shared Pinecone
-    namespace, confirmed by reading kb_retrieval.py's own docstring) — the real dependency, the
-    query text, is what's cached on. `db=None` below is safe for the same reason.
+    Keyed on (query, top_k, collection_ids) — collection_ids is part of the cache key (not just
+    the query text) because each collection is its own Pinecone namespace: the identical query
+    asked against two different agents with two different attached collections must never be
+    served the same cached answer, or one collection's content would silently leak into another's
+    conversation through the cache. Each collection is searched in its own namespace and merged
+    by score, same approach as prompt_context.py::retrieve_kb_context.
     Thread-safe: functools.lru_cache serializes concurrent access internally, and this is called
     via asyncio.to_thread, possibly from more than one in-flight call at once."""
-    results = kb_retrieval.search_collection(None, uuid.UUID(int=0), query, top_k)
-    return tuple(r["text"] for r in results if r.get("text"))
+    results: list[dict] = []
+    for collection_id in collection_ids:
+        results.extend(kb_retrieval.search_collection(None, collection_id, query, top_k))
+    results.sort(key=lambda r: r.get("score", 0), reverse=True)
+    return tuple(r["text"] for r in results[:top_k] if r.get("text"))
 
 
 class OmniBoundAgent(agents.Agent):
     """A LiveKit Agent whose one addition over the plain base class is Knowledge Base grounding:
-    on every completed caller turn, search the same shared Pinecone-backed KB
-    (app/services/kb_retrieval.py::search_collection) the "custom" engine's
-    conversation_turn.py::_retrieve_kb_context uses, and inject whatever comes back as a system
-    message before the LLM runs — mirrors that function's behavior without sharing its code,
-    since the two engines' turn lifecycles don't share a common call shape.
+    on every completed caller turn, search each of this agent's attached KB collections (each its
+    own Pinecone namespace, see app/services/kb_retrieval.py::search_collection) and inject
+    whatever comes back as a system message before the LLM runs.
 
-    `has_kb` is checked exactly ONCE, by the caller (see build_agent), not on every turn — same
-    optimization conversation_turn.py already applies for the custom engine. For an agent with no
-    KB attached (this pilot agent included), on_user_turn_completed is now a true no-op instead of
-    unconditionally paying for a real OpenAI-embedding + Pinecone round-trip on every single turn.
+    `kb_collection_ids` is resolved exactly ONCE, by the caller (see build_agent/worker.py), not
+    on every turn — for an agent with no KB attached, on_user_turn_completed is a true no-op
+    instead of unconditionally paying for a real OpenAI-embedding + Pinecone round-trip on every
+    single turn.
 
     When a KB IS attached, the search still runs via asyncio.to_thread — LiveKit's entire voice
     pipeline (listening, interruption detection, streaming the reply) runs on one single-threaded
@@ -83,20 +86,20 @@ class OmniBoundAgent(agents.Agent):
     version of this file did, unconditionally) freezes that whole loop for the duration of the
     call — audio processing and barge-in detection included, not just this one turn's reply."""
 
-    def __init__(self, *, instructions: str, agent_row: AgentModel, has_kb: bool, **kwargs):
+    def __init__(self, *, instructions: str, agent_row: AgentModel, kb_collection_ids: list[uuid.UUID], **kwargs):
         super().__init__(instructions=instructions, **kwargs)
         self._agent_row = agent_row
-        self._has_kb = has_kb
+        self._kb_collection_ids = tuple(kb_collection_ids)
 
     async def on_user_turn_completed(self, turn_ctx: agents.llm.ChatContext, new_message: agents.llm.ChatMessage) -> None:
-        if not self._has_kb:
+        if not self._kb_collection_ids:
             return
         query = new_message.text_content
         if not query:
             return
         try:
             texts = await asyncio.wait_for(
-                asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT),
+                asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT, self._kb_collection_ids),
                 timeout=settings.kb_timeout_s,
             )
         except asyncio.TimeoutError:
@@ -268,7 +271,7 @@ def build_transfer_tools(
 def build_agent(
     agent_row: AgentModel,
     *,
-    has_kb: bool,
+    kb_collection_ids: list[uuid.UUID],
     vad: silero.VAD,
     db: Session,
     session: agents.AgentSession,
@@ -289,7 +292,7 @@ def build_agent(
     return OmniBoundAgent(
         instructions=system_prompt,
         agent_row=agent_row,
-        has_kb=has_kb,
+        kb_collection_ids=kb_collection_ids,
         tools=tools,
         stt=provider_mapping.build_stt(
             agent_row.stt_primary,

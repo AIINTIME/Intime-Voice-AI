@@ -57,47 +57,49 @@ def apply_known_context_vars(system_prompt: str, contact_name: str | None, conta
     return system_prompt + UNRESOLVED_TEMPLATE_GUARDRAIL + PROPER_NOUN_SCRIPT_GUARDRAIL
 
 
-def agent_has_kb(agent_id: uuid.UUID, call_id: uuid.UUID | None = None) -> bool:
-    """Single blocking existence check — does this agent have *any* Knowledge Base collection
-    attached at all? Split out from the actual retrieval so a live call can check this once per
-    call (see CallSession.has_kb) instead of once per turn: for an agent with no KB attached
-    (the common case), that's a wasted Postgres round-trip on every single turn otherwise."""
+def get_agent_kb_collection_ids(agent_id: uuid.UUID, call_id: uuid.UUID | None = None) -> list[uuid.UUID]:
+    """Every Knowledge Base collection attached to this agent — each one is its own Pinecone
+    namespace (see app/services/vector_store.py), so this is what a caller needs to actually
+    search the right data, not just a yes/no existence check. Split out from the actual retrieval
+    so a live call can resolve this once per call (see CallSession.has_kb) instead of once per
+    turn: for an agent with no KB attached (the common case), that's a wasted Postgres round-trip
+    on every single turn otherwise."""
     db = SessionLocal()
     try:
-        return (
-            db.scalar(
-                select(AgentKnowledgeBase.collection_id)
-                .where(AgentKnowledgeBase.agent_id == agent_id)
-                .limit(1)
-            )
-            is not None
+        return list(
+            db.scalars(select(AgentKnowledgeBase.collection_id).where(AgentKnowledgeBase.agent_id == agent_id)).all()
         )
     except Exception:
         logger.exception("[call=%s] KB collection lookup failed for agent %s — assuming no KB", call_id, agent_id)
-        return False
+        return []
     finally:
         db.close()
 
 
-def retrieve_kb_context(query: str, call_id: uuid.UUID | None = None) -> tuple[str, int]:
-    """Returns (prompt_context, chunk_count). Assumes the caller has already confirmed (and
-    cached, per-call) that the agent has a KB attached — see agent_has_kb — this only does the
-    actual vector search, which genuinely can't run before the query text (the caller's
-    transcribed utterance) is known.
+def retrieve_kb_context(
+    query: str, collection_ids: list[uuid.UUID], call_id: uuid.UUID | None = None
+) -> tuple[str, int]:
+    """Returns (prompt_context, chunk_count). Assumes the caller has already resolved (and
+    cached, per-call) which collections the agent has attached — see get_agent_kb_collection_ids
+    — this only does the actual vector search, which genuinely can't run before the query text
+    (the caller's transcribed utterance) is known.
 
-    Only makes a single retrieval call — not one per attached collection. That per-collection
-    loop made sense against pgvector (each collection was a genuinely separate, filtered
-    search), but Pinecone retrieval today has no per-collection isolation (everything lives in
-    one shared namespace, see app/services/vector_store.py) — looping would just re-run the
-    identical query multiple times, risking duplicate chunks in the prompt and wasting a real
-    network round-trip per extra collection on the voice-to-voice latency path."""
-    try:
-        results = vector_store.search(query, top_k=KB_MAX_CHUNKS_IN_PROMPT)
-    except Exception:
-        logger.exception("[call=%s] KB retrieval failed", call_id)
+    Each collection is its own Pinecone namespace, so an agent with more than one attached
+    collection is searched once per collection, with the per-collection results merged by score
+    and truncated to KB_MAX_CHUNKS_IN_PROMPT overall — never searched as if they were one shared
+    namespace, which would let one collection's content leak into a different collection's
+    search (the real bug this replaced, see PRD §namespace isolation)."""
+    if not collection_ids:
         return "", 0
+    results: list[dict] = []
+    for collection_id in collection_ids:
+        try:
+            results.extend(vector_store.search(query, top_k=KB_MAX_CHUNKS_IN_PROMPT, namespace=str(collection_id)))
+        except Exception:
+            logger.exception("[call=%s] KB retrieval failed for collection %s", call_id, collection_id)
 
-    chunks = [r["text"] for r in results]
+    results.sort(key=lambda r: r.get("score", 0), reverse=True)
+    chunks = [r["text"] for r in results[:KB_MAX_CHUNKS_IN_PROMPT] if r.get("text")]
     if not chunks:
         return "", 0
     return "Relevant context from the knowledge base:\n" + "\n---\n".join(chunks), len(chunks)
@@ -105,7 +107,8 @@ def retrieve_kb_context(query: str, call_id: uuid.UUID | None = None) -> tuple[s
 
 def retrieve_kb_context_for_agent(agent_id: uuid.UUID, query: str, call_id: uuid.UUID | None = None) -> tuple[str, int]:
     """Convenience wrapper for single-shot, non-latency-critical callers (e.g. the Test Agent
-    chat) that have no per-call CallSession.has_kb to reuse — checks + retrieves in one call."""
-    if not agent_has_kb(agent_id, call_id):
+    chat) that have no per-call CallSession.has_kb to reuse — resolves + retrieves in one call."""
+    collection_ids = get_agent_kb_collection_ids(agent_id, call_id)
+    if not collection_ids:
         return "", 0
-    return retrieve_kb_context(query, call_id)
+    return retrieve_kb_context(query, collection_ids, call_id)
