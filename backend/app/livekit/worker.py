@@ -203,7 +203,7 @@ def _create_inbound_call(db, routing_rule_id: uuid.UUID, caller_phone: str | Non
 
 def _resolve_call_setup(
     ctx: agents.JobContext, call_id: uuid.UUID | None
-) -> tuple[Session, uuid.UUID | None, AgentModel | None, str | None, bool]:
+) -> tuple[Session, uuid.UUID | None, AgentModel | None, str | None, bool, str | None]:
     """All the synchronous DB/room lookups needed before a call can start — split out so
     entrypoint() can run it via asyncio.to_thread instead of directly on the async event loop.
     Confirmed necessary from real production evidence (2026-09-30): a freshly-spawned worker
@@ -211,25 +211,28 @@ def _resolve_call_setup(
     (SQLAlchemy's own one-time `first_connect` dialect-init hook) — measured at 2050ms in
     production — and every db.get() after that still costs real network time to a remote DB.
     All of this used to run directly inside entrypoint()'s coroutine, freezing live call audio
-    for however long each query took. Returns (db, call_id, agent_row, caller_phone, is_test);
-    call_id/agent_row are None on any resolution failure — callers already handle that as
-    "nothing to run", same as before this was split out."""
+    for however long each query took. Returns (db, call_id, agent_row, caller_phone, is_test,
+    caller_name); call_id/agent_row are None on any resolution failure — callers already handle
+    that as "nothing to run", same as before this was split out."""
     db = SessionLocal()
     agent_row: AgentModel | None = None
     caller_phone: str | None = None
+    caller_name: str | None = None
     is_test = False
     try:
         if call_id is not None:
             # Outbound — the Call row already exists (created before we dialed out).
             call = db.get(Call, call_id)
             agent_row = db.get(AgentModel, call.agent_id) if call and call.agent_id else None
-            # Best-effort only — used purely for Call Transfers' displayed_caller_id="caller"
-            # override (app/livekit/agent_session.py::build_transfer_tools); every other part
-            # of call setup deliberately has no Contact loaded (see build_agent's own
-            # comment) since nothing else needs it. A missing/deleted Contact must not fail
-            # call setup, so this is resolved separately from agent_row above.
+            # Used for Call Transfers' displayed_caller_id="caller" override
+            # (app/livekit/agent_session.py::build_transfer_tools) and for greeting the caller by
+            # name (apply_known_context_vars). A missing/deleted Contact must not fail call setup,
+            # so this is resolved separately from agent_row above. Falls back to the Call row's
+            # own ad_hoc_caller_name/ad_hoc_caller_phone for Bulk Call from CSV rows, which
+            # deliberately have no Contact (contact_id stays None by design).
             contact = db.get(Contact, call.contact_id) if call and call.contact_id else None
-            caller_phone = contact.phone if contact else None
+            caller_phone = contact.phone if contact else (call.ad_hoc_caller_phone if call else None)
+            caller_name = contact.name if contact else (call.ad_hoc_caller_name if call else None)
         else:
             # No pre-existing Call row — either a real-time voice test session (browser, no
             # phone/SIP leg) or a real inbound call. Tried first since both are resolved purely
@@ -239,7 +242,7 @@ def _resolve_call_setup(
                 agent_row = db.get(AgentModel, test_agent_id)
                 if not agent_row or agent_row.deleted_at is not None:
                     logger.warning("LIVEKIT_TEST_CALL_AGENT_MISSING agent_id=%s", test_agent_id)
-                    return db, None, None, None, False
+                    return db, None, None, None, False, None
                 # Same "test the published version, not unsaved draft edits" behavior as the
                 # text-only Test Agent chat (app/routers/agents.py::test_chat).
                 agent_versions.resolve_effective_agent(db, agent_row)
@@ -256,11 +259,11 @@ def _resolve_call_setup(
                     logger.warning(
                         "LIVEKIT_JOB_UNRECOGNIZED_ROOM room=%s — not one of our calls, skipping", ctx.room.name
                     )
-                    return db, None, None, None, False
+                    return db, None, None, None, False, None
                 caller_phone = _caller_phone_from_room(ctx.room)
                 resolved = _create_inbound_call(db, routing_rule_id, caller_phone)
                 if resolved is None:
-                    return db, None, None, None, False
+                    return db, None, None, None, False, None
                 call_id, agent_row = resolved
     except Exception:
         # Previously uncaught: a failure here (DB hiccup, connection pool issue, etc.) used
@@ -269,8 +272,8 @@ def _resolve_call_setup(
         # anywhere in this worker's logs, not even a failure. Every path through this
         # function must now log something, so a silent call can never happen again.
         logger.exception("[call=%s] LIVEKIT_JOB_SETUP_FAILED — could not load Call/Agent rows", call_id)
-        return db, None, None, None, False
-    return db, call_id, agent_row, caller_phone, is_test
+        return db, None, None, None, False, None
+    return db, call_id, agent_row, caller_phone, is_test, caller_name
 
 
 async def entrypoint(ctx: agents.JobContext) -> None:
@@ -278,7 +281,9 @@ async def entrypoint(ctx: agents.JobContext) -> None:
 
     call_id = _call_id_from_room_name(ctx.room.name)
     outbound = call_id is not None
-    db, call_id, agent_row, caller_phone, is_test = await asyncio.to_thread(_resolve_call_setup, ctx, call_id)
+    db, call_id, agent_row, caller_phone, is_test, caller_name = await asyncio.to_thread(
+        _resolve_call_setup, ctx, call_id
+    )
     direction = "outbound" if outbound else ("test" if is_test else "inbound")
     try:
         if not agent_row:
@@ -312,6 +317,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                 room=ctx.room,
                 call_id=call_id,
                 caller_phone=caller_phone,
+                caller_name=caller_name,
             )
             noise_cancellation = build_noise_cancellation(agent_row)
             if noise_cancellation is not None:

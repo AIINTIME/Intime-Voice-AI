@@ -9,6 +9,7 @@ from app.routers import (
     agent_routing_rules,
     agents,
     background_audio,
+    bulk_calls,
     calls,
     contacts,
     dashboard,
@@ -65,6 +66,7 @@ app.include_router(tools.router)
 app.include_router(background_audio.router)
 app.include_router(phone_numbers.router)
 app.include_router(agent_routing_rules.router)
+app.include_router(bulk_calls.router)
 
 
 @app.get("/health")

@@ -1,5 +1,6 @@
 import logging
 import time
+import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -21,6 +22,112 @@ logger = logging.getLogger("scheduled_calls")
 CPS_SPACING_SECONDS = 1.1
 
 router = APIRouter(prefix="/api/scheduled-calls", tags=["scheduled-calls"])
+
+
+def dial_or_queue(
+    db: Session,
+    *,
+    agent_id: uuid.UUID | None,
+    from_number: str | None,
+    phone: str,
+    contact_id: uuid.UUID | None,
+    caller_name: str | None,
+    immediate: bool,
+    scheduled_at: datetime | None,
+    dialed_this_request: int,
+) -> tuple[ScheduledCallResult, int]:
+    """One row's worth of "reserve a slot, rate-limit, create the Call row, dial or queue, build
+    the result" — shared by both schedule_calls() (Contact-based) and bulk_calls.py's
+    place_bulk_calls() (CSV-row-based, contact_id=None) so the two paths can't drift out of sync.
+    Returns (result, new_dialed_this_request_count)."""
+    if not immediate:
+        scheduled_call = ScheduledCall(
+            contact_id=contact_id,
+            agent_id=agent_id,
+            phone=phone,
+            caller_name=caller_name,
+            caller_phone=phone,
+            scheduled_at=scheduled_at,
+            status="pending",
+        )
+        db.add(scheduled_call)
+        db.flush()
+        return (
+            ScheduledCallResult(contact_id=contact_id, status="scheduled", scheduled_call_id=scheduled_call.id),
+            dialed_this_request,
+        )
+
+    # Capacity guard (settings.max_active_calls) — re-checked per row, not just once before the
+    # loop: placing one immediate call earlier in this same batch may fill the last free slot
+    # before the next row is reached.
+    if not reserve_call_slot(db):
+        # No room right now — queue it instead of failing outright. Scheduling it for "now" means
+        # the existing scheduler poller picks it up automatically (within ~POLL_INTERVAL_SECONDS)
+        # the moment a slot frees up, instead of this row being silently dropped.
+        queued = ScheduledCall(
+            contact_id=contact_id,
+            agent_id=agent_id,
+            phone=phone,
+            caller_name=caller_name,
+            caller_phone=phone,
+            scheduled_at=datetime.now(timezone.utc),
+            status="pending",
+        )
+        db.add(queued)
+        db.commit()
+        return (
+            ScheduledCallResult(
+                contact_id=contact_id,
+                status="queued",
+                scheduled_call_id=queued.id,
+                error="Another outbound call is currently active — queued, will dial once a slot frees up.",
+            ),
+            dialed_this_request,
+        )
+
+    if dialed_this_request > 0:
+        time.sleep(CPS_SPACING_SECONDS)  # rate limit on the underlying SIP trunk — see module constant above
+
+    # Create the Call row before placing the call so its id can be embedded in the LiveKit room
+    # name (call-{call.id}) — that's how the dispatched worker job later resolves which Agent is
+    # attached to this specific call.
+    call = Call(
+        contact_id=contact_id,
+        agent_id=agent_id,
+        direction="outbound",
+        started_at=datetime.now(timezone.utc),
+        disposition="in_progress",
+        ad_hoc_caller_name=caller_name if contact_id is None else None,
+        ad_hoc_caller_phone=phone if contact_id is None else None,
+    )
+    db.add(call)
+    db.flush()
+    # Committed BEFORE dispatching: LiveKit's near-immediate job dispatch must always be able to
+    # see this row.
+    db.commit()
+    logger.info("[call=%s] DB_COMMITTED_BEFORE_LIVEKIT", call.id)
+
+    logger.info("[call=%s] LIVEKIT_REQUEST_SENT", call.id)
+    try:
+        result = livekit_dispatch.place_call_sync(to=phone, call_id=call.id, from_number=from_number)
+    except livekit_dispatch.LiveKitNotConfigured as e:
+        call.disposition = "failed"
+        call.ended_at = datetime.now(timezone.utc)
+        db.commit()
+        logger.warning("[call=%s] LIVEKIT_REQUEST_FAILED: %s", call.id, e)
+        return ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)), dialed_this_request
+    except Exception as e:
+        call.disposition = "failed"
+        call.ended_at = datetime.now(timezone.utc)
+        db.commit()
+        logger.exception("[call=%s] LIVEKIT_REQUEST_FAILED", call.id)
+        return ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)), dialed_this_request
+
+    call.vobiz_call_uuid = result.get("request_uuid")
+    db.commit()
+    logger.info("[call=%s] REQUEST_ACCEPTED vobiz_call_uuid=%s", call.id, call.vobiz_call_uuid)
+
+    return ScheduledCallResult(contact_id=contact_id, status="placed", call_id=call.id), dialed_this_request + 1
 
 
 @router.post("", response_model=ScheduleCallsResponse)
@@ -46,6 +153,8 @@ def schedule_calls(payload: ScheduleCallsRequest, db: Session = Depends(get_db))
 
     reap_stale_active_call(db)
 
+    from_number = resolve_outbound_caller_number(db, payload.agent_id) if payload.agent_id else None
+
     results: list[ScheduledCallResult] = []
     dialed_this_request = 0
     for contact_id in payload.contact_ids:
@@ -54,93 +163,18 @@ def schedule_calls(payload: ScheduleCallsRequest, db: Session = Depends(get_db))
             results.append(ScheduledCallResult(contact_id=contact_id, status="failed", error="Contact not found"))
             continue
 
-        if payload.immediate:
-            # Capacity guard (settings.max_active_calls) — re-checked per contact, not just once
-            # before the loop: placing one immediate call earlier in this same batch may fill the
-            # last free slot before the next contact is reached.
-            if not reserve_call_slot(db):
-                # No room right now — queue it instead of failing outright. Scheduling it for
-                # "now" means the existing scheduler poller picks it up automatically (within
-                # ~POLL_INTERVAL_SECONDS) the moment a slot frees up, instead of this contact
-                # being silently dropped and needing a manual retry.
-                queued = ScheduledCall(
-                    contact_id=contact.id,
-                    agent_id=payload.agent_id,
-                    phone=contact.phone,
-                    scheduled_at=datetime.now(timezone.utc),
-                    status="pending",
-                )
-                db.add(queued)
-                db.commit()
-                results.append(
-                    ScheduledCallResult(
-                        contact_id=contact_id,
-                        status="queued",
-                        scheduled_call_id=queued.id,
-                        error="Another outbound call is currently active — queued, will dial once a slot frees up.",
-                    )
-                )
-                continue
-
-            if dialed_this_request > 0:
-                time.sleep(CPS_SPACING_SECONDS)  # rate limit on the underlying SIP trunk — see module constant above
-
-            # Create the Call row before placing the call so its id can be embedded in the
-            # LiveKit room name (call-{call.id}) — that's how the dispatched worker job later
-            # resolves which Agent is attached to this specific call.
-            call = Call(
-                contact_id=contact.id,
-                agent_id=payload.agent_id,
-                direction="outbound",
-                started_at=datetime.now(timezone.utc),
-                disposition="in_progress",
-            )
-            db.add(call)
-            db.flush()
-            # Committed BEFORE dispatching: LiveKit's near-immediate job dispatch must always be
-            # able to see this row (previously this commit only happened once, after the whole
-            # contact_ids batch had been dialed).
-            db.commit()
-            logger.info("[call=%s] DB_COMMITTED_BEFORE_LIVEKIT", call.id)
-
-            logger.info("[call=%s] LIVEKIT_REQUEST_SENT", call.id)
-            from_number = resolve_outbound_caller_number(db, payload.agent_id)
-            try:
-                result = livekit_dispatch.place_call_sync(to=contact.phone, call_id=call.id, from_number=from_number)
-            except livekit_dispatch.LiveKitNotConfigured as e:
-                call.disposition = "failed"
-                call.ended_at = datetime.now(timezone.utc)
-                db.commit()
-                logger.warning("[call=%s] LIVEKIT_REQUEST_FAILED: %s", call.id, e)
-                results.append(ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)))
-                continue
-            except Exception as e:
-                call.disposition = "failed"
-                call.ended_at = datetime.now(timezone.utc)
-                db.commit()
-                logger.exception("[call=%s] LIVEKIT_REQUEST_FAILED", call.id)
-                results.append(ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)))
-                continue
-
-            call.vobiz_call_uuid = result.get("request_uuid")
-            db.commit()
-            logger.info("[call=%s] REQUEST_ACCEPTED vobiz_call_uuid=%s", call.id, call.vobiz_call_uuid)
-
-            results.append(ScheduledCallResult(contact_id=contact_id, status="placed", call_id=call.id))
-            dialed_this_request += 1
-        else:
-            scheduled_call = ScheduledCall(
-                contact_id=contact.id,
-                agent_id=payload.agent_id,
-                phone=contact.phone,
-                scheduled_at=payload.scheduled_at,
-                status="pending",
-            )
-            db.add(scheduled_call)
-            db.flush()
-            results.append(
-                ScheduledCallResult(contact_id=contact_id, status="scheduled", scheduled_call_id=scheduled_call.id)
-            )
+        result, dialed_this_request = dial_or_queue(
+            db,
+            agent_id=payload.agent_id,
+            from_number=from_number,
+            phone=contact.phone,
+            contact_id=contact.id,
+            caller_name=contact.name,
+            immediate=payload.immediate,
+            scheduled_at=payload.scheduled_at,
+            dialed_this_request=dialed_this_request,
+        )
+        results.append(result)
 
     db.commit()
     return ScheduleCallsResponse(results=results)

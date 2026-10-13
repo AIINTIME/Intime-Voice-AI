@@ -1,7 +1,7 @@
 # Intime Voice AI (Omni Bound) — Product Requirements Document
 
 **Status as of:** 2026-10-12
-**Scope:** Phase 3 — real inbound calling (many-to-many Agent Routing Rules replacing the old one-number-one-agent design); call recording (S3-backed) and a multi-lane session timeline; a real-time in-browser voice test of a published agent (alongside the existing text test chat); a from-scratch Agent Studio operability audit that found and fixed several silently-inert settings (STT Fallback Mode, Caller Silence Timeout, Advanced Analytics); a worker-stability pass (a confirmed 2050ms live-audio freeze from a database call on the event loop, a stuck noise-cancellation model, a premature call-finalization bug); and two real production/CI incidents (shared-VPS CPU contention from an unrelated tenant, and a CI build failure from Turbopack's Google-Fonts resolver).
+**Scope:** Phase 3 — real inbound calling (many-to-many Agent Routing Rules replacing the old one-number-one-agent design); call recording (S3-backed) and a multi-lane session timeline; a real-time in-browser voice test of a published agent (alongside the existing text test chat); a from-scratch Agent Studio operability audit that found and fixed several silently-inert settings (STT Fallback Mode, Caller Silence Timeout, Advanced Analytics); a worker-stability pass (a confirmed 2050ms live-audio freeze from a database call on the event loop, a stuck noise-cancellation model, a premature call-finalization bug); two real production/CI incidents (shared-VPS CPU contention from an unrelated tenant, and a CI build failure from Turbopack's Google-Fonts resolver); a real data-isolation fix for the Knowledge Base (per-collection Pinecone namespaces, replacing one shared namespace every collection's documents silently leaked into); and persistence for the Agent Studio Playground's text test-chat (previously discarded the moment its modal closed).
 **Repository:** `frontend` (Next.js) + `backend` (FastAPI), pushed to `AIINTIME/Intime-Voice-AI` on branch `dev_swap_updated`
 
 ---
@@ -127,6 +127,21 @@ A from-scratch audit found this tab's "Auto-Evaluate Calls" toggle (plus its Sam
 
 Replaced the generic Mic-icon-and-text sidebar header with the real supplied logo (full wordmark when expanded, a cropped standalone mark for the collapsed rail).
 
+### 3.15 Knowledge Base — per-collection Pinecone namespace isolation (real data-isolation fix)
+
+**Backend:** `app/services/vector_store.py` (no change — already namespace-aware), `app/services/kb_retrieval.py::search_collection`, `app/routers/knowledge.py` (`upload_document`/`delete_document`/`delete_collection`), `app/services/prompt_context.py` (`get_agent_kb_collection_ids`, `retrieve_kb_context`), `app/livekit/agent_session.py` (`OmniBoundAgent`, `_cached_kb_search_texts`), `app/livekit/worker.py`
+
+Every Knowledge Base collection previously shared one single Pinecone namespace (`"__default__"`) with **no metadata tag or filter separating them at all** — a genuine, total data-isolation gap, not a theoretical one: any agent's KB search actually searched across every collection's documents, for every client. Fixed by threading `namespace=str(collection_id)` through every upload/search/delete call site (the low-level `vector_store.py` functions already accepted a `namespace` parameter; nothing there needed to change — only the four call sites that never passed one). An agent with more than one attached collection now searches each one in its own namespace and merges results by score, both for live calls (`OmniBoundAgent.on_user_turn_completed`) and the Playground text-chat preview (`prompt_context.retrieve_kb_context_for_agent`) — including fixing the live-call path's result cache key (`_cached_kb_search_texts`) to include `collection_ids`, since the cache itself would otherwise have silently reintroduced the same cross-collection leak it was built to prevent. A one-off migration script moved the one pre-existing production document's vectors into its correct namespace; new uploads are namespaced correctly from day one.
+
+Also added: a **Delete** button on each collection card on the Knowledge Base page (`frontend/.../knowledge-base/page.tsx`), wired to the `DELETE /api/kb/collections/{id}` endpoint that already existed and already correctly cleaned up Pinecone — the endpoint had simply never been called from any page before.
+
+### 3.16 Playground test-chat persistence
+
+**Backend:** `app/models/playground_session.py` (new table), `app/routers/agents.py` (`test_chat` now persists; new `GET`/`DELETE /agents/{id}/playground-sessions` endpoints)
+**Frontend:** `test-agent-modal.tsx` (new "History" tab alongside Text/Voice)
+
+The Agent Studio "Test Agent" text-chat was entirely stateless — every conversation lived only in frontend React state and was lost the moment the modal closed, with no DB write anywhere in `POST /api/agents/{id}/test-chat`. Fixed with a new `playground_sessions` table — one row per conversation, `messages` stored as a flat JSON list of `{role, content}` (the same single-JSON-column-per-row convention every other chat-turn-list field in this schema already uses, e.g. `Call.transcript` — never a normalized child-row-per-message table). `test_chat` now creates a session on the first turn and **overwrites** (not appends to) `messages` with the full accumulated history on every later turn, since the client already resends the whole history each time — this sidesteps any duplicate-append risk entirely. The modal gained a "History" tab listing past conversations (preview text, message count, last-updated time); clicking one reloads it to continue, with the same no-confirmation optimistic-delete pattern used for Knowledge Base collections. This was also an explicit prerequisite called out for the still-pending Evaluator registry item (§6) — you can't auto-evaluate a playground conversation that was never saved.
+
 ---
 
 ## 4. Database Schema (Neon Postgres; Pinecone for Knowledge Base vectors)
@@ -142,8 +157,11 @@ Changes from Phase 2's schema (see §4 of the prior PRD revision, git history, f
 | `agents.stt_fallback_mode` | Existing column, now genuinely read for Sarvam fallback STT (§3.11) |
 | `agents.caller_silence_timeout_s` (new column) | Per-agent silence-reprompt threshold, seeded at 15.0 (§3.12) |
 | `agents.auto_evaluate_calls`, `evaluation_sample_percentage`, `evaluation_min_call_duration_sec`, `auto_evaluate_playground_sessions` | **Removed from the UI** (§3.13); columns kept, unused — same established retired-field pattern as `agent_transfers`/`background_audio_enabled` from Phase 2 |
+| `playground_sessions` (new table) | `agent_id` (FK, `ondelete="CASCADE"`), `messages` (JSON list of `{role, content}`), `created_at`, `updated_at` — persists Playground text-chat conversations (§3.16) |
 
 All migrations are in `backend/alembic/versions/` and run automatically on every backend container start.
+
+**Pinecone (not Postgres, but part of the real data model):** every Knowledge Base collection now has its own namespace (`str(collection_id)`), replacing the single shared `"__default__"` namespace every collection used to silently share (§3.15) — the real isolation boundary this platform relies on for Knowledge Base data lives in Pinecone's namespace partitioning, not in a Postgres column.
 
 ---
 
@@ -161,10 +179,10 @@ Changes from Phase 2's env var list (still accurate for `OPENAI_API_KEY`/other v
 
 - **Agent-to-agent transfer is still not built** (unchanged from Phase 2) — would need a fresh LiveKit API investigation before being attempted.
 - **Conversation Flow tab is still a static, non-editable diagram** (unchanged from Phase 1/2).
-- **No real Evaluator registry/CRUD** — the Advanced Analytics tab's "Default Evaluator" dropdown remains a real, self-documented placeholder; building evaluators themselves was explicitly deferred to a future, separate pass (§3.13).
-- **Playground test-chats (the text "Test Agent" tab) are still not persisted** as sessions — each is a stateless request/response; this is a prerequisite for ever making "auto-evaluate playground sessions" real, and wasn't built this phase.
+- **No real Evaluator registry/CRUD** — the Advanced Analytics tab's "Default Evaluator" dropdown remains a real, self-documented placeholder; building evaluators themselves was explicitly deferred to a future, separate pass (§3.13). Playground test-chats are now persisted (§3.16), removing the one real prerequisite blocker this item previously had — it's otherwise un-started.
 - **STT Fallback Mode is Sarvam-only** by the real capability of the underlying vendor APIs, not a platform limitation — the UI makes this explicit rather than implying broader support.
 - **Shared-VPS resource contention is a known, recurring operational risk, not fully resolved** — see §9.3; a restart cleared it once, but the underlying unrelated tenant's app was not itself fixed, and the same CPU-starvation symptom could recur without warning.
+- **Two dead DB columns remain from before the Agent Routing Rules redesign** (`phone_numbers`-equivalent per-agent `sip_trunk_id` and `inbound_routes` fields on `Agent`) — confirmed fully superseded by `AgentRoutingRule`, with zero UI or code referencing them anymore; trivial cleanup (delete the columns/fields), not yet done.
 
 ---
 
@@ -185,7 +203,9 @@ Every change in §3 was verified against real, installed packages, the real prod
 - **STT Fallback Mode (§3.11):** real construction tests confirming all five mode values build a correctly-configured Sarvam STT object (inspecting the real `_opts.mode` attribute), and that a non-Sarvam fallback provider silently and safely ignores the parameter.
 - **Caller Silence Timeout (§3.12):** real behavioral tests proving the exact bug scenario (a long agent turn no longer falsely triggers the reprompt) and the correct-behavior scenarios (a genuinely silent caller still gets reprompted; a caller who responds in time doesn't).
 - **Worker stability (§9.2):** the 2050ms event-loop freeze was reproduced from a real production log line with a full stack trace, then confirmed fixed via `asyncio.to_thread`-wrapped real-logic tests for the refactored call-setup path.
-- **All of the above:** backend test suite grew from 8 skipped (Phase 2 baseline) to 21 passed / 8–12 skipped (varying by which optional `livekit-agents`-dependent suites a given venv could run) with zero regressions; frontend `npx tsc --noEmit` clean after every change.
+- **KB namespace isolation (§3.15):** a real read-only Pinecone dry run against the production index confirmed the migration script correctly resolves each existing document's file and target namespace before any write; new tests (`test_kb_namespace_isolation.py`, `test_kb_cache_isolation.py`) confirm every call site passes the right namespace and that the live-call result cache can never serve one collection's cached answer for a different collection's identical-text query.
+- **Playground persistence (§3.16):** real logic tests confirm a first turn creates a new `PlaygroundSession` row, a later turn with a `sessionId` overwrites (not duplicates) its `messages`, and a `sessionId` belonging to a different agent 404s rather than leaking another agent's conversation.
+- **All of the above:** backend test suite grew from 8 skipped (Phase 2 baseline) to 33 passed / 13 skipped (varying by which optional `livekit-agents`-dependent suites a given venv could run) with zero regressions; frontend `npx tsc --noEmit` clean after every change.
 
 ---
 

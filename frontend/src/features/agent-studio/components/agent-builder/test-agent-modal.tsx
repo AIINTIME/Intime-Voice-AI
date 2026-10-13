@@ -1,22 +1,42 @@
 "use client";
 
-import { useState } from "react";
-import { MessageSquare, Phone, Send, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { History, MessageSquare, Phone, Send, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { testAgentChat, type TestChatMessage } from "@/features/agent-studio/api/agents";
+import {
+  testAgentChat,
+  listPlaygroundSessions,
+  getPlaygroundSession,
+  deletePlaygroundSession,
+  type TestChatMessage,
+  type PlaygroundSessionSummary,
+} from "@/features/agent-studio/api/agents";
 import { VoiceTestPanel } from "./voice-test-panel";
 import { useT } from "@/lib/i18n/language-provider";
 
-type Mode = "text" | "voice";
+type Mode = "text" | "voice" | "history";
 
 export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose: () => void }) {
   const t = useT();
   const [mode, setMode] = useState<Mode>("text");
   const [messages, setMessages] = useState<TestChatMessage[]>([]);
+  const [sessionId, setSessionId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [usedVersion, setUsedVersion] = useState<number | null>(null);
+  const [sessions, setSessions] = useState<PlaygroundSessionSummary[]>([]);
+
+  function refreshSessions() {
+    listPlaygroundSessions(agentId)
+      .then((res) => setSessions(res.sessions))
+      .catch(() => setSessions([]));
+  }
+
+  useEffect(() => {
+    if (mode === "history") refreshSessions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
 
   async function send() {
     const text = input.trim();
@@ -27,14 +47,31 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
     setSending(true);
     setError(null);
     try {
-      const res = await testAgentChat(agentId, next);
+      const res = await testAgentChat(agentId, next, sessionId);
       setMessages([...next, { role: "assistant", content: res.reply }]);
       setUsedVersion(res.usedVersion);
+      setSessionId(res.sessionId);
     } catch {
       setError(t("agentStudio.builder.testAgent.failed", "Failed to reach the agent — check the connection and try again."));
     } finally {
       setSending(false);
     }
+  }
+
+  async function openSession(id: string) {
+    try {
+      const detail = await getPlaygroundSession(agentId, id);
+      setMessages(detail.messages);
+      setSessionId(detail.id);
+      setMode("text");
+    } catch {
+      setError(t("agentStudio.builder.testAgent.loadFailed", "Failed to load that conversation."));
+    }
+  }
+
+  function removeSession(id: string) {
+    setSessions((prev) => prev.filter((s) => s.id !== id));
+    deletePlaygroundSession(agentId, id).catch(() => refreshSessions());
   }
 
   return (
@@ -62,6 +99,7 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
           {([
             { key: "text" as const, label: t("agentStudio.builder.testAgent.textMode", "Text"), icon: MessageSquare },
             { key: "voice" as const, label: t("agentStudio.builder.testAgent.voiceMode", "Voice"), icon: Phone },
+            { key: "history" as const, label: t("agentStudio.builder.testAgent.historyMode", "History"), icon: History },
           ]).map((tabDef) => (
             <button
               key={tabDef.key}
@@ -81,6 +119,41 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
 
         {mode === "voice" ? (
           <VoiceTestPanel agentId={agentId} />
+        ) : mode === "history" ? (
+          <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
+            {sessions.length === 0 && (
+              <p className="mt-8 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+                {t("agentStudio.builder.testAgent.noHistory", "No past conversations yet.")}
+              </p>
+            )}
+            {sessions.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => openSession(s.id)}
+                className="flex items-center justify-between gap-2 rounded-xl border border-ink/10 bg-white/50 px-3 py-2.5 text-left hover:border-accent-blue-400 dark:border-white/10 dark:bg-white/[0.02]"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-ink dark:text-ink-dark">
+                    {s.preview || t("agentStudio.builder.testAgent.untitled", "(no messages)")}
+                  </p>
+                  <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+                    {s.messageCount} {t("agentStudio.builder.testAgent.messages", "messages")} ·{" "}
+                    {new Date(s.updatedAt).toLocaleString()}
+                  </p>
+                </div>
+                <span
+                  role="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeSession(s.id);
+                  }}
+                  className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/15 dark:hover:text-status-danger"
+                >
+                  <Trash2 size={14} />
+                </span>
+              </button>
+            ))}
+          </div>
         ) : (
           <>
         <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">

@@ -21,7 +21,7 @@ import { TopBar } from "@/components/layout/top-bar";
 import { ToolbarButton, ToolbarSearch, MultiSelectPopover } from "@/features/calls/components/form-controls";
 import { ContentRegion } from "@/features/calls/components/calls-shell";
 import { CallDetailDrawer } from "@/features/calls/components/call-detail-drawer";
-import { ImportCsvModal } from "@/features/calls/components/import-csv-modal";
+import { BulkCallFromCsvModal } from "@/features/calls/components/bulk-call-from-csv-modal";
 import { breachTypes, dispositionStatus, fmtTime, fmtOrdinalDate, type Disposition } from "@/features/calls/data/calls";
 import { listCalls, exportCallsCsv, type CallRecord } from "@/features/calls/api/calls";
 import { useT } from "@/lib/i18n/language-provider";
@@ -92,6 +92,7 @@ export default function CallsPage() {
   const [sortDesc, setSortDesc] = useState(true);
   const [paused, setPaused] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [visibleColumns, setVisibleColumns] = useState<ColumnKey[]>(allColumns.map((c) => c.key));
   const [agentFilter, setAgentFilter] = useState<string[]>([]);
   const [dateRange, setDateRange] = useState<(typeof dateRangePresets)[number]["key"]>(7);
@@ -114,7 +115,7 @@ export default function CallsPage() {
       .then((res) => setCalls(res.calls))
       .catch(() => setCalls([]))
       .finally(() => setLoading(false));
-  }, [dateRange]);
+  }, [dateRange, refreshKey]);
 
   const agentNames = useMemo(
     () => Array.from(new Set(calls.map((c) => c.agentName).filter((n): n is string => !!n))),
@@ -163,7 +164,7 @@ export default function CallsPage() {
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-ink/10 bg-white px-6 py-3 dark:border-white/10 dark:bg-[#0D111C]">
         <div className="ml-auto flex items-center gap-2">
           <ToolbarButton variant="primary" onClick={() => setUploadOpen(true)}>
-            <UploadCloud size={14} /> {t("calls.page.uploadCsv", "Upload CSV")}
+            <UploadCloud size={14} /> {t("calls.page.bulkCallCsv", "Bulk Call from CSV")}
           </ToolbarButton>
           <details className="relative">
             <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">
@@ -416,7 +417,13 @@ export default function CallsPage() {
       </ContentRegion>
 
       <CallDetailDrawer call={selected} onClose={() => setSelected(null)} onUpdated={(next) => setCalls((prev) => prev.map((c) => (c.id === next.id ? next : c)))} />
-      <ImportCsvModal open={uploadOpen} onClose={() => setUploadOpen(false)} />
+      <BulkCallFromCsvModal
+        open={uploadOpen}
+        onClose={() => {
+          setUploadOpen(false);
+          setRefreshKey((k) => k + 1);
+        }}
+      />
     </>
   );
 }

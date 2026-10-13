@@ -16,6 +16,11 @@ class Call(Base):
     )
     contact_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("contacts.id"), nullable=True)
     agent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("agents.id"), nullable=True)
+    # Set only for calls with no linked Contact (e.g. Bulk Call from CSV — deliberately never
+    # saved as a Contact row). _to_call_out falls back to these so the Calls page still shows a
+    # real name/phone instead of blanks when contact_id is None.
+    ad_hoc_caller_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    ad_hoc_caller_phone: Mapped[str | None] = mapped_column(String, nullable=True)
     direction: Mapped[str] = mapped_column(String, nullable=False)  # "inbound" | "outbound"
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

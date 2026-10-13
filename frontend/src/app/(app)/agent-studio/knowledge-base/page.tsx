@@ -9,6 +9,7 @@ import { EmbeddingStatusPill } from "@/features/agent-studio/components/badges";
 import {
   listCollections,
   getCollection,
+  deleteCollection,
   deleteDocument,
   uploadDocument,
   type KnowledgeCollectionRecord,
@@ -52,6 +53,11 @@ function CollectionList({ onOpen }: { onOpen: (id: string) => void }) {
 
   useEffect(refresh, [clientFilter]);
 
+  function handleDeleteCollection(id: string) {
+    setCollections((prev) => prev.filter((c) => c.id !== id));
+    deleteCollection(id).catch(() => refresh());
+  }
+
   const filtered = useMemo(() => {
     return collections.filter((c) => !search || c.name.toLowerCase().includes(search.toLowerCase()));
   }, [collections, search]);
@@ -89,7 +95,12 @@ function CollectionList({ onOpen }: { onOpen: (id: string) => void }) {
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {filtered.map((c) => (
-              <CollectionCard key={c.id} collection={c} onOpen={() => onOpen(c.id)} />
+              <CollectionCard
+                key={c.id}
+                collection={c}
+                onOpen={() => onOpen(c.id)}
+                onDelete={() => handleDeleteCollection(c.id)}
+              />
             ))}
           </div>
         )}
@@ -107,7 +118,15 @@ function CollectionList({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
-function CollectionCard({ collection, onOpen }: { collection: KnowledgeCollectionRecord; onOpen: () => void }) {
+function CollectionCard({
+  collection,
+  onOpen,
+  onDelete,
+}: {
+  collection: KnowledgeCollectionRecord;
+  onOpen: () => void;
+  onDelete: () => void;
+}) {
   const t = useT();
   return (
     <GlassCard className="flex cursor-pointer flex-col gap-3 p-5" onClick={onOpen}>
@@ -121,15 +140,28 @@ function CollectionCard({ collection, onOpen }: { collection: KnowledgeCollectio
             <p className="truncate text-xs text-ink-muted dark:text-ink-dark-muted">{collection.client}</p>
           </div>
         </div>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpen();
-          }}
-          className="shrink-0 text-xs font-medium text-accent-purple-600 hover:underline dark:text-accent-purple-300"
-        >
-          {t("agentStudio.knowledgeBase.open", "Open")}
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen();
+            }}
+            className="text-xs font-medium text-accent-purple-600 hover:underline dark:text-accent-purple-300"
+          >
+            {t("agentStudio.knowledgeBase.open", "Open")}
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete();
+            }}
+            className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/15 dark:hover:text-status-danger"
+            aria-label={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
+            title={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
       </div>
 
       <div className="flex items-center gap-2">

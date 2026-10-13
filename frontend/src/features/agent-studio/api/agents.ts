@@ -573,13 +573,38 @@ export interface TestChatResponse {
   reply: string;
   usedVersion: number | null;
   llmProvider: string | null;
+  sessionId: string;
 }
 
-export function testAgentChat(agentId: string, messages: TestChatMessage[]) {
+export function testAgentChat(agentId: string, messages: TestChatMessage[], sessionId?: string | null) {
   return apiRequest<TestChatResponse>(`/api/agents/${agentId}/test-chat`, {
     method: "POST",
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify({ messages, sessionId: sessionId ?? null }),
   });
+}
+
+export interface PlaygroundSessionSummary {
+  id: string;
+  messageCount: number;
+  preview: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlaygroundSessionDetail extends PlaygroundSessionSummary {
+  messages: TestChatMessage[];
+}
+
+export function listPlaygroundSessions(agentId: string) {
+  return apiRequest<{ sessions: PlaygroundSessionSummary[] }>(`/api/agents/${agentId}/playground-sessions`);
+}
+
+export function getPlaygroundSession(agentId: string, sessionId: string) {
+  return apiRequest<PlaygroundSessionDetail>(`/api/agents/${agentId}/playground-sessions/${sessionId}`);
+}
+
+export function deletePlaygroundSession(agentId: string, sessionId: string) {
+  return apiRequest<void>(`/api/agents/${agentId}/playground-sessions/${sessionId}`, { method: "DELETE" });
 }
 
 export interface TestCallTokenResponse {

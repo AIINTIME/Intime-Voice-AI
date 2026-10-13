@@ -278,12 +278,15 @@ def build_agent(
     room: rtc.Room,
     call_id: uuid.UUID,
     caller_phone: str | None = None,
+    caller_name: str | None = None,
 ) -> OmniBoundAgent:
     system_prompt = _apply_guardrails(agent_row.system_prompt or "", agent_row)
-    # No Contact is loaded at LiveKit call setup today, so contact_name/contact_phone are always
-    # None here — this call's real purpose is appending UNRESOLVED_TEMPLATE_GUARDRAIL, which stops
-    # the LLM from reading raw {{...}} placeholders out loud instead of skipping them naturally.
-    system_prompt = apply_known_context_vars(system_prompt, None, None)
+    # caller_name/caller_phone come from the call's linked Contact when one exists, or from
+    # Bulk Call from CSV's ad-hoc name/phone otherwise (see worker.py::_resolve_call_setup) — both
+    # are None for inbound calls with no matched Contact. Also appends
+    # UNRESOLVED_TEMPLATE_GUARDRAIL, which stops the LLM from reading raw {{...}} placeholders out
+    # loud instead of skipping them naturally when no name/phone is known.
+    system_prompt = apply_known_context_vars(system_prompt, caller_name, caller_phone)
     tools: list = [
         *build_custom_tools(agent_row, db),
         *build_mcp_toolsets(agent_row),

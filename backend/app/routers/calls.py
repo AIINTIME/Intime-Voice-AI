@@ -41,8 +41,8 @@ def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> Ca
         created_at=call.created_at,
         updated_at=call.updated_at,
         contact_id=contact.id if contact else None,
-        contact_name=contact.name if contact else None,
-        contact_phone=contact.phone if contact else None,
+        contact_name=contact.name if contact else call.ad_hoc_caller_name,
+        contact_phone=contact.phone if contact else call.ad_hoc_caller_phone,
         client=contact.client if contact else None,
         agent_id=agent.id if agent else None,
         agent_name=(f"{agent.name} (Deleted)" if agent.deleted_at else agent.name) if agent else None,
@@ -141,8 +141,8 @@ def export_calls_csv(
             call.duration_sec if call.duration_sec is not None else "",
             call.direction,
             call.disposition,
-            contact.name if contact else "",
-            contact.phone if contact else "",
+            (contact.name if contact else call.ad_hoc_caller_name) or "",
+            (contact.phone if contact else call.ad_hoc_caller_phone) or "",
             (f"{agent_obj.name} (Deleted)" if agent_obj.deleted_at else agent_obj.name) if agent_obj else "",
         ] + [extracted.get(col) if extracted.get(col) is not None else "" for col in extraction_columns]
         writer.writerow(row)

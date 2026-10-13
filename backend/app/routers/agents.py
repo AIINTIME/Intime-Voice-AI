@@ -12,6 +12,7 @@ from app.database import get_db
 from app.models.agent import Agent
 from app.models.call import Call
 from app.models.knowledge import AgentKnowledgeBase, KnowledgeBase
+from app.models.playground_session import PlaygroundSession
 from app.schemas.agent import (
     AgentAnalyticsOut,
     AgentCreate,
@@ -28,6 +29,11 @@ from app.schemas.agent_version import (
     TestCallTokenResponse,
     TestChatRequest,
     TestChatResponse,
+)
+from app.schemas.playground_session import (
+    PlaygroundSessionListResponse,
+    PlaygroundSessionOut,
+    PlaygroundSessionSummary,
 )
 from app.services import agent_versions, livekit_dispatch
 from app.services.test_reply import generate_test_reply
@@ -306,7 +312,13 @@ def revert_to_version(agent_id: uuid.UUID, version_number: int, db: Session = De
 def test_chat(agent_id: uuid.UUID, payload: TestChatRequest, db: Session = Depends(get_db)):
     """Text-only sanity check of the agent's *published* configuration (prompt, LLM, Knowledge
     Base) without placing a real phone call — app/services/test_reply.py::generate_test_reply,
-    driven by typed messages instead of transcribed speech, with no TTS/audio involved."""
+    driven by typed messages instead of transcribed speech, with no TTS/audio involved.
+
+    Persists the conversation to a PlaygroundSession row (session_id is None on the first turn,
+    then echoed back on every later turn of the same conversation). `messages` is overwritten
+    with the full accumulated history on every call rather than appended to, since the client
+    already resends the whole history each turn — overwriting sidesteps any duplicate-append risk
+    entirely."""
     agent = db.get(Agent, agent_id)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
@@ -317,7 +329,74 @@ def test_chat(agent_id: uuid.UUID, payload: TestChatRequest, db: Session = Depen
     last_user_message = next((m.content for m in reversed(payload.messages) if m.role == "user"), "")
 
     reply, llm_provider = generate_test_reply(agent, last_user_message, history)
-    return TestChatResponse(reply=reply, used_version=agent.live_version, llm_provider=llm_provider)
+
+    if payload.session_id:
+        session = db.get(PlaygroundSession, payload.session_id)
+        if not session or session.agent_id != agent_id:
+            raise HTTPException(status_code=404, detail="Playground session not found")
+    else:
+        session = PlaygroundSession(agent_id=agent_id, messages=[])
+        db.add(session)
+
+    session.messages = history + [{"role": "assistant", "content": reply}]
+    db.commit()
+    db.refresh(session)
+
+    return TestChatResponse(
+        reply=reply, used_version=agent.live_version, llm_provider=llm_provider, session_id=session.id
+    )
+
+
+def _session_preview(messages: list[dict]) -> str:
+    first_user = next((m["content"] for m in messages if m.get("role") == "user"), "")
+    return first_user[:80]
+
+
+@router.get("/{agent_id}/playground-sessions", response_model=PlaygroundSessionListResponse)
+def list_playground_sessions(agent_id: uuid.UUID, db: Session = Depends(get_db)):
+    sessions = db.scalars(
+        select(PlaygroundSession)
+        .where(PlaygroundSession.agent_id == agent_id)
+        .order_by(PlaygroundSession.updated_at.desc())
+        .limit(50)
+    ).all()
+    return PlaygroundSessionListResponse(
+        sessions=[
+            PlaygroundSessionSummary(
+                id=s.id,
+                message_count=len(s.messages or []),
+                preview=_session_preview(s.messages or []),
+                created_at=s.created_at,
+                updated_at=s.updated_at,
+            )
+            for s in sessions
+        ]
+    )
+
+
+@router.get("/{agent_id}/playground-sessions/{session_id}", response_model=PlaygroundSessionOut)
+def get_playground_session(agent_id: uuid.UUID, session_id: uuid.UUID, db: Session = Depends(get_db)):
+    session = db.get(PlaygroundSession, session_id)
+    if not session or session.agent_id != agent_id:
+        raise HTTPException(status_code=404, detail="Playground session not found")
+    return PlaygroundSessionOut(
+        id=session.id,
+        message_count=len(session.messages or []),
+        preview=_session_preview(session.messages or []),
+        messages=session.messages or [],
+        created_at=session.created_at,
+        updated_at=session.updated_at,
+    )
+
+
+@router.delete("/{agent_id}/playground-sessions/{session_id}", status_code=204)
+def delete_playground_session(agent_id: uuid.UUID, session_id: uuid.UUID, db: Session = Depends(get_db)):
+    session = db.get(PlaygroundSession, session_id)
+    if not session or session.agent_id != agent_id:
+        raise HTTPException(status_code=404, detail="Playground session not found")
+    db.delete(session)
+    db.commit()
+    return None
 
 
 @router.post("/{agent_id}/test-call/token", response_model=TestCallTokenResponse)

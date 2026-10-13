@@ -1,0 +1,118 @@
+import uuid
+
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.schemas.bulk_call import (
+    BulkCallResponse,
+    BulkCallRowResult,
+    BulkCallRowValidation,
+    BulkCallValidationResponse,
+    CountryListResponse,
+    CountryOut,
+)
+from app.services.bulk_call_csv import parse_bulk_call_csv
+from app.services.call_guard import reap_stale_active_call
+from app.services.livekit_inbound import resolve_outbound_caller_number
+from app.services.phone_validation import COUNTRY_RULES, validate_phone_for_country
+from app.routers.scheduled_calls import dial_or_queue
+
+router = APIRouter(prefix="/api/outbound", tags=["bulk-calls"])
+
+
+@router.get("/countries", response_model=CountryListResponse)
+def list_countries():
+    return CountryListResponse(
+        countries=[CountryOut(iso=r.iso, name=r.name, dial_code=r.dial_code) for r in COUNTRY_RULES]
+    )
+
+
+def _validate_rows(rows: list[dict], country: str) -> list[BulkCallRowValidation]:
+    results: list[BulkCallRowValidation] = []
+    for i, row in enumerate(rows):
+        phone = row.get("phone") or ""
+        is_valid, normalized, error = validate_phone_for_country(phone, country)
+        results.append(
+            BulkCallRowValidation(
+                row_index=i, phone=normalized or phone, name=row.get("name"), valid=is_valid, error=error
+            )
+        )
+    return results
+
+
+@router.post("/bulk-validate", response_model=BulkCallValidationResponse)
+async def bulk_validate(file: UploadFile, country: str = Form(...)):
+    """Parses + validates the CSV against the selected country. Places no calls — this is purely
+    the preview step the frontend's modal shows before the user confirms."""
+    data = await file.read()
+    rows = parse_bulk_call_csv(data)
+    results = _validate_rows(rows, country)
+    return BulkCallValidationResponse(all_valid=all(r.valid for r in results), results=results)
+
+
+@router.post("/bulk-call", response_model=BulkCallResponse)
+async def place_bulk_calls(
+    file: UploadFile, country: str = Form(...), agent_id: str = Form(...), db: Session = Depends(get_db)
+):
+    """Re-parses and re-validates the file itself rather than trusting a client-held validation
+    result from an earlier /bulk-validate request — if ANY row is invalid, zero calls are placed
+    (confirmed product decision: block the whole batch rather than skip bad rows). None of these
+    rows are ever saved as Contact records; they're only ever reflected on the Calls page via
+    Call.ad_hoc_caller_name/ad_hoc_caller_phone (see dial_or_queue in scheduled_calls.py)."""
+    try:
+        agent_uuid = uuid.UUID(agent_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid agentId")
+
+    data = await file.read()
+    rows = parse_bulk_call_csv(data)
+    validations = _validate_rows(rows, country)
+    if not all(v.valid for v in validations):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": "Some rows in this file aren't valid — fix them and re-upload before calling.",
+                "results": [v.model_dump(by_alias=True) for v in validations],
+            },
+        )
+
+    from_number = resolve_outbound_caller_number(db, agent_uuid)
+    if from_number is None:
+        raise HTTPException(
+            status_code=400,
+            detail="This agent has no outbound phone number assigned. Add one under "
+            "Telephony → Agent Mapping before placing outbound calls.",
+        )
+
+    reap_stale_active_call(db)
+
+    results: list[BulkCallRowResult] = []
+    dialed_this_request = 0
+    for i, row in enumerate(rows):
+        validation = validations[i]
+        result, dialed_this_request = dial_or_queue(
+            db,
+            agent_id=agent_uuid,
+            from_number=from_number,
+            phone=validation.phone,
+            contact_id=None,
+            caller_name=row.get("name"),
+            immediate=True,
+            scheduled_at=None,
+            dialed_this_request=dialed_this_request,
+        )
+        results.append(
+            BulkCallRowResult(
+                row_index=i,
+                phone=validation.phone,
+                name=row.get("name"),
+                status=result.status,
+                call_id=result.call_id,
+                scheduled_call_id=result.scheduled_call_id,
+                error=result.error,
+            )
+        )
+
+    db.commit()
+    return BulkCallResponse(results=results)

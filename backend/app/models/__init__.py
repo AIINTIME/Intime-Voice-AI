@@ -4,6 +4,7 @@ from app.models.knowledge import KnowledgeBase, KnowledgeDocument, AgentKnowledg
 from app.models.call import Call
 from app.models.scheduled_call import ScheduledCall
 from app.models.agent_version import AgentVersion
+from app.models.playground_session import PlaygroundSession
 
 __all__ = [
     "Contact",
@@ -15,4 +16,5 @@ __all__ = [
     "Call",
     "ScheduledCall",
     "AgentVersion",
+    "PlaygroundSession",
 ]

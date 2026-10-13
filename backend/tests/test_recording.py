@@ -21,6 +21,8 @@ def _fake_call(**overrides):
         disposition="completed",
         breach_tags=[],
         recording_url=None,
+        ad_hoc_caller_name=None,
+        ad_hoc_caller_phone=None,
         transcript=None,
         stt_provider=None,
         llm_provider=None,

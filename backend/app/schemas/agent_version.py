@@ -34,12 +34,14 @@ class TestChatMessage(CamelModel):
 
 class TestChatRequest(CamelModel):
     messages: list[TestChatMessage]
+    session_id: uuid.UUID | None = None  # None = start a new playground session
 
 
 class TestChatResponse(CamelModel):
     reply: str
     used_version: int | None
     llm_provider: str | None
+    session_id: uuid.UUID
 
 
 class TestCallTokenResponse(CamelModel):

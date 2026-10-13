@@ -12,7 +12,7 @@ class ScheduleCallsRequest(CamelModel):
 
 
 class ScheduledCallResult(CamelModel):
-    contact_id: uuid.UUID
+    contact_id: uuid.UUID | None = None
     status: str  # "placed" | "scheduled" | "queued" | "failed"
     # "queued": an immediate call that couldn't get a free concurrent-call slot right away — it's
     # been converted into a pending ScheduledCall row instead, and the scheduler poller will dial
@@ -28,7 +28,7 @@ class ScheduleCallsResponse(CamelModel):
 
 class ScheduledCallOut(CamelModel):
     id: uuid.UUID
-    contact_id: uuid.UUID
+    contact_id: uuid.UUID | None
     agent_id: uuid.UUID | None
     phone: str
     scheduled_at: datetime
