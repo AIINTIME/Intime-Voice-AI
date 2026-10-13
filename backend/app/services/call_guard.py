@@ -9,11 +9,13 @@ go from "exactly 1" to "up to N" active calls on a single worker.
 
 import logging
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.models.agent import Agent
 from app.models.call import Call
 
 logger = logging.getLogger("call_guard")
@@ -21,6 +23,66 @@ logger = logging.getLogger("call_guard")
 # Arbitrary fixed key for the advisory lock guarding call-slot reservation — any two callers
 # passing the same key contend for the same lock, regardless of which table/row they touch.
 _CALL_SLOT_LOCK_KEY = 887_744_11
+
+_DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def within_outbound_window(agent: Agent | None, now_utc: datetime | None = None) -> bool:
+    """Whether `agent` is allowed to dial right now, per its "Restrict Outbound Window" setting
+    (Agent.restrict_outbound_window/outbound_timezone/outbound_hours — Agent Studio → Advanced
+    Settings). Defaults to True in every ambiguous case — no agent, restriction disabled, no
+    configured hours, or an unrecognised timezone. A misconfiguration should not silently strand
+    every call. Shared by every call-placement path (app/routers/outbound.py,
+    app/routers/scheduled_calls.py's dial_or_queue, and app/services/scheduler.py's poller) so
+    "Restrict Outbound Window" is enforced consistently everywhere a call can be dialed, not just
+    the scheduler's queued-call path."""
+    if agent is None or not agent.restrict_outbound_window:
+        return True
+
+    hours = agent.outbound_hours
+    if not isinstance(hours, list) or not hours:
+        return True
+
+    now_utc = now_utc or datetime.now(timezone.utc)
+    try:
+        local = now_utc.astimezone(ZoneInfo(agent.outbound_timezone))
+    except (ZoneInfoNotFoundError, ValueError):
+        logger.warning("Agent %s has an unusable outbound_timezone %r — not restricting", agent.id, agent.outbound_timezone)
+        return True
+
+    today = _DAY_KEYS[local.weekday()]
+    entry = next((h for h in hours if isinstance(h, dict) and h.get("day") == today), None)
+    if entry is None:
+        return True
+    if not entry.get("enabled", True):
+        return False
+
+    start, end = entry.get("start"), entry.get("end")
+    if not start or not end:
+        return True
+
+    # "HH:MM" strings compare correctly as text at fixed width. Cross-midnight windows are
+    # rejected by the builder UI, so start < end always holds here.
+    return start <= local.strftime("%H:%M") <= end
+
+
+def describe_outbound_window(agent: Agent) -> str:
+    """Human-readable reason an agent is currently outside its configured window — used for the
+    error message on immediate-dial endpoints (app/routers/outbound.py)."""
+    hours = agent.outbound_hours if isinstance(agent.outbound_hours, list) else []
+    now_local = datetime.now(ZoneInfo(agent.outbound_timezone)) if agent.outbound_timezone else datetime.now(timezone.utc)
+    today = _DAY_KEYS[now_local.weekday()]
+    entry = next((h for h in hours if isinstance(h, dict) and h.get("day") == today), None)
+    if entry is None or not entry.get("enabled", True):
+        return (
+            f"This agent can only place outbound calls during its configured hours "
+            f"({agent.outbound_timezone}) — it isn't configured to call at all today."
+        )
+    start, end = entry.get("start"), entry.get("end")
+    return (
+        f"This agent can only place outbound calls between {start}–{end} ({agent.outbound_timezone}) "
+        f"today. It's currently outside that window."
+    )
 
 
 def reap_stale_active_call(db: Session) -> None:

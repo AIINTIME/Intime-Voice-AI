@@ -1,7 +1,8 @@
+import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -25,9 +26,22 @@ def _pct(numerator: int, denominator: int) -> float:
 
 
 @router.get("/kpis", response_model=DashboardKpis)
-def get_kpis(db: Session = Depends(get_db)):
-    calls = db.scalars(select(Call)).all()
-    total_contacts_created = len(db.scalars(select(Contact.id).where(Contact.deleted_at.is_(None))).all())
+def get_kpis(
+    since_days: int | None = Query(default=None, ge=1),
+    agent_id: uuid.UUID | None = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    call_stmt = select(Call)
+    contact_stmt = select(Contact.id).where(Contact.deleted_at.is_(None))
+    if since_days:
+        since = datetime.now(timezone.utc) - timedelta(days=since_days)
+        call_stmt = call_stmt.where(Call.started_at >= since)
+        contact_stmt = contact_stmt.where(Contact.created_at >= since)
+    if agent_id:
+        call_stmt = call_stmt.where(Call.agent_id == agent_id)
+
+    calls = db.scalars(call_stmt).all()
+    total_contacts_created = len(db.scalars(contact_stmt).all())
 
     total_calls = len(calls)
     total_billed_duration_min = round(sum(c.duration_sec or 0 for c in calls) / 60, 1)
@@ -74,12 +88,22 @@ def get_kpis(db: Session = Depends(get_db)):
 
 
 @router.get("/call-volume", response_model=CallVolumeResponse)
-def get_call_volume(hours: int = 24, bucket_hours: int = 3, db: Session = Depends(get_db)):
+def get_call_volume(
+    hours: int = 24,
+    bucket_hours: int = 3,
+    agent_id: uuid.UUID | None = Query(default=None),
+    db: Session = Depends(get_db),
+):
     """Real 3-hour-bucketed inbound/outbound counts over the trailing window — zero-filled
     buckets (not fabricated data) so the chart still renders a sensible axis before any real
-    calls exist."""
+    calls exist. Deliberately NOT affected by the dashboard's date-range filter (stays a fixed
+    "last 24h" view by design) — only `agent_id` is applied, so the chart still means something
+    when a specific agent is selected."""
     since = datetime.now(timezone.utc) - timedelta(hours=hours)
-    calls = db.scalars(select(Call).where(Call.started_at >= since)).all()
+    stmt = select(Call).where(Call.started_at >= since)
+    if agent_id:
+        stmt = stmt.where(Call.agent_id == agent_id)
+    calls = db.scalars(stmt).all()
 
     num_buckets = hours // bucket_hours
     buckets = [{"inbound": 0, "outbound": 0} for _ in range(num_buckets)]
@@ -99,13 +123,24 @@ def get_call_volume(hours: int = 24, bucket_hours: int = 3, db: Session = Depend
 
 
 @router.get("/country-volume", response_model=CountryVolumeResponse)
-def get_country_volume(db: Session = Depends(get_db)):
+def get_country_volume(
+    since_days: int | None = Query(default=None, ge=1),
+    agent_id: uuid.UUID | None = Query(default=None),
+    db: Session = Depends(get_db),
+):
     """Real aggregation of calls by country, derived from each call's contact phone number
     (see app/services/phone_country.py) — empty/zero until real calls with linked contacts
     exist, never fabricated."""
-    rows = db.execute(
-        select(Call, Contact.phone).outerjoin(Contact, Call.contact_id == Contact.id).where(Call.contact_id.is_not(None))
-    ).all()
+    stmt = (
+        select(Call, Contact.phone)
+        .outerjoin(Contact, Call.contact_id == Contact.id)
+        .where(Call.contact_id.is_not(None))
+    )
+    if since_days:
+        stmt = stmt.where(Call.started_at >= datetime.now(timezone.utc) - timedelta(days=since_days))
+    if agent_id:
+        stmt = stmt.where(Call.agent_id == agent_id)
+    rows = db.execute(stmt).all()
 
     per_country: dict[str, dict[str, int]] = defaultdict(
         lambda: {"calls": 0, "answered": 0, "qualified_lead": 0, "follow_up_needed": 0, "voicemail": 0, "not_interested": 0}

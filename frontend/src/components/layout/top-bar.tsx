@@ -1,19 +1,17 @@
 "use client";
 
-import { Calendar, ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { useT } from "@/lib/i18n/language-provider";
 
 export function TopBar({
   title,
   subtitle,
-  showDateRange = false,
+  actions,
 }: {
   title: string;
   subtitle?: string;
-  showDateRange?: boolean;
+  actions?: ReactNode;
 }) {
-  const t = useT();
   return (
     <header className="flex h-16 shrink-0 items-center justify-between border-b border-white/40 bg-white/70 px-6 backdrop-blur-xl dark:border-white/10 dark:bg-white/5">
       <div>
@@ -28,13 +26,7 @@ export function TopBar({
       </div>
 
       <div className="flex items-center gap-3">
-        {showDateRange && (
-          <button className="flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft active:shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark">
-            <Calendar size={15} />
-            <span>{t("topBar.dateRange.last7Days", "Last 7 days")}</span>
-            <ChevronDown size={14} />
-          </button>
-        )}
+        {actions}
 
         <ThemeToggle />
 

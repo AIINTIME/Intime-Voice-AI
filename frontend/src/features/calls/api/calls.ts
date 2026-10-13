@@ -53,7 +53,7 @@ export interface CallListParams {
   agent?: string[];
   tag?: string[];
   sort?: "asc" | "desc";
-  sinceDays?: number;
+  sinceDays?: number | null;
   limit?: number;
 }
 
@@ -83,7 +83,7 @@ export function updateCallBreach(id: string, input: { breachTags?: string[]; dis
 /** connectedOnly=true exports only calls with disposition "completed"; false exports every
  *  call regardless of outcome. Columns are the standard call fields plus every Post-Call
  *  Analysis field that has a value on at least one exported call. */
-export function exportCallsCsv(connectedOnly: boolean, sinceDays?: number) {
+export function exportCallsCsv(connectedOnly: boolean, sinceDays?: number | null) {
   const query = new URLSearchParams();
   query.set("connected_only", String(connectedOnly));
   if (sinceDays) query.set("since_days", String(sinceDays));

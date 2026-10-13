@@ -29,11 +29,12 @@ import { cn } from "@/lib/utils";
 
 const KNOWN_DISPOSITIONS = Object.keys(dispositionStatus) as Disposition[];
 
-const dateRangePresets = [
+const dateRangePresets: { key: number | null; label: string }[] = [
   { key: 7, label: "Last 7 days" },
   { key: 30, label: "Last 30 days" },
   { key: 90, label: "Last 90 days" },
-] as const;
+  { key: null, label: "All Time" },
+];
 
 const failureDispositions = new Set<string>(["No Answer", "Call Dropped"]);
 
@@ -43,7 +44,8 @@ function fmtClock(sec: number) {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-function fmtRangeLabel(days: number) {
+function fmtRangeLabel(days: number | null) {
+  if (days === null) return "All Time";
   const end = new Date();
   const start = new Date();
   start.setDate(start.getDate() - days);

@@ -7,12 +7,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.models.agent import Agent
 from app.models.call import Call
 from app.models.contact import Contact
 from app.models.scheduled_call import ScheduledCall
 from app.schemas.scheduled_call import ScheduleCallsRequest, ScheduleCallsResponse, ScheduledCallResult
 from app.services import livekit_dispatch
-from app.services.call_guard import reap_stale_active_call, reserve_call_slot
+from app.services.call_guard import reap_stale_active_call, reserve_call_slot, within_outbound_window
 from app.services.livekit_inbound import resolve_outbound_caller_number
 
 logger = logging.getLogger("scheduled_calls")
@@ -40,6 +41,8 @@ def dial_or_queue(
     the result" — shared by both schedule_calls() (Contact-based) and bulk_calls.py's
     place_bulk_calls() (CSV-row-based, contact_id=None) so the two paths can't drift out of sync.
     Returns (result, new_dialed_this_request_count)."""
+    agent = db.get(Agent, agent_id) if agent_id else None
+
     if not immediate:
         scheduled_call = ScheduledCall(
             contact_id=contact_id,
@@ -54,6 +57,32 @@ def dial_or_queue(
         db.flush()
         return (
             ScheduledCallResult(contact_id=contact_id, status="scheduled", scheduled_call_id=scheduled_call.id),
+            dialed_this_request,
+        )
+
+    if not within_outbound_window(agent):
+        # Outside this agent's configured "Restrict Outbound Window" hours — queue it (same
+        # fallback shape as "no free slot" below) rather than failing outright, so a bulk batch
+        # submitted outside hours isn't dropped: the scheduler poller already enforces the same
+        # window check and will dial this row automatically once it opens.
+        queued = ScheduledCall(
+            contact_id=contact_id,
+            agent_id=agent_id,
+            phone=phone,
+            caller_name=caller_name,
+            caller_phone=phone,
+            scheduled_at=datetime.now(timezone.utc),
+            status="pending",
+        )
+        db.add(queued)
+        db.commit()
+        return (
+            ScheduledCallResult(
+                contact_id=contact_id,
+                status="queued",
+                scheduled_call_id=queued.id,
+                error="Outside this agent's allowed calling hours — queued, will dial automatically once the window opens.",
+            ),
             dialed_this_request,
         )
 

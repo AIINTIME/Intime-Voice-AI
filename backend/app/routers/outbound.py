@@ -6,10 +6,16 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException
 
 from app.database import SessionLocal
+from app.models.agent import Agent
 from app.models.call import Call
 from app.schemas.telephony import PlaceCallRequest, PlaceCallResponse
 from app.services import livekit_dispatch
-from app.services.call_guard import reap_stale_active_call, reserve_call_slot
+from app.services.call_guard import (
+    describe_outbound_window,
+    reap_stale_active_call,
+    reserve_call_slot,
+    within_outbound_window,
+)
 from app.services.livekit_inbound import resolve_outbound_caller_number
 
 logger = logging.getLogger("outbound")
@@ -38,6 +44,22 @@ def _resolve_outbound_caller_number(agent_id: uuid.UUID | None) -> str | None:
     db = SessionLocal()
     try:
         return resolve_outbound_caller_number(db, agent_id)
+    finally:
+        db.close()
+
+
+def _check_outbound_window(agent_id: uuid.UUID) -> tuple[bool, str | None]:
+    """Whether this agent is allowed to dial right now, per its "Restrict Outbound Window"
+    setting — returns (allowed, reason_if_not). A missing/deleted agent fails open (allowed),
+    same as every other ambiguous case within_outbound_window itself already handles."""
+    db = SessionLocal()
+    try:
+        agent = db.get(Agent, agent_id)
+        if agent is None:
+            return True, None
+        if within_outbound_window(agent):
+            return True, None
+        return False, describe_outbound_window(agent)
     finally:
         db.close()
 
@@ -100,6 +122,10 @@ async def trigger_outbound_call(payload: PlaceCallRequest):
                 detail="This agent has no outbound phone number assigned. Add one under "
                 "Telephony → Agent Mapping before placing outbound calls.",
             )
+
+        allowed, reason = await asyncio.to_thread(_check_outbound_window, agent_id)
+        if not allowed:
+            raise HTTPException(status_code=400, detail=reason)
     else:
         from_number = None
 

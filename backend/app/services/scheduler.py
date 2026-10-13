@@ -8,7 +8,6 @@ import asyncio
 import logging
 import time
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.config import settings
 from app.database import SessionLocal
@@ -16,7 +15,7 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.models.scheduled_call import ScheduledCall
 from app.services import livekit_dispatch
-from app.services.call_guard import reap_stale_active_call, reserve_call_slot
+from app.services.call_guard import reap_stale_active_call, reserve_call_slot, within_outbound_window
 from app.services.livekit_inbound import resolve_outbound_caller_number
 
 logger = logging.getLogger("scheduler")
@@ -26,44 +25,6 @@ POLL_INTERVAL_SECONDS = 30
 # dials more than one call, successive place_call() calls are spaced out by this much so we never
 # fire faster than Vobiz allows, even while under settings.max_active_calls.
 CPS_SPACING_SECONDS = 1.1
-
-_DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-
-
-def _within_outbound_window(agent: Agent | None, now_utc: datetime) -> bool:
-    """Whether `agent` is allowed to dial right now.
-
-    Defaults to True in every ambiguous case — no agent, restriction disabled, no configured
-    hours, or an unrecognised timezone. A misconfiguration should not silently strand every
-    scheduled call in `pending` forever.
-    """
-    if agent is None or not agent.restrict_outbound_window:
-        return True
-
-    hours = agent.outbound_hours
-    if not isinstance(hours, list) or not hours:
-        return True
-
-    try:
-        local = now_utc.astimezone(ZoneInfo(agent.outbound_timezone))
-    except (ZoneInfoNotFoundError, ValueError):
-        logger.warning("Agent %s has an unusable outbound_timezone %r — not restricting", agent.id, agent.outbound_timezone)
-        return True
-
-    today = _DAY_KEYS[local.weekday()]
-    entry = next((h for h in hours if isinstance(h, dict) and h.get("day") == today), None)
-    if entry is None:
-        return True
-    if not entry.get("enabled", True):
-        return False
-
-    start, end = entry.get("start"), entry.get("end")
-    if not start or not end:
-        return True
-
-    # "HH:MM" strings compare correctly as text at fixed width. Cross-midnight windows are
-    # rejected by the builder UI, so start < end always holds here.
-    return start <= local.strftime("%H:%M") <= end
 
 
 def _place_due_calls() -> None:
@@ -96,7 +57,7 @@ def _place_due_calls() -> None:
             # Left `pending` rather than failed, so the call goes out on the first poll after
             # the agent's window opens instead of needing to be rescheduled by hand.
             agent = db.get(Agent, sc.agent_id) if sc.agent_id else None
-            if not _within_outbound_window(agent, now):
+            if not within_outbound_window(agent, now):
                 db.rollback()
                 # Stop this tick rather than skipping to a later due row, to keep the existing
                 # earliest-due-first ordering guarantee simple — this row is retried every tick
