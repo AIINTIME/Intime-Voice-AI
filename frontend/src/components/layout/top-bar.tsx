@@ -13,7 +13,7 @@ export function TopBar({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between border-b border-white/40 bg-white/70 px-6 backdrop-blur-xl dark:border-white/10 dark:bg-white/5">
+    <header className="relative z-30 flex h-16 shrink-0 items-center justify-between border-b border-white/40 bg-white/70 px-6 backdrop-blur-xl dark:border-white/10 dark:bg-white/5">
       <div>
         <h1 className="font-display text-xl font-bold leading-tight text-ink dark:text-ink-dark">
           {title}
