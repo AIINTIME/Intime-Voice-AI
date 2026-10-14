@@ -14,6 +14,7 @@ import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
 
 const dateRangePresets: { key: number | null; label: string }[] = [
+  { key: 1, label: "Today" },
   { key: 7, label: "Last 7 days" },
   { key: 30, label: "Last 30 days" },
   { key: 90, label: "Last 90 days" },
@@ -65,7 +66,9 @@ export default function DashboardPage() {
   }, [dateRange, agentId]);
 
   function fmtRangeLabel(days: number | null) {
-    return days === null ? "All Time" : `Last ${days} days`;
+    if (days === null) return "All Time";
+    if (days === 1) return "Today";
+    return `Last ${days} days`;
   }
 
   return (

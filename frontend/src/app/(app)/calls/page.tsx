@@ -9,6 +9,8 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Columns3,
   CornerLeftDown,
   Download,
@@ -30,11 +32,14 @@ import { cn } from "@/lib/utils";
 const KNOWN_DISPOSITIONS = Object.keys(dispositionStatus) as Disposition[];
 
 const dateRangePresets: { key: number | null; label: string }[] = [
+  { key: 1, label: "Today" },
   { key: 7, label: "Last 7 days" },
   { key: 30, label: "Last 30 days" },
   { key: 90, label: "Last 90 days" },
   { key: null, label: "All Time" },
 ];
+
+const PAGE_SIZE = 20;
 
 const failureDispositions = new Set<string>(["No Answer", "Call Dropped"]);
 
@@ -47,9 +52,10 @@ function fmtClock(sec: number) {
 function fmtRangeLabel(days: number | null) {
   if (days === null) return "All Time";
   const end = new Date();
+  const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  if (days === 1) return `Today · ${fmt(end)}`;
   const start = new Date();
   start.setDate(start.getDate() - days);
-  const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   return `Last ${days} days · ${fmt(start)} – ${fmt(end)}`;
 }
 
@@ -99,6 +105,8 @@ export default function CallsPage() {
   const [agentFilter, setAgentFilter] = useState<string[]>([]);
   const [dateRange, setDateRange] = useState<(typeof dateRangePresets)[number]["key"]>(7);
   const [downloading, setDownloading] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageInput, setPageInput] = useState("1");
 
   async function handleExport(connectedOnly: boolean) {
     setDownloading(true);
@@ -157,6 +165,43 @@ export default function CallsPage() {
     const missed = filtered.filter((c) => c.disposition === "No Answer").length;
     return { total, connected, missed };
   }, [filtered]);
+
+  // Filtering/sorting down to a smaller result set must never strand the user on a now-empty page.
+  useEffect(() => {
+    setPage(1);
+  }, [search, direction, dispositionFilter, agentFilter, tagFilter, sortDesc, dateRange]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  useEffect(() => {
+    setPageInput(String(currentPage));
+  }, [currentPage]);
+
+  function goToPage(next: number) {
+    setPage(Math.min(Math.max(1, next), pageCount));
+  }
+
+  function pageNumbersToShow(): (number | "...")[] {
+    const nums: number[] = [];
+    const add = (n: number) => {
+      if (!nums.includes(n)) nums.push(n);
+    };
+    add(1);
+    for (let n = currentPage - 1; n <= currentPage + 1; n++) {
+      if (n > 1 && n < pageCount) add(n);
+    }
+    if (pageCount > 1) add(pageCount);
+    const withGaps: (number | "...")[] = [];
+    let prev = 0;
+    for (const n of nums) {
+      if (prev && n - prev > 1) withGaps.push("...");
+      withGaps.push(n);
+      prev = n;
+    }
+    return withGaps;
+  }
 
   return (
     <>
@@ -359,7 +404,7 @@ export default function CallsPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((c) => (
+              {pageItems.map((c) => (
                 <tr
                   key={c.id}
                   onClick={() => setSelected(c)}
@@ -417,6 +462,72 @@ export default function CallsPage() {
           </table>
         )}
       </ContentRegion>
+
+      {filtered.length > 0 && (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-ink/10 bg-white px-6 py-3 text-sm dark:border-white/10 dark:bg-[#0D111C]">
+          <p className="text-ink-muted dark:text-ink-dark-muted">
+            {t(
+              "calls.page.showingRange",
+              `Showing ${(currentPage - 1) * PAGE_SIZE + 1}–${Math.min(currentPage * PAGE_SIZE, filtered.length)} of ${filtered.length} calls`
+            )}
+          </p>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => goToPage(currentPage - 1)}
+              disabled={currentPage === 1}
+              className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 dark:text-ink-dark-muted dark:hover:bg-white/5 dark:hover:text-ink-dark"
+              aria-label="Previous page"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            {pageNumbersToShow().map((n, i) =>
+              n === "..." ? (
+                <span key={`gap-${i}`} className="px-1.5 text-ink-muted dark:text-ink-dark-muted">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={n}
+                  onClick={() => goToPage(n)}
+                  className={cn(
+                    "min-w-[28px] rounded-lg px-2 py-1 text-center font-medium",
+                    n === currentPage
+                      ? "bg-accent-blue-500 text-white"
+                      : "text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/5 dark:hover:text-ink-dark"
+                  )}
+                >
+                  {n}
+                </button>
+              )
+            )}
+            <button
+              onClick={() => goToPage(currentPage + 1)}
+              disabled={currentPage === pageCount}
+              className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 dark:text-ink-dark-muted dark:hover:bg-white/5 dark:hover:text-ink-dark"
+              aria-label="Next page"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+          <div className="flex items-center gap-2 text-ink-muted dark:text-ink-dark-muted">
+            <label htmlFor="calls-go-to-page">{t("calls.page.goToPage", "Go to page")}</label>
+            <input
+              id="calls-go-to-page"
+              type="number"
+              min={1}
+              max={pageCount}
+              value={pageInput}
+              onChange={(e) => setPageInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") goToPage(Number(pageInput) || 1);
+              }}
+              onBlur={() => goToPage(Number(pageInput) || 1)}
+              className="w-16 rounded-lg bg-base px-2 py-1 text-center text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+            />
+            <span>{t("calls.page.ofPages", `of ${pageCount}`)}</span>
+          </div>
+        </div>
+      )}
 
       <CallDetailDrawer call={selected} onClose={() => setSelected(null)} onUpdated={(next) => setCalls((prev) => prev.map((c) => (c.id === next.id ? next : c)))} />
       <BulkCallFromCsvModal

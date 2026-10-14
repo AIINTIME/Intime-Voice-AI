@@ -90,7 +90,7 @@ function fmtDuration(sec: number) {
 // (toLocaleString without a fixed locale/timeZone resolves from the runtime environment,
 // which differs between the Node SSR process and the browser and causes hydration mismatches).
 const FIXED_LOCALE = "en-US";
-const FIXED_TZ = "UTC";
+const FIXED_TZ = "Asia/Kolkata";
 
 function fmtDateTime(iso: string) {
   return new Date(iso).toLocaleString(FIXED_LOCALE, {
