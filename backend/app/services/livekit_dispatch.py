@@ -106,11 +106,14 @@ async def place_call(to: str, call_id: uuid.UUID, *, from_number: str | None = N
 
 
 def place_call_sync(to: str, call_id: uuid.UUID, *, from_number: str | None = None) -> dict:
-    """Sync wrapper around place_call() for the two call-placement sites that are plain (sync)
-    functions rather than async FastAPI routes — scheduled_calls.py's immediate-call branch and
-    scheduler.py's due-call poller. Both already run off the event loop (a threadpool-run sync
-    route, and a function invoked via asyncio.to_thread), so asyncio.run() here is safe: it starts
-    a fresh event loop in that thread rather than colliding with one already running there."""
+    """Sync wrapper around place_call() for call-placement sites that are plain (sync) functions
+    rather than async FastAPI routes — scheduled_calls.py's immediate-call branch (used by both
+    Schedule Calls and Bulk Call from CSV, both plain def routes) and scheduler.py's due-call
+    poller. Every caller MUST already be running off the event loop — either a plain def FastAPI
+    route (which FastAPI runs in its thread pool) or a function invoked via asyncio.to_thread —
+    never an async def route calling this directly, which would already be running ON the event
+    loop and make asyncio.run() raise "cannot be called from a running event loop" (a real bug
+    this caused once, when Bulk Call from CSV's route was briefly declared async def)."""
     return asyncio.run(place_call(to=to, call_id=call_id, from_number=from_number))
 
 

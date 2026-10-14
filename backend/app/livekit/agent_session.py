@@ -135,7 +135,9 @@ def _tool_parameters_to_json_schema(parameters: list[dict] | None) -> dict:
     return {"type": "object", "properties": properties, "required": required}
 
 
-def _make_webhook_tool(tool_row: ToolModel) -> agents.llm.RawFunctionTool:
+def _make_webhook_tool(
+    tool_row: ToolModel, *, session: agents.AgentSession, message_before_tool_runs: str | None
+) -> agents.llm.RawFunctionTool:
     """Wraps one Tool DB row as a real LiveKit tool the LLM can call mid-call. Confirmed via
     direct construction against the installed package: a dynamically (DB-)defined tool is built by
     calling `function_tool()` as a plain function — not decorator syntax — passing `raw_schema=`,
@@ -146,6 +148,11 @@ def _make_webhook_tool(tool_row: ToolModel) -> agents.llm.RawFunctionTool:
     headers = {h["key"]: h["value"] for h in (tool_row.headers or []) if h.get("key")}
 
     async def _call(raw_arguments: dict[str, object]) -> str:
+        if message_before_tool_runs:
+            # Not awaited — the webhook call can take a moment, and the caller shouldn't sit in
+            # silence. Same session.say() primitive already proven for Call Transfers'
+            # talk_while_waiting_message (_make_transfer_tool, below).
+            session.say(message_before_tool_runs, allow_interruptions=True)
         try:
             result = await call_tool_webhook(
                 url=tool_row.url,
@@ -173,18 +180,27 @@ def _make_webhook_tool(tool_row: ToolModel) -> agents.llm.RawFunctionTool:
     )
 
 
-def build_custom_tools(agent_row: AgentModel, db: Session) -> list[agents.llm.RawFunctionTool]:
+def build_custom_tools(
+    agent_row: AgentModel, db: Session, *, session: agents.AgentSession
+) -> list[agents.llm.RawFunctionTool]:
     """Loads this agent's enabled Tools-tab webhook tools (app/models/tool.py rows referenced by
     agent_row.tool_configs) and wraps each as a real callable LiveKit tool. A tool_configs entry
     whose toolId no longer resolves to a real Tool row (deleted after being attached) is silently
     skipped, not a crash — same "stale reference is dropped, not fatal" behavior as everywhere else
     an id is stored in a JSON blob on this model (e.g. mcp_servers, knowledge_collection_ids)."""
     configs = agent_row.tool_configs or []
-    enabled_ids = [c["toolId"] for c in configs if c.get("enabled", True) and c.get("toolId")]
-    if not enabled_ids:
+    messages_by_id = {
+        str(c["toolId"]): c.get("messageBeforeToolRuns")
+        for c in configs
+        if c.get("enabled", True) and c.get("toolId")
+    }
+    if not messages_by_id:
         return []
-    rows = db.scalars(select(ToolModel).where(ToolModel.id.in_(enabled_ids))).all()
-    return [_make_webhook_tool(row) for row in rows]
+    rows = db.scalars(select(ToolModel).where(ToolModel.id.in_(messages_by_id.keys()))).all()
+    return [
+        _make_webhook_tool(row, session=session, message_before_tool_runs=messages_by_id.get(str(row.id)))
+        for row in rows
+    ]
 
 
 def build_mcp_toolsets(agent_row: AgentModel) -> list[lk_mcp.MCPToolset]:
@@ -288,7 +304,7 @@ def build_agent(
     # loud instead of skipping them naturally when no name/phone is known.
     system_prompt = apply_known_context_vars(system_prompt, caller_name, caller_phone)
     tools: list = [
-        *build_custom_tools(agent_row, db),
+        *build_custom_tools(agent_row, db, session=session),
         *build_mcp_toolsets(agent_row),
         *build_transfer_tools(agent_row, session=session, room=room, call_id=call_id, caller_phone=caller_phone),
     ]

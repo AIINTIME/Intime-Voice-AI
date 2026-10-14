@@ -100,7 +100,6 @@ def test_bulk_validate_never_calls_dial_or_queue():
 
 
 def test_place_bulk_calls_blocks_whole_batch_when_any_row_invalid():
-    import asyncio
     from fastapi import HTTPException, UploadFile
     import io
 
@@ -110,7 +109,7 @@ def test_place_bulk_calls_blocks_whole_batch_when_any_row_invalid():
 
     with patch.object(bulk_calls, "dial_or_queue") as mock_dial:
         try:
-            asyncio.run(bulk_calls.place_bulk_calls(upload, country="IN", agent_id=str(uuid.uuid4()), db=db))
+            bulk_calls.place_bulk_calls(upload, country="IN", agent_id=str(uuid.uuid4()), db=db)
             assert False, "expected HTTPException"
         except HTTPException as e:
             assert e.status_code == 400
@@ -118,7 +117,6 @@ def test_place_bulk_calls_blocks_whole_batch_when_any_row_invalid():
 
 
 def test_place_bulk_calls_dials_every_valid_row_with_no_contact_id():
-    import asyncio
     from fastapi import UploadFile
     import io
 
@@ -134,7 +132,7 @@ def test_place_bulk_calls_dials_every_valid_row_with_no_contact_id():
         patch.object(bulk_calls, "reap_stale_active_call"),
         patch.object(bulk_calls, "dial_or_queue", return_value=(fake_result, 1)) as mock_dial,
     ):
-        response = asyncio.run(bulk_calls.place_bulk_calls(upload, country="IN", agent_id=str(agent_id), db=db))
+        response = bulk_calls.place_bulk_calls(upload, country="IN", agent_id=str(agent_id), db=db)
 
     assert len(response.results) == 2
     assert mock_dial.call_count == 2
@@ -146,7 +144,6 @@ def test_place_bulk_calls_dials_every_valid_row_with_no_contact_id():
 
 
 def test_place_bulk_calls_400s_when_agent_has_no_outbound_number():
-    import asyncio
     from fastapi import HTTPException, UploadFile
     import io
 
@@ -159,7 +156,7 @@ def test_place_bulk_calls_400s_when_agent_has_no_outbound_number():
         patch.object(bulk_calls, "dial_or_queue") as mock_dial,
     ):
         try:
-            asyncio.run(bulk_calls.place_bulk_calls(upload, country="IN", agent_id=str(uuid.uuid4()), db=db))
+            bulk_calls.place_bulk_calls(upload, country="IN", agent_id=str(uuid.uuid4()), db=db)
             assert False, "expected HTTPException"
         except HTTPException as e:
             assert e.status_code == 400

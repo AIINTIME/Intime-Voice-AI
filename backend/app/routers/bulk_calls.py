@@ -42,30 +42,41 @@ def _validate_rows(rows: list[dict], country: str) -> list[BulkCallRowValidation
 
 
 @router.post("/bulk-validate", response_model=BulkCallValidationResponse)
-async def bulk_validate(file: UploadFile, country: str = Form(...)):
+def bulk_validate(file: UploadFile, country: str = Form(...)):
     """Parses + validates the CSV against the selected country. Places no calls — this is purely
-    the preview step the frontend's modal shows before the user confirms."""
-    data = await file.read()
+    the preview step the frontend's modal shows before the user confirms.
+
+    Plain def (not async def) — FastAPI then runs this route in its thread pool, off the main
+    event loop. See place_bulk_calls below for why this matters."""
+    data = file.file.read()
     rows = parse_bulk_call_csv(data)
     results = _validate_rows(rows, country)
     return BulkCallValidationResponse(all_valid=all(r.valid for r in results), results=results)
 
 
 @router.post("/bulk-call", response_model=BulkCallResponse)
-async def place_bulk_calls(
+def place_bulk_calls(
     file: UploadFile, country: str = Form(...), agent_id: str = Form(...), db: Session = Depends(get_db)
 ):
     """Re-parses and re-validates the file itself rather than trusting a client-held validation
     result from an earlier /bulk-validate request — if ANY row is invalid, zero calls are placed
     (confirmed product decision: block the whole batch rather than skip bad rows). None of these
     rows are ever saved as Contact records; they're only ever reflected on the Calls page via
-    Call.ad_hoc_caller_name/ad_hoc_caller_phone (see dial_or_queue in scheduled_calls.py)."""
+    Call.ad_hoc_caller_name/ad_hoc_caller_phone (see dial_or_queue in scheduled_calls.py).
+
+    Plain def (not async def) — dial_or_queue() below ultimately calls
+    livekit_dispatch.place_call_sync(), which internally does asyncio.run(). That's only safe when
+    nothing is already running on the event loop in this thread; FastAPI runs a plain def route in
+    its thread pool, off the event loop, which is what makes it safe here (the same reason
+    scheduled_calls.py::schedule_calls is also a plain def route). Making this route async def
+    would run it directly ON the event loop, and asyncio.run() would then raise "cannot be called
+    from a running event loop" for every row — this was a real, shipped bug, not a hypothetical."""
     try:
         agent_uuid = uuid.UUID(agent_id)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid agentId")
 
-    data = await file.read()
+    data = file.file.read()
     rows = parse_bulk_call_csv(data)
     validations = _validate_rows(rows, country)
     if not all(v.valid for v in validations):
