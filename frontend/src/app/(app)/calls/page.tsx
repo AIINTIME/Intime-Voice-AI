@@ -24,12 +24,10 @@ import { ToolbarButton, ToolbarSearch, MultiSelectPopover } from "@/features/cal
 import { ContentRegion } from "@/features/calls/components/calls-shell";
 import { CallDetailDrawer } from "@/features/calls/components/call-detail-drawer";
 import { BulkCallFromCsvModal } from "@/features/calls/components/bulk-call-from-csv-modal";
-import { breachTypes, dispositionStatus, fmtTime, fmtOrdinalDate, type Disposition } from "@/features/calls/data/calls";
+import { fmtTime, fmtOrdinalDate } from "@/features/calls/data/calls";
 import { listCalls, exportCallsCsv, type CallRecord } from "@/features/calls/api/calls";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
-
-const KNOWN_DISPOSITIONS = Object.keys(dispositionStatus) as Disposition[];
 
 const dateRangePresets: { key: number | null; label: string }[] = [
   { key: 1, label: "Today" },
@@ -41,7 +39,11 @@ const dateRangePresets: { key: number | null; label: string }[] = [
 
 const PAGE_SIZE = 20;
 
-const failureDispositions = new Set<string>(["No Answer", "Call Dropped"]);
+// The real dispositions this app's backend ever writes to Call.disposition (app/livekit/call_finalizer.py,
+// app/services/call_guard.py, app/routers/*.py) — "failed" and "no_answer" are the two terminal
+// outcomes that mean the call didn't connect; everything else (completed, in_progress, or any
+// other value a QA edit sets via the breach-tag drawer) reads as a normal/success pill.
+const failureDispositions = new Set<string>(["failed", "no_answer"]);
 
 function fmtClock(sec: number) {
   const m = Math.floor(sec / 60);
@@ -132,6 +134,18 @@ export default function CallsPage() {
     [calls]
   );
 
+  // Both derived from the real fetched calls (not any fixed/sample list) so the filter options
+  // always match whatever this account's actual data contains, and a brand-new disposition or
+  // breach tag value shows up here automatically the next time it's seen on a real call.
+  const statusOptions = useMemo(
+    () => Array.from(new Set(calls.map((c) => c.disposition).filter(Boolean))),
+    [calls]
+  );
+  const tagOptions = useMemo(
+    () => Array.from(new Set(calls.flatMap((c) => c.breachTags))),
+    [calls]
+  );
+
   const isColVisible = (key: ColumnKey) => visibleColumns.includes(key);
   const toggleColumn = (key: ColumnKey) => {
     setVisibleColumns((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
@@ -162,7 +176,7 @@ export default function CallsPage() {
   const stats = useMemo(() => {
     const total = filtered.length;
     const connected = filtered.filter((c) => !failureDispositions.has(c.disposition)).length;
-    const missed = filtered.filter((c) => c.disposition === "No Answer").length;
+    const missed = filtered.filter((c) => c.disposition === "no_answer").length;
     return { total, connected, missed };
   }, [filtered]);
 
@@ -326,7 +340,7 @@ export default function CallsPage() {
         <MultiSelectPopover
           label={t("calls.page.status", "Status")}
           selected={dispositionFilter}
-          options={KNOWN_DISPOSITIONS}
+          options={statusOptions}
           onToggle={(v) => setDispositionFilter((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]))}
           onClear={() => setDispositionFilter([])}
         />
@@ -334,7 +348,7 @@ export default function CallsPage() {
         <MultiSelectPopover
           label={t("calls.page.filterByTag", "Filter by tag...")}
           selected={tagFilter}
-          options={[...breachTypes]}
+          options={tagOptions}
           onToggle={(v) => setTagFilter((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]))}
           onClear={() => setTagFilter([])}
         />
