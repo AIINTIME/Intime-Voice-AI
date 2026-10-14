@@ -31,6 +31,15 @@ export interface CallRecord {
   llmProvider: string | null;
   ttsProvider: string | null;
   extractedData: Record<string, unknown> | null;
+  evaluationResult: {
+    evaluatorId: string;
+    evaluatorName: string;
+    overallPass: boolean;
+    passCount: number;
+    failCount: number;
+    criteria: { criterionId: string; name: string; passed: boolean; reason: string }[];
+    gradedAt: string;
+  } | null;
   createdAt: string;
   updatedAt: string;
 

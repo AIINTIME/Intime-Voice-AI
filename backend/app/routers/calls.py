@@ -38,6 +38,7 @@ def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> Ca
         llm_provider=call.llm_provider,
         tts_provider=call.tts_provider,
         extracted_data=call.extracted_data,
+        evaluation_result=call.evaluation_result,
         created_at=call.created_at,
         updated_at=call.updated_at,
         contact_id=contact.id if contact else None,

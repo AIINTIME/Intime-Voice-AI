@@ -1,42 +1,122 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Plus, FlaskConical, History } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Plus, FlaskConical, History, Play, Trash2, RefreshCw } from "lucide-react";
 import { AgentStudioPageHeader, ToolbarRow, ContentRegion, BlueButton } from "@/features/agent-studio/components/agent-studio-shell";
 import { ToolbarSelect } from "@/features/calls/components/form-controls";
 import { ScenarioResultPill } from "@/features/agent-studio/components/badges";
 import { Drawer } from "@/components/ui/drawer";
 import { GlassCard } from "@/components/ui/glass-card";
-import { SyncedDiff } from "@/components/ui/synced-diff";
-import { agents, regressionScenarios, regressionRuns, type RegressionScenario, type RegressionRun, type ScenarioResult } from "@/features/agent-studio/data/agent-studio";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
-import { NewScenarioModal, loadStoredScenarios } from "@/features/agent-studio/components/new-scenario-modal";
+import { NewScenarioModal } from "@/features/agent-studio/components/new-scenario-modal";
+import { listAgents, type AgentRecord } from "@/features/agent-studio/api/agents";
+import {
+  listScenarios,
+  deleteScenario,
+  buildScenario,
+  runAllScenarios,
+  listRuns,
+  getRun,
+  type RegressionScenarioRecord,
+  type RegressionRunRecord,
+  type RegressionRunDetailRecord,
+} from "@/features/agent-studio/api/regression";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+}
+
+function apiErrorMessage(err: unknown): string {
+  if (!(err instanceof Error)) return "Something went wrong";
+  try {
+    const parsed = JSON.parse(err.message);
+    return parsed.detail?.message ?? parsed.detail ?? err.message;
+  } catch {
+    return err.message;
+  }
 }
 
 type View = "suite" | "history";
 
 export default function RegressionTestsPage() {
   const t = useT();
-  const [agentFilter, setAgentFilter] = useState(agents[0].id);
+  const [agents, setAgents] = useState<AgentRecord[]>([]);
+  const [agentFilter, setAgentFilter] = useState("");
   const [view, setView] = useState<View>("suite");
-  const [drawerScenario, setDrawerScenario] = useState<RegressionScenario | null>(null);
-  const [drawerRun, setDrawerRun] = useState<RegressionRun | null>(null);
+  const [scenarios, setScenarios] = useState<RegressionScenarioRecord[]>([]);
+  const [runs, setRuns] = useState<RegressionRunRecord[]>([]);
+  const [drawerScenario, setDrawerScenario] = useState<RegressionScenarioRecord | null>(null);
+  const [drawerRun, setDrawerRun] = useState<RegressionRunDetailRecord | null>(null);
   const [newScenarioOpen, setNewScenarioOpen] = useState(false);
-  const [storedScenarios, setStoredScenarios] = useState<RegressionScenario[]>([]);
-
-  const [liveResults, setLiveResults] = useState<Record<string, ScenarioResult>>({});
+  const [runningAll, setRunningAll] = useState(false);
+  const [buildingId, setBuildingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setStoredScenarios(loadStoredScenarios());
+    listAgents({ pageSize: 100 }).then((res) => {
+      setAgents(res.agents);
+      if (res.agents.length > 0) setAgentFilter((prev) => prev || res.agents[0].id);
+    });
   }, []);
 
-  const allScenarios = useMemo(() => [...regressionScenarios, ...storedScenarios], [storedScenarios]);
-  const scenarios = allScenarios.filter((s) => s.agentId === agentFilter);
-  const runs = regressionRuns.filter((r) => r.agentId === agentFilter);
+  function refreshScenarios() {
+    if (!agentFilter) return;
+    listScenarios(agentFilter).then((res) => setScenarios(res.scenarios)).catch(() => setScenarios([]));
+  }
+
+  function refreshRuns() {
+    if (!agentFilter) return;
+    listRuns(agentFilter).then((res) => setRuns(res.runs)).catch(() => setRuns([]));
+  }
+
+  useEffect(() => {
+    refreshScenarios();
+    refreshRuns();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agentFilter]);
+
+  async function handleRunAll() {
+    if (!agentFilter) return;
+    setRunningAll(true);
+    setError(null);
+    try {
+      await runAllScenarios(agentFilter);
+      refreshScenarios();
+      refreshRuns();
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setRunningAll(false);
+    }
+  }
+
+  async function handleBuildOne(id: string) {
+    setBuildingId(id);
+    setError(null);
+    try {
+      const res = await buildScenario(id);
+      setScenarios((prev) => prev.map((s) => (s.id === id ? res.scenario : s)));
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    } finally {
+      setBuildingId(null);
+    }
+  }
+
+  function handleDelete(id: string) {
+    setScenarios((prev) => prev.filter((s) => s.id !== id));
+    deleteScenario(id).catch(() => refreshScenarios());
+  }
+
+  async function openRun(run: RegressionRunRecord) {
+    try {
+      const detail = await getRun(run.id);
+      setDrawerRun(detail);
+    } catch {
+      setError("Failed to load this run's details");
+    }
+  }
 
   return (
     <>
@@ -66,18 +146,33 @@ export default function RegressionTestsPage() {
           ))}
         </div>
 
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
+          {view === "suite" && scenarios.length > 0 && (
+            <BlueButton disabled={runningAll} onClick={handleRunAll}>
+              <Play size={15} /> {runningAll ? t("agentStudio.regressionTests.running", "Running…") : t("agentStudio.regressionTests.runAll", "Run All")}
+            </BlueButton>
+          )}
           <BlueButton onClick={() => setNewScenarioOpen(true)}>
             <Plus size={15} /> {t("agentStudio.regressionTests.newScenario", "New Scenario")}
           </BlueButton>
         </div>
       </ToolbarRow>
 
+      {error && (
+        <p className="px-6 pt-3 text-xs text-status-danger-text dark:text-status-danger">{error}</p>
+      )}
+
       <ContentRegion className="p-6">
         {view === "suite" ? (
-          <SuiteTable scenarios={scenarios} liveResults={liveResults} onRowClick={setDrawerScenario} />
+          <SuiteTable
+            scenarios={scenarios}
+            buildingId={buildingId}
+            onBuild={handleBuildOne}
+            onDelete={handleDelete}
+            onRowClick={setDrawerScenario}
+          />
         ) : (
-          <HistoryTable runs={runs} onRowClick={setDrawerRun} />
+          <HistoryTable runs={runs} onRowClick={openRun} />
         )}
       </ContentRegion>
 
@@ -88,24 +183,27 @@ export default function RegressionTestsPage() {
         subtitle={t("agentStudio.regressionTests.scenarioDetailSubtitle", "Scenario detail — expected vs. actual")}
         width="w-[640px]"
       >
-        {drawerScenario && <ScenarioDiff scenario={drawerScenario} />}
+        {drawerScenario && <ScenarioDetail scenario={drawerScenario} />}
       </Drawer>
 
       <Drawer
         open={!!drawerRun}
         onClose={() => setDrawerRun(null)}
-        title={drawerRun ? `${t("agentStudio.regressionTests.run", "Run")} · ${drawerRun.versionTested}` : ""}
-        subtitle={t("agentStudio.regressionTests.runDetailSubtitle", "Scoped to this run — synced-scroll transcript diff")}
+        title={drawerRun ? `${t("agentStudio.regressionTests.run", "Run")} · ${drawerRun.versionTested ? `v${drawerRun.versionTested}` : "Draft"}` : ""}
+        subtitle={t("agentStudio.regressionTests.runDetailSubtitle", "Every scenario tested in this run")}
         width="w-[640px]"
       >
-        {drawerRun && <RunDiff run={drawerRun} />}
+        {drawerRun && <RunDetail run={drawerRun} />}
       </Drawer>
 
       <NewScenarioModal
         open={newScenarioOpen}
         onClose={() => setNewScenarioOpen(false)}
         defaultAgentId={agentFilter}
-        onCreated={(scenario) => setStoredScenarios((prev) => [...prev, scenario])}
+        onCreated={() => {
+          setNewScenarioOpen(false);
+          refreshScenarios();
+        }}
       />
     </>
   );
@@ -113,12 +211,16 @@ export default function RegressionTestsPage() {
 
 function SuiteTable({
   scenarios,
-  liveResults,
+  buildingId,
+  onBuild,
+  onDelete,
   onRowClick,
 }: {
-  scenarios: RegressionScenario[];
-  liveResults: Record<string, ScenarioResult>;
-  onRowClick: (s: RegressionScenario) => void;
+  scenarios: RegressionScenarioRecord[];
+  buildingId: string | null;
+  onBuild: (id: string) => void;
+  onDelete: (id: string) => void;
+  onRowClick: (s: RegressionScenarioRecord) => void;
 }) {
   const t = useT();
   if (scenarios.length === 0) {
@@ -135,12 +237,39 @@ function SuiteTable({
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {scenarios.map((s) => (
         <GlassCard key={s.id} className="flex cursor-pointer flex-col gap-3 p-5" onClick={() => onRowClick(s)}>
-          <p className="truncate font-display text-base font-bold text-ink dark:text-ink-dark">{s.name}</p>
+          <div className="flex items-start justify-between gap-2">
+            <p className="truncate font-display text-base font-bold text-ink dark:text-ink-dark">{s.name}</p>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onBuild(s.id);
+                }}
+                disabled={buildingId === s.id}
+                className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600 dark:text-ink-dark-muted"
+                aria-label="Run this scenario"
+                title="Run this scenario"
+              >
+                <RefreshCw size={13} className={cn(buildingId === s.id && "animate-spin")} />
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete(s.id);
+                }}
+                className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/15"
+                aria-label="Delete scenario"
+                title="Delete scenario"
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+          </div>
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-              {t("agentStudio.regressionTests.suite.columns.inputSummary", "Input Summary")}
+              {t("agentStudio.regressionTests.suite.columns.inputSummary", "Caller's Question")}
             </p>
-            <p className="line-clamp-2 text-sm text-ink-muted dark:text-ink-dark-muted">{s.inputSummary}</p>
+            <p className="line-clamp-2 text-sm text-ink-muted dark:text-ink-dark-muted">{s.callerInput}</p>
           </div>
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
@@ -149,7 +278,7 @@ function SuiteTable({
             <p className="line-clamp-2 text-sm text-ink-muted dark:text-ink-dark-muted">{s.expectedOutcome}</p>
           </div>
           <div className="mt-auto border-t border-ink/10 pt-3 dark:border-white/10">
-            <ScenarioResultPill result={liveResults[s.id] ?? s.lastResult} />
+            <ScenarioResultPill result={s.lastResult ?? "pending"} />
           </div>
         </GlassCard>
       ))}
@@ -157,7 +286,7 @@ function SuiteTable({
   );
 }
 
-function HistoryTable({ runs, onRowClick }: { runs: RegressionRun[]; onRowClick: (r: RegressionRun) => void }) {
+function HistoryTable({ runs, onRowClick }: { runs: RegressionRunRecord[]; onRowClick: (r: RegressionRunRecord) => void }) {
   const t = useT();
   if (runs.length === 0) {
     return (
@@ -173,7 +302,9 @@ function HistoryTable({ runs, onRowClick }: { runs: RegressionRun[]; onRowClick:
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {runs.map((r) => (
         <GlassCard key={r.id} className="flex cursor-pointer flex-col gap-3 p-5" onClick={() => onRowClick(r)}>
-          <p className="truncate font-mono text-sm font-bold text-ink dark:text-ink-dark">{r.versionTested}</p>
+          <p className="truncate font-mono text-sm font-bold text-ink dark:text-ink-dark">
+            {r.versionTested ? `v${r.versionTested}` : "Draft"}
+          </p>
           <div className="text-sm">
             <span className="text-status-success-text dark:text-status-success">{r.passCount} {t("agentStudio.regressionTests.history.pass", "pass")}</span>
             {" · "}
@@ -181,7 +312,7 @@ function HistoryTable({ runs, onRowClick }: { runs: RegressionRun[]; onRowClick:
           </div>
           <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{r.triggeredBy}</p>
           <p className="mt-auto border-t border-ink/10 pt-3 text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-            {fmtDate(r.runAt)}
+            {fmtDate(r.createdAt)}
           </p>
         </GlassCard>
       ))}
@@ -189,52 +320,68 @@ function HistoryTable({ runs, onRowClick }: { runs: RegressionRun[]; onRowClick:
   );
 }
 
-function ScenarioDiff({ scenario }: { scenario: RegressionScenario }) {
+function ScenarioDetail({ scenario }: { scenario: RegressionScenarioRecord }) {
   const t = useT();
   return (
     <div className="flex flex-col gap-5 px-6 py-5">
-      <div>
-        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.regressionTests.drawer.transcript", "Transcript")}</p>
-        <div className="flex flex-col gap-2 rounded-xl bg-base p-3 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
-          {scenario.transcript.length === 0 && (
-            <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.regressionTests.drawer.notYetRun", "Not yet run.")}</p>
-          )}
-          {scenario.transcript.map((t, i) => (
-            <div key={i} className={cn("flex", t.speaker === "caller" ? "justify-end" : "justify-start")}>
-              <div
-                className={cn(
-                  "max-w-[85%] rounded-2xl px-3.5 py-2 text-sm",
-                  t.speaker === "caller" ? "rounded-tr-sm bg-accent-blue-500 text-white" : "rounded-tl-sm bg-gradient-orchestration text-white"
-                )}
-              >
-                {t.turn}
-              </div>
-            </div>
-          ))}
-        </div>
+      <div className="flex items-center gap-2">
+        <ScenarioResultPill result={scenario.lastResult ?? "pending"} />
+        {scenario.lastRunAt && (
+          <span className="text-xs text-ink-muted dark:text-ink-dark-muted">{fmtDate(scenario.lastRunAt)}</span>
+        )}
       </div>
-
-      <SyncedDiff expected={scenario.expectedDiff} actual={scenario.actualDiff} />
+      <div>
+        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+          {t("agentStudio.regressionTests.drawer.callerInput", "Caller's Question")}
+        </p>
+        <p className="rounded-xl bg-base p-3 text-sm text-ink shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark">
+          {scenario.callerInput}
+        </p>
+      </div>
+      <div>
+        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+          {t("agentStudio.regressionTests.drawer.expectedOutcome", "Expected Outcome")}
+        </p>
+        <p className="rounded-xl bg-accent-teal-50 p-3 text-sm text-ink dark:bg-accent-teal-500/10 dark:text-ink-dark">
+          {scenario.expectedOutcome}
+        </p>
+      </div>
+      <div>
+        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+          {t("agentStudio.regressionTests.drawer.actualReply", "Agent's Actual Reply")}
+        </p>
+        <p className="rounded-xl bg-base p-3 text-sm text-ink shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark">
+          {scenario.lastActualReply ?? t("agentStudio.regressionTests.drawer.notYetRun", "Not yet run.")}
+        </p>
+      </div>
+      {scenario.lastReason && (
+        <div>
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+            {t("agentStudio.regressionTests.drawer.judgeReason", "Judge's Reason")}
+          </p>
+          <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{scenario.lastReason}</p>
+        </div>
+      )}
     </div>
   );
 }
 
-function RunDiff({ run }: { run: RegressionRun }) {
-  const scenarios = regressionScenarios.filter((s) => run.scenarioResults.some((r) => r.scenarioId === s.id));
+function RunDetail({ run }: { run: RegressionRunDetailRecord }) {
+  const t = useT();
   return (
     <div className="flex flex-col gap-5 px-6 py-5">
-      {scenarios.map((s) => {
-        const result = run.scenarioResults.find((r) => r.scenarioId === s.id)!;
-        return (
-          <div key={s.id} className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold text-ink dark:text-ink-dark">{s.name}</p>
-              <ScenarioResultPill result={result.result} />
-            </div>
-            <SyncedDiff expected={s.expectedDiff} actual={s.actualDiff} />
+      {run.results.map((r, i) => (
+        <div key={i} className="flex flex-col gap-2 border-b border-ink/10 pb-4 last:border-0 dark:border-white/10">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold text-ink dark:text-ink-dark">{r.scenarioName}</p>
+            <ScenarioResultPill result={r.result} />
           </div>
-        );
-      })}
+          <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{r.actualReply}</p>
+          <p className="text-xs italic text-ink-muted dark:text-ink-dark-muted">
+            {t("agentStudio.regressionTests.drawer.judgeReason", "Judge's Reason")}: {r.reason}
+          </p>
+        </div>
+      ))}
     </div>
   );
 }

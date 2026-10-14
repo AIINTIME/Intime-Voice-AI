@@ -86,7 +86,7 @@ export const navItems: NavItem[] = [
   },
   {
     label: "Evaluations",
-    href: "/evaluations/quality-analysis",
+    href: "/evaluations/evaluators",
     icon: CheckCircle2,
   },
   {
@@ -156,7 +156,7 @@ export const navSections: NavSection[] = [
   {
     section: "Optimize",
     items: [
-      { label: "Evaluations", href: "/evaluations/quality-analysis", icon: CheckCircle2 },
+      { label: "Evaluations", href: "/evaluations/evaluators", icon: CheckCircle2 },
       { label: "Integrations", href: "/integrations/crm", icon: Cable },
       { label: "Developers", href: "/developers/api-keys", icon: Server },
     ],

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FileText, Mic, Cpu, Volume2, Plus, X as XIcon, ChevronDown, ClipboardList, Info } from "lucide-react";
+import { FileText, Mic, Cpu, Volume2, Plus, X as XIcon, ChevronDown, ClipboardList, Info, CheckCircle2, XCircle } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { StatusPill } from "@/components/ui/status-pill";
 import { BreachChip } from "@/features/calls/components/breach-chip";
@@ -262,6 +262,33 @@ export function CallDetailDrawer({
               </div>
             )}
           </div>
+
+          {call.evaluationResult && (
+            <div>
+              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+                {t("calls.detailDrawer.evaluation", "Evaluation")} — {call.evaluationResult.evaluatorName}
+              </h3>
+              <p className="mb-3 text-xs text-ink-muted dark:text-ink-dark-muted">
+                {call.evaluationResult.passCount} {t("agentStudio.regressionTests.history.pass", "pass")} ·{" "}
+                {call.evaluationResult.failCount} {t("agentStudio.regressionTests.history.fail", "fail")}
+              </p>
+              <div className="flex flex-col gap-3">
+                {call.evaluationResult.criteria.map((c) => (
+                  <div key={c.criterionId} className="flex flex-col gap-1 rounded-xl bg-base p-3 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+                    <div className="flex items-center gap-2 text-sm font-medium text-ink dark:text-ink-dark">
+                      {c.passed ? (
+                        <CheckCircle2 size={14} className="text-status-success" />
+                      ) : (
+                        <XCircle size={14} className="text-status-danger" />
+                      )}
+                      {c.name}
+                    </div>
+                    <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{c.reason}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

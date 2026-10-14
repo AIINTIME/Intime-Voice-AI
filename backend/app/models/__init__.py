@@ -5,6 +5,8 @@ from app.models.call import Call
 from app.models.scheduled_call import ScheduledCall
 from app.models.agent_version import AgentVersion
 from app.models.playground_session import PlaygroundSession
+from app.models.regression import RegressionRun, RegressionRunResult, RegressionScenario
+from app.models.evaluator import Evaluator
 
 __all__ = [
     "Contact",
@@ -17,4 +19,8 @@ __all__ = [
     "ScheduledCall",
     "AgentVersion",
     "PlaygroundSession",
+    "RegressionScenario",
+    "RegressionRun",
+    "RegressionRunResult",
+    "Evaluator",
 ]

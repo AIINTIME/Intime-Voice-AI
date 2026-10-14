@@ -24,6 +24,7 @@ def _fake_call(**overrides):
         ad_hoc_caller_name=None,
         ad_hoc_caller_phone=None,
         transcript=None,
+        evaluation_result=None,
         stt_provider=None,
         llm_provider=None,
         tts_provider=None,

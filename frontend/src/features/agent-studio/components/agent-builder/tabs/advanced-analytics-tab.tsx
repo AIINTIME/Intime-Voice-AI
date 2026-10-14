@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { BarChart3, PhoneCall, Gauge } from "lucide-react";
-import { Field, SectionHeading, SectionHint, TabPanel, Toggle } from "./shared";
+import { Field, NumberField, SectionHeading, SectionHint, TabPanel, Toggle } from "./shared";
 import { getAgentAnalytics, type AgentAnalytics, type AgentRecord } from "@/features/agent-studio/api/agents";
+import { listEvaluators, type EvaluatorRecord } from "@/features/evaluations/api/evaluators";
 import { useT } from "@/lib/i18n/language-provider";
 
 function fmtDate(iso: string) {
@@ -28,6 +29,7 @@ export function AdvancedAnalyticsTab({
   const t = useT();
   const [data, setData] = useState<AgentAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [evaluators, setEvaluators] = useState<EvaluatorRecord[]>([]);
 
   useEffect(() => {
     getAgentAnalytics(agentId)
@@ -35,6 +37,10 @@ export function AdvancedAnalyticsTab({
       .catch(() => setData(null))
       .finally(() => setLoading(false));
   }, [agentId]);
+
+  useEffect(() => {
+    listEvaluators().then((res) => setEvaluators(res.evaluators)).catch(() => setEvaluators([]));
+  }, []);
 
   const enabled = agent.advancedAnalyticsEnabled;
 
@@ -81,18 +87,61 @@ export function AdvancedAnalyticsTab({
               "Select an evaluator to analyze call quality for this agent."
             )}
           >
-            {/* There is no evaluator registry in the backend yet, so this deliberately renders
-                an empty state rather than a dropdown of options that don't exist. The chosen id
-                still persists once evaluators are introduced. Kept as-is per explicit decision
-                (2026-10-01) — the user is building the real Evaluators page/registry separately;
-                the auto-evaluate controls that depended on it were removed below. */}
-            <div className="rounded-xl bg-base px-3 py-2 text-sm text-ink-muted shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-pressed-dark">
-              {t(
-                "agentStudio.builder.tabs.advancedAnalytics.noEvaluators",
-                "No evaluators configured — create one on the Evaluations page."
-              )}
-            </div>
+            {evaluators.length === 0 ? (
+              <div className="rounded-xl bg-base px-3 py-2 text-sm text-ink-muted shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-pressed-dark">
+                {t(
+                  "agentStudio.builder.tabs.advancedAnalytics.noEvaluators",
+                  "No evaluators configured — create one on the Evaluations page."
+                )}
+              </div>
+            ) : (
+              <select
+                value={agent.defaultEvaluatorId ?? ""}
+                onChange={(e) => onChange({ defaultEvaluatorId: e.target.value || null })}
+                className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+              >
+                <option value="">{t("agentStudio.builder.tabs.advancedAnalytics.noEvaluatorSelected", "— None —")}</option>
+                {evaluators.map((ev) => (
+                  <option key={ev.id} value={ev.id}>
+                    {ev.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </Field>
+
+          {agent.defaultEvaluatorId && (
+            <>
+              <Toggle
+                label={t("agentStudio.builder.tabs.advancedAnalytics.autoEvaluateCalls", "Auto-Evaluate Calls")}
+                checked={agent.autoEvaluateCalls}
+                onChange={(v) => onChange({ autoEvaluateCalls: v })}
+                description={t(
+                  "agentStudio.builder.tabs.advancedAnalytics.autoEvaluateCallsHint",
+                  "Automatically grade real calls against the Default Evaluator after they end."
+                )}
+              />
+              {agent.autoEvaluateCalls && (
+                <div className="grid grid-cols-2 gap-3">
+                  <NumberField
+                    label={t("agentStudio.builder.tabs.advancedAnalytics.samplePercentage", "Sample Percentage")}
+                    value={agent.evaluationSamplePercentage}
+                    onChange={(v) => onChange({ evaluationSamplePercentage: Math.max(0, Math.min(100, v)) })}
+                    min={0}
+                    max={100}
+                    hint={t("agentStudio.builder.tabs.advancedAnalytics.samplePercentageHint", "% of calls graded, to control cost.")}
+                  />
+                  <NumberField
+                    label={t("agentStudio.builder.tabs.advancedAnalytics.minCallDuration", "Min Call Duration (sec)")}
+                    value={agent.evaluationMinCallDurationSec}
+                    onChange={(v) => onChange({ evaluationMinCallDurationSec: Math.max(0, v) })}
+                    min={0}
+                    hint={t("agentStudio.builder.tabs.advancedAnalytics.minCallDurationHint", "Skip grading calls shorter than this.")}
+                  />
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
 

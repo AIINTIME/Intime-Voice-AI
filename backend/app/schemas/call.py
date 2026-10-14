@@ -35,6 +35,10 @@ class CallOut(CamelModel):
     # Analysis tab — see app/services/post_call_analysis.py. None until the call ends and (if
     # the agent has an extraction schema) the extraction pass has run.
     extracted_data: dict[str, Any] | None = None
+    # Real quality-rubric grading result — see app/services/evaluation.py. None until the call
+    # ends and (if the agent has a default Evaluator attached and auto-evaluate enabled) the
+    # grading pass has run.
+    evaluation_result: dict[str, Any] | None = None
     created_at: datetime
     updated_at: datetime
 

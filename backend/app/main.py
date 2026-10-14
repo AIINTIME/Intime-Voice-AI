@@ -13,11 +13,13 @@ from app.routers import (
     calls,
     contacts,
     dashboard,
+    evaluators,
     knowledge,
     llm,
     outbound,
     phone_numbers,
     providers,
+    regression,
     scheduled_calls,
     stt,
     tools,
@@ -67,6 +69,8 @@ app.include_router(background_audio.router)
 app.include_router(phone_numbers.router)
 app.include_router(agent_routing_rules.router)
 app.include_router(bulk_calls.router)
+app.include_router(regression.router)
+app.include_router(evaluators.router)
 
 
 @app.get("/health")

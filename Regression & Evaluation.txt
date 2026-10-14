@@ -1,0 +1,65 @@
+Let's walk through a real scenario using your actual agent, `HIT_Outbound` — step by step, like a story.
+
+## The Setup
+
+You're running 100 outbound calls a day for WBJEE admissions counselling. Right now, the only thing you can see is: *"96 calls, 100% success rate"* — which just means calls connected, not that they went *well*.
+
+---
+
+## Day 1: You decide to improve the script
+
+Your counselling team says: *"The agent should mention the hostel fee discount upfront — callers keep asking about it."* So you edit `HIT_Outbound`'s prompt to add that line.
+
+## Here's where Regression Tests come in — BEFORE you publish
+
+Instead of just hitting "Publish" and hoping for the best, the system automatically replays, say, 10 saved practice conversations against your *new* script — things like:
+- "Caller asks about WBJEE rank eligibility" → does it still answer correctly?
+- "Caller wants to reschedule a campus visit" → does it still handle that?
+- "Caller asks about hostel fees" → does it now mention the discount?
+
+**Result, real example:** 9 out of 10 pass. But one fails — it turns out your new hostel-fee sentence is so long that the agent now forgets to ask for the caller's preferred visit date afterward, something it used to always do.
+
+**What just happened:** you caught a real bug — "fixing one thing broke another" — *before* a single real client ever heard it. Without this, you'd have found out two weeks later when your team manually reviewed a transcript and asked "wait, why didn't it ask for a date?"
+
+You fix the prompt, re-run the 10 tests, all 10 pass now. **Now** you publish it live.
+
+---
+
+## Day 2: The new version is live, handling real calls
+
+100 real calls happen today. All "completed" on your dashboard — looks perfect.
+
+## Here's where Evaluations come in — AFTER the calls happen
+
+You've set up a few real grading questions for every call, like:
+- "Did the agent mention the hostel fee discount?" (yes/no)
+- "Did the agent confirm a follow-up date?" (yes/no)
+- "Did the caller sound frustrated or confused?" (yes/no)
+
+The system reads every one of today's 100 transcripts and grades them automatically against these questions — something no human has time to do for 100 calls a day.
+
+**Result, real example:** 100 calls, all "successful" on your dashboard — but Evaluations reveals: **18 of them, the agent never actually confirmed a follow-up date**, even though it's supposed to every time. Turns out those 18 callers were ones who interrupted mid-sentence, and the agent lost track afterward — a pattern invisible from "success rate" alone.
+
+**What you do with this:** now you know exactly what to fix next — not a guess, a *measured* problem affecting 18% of real calls.
+
+---
+
+## How the two work together, as one loop
+
+```
+Improve the script  →  Regression Test (did I break anything old?)
+        ↓                           ↓
+     Publish it           ✅ safe to publish
+        ↓
+   Real calls happen
+        ↓
+   Evaluation grades them  →  reveals a NEW real-world problem
+        ↓
+   Improve the script again  →  back to the top
+```
+
+**Simple way to remember it:**
+- **Regression Test = a safety check before you ship a change** ("did I break something old?")
+- **Evaluation = a report card after calls happen** ("how well did it actually do, on real conversations?")
+
+**Effect on your overall calling performance:** today you're flying blind between "it connected" and "it didn't." With both features working, you'd catch script-breaking mistakes *before* clients ever hear them, and catch *real, measured* weak spots in live conversations that your dashboard numbers currently hide completely — turning "96 calls, 100% success" from a number that sounds good into one you can actually trust.

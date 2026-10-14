@@ -7,9 +7,8 @@ import { TopBar } from "@/components/layout/top-bar";
 import { useT } from "@/lib/i18n/language-provider";
 
 const subTabs = [
-  { key: "qualityAnalysis", label: "Quality & Analysis", href: "/evaluations/quality-analysis" },
-  { key: "complianceAudit", label: "Compliance & Audit", href: "/evaluations/compliance-audit" },
-  { key: "auditLogs", label: "Audit Logs", href: "/evaluations/audit-logs" },
+  { key: "evaluators", label: "Evaluators", href: "/evaluations/evaluators" },
+  { key: "results", label: "Results", href: "/evaluations/results" },
 ];
 
 export function EvaluationsSubTabs() {

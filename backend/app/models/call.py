@@ -59,6 +59,14 @@ class Call(Base):
     # Post-Call Analysis tab (Agent.extraction_schema). Only those declared fields are ever
     # captured, even if the caller and agent discussed other things not in that schema.
     extracted_data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # { evaluatorId, evaluatorName, overallPass, passCount, failCount,
+    #   criteria: [{criterionId, name, pass, reason}], gradedAt } — populated by
+    # app/services/evaluation.py::grade_call, either automatically after the call ends
+    # (call_finalizer.py, gated by Agent.auto_evaluate_calls/evaluation_sample_percentage/
+    # evaluation_min_call_duration_sec) or manually via POST /api/evaluators/{id}/grade-call/{id}.
+    # A separate column from extracted_data since the two have genuinely different shapes (a flat
+    # value-map vs. a list of graded pass/fail criteria) and different purposes.
+    evaluation_result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

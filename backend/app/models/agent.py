@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ARRAY, JSON, Boolean, DateTime, Float, Integer, String, func, text
+from sqlalchemy import ARRAY, JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -203,9 +203,14 @@ class Agent(Base):
     background_audio_url: Mapped[str | None] = mapped_column(String, nullable=True)
     background_audio_volume: Mapped[float] = mapped_column(Float, server_default="0.3", nullable=False)
 
-    # Advanced Analytics tab — post-call quality scoring configuration.
+    # Advanced Analytics tab — post-call quality scoring configuration. default_evaluator_id is a
+    # real FK since 2026-10-14 (previously a plain, never-populated string placeholder) — see
+    # app/services/evaluation.py for how auto_evaluate_calls/evaluation_sample_percentage/
+    # evaluation_min_call_duration_sec are actually enforced in call_finalizer.py.
     advanced_analytics_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
-    default_evaluator_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    default_evaluator_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("evaluators.id", ondelete="SET NULL"), nullable=True
+    )
     auto_evaluate_calls: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
     evaluation_sample_percentage: Mapped[int] = mapped_column(Integer, server_default="100", nullable=False)
     evaluation_min_call_duration_sec: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)

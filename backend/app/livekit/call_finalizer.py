@@ -16,7 +16,8 @@ from datetime import datetime, timezone
 from app.database import SessionLocal
 from app.models.agent import Agent
 from app.models.call import Call
-from app.services import post_call_analysis
+from app.models.evaluator import Evaluator
+from app.services import evaluation, post_call_analysis
 
 logger = logging.getLogger("livekit_call_finalizer")
 
@@ -77,6 +78,14 @@ def finalize_livekit_call(
                 call.extracted_data = post_call_analysis.extract_post_call_fields(agent, transcript_log)
             except Exception:
                 logger.exception("[call=%s] LIVEKIT post-call extraction crashed", call_id)
+
+            try:
+                if evaluation.should_auto_evaluate(agent, call):
+                    evaluator = db.get(Evaluator, agent.default_evaluator_id)
+                    if evaluator:
+                        call.evaluation_result = evaluation.grade_call(agent, evaluator, transcript_log)
+            except Exception:
+                logger.exception("[call=%s] LIVEKIT post-call evaluation crashed", call_id)
 
         try:
             db.commit()

@@ -5,21 +5,9 @@ import { Modal } from "@/components/ui/modal";
 import { BlueButton } from "@/features/agent-studio/components/agent-studio-shell";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
-import { agents, type Agent, type RegressionScenario } from "@/features/agent-studio/data/agent-studio";
-
-export const REGRESSION_SCENARIOS_STORAGE_KEY = "voiceops_regression_scenarios";
-
-export function loadStoredScenarios(): RegressionScenario[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(REGRESSION_SCENARIOS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as RegressionScenario[]) : [];
-  } catch {
-    return [];
-  }
-}
+import { listAgents, type AgentRecord } from "@/features/agent-studio/api/agents";
+import { listCalls, getCall, type CallRecord } from "@/features/calls/api/calls";
+import { createScenario, type RegressionScenarioRecord } from "@/features/agent-studio/api/regression";
 
 const inputClass =
   "w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted";
@@ -32,6 +20,11 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
+interface TranscriptTurn {
+  role?: string;
+  content?: string;
+}
+
 export function NewScenarioModal({
   open,
   onClose,
@@ -41,22 +34,44 @@ export function NewScenarioModal({
   open: boolean;
   onClose: () => void;
   defaultAgentId: string;
-  onCreated: (scenario: RegressionScenario) => void;
+  onCreated: (scenario: RegressionScenarioRecord) => void;
 }) {
   const t = useT();
+  const [agents, setAgents] = useState<AgentRecord[]>([]);
   const [agentId, setAgentId] = useState(defaultAgentId);
   const [name, setName] = useState("");
-  const [inputSummary, setInputSummary] = useState("");
+  const [callerInput, setCallerInput] = useState("");
   const [expectedOutcome, setExpectedOutcome] = useState("");
+  const [sourceCallId, setSourceCallId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [recentCalls, setRecentCalls] = useState<CallRecord[]>([]);
+  const [selectedCall, setSelectedCall] = useState<CallRecord | null>(null);
+  const [loadingTranscript, setLoadingTranscript] = useState(false);
 
   useEffect(() => {
-    if (open) setAgentId(defaultAgentId);
+    if (!open) return;
+    setAgentId(defaultAgentId);
+    listAgents({ pageSize: 100 }).then((res) => setAgents(res.agents)).catch(() => setAgents([]));
   }, [open, defaultAgentId]);
+
+  useEffect(() => {
+    if (!open || !agentId) return;
+    const agentName = agents.find((a) => a.id === agentId)?.name;
+    if (!agentName) return;
+    listCalls({ agent: [agentName], limit: 20, sort: "desc" })
+      .then((res) => setRecentCalls(res.calls.filter((c) => !!c.transcript && c.transcript.length > 0)))
+      .catch(() => setRecentCalls([]));
+  }, [open, agentId, agents]);
 
   const reset = () => {
     setName("");
-    setInputSummary("");
+    setCallerInput("");
     setExpectedOutcome("");
+    setSourceCallId(null);
+    setSelectedCall(null);
+    setError(null);
   };
 
   const close = () => {
@@ -64,39 +79,67 @@ export function NewScenarioModal({
     onClose();
   };
 
-  const canSave = name.trim().length > 0 && inputSummary.trim().length > 0 && expectedOutcome.trim().length > 0;
-
-  const handleSave = () => {
-    const scenario: RegressionScenario = {
-      id: `scn_${crypto.randomUUID().slice(0, 8)}`,
-      agentId,
-      name: name.trim(),
-      inputSummary: inputSummary.trim(),
-      expectedOutcome: expectedOutcome.trim(),
-      lastResult: "pending",
-      transcript: [],
-      expectedDiff: "— not yet run —",
-      actualDiff: "— not yet run —",
-    };
-
-    try {
-      const existing = loadStoredScenarios();
-      window.localStorage.setItem(REGRESSION_SCENARIOS_STORAGE_KEY, JSON.stringify([...existing, scenario]));
-    } catch {
-      window.localStorage.setItem(REGRESSION_SCENARIOS_STORAGE_KEY, JSON.stringify([scenario]));
+  async function pickRealCall(callId: string) {
+    if (!callId) {
+      setSelectedCall(null);
+      return;
     }
+    setLoadingTranscript(true);
+    try {
+      const call = await getCall(callId);
+      setSelectedCall(call);
+      setSourceCallId(call.id);
+    } catch {
+      setSelectedCall(null);
+    } finally {
+      setLoadingTranscript(false);
+    }
+  }
 
-    onCreated(scenario);
-    close();
-  };
+  function pickMoment(index: number) {
+    const turns = (selectedCall?.transcript ?? []) as TranscriptTurn[];
+    const callerTurn = turns[index];
+    if (!callerTurn?.content) return;
+    const agentTurn = turns.slice(index + 1).find((t) => t.role === "assistant");
+    setCallerInput(callerTurn.content);
+    if (agentTurn?.content) setExpectedOutcome(agentTurn.content);
+    if (!name.trim()) setName(callerTurn.content.slice(0, 60));
+  }
+
+  const canSave = name.trim().length > 0 && callerInput.trim().length > 0 && expectedOutcome.trim().length > 0;
+
+  async function handleSave() {
+    setSaving(true);
+    setError(null);
+    try {
+      const scenario = await createScenario({
+        agentId,
+        name: name.trim(),
+        callerInput: callerInput.trim(),
+        expectedOutcome: expectedOutcome.trim(),
+        sourceCallId,
+      });
+      onCreated(scenario);
+      close();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create scenario");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const turns = (selectedCall?.transcript ?? []) as TranscriptTurn[];
 
   return (
     <Modal
       open={open}
       onClose={close}
-      width="max-w-lg"
+      width="max-w-2xl"
       title={t("agentStudio.newScenarioModal.title", "New Scenario")}
-      subtitle={t("agentStudio.newScenarioModal.subtitle", "Add a regression scenario to test against future agent versions.")}
+      subtitle={t(
+        "agentStudio.newScenarioModal.subtitle",
+        "Build it from a real past call, or write it from scratch."
+      )}
       footer={
         <>
           <button
@@ -105,8 +148,8 @@ export function NewScenarioModal({
           >
             {t("common.cancel", "Cancel")}
           </button>
-          <BlueButton disabled={!canSave} onClick={handleSave}>
-            {t("agentStudio.newScenarioModal.create", "Create Scenario")}
+          <BlueButton disabled={!canSave || saving} onClick={handleSave}>
+            {saving ? t("common.saving", "Saving...") : t("agentStudio.newScenarioModal.create", "Create Scenario")}
           </BlueButton>
         </>
       }
@@ -115,13 +158,57 @@ export function NewScenarioModal({
         <div>
           <FieldLabel>{t("agentStudio.newScenarioModal.agent", "Agent")}</FieldLabel>
           <select className={inputClass} value={agentId} onChange={(e) => setAgentId(e.target.value)}>
-            {agents.map((a: Agent) => (
+            {agents.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>
             ))}
           </select>
         </div>
+
+        <div>
+          <FieldLabel>
+            {t("agentStudio.newScenarioModal.pickFromCall", "Optional — pick a moment from a real call")}
+          </FieldLabel>
+          <select
+            className={inputClass}
+            value={selectedCall?.id ?? ""}
+            onChange={(e) => pickRealCall(e.target.value)}
+          >
+            <option value="">{t("agentStudio.newScenarioModal.noRealCall", "— Write it manually instead —")}</option>
+            {recentCalls.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.contactName ?? c.contactPhone ?? "Unknown caller"} · {new Date(c.startedAt).toLocaleDateString()}
+              </option>
+            ))}
+          </select>
+          {loadingTranscript && (
+            <p className="mt-1 text-xs text-ink-muted dark:text-ink-dark-muted">{t("common.loading", "Loading…")}</p>
+          )}
+          {selectedCall && turns.length > 0 && (
+            <div className="scrollbar-thin mt-2 flex max-h-48 flex-col gap-1.5 overflow-y-auto rounded-xl bg-base p-2 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+              <p className="px-1 text-xs text-ink-muted dark:text-ink-dark-muted">
+                {t("agentStudio.newScenarioModal.clickCallerTurn", "Click a caller line to use it as this scenario's question")}
+              </p>
+              {turns.map((turn, i) => (
+                <button
+                  key={i}
+                  disabled={turn.role === "assistant"}
+                  onClick={() => pickMoment(i)}
+                  className={cn(
+                    "rounded-lg px-3 py-1.5 text-left text-xs",
+                    turn.role === "assistant"
+                      ? "bg-gradient-orchestration text-white opacity-70"
+                      : "bg-accent-blue-500 text-white hover:brightness-95"
+                  )}
+                >
+                  {turn.content}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div>
           <FieldLabel>{t("agentStudio.newScenarioModal.name", "Scenario Name")}</FieldLabel>
           <input
@@ -133,11 +220,11 @@ export function NewScenarioModal({
           />
         </div>
         <div>
-          <FieldLabel>{t("agentStudio.newScenarioModal.inputSummary", "Input Summary")}</FieldLabel>
+          <FieldLabel>{t("agentStudio.newScenarioModal.inputSummary", "Caller's Question")}</FieldLabel>
           <textarea
             className={cn(inputClass, "min-h-16 resize-y")}
-            value={inputSummary}
-            onChange={(e) => setInputSummary(e.target.value)}
+            value={callerInput}
+            onChange={(e) => setCallerInput(e.target.value)}
             placeholder={'"How much is hostel accommodation per semester?"'}
           />
         </div>
@@ -150,6 +237,7 @@ export function NewScenarioModal({
             placeholder="States the correct hostel fee, cites KB, offers to transfer for payment plans"
           />
         </div>
+        {error && <p className="text-xs text-status-danger">{error}</p>}
       </div>
     </Modal>
   );

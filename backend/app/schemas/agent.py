@@ -129,7 +129,7 @@ class AgentBase(CamelModel):
 
     # Advanced Analytics tab
     advanced_analytics_enabled: bool = False
-    default_evaluator_id: str | None = None
+    default_evaluator_id: uuid.UUID | None = None
     auto_evaluate_calls: bool = False
     evaluation_sample_percentage: int = 100
     evaluation_min_call_duration_sec: int = 0
@@ -227,7 +227,7 @@ class AgentUpdate(CamelModel):
     mcp_servers: list[dict[str, Any]] | None = None
     kb_tools: list[dict[str, Any]] | None = None
     advanced_analytics_enabled: bool | None = None
-    default_evaluator_id: str | None = None
+    default_evaluator_id: uuid.UUID | None = None
     auto_evaluate_calls: bool | None = None
     evaluation_sample_percentage: int | None = None
     evaluation_min_call_duration_sec: int | None = None
