@@ -14,6 +14,7 @@ from app.routers import (
     contacts,
     dashboard,
     evaluators,
+    integrations,
     knowledge,
     llm,
     outbound,
@@ -71,6 +72,7 @@ app.include_router(agent_routing_rules.router)
 app.include_router(bulk_calls.router)
 app.include_router(regression.router)
 app.include_router(evaluators.router)
+app.include_router(integrations.router)
 
 
 @app.get("/health")

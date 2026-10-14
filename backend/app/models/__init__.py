@@ -7,6 +7,7 @@ from app.models.agent_version import AgentVersion
 from app.models.playground_session import PlaygroundSession
 from app.models.regression import RegressionRun, RegressionRunResult, RegressionScenario
 from app.models.evaluator import Evaluator
+from app.models.integration import Integration
 
 __all__ = [
     "Contact",
@@ -23,4 +24,5 @@ __all__ = [
     "RegressionRun",
     "RegressionRunResult",
     "Evaluator",
+    "Integration",
 ]

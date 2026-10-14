@@ -52,16 +52,30 @@ export async function placeBulkCalls(file: File, country: string, agentId: strin
   const formData = new FormData();
   formData.append("file", file);
   formData.append("country", country);
-  formData.append("agentId", agentId);
+  // Must match the backend's real Form(...) field name exactly — "agent_id" (snake_case), not
+  // "agentId". Unlike JSON request bodies (which go through CamelModel's camelCase<->snake_case
+  // alias conversion), individual multipart Form() fields are matched by literal name with no
+  // translation, so a camelCase/snake_case mismatch here fails with a 422, not a clean 400.
+  formData.append("agent_id", agentId);
   const res = await fetch(`${API_BASE_URL}/api/outbound/bulk-call`, { method: "POST", body: formData });
   if (!res.ok) {
-    // A 400 from an invalid-rows batch returns a structured {detail: {message, results}} body —
-    // surface that message specifically instead of the raw JSON text.
     const body = await res.text();
     let message = body;
     try {
       const parsed = JSON.parse(body);
-      message = parsed.detail?.message ?? parsed.detail ?? body;
+      if (typeof parsed.detail === "string") {
+        // A 400 from an invalid-rows batch ({detail: {message, results}}), or a plain string detail.
+        message = parsed.detail;
+      } else if (parsed.detail?.message) {
+        message = parsed.detail.message;
+      } else if (Array.isArray(parsed.detail)) {
+        // FastAPI's own 422 request-validation shape: a list of {loc, msg, type}. Join the real
+        // human-readable messages instead of letting a stray object get stringified as
+        // "[object Object]".
+        message = parsed.detail.map((d: { msg?: string }) => d.msg).filter(Boolean).join("; ") || body;
+      } else {
+        message = body;
+      }
     } catch {
       // body wasn't JSON — fall back to the raw text already assigned above.
     }
