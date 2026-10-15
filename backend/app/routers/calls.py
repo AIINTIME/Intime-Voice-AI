@@ -18,11 +18,24 @@ from app.services.s3_storage import presigned_recording_url
 router = APIRouter(prefix="/api/calls", tags=["calls"])
 
 
+def _recording_download_filename(call: Call, contact: Contact | None) -> str:
+    """A human-readable name for the Download button's saved file, e.g. "Keshav_Choudhary-
+    2026-10-14-a1b2c3d4.mp3" — the contact/caller name plus the call date disambiguates a folder
+    of downloads better than the raw S3 object key (a bare UUID) ever could."""
+    name = contact.name if contact else call.ad_hoc_caller_name
+    safe_name = "".join(c if c.isalnum() else "_" for c in name).strip("_") if name else "call"
+    return f"{safe_name}-{call.started_at:%Y-%m-%d}-{str(call.id)[:8]}.mp3"
+
+
 def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> CallOut:
     # call.recording_url actually holds the S3 object key (private bucket — see the model's own
     # docstring); a fresh, short-lived presigned URL is generated here on every request rather
     # than ever being stored, so a leaked/cached link can't grant standing access to call audio.
-    recording_playback_url = presigned_recording_url(call.recording_url) if call.recording_url else None
+    recording_playback_url = (
+        presigned_recording_url(call.recording_url, download_filename=_recording_download_filename(call, contact))
+        if call.recording_url
+        else None
+    )
     return CallOut(
         id=call.id,
         direction=call.direction,

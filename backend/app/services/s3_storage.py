@@ -36,18 +36,24 @@ def recording_object_key(call_id: str) -> str:
     time (here), so nothing needs to track or look up a mapping between the two."""
     return f"{settings.s3_recordings_prefix}/{call_id}.mp3"
 
-def presigned_recording_url(object_key: str) -> str | None:
+def presigned_recording_url(object_key: str, *, download_filename: str | None = None) -> str | None:
     """Returns None (not a raised exception) on any failure — a missing/misconfigured bucket, or
     an object that doesn't exist yet (e.g. Egress hasn't finished uploading), must not break
-    loading the rest of a call's details. Logged, not raised."""
+    loading the rest of a call's details. Logged, not raised.
+
+    download_filename, when given, asks S3 to echo back a Content-Disposition: attachment header
+    naming this file — what makes the frontend's Download button actually save a file with a real
+    name instead of just opening/streaming the audio inline. Safe to set on the same URL used for
+    in-page playback too: the waveform player (wavesurfer.js, via a native <audio> element) and any
+    other resource-level fetch of this URL ignore Content-Disposition entirely — only a direct
+    top-level navigation (clicking a link) honors it, which is exactly the one case this is for."""
     if not is_configured():
         return None
     try:
-        return _client().generate_presigned_url(
-            "get_object",
-            Params={"Bucket": settings.s3_bucket, "Key": object_key},
-            ExpiresIn=_PRESIGNED_URL_EXPIRY_SECONDS,
-        )
+        params: dict[str, str] = {"Bucket": settings.s3_bucket, "Key": object_key}
+        if download_filename:
+            params["ResponseContentDisposition"] = f'attachment; filename="{download_filename}"'
+        return _client().generate_presigned_url("get_object", Params=params, ExpiresIn=_PRESIGNED_URL_EXPIRY_SECONDS)
     except Exception:
         logger.exception("S3_PRESIGN_FAILED key=%s", object_key)
         return None

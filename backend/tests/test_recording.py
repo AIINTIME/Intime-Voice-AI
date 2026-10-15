@@ -56,6 +56,26 @@ def test_presigned_recording_url_returns_none_when_not_configured(monkeypatch):
     assert s3_storage.presigned_recording_url("voiceai-recordings/x.mp3") is None
 
 
+def test_presigned_recording_url_sets_content_disposition_when_filename_given(monkeypatch):
+    monkeypatch.setattr(s3_storage, "is_configured", lambda: True)
+    fake_client = MagicMock()
+    fake_client.generate_presigned_url.return_value = "https://signed.example/x"
+    with patch.object(s3_storage, "_client", return_value=fake_client):
+        s3_storage.presigned_recording_url("voiceai-recordings/x.mp3", download_filename="call.mp3")
+    _, kwargs = fake_client.generate_presigned_url.call_args
+    assert kwargs["Params"]["ResponseContentDisposition"] == 'attachment; filename="call.mp3"'
+
+
+def test_presigned_recording_url_omits_content_disposition_without_filename(monkeypatch):
+    monkeypatch.setattr(s3_storage, "is_configured", lambda: True)
+    fake_client = MagicMock()
+    fake_client.generate_presigned_url.return_value = "https://signed.example/x"
+    with patch.object(s3_storage, "_client", return_value=fake_client):
+        s3_storage.presigned_recording_url("voiceai-recordings/x.mp3")
+    _, kwargs = fake_client.generate_presigned_url.call_args
+    assert "ResponseContentDisposition" not in kwargs["Params"]
+
+
 def test_presigned_recording_url_returns_none_on_client_error(monkeypatch):
     monkeypatch.setattr(s3_storage, "is_configured", lambda: True)
     broken_client = MagicMock()
@@ -66,11 +86,28 @@ def test_presigned_recording_url_returns_none_on_client_error(monkeypatch):
 
 def test_to_call_out_presigns_when_recording_url_set():
     call = _fake_call(recording_url="voiceai-recordings/call-1.mp3")
+    expected_filename = calls_router._recording_download_filename(call, None)
     with patch.object(calls_router, "presigned_recording_url", return_value="https://signed.example/x") as presign:
         out = calls_router._to_call_out(call, contact=None, agent=None)
-    presign.assert_called_once_with("voiceai-recordings/call-1.mp3")
+    presign.assert_called_once_with("voiceai-recordings/call-1.mp3", download_filename=expected_filename)
     assert out.recording_url == "https://signed.example/x"
     assert out.has_recording is True  # true based on the stored key, independent of presign success
+
+
+def test_recording_download_filename_falls_back_to_call_when_no_name():
+    call = _fake_call(recording_url="voiceai-recordings/call-1.mp3")
+    filename = calls_router._recording_download_filename(call, None)
+    assert filename.startswith("call-")
+    assert filename.endswith(".mp3")
+
+
+def test_recording_download_filename_uses_contact_name_and_sanitizes_it():
+    call = _fake_call(recording_url="voiceai-recordings/call-1.mp3")
+    contact = MagicMock()
+    contact.name = "Keshav Choudhary!"  # MagicMock(name=...) sets the mock's own repr name, not an attribute
+    filename = calls_router._recording_download_filename(call, contact)
+    assert filename.startswith("Keshav_Choudhary-")
+    assert filename.endswith(".mp3")
 
 
 def test_to_call_out_skips_presign_when_no_recording():

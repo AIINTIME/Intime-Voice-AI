@@ -11,6 +11,7 @@ export function Drawer({
   title,
   subtitle,
   width = "w-[520px]",
+  headerActions,
   children,
 }: {
   open: boolean;
@@ -18,6 +19,8 @@ export function Drawer({
   title: string;
   subtitle?: string;
   width?: string;
+  /** Rendered in the top-right corner, to the left of the close button — e.g. a Download action. */
+  headerActions?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const t = useT();
@@ -55,13 +58,16 @@ export function Drawer({
               </p>
             )}
           </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
-            aria-label={t("ui.drawer.close", "Close")}
-          >
-            <X size={18} />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {headerActions}
+            <button
+              onClick={onClose}
+              className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+              aria-label={t("ui.drawer.close", "Close")}
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
         <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
           {children}

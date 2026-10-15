@@ -54,7 +54,7 @@ function fmtClock(sec: number) {
 function fmtRangeLabel(days: number | null) {
   if (days === null) return "All Time";
   const end = new Date();
-  const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Asia/Kolkata" });
   if (days === 1) return `Today · ${fmt(end)}`;
   const start = new Date();
   start.setDate(start.getDate() - days);

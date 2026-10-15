@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FileText, Mic, Cpu, Volume2, Plus, X as XIcon, ChevronDown, ClipboardList, Info, CheckCircle2, XCircle } from "lucide-react";
+import { FileText, Mic, Cpu, Volume2, Plus, X as XIcon, ChevronDown, ClipboardList, Info, CheckCircle2, XCircle, Download } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { StatusPill } from "@/components/ui/status-pill";
 import { BreachChip } from "@/features/calls/components/breach-chip";
@@ -39,6 +39,33 @@ function TraceChip({ icon: Icon, label, value }: { icon: typeof Cpu; label: stri
 
 function statusFor(disposition: string) {
   return dispositionStatus[disposition as Disposition] ?? "neutral";
+}
+
+/** Mirrors the backend's _recording_download_filename (app/routers/calls.py) so a transcript and
+ * its call's recording, downloaded separately, land on disk with matching, recognizable names. */
+function sanitizeForFilename(name: string): string {
+  return name.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "call";
+}
+
+function downloadTranscript(call: CallRecord, transcript: TranscriptTurn[]) {
+  const header = `${call.contactName ?? "Unknown Contact"} — ${fmtFullDateTime(call.startedAt)}\n${"=".repeat(60)}\n\n`;
+  const lines = transcript.map((turn) => {
+    const time = turn.ts ? new Date(turn.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
+    const role = turn.role === "assistant" ? "Agent" : "User";
+    return `[${time}] ${role}: ${turn.content ?? ""}`;
+  });
+
+  const safeName = sanitizeForFilename(call.contactName ?? "call");
+  const datePart = call.startedAt.slice(0, 10);
+  const filename = `${safeName}-${datePart}-${call.id.slice(0, 8)}-transcript.txt`;
+
+  const blob = new Blob([header + lines.join("\n")], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 /** "counselling_date" / "counsellingDate" -> "Counselling Date" */
@@ -170,6 +197,18 @@ export function CallDetailDrawer({
       width="w-[640px]"
       title={call.contactName ?? t("calls.detailDrawer.unknownContact", "Unknown Contact")}
       subtitle={`${call.contactPhone ?? ""} · ${fmtFullDateTime(call.startedAt)}`}
+      headerActions={
+        call.hasRecording && call.recordingUrl ? (
+          <a
+            href={call.recordingUrl}
+            download
+            title={t("calls.detailDrawer.downloadRecording", "Download recording")}
+            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+          >
+            <Download size={18} />
+          </a>
+        ) : undefined
+      }
     >
       <div className="sticky top-0 z-10 flex gap-1 border-b border-ink/10 bg-white px-6 pt-3 dark:border-white/10 dark:bg-[#0D111C]">
         {([
@@ -216,9 +255,20 @@ export function CallDetailDrawer({
           </div>
 
           <div>
-            <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-              <FileText size={13} /> {t("calls.detailDrawer.transcript", "Transcript")} {transcript.length > 0 && `(${transcript.length})`}
-            </h3>
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+                <FileText size={13} /> {t("calls.detailDrawer.transcript", "Transcript")} {transcript.length > 0 && `(${transcript.length})`}
+              </h3>
+              {transcript.length > 0 && (
+                <button
+                  onClick={() => downloadTranscript(call, transcript)}
+                  title={t("calls.detailDrawer.downloadTranscript", "Download transcript")}
+                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+                >
+                  <Download size={13} /> {t("common.download", "Download")}
+                </button>
+              )}
+            </div>
             {transcript.length > 0 ? (
               <div className="scrollbar-thin flex max-h-[60vh] flex-col gap-2 overflow-y-auto">
                 {transcript.map((turn, i) => (
