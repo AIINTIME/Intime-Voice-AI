@@ -393,12 +393,14 @@ export function CallDetailDrawer({
               <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
                 {t("calls.detailDrawer.breachTags", "Breach Tags")}
               </h3>
-              <button
-                onClick={() => setEditingBreach((e) => !e)}
-                className="text-[11px] font-medium text-accent-blue-600 hover:underline dark:text-accent-blue-400"
-              >
-                {editingBreach ? t("calls.detailDrawer.done", "Done") : t("calls.detailDrawer.editQa", "Edit (QA)")}
-              </button>
+              {call.disposition !== "scheduled" && (
+                <button
+                  onClick={() => setEditingBreach((e) => !e)}
+                  className="text-[11px] font-medium text-accent-blue-600 hover:underline dark:text-accent-blue-400"
+                >
+                  {editingBreach ? t("calls.detailDrawer.done", "Done") : t("calls.detailDrawer.editQa", "Edit (QA)")}
+                </button>
+              )}
             </div>
 
             {!editingBreach && (

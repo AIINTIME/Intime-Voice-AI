@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Columns3,
   CornerLeftDown,
   Download,
@@ -73,16 +74,19 @@ type ColumnKey = (typeof allColumns)[number]["key"];
 
 function CallStatusPill({ disposition }: { disposition: string }) {
   const failed = failureDispositions.has(disposition);
+  const scheduled = disposition === "scheduled";
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium",
-        failed
-          ? "bg-status-danger-bg text-status-danger-text dark:bg-status-danger/15 dark:text-status-danger"
-          : "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success"
+        scheduled
+          ? "bg-ink/5 text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted"
+          : failed
+            ? "bg-status-danger-bg text-status-danger-text dark:bg-status-danger/15 dark:text-status-danger"
+            : "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success"
       )}
     >
-      {failed ? <XCircle size={13} /> : <CheckCircle2 size={13} />}
+      {scheduled ? <Clock size={13} /> : failed ? <XCircle size={13} /> : <CheckCircle2 size={13} />}
       {disposition}
     </span>
   );
@@ -182,9 +186,12 @@ export default function CallsPage() {
   }, [calls, search, direction, dispositionFilter, agentFilter, tagFilter, sortDesc]);
 
   const stats = useMemo(() => {
-    const total = filtered.length;
-    const connected = filtered.filter((c) => !failureDispositions.has(c.disposition)).length;
-    const missed = filtered.filter((c) => c.disposition === "no_answer").length;
+    // "Queued/scheduled" rows aren't calls yet (nothing has been dialed) — excluded from these
+    // counts, even though they still render as rows in the table below.
+    const attempted = filtered.filter((c) => c.disposition !== "scheduled");
+    const total = attempted.length;
+    const connected = attempted.filter((c) => !failureDispositions.has(c.disposition)).length;
+    const missed = attempted.filter((c) => c.disposition === "no_answer").length;
     return { total, connected, missed };
   }, [filtered]);
 
@@ -435,7 +442,9 @@ export default function CallsPage() {
                   )}
                   {isColVisible("all") && (
                     <td className="whitespace-nowrap px-3 py-3.5">
-                      <span className="text-ink dark:text-ink-dark">{t("calls.page.started", "Started:")}</span>{" "}
+                      <span className="text-ink dark:text-ink-dark">
+                        {c.disposition === "scheduled" ? t("calls.page.queuedFor", "Queued for:") : t("calls.page.started", "Started:")}
+                      </span>{" "}
                       <span className="font-semibold text-ink dark:text-ink-dark">{fmtTime(c.startedAt)}</span>{" "}
                       <span className="text-accent-blue-500">{fmtOrdinalDate(c.startedAt)}</span>
                     </td>

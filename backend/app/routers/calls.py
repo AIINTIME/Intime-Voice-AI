@@ -12,6 +12,7 @@ from app.database import get_db
 from app.models.agent import Agent
 from app.models.call import Call
 from app.models.contact import Contact
+from app.models.scheduled_call import ScheduledCall
 from app.schemas.call import CallBreachUpdate, CallCreate, CallListResponse, CallOut, DispositionListResponse
 from app.services.date_filters import ist_day_range_to_utc
 from app.services.s3_storage import presigned_recording_url
@@ -66,6 +67,42 @@ def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> Ca
     )
 
 
+def _scheduled_call_to_call_out(sc: ScheduledCall, contact: Contact | None, agent: Agent | None) -> CallOut:
+    """A still-pending ScheduledCall row, shown in the Calls list as a real row (disposition=
+    "scheduled") rather than being invisible until the scheduler poller actually dials it — same
+    CallOut shape as a real call, so the frontend needs no new response handling. Only ever called
+    for status="pending" rows (see list_calls): once the scheduler dials one, its own status flips
+    to "placed"/"failed" and the real Call row it created takes over as the visible row instead —
+    merging in anything past "pending" here would show the same call twice."""
+    return CallOut(
+        id=sc.id,
+        direction="outbound",
+        started_at=sc.scheduled_at,
+        ended_at=None,
+        duration_sec=None,
+        disposition="scheduled",
+        breach_tags=[],
+        recording_url=None,
+        transcript=None,
+        session_events=None,
+        stt_provider=None,
+        llm_provider=None,
+        tts_provider=None,
+        extracted_data=None,
+        evaluation_result=None,
+        created_at=sc.created_at,
+        updated_at=sc.updated_at,
+        contact_id=contact.id if contact else None,
+        contact_name=contact.name if contact else sc.caller_name,
+        contact_phone=contact.phone if contact else sc.caller_phone,
+        client=contact.client if contact else None,
+        agent_id=agent.id if agent else None,
+        agent_name=(f"{agent.name} (Deleted)" if agent.deleted_at else agent.name) if agent else None,
+        has_recording=False,
+        has_transcript=False,
+    )
+
+
 @router.get("", response_model=CallListResponse)
 def list_calls(
     search: str | None = None,
@@ -110,6 +147,40 @@ def list_calls(
         contact = db.get(Contact, call.contact_id) if call.contact_id else None
         agent_obj = db.get(Agent, call.agent_id) if call.agent_id else None
         calls_out.append(_to_call_out(call, contact, agent_obj))
+
+    # Still-pending ScheduledCall rows (Bulk Call from CSV batches over the sync threshold, future
+    # Contact-based schedules, or the capacity/outbound-window overflow fallback) have no Call row
+    # yet, so without this they're invisible anywhere in the UI until the scheduler poller actually
+    # dials them. Shown here as disposition="scheduled" using the same date-range filter applied to
+    # scheduled_at that the Call query above applies to started_at — direction/agent/tag/search
+    # filtering is already done client-side on the full merged list (see calls/page.tsx), so it
+    # isn't replicated here.
+    disposition_values = disposition.split(",") if disposition else None
+    include_scheduled = (not direction or direction == "outbound") and (
+        disposition_values is None or "scheduled" in disposition_values
+    )
+    if include_scheduled:
+        scheduled_stmt = select(ScheduledCall).where(ScheduledCall.status == "pending")
+        if start_date and end_date:
+            range_start, range_end = ist_day_range_to_utc(start_date, end_date)
+            scheduled_stmt = scheduled_stmt.where(
+                ScheduledCall.scheduled_at >= range_start, ScheduledCall.scheduled_at < range_end
+            )
+        elif since_days:
+            scheduled_stmt = scheduled_stmt.where(
+                ScheduledCall.scheduled_at >= datetime.now(timezone.utc) - timedelta(days=since_days)
+            )
+        scheduled_stmt = scheduled_stmt.order_by(
+            ScheduledCall.scheduled_at.desc() if sort == "desc" else ScheduledCall.scheduled_at.asc()
+        ).limit(limit)
+
+        for sc in db.scalars(scheduled_stmt).all():
+            contact = db.get(Contact, sc.contact_id) if sc.contact_id else None
+            agent_obj = db.get(Agent, sc.agent_id) if sc.agent_id else None
+            calls_out.append(_scheduled_call_to_call_out(sc, contact, agent_obj))
+
+        calls_out.sort(key=lambda c: c.started_at, reverse=(sort == "desc"))
+        calls_out = calls_out[:limit]
 
     return CallListResponse(calls=calls_out, total=len(calls_out))
 
