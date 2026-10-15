@@ -10,12 +10,32 @@ export type DateFilterValue = { mode: "preset"; days: number | null } | { mode: 
 /** Today's date as YYYY-MM-DD in IST — matches this app's established display/business timezone
  * (see frontend/src/features/calls/data/calls.ts's FIXED_TZ) rather than the viewer's own OS zone,
  * and bounds the "To" picker so a custom range can't reach into the future. */
-function todayIsoIst(): string {
+export function todayIsoIst(): string {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(
     new Date()
   );
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+/** Converts a DateFilterValue into the {sinceDays} | {startDate, endDate} shape every list/export
+ * API call already accepts. "Today" (days === 1) is deliberately NOT sent as sinceDays=1 — that
+ * would mean "the last rolling 24 hours", which still shows most of yesterday afternoon/evening
+ * for anyone checking before ~midnight IST (confirmed real bug report: "Today" selected, still
+ * showing 14th Oct rows, because "now" was still within 14th Oct's last-24h window). "Today" must
+ * mean the real IST calendar day instead, so it's sent as a same-day Custom range — reusing the
+ * exact backend logic (ist_day_range_to_utc) already built for the Custom date picker, no new
+ * backend code needed. Every other preset (7/30/90 days, All Time) keeps its existing rolling-
+ * window meaning, unchanged — only "Today" gets this special-case treatment.*/
+export function dateFilterToParams(
+  dateFilter: DateFilterValue
+): { sinceDays?: number | null; startDate?: string; endDate?: string } {
+  if (dateFilter.mode === "custom") return { startDate: dateFilter.start, endDate: dateFilter.end };
+  if (dateFilter.days === 1) {
+    const today = todayIsoIst();
+    return { startDate: today, endDate: today };
+  }
+  return { sinceDays: dateFilter.days };
 }
 
 /** Shared "Last 7 days / Last 30 days / ... / Custom" dropdown, reused by the Calls and Dashboard

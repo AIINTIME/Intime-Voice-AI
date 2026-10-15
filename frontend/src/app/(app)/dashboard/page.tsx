@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { Check, ChevronDown } from "lucide-react";
 import { TopBar } from "@/components/layout/top-bar";
 import { GlassCard } from "@/components/ui/glass-card";
-import { DateRangeFilter, type DateFilterValue } from "@/components/ui/date-range-filter";
+import { DateRangeFilter, dateFilterToParams, type DateFilterValue } from "@/components/ui/date-range-filter";
 import { KpiTable } from "@/features/dashboard/components/kpi-table";
 import { CallVolumeChart } from "@/features/dashboard/components/call-volume-chart";
 import { CountryDetailPanel } from "@/features/dashboard/components/country-detail-panel";
@@ -66,8 +66,7 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    const dateParams =
-      dateFilter.mode === "custom" ? { startDate: dateFilter.start, endDate: dateFilter.end } : { sinceDays: dateFilter.days };
+    const dateParams = dateFilterToParams(dateFilter);
     getDashboardKpis({ ...dateParams, agentId, disposition: dispositionFilter }).then(setKpis).catch(() => setKpis(EMPTY_KPIS));
     getCallVolume(agentId).then((res) => setCallVolume(res.data)).catch(() => setCallVolume([]));
     getCountryVolume({ ...dateParams, agentId, disposition: dispositionFilter })

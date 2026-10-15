@@ -22,7 +22,7 @@ import { ToolbarButton, ToolbarSearch, MultiSelectPopover } from "@/features/cal
 import { ContentRegion } from "@/features/calls/components/calls-shell";
 import { CallDetailDrawer } from "@/features/calls/components/call-detail-drawer";
 import { BulkCallFromCsvModal } from "@/features/calls/components/bulk-call-from-csv-modal";
-import { DateRangeFilter, type DateFilterValue } from "@/components/ui/date-range-filter";
+import { DateRangeFilter, dateFilterToParams, type DateFilterValue } from "@/components/ui/date-range-filter";
 import { fmtTime, fmtOrdinalDate } from "@/features/calls/data/calls";
 import { listCalls, exportCallsCsv, type CallRecord } from "@/features/calls/api/calls";
 import { useT } from "@/lib/i18n/language-provider";
@@ -115,12 +115,7 @@ export default function CallsPage() {
   async function handleExport(connectedOnly: boolean) {
     setDownloading(true);
     try {
-      await exportCallsCsv(
-        connectedOnly,
-        dateFilter.mode === "custom"
-          ? { startDate: dateFilter.start, endDate: dateFilter.end }
-          : { sinceDays: dateFilter.days }
-      );
+      await exportCallsCsv(connectedOnly, dateFilterToParams(dateFilter));
     } catch {
       // Silent — the download simply won't start; nothing state-worthy to show for a failed export.
     } finally {
@@ -131,9 +126,7 @@ export default function CallsPage() {
   useEffect(() => {
     setLoading(true);
     listCalls({
-      ...(dateFilter.mode === "custom"
-        ? { startDate: dateFilter.start, endDate: dateFilter.end }
-        : { sinceDays: dateFilter.days }),
+      ...dateFilterToParams(dateFilter),
       sort: "desc",
     })
       .then((res) => setCalls(res.calls))
