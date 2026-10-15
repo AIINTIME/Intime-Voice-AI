@@ -42,9 +42,13 @@ class Settings(BaseSettings):
     # audio) and share the bucket above with an unrelated app's LMS media — every recording is
     # written under this key prefix so the two are never mixed, without needing a second bucket.
     s3_recordings_prefix: str = "voiceai-recordings"
+    # Same isolation pattern, own prefix — uploaded Knowledge Base documents (2026-10-15). Three
+    # real tenants now share this one bucket (the unrelated LMS app, recordings, KB documents),
+    # each confined to its own prefix so none can ever read/overwrite another's files.
+    s3_kb_documents_prefix: str = "voiceai-kb-documents"
 
-    # KB document storage falls back to local disk until S3 credentials are provided —
-    # fine for Phase 1 dev/demo, not for a real multi-instance deployment.
+    # KB document storage falls back to local disk only when S3 credentials aren't set (e.g.
+    # local dev without AWS creds) — not used in any environment where S3 is configured.
     storage_dir: str = "storage"
 
     openai_api_key: str | None = None
@@ -79,6 +83,17 @@ class Settings(BaseSettings):
     # A Call stuck at disposition="in_progress" longer than this (crash, dropped webhook, etc.)
     # is treated as stale and reaped so it can't permanently occupy one of the limited slots.
     max_call_age_minutes: int = 10
+    # Bulk Call from CSV (2026-10-15): dialing is rate-limited to 1 call/sec (CPS_SPACING_SECONDS)
+    # and runs inside the single HTTP request placing the batch, so a file with more rows than this
+    # would keep that request open long enough to trip a reverse-proxy timeout (confirmed: a
+    # 371-row file produced a real nginx 504, not a bug in the dialing logic itself). At or under
+    # this many rows, every row is still dialed immediately in the same request, exactly as before
+    # — real-time placed/failed feedback, unchanged. Above it, every row is queued as a pending
+    # ScheduledCall instead (same row shape/poller used for the existing "no free slot" overflow
+    # case in app/routers/scheduled_calls.py::dial_or_queue) and the request returns immediately;
+    # the already-running scheduler poller (app/services/scheduler.py) dials them over the
+    # following minutes, respecting the same capacity/CPS/outbound-window rules it already does.
+    bulk_call_sync_threshold: int = 20
 
     # Orchestration-level timeouts used by app/livekit/agent_session.py — bound stages that would
     # otherwise have no timeout of their own, so a hung call can never wait forever on one stage.

@@ -1,9 +1,12 @@
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
+from app.models.scheduled_call import ScheduledCall
 from app.schemas.bulk_call import (
     BulkCallResponse,
     BulkCallRowResult,
@@ -64,6 +67,13 @@ def place_bulk_calls(
     rows are ever saved as Contact records; they're only ever reflected on the Calls page via
     Call.ad_hoc_caller_name/ad_hoc_caller_phone (see dial_or_queue in scheduled_calls.py).
 
+    At or under settings.bulk_call_sync_threshold rows, every row is dialed immediately in this
+    same request via dial_or_queue, same as always — real placed/failed feedback returned right
+    away. Above it, every row is queued as a pending ScheduledCall instead and this request returns
+    immediately; the scheduler poller dials them over the following minutes. See that setting's own
+    comment for why — a large-enough file dialing inline would keep this request open long enough
+    to trip a reverse-proxy timeout.
+
     Plain def (not async def) — dial_or_queue() below ultimately calls
     livekit_dispatch.place_call_sync(), which internally does asyncio.run(). That's only safe when
     nothing is already running on the event loop in this thread; FastAPI runs a plain def route in
@@ -98,7 +108,44 @@ def place_bulk_calls(
 
     reap_stale_active_call(db)
 
-    results: list[BulkCallRowResult] = []
+    # Above the sync threshold, dialing every row inline (1 call/sec, plus each real LiveKit round
+    # trip) would keep this one HTTP request open long enough to trip a reverse-proxy timeout — a
+    # 371-row file did exactly that (a real nginx 504, not a bug in the dialing logic). Queuing
+    # instead reuses the exact same pending-ScheduledCall shape and the already-running scheduler
+    # poller (app/services/scheduler.py) that today's "no free slot" overflow case already relies
+    # on, so large batches dial out automatically over the following minutes with no risk of this
+    # request ever blocking that long. See settings.bulk_call_sync_threshold's own comment.
+    if len(rows) > settings.bulk_call_sync_threshold:
+        now = datetime.now(timezone.utc)
+        results: list[BulkCallRowResult] = []
+        for i, row in enumerate(rows):
+            validation = validations[i]
+            scheduled_call = ScheduledCall(
+                contact_id=None,
+                agent_id=agent_uuid,
+                phone=validation.phone,
+                caller_name=row.get("name"),
+                caller_phone=validation.phone,
+                scheduled_at=now,
+                status="pending",
+            )
+            db.add(scheduled_call)
+            db.flush()
+            results.append(
+                BulkCallRowResult(
+                    row_index=i,
+                    phone=validation.phone,
+                    name=row.get("name"),
+                    status="queued",
+                    call_id=None,
+                    scheduled_call_id=scheduled_call.id,
+                    error=None,
+                )
+            )
+        db.commit()
+        return BulkCallResponse(results=results)
+
+    results = []
     dialed_this_request = 0
     for i, row in enumerate(rows):
         validation = validations[i]

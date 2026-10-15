@@ -143,6 +143,64 @@ def test_place_bulk_calls_dials_every_valid_row_with_no_contact_id():
     assert mock_dial.call_args_list[1].kwargs["caller_name"] == "Bob"
 
 
+def test_place_bulk_calls_queues_instead_of_dialing_above_sync_threshold(monkeypatch):
+    """2026-10-15: a batch larger than bulk_call_sync_threshold must never dial inline — a 371-row
+    file previously kept the request open long enough to trip a real nginx 504. Above the
+    threshold, every row becomes a pending ScheduledCall instead, and dial_or_queue (which is what
+    actually dials) must never be called."""
+    from fastapi import UploadFile
+    import io
+
+    monkeypatch.setattr(bulk_calls.settings, "bulk_call_sync_threshold", 20)
+    row_count = 25
+    csv_bytes = b"Phone,Name\n" + b"".join(f"98765432{i:02d},Row{i}\n".encode() for i in range(row_count))
+    upload = UploadFile(filename="x.csv", file=io.BytesIO(csv_bytes))
+    db = MagicMock()
+    agent_id = uuid.uuid4()
+
+    with (
+        patch.object(bulk_calls, "resolve_outbound_caller_number", return_value="+911234567890"),
+        patch.object(bulk_calls, "reap_stale_active_call"),
+        patch.object(bulk_calls, "dial_or_queue") as mock_dial,
+    ):
+        response = bulk_calls.place_bulk_calls(upload, country="IN", agent_id=str(agent_id), db=db)
+
+    mock_dial.assert_not_called()
+    assert len(response.results) == row_count
+    assert all(r.status == "queued" for r in response.results)
+    assert all(r.call_id is None for r in response.results)
+    assert db.add.call_count == row_count
+    # Every queued row really is a ScheduledCall, pending, scheduled for "now" (immediately due —
+    # the scheduler poller picks it up on its very next tick), not saved against a Contact.
+    added = [call.args[0] for call in db.add.call_args_list]
+    assert all(isinstance(row, bulk_calls.ScheduledCall) for row in added)
+    assert all(row.status == "pending" and row.contact_id is None and row.agent_id == agent_id for row in added)
+
+
+def test_place_bulk_calls_dials_inline_at_exactly_the_sync_threshold(monkeypatch):
+    """The boundary itself (exactly threshold rows) must still take the real-time dial path, not
+    the queued path — only rows strictly ABOVE the threshold get queued."""
+    from fastapi import UploadFile
+    import io
+
+    monkeypatch.setattr(bulk_calls.settings, "bulk_call_sync_threshold", 2)
+    csv_bytes = b"Phone,Name\n9876543210,Alice\n9123456780,Bob\n"
+    upload = UploadFile(filename="x.csv", file=io.BytesIO(csv_bytes))
+    db = MagicMock()
+    agent_id = uuid.uuid4()
+    fake_result = MagicMock(status="placed", call_id=uuid.uuid4(), scheduled_call_id=None, error=None)
+
+    with (
+        patch.object(bulk_calls, "resolve_outbound_caller_number", return_value="+911234567890"),
+        patch.object(bulk_calls, "reap_stale_active_call"),
+        patch.object(bulk_calls, "dial_or_queue", return_value=(fake_result, 1)) as mock_dial,
+    ):
+        response = bulk_calls.place_bulk_calls(upload, country="IN", agent_id=str(agent_id), db=db)
+
+    assert mock_dial.call_count == 2
+    assert all(r.status == "placed" for r in response.results)
+
+
 def test_place_bulk_calls_400s_when_agent_has_no_outbound_number():
     from fastapi import HTTPException, UploadFile
     import io

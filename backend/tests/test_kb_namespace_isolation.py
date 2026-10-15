@@ -6,7 +6,7 @@ tests/test_recording.py's approach.
 """
 
 import uuid
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from app.services import kb_retrieval, prompt_context, vector_store
 from app.routers import knowledge as knowledge_router
@@ -66,6 +66,46 @@ def test_retrieve_kb_context_for_agent_returns_empty_when_no_kb_attached():
     with patch.object(prompt_context, "get_agent_kb_collection_ids", return_value=[]):
         text, count = prompt_context.retrieve_kb_context_for_agent(agent_id, "hello")
     assert (text, count) == ("", 0)
+
+
+def test_delete_document_cleans_up_its_stored_file():
+    """2026-10-15: deleting a KB document must also delete whatever save_kb_document wrote
+    (S3 object or local file) — previously this never happened, leaking an orphaned file on
+    every document delete."""
+    document_id = uuid.uuid4()
+    collection_id = uuid.uuid4()
+    document = MagicMock(id=document_id, collection_id=collection_id, storage_url="voiceai-kb-documents/abc.pdf")
+    db = MagicMock()
+    db.get.return_value = document
+
+    with (
+        patch.object(knowledge_router, "vector_store"),
+        patch.object(knowledge_router, "storage") as mock_storage,
+    ):
+        knowledge_router.delete_document(document_id, db=db)
+
+    mock_storage.delete_kb_document.assert_called_once_with("voiceai-kb-documents/abc.pdf")
+    db.delete.assert_called_once_with(document)
+
+
+def test_delete_collection_cleans_up_each_documents_stored_file():
+    collection_id = uuid.uuid4()
+    collection = MagicMock(id=collection_id)
+    doc_a = MagicMock(id=uuid.uuid4(), storage_url="voiceai-kb-documents/a.pdf")
+    doc_b = MagicMock(id=uuid.uuid4(), storage_url="voiceai-kb-documents/b.pdf")
+    db = MagicMock()
+    db.get.return_value = collection
+    db.scalars.return_value.all.return_value = [doc_a, doc_b]
+
+    with (
+        patch.object(knowledge_router, "vector_store"),
+        patch.object(knowledge_router, "storage") as mock_storage,
+    ):
+        knowledge_router.delete_collection(collection_id, db=db)
+
+    mock_storage.delete_kb_document.assert_any_call("voiceai-kb-documents/a.pdf")
+    mock_storage.delete_kb_document.assert_any_call("voiceai-kb-documents/b.pdf")
+    assert mock_storage.delete_kb_document.call_count == 2
 
 
 def test_retrieve_kb_context_for_agent_scopes_search_to_its_attached_collections():

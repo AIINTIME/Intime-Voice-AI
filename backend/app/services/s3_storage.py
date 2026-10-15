@@ -7,6 +7,7 @@ generated fresh on each request rather than stored, is the only way the browser 
 """
 
 import logging
+import uuid
 
 import boto3
 
@@ -35,6 +36,34 @@ def recording_object_key(call_id: str) -> str:
     the same way at both write time (start_call_recording, before the call even starts) and read
     time (here), so nothing needs to track or look up a mapping between the two."""
     return f"{settings.s3_recordings_prefix}/{call_id}.mp3"
+
+def kb_document_object_key(document_id: uuid.UUID, filename: str) -> str:
+    """The deterministic S3 key a given KB document is stored at — same "derive, don't track a
+    mapping" approach as recording_object_key above, isolated under its own prefix within the
+    shared bucket (see s3_recordings_prefix's own comment for why this bucket has more than one
+    tenant). Filename is sanitized the same way app/services/storage.py's local-disk fallback
+    already did, so switching between the two backends never changes the key/path shape."""
+    safe_name = filename.replace("/", "_").replace("\\", "_")
+    return f"{settings.s3_kb_documents_prefix}/{document_id}_{safe_name}"
+
+
+def upload_kb_document(object_key: str, data: bytes) -> None:
+    """Raises on failure (unlike the recording/presign helpers below) — a KB upload's caller
+    (app/routers/knowledge.py::upload_document) already wraps extraction/chunking/embedding in its
+    own try/except that marks the document "failed" and re-raises, so letting this propagate
+    reuses that same real error handling instead of silently pretending the upload succeeded."""
+    _client().put_object(Bucket=settings.s3_bucket, Key=object_key, Body=data)
+
+
+def delete_kb_object(object_key: str) -> None:
+    """Best-effort — matches the "log and continue, never fail the request" posture already used
+    for this same document's Pinecone-side delete, right next to every call site of this
+    function (app/routers/knowledge.py)."""
+    try:
+        _client().delete_object(Bucket=settings.s3_bucket, Key=object_key)
+    except Exception:
+        logger.exception("S3_KB_DOCUMENT_DELETE_FAILED key=%s", object_key)
+
 
 def presigned_recording_url(object_key: str, *, download_filename: str | None = None) -> str | None:
     """Returns None (not a raised exception) on any failure — a missing/misconfigured bucket, or

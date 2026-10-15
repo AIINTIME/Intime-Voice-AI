@@ -232,6 +232,14 @@ export function BulkCallFromCsvModal({ open, onClose }: { open: boolean; onClose
 
       {step === "results" && results && (
         <div className="flex flex-col gap-2">
+          {results.length > 0 && results.every((r) => r.status === "queued") && (
+            <p className="mb-1 rounded-lg bg-accent-blue-50 px-3 py-2 text-xs text-accent-blue-700 dark:bg-accent-blue-500/10 dark:text-accent-blue-300">
+              {t(
+                "calls.bulkCallModal.largeBatchQueued",
+                "This is a large batch, so every row has been queued instead of dialed immediately — they'll go out automatically over the next few minutes, respecting the usual call-rate limits."
+              )}
+            </p>
+          )}
           {results.map((r) => (
             <div key={r.rowIndex} className="flex items-center gap-2 rounded-lg bg-base px-3 py-2 text-sm dark:bg-white/5">
               {r.status === "failed" ? (
@@ -242,7 +250,7 @@ export function BulkCallFromCsvModal({ open, onClose }: { open: boolean; onClose
               <span className="text-ink dark:text-ink-dark">
                 {r.name ?? r.phone}:{" "}
                 {r.status === "placed" && t("calls.bulkCallModal.callPlaced", "Call placed")}
-                {r.status === "queued" && t("calls.bulkCallModal.callQueued", "Queued — will dial once a slot frees up")}
+                {r.status === "queued" && t("calls.bulkCallModal.callQueued", "Queued — will dial automatically shortly")}
                 {r.status === "failed" && (r.error ?? t("calls.bulkCallModal.callFailed", "Failed"))}
               </span>
             </div>

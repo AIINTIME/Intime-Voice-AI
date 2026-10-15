@@ -110,21 +110,22 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
-    doc_ids = db.scalars(select(KnowledgeDocument.id).where(KnowledgeDocument.collection_id == collection_id)).all()
-    if doc_ids:
+    docs = db.scalars(select(KnowledgeDocument).where(KnowledgeDocument.collection_id == collection_id)).all()
+    if docs:
         # Each collection has its own Pinecone namespace (str(collection_id)) — delete each
         # document's own id prefix within that namespace, never the whole namespace in one call,
         # so a partial failure can't wipe more than the specific document it failed on.
-        for doc_id in doc_ids:
+        for doc in docs:
             try:
-                vector_store.delete_by_prefix(_chunk_id_prefix(doc_id), namespace=str(collection_id))
+                vector_store.delete_by_prefix(_chunk_id_prefix(doc.id), namespace=str(collection_id))
             except Exception:
                 logger.exception(
                     "Pinecone delete failed for document %s in collection %s — Postgres rows still removed",
-                    doc_id,
+                    doc.id,
                     collection_id,
                 )
-        db.query(KnowledgeDocument).filter(KnowledgeDocument.id.in_(doc_ids)).delete(synchronize_session=False)
+            storage.delete_kb_document(doc.storage_url)
+        db.query(KnowledgeDocument).filter(KnowledgeDocument.id.in_([d.id for d in docs])).delete(synchronize_session=False)
     db.delete(collection)
     db.commit()
     return None
@@ -207,6 +208,7 @@ def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db)):
         vector_store.delete_by_prefix(_chunk_id_prefix(document_id), namespace=str(document.collection_id))
     except Exception:
         logger.exception("Pinecone delete failed for document %s — Postgres rows still removed", document_id)
+    storage.delete_kb_document(document.storage_url)
     db.delete(document)
     db.commit()
     return None
