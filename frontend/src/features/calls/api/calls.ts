@@ -63,6 +63,10 @@ export interface CallListParams {
   tag?: string[];
   sort?: "asc" | "desc";
   sinceDays?: number | null;
+  /** Custom range (IST calendar days, inclusive of endDate) — takes precedence over sinceDays
+   *  when both are present; the two pages that call this only ever send one or the other. */
+  startDate?: string;
+  endDate?: string;
   limit?: number;
 }
 
@@ -74,11 +78,20 @@ export function listCalls(params: CallListParams = {}): Promise<{ calls: CallRec
   if (params.agent?.length) query.set("agent", params.agent.join(","));
   if (params.tag?.length) query.set("tag", params.tag.join(","));
   if (params.sort) query.set("sort", params.sort);
-  if (params.sinceDays) query.set("since_days", String(params.sinceDays));
+  if (params.startDate && params.endDate) {
+    query.set("start_date", params.startDate);
+    query.set("end_date", params.endDate);
+  } else if (params.sinceDays) {
+    query.set("since_days", String(params.sinceDays));
+  }
   if (params.limit) query.set("limit", String(params.limit));
 
   const qs = query.toString();
   return apiRequest(`/api/calls${qs ? `?${qs}` : ""}`);
+}
+
+export function listDispositions() {
+  return apiRequest<{ dispositions: string[] }>("/api/calls/dispositions");
 }
 
 export function getCall(id: string) {
@@ -92,9 +105,17 @@ export function updateCallBreach(id: string, input: { breachTags?: string[]; dis
 /** connectedOnly=true exports only calls with disposition "completed"; false exports every
  *  call regardless of outcome. Columns are the standard call fields plus every Post-Call
  *  Analysis field that has a value on at least one exported call. */
-export function exportCallsCsv(connectedOnly: boolean, sinceDays?: number | null) {
+export function exportCallsCsv(
+  connectedOnly: boolean,
+  dateFilter: { sinceDays?: number | null; startDate?: string; endDate?: string } = {}
+) {
   const query = new URLSearchParams();
   query.set("connected_only", String(connectedOnly));
-  if (sinceDays) query.set("since_days", String(sinceDays));
+  if (dateFilter.startDate && dateFilter.endDate) {
+    query.set("start_date", dateFilter.startDate);
+    query.set("end_date", dateFilter.endDate);
+  } else if (dateFilter.sinceDays) {
+    query.set("since_days", String(dateFilter.sinceDays));
+  }
   return apiDownload(`/api/calls/export?${query.toString()}`, connectedOnly ? "calls_connected.csv" : "calls_all.csv");
 }

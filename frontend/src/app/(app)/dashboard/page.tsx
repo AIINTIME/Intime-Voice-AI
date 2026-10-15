@@ -2,14 +2,17 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { Calendar, Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { TopBar } from "@/components/layout/top-bar";
 import { GlassCard } from "@/components/ui/glass-card";
+import { DateRangeFilter, type DateFilterValue } from "@/components/ui/date-range-filter";
 import { KpiTable } from "@/features/dashboard/components/kpi-table";
 import { CallVolumeChart } from "@/features/dashboard/components/call-volume-chart";
 import { CountryDetailPanel } from "@/features/dashboard/components/country-detail-panel";
 import { getDashboardKpis, getCallVolume, getCountryVolume, type DashboardKpis, type CallVolumePoint, type CountryVolumeItem } from "@/features/dashboard/api/dashboard";
 import { listAgents, type AgentRecord } from "@/features/agent-studio/api/agents";
+import { listDispositions } from "@/features/calls/api/calls";
+import { MultiSelectPopover } from "@/features/calls/components/form-controls";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
 
@@ -51,19 +54,26 @@ export default function DashboardPage() {
   const [callVolume, setCallVolume] = useState<CallVolumePoint[]>([]);
   const [countryData, setCountryData] = useState<CountryVolumeItem[]>([]);
   const [agents, setAgents] = useState<AgentRecord[]>([]);
-  const [dateRange, setDateRange] = useState<number | null>(7);
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>({ mode: "preset", days: 7 });
   const [agentId, setAgentId] = useState<string | null>(null);
+  const [dispositionOptions, setDispositionOptions] = useState<string[]>([]);
+  const [dispositionFilter, setDispositionFilter] = useState<string[]>([]);
   const t = useT();
 
   useEffect(() => {
     listAgents({ pageSize: 100 }).then((res) => setAgents(res.agents)).catch(() => setAgents([]));
+    listDispositions().then((res) => setDispositionOptions(res.dispositions)).catch(() => setDispositionOptions([]));
   }, []);
 
   useEffect(() => {
-    getDashboardKpis(dateRange, agentId).then(setKpis).catch(() => setKpis(EMPTY_KPIS));
+    const dateParams =
+      dateFilter.mode === "custom" ? { startDate: dateFilter.start, endDate: dateFilter.end } : { sinceDays: dateFilter.days };
+    getDashboardKpis({ ...dateParams, agentId, disposition: dispositionFilter }).then(setKpis).catch(() => setKpis(EMPTY_KPIS));
     getCallVolume(agentId).then((res) => setCallVolume(res.data)).catch(() => setCallVolume([]));
-    getCountryVolume(dateRange, agentId).then((res) => setCountryData(res.countries)).catch(() => setCountryData([]));
-  }, [dateRange, agentId]);
+    getCountryVolume({ ...dateParams, agentId, disposition: dispositionFilter })
+      .then((res) => setCountryData(res.countries))
+      .catch(() => setCountryData([]));
+  }, [dateFilter, agentId, dispositionFilter]);
 
   function fmtRangeLabel(days: number | null) {
     if (days === null) return "All Time";
@@ -86,31 +96,15 @@ export default function DashboardPage() {
         subtitle={t("dashboard.subtitle", "Live overview of your voice AI operations")}
         actions={
           <>
-            <details className="relative">
-              <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">
-                <Calendar size={15} />
-                <span>{fmtRangeLabel(dateRange)}</span>
-                <ChevronDown size={14} />
-              </summary>
-              <div className="absolute right-0 top-full z-20 mt-2 w-56 rounded-xl border border-ink/10 bg-white p-2 shadow-2xl dark:border-white/10 dark:bg-[#161B2E]">
-                {dateRangePresets.map((preset) => (
-                  <button
-                    key={String(preset.key)}
-                    onClick={(e) => {
-                      setDateRange(preset.key);
-                      (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
-                    }}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-ink/5 dark:hover:bg-white/5",
-                      dateRange === preset.key ? "font-semibold text-ink dark:text-ink-dark" : "text-ink-muted dark:text-ink-dark-muted"
-                    )}
-                  >
-                    {dateRange === preset.key && <Check size={13} className="text-accent-blue-500" />}
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-            </details>
+            <DateRangeFilter presets={dateRangePresets} value={dateFilter} onChange={setDateFilter} formatPresetLabel={fmtRangeLabel} align="right" />
+
+            <MultiSelectPopover
+              label={t("dashboard.statusFilter", "Status")}
+              selected={dispositionFilter}
+              options={dispositionOptions}
+              onToggle={(v) => setDispositionFilter((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]))}
+              onClear={() => setDispositionFilter([])}
+            />
 
             <details className="relative">
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">

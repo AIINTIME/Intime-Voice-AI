@@ -59,6 +59,10 @@ class CallListResponse(CamelModel):
     total: int
 
 
+class DispositionListResponse(CamelModel):
+    dispositions: list[str]
+
+
 class CallCreate(CamelModel):
     """For the voice pipeline to report a real call event once it exists — not used by any
     UI yet, but needed so Calls/Dashboard have something real to aggregate once outbound

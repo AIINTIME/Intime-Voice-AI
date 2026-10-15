@@ -5,10 +5,7 @@ import {
   ArrowDown,
   ArrowUp,
   BarChart3,
-  Calendar,
-  Check,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Columns3,
@@ -24,6 +21,7 @@ import { ToolbarButton, ToolbarSearch, MultiSelectPopover } from "@/features/cal
 import { ContentRegion } from "@/features/calls/components/calls-shell";
 import { CallDetailDrawer } from "@/features/calls/components/call-detail-drawer";
 import { BulkCallFromCsvModal } from "@/features/calls/components/bulk-call-from-csv-modal";
+import { DateRangeFilter, type DateFilterValue } from "@/components/ui/date-range-filter";
 import { fmtTime, fmtOrdinalDate } from "@/features/calls/data/calls";
 import { listCalls, exportCallsCsv, type CallRecord } from "@/features/calls/api/calls";
 import { useT } from "@/lib/i18n/language-provider";
@@ -105,7 +103,7 @@ export default function CallsPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [visibleColumns, setVisibleColumns] = useState<ColumnKey[]>(allColumns.map((c) => c.key));
   const [agentFilter, setAgentFilter] = useState<string[]>([]);
-  const [dateRange, setDateRange] = useState<(typeof dateRangePresets)[number]["key"]>(7);
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>({ mode: "preset", days: 7 });
   const [downloading, setDownloading] = useState(false);
   const [page, setPage] = useState(1);
   const [pageInput, setPageInput] = useState("1");
@@ -113,7 +111,12 @@ export default function CallsPage() {
   async function handleExport(connectedOnly: boolean) {
     setDownloading(true);
     try {
-      await exportCallsCsv(connectedOnly, dateRange);
+      await exportCallsCsv(
+        connectedOnly,
+        dateFilter.mode === "custom"
+          ? { startDate: dateFilter.start, endDate: dateFilter.end }
+          : { sinceDays: dateFilter.days }
+      );
     } catch {
       // Silent — the download simply won't start; nothing state-worthy to show for a failed export.
     } finally {
@@ -123,11 +126,16 @@ export default function CallsPage() {
 
   useEffect(() => {
     setLoading(true);
-    listCalls({ sinceDays: dateRange, sort: "desc" })
+    listCalls({
+      ...(dateFilter.mode === "custom"
+        ? { startDate: dateFilter.start, endDate: dateFilter.end }
+        : { sinceDays: dateFilter.days }),
+      sort: "desc",
+    })
       .then((res) => setCalls(res.calls))
       .catch(() => setCalls([]))
       .finally(() => setLoading(false));
-  }, [dateRange, refreshKey]);
+  }, [dateFilter, refreshKey]);
 
   const agentNames = useMemo(
     () => Array.from(new Set(calls.map((c) => c.agentName).filter((n): n is string => !!n))),
@@ -183,7 +191,7 @@ export default function CallsPage() {
   // Filtering/sorting down to a smaller result set must never strand the user on a now-empty page.
   useEffect(() => {
     setPage(1);
-  }, [search, direction, dispositionFilter, agentFilter, tagFilter, sortDesc, dateRange]);
+  }, [search, direction, dispositionFilter, agentFilter, tagFilter, sortDesc, dateFilter]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -297,30 +305,7 @@ export default function CallsPage() {
           <option value="inbound">{t("calls.history.direction.inbound", "inbound")}</option>
           <option value="outbound">{t("calls.history.direction.outbound", "outbound")}</option>
         </select>
-        <details className="relative">
-          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl bg-base px-3 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">
-            <Calendar size={14} />
-            {fmtRangeLabel(dateRange)}
-          </summary>
-          <div className="absolute left-0 top-full z-20 mt-2 w-64 rounded-xl border border-ink/10 bg-white p-2 shadow-2xl dark:border-white/10 dark:bg-[#161B2E]">
-            {dateRangePresets.map((preset) => (
-              <button
-                key={preset.key}
-                onClick={(e) => {
-                  setDateRange(preset.key);
-                  (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
-                }}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-ink/5 dark:hover:bg-white/5",
-                  dateRange === preset.key ? "font-semibold text-ink dark:text-ink-dark" : "text-ink-muted dark:text-ink-dark-muted"
-                )}
-              >
-                {dateRange === preset.key && <Check size={13} className="text-accent-blue-500" />}
-                {fmtRangeLabel(preset.key)}
-              </button>
-            ))}
-          </div>
-        </details>
+        <DateRangeFilter presets={dateRangePresets} value={dateFilter} onChange={setDateFilter} formatPresetLabel={fmtRangeLabel} />
         <MultiSelectPopover
           label={t("calls.page.agents", "Agents")}
           selected={agentFilter}

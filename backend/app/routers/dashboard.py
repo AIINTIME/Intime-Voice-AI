@@ -1,6 +1,6 @@
 import uuid
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
@@ -16,6 +16,7 @@ from app.schemas.dashboard import (
     CountryVolumeResponse,
     DashboardKpis,
 )
+from app.services.date_filters import ist_day_range_to_utc
 from app.services.phone_country import phone_to_country
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
@@ -28,17 +29,26 @@ def _pct(numerator: int, denominator: int) -> float:
 @router.get("/kpis", response_model=DashboardKpis)
 def get_kpis(
     since_days: int | None = Query(default=None, ge=1),
+    start_date: date | None = Query(default=None, description="Custom range start (IST calendar day), paired with end_date"),
+    end_date: date | None = Query(default=None, description="Custom range end (IST calendar day), inclusive"),
     agent_id: uuid.UUID | None = Query(default=None),
+    disposition: str | None = Query(default=None, description="Comma-separated list"),
     db: Session = Depends(get_db),
 ):
     call_stmt = select(Call)
     contact_stmt = select(Contact.id).where(Contact.deleted_at.is_(None))
-    if since_days:
+    if start_date and end_date:
+        range_start, range_end = ist_day_range_to_utc(start_date, end_date)
+        call_stmt = call_stmt.where(Call.started_at >= range_start, Call.started_at < range_end)
+        contact_stmt = contact_stmt.where(Contact.created_at >= range_start, Contact.created_at < range_end)
+    elif since_days:
         since = datetime.now(timezone.utc) - timedelta(days=since_days)
         call_stmt = call_stmt.where(Call.started_at >= since)
         contact_stmt = contact_stmt.where(Contact.created_at >= since)
     if agent_id:
         call_stmt = call_stmt.where(Call.agent_id == agent_id)
+    if disposition:
+        call_stmt = call_stmt.where(Call.disposition.in_(disposition.split(",")))
 
     calls = db.scalars(call_stmt).all()
     total_contacts_created = len(db.scalars(contact_stmt).all())
@@ -125,7 +135,10 @@ def get_call_volume(
 @router.get("/country-volume", response_model=CountryVolumeResponse)
 def get_country_volume(
     since_days: int | None = Query(default=None, ge=1),
+    start_date: date | None = Query(default=None, description="Custom range start (IST calendar day), paired with end_date"),
+    end_date: date | None = Query(default=None, description="Custom range end (IST calendar day), inclusive"),
     agent_id: uuid.UUID | None = Query(default=None),
+    disposition: str | None = Query(default=None, description="Comma-separated list"),
     db: Session = Depends(get_db),
 ):
     """Real aggregation of calls by country, derived from each call's contact phone number
@@ -136,10 +149,15 @@ def get_country_volume(
         .outerjoin(Contact, Call.contact_id == Contact.id)
         .where(Call.contact_id.is_not(None))
     )
-    if since_days:
+    if start_date and end_date:
+        range_start, range_end = ist_day_range_to_utc(start_date, end_date)
+        stmt = stmt.where(Call.started_at >= range_start, Call.started_at < range_end)
+    elif since_days:
         stmt = stmt.where(Call.started_at >= datetime.now(timezone.utc) - timedelta(days=since_days))
     if agent_id:
         stmt = stmt.where(Call.agent_id == agent_id)
+    if disposition:
+        stmt = stmt.where(Call.disposition.in_(disposition.split(",")))
     rows = db.execute(stmt).all()
 
     per_country: dict[str, dict[str, int]] = defaultdict(

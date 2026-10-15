@@ -1,7 +1,7 @@
 import csv
 import io
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -12,7 +12,8 @@ from app.database import get_db
 from app.models.agent import Agent
 from app.models.call import Call
 from app.models.contact import Contact
-from app.schemas.call import CallBreachUpdate, CallCreate, CallListResponse, CallOut
+from app.schemas.call import CallBreachUpdate, CallCreate, CallListResponse, CallOut, DispositionListResponse
+from app.services.date_filters import ist_day_range_to_utc
 from app.services.s3_storage import presigned_recording_url
 
 router = APIRouter(prefix="/api/calls", tags=["calls"])
@@ -74,6 +75,8 @@ def list_calls(
     tag: str | None = Query(default=None, description="Comma-separated breach tags"),
     sort: str = Query(default="desc", pattern="^(asc|desc)$"),
     since_days: int | None = Query(default=None, ge=1, description="Only calls started in the last N days"),
+    start_date: date | None = Query(default=None, description="Custom range start (IST calendar day), paired with end_date"),
+    end_date: date | None = Query(default=None, description="Custom range end (IST calendar day), inclusive"),
     limit: int = Query(default=500, ge=1, le=1000),
     db: Session = Depends(get_db),
 ):
@@ -81,7 +84,10 @@ def list_calls(
     client-side, same as the old mock array) — `limit` is a safety cap, not a page size."""
     stmt = select(Call).outerjoin(Contact, Call.contact_id == Contact.id).outerjoin(Agent, Call.agent_id == Agent.id)
 
-    if since_days:
+    if start_date and end_date:
+        range_start, range_end = ist_day_range_to_utc(start_date, end_date)
+        stmt = stmt.where(Call.started_at >= range_start, Call.started_at < range_end)
+    elif since_days:
         stmt = stmt.where(Call.started_at >= datetime.now(timezone.utc) - timedelta(days=since_days))
     if direction:
         stmt = stmt.where(Call.direction == direction)
@@ -108,10 +114,24 @@ def list_calls(
     return CallListResponse(calls=calls_out, total=len(calls_out))
 
 
+@router.get("/dispositions", response_model=DispositionListResponse)
+def list_dispositions(db: Session = Depends(get_db)):
+    """Real distinct disposition values present across every call this account has ever placed —
+    used to populate the Dashboard's Status filter with options that actually exist, the same way
+    the Calls page's own Status filter is already derived from real data (there, client-side, from
+    its own fetched list — the Dashboard has no raw per-call fetch to derive it from, hence this
+    small dedicated endpoint). Registered before /{call_id} so "dispositions" is never swallowed
+    by that route's uuid.UUID path param."""
+    rows = db.scalars(select(Call.disposition).distinct()).all()
+    return DispositionListResponse(dispositions=sorted({r for r in rows if r}))
+
+
 @router.get("/export")
 def export_calls_csv(
     connected_only: bool = Query(default=False, description="Completed calls only, vs every call regardless of outcome"),
     since_days: int | None = Query(default=None, ge=1),
+    start_date: date | None = Query(default=None, description="Custom range start (IST calendar day), paired with end_date"),
+    end_date: date | None = Query(default=None, description="Custom range end (IST calendar day), inclusive"),
     db: Session = Depends(get_db),
 ):
     """CSV columns are the standard call fields plus every Post-Call Analysis field that
@@ -121,7 +141,10 @@ def export_calls_csv(
     stmt = select(Call)
     if connected_only:
         stmt = stmt.where(Call.disposition == "completed")
-    if since_days:
+    if start_date and end_date:
+        range_start, range_end = ist_day_range_to_utc(start_date, end_date)
+        stmt = stmt.where(Call.started_at >= range_start, Call.started_at < range_end)
+    elif since_days:
         stmt = stmt.where(Call.started_at >= datetime.now(timezone.utc) - timedelta(days=since_days))
     stmt = stmt.order_by(Call.started_at.desc())
     calls_rows = db.scalars(stmt).all()

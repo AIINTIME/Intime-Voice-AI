@@ -235,9 +235,21 @@ export function CallDetailDrawer({
       {tab === "conversation" && (
         <div className="flex flex-col gap-4 p-6">
           <div>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-              {t("calls.detailDrawer.recording", "Recording")}
-            </h3>
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+                {t("calls.detailDrawer.recording", "Recording")}
+              </h3>
+              {call.hasRecording && call.recordingUrl && (
+                <a
+                  href={call.recordingUrl}
+                  download
+                  title={t("calls.detailDrawer.downloadRecording", "Download recording")}
+                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+                >
+                  <Download size={13} /> {t("common.download", "Download")}
+                </a>
+              )}
+            </div>
             {call.hasRecording && call.recordingUrl ? (
               call.sessionEvents && call.sessionEvents.length > 0 ? (
                 <CallTimeline
