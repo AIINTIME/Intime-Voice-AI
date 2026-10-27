@@ -3,10 +3,10 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { AgentStudioPageHeader } from "@/features/agent-studio/components/agent-studio-shell";
 import { AgentBuilder } from "@/features/agent-studio/components/agent-builder/agent-builder";
 import { getAgent, updateAgentStatus, type AgentRecord, type AgentStatus } from "@/features/agent-studio/api/agents";
 import { useT } from "@/lib/i18n/language-provider";
+import { PageLoader } from "@/components/ui/loader";
 
 export default function AgentBuilderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -22,17 +22,25 @@ export default function AgentBuilderPage({ params }: { params: Promise<{ id: str
 
   const updateStatus = (status: AgentStatus) => {
     setAgent((prev) => (prev ? { ...prev, status } : prev));
-    updateAgentStatus(id, status).catch(() => {
+    updateAgentStatus(id, status)
+      .then(() => window.dispatchEvent(new Event("agents:changed")))
+      .catch(() => {
       // Revert on failure by re-fetching the authoritative state.
       getAgent(id).then(setAgent).catch(() => {});
     });
   };
 
-  if (agent === undefined) return null;
+  if (agent === undefined) {
+    return (
+      <div className="glass-card flex min-h-0 flex-1 flex-col">
+        <PageLoader label={t("common.loading", "Loading…")} />
+      </div>
+    );
+  }
 
   if (agent === null) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+      <div className="glass-card flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
         <p className="font-display text-lg font-bold text-ink dark:text-ink-dark">
           {t("agentStudio.builder.notFound.title", "Agent not found")}
         </p>
@@ -41,7 +49,7 @@ export default function AgentBuilderPage({ params }: { params: Promise<{ id: str
         </p>
         <Link
           href="/agent-studio/agents"
-          className="mt-2 flex items-center gap-1.5 text-sm font-medium text-accent-purple-600 hover:underline dark:text-accent-purple-400"
+          className="mt-2 flex items-center gap-1.5 text-sm font-medium text-accent-violet-600 hover:underline dark:text-accent-violet-400"
         >
           <ArrowLeft size={14} /> {t("agentStudio.builder.notFound.backLink", "Back to Agents")}
         </Link>
@@ -49,13 +57,5 @@ export default function AgentBuilderPage({ params }: { params: Promise<{ id: str
     );
   }
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <AgentStudioPageHeader
-        title={agent.name}
-        subtitle={agent.client ? `Agent Studio · ${agent.client}` : "Agent Studio"}
-      />
-      <AgentBuilder agent={agent} onStatusChange={updateStatus} />
-    </div>
-  );
+  return <AgentBuilder key={agent.id} agent={agent} onStatusChange={updateStatus} />;
 }

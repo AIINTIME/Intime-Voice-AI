@@ -13,7 +13,7 @@ export function IconChip({
   return (
     <div
       className={cn(
-        "flex h-11 w-11 items-center justify-center rounded-2xl bg-base shadow-neu-raised-sm dark:bg-base-dark dark:shadow-neu-raised-dark",
+        "glass-tile flex h-11 w-11 items-center justify-center rounded-[14px]",
         className
       )}
     >

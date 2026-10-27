@@ -19,15 +19,20 @@ export function ThemeToggle() {
     <button
       aria-label={t("theme.toggle.ariaLabel", "Toggle theme")}
       onClick={() => setTheme(isDark ? "light" : "dark")}
-      className="relative h-9 w-16 shrink-0 rounded-full bg-base p-1 shadow-neu-pressed transition-colors duration-200 dark:bg-base-dark dark:shadow-neu-pressed-dark"
+      className="glass-pill relative flex h-10 w-[74px] shrink-0 items-center rounded-full p-1 transition-colors duration-200"
     >
+      {/* sliding thumb sits under whichever icon is active */}
       <span
         className={cn(
-          "flex h-7 w-7 items-center justify-center rounded-full bg-gradient-accent text-white shadow-neu-raised-sm transition-transform duration-300 ease-soft dark:shadow-none",
-          isDark ? "translate-x-7" : "translate-x-0"
+          "absolute left-1 top-1 h-8 w-8 rounded-full bg-gradient-accent shadow-[0_6px_14px_rgba(37,99,235,0.35)] transition-transform duration-300 ease-soft",
+          isDark ? "translate-x-8" : "translate-x-0"
         )}
-      >
-        {isDark ? <Moon size={14} /> : <Sun size={14} />}
+      />
+      <span className={cn("relative z-10 flex h-8 w-8 items-center justify-center transition-colors", isDark ? "text-ink-muted dark:text-ink-dark-muted" : "text-white")}>
+        <Sun size={16} />
+      </span>
+      <span className={cn("relative z-10 flex h-8 w-8 items-center justify-center transition-colors", isDark ? "text-white" : "text-ink-muted")}>
+        <Moon size={15} />
       </span>
     </button>
   );

@@ -165,7 +165,7 @@ export default function TemplateBuildersPage() {
               <tr
                 key={tpl.id}
                 onClick={() => setDetail(tpl)}
-                className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-accent-fuchsia-50/40 dark:border-white/10 dark:hover:bg-white/5"
+                className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-accent-violet-50/40 dark:border-white/10 dark:hover:bg-white/5"
               >
                 <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={tpl.name}>
                   {tpl.name}
@@ -184,7 +184,7 @@ export default function TemplateBuildersPage() {
                       setDetail(tpl);
                       openCreate(tpl);
                     }}
-                    className="rounded-lg px-2 py-1 text-xs font-medium text-accent-fuchsia-700 transition-colors hover:bg-accent-fuchsia-50 dark:text-accent-fuchsia-300 dark:hover:bg-accent-fuchsia-500/10"
+                    className="rounded-lg px-2 py-1 text-xs font-medium text-accent-violet-700 transition-colors hover:bg-accent-violet-50 dark:text-accent-violet-300 dark:hover:bg-accent-violet-500/10"
                   >
                     {t("secondBrain.templateBuilders.createAgent", "Create Agent")}
                   </button>

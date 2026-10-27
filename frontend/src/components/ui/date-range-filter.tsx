@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Calendar, Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
@@ -47,12 +47,15 @@ export function DateRangeFilter({
   onChange,
   formatPresetLabel,
   align = "left",
+  glass = false,
 }: {
   presets: { key: number | null; label: string }[];
   value: DateFilterValue;
   onChange: (next: DateFilterValue) => void;
   formatPresetLabel: (days: number | null) => string;
   align?: "left" | "right";
+  /** Glass-styled trigger and panel, for pages on the glass shell. */
+  glass?: boolean;
 }) {
   const t = useT();
   const detailsRef = useRef<HTMLDetailsElement>(null);
@@ -65,6 +68,24 @@ export function DateRangeFilter({
     value.mode === "custom"
       ? `${t("common.dateFilter.custom", "Custom")} · ${value.start} – ${value.end}`
       : formatPresetLabel(value.days);
+
+  // A native <details> only toggles from its own summary, so close it on any outside press or Escape.
+  useEffect(() => {
+    const el = detailsRef.current;
+    if (!el) return;
+    const closeIfOutside = (e: PointerEvent) => {
+      if (el.open && !el.contains(e.target as Node)) el.open = false;
+    };
+    const closeOnEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && el.open) el.open = false;
+    };
+    document.addEventListener("pointerdown", closeIfOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeIfOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
 
   function close() {
     setPickerOpen(false);
@@ -84,12 +105,27 @@ export function DateRangeFilter({
 
   return (
     <details ref={detailsRef} className="relative">
-      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">
-        <Calendar size={14} />
+      <summary
+        className={cn(
+          "flex cursor-pointer list-none items-center gap-2 text-sm font-medium transition-all duration-200 ease-soft",
+          glass
+            ? "glass-pill h-11 rounded-[14px] px-3.5 text-[13.5px] text-ink dark:text-ink-dark"
+            : "rounded-xl bg-base px-4 py-2 text-ink-muted shadow-neu-raised-sm hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark"
+        )}
+      >
+        <Calendar size={glass ? 16 : 14} className={glass ? "text-accent-violet-600 dark:text-accent-violet-300" : undefined} />
         <span>{label}</span>
-        <ChevronDown size={14} />
+        <ChevronDown size={glass ? 16 : 14} className={glass ? "ml-auto text-ink-muted dark:text-ink-dark-muted" : undefined} />
       </summary>
-      <div className={cn("absolute top-full z-20 mt-2 w-64 rounded-xl border border-ink/10 bg-white p-2 shadow-2xl dark:border-white/10 dark:bg-[#161B2E]", align === "right" ? "right-0" : "left-0")}>
+      <div
+        className={cn(
+          "absolute top-full z-20 mt-2 w-64 rounded-xl border p-2",
+          glass
+            ? "rounded-[14px] border-white bg-white/[0.97] shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95"
+            : "border-ink/10 bg-white shadow-2xl dark:border-white/10 dark:bg-[#161B2E]",
+          align === "right" ? "right-0" : "left-0"
+        )}
+      >
         {presets.map((preset) => (
           <button
             key={String(preset.key)}

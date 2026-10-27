@@ -149,7 +149,7 @@ export function ExtractionsTab({
           <button
             type="button"
             onClick={() => onChange({ analysisSystemPrompt: DEFAULT_ANALYSIS_PROMPT })}
-            className="rounded-lg bg-accent-teal-50 px-2.5 py-1 text-[11px] font-medium text-accent-teal-700 hover:brightness-95 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
+            className="rounded-lg bg-accent-violet-50 px-2.5 py-1 text-[11px] font-medium text-accent-violet-700 hover:brightness-95 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
           >
             {t("agentStudio.builder.tabs.extractions.loadDefault", "Load Default")}
           </button>
@@ -169,7 +169,7 @@ export function ExtractionsTab({
             "agentStudio.builder.tabs.extractions.analysisPromptPlaceholder",
             "Describe how the analyst should read the call and fill the schema…"
           )}
-          className="scrollbar-thin w-full resize-y rounded-xl bg-base px-3 py-2 font-mono text-xs leading-relaxed text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+          className="scrollbar-thin w-full resize-y px-3.5 py-2.5 font-mono text-xs leading-relaxed text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
         />
       </Field>
 
@@ -185,14 +185,14 @@ export function ExtractionsTab({
             type="button"
             onClick={generateSummary}
             disabled={generating || !agent.systemPrompt}
-            className="flex items-center gap-1.5 rounded-lg bg-accent-teal-50 px-2.5 py-1 text-[11px] font-medium text-accent-teal-700 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
+            className="flex items-center gap-1.5 rounded-lg bg-accent-violet-50 px-2.5 py-1 text-[11px] font-medium text-accent-violet-700 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
             title={!agent.systemPrompt ? t("agentStudio.builder.tabs.extractions.needPrompt", "Write a main prompt first") : undefined}
           >
             {generating ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
             {t("agentStudio.builder.tabs.extractions.generate", "Generate")}
           </button>
         </div>
-        <div className="scrollbar-thin max-h-40 overflow-y-auto rounded-xl bg-base px-3 py-2 text-xs leading-relaxed text-ink shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark">
+        <div className="scrollbar-thin max-h-40 overflow-y-auto px-3 py-2 text-xs leading-relaxed text-ink dark:text-ink-dark rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
           {agent.agentPromptSummary ?? (
             <span className="text-ink-muted dark:text-ink-dark-muted">
               {t(
@@ -226,7 +226,7 @@ export function ExtractionsTab({
                 value={field.name}
                 onChange={(e) => update({ name: e.target.value })}
                 placeholder="counselling_date"
-                className="rounded-xl bg-base px-3 py-2 font-mono text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+                className="px-3.5 py-2.5 font-mono text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
               />
             </Field>
 
@@ -265,7 +265,7 @@ export function ExtractionsTab({
                         onChange={(e) =>
                           update({ enumValues: field.enumValues.map((v, j) => (j === vi ? e.target.value : v)) })
                         }
-                        className="flex-1 rounded-lg bg-base px-2.5 py-1.5 text-xs text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+                        className="flex-1 px-2.5 py-1.5 text-xs text-ink outline-none dark:text-ink-dark rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
                       />
                       <button
                         type="button"
@@ -279,7 +279,7 @@ export function ExtractionsTab({
                   <button
                     type="button"
                     onClick={() => update({ enumValues: [...field.enumValues, ""] })}
-                    className="self-start text-xs font-medium text-accent-purple-600 hover:underline dark:text-accent-purple-300"
+                    className="self-start text-xs font-medium text-accent-violet-600 hover:underline dark:text-accent-violet-300"
                   >
                     + {t("agentStudio.builder.tabs.extractions.addEnumValue", "Add Enum Value")}
                   </button>
@@ -292,7 +292,7 @@ export function ExtractionsTab({
                 type="checkbox"
                 checked={field.required}
                 onChange={(e) => update({ required: e.target.checked })}
-                className="h-3.5 w-3.5 rounded accent-accent-teal-500"
+                className="h-3.5 w-3.5 rounded accent-accent-violet-500"
               />
               {t("agentStudio.builder.tabs.extractions.required", "Required — the analyst must return a value")}
             </label>
@@ -300,7 +300,7 @@ export function ExtractionsTab({
         )}
       />
 
-      <div className="rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+      <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
         <p className="mb-2 text-sm font-semibold text-ink dark:text-ink-dark">
           {t("agentStudio.builder.tabs.extractions.guidelines", "Configuration Guidelines")}
         </p>
@@ -310,7 +310,7 @@ export function ExtractionsTab({
             <ul className="flex flex-col gap-0.5">
               {group.items.map((item) => (
                 <li key={item} className="flex gap-1.5 text-xs text-ink-muted dark:text-ink-dark-muted">
-                  <span className="text-accent-teal-500">•</span>
+                  <span className="text-accent-violet-500">•</span>
                   {item}
                 </li>
               ))}

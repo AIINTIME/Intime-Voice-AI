@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { useT } from "@/lib/i18n/language-provider";
+import { Portal } from "@/components/ui/portal";
 
 export function CreateVersionModal({
   onCancel,
@@ -19,8 +20,9 @@ export function CreateVersionModal({
   const [notes, setNotes] = useState("");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-base p-6 shadow-2xl dark:bg-[#161B2E]">
+    <Portal>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+      <div className="w-full max-w-lg rounded-[22px] border border-white bg-white/95 p-6 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#161B2E]">
         <div className="mb-1 flex items-start justify-between">
           <h2 className="font-display text-lg font-bold text-ink dark:text-ink-dark">
             {t("agentStudio.builder.createVersion.title", "Create New Version")}
@@ -40,7 +42,7 @@ export function CreateVersionModal({
         </p>
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+          <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
             {t("agentStudio.builder.createVersion.notesLabel", "Version Notes")}
           </label>
           <textarea
@@ -52,7 +54,7 @@ export function CreateVersionModal({
               "agentStudio.builder.createVersion.notesPlaceholder",
               "What changed in this version? e.g. \"Updated prompt, added scholarship info\""
             )}
-            className="resize-none rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+            className="resize-none px-3.5 py-2.5 text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
           />
         </div>
 
@@ -78,5 +80,6 @@ export function CreateVersionModal({
         </div>
       </div>
     </div>
+    </Portal>
   );
 }

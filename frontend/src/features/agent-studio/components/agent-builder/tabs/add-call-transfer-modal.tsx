@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { Field, KeyValueRows, LabeledSelect, RadioGroup, SliderField, TextAreaField, Toggle } from "./shared";
 import type { CallTransfer } from "@/features/agent-studio/api/agents";
 import { useT } from "@/lib/i18n/language-provider";
+import { Portal } from "@/components/ui/portal";
 
 function toToolName(raw: string): string {
   return raw.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
@@ -57,8 +58,9 @@ export function AddCallTransferModal({
     draft.name.trim() !== "" && (draft.destinationMode === "dynamic" || draft.phoneNumber.trim() !== "");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="scrollbar-thin max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-base p-6 shadow-2xl dark:bg-[#161B2E]">
+    <Portal>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+      <div className="scrollbar-thin max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[22px] border border-white bg-white/95 p-6 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#161B2E]">
         <div className="mb-1 flex items-start justify-between">
           <h2 className="font-display text-lg font-bold text-ink dark:text-ink-dark">
             {t("agentStudio.builder.tabs.transfers.addCallTitle", "Add Call Transfer")}
@@ -82,7 +84,7 @@ export function AddCallTransferModal({
             <input
               value={draft.name}
               onChange={(e) => patch({ name: toToolName(e.target.value) })}
-              className="rounded-xl bg-base px-3 py-2 font-mono text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+              className="px-3.5 py-2.5 font-mono text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
             />
           </Field>
 
@@ -93,8 +95,8 @@ export function AddCallTransferModal({
             rows={2}
           />
 
-          <div className="flex flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+          <div className="flex flex-col gap-3 p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+            <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
               {t("agentStudio.builder.tabs.transfers.transferTo", "Transfer to")}
             </p>
             <RadioGroup
@@ -125,7 +127,7 @@ export function AddCallTransferModal({
                     onChange={(e) => patch({ phoneNumber: e.target.value })}
                     onBlur={() => draft.phoneFormat === "e164" && patch({ phoneNumber: toE164(draft.phoneNumber) })}
                     placeholder="+15551234567"
-                    className="flex-1 rounded-xl bg-base px-3 py-2 font-mono text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+                    className="flex-1 px-3.5 py-2.5 font-mono text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
                   />
                   <LabeledSelect
                     value={draft.phoneFormat}
@@ -141,7 +143,7 @@ export function AddCallTransferModal({
                     value={draft.extension}
                     onChange={(e) => patch({ extension: e.target.value })}
                     placeholder="e.g. 1024"
-                    className="rounded-xl bg-base px-3 py-2 font-mono text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+                    className="px-3.5 py-2.5 font-mono text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
                   />
                 </Field>
               </>
@@ -252,5 +254,6 @@ export function AddCallTransferModal({
         </div>
       </div>
     </div>
+    </Portal>
   );
 }

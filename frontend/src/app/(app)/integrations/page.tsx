@@ -16,6 +16,7 @@ import {
   type IntegrationRecord,
   type IntegrationHeader,
 } from "@/features/integrations/api/integrations";
+import { PageLoader } from "@/components/ui/loader";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
@@ -117,7 +118,7 @@ export default function IntegrationsPage() {
 
       <ContentRegion className="p-6">
         {loading ? (
-          <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("common.loading", "Loading…")}</p>
+          <PageLoader label={t("common.loading", "Loading…")} />
         ) : integrations.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
             <Cable className="text-ink-muted dark:text-ink-dark-muted" size={28} />

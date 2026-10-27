@@ -1,0 +1,146 @@
+"use client";
+
+import { useState } from "react";
+import { Bot, Phone, PhoneIncoming, PhoneOutgoing } from "lucide-react";
+import {
+  createAgentRoutingRule,
+  updateAgentRoutingRule,
+  type AgentRoutingRuleRecord,
+  type RoutingDirection,
+} from "@/features/telephony/api/agent-routing-rules";
+import type { PhoneNumberRecord } from "@/features/telephony/api/phone-numbers";
+import type { AgentRecord } from "@/features/agent-studio/api/agents";
+import { DialogFooter, FormField, GlassDialog, SelectField, Switch, extractErrorDetail } from "@/features/telephony/components/telephony-ui";
+import { useT } from "@/lib/i18n/language-provider";
+import { cn } from "@/lib/utils";
+
+/** The form mounts only while open, so its state initialises fresh from the props each time. */
+export function RoutingRuleModal(props: RoutingRuleModalProps) {
+  if (!props.open) return null;
+  return <RoutingRuleForm {...props} />;
+}
+
+interface RoutingRuleModalProps {
+  open: boolean;
+  editingRule: AgentRoutingRuleRecord | null;
+  /** Pre-selects (and keeps) this phone number when adding a mapping from a number's detail view. */
+  presetNumberId?: string;
+  agents: AgentRecord[];
+  numbers: PhoneNumberRecord[];
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+function RoutingRuleForm({
+  open,
+  editingRule,
+  presetNumberId,
+  agents,
+  numbers,
+  onClose,
+  onSaved,
+}: RoutingRuleModalProps) {
+  const t = useT();
+  const [agentId, setAgentId] = useState(editingRule?.agentId ?? "");
+  const [phoneNumberId, setPhoneNumberId] = useState(editingRule?.phoneNumberId ?? presetNumberId ?? "");
+  const [direction, setDirection] = useState<RoutingDirection>(editingRule?.direction ?? "inbound");
+  const [enabled, setEnabled] = useState(editingRule?.enabled ?? true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSave() {
+    if (!agentId || !phoneNumberId) {
+      setError(t("telephony.agentMapping.selectBoth", "Select both an agent and a phone number."));
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      if (editingRule) {
+        await updateAgentRoutingRule(editingRule.id, { agentId, phoneNumberId, direction, enabled });
+      } else {
+        await createAgentRoutingRule({ agentId, phoneNumberId, direction, enabled });
+      }
+      onSaved();
+      onClose();
+    } catch (e) {
+      setError(extractErrorDetail(e) ?? t("telephony.agentMapping.saveError", "Couldn't save this rule."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <GlassDialog
+      open={open}
+      onClose={onClose}
+      icon={Phone}
+      title={editingRule ? t("telephony.agentMapping.editRule", "Edit Routing Rule") : t("telephony.agentMapping.addRule", "Add Routing Rule")}
+      subtitle={t("telephony.agentMapping.modalSubtitle", "Tie an agent to a phone number for inbound or outbound calls.")}
+      footer={<DialogFooter onCancel={onClose} onConfirm={handleSave} saving={saving} confirmLabel={t("common.save", "Save")} />}
+    >
+      <FormField label={t("telephony.agentMapping.agent", "Agent")} required>
+        <SelectField icon={Bot} value={agentId} onChange={setAgentId}>
+          <option value="">{t("telephony.agentMapping.selectAgentPlaceholder", "Select an agent…")}</option>
+          {agents.map((agent) => (
+            <option key={agent.id} value={agent.id}>
+              {agent.name}
+            </option>
+          ))}
+        </SelectField>
+      </FormField>
+
+      <FormField
+        label={t("telephony.agentMapping.number", "Phone Number")}
+        required
+        hint={numbers.length === 0 ? t("telephony.agentMapping.noNumbersHint", "Add a number on the Phone Numbers tab first.") : undefined}
+      >
+        <SelectField icon={Phone} value={phoneNumberId} onChange={setPhoneNumberId}>
+          <option value="">{t("telephony.agentMapping.selectNumberPlaceholder", "Select a phone number…")}</option>
+          {numbers.map((number) => (
+            <option key={number.id} value={number.id}>
+              {number.number}
+              {number.label ? ` — ${number.label}` : ""}
+            </option>
+          ))}
+        </SelectField>
+      </FormField>
+
+      <FormField label={t("telephony.agentMapping.policy", "Policy")}>
+        <div className="grid grid-cols-2 gap-2.5">
+          {(["inbound", "outbound"] as RoutingDirection[]).map((dir) => {
+            const Icon = dir === "inbound" ? PhoneIncoming : PhoneOutgoing;
+            return (
+              <button
+                key={dir}
+                type="button"
+                onClick={() => setDirection(dir)}
+                aria-pressed={direction === dir}
+                className={cn(
+                  "flex h-12 items-center justify-center gap-2 rounded-[14px] border text-[13.5px] font-semibold transition-all",
+                  direction === dir
+                    ? "border-white/35 bg-gradient-accent text-white shadow-[0_10px_22px_rgba(37,99,235,0.32)]"
+                    : "border-white bg-white/70 text-ink hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark-muted dark:hover:bg-white/10"
+                )}
+              >
+                <Icon size={16} />
+                {dir === "inbound" ? t("telephony.agentMapping.handleInbound", "Handle Inbound") : t("telephony.agentMapping.handleOutbound", "Handle Outbound")}
+              </button>
+            );
+          })}
+        </div>
+      </FormField>
+
+      <div className="flex items-center justify-between gap-4 rounded-[14px] border border-white bg-white/50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
+        <span className="text-[14px] font-semibold text-ink dark:text-ink-dark">{t("telephony.agentMapping.ruleEnabled", "Enabled")}</span>
+        <Switch checked={enabled} onChange={setEnabled} label={t("telephony.agentMapping.ruleEnabled", "Enabled")} />
+      </div>
+
+      {error && (
+        <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text dark:text-status-danger">
+          {error}
+        </p>
+      )}
+    </GlassDialog>
+  );
+}

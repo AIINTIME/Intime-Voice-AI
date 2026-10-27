@@ -16,6 +16,7 @@ import {
   type EvaluatorRecord,
   type EvaluationCriterion,
 } from "@/features/evaluations/api/evaluators";
+import { PageLoader } from "@/components/ui/loader";
 
 function newCriterion(): EvaluationCriterion {
   return { id: "", name: "", description: "" };
@@ -90,7 +91,7 @@ export default function EvaluatorsPage() {
 
       <ContentRegion className="p-6">
         {loading ? (
-          <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("common.loading", "Loading…")}</p>
+          <PageLoader label={t("common.loading", "Loading…")} />
         ) : evaluators.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
             <ClipboardCheck className="text-ink-muted dark:text-ink-dark-muted" size={28} />

@@ -22,12 +22,13 @@ export function ScenarioResultPill({ result }: { result: ScenarioResult }) {
 export function AgentStatusPill({ status }: { status: AgentStatus }) {
   const t = useT();
   if (status === "active") return <StatusPill status="success">{t("agentStudio.badges.active", "Active")}</StatusPill>;
-  if (status === "paused") return <StatusPill status="warning">{t("agentStudio.badges.paused", "Paused")}</StatusPill>;
+  // "paused" is the stored value; to users it reads as Inactive (unpublished).
+  if (status === "paused") return <StatusPill status="danger">{t("agentStudio.badges.inactive", "Inactive")}</StatusPill>;
   return <StatusPill status="neutral">{t("agentStudio.badges.draft", "Draft")}</StatusPill>;
 }
 
 const AGENT_STATUS_OPTIONS: AgentStatus[] = ["draft", "active", "paused"];
-const AGENT_STATUS_LABELS: Record<AgentStatus, string> = { draft: "Draft", active: "Active", paused: "Paused" };
+const AGENT_STATUS_LABELS: Record<AgentStatus, string> = { draft: "Draft", active: "Active", paused: "Inactive" };
 
 /** Pill-styled status control — click anywhere on the pill to change status via a native (never-clipped) dropdown. */
 export function AgentStatusDropdown({ status, onChange }: { status: AgentStatus; onChange: (status: AgentStatus) => void }) {
@@ -43,7 +44,7 @@ export function AgentStatusDropdown({ status, onChange }: { status: AgentStatus;
       >
         {AGENT_STATUS_OPTIONS.map((opt) => (
           <option key={opt} value={opt}>
-            {t(`agentStudio.agents.list.status.${opt}`, AGENT_STATUS_LABELS[opt])}
+            {t(`agentStudio.agents.list.statusLabel.${opt}`, AGENT_STATUS_LABELS[opt])}
           </option>
         ))}
       </select>

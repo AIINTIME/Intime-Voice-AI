@@ -1,32 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PlayCircle, Wrench } from "lucide-react";
-import { Drawer } from "@/components/ui/drawer";
-import {
-  Field,
-  KeyValueRows,
-  LabeledSelect,
-  NumberField,
-  RepeatableList,
-  Toggle,
-} from "@/features/agent-studio/components/agent-builder/tabs/shared";
+import { Braces, ChevronDown, Database, FileText, Link2, Loader2, PlayCircle, Plus, Save, Trash2, Wrench, X } from "lucide-react";
+import { Portal } from "@/components/ui/portal";
 import { createTool, testTool, updateTool, type ToolInput, type ToolParameter, type ToolRecord } from "@/features/agent-studio/api/tools";
 import { useT } from "@/lib/i18n/language-provider";
+import { cn } from "@/lib/utils";
 
-const METHOD_OPTIONS = [
-  { value: "GET", label: "GET" },
-  { value: "POST", label: "POST" },
-  { value: "PUT", label: "PUT" },
-  { value: "PATCH", label: "PATCH" },
-  { value: "DELETE", label: "DELETE" },
-];
-
+const METHOD_OPTIONS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 const PARAM_TYPE_OPTIONS = [
-  { value: "string", label: "String" },
-  { value: "number", label: "Number" },
-  { value: "boolean", label: "Boolean" },
-];
+  { value: "string", label: "string" },
+  { value: "number", label: "number" },
+  { value: "boolean", label: "boolean" },
+] as const;
+
+const EMPTY_TOOL: ToolInput = { name: "", description: "", httpMethod: "POST", url: "", headers: [], parameters: [], timeoutMs: 10000 };
+const NAME_MAX = 50;
+const DESC_MAX = 500;
 
 function newParameter(): ToolParameter {
   return { name: "", type: "string", description: "", required: true };
@@ -38,9 +28,133 @@ function sampleArgument(p: ToolParameter): unknown {
   return "sample";
 }
 
-/** Real webhook Tool create/edit — the request this drawer's "Test" button fires is the exact
- *  same one a live call would make (see backend's app/services/tool_webhook.py), not a
- *  fabricated response. */
+// ---- building blocks ---------------------------------------------------------------------------
+
+const inputCls =
+  "w-full rounded-[12px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2 text-[13.5px] text-ink shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] outline-none transition-[border-color,box-shadow,background-color] placeholder:text-ink-muted/70 focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:placeholder:text-ink-dark-muted dark:focus:bg-white/10";
+
+const selectCls = cn(inputCls, "cursor-pointer appearance-none pr-9");
+
+/** Native <select> with a visible chevron (browsers hide it once appearance is reset). */
+function SelectBox({ className, children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <div className="relative">
+      <select {...props} className={cn(selectCls, className)}>
+        {children}
+      </select>
+      <ChevronDown size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted dark:text-ink-dark-muted" />
+    </div>
+  );
+}
+
+function SectionCard({
+  icon: Icon,
+  title,
+  hint,
+  action,
+  grow,
+  children,
+}: {
+  icon: React.ElementType;
+  title: string;
+  hint: string;
+  action?: React.ReactNode;
+  /** Stretch to fill the rest of its column so both columns end on the same line. */
+  grow?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={cn("flex flex-col rounded-[18px] border border-white bg-white/55 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none", grow && "flex-1")}>
+      <header className="flex items-center gap-3 border-b border-accent-violet-500/10 px-3.5 py-2.5 dark:border-white/10">
+        <span className="glass-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px]">
+          <Icon size={18} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-[15px] font-bold tracking-[-0.01em] text-ink dark:text-ink-dark">{title}</h3>
+          <p className="text-[12.5px] leading-snug text-ink-muted dark:text-ink-dark-muted">{hint}</p>
+        </div>
+        {action}
+      </header>
+      <div className="flex flex-1 flex-col gap-3 p-3.5">{children}</div>
+    </section>
+  );
+}
+
+function Label({ children, required }: { children: React.ReactNode; required?: boolean }) {
+  return (
+    <label className="mb-1 block text-[13px] font-semibold text-ink dark:text-ink-dark">
+      {children}
+      {required && <span className="ml-1 text-status-danger-text dark:text-status-danger">*</span>}
+    </label>
+  );
+}
+
+function OutlineAddButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border border-accent-violet-500/45 bg-white/70 px-3 text-[12.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white dark:border-accent-violet-400/40 dark:bg-white/5 dark:text-accent-violet-300 dark:hover:bg-white/10"
+    >
+      <Plus size={14} /> {children}
+    </button>
+  );
+}
+
+function RemoveButton({ onClick, label }: { onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[#ef4444]/25 bg-[#ef4444]/10 text-[#dc2626] transition-colors hover:bg-[#ef4444]/20 dark:text-[#fca5a5]"
+    >
+      <Trash2 size={15} />
+    </button>
+  );
+}
+
+function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        "relative h-6 w-[46px] shrink-0 overflow-hidden rounded-full border transition-colors duration-200",
+        checked ? "border-transparent bg-gradient-accent" : "border-accent-violet-500/20 bg-ink/10 dark:bg-white/15"
+      )}
+    >
+      <span
+        className={cn(
+          "absolute top-1/2 h-[18px] w-[18px] -translate-y-1/2 rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.25)] transition-[left] duration-200",
+          checked ? "left-[24px]" : "left-0.5"
+        )}
+      />
+    </button>
+  );
+}
+
+function TableShell({ heads, cols, children }: { heads: string[]; cols: string; children: React.ReactNode }) {
+  return (
+    <div className="overflow-hidden rounded-[14px] border border-white bg-white/50 dark:border-white/10 dark:bg-white/[0.03]">
+      <div className={cn("grid items-center gap-2 bg-accent-violet-500/[0.07] px-3 py-2.5 text-[12.5px] font-bold text-[#34507c] dark:bg-white/[0.06] dark:text-ink-dark-muted", cols)}>
+        {heads.map((h, i) => (
+          <span key={`${h}-${i}`}>{h}</span>
+        ))}
+      </div>
+      <div className="flex flex-col gap-2 p-3">{children}</div>
+    </div>
+  );
+}
+
+// ---- dialog ------------------------------------------------------------------------------------
+
+/** Create / edit a webhook Tool. The "Test" button fires the exact request a live call would make
+ *  (see the backend's app/services/tool_webhook.py), not a fabricated response. */
 export function ToolEditorDrawer({
   open,
   tool,
@@ -53,9 +167,7 @@ export function ToolEditorDrawer({
   onSaved: (tool: ToolRecord) => void;
 }) {
   const t = useT();
-  const [form, setForm] = useState<ToolInput>(
-    tool ?? { name: "", description: "", httpMethod: "POST", url: "", headers: [], parameters: [], timeoutMs: 10000 }
-  );
+  const [form, setForm] = useState<ToolInput>(tool ?? EMPTY_TOOL);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
@@ -63,15 +175,28 @@ export function ToolEditorDrawer({
 
   useEffect(() => {
     if (open) {
-      setForm(tool ?? { name: "", description: "", httpMethod: "POST", url: "", headers: [], parameters: [], timeoutMs: 10000 });
+      setForm(tool ?? EMPTY_TOOL);
       setError(null);
       setTestResult(null);
     }
   }, [open, tool]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
   function update(patch: Partial<ToolInput>) {
     setForm((p) => ({ ...p, ...patch }));
   }
+  const setHeader = (i: number, patch: Partial<ToolInput["headers"][number]>) =>
+    update({ headers: form.headers.map((h, j) => (j === i ? { ...h, ...patch } : h)) });
+  const setParam = (i: number, patch: Partial<ToolParameter>) =>
+    update({ parameters: form.parameters.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
 
   async function handleSave() {
     if (!form.name.trim() || !form.url.trim()) {
@@ -106,133 +231,252 @@ export function ToolEditorDrawer({
     }
   }
 
+  const isEdit = Boolean(tool);
+
   return (
-    <Drawer open={open} onClose={onClose} title={tool ? tool.name : t("agentStudio.tools.editor.newTool", "New Tool")} width="w-[600px]">
-      <div className="flex h-full flex-col gap-4 overflow-y-auto p-6">
-        <Field label={t("agentStudio.tools.editor.name", "Name")}>
-          <input
-            value={form.name}
-            onChange={(e) => update({ name: e.target.value })}
-            placeholder="check_application_status"
-            className="rounded-xl bg-base px-3 py-2 font-mono text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
-          />
-        </Field>
-
-        <Field
-          label={t("agentStudio.tools.editor.description", "Description")}
-          hint={t("agentStudio.tools.editor.descriptionHint", "Tells the LLM what this tool does and when to call it.")}
+    <Portal>
+      {/* centred over the page content (to the right of the sidebar), not the whole window */}
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 sm:p-6 lg:pl-[272px]">
+        <div className="absolute inset-0" onClick={onClose} />
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="relative flex max-h-[92vh] w-full max-w-[1180px] flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95"
         >
-          <textarea
-            value={form.description}
-            onChange={(e) => update({ description: e.target.value })}
-            rows={2}
-            className="scrollbar-thin w-full resize-none rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
-          />
-        </Field>
-
-        <div className="grid grid-cols-[120px_1fr] gap-3">
-          <Field label={t("agentStudio.tools.editor.method", "Method")}>
-            <LabeledSelect value={form.httpMethod} onChange={(v) => update({ httpMethod: v as ToolInput["httpMethod"] })} options={METHOD_OPTIONS} />
-          </Field>
-          <Field label={t("agentStudio.tools.editor.url", "URL")}>
-            <input
-              value={form.url}
-              onChange={(e) => update({ url: e.target.value })}
-              placeholder="https://api.example.com/webhook"
-              className="w-full rounded-xl bg-base px-3 py-2 font-mono text-xs text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
-            />
-          </Field>
-        </div>
-
-        <NumberField
-          label={t("agentStudio.tools.editor.timeout", "Timeout (ms)")}
-          value={form.timeoutMs}
-          onChange={(v) => update({ timeoutMs: v })}
-          min={1000}
-          step={1000}
-        />
-
-        <KeyValueRows
-          label={t("agentStudio.tools.editor.headers", "HTTP Headers")}
-          rows={form.headers}
-          onChange={(rows) => update({ headers: rows })}
-          emptyLabel={t("agentStudio.tools.editor.noHeaders", "No headers configured")}
-          addLabel={t("agentStudio.tools.editor.addHeader", "Add Header")}
-        />
-
-        <div className="flex flex-col gap-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
-            {t("agentStudio.tools.editor.parameters", "Parameters")}
-          </p>
-          <RepeatableList<ToolParameter>
-            items={form.parameters}
-            onChange={(next) => update({ parameters: next })}
-            makeNew={newParameter}
-            addLabel={t("agentStudio.tools.editor.addParameter", "Add Parameter")}
-            emptyIcon={Wrench}
-            emptyBody={t("agentStudio.tools.editor.noParameters", "No parameters — the agent will call this tool with no arguments.")}
-            itemTitle={(p) => p.name || t("agentStudio.tools.editor.unnamedParameter", "Unnamed parameter")}
-            renderItem={(p, updateParam) => (
-              <>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    value={p.name}
-                    onChange={(e) => updateParam({ name: e.target.value })}
-                    placeholder={t("agentStudio.tools.editor.parameterName", "parameter_name")}
-                    className="rounded-lg bg-base px-2.5 py-1.5 font-mono text-xs text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
-                  />
-                  <LabeledSelect value={p.type} onChange={(v) => updateParam({ type: v as ToolParameter["type"] })} options={PARAM_TYPE_OPTIONS} />
-                </div>
-                <input
-                  value={p.description}
-                  onChange={(e) => updateParam({ description: e.target.value })}
-                  placeholder={t("agentStudio.tools.editor.parameterDescription", "What this parameter means (helps the LLM fill it in)")}
-                  className="rounded-lg bg-base px-2.5 py-1.5 text-xs text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
-                />
-                <Toggle
-                  label={t("agentStudio.tools.editor.required", "Required")}
-                  checked={p.required}
-                  onChange={(v) => updateParam({ required: v })}
-                />
-              </>
-            )}
-          />
-        </div>
-
-        {tool && (
-          <div className="flex flex-col gap-2 border-t border-ink/10 pt-4 dark:border-white/10">
+          {/* header */}
+          <div className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-3 dark:border-white/10">
+            <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(145deg,#4f9bff,#2563eb)] text-white shadow-[0_12px_24px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]">
+              <Wrench size={24} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate font-display text-[22px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">
+                {isEdit ? tool!.name : t("agentStudio.tools.editor.createTitle", "Create New Tool")}
+              </h2>
+              <p className="text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+                {isEdit
+                  ? t("agentStudio.tools.editor.editSubtitle", "Update how your agents call this external API or service.")
+                  : t("agentStudio.tools.editor.createSubtitle", "Create a new tool to let your agents call external APIs or services.")}
+              </p>
+            </div>
             <button
-              onClick={handleTest}
-              disabled={testing || !form.url}
-              className="flex items-center justify-center gap-2 rounded-xl bg-accent-teal-50 px-4 py-2 text-sm font-medium text-accent-teal-700 hover:brightness-95 disabled:opacity-50 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
+              type="button"
+              onClick={onClose}
+              aria-label={t("common.close", "Close")}
+              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
             >
-              <PlayCircle size={15} />
-              {testing ? t("agentStudio.tools.editor.testing", "Testing…") : t("agentStudio.tools.editor.test", "Test with sample arguments")}
+              <X size={20} />
             </button>
-            {testResult && (
-              <pre className="scrollbar-thin overflow-x-auto rounded-xl bg-[#0F1220] px-4 py-3 font-mono text-xs text-accent-teal-300">{testResult}</pre>
-            )}
           </div>
-        )}
 
-        {error && <p className="text-xs text-status-danger-text dark:text-status-danger">{error}</p>}
+          {/* body */}
+          <div className="scrollbar-thin grid min-h-0 flex-1 grid-cols-1 content-start gap-3.5 overflow-y-auto p-5 lg:grid-cols-2 lg:items-stretch">
+            <div className="flex flex-col gap-3.5">
+              <SectionCard
+                icon={FileText}
+                title={t("agentStudio.tools.editor.basicInfo", "Basic Information")}
+                hint={t("agentStudio.tools.editor.basicInfoHint", "Provide a name and description for your tool.")}
+              >
+                <div className="flex flex-col gap-3">
+                  <div>
+                    <Label required>{t("agentStudio.tools.editor.name", "Name")}</Label>
+                    <input
+                      value={form.name}
+                      maxLength={NAME_MAX}
+                      onChange={(e) => update({ name: e.target.value })}
+                      placeholder="check_application_status"
+                      className={inputCls}
+                    />
+                    <p className="mt-1 flex justify-between gap-2 text-[12px] text-ink-muted dark:text-ink-dark-muted">
+                      <span>{t("agentStudio.tools.editor.nameHint", "Use lowercase letters, numbers and underscores.")}</span>
+                      <span className="shrink-0">
+                        {form.name.length}/{NAME_MAX}
+                      </span>
+                    </p>
+                  </div>
+                  <div>
+                    <Label required>{t("agentStudio.tools.editor.description", "Description")}</Label>
+                    <textarea
+                      value={form.description}
+                      maxLength={DESC_MAX}
+                      rows={4}
+                      onChange={(e) => update({ description: e.target.value })}
+                      placeholder={t("agentStudio.tools.editor.descriptionPlaceholder", "Describe what this tool does and when the agent should call it…")}
+                      className={cn(inputCls, "scrollbar-thin min-h-[110px] resize-y leading-relaxed")}
+                    />
+                    <p className="mt-1 text-right text-[12px] text-ink-muted dark:text-ink-dark-muted">
+                      {form.description.length}/{DESC_MAX}
+                    </p>
+                  </div>
+                </div>
+              </SectionCard>
 
-        <div className="mt-auto flex justify-end gap-2 border-t border-ink/10 pt-4 dark:border-white/10">
-          <button
-            onClick={onClose}
-            className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 dark:text-ink-dark-muted dark:hover:bg-white/10"
-          >
-            {t("common.cancel", "Cancel")}
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="rounded-xl bg-accent-blue-500 px-4 py-2 text-sm font-medium text-white hover:brightness-95 disabled:opacity-50"
-          >
-            {saving ? t("common.saving", "Saving…") : t("common.save", "Save")}
-          </button>
+              <SectionCard
+                grow
+                icon={Database}
+                title={t("agentStudio.tools.editor.headersTitle", "HTTP Headers (Optional)")}
+                hint={t("agentStudio.tools.editor.headersHint", "Add custom headers to be sent with the request.")}
+                action={
+                  <OutlineAddButton onClick={() => update({ headers: [...form.headers, { key: "", value: "" }] })}>
+                    {t("agentStudio.tools.editor.addHeader", "Add Header")}
+                  </OutlineAddButton>
+                }
+              >
+                {form.headers.length === 0 ? (
+                  <p className="flex flex-1 items-center justify-center rounded-[14px] border border-dashed border-accent-violet-500/25 bg-white/40 px-4 py-5 text-center text-[13px] text-ink-muted dark:border-white/15 dark:bg-white/[0.03] dark:text-ink-dark-muted">
+                    {t("agentStudio.tools.editor.noHeaders", "No headers configured")}
+                  </p>
+                ) : (
+                  <TableShell heads={["Key", "Value", ""]} cols="grid-cols-[1fr_1.3fr_36px]">
+                    {form.headers.map((h, i) => (
+                      <div key={i} className="grid grid-cols-[1fr_1.3fr_36px] items-center gap-2">
+                        <input value={h.key} onChange={(e) => setHeader(i, { key: e.target.value })} placeholder="Authorization" className={cn(inputCls, "py-2")} />
+                        <input value={h.value} onChange={(e) => setHeader(i, { value: e.target.value })} placeholder="Bearer your-token" className={cn(inputCls, "py-2")} />
+                        <RemoveButton label={t("common.delete", "Delete")} onClick={() => update({ headers: form.headers.filter((_, j) => j !== i) })} />
+                      </div>
+                    ))}
+                  </TableShell>
+                )}
+              </SectionCard>
+            </div>
+
+            <div className="flex flex-col gap-3.5">
+              <SectionCard
+                icon={Link2}
+                title={t("agentStudio.tools.editor.apiConfig", "API Configuration")}
+                hint={t("agentStudio.tools.editor.apiConfigHint", "Set the endpoint and request configuration.")}
+              >
+                <div className="grid grid-cols-[150px_1fr] gap-3">
+                  <div>
+                    <Label required>{t("agentStudio.tools.editor.method", "HTTP Method")}</Label>
+                    <SelectBox
+                      value={form.httpMethod}
+                      onChange={(e) => update({ httpMethod: e.target.value as ToolInput["httpMethod"] })}
+                    >
+                      {METHOD_OPTIONS.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </SelectBox>
+                  </div>
+                  <div>
+                    <Label required>{t("agentStudio.tools.editor.url", "URL")}</Label>
+                    <input
+                      value={form.url}
+                      onChange={(e) => update({ url: e.target.value })}
+                      placeholder="https://api.example.com/webhook"
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <Label required>{t("agentStudio.tools.editor.timeout", "Timeout (ms)")}</Label>
+                  <input
+                    type="number"
+                    min={1000}
+                    step={1000}
+                    value={form.timeoutMs}
+                    onChange={(e) => update({ timeoutMs: Number(e.target.value) })}
+                    className={inputCls}
+                  />
+                  <p className="mt-1 text-[12px] text-ink-muted dark:text-ink-dark-muted">
+                    {t("agentStudio.tools.editor.timeoutHint", "Maximum time to wait for a response from the API.")}
+                  </p>
+                </div>
+              </SectionCard>
+              <SectionCard
+                grow
+                icon={Braces}
+                title={t("agentStudio.tools.editor.parametersTitle", "Parameters (Optional)")}
+                hint={t("agentStudio.tools.editor.parametersHint", "Define the input parameters that the agent will provide when calling this tool.")}
+                action={
+                  <OutlineAddButton onClick={() => update({ parameters: [...form.parameters, newParameter()] })}>
+                    {t("agentStudio.tools.editor.addParameter", "Add Parameter")}
+                  </OutlineAddButton>
+                }
+              >
+                {form.parameters.length === 0 ? (
+                  <p className="flex flex-1 items-center justify-center rounded-[14px] border border-dashed border-accent-violet-500/25 bg-white/40 px-4 py-5 text-center text-[13px] text-ink-muted dark:border-white/15 dark:bg-white/[0.03] dark:text-ink-dark-muted">
+                    {t("agentStudio.tools.editor.noParameters", "No parameters — the agent will call this tool with no arguments.")}
+                  </p>
+                ) : (
+                  <TableShell heads={["Name", "Type", "Description", "Required", ""]} cols="grid-cols-[1.1fr_0.95fr_1.4fr_58px_36px]">
+                    {form.parameters.map((p, i) => (
+                      <div key={i} className="grid grid-cols-[1.1fr_0.95fr_1.4fr_58px_36px] items-center gap-2">
+                        <input value={p.name} onChange={(e) => setParam(i, { name: e.target.value })} placeholder="application_id" className={cn(inputCls, "py-2")} />
+                        <SelectBox value={p.type} onChange={(e) => setParam(i, { type: e.target.value as ToolParameter["type"] })} className="py-2">
+                          {PARAM_TYPE_OPTIONS.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </SelectBox>
+                        <input value={p.description} onChange={(e) => setParam(i, { description: e.target.value })} placeholder="e.g. Unique application ID" className={cn(inputCls, "py-2")} />
+                        <Switch checked={p.required} onChange={(v) => setParam(i, { required: v })} label={t("agentStudio.tools.editor.required", "Required")} />
+                        <RemoveButton label={t("common.delete", "Delete")} onClick={() => update({ parameters: form.parameters.filter((_, j) => j !== i) })} />
+                      </div>
+                    ))}
+                  </TableShell>
+                )}
+              </SectionCard>
+
+              {isEdit && (
+                <SectionCard
+                  icon={PlayCircle}
+                  title={t("agentStudio.tools.editor.testTitle", "Test Tool")}
+                  hint={t("agentStudio.tools.editor.testHint", "Send a real request using sample arguments.")}
+                  action={
+                    <button
+                      type="button"
+                      onClick={handleTest}
+                      disabled={testing || !form.url}
+                      className="flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border border-accent-violet-500/45 bg-white/70 px-3 text-[12.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white disabled:opacity-50 dark:border-accent-violet-400/40 dark:bg-white/5 dark:text-accent-violet-300"
+                    >
+                      {testing ? <Loader2 size={14} className="animate-spin" /> : <PlayCircle size={14} />}
+                      {testing ? t("agentStudio.tools.editor.testing", "Testing…") : t("agentStudio.tools.editor.test", "Run test")}
+                    </button>
+                  }
+                >
+                  {testResult ? (
+                    <pre className="scrollbar-thin max-h-56 overflow-auto rounded-[12px] bg-[#0F1220] px-4 py-3 font-mono text-xs text-accent-violet-300">{testResult}</pre>
+                  ) : (
+                    <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                      {t("agentStudio.tools.editor.testEmpty", "The response will appear here.")}
+                    </p>
+                  )}
+                </SectionCard>
+              )}
+            </div>
+          </div>
+
+          {/* footer */}
+          <div className="flex shrink-0 items-center gap-3 border-t border-accent-violet-500/10 px-6 py-3 dark:border-white/10">
+            {error && <p className="min-w-0 flex-1 text-[13px] text-status-danger-text dark:text-status-danger">{error}</p>}
+            <div className="ml-auto flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="h-10 rounded-[13px] border border-white bg-white/80 px-6 text-[13.5px] font-semibold text-ink shadow-[0_4px_12px_rgba(37,99,235,0.08)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:hover:bg-white/10"
+              >
+                {t("common.cancel", "Cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="flex h-10 items-center gap-2 rounded-[13px] border border-white/35 bg-gradient-accent px-6 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105 disabled:opacity-50"
+              >
+                {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+                {saving
+                  ? t("common.saving", "Saving…")
+                  : isEdit
+                    ? t("agentStudio.tools.editor.saveChanges", "Save Changes")
+                    : t("agentStudio.tools.editor.createTool", "Create Tool")}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
-    </Drawer>
+    </Portal>
   );
 }

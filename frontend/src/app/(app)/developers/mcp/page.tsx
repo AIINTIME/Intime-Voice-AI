@@ -2,14 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowUpRight, RotateCw, Server } from "lucide-react";
-import {
-  DevelopersPageHeader,
-  ContentRegion,
-  CodeBlock,
-} from "@/features/developers/components/developers-shell";
-import { Modal } from "@/components/ui/modal";
+import { ArrowUpRight, BarChart3, Boxes, KeyRound, Link2, Megaphone, Phone, RotateCw, ShieldAlert, Users } from "lucide-react";
+import { DevelopersPageHeader, CodeBlock } from "@/features/developers/components/developers-shell";
+import { DialogFooter, GlassDialog, Switch, glassButtonCls } from "@/features/telephony/components/telephony-ui";
+import { avatarTone } from "@/features/calls/lib/tones";
 import { useT } from "@/lib/i18n/language-provider";
+import { cn } from "@/lib/utils";
 import {
   mcpConfig,
   mcpToolGroups as initialToolGroups,
@@ -17,6 +15,19 @@ import {
   fmtRelative,
   type MCPToolGroup,
 } from "@/features/developers/data/developers";
+
+// One icon + colour per tool group.
+const groupVisuals: Record<string, { icon: typeof Phone; tile: string }> = {
+  calls: { icon: Phone, tile: "bg-accent-blue-500/10 text-accent-blue-600 dark:text-accent-blue-300" },
+  contacts: { icon: Users, tile: "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success" },
+  campaigns: { icon: Megaphone, tile: "bg-accent-violet-500/10 text-accent-violet-600 dark:text-accent-violet-300" },
+  agents: { icon: BarChart3, tile: "bg-[#f59e0b]/[0.14] text-[#d97706] dark:text-[#fcd34d]" },
+  compliance: { icon: ShieldAlert, tile: "bg-[#ef4444]/10 text-[#dc2626] dark:text-[#fca5a5]" },
+};
+
+function clientInitials(label: string) {
+  return label.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+}
 
 export default function McpPage() {
   const t = useT();
@@ -35,167 +46,144 @@ export default function McpPage() {
     setRotateOpen(false);
   };
 
+  const clientCount = mcpConnectedClients.length;
+
   return (
     <>
-      <DevelopersPageHeader title={t("developers.mcp.title", "MCP")} subtitle={t("developers.mcp.subtitle", "Developers")} />
+      <DevelopersPageHeader
+        icon={<Boxes size={24} />}
+        title={t("developers.mcp.title", "MCP")}
+        subtitle={t("developers.mcp.pageSubtitle", "Configure Model Context Protocol to connect InTime with external tools and data sources.")}
+      />
 
-      <ContentRegion className="px-6 py-5">
-        <div className="mb-5 flex items-start gap-3 rounded-xl border border-graphite/15 bg-graphite/[0.03] px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-          <Server size={16} className="mt-0.5 shrink-0 text-accent-cyan-600 dark:text-accent-cyan-400" />
-          <div>
-            <p className="text-sm font-semibold text-ink dark:text-ink-dark">{t("developers.mcp.serverBanner.title", "VoiceOps MCP Server")}</p>
-            <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        {/* ---- server banner ---- */}
+        <section className="glass-card flex items-center gap-4 p-5">
+          <span className="glass-tile flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-accent-blue-600 dark:text-accent-blue-300">
+            <Boxes size={26} />
+          </span>
+          <div className="min-w-0">
+            <h3 className="font-display text-[19px] font-bold tracking-[-0.01em] text-ink dark:text-ink-dark">{t("developers.mcp.serverBanner.title", "VoiceOps MCP Server")}</h3>
+            <p className="mt-1 text-[13.5px] leading-relaxed text-ink-muted dark:text-ink-dark-muted">
               {t("developers.mcp.serverBanner.descriptionPrefix", "This is VoiceOps")} <em>{t("developers.mcp.serverBanner.actingAs", "acting as")}</em>{" "}
               {t(
                 "developers.mcp.serverBanner.descriptionMiddle",
                 "an MCP server so tools like Claude Code and Antigravity can query live platform data directly. Not to be confused with"
               )}{" "}
-              <Link href="/agent-studio/mcps" className="text-accent-cyan-700 hover:underline dark:text-accent-cyan-300">
+              <Link href="/agent-studio/mcps" className="font-semibold text-accent-blue-600 hover:underline dark:text-accent-blue-300">
                 {t("developers.mcp.serverBanner.agentStudioMcpsLink", "Agent Studio → MCPs")}
               </Link>
               {t("developers.mcp.serverBanner.descriptionSuffix", ", which is a registry of external MCP servers your agents call out to.")}
             </p>
           </div>
-        </div>
+        </section>
 
-        <div className="flex max-w-2xl flex-col gap-6">
-          <div>
-            <p className="mb-1.5 text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
-              {t("developers.mcp.serverEndpoint", "Server endpoint — paste this into your MCP client config")}
-            </p>
-            <CodeBlock value={mcpConfig.endpointUrl} />
-          </div>
+        {/* ---- endpoint + token ---- */}
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <section className="glass-card p-5">
+            <p className="mb-2.5 text-[14px] font-semibold text-ink dark:text-ink-dark">{t("developers.mcp.serverEndpointLabel", "Server Endpoint")}</p>
+            <CodeBlock value={mcpConfig.endpointUrl} icon={<Link2 size={17} />} className="py-3" />
+            <p className="mt-2 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">{t("developers.mcp.serverEndpoint", "Server endpoint — paste this into your MCP client config")}</p>
+          </section>
 
-          <div>
-            <p className="mb-1.5 text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("developers.mcp.authToken", "Auth token")}</p>
+          <section className="glass-card p-5">
+            <p className="mb-2.5 text-[14px] font-semibold text-ink dark:text-ink-dark">{t("developers.mcp.authToken", "Auth Token")}</p>
             <div className="flex items-center gap-3">
               <CodeBlock
                 value={currentToken}
                 masked={mcpConfig.authTokenMasked}
                 revealed={tokenRevealed}
                 onToggleReveal={() => setTokenRevealed((r) => !r)}
-                className="flex-1"
+                icon={<KeyRound size={17} />}
+                className="min-w-0 flex-1 py-3"
               />
-              <button
-                onClick={() => setRotateOpen(true)}
-                className="flex shrink-0 items-center gap-1.5 rounded-xl bg-base px-3 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink active:shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark"
-              >
-                <RotateCw size={13} /> {t("developers.mcp.rotateToken", "Rotate Token")}
+              <button type="button" onClick={() => setRotateOpen(true)} className={cn(glassButtonCls, "shrink-0")}>
+                <RotateCw size={15} /> {t("developers.mcp.rotateToken", "Rotate Token")}
               </button>
+            </div>
+          </section>
+        </div>
+
+        {/* ---- tool groups ---- */}
+        <section className="glass-card p-5">
+          <h3 className="font-display text-[19px] font-bold tracking-[-0.01em] text-ink dark:text-ink-dark">{t("developers.mcp.toolGroups", "Tool Groups")}</h3>
+          <p className="mt-0.5 text-[13px] text-ink-muted dark:text-ink-dark-muted">{t("developers.mcp.exposedToolGroups", "Select which platform data and actions the MCP server can access.")}</p>
+          <div className="mt-4 overflow-hidden rounded-[16px] border border-white bg-white/45 dark:border-white/10 dark:bg-white/[0.03]">
+            {toolGroups.map((g) => {
+              const visual = groupVisuals[g.key] ?? groupVisuals.calls;
+              const Icon = visual.icon;
+              return (
+                <div key={g.key} className="flex items-center gap-4 border-b border-accent-violet-500/[0.07] px-4 py-3.5 last:border-b-0 dark:border-white/[0.06]">
+                  <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px]", visual.tile)}>
+                    <Icon size={22} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[14.5px] font-bold text-ink dark:text-ink-dark">{g.label}</p>
+                    <p className="text-[13px] text-ink-muted dark:text-ink-dark-muted">{g.description}</p>
+                  </div>
+                  <Switch checked={g.enabled} onChange={() => toggleGroup(g.key)} label={g.label} />
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ---- connected clients ---- */}
+        <section className="glass-card p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="font-display text-[19px] font-bold tracking-[-0.01em] text-ink dark:text-ink-dark">{t("developers.mcp.connectedClients", "Connected Clients")}</h3>
+            <div className="flex items-center gap-4 text-[13px]">
+              <Link href="/evaluations/audit-logs" className="flex items-center gap-1 font-semibold text-accent-blue-600 hover:underline dark:text-accent-blue-300">
+                {t("developers.mcp.fullTrailLink", "Full trail in Audit Logs")} <ArrowUpRight size={13} />
+              </Link>
+              <span className="flex items-center gap-2 text-ink-muted dark:text-ink-dark-muted">
+                <span className="h-2 w-2 rounded-full bg-status-success" />
+                {clientCount} {clientCount === 1 ? t("developers.mcp.clientConnected", "client connected") : t("developers.mcp.clientsConnected", "clients connected")}
+              </span>
             </div>
           </div>
 
-          <div>
-            <p className="mb-2 text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("developers.mcp.exposedToolGroups", "Exposed tool groups")}</p>
-            <div className="flex flex-col divide-y divide-ink/10 rounded-xl border border-ink/10 dark:divide-white/10 dark:border-white/10">
-              {toolGroups.map((g) => (
-                <div key={g.key} className="flex items-center justify-between gap-4 px-4 py-3">
-                  <div>
-                    <p className="text-sm font-medium text-ink dark:text-ink-dark">{g.label}</p>
-                    <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{g.description}</p>
+          {clientCount === 0 ? (
+            <p className="py-8 text-center text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{t("developers.mcp.table.empty", "No clients have connected yet.")}</p>
+          ) : (
+            <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
+              {mcpConnectedClients.map((c) => (
+                <div key={c.id} className="flex items-center gap-4 rounded-[16px] border border-white bg-white/55 p-4 dark:border-white/10 dark:bg-white/[0.04]">
+                  <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] text-[14px] font-bold", avatarTone(c.clientLabel))}>{clientInitials(c.clientLabel)}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14.5px] font-bold text-ink dark:text-ink-dark" title={c.clientLabel}>
+                      {c.clientLabel}
+                    </p>
+                    <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                      {t("developers.mcp.connected", "Connected")} {fmtRelative(c.lastConnectedAt)}
+                    </p>
                   </div>
-                  <button
-                    role="switch"
-                    aria-checked={g.enabled}
-                    onClick={() => toggleGroup(g.key)}
-                    className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ease-soft ${
-                      g.enabled ? "bg-accent-cyan-500" : "bg-ink/15 dark:bg-white/15"
-                    }`}
-                  >
-                    <span
-                      className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ease-soft ${
-                        g.enabled ? "translate-x-5" : "translate-x-0"
-                      }`}
-                    />
-                  </button>
+                  <span className="shrink-0 rounded-full border border-accent-blue-500/25 bg-accent-blue-500/10 px-3 py-1 text-[12px] font-semibold text-accent-blue-700 dark:text-accent-blue-300">
+                    {c.toolCallsCount7d} {t("developers.mcp.toolCalls7d", "tool calls (7d)")}
+                  </span>
                 </div>
               ))}
             </div>
-          </div>
+          )}
+        </section>
+      </div>
 
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("developers.mcp.connectedClients", "Connected clients")}</p>
-              <Link
-                href="/evaluations/audit-logs"
-                className="flex items-center gap-1 text-xs font-medium text-accent-cyan-700 hover:underline dark:text-accent-cyan-300"
-              >
-                {t("developers.mcp.fullTrailLink", "Full trail in Audit Logs")} <ArrowUpRight size={12} />
-              </Link>
-            </div>
-            <table className="w-full table-fixed border-collapse text-sm">
-              <colgroup>
-                <col className="w-[50%]" />
-                <col className="w-[25%]" />
-                <col className="w-[25%]" />
-              </colgroup>
-              <thead>
-                <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-                  <th className="px-3 py-2.5 font-medium">{t("developers.mcp.table.clientLabel", "Client Label")}</th>
-                  <th className="px-3 py-2.5 font-medium">{t("developers.mcp.table.lastConnected", "Last Connected")}</th>
-                  <th className="px-3 py-2.5 font-medium">{t("developers.mcp.table.toolCalls7d", "Tool Calls (7d)")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mcpConnectedClients.map((c) => (
-                  <tr key={c.id} className="border-b border-ink/10 dark:border-white/10">
-                    <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={c.clientLabel}>
-                      {c.clientLabel}
-                    </td>
-                    <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">
-                      {fmtRelative(c.lastConnectedAt)}
-                    </td>
-                    <td className="px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{c.toolCallsCount7d}</td>
-                  </tr>
-                ))}
-                {mcpConnectedClients.length === 0 && (
-                  <tr>
-                    <td colSpan={3} className="px-3 py-8 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
-                      {t("developers.mcp.table.empty", "No clients have connected yet.")}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </ContentRegion>
-
-      <Modal
+      <GlassDialog
         open={rotateOpen}
         onClose={() => setRotateOpen(false)}
+        icon={RotateCw}
+        width="max-w-[480px]"
         title={t("developers.mcp.rotateModal.title", "Rotate MCP Token")}
-        width="max-w-md"
-        footer={
-          <>
-            <button
-              onClick={() => setRotateOpen(false)}
-              className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted"
-            >
-              {t("common.cancel", "Cancel")}
-            </button>
-            <button
-              onClick={handleRotate}
-              className="rounded-xl bg-status-danger px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-95 dark:shadow-none"
-            >
-              {t("developers.mcp.rotateToken", "Rotate Token")}
-            </button>
-          </>
-        }
+        footer={<DialogFooter danger onCancel={() => setRotateOpen(false)} onConfirm={handleRotate} confirmLabel={t("developers.mcp.rotateToken", "Rotate Token")} />}
       >
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-status-danger-bg dark:bg-status-danger/15">
-            <AlertTriangle size={15} className="text-status-danger-text dark:text-status-danger" />
-          </div>
-          <p className="text-sm text-ink dark:text-ink-dark">
-            {t("developers.mcp.rotateModal.warningPrefix", "The old token is invalidated immediately. All")} {mcpConnectedClients.length}{" "}
-            {t(
-              "developers.mcp.rotateModal.warningSuffix",
-              "currently-connected clients (Claude Code, Antigravity sessions) will fail on their next call until they're updated with the new token."
-            )}
-          </p>
-        </div>
-      </Modal>
+        <p className="text-[14px] text-ink dark:text-ink-dark">
+          {t("developers.mcp.rotateModal.warningPrefix", "The old token is invalidated immediately. All")} {clientCount}{" "}
+          {t(
+            "developers.mcp.rotateModal.warningSuffix",
+            "currently-connected clients (Claude Code, Antigravity sessions) will fail on their next call until they're updated with the new token."
+          )}
+        </p>
+      </GlassDialog>
     </>
   );
 }

@@ -1,221 +1,144 @@
-export const kpis = [
-  {
-    label: "Total Calls Today",
-    value: "1,842",
-    trend: "+12.4%",
-    trendUp: true,
-    icon: "Phone" as const,
-    spark: [12, 18, 14, 22, 19, 26, 24, 30, 28, 34],
-  },
-  {
-    label: "Inbound Success Rate",
-    value: "94.2%",
-    trend: "+1.8%",
-    trendUp: true,
-    icon: "PhoneIncoming" as const,
-    spark: [88, 90, 89, 91, 92, 91, 93, 92, 94, 94],
-  },
-  {
-    label: "Active Agents",
-    value: "6",
-    trend: "0",
-    trendUp: true,
-    icon: "Bot" as const,
-    spark: [6, 6, 6, 5, 6, 6, 6, 6, 6, 6],
-  },
-  {
-    label: "Open Breaches",
-    value: "3",
-    trend: "-2",
-    trendUp: true,
-    icon: "ShieldAlert" as const,
-    spark: [9, 8, 7, 8, 6, 5, 6, 4, 4, 3],
-  },
-  {
-    label: "Avg. Call Duration",
-    value: "3m 42s",
-    trend: "-0.3%",
-    trendUp: false,
-    icon: "Timer" as const,
-    spark: [220, 224, 218, 226, 221, 219, 223, 222, 225, 222],
-  },
-  {
-    label: "Cost Today",
-    value: "$186.40",
-    trend: "+6.1%",
-    trendUp: false,
-    icon: "Wallet" as const,
-    spark: [120, 132, 128, 140, 150, 148, 160, 168, 175, 186],
-  },
-];
+// Executive Dashboard data — ported from the InTime Voice AI repo (src/data/Dashboard.js).
+// `trend` arrays feed the KPI sparklines. `delta.good` says whether the change is favourable.
 
-export const callPerformanceKpis = {
-  headline: [
-    { label: "Total Calls", value: "7,323", icon: "Phone" as const },
-    { label: "Total Billed Duration", value: "6,490 min", icon: "Timer" as const },
-    { label: "Total Contacts Created", value: "4,242", icon: "Users" as const },
-    { label: "Success Rate", value: "82%", icon: "CheckCircle2" as const },
-  ],
-  perDial: {
-    groupLabel: "Outbound · per dial",
-    items: [
-      { label: "Dials", value: "6,623", icon: "PhoneOutgoing" as const },
-      { label: "Connects", value: "2,347", icon: "PhoneCall" as const },
-      { label: "Connect Rate", value: "35%", icon: "Percent" as const },
-      { label: "Voicemails", value: "0", icon: "Voicemail" as const },
-    ],
-  },
-  perOutreach: {
-    groupLabel: "Outbound · per outreach",
-    items: [
-      { label: "Outreaches", value: "6,397", icon: "Phone" as const },
-      { label: "Reached", value: "2,426", icon: "CheckCircle2" as const },
-      { label: "Reach Rate", value: "38%", icon: "Percent" as const },
-      { label: "Qualified Leads", value: "842", icon: "Star" as const },
-    ],
-  },
-  inbound: {
-    groupLabel: "Inbound",
-    items: [
-      { label: "Received", value: "696", icon: "PhoneIncoming" as const },
-      { label: "Answered", value: "675", icon: "CheckCircle2" as const },
-      { label: "Answer Rate", value: "97%", icon: "Percent" as const },
-      { label: "Missed", value: "21", icon: "PhoneMissed" as const },
-    ],
-  },
+export type Tone = "green" | "blue" | "orange" | "red" | "indigo" | "gray";
+
+export interface Kpi {
+  key: string;
+  label: string;
+  icon: string;
+  value: string;
+  delta: { dir: "up" | "down"; pct: string; good: boolean };
+  color: string;
+  trend: number[];
+}
+
+export interface Series {
+  key: string;
+  label: string;
+  color: string;
+  values: number[];
+}
+
+export interface CallsOutcomes {
+  range: string;
+  labels: { day: string; weekday: string }[];
+  series: Series[];
+  yMax: number;
+  yTicks: number[];
+}
+
+export interface FunnelStage { label: string; value: number; color: string; color2: string }
+export interface LanguageShare { language: string; pct: number; color: string }
+export interface Conversation {
+  id: number;
+  name: string;
+  initials: string;
+  phone: string;
+  agent: string;
+  language: string;
+  duration: string;
+  outcome: { label: string; tone: Tone };
+  status: { label: string; tone: Tone };
+}
+export interface AgentMetric { key: "qualified" | "appointments" | "connect"; label: string }
+export interface TopAgent { name: string; values: Record<AgentMetric["key"], number> }
+export interface Alert {
+  id: number;
+  title: string;
+  detail: string;
+  time: string;
+  severity: "High" | "Medium" | "Low";
+  tone: Tone;
+  icon: string;
+}
+
+export const pageMeta = {
+  title: "Executive Dashboard",
+  subtitle: "Overview of voice AI operations, campaign outcomes and platform health.",
 };
 
-export const providerHealth = [
-  {
-    layer: "Speech-to-Text",
-    primary: "Sarvam",
-    fallback: "Google STT",
-    status: "primary" as const,
-    latency: "142ms",
-    uptime: "99.97%",
-  },
-  {
-    layer: "Text-to-Speech",
-    primary: "ElevenLabs",
-    fallback: "Fallback TTS",
-    status: "fallback" as const,
-    latency: "310ms",
-    uptime: "99.62%",
-  },
-  {
-    layer: "LLM",
-    primary: "Gemini 2.5 Flash",
-    fallback: "GPT-4.1-mini",
-    status: "primary" as const,
-    latency: "480ms",
-    uptime: "99.99%",
-  },
+export const workspace = { name: "INTIME Demo", short: "ID" };
+
+export const kpis: Kpi[] = [
+  { key: "calls", label: "Calls Today", icon: "Phone", value: "12,480", delta: { dir: "up", pct: "12%", good: true }, color: "#2563eb", trend: [3, 4.2, 3.6, 5, 4.4, 5.6, 5.2, 7.4] },
+  { key: "connected", label: "Connected Calls", icon: "Users", value: "8,972", delta: { dir: "up", pct: "8%", good: true }, color: "#22c55e", trend: [3, 3.6, 3.2, 4.6, 4.2, 5.4, 5.8, 7.2] },
+  { key: "qualified", label: "Qualified Leads", icon: "Filter", value: "1,246", delta: { dir: "up", pct: "15%", good: true }, color: "#8b5cf6", trend: [3, 3.8, 3.4, 4.8, 4.2, 5.6, 5.2, 7.4] },
+  { key: "appointments", label: "Appointments", icon: "CalendarCheck", value: "318", delta: { dir: "up", pct: "9%", good: true }, color: "#f59e0b", trend: [4, 3.2, 4.6, 3.8, 5.2, 4.4, 5, 6] },
+  { key: "revenue", label: "Revenue", icon: "IndianRupee", value: "₹ 28.4L", delta: { dir: "up", pct: "22%", good: true }, color: "#2563eb", trend: [2.5, 3.4, 3, 4.2, 3.6, 5, 4.6, 7.2] },
+  { key: "conversion", label: "Conversion Rate", icon: "Zap", value: "68.2%", delta: { dir: "up", pct: "4%", good: true }, color: "#ec4899", trend: [3.2, 4, 3.4, 4.6, 4, 5.4, 5, 6.8] },
 ];
 
-export const callVolumeData = [
-  { time: "00:00", inbound: 12, outbound: 5 },
-  { time: "03:00", inbound: 8, outbound: 3 },
-  { time: "06:00", inbound: 20, outbound: 10 },
-  { time: "09:00", inbound: 68, outbound: 42 },
-  { time: "12:00", inbound: 94, outbound: 58 },
-  { time: "15:00", inbound: 112, outbound: 71 },
-  { time: "18:00", inbound: 86, outbound: 49 },
-  { time: "21:00", inbound: 44, outbound: 22 },
+export const callsOutcomes: CallsOutcomes = {
+  range: "Last 7 days",
+  labels: [
+    { day: "Apr 21", weekday: "Mon" },
+    { day: "Apr 22", weekday: "Tue" },
+    { day: "Apr 23", weekday: "Wed" },
+    { day: "Apr 24", weekday: "Thu" },
+    { day: "Apr 25", weekday: "Fri" },
+    { day: "Apr 26", weekday: "Sat" },
+    { day: "Apr 27", weekday: "Sun" },
+  ],
+  // values are in thousands of calls
+  series: [
+    { key: "total", label: "Total Calls", color: "#2563eb", values: [11.8, 14.0, 14.6, 13.9, 16.7, 12.7, 14.5] },
+    { key: "connected", label: "Connected Calls", color: "#16a34a", values: [6.8, 8.3, 9.0, 8.6, 10.8, 8.9, 9.7] },
+    { key: "qualified", label: "Qualified Leads", color: "#8b5cf6", values: [2.2, 3.1, 3.8, 3.5, 4.0, 3.4, 3.8] },
+    { key: "appointments", label: "Appointments", color: "#f59e0b", values: [0.7, 1.0, 1.3, 1.1, 1.5, 1.1, 1.4] },
+  ],
+  yMax: 20,
+  yTicks: [0, 5, 10, 15, 20],
+};
+
+export const campaignFunnel: FunnelStage[] = [
+  { label: "Uploaded Contacts", value: 18540, color: "#3b82f6", color2: "#60a5fa" },
+  { label: "Calls Attempted", value: 14920, color: "#22c55e", color2: "#4ade80" },
+  { label: "Connected", value: 8972, color: "#8b5cf6", color2: "#a78bfa" },
+  { label: "Qualified", value: 1246, color: "#f59e0b", color2: "#fbbf24" },
+  { label: "Appointments", value: 318, color: "#ec4899", color2: "#f472b6" },
+  { label: "Converted", value: 74, color: "#ef4444", color2: "#f87171" },
 ];
 
-export const dispositionData = [
-  { name: "Qualified Lead", value: 38, color: "#3B9EFF" },
-  { name: "Follow-up Needed", value: 26, color: "#7C5CFC" },
-  { name: "Not Interested", value: 18, color: "#5EEAD4" },
-  { name: "Voicemail", value: 12, color: "#FBBF24" },
-  { name: "No Answer", value: 6, color: "#CBD5E1" },
+export const languageDistribution: LanguageShare[] = [
+  { language: "English", pct: 34, color: "#2563eb" },
+  { language: "Hindi", pct: 28, color: "#22c55e" },
+  { language: "Bengali", pct: 12, color: "#8b5cf6" },
+  { language: "Tamil", pct: 9, color: "#f59e0b" },
+  { language: "Marathi", pct: 7, color: "#ef4444" },
+  { language: "English + Hindi", pct: 6, color: "#6366f1" },
+  { language: "Other", pct: 4, color: "#94a3b8" },
 ];
 
-export const agentSuccessData = [
-  { agent: "HIT Inbound Admissions", rate: 96 },
-  { agent: "HIT Outbound Admissions", rate: 91 },
-  { agent: "HIT Support Concierge", rate: 89 },
-  { agent: "HIT Billing Assistant", rate: 85 },
-  { agent: "HIT Callback Scheduler", rate: 82 },
+export const recentConversations: Conversation[] = [
+  { id: 1, name: "Rahul Sharma", initials: "RS", phone: "+91 98765 43210", agent: "Realty Advisor", language: "Hindi", duration: "03:18", outcome: { label: "Qualified", tone: "green" }, status: { label: "Completed", tone: "green" } },
+  { id: 2, name: "Farhana Akter", initials: "FA", phone: "+91 91234 56789", agent: "Admission Counsellor", language: "Bengali", duration: "04:52", outcome: { label: "Appointment Booked", tone: "blue" }, status: { label: "Completed", tone: "green" } },
+  { id: 3, name: "S. Banerjee", initials: "SB", phone: "+91 98301 24567", agent: "Customer Support", language: "English + Bengali", duration: "02:41", outcome: { label: "Follow-Up Needed", tone: "orange" }, status: { label: "Completed", tone: "green" } },
+  { id: 4, name: "Vinod Nair", initials: "VN", phone: "+91 97658 70901", agent: "Collections Agent", language: "English", duration: "01:56", outcome: { label: "Promise to Pay", tone: "blue" }, status: { label: "Completed", tone: "green" } },
+  { id: 5, name: "Priya Singh", initials: "PS", phone: "+91 98123 45678", agent: "Healthcare Front Desk", language: "Hindi", duration: "03:06", outcome: { label: "Escalated", tone: "red" }, status: { label: "Live", tone: "blue" } },
 ];
 
-// Country names match the `NAME` property in public/data/world-countries.geojson exactly.
-interface CountryCallRaw {
-  country: string;
-  calls: number;
-  successRate: number;
-}
-
-const countryCallVolumeRaw: CountryCallRaw[] = [
-  { country: "India", calls: 18240, successRate: 91 },
-  { country: "United States of America", calls: 9450, successRate: 88 },
-  { country: "United Kingdom", calls: 4120, successRate: 89 },
-  { country: "United Arab Emirates", calls: 3380, successRate: 92 },
-  { country: "Singapore", calls: 2640, successRate: 93 },
-  { country: "Australia", calls: 2010, successRate: 87 },
-  { country: "Canada", calls: 1780, successRate: 86 },
-  { country: "Germany", calls: 1420, successRate: 85 },
-  { country: "Philippines", calls: 1260, successRate: 84 },
-  { country: "Saudi Arabia", calls: 1140, successRate: 88 },
-  { country: "South Africa", calls: 890, successRate: 81 },
-  { country: "Malaysia", calls: 760, successRate: 86 },
-  { country: "Indonesia", calls: 640, successRate: 80 },
-  { country: "Nigeria", calls: 520, successRate: 76 },
-  { country: "Brazil", calls: 470, successRate: 78 },
-  { country: "France", calls: 410, successRate: 84 },
-  { country: "Kenya", calls: 340, successRate: 75 },
-  { country: "Qatar", calls: 310, successRate: 90 },
-  { country: "New Zealand", calls: 260, successRate: 87 },
-  { country: "Ireland", calls: 210, successRate: 88 },
+export const topAgentMetrics: AgentMetric[] = [
+  { key: "qualified", label: "Qualified Leads" },
+  { key: "appointments", label: "Appointments" },
+  { key: "connect", label: "Connect Rate" },
 ];
 
-export interface CountryCallVolume {
-  country: string;
-  calls: number;
-  successRate: number;
-  answered: number;
-  dropped: number;
-  qualifiedLead: number;
-  followUpNeeded: number;
-  voicemail: number;
-  notInterested: number;
-}
+export const topAgents: TopAgent[] = [
+  { name: "Realty Advisor", values: { qualified: 28.4, appointments: 31.2, connect: 76.4 } },
+  { name: "Admission Counsellor", values: { qualified: 24.1, appointments: 26.8, connect: 72.9 } },
+  { name: "Support Assistant", values: { qualified: 18.7, appointments: 14.3, connect: 81.5 } },
+  { name: "Collections Agent", values: { qualified: 12.6, appointments: 17.9, connect: 64.2 } },
+  { name: "Interview Assistant", values: { qualified: 9.8, appointments: 9.8, connect: 69.8 } },
+];
 
-export const countryCallVolume: CountryCallVolume[] = countryCallVolumeRaw.map((c) => {
-  const answered = Math.round(c.calls * (c.successRate / 100));
-  const dropped = c.calls - answered;
-  const qualifiedLead = Math.round(answered * 0.45);
-  const followUpNeeded = Math.round(answered * 0.25);
-  const voicemail = Math.round(answered * 0.15);
-  const notInterested = answered - qualifiedLead - followUpNeeded - voicemail;
-  return { ...c, answered, dropped, qualifiedLead, followUpNeeded, voicemail, notInterested };
-});
+export const rankColors = ["#2563eb", "#22c55e", "#8b5cf6", "#f59e0b", "#ec4899"];
 
-export type Disposition =
-  | "Qualified Lead"
-  | "Follow-up Needed"
-  | "Not Interested"
-  | "Voicemail"
-  | "No Answer";
-
-export const recentCalls: {
-  id: string;
-  caller: string;
-  agent: string;
-  duration: string;
-  disposition: Disposition;
-  time: string;
-}[] = [
-  { id: "c1", caller: "+1 (415) 555-0142", agent: "HIT Inbound Admissions", duration: "4m 12s", disposition: "Qualified Lead", time: "2 min ago" },
-  { id: "c2", caller: "+1 (628) 555-0199", agent: "HIT Outbound Admissions", duration: "1m 03s", disposition: "No Answer", time: "6 min ago" },
-  { id: "c3", caller: "+1 (312) 555-0176", agent: "HIT Support Concierge", duration: "6m 47s", disposition: "Follow-up Needed", time: "11 min ago" },
-  { id: "c4", caller: "+1 (212) 555-0110", agent: "HIT Billing Assistant", duration: "2m 55s", disposition: "Qualified Lead", time: "18 min ago" },
-  { id: "c5", caller: "+1 (773) 555-0188", agent: "HIT Inbound Admissions", duration: "0m 41s", disposition: "Voicemail", time: "24 min ago" },
-  { id: "c6", caller: "+1 (646) 555-0154", agent: "HIT Callback Scheduler", duration: "3m 29s", disposition: "Follow-up Needed", time: "31 min ago" },
-  { id: "c7", caller: "+1 (818) 555-0121", agent: "HIT Outbound Admissions", duration: "1m 58s", disposition: "Not Interested", time: "39 min ago" },
-  { id: "c8", caller: "+1 (305) 555-0167", agent: "HIT Inbound Admissions", duration: "5m 16s", disposition: "Qualified Lead", time: "47 min ago" },
-  { id: "c9", caller: "+1 (702) 555-0133", agent: "HIT Support Concierge", duration: "2m 04s", disposition: "No Answer", time: "52 min ago" },
-  { id: "c10", caller: "+1 (206) 555-0145", agent: "HIT Billing Assistant", duration: "4m 38s", disposition: "Qualified Lead", time: "1 hr ago" },
-  { id: "c11", caller: "+1 (503) 555-0162", agent: "HIT Outbound Admissions", duration: "0m 52s", disposition: "Voicemail", time: "1 hr ago" },
-  { id: "c12", caller: "+1 (720) 555-0119", agent: "HIT Callback Scheduler", duration: "3m 07s", disposition: "Follow-up Needed", time: "1 hr ago" },
+export const alerts: Alert[] = [
+  { id: 1, title: "Telephony latency spike", detail: "Avg. latency at 2.8s (threshold 2.0s)", time: "12 min ago", severity: "High", tone: "red", icon: "CircleAlert" },
+  { id: 2, title: "High failed call rate", detail: "8.4% failed calls in last 30 minutes", time: "28 min ago", severity: "Medium", tone: "orange", icon: "TriangleAlert" },
+  { id: 3, title: "TTS fallback rate increased", detail: "Fallback to secondary TTS at 6.1%", time: "1 hour ago", severity: "Medium", tone: "orange", icon: "TriangleAlert" },
+  { id: 4, title: "Simulation score below threshold", detail: "Agent 'Support Assistant' scored 62%", time: "2 hours ago", severity: "Low", tone: "blue", icon: "Info" },
+  { id: 5, title: "API rate limit approaching", detail: "82% of daily limit consumed", time: "3 hours ago", severity: "Medium", tone: "orange", icon: "TriangleAlert" },
+  { id: 6, title: "Storage threshold", detail: "Call recordings storage at 78%", time: "5 hours ago", severity: "Low", tone: "blue", icon: "Info" },
 ];

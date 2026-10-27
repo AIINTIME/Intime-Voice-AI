@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, FlaskConical, Rocket, Pencil, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, EllipsisVertical, PhoneIncoming, PhoneOutgoing, Pencil, Play, Rocket, RotateCcw, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   createAgent,
+  deleteAgent,
   updateAgent,
   getAgent,
   hasUnsavedChanges,
@@ -19,6 +20,10 @@ import {
 } from "@/features/agent-studio/api/agents";
 import { AgentStatusDropdown } from "@/features/agent-studio/components/badges";
 import { BlueButton } from "@/features/agent-studio/components/agent-studio-shell";
+import { CategoryBadge, CategorySelect } from "@/features/agent-studio/components/category-picker";
+import { findCategory, tintStyles } from "@/features/agent-studio/data/categories";
+import { useSaveStateReporter } from "@/features/agent-studio/components/agents-workspace/agents-context";
+import { BotOffCircleIcon } from "@/components/ui/bot-off-icon";
 import { useT } from "@/lib/i18n/language-provider";
 import { CreateVersionModal } from "./create-version-modal";
 import { TestAgentModal } from "./test-agent-modal";
@@ -74,8 +79,35 @@ export function AgentBuilder({
   // Last state the server confirmed. In create mode this starts as the pristine draft, so an
   // untouched builder is not considered dirty.
   const [savedAgent, setSavedAgent] = useState<Agent>(initialAgent);
+  // Status is changed from outside the builder (Unpublish, the status dropdown, Publish) and arrives
+  // as a new prop. The builder keeps its own editable copy, so carry the new status across —
+  // otherwise the header keeps showing the old status and the Publish/Unpublish button never flips.
+  const [seenStatus, setSeenStatus] = useState(initialAgent.status);
+  if (initialAgent.status !== seenStatus) {
+    setSeenStatus(initialAgent.status);
+    setAgent((prev) => ({ ...prev, status: initialAgent.status }));
+    setSavedAgent((prev) => ({ ...prev, status: initialAgent.status }));
+  }
   const [activeTab, setActiveTab] = useState<InternalTab>("Basic Settings");
-  const [nameEditing, setNameEditing] = useState(false);
+  // A brand-new agent opens with the name + category editor showing; existing ones via the pencil.
+  const [nameEditing, setNameEditing] = useState(isCreate);
+  // What the name/category were when editing began, so Cancel can put them back.
+  const editSnapshot = useRef<{ name: string; industry: string | null }>({ name: initialAgent.name, industry: initialAgent.industry });
+
+  function startEditing() {
+    editSnapshot.current = { name: agent.name, industry: agent.industry };
+    setNameEditing(true);
+  }
+
+  function cancelEditing() {
+    // A draft nobody has saved yet: cancelling abandons it. Otherwise undo this edit session's changes.
+    if (isCreate) {
+      router.push("/agent-studio/agents");
+      return;
+    }
+    patchAgent(editSnapshot.current);
+    setNameEditing(false);
+  }
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -94,6 +126,17 @@ export function AgentBuilder({
   }
 
   const dirty = hasUnsavedChanges(agent, savedAgent);
+
+  // Surface autosave progress in the page header (beside the section tabs).
+  const reportSaveState = useSaveStateReporter();
+  useEffect(() => {
+    if (saving) reportSaveState({ kind: "saving" });
+    else if (saveError) reportSaveState({ kind: "error", message: saveError });
+    else if (dirty) reportSaveState({ kind: "unsaved" });
+    else if (isCreate) reportSaveState(null);
+    else reportSaveState({ kind: "saved", at: savedAgent.updatedAt });
+    return () => reportSaveState(null);
+  }, [saving, saveError, dirty, isCreate, savedAgent.updatedAt, reportSaveState]);
   // Name is the only hard requirement — `client` became optional when Basic Settings was
   // reduced to the prompt editor and stopped offering anywhere to enter one.
   const missingField = !agent.name.trim()
@@ -127,11 +170,13 @@ export function AgentBuilder({
           const created = await createAgent(toWritablePayload(agent));
           setSavedAgent(created);
           setAgent(created);
+          window.dispatchEvent(new Event("agents:changed"));
           // replace, not push, so Back doesn't land on the now-stale draft route.
           router.replace(`/agent-studio/agents/${created.id}`);
         } else {
           const updated = await updateAgent(agent.id, toWritablePayload(agent));
           setSavedAgent(updated);
+          window.dispatchEvent(new Event("agents:changed"));
         }
       } catch {
         setSaveError(t("agentStudio.builder.saveFailed", "Failed to save — check the connection and try again."));
@@ -164,6 +209,7 @@ export function AgentBuilder({
       setAgent(updated);
       setSavedAgent(updated);
       onStatusChange?.("active");
+      window.dispatchEvent(new Event("agents:changed"));
       await loadVersions(agent.id);
       setSelectedVersion(updated.liveVersion);
       setShowPublishModal(false);
@@ -193,72 +239,94 @@ export function AgentBuilder({
   const selectedVersionSummary =
     selectedVersion === "draft" ? undefined : versions.find((v) => v.versionNumber === selectedVersion);
 
+  const TypeIcon = agent.type === "inbound" ? PhoneIncoming : PhoneOutgoing;
+  const category = findCategory(agent.industry);
+  // Live = status active. Unpublishing sets it to "paused", which the UI calls Inactive.
+  const isPublished = !isCreate && Boolean(onStatusChange) && agent.status === "active";
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col border-t border-ink/10 dark:border-white/10">
-      {/* Builder header — h-14 */}
-      <div className="flex h-14 shrink-0 items-center gap-4 border-b border-ink/10 bg-white/70 px-6 backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.03]">
-        <div className="flex min-w-0 items-center gap-2">
+    <div className="glass-card flex min-h-0 flex-1 flex-col">
+      {/* Builder header */}
+      <div className="flex shrink-0 flex-wrap items-start gap-4 px-[22px] pb-3.5 pt-5">
+        <span
+          className={cn(
+            "flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-[18px] text-white transition-all duration-300",
+            category
+              ? tintStyles[category.tint].solid
+              : "bg-[linear-gradient(145deg,#4f9bff,#2563eb)] shadow-[0_12px_24px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]"
+          )}
+        >
+          {category ? <category.icon size={28} /> : <TypeIcon size={28} />}
+        </span>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          {/* Name + edit/done */}
+          <div className="flex min-h-9 flex-wrap items-center gap-2.5">
+            {nameEditing ? (
+              <input
+                autoFocus
+                value={agent.name}
+                onChange={(e) => patchAgent({ name: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") setNameEditing(false);
+                  else if (e.key === "Escape") cancelEditing();
+                }}
+                placeholder={t("agentStudio.builder.untitledAgent", "Untitled Agent")}
+                style={{ width: `${Math.max(agent.name.length, 14) + 2}ch` }}
+                className="-ml-[11px] h-9 min-w-0 max-w-full rounded-[10px] border border-accent-violet-500/40 bg-white/80 px-2.5 py-0 font-display text-[20px] leading-none font-bold tracking-[-0.02em] text-ink outline-none placeholder:font-semibold placeholder:text-ink-muted/60 focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:bg-white/10 dark:text-ink-dark"
+              />
+            ) : (
+              <h2 className="min-w-0 max-w-full truncate font-display text-[21px] font-bold leading-9 tracking-[-0.02em] text-ink dark:text-ink-dark">
+                {agent.name || t("agentStudio.builder.untitledAgent", "Untitled Agent")}
+              </h2>
+            )}
+            {/* Done / Cancel sit right after the name while editing; Edit lives in the ⋮ menu */}
+            {nameEditing && (
+              <button
+                type="button"
+                onClick={() => setNameEditing(false)}
+                aria-label={t("agentStudio.builder.doneEditing", "Done")}
+                title={t("agentStudio.builder.doneEditing", "Done")}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[linear-gradient(145deg,#4ade80,#16a34a)] text-white shadow-[0_6px_14px_rgba(22,163,74,0.35)] transition-all duration-200 hover:brightness-105 active:scale-95"
+              >
+                <Check size={16} strokeWidth={2.6} />
+              </button>
+            )}
+            {nameEditing && (
+              <button
+                type="button"
+                onClick={cancelEditing}
+                aria-label={t("agentStudio.builder.cancelEditing", "Cancel")}
+                title={t("agentStudio.builder.cancelEditing", "Cancel")}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[linear-gradient(145deg,#ff8a8a,#ef4444)] text-white shadow-[0_6px_14px_rgba(239,68,68,0.35)] transition-all duration-200 hover:brightness-105 active:scale-95"
+              >
+                <X size={16} strokeWidth={2.6} />
+              </button>
+            )}
+            {/* Status is a server-side field, so it only applies once the agent exists. */}
+            {onStatusChange && !isCreate && <AgentStatusDropdown status={agent.status} onChange={onStatusChange} />}
+          </div>
+
+          {/* Category — a dropdown while editing, a coloured badge otherwise */}
           {nameEditing ? (
-            <input
-              autoFocus
-              value={agent.name}
-              onChange={(e) => patchAgent({ name: e.target.value })}
-              onBlur={() => setNameEditing(false)}
-              onKeyDown={(e) => e.key === "Enter" && setNameEditing(false)}
-              className="rounded-lg bg-base px-2 py-1 text-sm font-bold text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
-            />
+            <CategorySelect value={agent.industry} onChange={(label) => patchAgent({ industry: label })} />
           ) : (
-            <button
-              onClick={() => setNameEditing(true)}
-              className="flex items-center gap-1.5 truncate font-display text-sm font-bold text-ink hover:text-accent-purple-600 dark:text-ink-dark dark:hover:text-accent-purple-300"
-              title={t("agentStudio.builder.clickToRename", "Click to rename")}
-            >
-              {agent.name || t("agentStudio.builder.untitledAgent", "Untitled Agent")}
-              <Pencil size={12} className="shrink-0 text-ink-muted dark:text-ink-dark-muted" />
-            </button>
+            agent.industry && <CategoryBadge label={agent.industry} className="self-start" />
           )}
         </div>
 
-        {!isCreate && (
-          <VersionSelector
-            versions={versions}
-            liveVersion={agent.liveVersion}
-            selected={selectedVersion}
-            onSelect={setSelectedVersion}
-          />
-        )}
-
-        {/* Status is a server-side field, so it only applies once the agent exists. */}
-        {onStatusChange && !isCreate && <AgentStatusDropdown status={agent.status} onChange={onStatusChange} />}
-
-        <span
-          className={cn(
-            "flex items-center gap-1.5 text-xs",
-            saveError
-              ? "text-status-danger-text dark:text-status-danger"
-              : dirty
-                ? "text-accent-amber-600 dark:text-accent-amber-300"
-                : "text-ink-muted dark:text-ink-dark-muted"
+        <div className="flex shrink-0 items-center gap-2.5 self-start">
+          {!isCreate && (
+            <VersionSelector
+              versions={versions}
+              liveVersion={agent.liveVersion}
+              selected={selectedVersion}
+              onSelect={setSelectedVersion}
+            />
           )}
-        >
-          {saving ? (
-            t("agentStudio.builder.saving", "Saving…")
-          ) : saveError ? (
-            saveError
-          ) : dirty ? (
-            <>
-              <span className="h-1.5 w-1.5 rounded-full bg-current" />
-              {t("agentStudio.builder.unsavedChanges", "Unsaved changes")}
-            </>
-          ) : isCreate ? (
-            t("agentStudio.builder.notSavedYet", "Not saved yet")
-          ) : (
-            t("agentStudio.builder.allChangesSaved", "All changes saved")
-          )}
-        </span>
-
-        <div className="ml-auto flex items-center gap-2">
           <BlueButton
+            variant="outline"
+            className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px]"
             onClick={() => setShowTestAgent(true)}
             disabled={isCreate || !agent.currentPublishedVersion}
             title={
@@ -269,26 +337,58 @@ export function AgentBuilder({
                   : undefined
             }
           >
-            <FlaskConical size={14} /> {t("agentStudio.builder.testAgent.button", "Test Agent")}
+            <Play size={15} /> {t("agentStudio.builder.testAgent.button", "Test Agent")}
           </BlueButton>
-          <BlueButton
-            onClick={() => setShowPublishModal(true)}
-            disabled={isCreate || dirty}
-            title={
+          {isPublished ? (
+            <BlueButton
+              variant="danger"
+              className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px]"
+              onClick={() => onStatusChange?.("paused")}
+              title={t("agentStudio.builder.unpublishHint", "Take this agent offline — its status becomes Inactive")}
+            >
+              <BotOffCircleIcon size={21} /> {t("agentStudio.builder.unpublishAgent", "Unpublish")}
+            </BlueButton>
+          ) : (
+            <BlueButton
+              className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px]"
+              onClick={() => setShowPublishModal(true)}
+              disabled={isCreate || dirty}
+              title={
+                isCreate
+                  ? t("agentStudio.builder.publishBlockedUnsaved", "Save the agent before publishing")
+                  : dirty
+                    ? t("agentStudio.builder.publishBlockedDirty", "Waiting for autosave to finish…")
+                    : undefined
+              }
+            >
+              <Rocket size={16} /> {t("agentStudio.builder.publishVersion", "Publish Agent")}
+            </BlueButton>
+          )}
+          <MoreMenu
+            label={t("agentStudio.builder.moreOptions", "More options")}
+            editLabel={t("agentStudio.builder.editDetails", "Edit")}
+            onEdit={startEditing}
+            deleteLabel={t("agentStudio.agents.list.rowActions.delete", "Delete agent")}
+            onDelete={
               isCreate
-                ? t("agentStudio.builder.publishBlockedUnsaved", "Save the agent before publishing")
-                : dirty
-                  ? t("agentStudio.builder.publishBlockedDirty", "Waiting for autosave to finish…")
-                  : undefined
+                ? undefined
+                : async () => {
+                    if (!window.confirm(`${t("agentStudio.agents.list.rowActions.delete", "Delete agent")}: ${agent.name || t("agentStudio.builder.untitledAgent", "Untitled Agent")}?`)) return;
+                    try {
+                      await deleteAgent(agent.id);
+                      window.dispatchEvent(new Event("agents:changed"));
+                      router.replace("/agent-studio/agents");
+                    } catch {
+                      setSaveError(t("agentStudio.builder.deleteFailed", "Failed to delete — check the connection and try again."));
+                    }
+                  }
             }
-          >
-            <Rocket size={14} /> {t("agentStudio.builder.publishVersion", "Publish")}
-          </BlueButton>
+          />
         </div>
       </div>
 
       {selectedVersionSummary && (
-        <div className="flex items-start justify-between gap-4 border-b border-ink/10 bg-accent-purple-50/60 px-6 py-2.5 dark:border-white/10 dark:bg-accent-purple-500/10">
+        <div className="flex items-start justify-between gap-4 border-y border-white/70 bg-accent-violet-50/70 px-[22px] py-2.5 dark:border-white/10 dark:bg-accent-violet-500/10">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-ink dark:text-ink-dark">
               v{selectedVersionSummary.versionNumber} {t("agentStudio.builder.versionNotesLabel", "Notes")}
@@ -301,7 +401,7 @@ export function AgentBuilder({
             <button
               onClick={() => handleRevert(selectedVersionSummary.versionNumber)}
               disabled={reverting}
-              className="flex shrink-0 items-center gap-1.5 rounded-lg bg-accent-purple-500 px-3 py-1.5 text-xs font-semibold text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex shrink-0 items-center gap-1.5 rounded-[10px] bg-gradient-accent px-3 py-1.5 text-xs font-semibold text-white hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RotateCcw size={12} />
               {reverting
@@ -312,23 +412,20 @@ export function AgentBuilder({
         </div>
       )}
 
-      {/* Internal tab bar — h-12 */}
-      <div className="scrollbar-none flex h-12 shrink-0 items-stretch gap-1 overflow-x-auto border-b border-ink/10 bg-base px-4 dark:border-white/10 dark:bg-base-dark">
+      {/* Internal tab bar — underline tabs */}
+      <div className="scrollbar-none flex shrink-0 items-stretch gap-[22px] overflow-x-auto border-b border-accent-violet-500/15 px-[22px] dark:border-white/10">
         {internalTabs.map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
             className={cn(
-              "relative flex shrink-0 items-center px-3 text-sm font-medium transition-colors",
+              "relative -mb-px shrink-0 whitespace-nowrap border-b-2 pb-[13px] pt-2.5 text-[13.5px] transition-colors",
               activeTab === tab
-                ? "text-accent-purple-600 dark:text-accent-purple-300"
-                : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+                ? "border-accent-violet-500 font-semibold text-accent-violet-500 dark:border-accent-violet-300 dark:text-accent-violet-300"
+                : "border-transparent text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
             )}
           >
             {t(internalTabKeys[tab], tab)}
-            {activeTab === tab && (
-              <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-accent-purple-500" />
-            )}
           </button>
         ))}
       </div>
@@ -336,6 +433,7 @@ export function AgentBuilder({
       {/* Inner content region — the only scroll region while inside the builder (Basic Settings manages its own internal scrolling instead) */}
       <div
         className={cn(
+          "builder-scope",
           activeTab === "Basic Settings"
             ? "min-h-0 flex-1 overflow-hidden"
             : "scrollbar-thin min-h-0 flex-1 overflow-y-auto"
@@ -413,18 +511,18 @@ function VersionSelector({
     <div className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-xl bg-base px-3 py-1.5 text-sm font-medium text-ink shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-raised-dark"
+        className="flex h-[42px] items-center gap-2.5 rounded-[14px] border border-white bg-white/90 px-4 text-[14px] font-bold leading-none text-ink shadow-[0_4px_12px_rgba(37,99,235,0.08),inset_0_1px_0_#fff] transition-all hover:bg-white hover:shadow-[0_8px_20px_rgba(37,99,235,0.14)] dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark dark:shadow-none dark:hover:bg-white/10"
       >
-        <span className="font-mono">{selectedLabel}</span>
+        <span>{selectedLabel}</span>
         {selectedIsLive && (
-          <span className="rounded-full bg-accent-purple-500 px-1.5 py-0.5 text-[9px] font-semibold text-white">{t("agentStudio.builder.liveBadge", "LIVE")}</span>
+          <span className="rounded-full bg-accent-violet-500 px-1.5 py-0.5 text-[9px] font-semibold text-white">{t("agentStudio.builder.liveBadge", "LIVE")}</span>
         )}
         <ChevronDown size={13} />
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 top-full z-20 mt-1 w-64 overflow-hidden rounded-xl border border-ink/10 bg-white py-1 shadow-2xl dark:border-white/10 dark:bg-[#161B2E]">
+          <div className="absolute right-0 top-full z-20 mt-1.5 w-64 overflow-hidden rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#161B2E]">
             <button
               onClick={() => {
                 onSelect("draft");
@@ -432,7 +530,7 @@ function VersionSelector({
               }}
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
             >
-              {selected === "draft" && <Check size={13} className="text-accent-purple-600 dark:text-accent-purple-300" />}
+              {selected === "draft" && <Check size={13} className="text-accent-violet-600 dark:text-accent-violet-300" />}
               <span className="font-mono">{t("agentStudio.builder.draftLabel", "Draft")}</span>
             </button>
             {versions.length === 0 && (
@@ -450,15 +548,89 @@ function VersionSelector({
                 className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
               >
                 <span className="flex items-center gap-2 font-mono">
-                  {selected === v.versionNumber && <Check size={13} className="text-accent-purple-600 dark:text-accent-purple-300" />}
+                  {selected === v.versionNumber && <Check size={13} className="text-accent-violet-600 dark:text-accent-violet-300" />}
                   v{v.versionNumber}
                   {v.isLive && (
-                    <span className="rounded-full bg-accent-purple-500 px-1.5 py-0.5 text-[9px] font-semibold text-white">{t("agentStudio.builder.liveBadge", "LIVE")}</span>
+                    <span className="rounded-full bg-accent-violet-500 px-1.5 py-0.5 text-[9px] font-semibold text-white">{t("agentStudio.builder.liveBadge", "LIVE")}</span>
                   )}
                 </span>
               </button>
             ))}
           </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The ⋮ overflow menu beside Publish. */
+function MoreMenu({
+  label,
+  editLabel,
+  onEdit,
+  deleteLabel,
+  onDelete,
+}: {
+  label: string;
+  editLabel: string;
+  onEdit: () => void;
+  deleteLabel: string;
+  onDelete?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const itemCls =
+    "flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] transition-colors";
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-[42px] w-9 items-center justify-center rounded-[12px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+      >
+        <EllipsisVertical size={18} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <ul
+            role="menu"
+            className="absolute right-0 top-full z-20 mt-1.5 min-w-[170px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95"
+          >
+            <li role="none">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  onEdit();
+                }}
+                className={cn(itemCls, "text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600 dark:text-ink-dark dark:hover:bg-white/10")}
+              >
+                <Pencil size={14} />
+                {editLabel}
+              </button>
+            </li>
+            {onDelete && (
+              <li role="none">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    onDelete();
+                  }}
+                  className={cn(itemCls, "text-status-danger-text hover:bg-status-danger-bg dark:text-status-danger dark:hover:bg-status-danger/15")}
+                >
+                  <Trash2 size={14} />
+                  {deleteLabel}
+                </button>
+              </li>
+            )}
+          </ul>
         </>
       )}
     </div>

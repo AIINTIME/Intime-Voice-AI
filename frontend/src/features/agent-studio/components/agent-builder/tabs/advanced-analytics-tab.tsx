@@ -6,6 +6,7 @@ import { Field, NumberField, SectionHeading, SectionHint, TabPanel, Toggle } fro
 import { getAgentAnalytics, type AgentAnalytics, type AgentRecord } from "@/features/agent-studio/api/agents";
 import { listEvaluators, type EvaluatorRecord } from "@/features/evaluations/api/evaluators";
 import { useT } from "@/lib/i18n/language-provider";
+import { PageLoader } from "@/components/ui/loader";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
@@ -67,7 +68,7 @@ export function AdvancedAnalyticsTab({
       />
 
       {enabled && (
-        <div className="flex flex-col gap-4 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+        <div className="flex flex-col gap-4 p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
           <div>
             <p className="text-sm font-semibold text-ink dark:text-ink-dark">
               {t("agentStudio.builder.tabs.advancedAnalytics.qualityAnalysis", "Quality Analysis")}
@@ -88,7 +89,7 @@ export function AdvancedAnalyticsTab({
             )}
           >
             {evaluators.length === 0 ? (
-              <div className="rounded-xl bg-base px-3 py-2 text-sm text-ink-muted shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-pressed-dark">
+              <div className="px-3 py-2 text-sm text-ink-muted dark:text-ink-dark-muted rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
                 {t(
                   "agentStudio.builder.tabs.advancedAnalytics.noEvaluators",
                   "No evaluators configured — create one on the Evaluations page."
@@ -98,7 +99,7 @@ export function AdvancedAnalyticsTab({
               <select
                 value={agent.defaultEvaluatorId ?? ""}
                 onChange={(e) => onChange({ defaultEvaluatorId: e.target.value || null })}
-                className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+                className="px-3.5 py-2.5 text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
               >
                 <option value="">{t("agentStudio.builder.tabs.advancedAnalytics.noEvaluatorSelected", "— None —")}</option>
                 {evaluators.map((ev) => (
@@ -150,9 +151,9 @@ export function AdvancedAnalyticsTab({
       </SectionHeading>
 
       {loading ? (
-        <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("common.loading", "Loading…")}</p>
+        <PageLoader size="md" label={t("common.loading", "Loading…")} />
       ) : !data || data.totalCalls === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-xl bg-base py-10 text-center shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+        <div className="flex flex-col items-center justify-center gap-2 py-10 text-center rounded-[18px] border border-white bg-white/50 shadow-[inset_0_2px_8px_rgba(37,99,235,0.05)] dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none">
           <PhoneCall className="text-ink-muted dark:text-ink-dark-muted" size={24} />
           <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
             {t("agentStudio.builder.tabs.advancedAnalytics.noCalls", "No calls yet for this agent — analytics will populate once real calls start coming in.")}
@@ -161,15 +162,15 @@ export function AdvancedAnalyticsTab({
       ) : (
         <>
           <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+            <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
               <p className="text-[11px] uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.builder.tabs.advancedAnalytics.totalCalls", "Total Calls")}</p>
               <p className="mt-1 font-display text-2xl font-bold text-ink dark:text-ink-dark">{data.totalCalls}</p>
             </div>
-            <div className="rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+            <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
               <p className="text-[11px] uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.builder.tabs.advancedAnalytics.answeredCalls", "Answered")}</p>
               <p className="mt-1 font-display text-2xl font-bold text-ink dark:text-ink-dark">{data.answeredCalls}</p>
             </div>
-            <div className="rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+            <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
               <p className="text-[11px] uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.builder.tabs.advancedAnalytics.avgDuration", "Avg Duration")}</p>
               <p className="mt-1 font-display text-2xl font-bold text-ink dark:text-ink-dark">
                 {data.avgDurationSec != null ? fmtDuration(data.avgDurationSec) : "—"}
@@ -184,10 +185,10 @@ export function AdvancedAnalyticsTab({
           )}
 
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
               {t("agentStudio.builder.tabs.advancedAnalytics.dispositionBreakdown", "Disposition Breakdown")}
             </p>
-            <div className="flex flex-col divide-y divide-ink/5 rounded-xl bg-base shadow-neu-pressed dark:divide-white/5 dark:bg-base-dark dark:shadow-neu-pressed-dark">
+            <div className="flex flex-col divide-y divide-ink/5 dark:divide-white/5 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
               {Object.entries(data.dispositionBreakdown).map(([disposition, count]) => (
                 <div key={disposition} className="flex items-center justify-between px-4 py-2.5 text-sm">
                   <span className="text-ink dark:text-ink-dark">{disposition}</span>

@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { Send, Plus, FileText, Phone, TrendingUp, X, Check, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, EllipsisVertical, FileText, MessageSquare, MessagesSquare, Minus, Phone, Plus, Search, Send, Sparkles, Trash2, TrendingUp } from "lucide-react";
 import { SecondBrainPageHeader } from "@/features/second-brain/components/second-brain-shell";
 import { Drawer } from "@/components/ui/drawer";
+import { Spinner } from "@/components/ui/loader";
 import { cn } from "@/lib/utils";
 import {
   gptThreads as initialThreads,
@@ -32,9 +33,9 @@ function CitationChip({ citation, onOpen }: { citation: Citation; onOpen: (c: Ci
   return (
     <button
       onClick={() => onOpen(citation)}
-      className="inline-flex items-center gap-1.5 rounded-full border border-accent-fuchsia-200 bg-accent-fuchsia-50 px-2.5 py-1 text-[11px] font-medium text-accent-fuchsia-700 transition-colors hover:bg-accent-fuchsia-100 dark:border-accent-fuchsia-500/30 dark:bg-accent-fuchsia-500/10 dark:text-accent-fuchsia-300 dark:hover:bg-accent-fuchsia-500/20"
+      className="inline-flex items-center gap-2 rounded-full border border-accent-violet-500/20 bg-accent-violet-500/10 px-3 py-1.5 text-[12px] font-medium text-accent-violet-600 transition-colors hover:bg-accent-violet-500/20 dark:text-accent-violet-300"
     >
-      <Icon size={11} />
+      <Icon size={14} />
       {citation.label}
     </button>
   );
@@ -54,41 +55,54 @@ function PatchProposalCard({
   if (!patch) return null;
 
   return (
-    <div className="mt-3 max-w-xl rounded-2xl border border-accent-fuchsia-200 bg-white p-4 dark:border-accent-fuchsia-500/30 dark:bg-white/[0.02]">
-      <div className="mb-2 flex items-center justify-between">
-        <p className="text-xs font-semibold uppercase tracking-wide text-accent-fuchsia-700 dark:text-accent-fuchsia-300">
+    <div className="mt-3 w-full max-w-[640px] rounded-2xl border border-white bg-white/70 p-4 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <p className="flex items-center gap-2.5 text-[14px] font-semibold text-ink dark:text-ink-dark">
+          <span className="glass-tile flex h-8 w-8 items-center justify-center rounded-[10px]">
+            <Sparkles size={15} />
+          </span>
           {t("secondBrain.telephoneGpt.proposedPatch", "Proposed Patch")} — {patch.targetLabel}
         </p>
         {patch.status === "applied" && (
-          <span className="flex items-center gap-1 text-[11px] font-medium text-status-success-text dark:text-status-success">
-            <Check size={12} /> {t("secondBrain.telephoneGpt.addedToPromptBuilder", "Added to Prompt Builder")}
+          <span className="flex shrink-0 items-center gap-1 text-[12px] font-semibold text-status-success-text dark:text-status-success">
+            <Check size={13} /> {t("secondBrain.telephoneGpt.addedToPromptBuilder", "Added to Prompt Builder")}
           </span>
         )}
         {patch.status === "discarded" && (
-          <span className="text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.telephoneGpt.discarded", "Discarded")}</span>
+          <span className="shrink-0 text-[12px] font-medium text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.telephoneGpt.discarded", "Discarded")}</span>
         )}
       </div>
-      <div className="flex flex-col gap-2 text-xs leading-relaxed">
-        <div className="rounded-lg bg-status-danger-bg px-3 py-2 text-status-danger-text dark:bg-status-danger/10 dark:text-status-danger">
-          <span className="mr-1 font-semibold">{t("secondBrain.telephoneGpt.before", "− Before:")}</span>
-          {patch.diffBefore}
+      <div className="flex flex-col gap-2.5 text-[13px] leading-relaxed">
+        <div className="flex gap-3 rounded-xl bg-status-danger-bg px-3.5 py-3 text-status-danger-text dark:bg-status-danger/10 dark:text-status-danger">
+          <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-status-danger text-white">
+            <Minus size={14} strokeWidth={3} />
+          </span>
+          <div>
+            <p className="font-semibold">{t("secondBrain.telephoneGpt.beforeLabel", "Before")}</p>
+            <p>{patch.diffBefore}</p>
+          </div>
         </div>
-        <div className="rounded-lg bg-status-success-bg px-3 py-2 text-status-success-text dark:bg-status-success/10 dark:text-status-success">
-          <span className="mr-1 font-semibold">{t("secondBrain.telephoneGpt.after", "+ After:")}</span>
-          {patch.diffAfter}
+        <div className="flex gap-3 rounded-xl bg-status-success-bg px-3.5 py-3 text-status-success-text dark:bg-status-success/10 dark:text-status-success">
+          <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-status-success text-white">
+            <Check size={14} strokeWidth={3} />
+          </span>
+          <div>
+            <p className="font-semibold">{t("secondBrain.telephoneGpt.afterLabel", "After")}</p>
+            <p>{patch.diffAfter}</p>
+          </div>
         </div>
       </div>
       {patch.status === "pending" && (
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-3.5 flex items-center gap-2.5">
           <button
             onClick={() => onSend(message.id)}
-            className="rounded-xl bg-accent-fuchsia-600 px-3 py-1.5 text-xs font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110"
+            className="h-10 rounded-[12px] border border-white/35 bg-gradient-accent px-4 text-[13px] font-semibold text-white shadow-[0_10px_22px_rgba(37,99,235,0.3),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105"
           >
             {t("secondBrain.telephoneGpt.sendToPromptBuilder", "Send to Prompt Builder")}
           </button>
           <button
             onClick={() => onDiscard(message.id)}
-            className="rounded-xl bg-base px-3 py-1.5 text-xs font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted"
+            className="h-10 rounded-[12px] border border-white bg-white/80 px-4 text-[13px] font-semibold text-[#34507c] shadow-[0_4px_12px_rgba(37,99,235,0.08)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-ink-dark-muted dark:shadow-none"
           >
             {t("secondBrain.telephoneGpt.discard", "Discard")}
           </button>
@@ -98,25 +112,85 @@ function PatchProposalCard({
   );
 }
 
+/** ⋮ menu on a conversation row. */
+function ThreadMenu({ onDelete, label, deleteLabel }: { onDelete: () => void; label: string; deleteLabel: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-8 w-8 items-center justify-center rounded-[10px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+      >
+        <EllipsisVertical size={17} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <ul className="absolute right-0 top-full z-20 mt-1.5 min-w-[150px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95">
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onDelete();
+                }}
+                className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-status-danger-text hover:bg-status-danger-bg dark:text-status-danger dark:hover:bg-status-danger/15"
+              >
+                <Trash2 size={14} /> {deleteLabel}
+              </button>
+            </li>
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+function dayBucket(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((startOf(now) - startOf(d)) / 86400000);
+  if (diff <= 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  return "Earlier";
+}
+
 export default function TelephoneGptPage() {
   const t = useT();
   const [threads, setThreads] = useState<GPTThread[]>(initialThreads);
   const [activeThreadId, setActiveThreadId] = useState<string>(initialThreads[0]?.id ?? "");
   const [draft, setDraft] = useState("");
+  const [search, setSearch] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [citationDrawer, setCitationDrawer] = useState<Citation | null>(null);
-  const [threadListOpen, setThreadListOpen] = useState(false);
   const messageListRef = useRef<HTMLDivElement>(null);
 
-  const activeThread = useMemo(() => threads.find((t) => t.id === activeThreadId), [threads, activeThreadId]);
+  const activeThread = useMemo(() => threads.find((th) => th.id === activeThreadId), [threads, activeThreadId]);
 
   const sortedThreads = useMemo(
-    () => [...threads].sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()),
-    [threads]
+    () =>
+      [...threads]
+        .sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime())
+        .filter((th) => !search || th.title.toLowerCase().includes(search.toLowerCase())),
+    [threads, search]
   );
 
-  const updateThread = (threadId: string, updater: (t: GPTThread) => GPTThread) => {
-    setThreads((prev) => prev.map((t) => (t.id === threadId ? updater(t) : t)));
+  const grouped = useMemo(() => {
+    const order = ["Today", "Yesterday", "Earlier"];
+    const map = new Map<string, GPTThread[]>();
+    sortedThreads.forEach((th) => {
+      const k = dayBucket(th.lastMessageAt);
+      map.set(k, [...(map.get(k) ?? []), th]);
+    });
+    return order.filter((k) => map.has(k)).map((k) => ({ label: k, items: map.get(k)! }));
+  }, [sortedThreads]);
+
+  const updateThread = (threadId: string, updater: (th: GPTThread) => GPTThread) => {
+    setThreads((prev) => prev.map((th) => (th.id === threadId ? updater(th) : th)));
   };
 
   const handleNewChat = () => {
@@ -131,15 +205,21 @@ export default function TelephoneGptPage() {
     setActiveThreadId(newThread.id);
   };
 
+  const handleDeleteThread = (id: string) => {
+    const remaining = threads.filter((th) => th.id !== id);
+    setThreads(remaining);
+    if (id === activeThreadId) setActiveThreadId(remaining[0]?.id ?? "");
+  };
+
   const handleSend = () => {
     if (!draft.trim() || !activeThread || streaming) return;
     const userMsg: GPTMessage = { id: `m_${Date.now()}`, role: "user", content: draft.trim() };
     const isFirstMessage = activeThread.messages.length === 0;
-    updateThread(activeThread.id, (t) => ({
-      ...t,
-      title: isFirstMessage ? draft.trim().slice(0, 60) : t.title,
+    updateThread(activeThread.id, (th) => ({
+      ...th,
+      title: isFirstMessage ? draft.trim().slice(0, 60) : th.title,
       lastMessageAt: new Date().toISOString(),
-      messages: [...t.messages, userMsg],
+      messages: [...th.messages, userMsg],
     }));
     setDraft("");
     setStreaming(true);
@@ -154,10 +234,10 @@ export default function TelephoneGptPage() {
           { id: `c_${Date.now()}`, type: "kb-doc", label: "Relevant KB Source.pdf", detail: "Cited section backing this response" },
         ],
       };
-      updateThread(activeThread.id, (t) => ({
-        ...t,
+      updateThread(activeThread.id, (th) => ({
+        ...th,
         lastMessageAt: new Date().toISOString(),
-        messages: [...t.messages, assistantMsg],
+        messages: [...th.messages, assistantMsg],
       }));
       setStreaming(false);
     }, 1100);
@@ -165,9 +245,9 @@ export default function TelephoneGptPage() {
 
   const handleSendPatch = (messageId: string) => {
     if (!activeThread) return;
-    updateThread(activeThread.id, (t) => ({
-      ...t,
-      messages: t.messages.map((m) =>
+    updateThread(activeThread.id, (th) => ({
+      ...th,
+      messages: th.messages.map((m) =>
         m.id === messageId && m.proposedPatch ? { ...m, proposedPatch: { ...m.proposedPatch, status: "applied" } } : m
       ),
     }));
@@ -175,154 +255,209 @@ export default function TelephoneGptPage() {
 
   const handleDiscardPatch = (messageId: string) => {
     if (!activeThread) return;
-    updateThread(activeThread.id, (t) => ({
-      ...t,
-      messages: t.messages.map((m) =>
+    updateThread(activeThread.id, (th) => ({
+      ...th,
+      messages: th.messages.map((m) =>
         m.id === messageId && m.proposedPatch ? { ...m, proposedPatch: { ...m.proposedPatch, status: "discarded" } } : m
       ),
     }));
   };
 
+  // Opening a conversation starts at its top; new messages then scroll into view.
+  useEffect(() => {
+    messageListRef.current?.scrollTo({ top: 0 });
+  }, [activeThreadId]);
+  const messageCount = activeThread?.messages.length ?? 0;
+  const seenCount = useRef(messageCount);
+  useEffect(() => {
+    if (messageCount > seenCount.current || streaming) {
+      messageListRef.current?.scrollTo({ top: messageListRef.current.scrollHeight, behavior: "smooth" });
+    }
+    seenCount.current = messageCount;
+  }, [messageCount, streaming]);
+
+  const preview = (th: GPTThread) => th.messages.find((m) => m.role === "user")?.content ?? t("secondBrain.telephoneGpt.noMessages", "No messages yet");
+
   return (
     <>
-      <SecondBrainPageHeader title={t("secondBrain.telephoneGpt.title", "Telephone GPT")} subtitle={t("secondBrain.title", "Second Brain")} />
+      <SecondBrainPageHeader
+        title={t("secondBrain.telephoneGpt.title", "Telephone GPT")}
+        subtitle={t("secondBrain.telephoneGpt.subtitle", "Analyze call conversations, get instant insights, and build better prompts for your agents.")}
+        icon={<Phone size={24} />}
+      />
 
-      <div className="flex min-h-0 flex-1">
-        {/* Message column — message list scrolls, composer pinned */}
-        <div className="flex min-h-0 flex-1 flex-col">
-          <div ref={messageListRef} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-5">
-            {!activeThread || activeThread.messages.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-                <p className="text-sm font-medium text-ink dark:text-ink-dark">{t("secondBrain.telephoneGpt.emptyStateTitle", "Describe a prompt change, ask about call data, or investigate a breach trend.")}</p>
-                <p className="max-w-sm text-xs text-ink-muted dark:text-ink-dark-muted">
-                  {t("secondBrain.telephoneGpt.emptyStateHint", "Every substantive claim will cite its source. Proposed prompt patches can be sent to Prompt Builder for review.")}
-                </p>
-              </div>
-            ) : (
-              <div className="mx-auto flex max-w-2xl flex-col gap-5">
-                {activeThread.messages.map((m) => (
-                  <div key={m.id} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
-                    <div className={cn("flex max-w-[85%] flex-col", m.role === "user" ? "items-end" : "items-start")}>
-                      <div
-                        className={cn(
-                          "rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
-                          m.role === "user"
-                            ? "bg-accent-blue-700 text-white"
-                            : "border border-accent-fuchsia-200/70 bg-white text-ink dark:border-accent-fuchsia-500/25 dark:bg-white/[0.02] dark:text-ink-dark"
-                        )}
-                      >
-                        {m.content}
-                      </div>
-                      {m.citations && m.citations.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {m.citations.map((c) => (
-                            <CitationChip key={c.id} citation={c} onOpen={setCitationDrawer} />
-                          ))}
+      <div className="flex min-h-0 flex-1 gap-4 p-4">
+          {/* ---- conversations (full height) ---- */}
+          <aside className="glass-card flex w-[420px] shrink-0 flex-col gap-3.5 p-4 max-xl:w-[340px]">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">
+                {t("secondBrain.telephoneGpt.conversations", "Conversations")}
+              </h2>
+              <button
+                type="button"
+                onClick={handleNewChat}
+                className="flex h-11 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105"
+              >
+                <Plus size={16} /> {t("secondBrain.telephoneGpt.newChat", "New Chat")}
+              </button>
+            </div>
+
+            <label className="glass-pill flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+              <Search size={16} />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t("secondBrain.telephoneGpt.searchConversations", "Search conversations...")}
+                className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
+              />
+            </label>
+
+            <div className="scrollbar-thin -mx-1 min-h-0 flex-1 overflow-y-auto px-1 py-1">
+              {grouped.length === 0 && (
+                <div className="flex flex-col items-center gap-2 px-3 py-10 text-center">
+                  <MessagesSquare className="text-ink-muted dark:text-ink-dark-muted" size={26} />
+                  <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.telephoneGpt.noConversations", "No conversations found.")}</p>
+                </div>
+              )}
+              {grouped.map((g) => (
+                <div key={g.label} className="mb-3">
+                  <p className="px-1 pb-2 text-[13px] font-medium text-ink-muted dark:text-ink-dark-muted">{g.label}</p>
+                  <ul className="flex list-none flex-col gap-2">
+                    {g.items.map((th) => {
+                      const selected = th.id === activeThreadId;
+                      return (
+                        <li key={th.id}>
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            aria-current={selected ? "true" : undefined}
+                            onClick={() => setActiveThreadId(th.id)}
+                            onKeyDown={(e) => {
+                              if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                                e.preventDefault();
+                                setActiveThreadId(th.id);
+                              }
+                            }}
+                            className={cn(
+                              "flex cursor-pointer items-center gap-3 rounded-2xl border p-3 transition-all duration-200",
+                              selected
+                                ? "border-accent-violet-500/45 bg-[linear-gradient(90deg,rgba(37,99,235,0.14),rgba(14,165,255,0.06))] shadow-[0_6px_18px_rgba(37,99,235,0.12)]"
+                                : "border-white/80 bg-white/55 hover:-translate-y-px hover:bg-white/80 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+                            )}
+                          >
+                            <span className="glass-tile flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
+                              <MessageSquare size={19} />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <p className="truncate text-[14.5px] font-bold text-ink dark:text-ink-dark" title={th.title}>
+                                  {th.title}
+                                </p>
+                                <span className="shrink-0 text-[11.5px] text-ink-muted dark:text-ink-dark-muted">{fmtRelative(th.lastMessageAt)}</span>
+                              </div>
+                              <p className="mt-0.5 truncate text-[12.5px] text-ink-muted dark:text-ink-dark-muted">{preview(th)}</p>
+                            </div>
+                            <ThreadMenu
+                              label={t("secondBrain.telephoneGpt.moreOptions", "More options")}
+                              deleteLabel={t("secondBrain.telephoneGpt.deleteChat", "Delete chat")}
+                              onDelete={() => handleDeleteThread(th.id)}
+                            />
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </aside>
+
+          {/* ---- conversation ---- */}
+          <section className="glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <div ref={messageListRef} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-6">
+              {!activeThread || activeThread.messages.length === 0 ? (
+                <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+                  <span className="glass-tile flex h-16 w-16 items-center justify-center rounded-[20px]">
+                    <Sparkles size={28} />
+                  </span>
+                  <p className="max-w-[420px] text-[16px] font-semibold text-ink dark:text-ink-dark">
+                    {t("secondBrain.telephoneGpt.emptyStateTitle", "Describe a prompt change, ask about call data, or investigate a breach trend.")}
+                  </p>
+                  <p className="max-w-sm text-[13px] text-ink-muted dark:text-ink-dark-muted">
+                    {t("secondBrain.telephoneGpt.emptyStateHint", "Every substantive claim will cite its source. Proposed prompt patches can be sent to Prompt Builder for review.")}
+                  </p>
+                </div>
+              ) : (
+                <div className="mx-auto flex max-w-[860px] flex-col gap-5">
+                  {activeThread.messages.map((m) => (
+                    <div key={m.id} className={cn("flex items-start gap-3", m.role === "user" ? "justify-end" : "justify-start")}>
+                      {m.role === "assistant" && (
+                        <span className="glass-tile flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px]">
+                          <Phone size={19} />
+                        </span>
+                      )}
+                      <div className={cn("flex max-w-[88%] flex-col", m.role === "user" ? "items-end" : "items-start")}>
+                        <div
+                          className={cn(
+                            "px-4 py-3 text-[14px] leading-relaxed",
+                            m.role === "user"
+                              ? "rounded-[18px] rounded-br-md bg-gradient-accent text-white shadow-[0_8px_20px_rgba(37,99,235,0.28)]"
+                              : "rounded-[18px] rounded-tl-md border border-white bg-white/80 text-ink shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.05] dark:text-ink-dark dark:shadow-none"
+                          )}
+                        >
+                          {m.content}
                         </div>
-                      )}
-                      {m.proposedPatch && (
-                        <PatchProposalCard message={m} onSend={handleSendPatch} onDiscard={handleDiscardPatch} />
+                        {m.proposedPatch && <PatchProposalCard message={m} onSend={handleSendPatch} onDiscard={handleDiscardPatch} />}
+                        {m.citations && m.citations.length > 0 && (
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {m.citations.map((c) => (
+                              <CitationChip key={c.id} citation={c} onOpen={setCitationDrawer} />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      {m.role === "user" && (
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-accent text-[14px] font-bold text-white shadow-[0_6px_14px_rgba(37,99,235,0.3),0_0_0_3px_rgba(255,255,255,0.8)] dark:shadow-[0_6px_14px_rgba(0,0,0,0.4),0_0_0_3px_rgba(255,255,255,0.12)]">
+                          {activeThread.createdBy.charAt(0)}
+                        </span>
                       )}
                     </div>
-                  </div>
-                ))}
-                {streaming && (
-                  <div className="flex justify-start">
-                    <div className="rounded-2xl border border-accent-fuchsia-200/70 bg-white px-4 py-2.5 text-sm text-ink-muted dark:border-accent-fuchsia-500/25 dark:bg-white/[0.02] dark:text-ink-dark-muted">
-                      {t("secondBrain.telephoneGpt.thinking", "Thinking…")}
+                  ))}
+                  {streaming && (
+                    <div className="flex items-start gap-3">
+                      <span className="glass-tile flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px]">
+                        <Phone size={19} />
+                      </span>
+                      <div className="flex items-center gap-2.5 rounded-[18px] rounded-tl-md border border-white bg-white/80 px-4 py-3 text-[14px] text-ink-muted dark:border-white/10 dark:bg-white/[0.05] dark:text-ink-dark-muted">
+                        <Spinner size={14} /> {t("secondBrain.telephoneGpt.thinking", "Thinking…")}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+                  )}
+                </div>
+              )}
+            </div>
 
-          {/* Composer — fixed footer, pinned, never scrolls */}
-          <div className="flex h-16 shrink-0 items-center gap-3 border-t border-ink/10 px-6 dark:border-white/10">
-            <input
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), handleSend())}
-              placeholder={t("secondBrain.telephoneGpt.composerPlaceholder", "Describe a prompt change or ask about call data…")}
-              disabled={!activeThread || streaming}
-              className="flex-1 rounded-xl bg-base px-4 py-2.5 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted disabled:opacity-60 dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
-            />
-            <button
-              onClick={handleSend}
-              disabled={!draft.trim() || !activeThread || streaming}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-fuchsia-600 text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-              aria-label={t("secondBrain.telephoneGpt.send", "Send")}
-            >
-              <Send size={16} />
-            </button>
-          </div>
+            {/* ---- composer (lives in the chat column) ---- */}
+        <div className="flex shrink-0 items-center gap-3 border-t border-accent-violet-500/10 p-3 dark:border-white/10">
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), handleSend())}
+            placeholder={t("secondBrain.telephoneGpt.composerPlaceholder", "Describe a prompt change or ask about call data…")}
+            disabled={!activeThread || streaming}
+            autoComplete="off"
+            className="h-12 min-w-0 flex-1 rounded-[14px] border border-accent-violet-500/20 bg-white/70 px-4 text-[14px] text-ink shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] outline-none transition-[border-color,box-shadow,background-color] placeholder:text-ink-muted focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:placeholder:text-ink-dark-muted dark:focus:bg-white/10"
+          />
+          <button
+            onClick={handleSend}
+            disabled={!draft.trim() || !activeThread || streaming}
+            className="flex h-12 w-14 shrink-0 items-center justify-center rounded-[14px] border border-white/35 bg-gradient-accent text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
+            aria-label={t("secondBrain.telephoneGpt.send", "Send")}
+          >
+            <Send size={19} />
+          </button>
         </div>
-
-        {/* Thread list — collapsed rail by default, right side, own scroll when expanded */}
-        <div
-          className={cn(
-            "flex shrink-0 flex-col border-l border-ink/10 transition-[width] duration-200 ease-soft dark:border-white/10",
-            threadListOpen ? "w-64" : "w-12"
-          )}
-        >
-          <div className="flex h-12 shrink-0 items-center justify-center border-b border-ink/10 dark:border-white/10">
-            <button
-              onClick={() => setThreadListOpen((o) => !o)}
-              className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
-              aria-label={threadListOpen ? t("secondBrain.telephoneGpt.collapseHistory", "Collapse chat history") : t("secondBrain.telephoneGpt.expandHistory", "Expand chat history")}
-              title={threadListOpen ? t("secondBrain.telephoneGpt.collapseHistory", "Collapse chat history") : t("secondBrain.telephoneGpt.expandHistory", "Expand chat history")}
-            >
-              {threadListOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
-            </button>
-          </div>
-
-          {threadListOpen ? (
-            <>
-              <div className="shrink-0 p-3">
-                <button
-                  onClick={handleNewChat}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent-fuchsia-600 px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110"
-                >
-                  <Plus size={14} /> {t("secondBrain.telephoneGpt.newChat", "New Chat")}
-                </button>
-              </div>
-              <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-                {sortedThreads.map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() => setActiveThreadId(t.id)}
-                    className={cn(
-                      "mb-1 flex w-full flex-col items-start gap-0.5 rounded-xl px-3 py-2.5 text-left transition-colors",
-                      t.id === activeThreadId
-                        ? "bg-accent-fuchsia-50 dark:bg-accent-fuchsia-500/10"
-                        : "hover:bg-ink/5 dark:hover:bg-white/5"
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "w-full truncate text-sm font-medium",
-                        t.id === activeThreadId ? "text-accent-fuchsia-700 dark:text-accent-fuchsia-300" : "text-ink dark:text-ink-dark"
-                      )}
-                      title={t.title}
-                    >
-                      {t.title}
-                    </span>
-                    <span className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{fmtRelative(t.lastMessageAt)}</span>
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <button
-              onClick={handleNewChat}
-              className="mx-auto mt-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
-              aria-label={t("secondBrain.telephoneGpt.newChat", "New chat")}
-              title={t("secondBrain.telephoneGpt.newChat", "New chat")}
-            >
-              <Plus size={16} />
-            </button>
-          )}
-        </div>
+          </section>
       </div>
 
       {/* Citation source drawer */}
