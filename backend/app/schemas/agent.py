@@ -10,6 +10,7 @@ ThinkingLevel = Literal["low", "medium", "high"]
 SttMode = Literal["transcribe", "translate", "verbatim", "translit", "codemix"]
 TurnDetectionModel = Literal["none", "english_vad", "multilingual_vad", "vad_only", "stt_only"]
 NoiseCancellationType = Literal["none", "ai_coustics_voice_focus", "rnnoise"]
+DeliveryLevel = Literal["low", "medium", "high"]
 
 
 class AgentBase(CamelModel):
@@ -98,6 +99,13 @@ class AgentBase(CamelModel):
     # Noise cancellation
     noise_cancellation_type: NoiseCancellationType = "none"
     noise_cancellation_level: int = 80
+
+    # Delivery Style — no real LLM/TTS provider parameter exists for these (see app/models/
+    # agent.py's comment); each level deterministically expands into a fixed coaching sentence
+    # appended to the system prompt (app/livekit/agent_session.py::_apply_delivery_style).
+    formality_level: DeliveryLevel = "medium"
+    assertiveness_level: DeliveryLevel = "medium"
+    verbosity_level: DeliveryLevel = "medium"
 
     # Call / compliance tab
     calling_hours_start: str | None = None
@@ -211,6 +219,9 @@ class AgentUpdate(CamelModel):
     caller_silence_timeout_s: float | None = None
     noise_cancellation_type: NoiseCancellationType | None = None
     noise_cancellation_level: int | None = None
+    formality_level: DeliveryLevel | None = None
+    assertiveness_level: DeliveryLevel | None = None
+    verbosity_level: DeliveryLevel | None = None
     calling_hours_start: str | None = None
     calling_hours_end: str | None = None
     require_dnd_scrub: bool | None = None

@@ -30,6 +30,10 @@ const SAMPLE_TEXT = "Hi, this is your voice agent. This is a sample of how I sou
 // visible but silently do nothing — blurred + explained here instead of leaving that a surprise.
 const TTS_TEMPERATURE_PROVIDERS = new Set(["inworld-tts-1", "sarvam-bulbul"]);
 const TTS_EMOTION_PROVIDERS = new Set(["cartesia-sonic"]);
+// Every provider wired in backend's provider_mapping.py has a real speed/rate kwarg except these
+// two — elevenlabs.TTS and deepgram.TTS have no speaking-rate parameter at all (confirmed via
+// inspect.signature against the real installed SDKs).
+const TTS_SPEED_UNSUPPORTED_PROVIDERS = new Set(["elevenlabs", "deepgram-aura"]);
 
 export function TtsTab({
   agent,
@@ -98,6 +102,11 @@ export function TtsTab({
   // No provider picked yet -> nothing to compare against, so don't blur pre-emptively.
   const temperatureSupported = !agent.ttsPrimaryVoice || TTS_TEMPERATURE_PROVIDERS.has(agent.ttsPrimaryVoice);
   const emotionsSupported = !agent.ttsFallbackVoice || TTS_EMOTION_PROVIDERS.has(agent.ttsFallbackVoice);
+  const speedSupported = !agent.ttsPrimaryVoice || !TTS_SPEED_UNSUPPORTED_PROVIDERS.has(agent.ttsPrimaryVoice);
+  const speedDisabledReason = t(
+    "agentStudio.builder.tabs.tts.speedUnsupported",
+    "The selected voice provider doesn't expose a speed control — this setting won't have any effect for this voice."
+  );
   const temperatureDisabledReason = t(
     "agentStudio.builder.tabs.tts.temperatureUnsupported",
     "The selected voice provider doesn't expose a temperature control — this won't have any effect until you pick Inworld or Sarvam."
@@ -195,15 +204,24 @@ export function TtsTab({
       <Collapsible label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}>
         {primaryNote && <ModelNote title={primaryNote.title}>{primaryNote.body}</ModelNote>}
 
-        <NumberField
-          label={t("agentStudio.builder.tabs.tts.speakingRate", "Speaking rate")}
-          value={agent.ttsSpeakingRate}
-          onChange={(v) => onChange({ ttsSpeakingRate: v })}
-          min={0.5}
-          max={2}
-          step={0.1}
-          hint={t("agentStudio.builder.tabs.tts.speakingRateHint", "Speech rate multiplier (0.5–2.0).")}
-        />
+        <div
+          className={speedSupported ? undefined : "pointer-events-none opacity-40"}
+          title={speedSupported ? undefined : speedDisabledReason}
+        >
+          <NumberField
+            label={t("agentStudio.builder.tabs.tts.speakingRate", "Speaking rate")}
+            value={agent.ttsSpeakingRate}
+            onChange={(v) => onChange({ ttsSpeakingRate: v })}
+            min={0.5}
+            max={2}
+            step={0.1}
+            hint={
+              speedSupported
+                ? t("agentStudio.builder.tabs.tts.speakingRateHint", "Speech rate multiplier (0.5–2.0).")
+                : speedDisabledReason
+            }
+          />
+        </div>
         <div
           className={temperatureSupported ? undefined : "pointer-events-none opacity-40"}
           title={temperatureSupported ? undefined : temperatureDisabledReason}

@@ -45,6 +45,45 @@ def _apply_guardrails(system_prompt: str, agent: AgentModel) -> str:
     return system_prompt
 
 
+# No LLM or TTS provider wired in provider_mapping.py exposes a "formality"/"assertiveness"/
+# "verbosity" API parameter (confirmed via that file's own inspect.signature audit) — these are
+# not real knobs on any vendor's SDK, only prompt-level coaching. Each level below is a fixed,
+# deterministic sentence, not LLM-generated, so the mapping stays reviewable and testable.
+DELIVERY_STYLE_INSTRUCTIONS: dict[str, dict[str, str]] = {
+    "formality_level": {
+        "low": "Speak casually — contractions and everyday words are fine, like talking to a friend.",
+        "medium": "Speak politely and professionally, as you normally would.",
+        "high": "Speak formally at all times — address the caller as Sir/Madam, avoid slang and contractions.",
+    },
+    "assertiveness_level": {
+        "low": "Be gentle and accommodating — let the caller lead the pace of the conversation.",
+        "medium": "Be clear and confident, as you normally would.",
+        "high": "Be firm and direct — state what's needed plainly and keep the conversation on track.",
+    },
+    "verbosity_level": {
+        "low": "Keep every response to one short sentence whenever possible.",
+        "medium": "Keep responses reasonably concise, as you normally would.",
+        "high": "Feel free to elaborate and add helpful detail in your responses.",
+    },
+}
+
+
+def _apply_delivery_style(system_prompt: str, agent: AgentModel) -> str:
+    lines = []
+    for field, levels in DELIVERY_STYLE_INSTRUCTIONS.items():
+        level = getattr(agent, field, None) or "medium"
+        # "medium" is each dimension's normal/default behavior — no sentence needed, keeps the
+        # prompt unchanged for every agent that hasn't deliberately set a non-default level.
+        if level == "medium":
+            continue
+        sentence = levels.get(level)
+        if sentence:
+            lines.append(sentence)
+    if not lines:
+        return system_prompt
+    return f"{system_prompt}\n\nDelivery style (follow these instructions): " + " ".join(lines)
+
+
 @functools.lru_cache(maxsize=256)
 def _cached_kb_search_texts(query: str, top_k: int, collection_ids: tuple[uuid.UUID, ...]) -> tuple[str, ...]:
     """Exact-text KB cache — safe by construction: a cache miss (any query not seen verbatim
@@ -297,6 +336,7 @@ def build_agent(
     caller_name: str | None = None,
 ) -> OmniBoundAgent:
     system_prompt = _apply_guardrails(agent_row.system_prompt or "", agent_row)
+    system_prompt = _apply_delivery_style(system_prompt, agent_row)
     # caller_name/caller_phone come from the call's linked Contact when one exists, or from
     # Bulk Call from CSV's ad-hoc name/phone otherwise (see worker.py::_resolve_call_setup) — both
     # are None for inbound calls with no matched Contact. Also appends
@@ -768,6 +808,7 @@ def _generate_opening_line(agent_row: AgentModel) -> str:
     from app.providers.llm.registry import get_llm_provider
 
     system_prompt = _apply_guardrails(agent_row.system_prompt or "", agent_row)
+    system_prompt = _apply_delivery_style(system_prompt, agent_row)
     system_prompt = apply_known_context_vars(system_prompt, None, None)
 
     kickoff = [

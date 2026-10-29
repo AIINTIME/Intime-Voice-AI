@@ -155,7 +155,9 @@ export function CampaignDetailView({ campaign, onBack }: { campaign: Campaign; o
                         <PhoneOutgoing size={14} className="text-accent-blue-500" />
                       )}
                     </td>
-                    <td className="py-2 pr-4 text-ink-muted dark:text-ink-dark-muted">{fmtDuration(c.durationSec)}</td>
+                    <td className="py-2 pr-4 text-ink-muted dark:text-ink-dark-muted">
+                      {c.disposition === "no_answer" ? "—" : fmtDuration(c.durationSec)}
+                    </td>
                     <td className="py-2">
                       <StatusPill status={dispositionStatus[c.disposition]}>{c.disposition}</StatusPill>
                     </td>

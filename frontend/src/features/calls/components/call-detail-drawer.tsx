@@ -363,7 +363,9 @@ export function CallDetailDrawer({
             </div>
             <div>
               <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.duration", "Duration")}</p>
-              <p className="font-medium text-ink dark:text-ink-dark">{fmtDuration(call.durationSec ?? 0)}</p>
+              <p className="font-medium text-ink dark:text-ink-dark">
+                {call.disposition === "no_answer" ? "—" : fmtDuration(call.durationSec ?? 0)}
+              </p>
             </div>
             <div>
               <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.disposition", "Disposition")}</p>

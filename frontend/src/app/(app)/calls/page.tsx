@@ -443,7 +443,12 @@ export default function CallsPage() {
                     </td>
                   )}
                   {isColVisible("duration") && (
-                    <td className="px-3 py-3.5 text-ink-muted dark:text-ink-dark-muted">{fmtClock(c.durationSec ?? 0)}</td>
+                    <td className="px-3 py-3.5 text-ink-muted dark:text-ink-dark-muted">
+                      {/* duration_sec is ring time (dial-to-giveup), not talk time, when nobody ever
+                          answered — showing it next to "no_answer" misleadingly implies a conversation
+                          happened, so it's blanked here rather than formatted as a clock value. */}
+                      {c.disposition === "no_answer" ? "—" : fmtClock(c.durationSec ?? 0)}
+                    </td>
                   )}
                   {isColVisible("analysis") && (
                     <td className="px-6 py-3.5" onClick={(e) => e.stopPropagation()}>

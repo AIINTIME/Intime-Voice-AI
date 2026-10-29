@@ -157,7 +157,7 @@ export function ContactDetailDrawer({
                     <PhoneOutgoing size={13} className="shrink-0 text-accent-blue-500" />
                   )}
                   <span className="flex-1 text-ink-muted dark:text-ink-dark-muted">
-                    {fmtDate(c.startedAt)} · {fmtDuration(c.durationSec ?? 0)}
+                    {fmtDate(c.startedAt)} · {c.disposition === "no_answer" ? "—" : fmtDuration(c.durationSec ?? 0)}
                   </span>
                   <StatusPill status={dispositionStatus[c.disposition as keyof typeof dispositionStatus] ?? "neutral"}>
                     {c.disposition}

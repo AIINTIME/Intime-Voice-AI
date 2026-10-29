@@ -132,6 +132,15 @@ class Agent(Base):
     noise_cancellation_type: Mapped[str] = mapped_column(String, server_default="none", nullable=False)
     noise_cancellation_level: Mapped[int] = mapped_column(Integer, server_default="80", nullable=False)
 
+    # Delivery Style — none of these map to a real LLM/TTS provider parameter (no vendor used in
+    # provider_mapping.py exposes a "formality"/"assertiveness"/"verbosity" API knob, confirmed via
+    # the same inspect.signature audit that documents each vendor's real kwargs there). Instead each
+    # level deterministically expands to a fixed coaching sentence appended to the system prompt in
+    # app/livekit/agent_session.py::_apply_delivery_style — see DELIVERY_STYLE_INSTRUCTIONS there.
+    formality_level: Mapped[str] = mapped_column(String, server_default="medium", nullable=False)
+    assertiveness_level: Mapped[str] = mapped_column(String, server_default="medium", nullable=False)
+    verbosity_level: Mapped[str] = mapped_column(String, server_default="medium", nullable=False)
+
     # Call / compliance tab
     calling_hours_start: Mapped[str | None] = mapped_column(String, nullable=True)
     calling_hours_end: Mapped[str | None] = mapped_column(String, nullable=True)

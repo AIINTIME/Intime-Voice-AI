@@ -1,6 +1,6 @@
 "use client";
 
-import { AudioWaveform, Clock, Scissors, Waves } from "lucide-react";
+import { AudioWaveform, Clock, MessageSquare, Scissors, Waves } from "lucide-react";
 import {
   Field,
   LabeledSelect,
@@ -13,7 +13,18 @@ import {
   Toggle,
 } from "./shared";
 import { useT } from "@/lib/i18n/language-provider";
-import type { AgentRecord, NoiseCancellationType, TurnDetectionModel } from "@/features/agent-studio/api/agents";
+import type {
+  AgentRecord,
+  DeliveryLevel,
+  NoiseCancellationType,
+  TurnDetectionModel,
+} from "@/features/agent-studio/api/agents";
+
+const DELIVERY_LEVEL_OPTIONS: { value: DeliveryLevel; label: string }[] = [
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+];
 
 const TURN_DETECTION_OPTIONS: { value: TurnDetectionModel; label: string }[] = [
   { value: "none", label: "No turn detection" },
@@ -261,6 +272,50 @@ export function EngineTab({
           unit="%"
         />
       )}
+
+      <SectionHeading icon={MessageSquare}>
+        {t("agentStudio.builder.tabs.engine.deliveryStyleTitle", "Delivery Style")}
+      </SectionHeading>
+      <SectionHint>
+        {t(
+          "agentStudio.builder.tabs.engine.deliveryStyleHint",
+          "No voice or AI provider has a real \"formality\" or \"verbosity\" setting — these work by adding a fixed coaching instruction to the agent's prompt. Medium leaves the agent's normal behavior unchanged."
+        )}
+      </SectionHint>
+
+      <Field
+        label={t("agentStudio.builder.tabs.engine.formalityLevel", "Formality")}
+        hint={t(
+          "agentStudio.builder.tabs.engine.formalityLevelHint",
+          "How formally the agent addresses the caller."
+        )}
+      >
+        <LabeledSelect value={agent.formalityLevel} onChange={(v) => onChange({ formalityLevel: v })} options={DELIVERY_LEVEL_OPTIONS} />
+      </Field>
+
+      <Field
+        label={t("agentStudio.builder.tabs.engine.assertivenessLevel", "Assertiveness")}
+        hint={t(
+          "agentStudio.builder.tabs.engine.assertivenessLevelHint",
+          "How firm and direct the agent is versus accommodating."
+        )}
+      >
+        <LabeledSelect
+          value={agent.assertivenessLevel}
+          onChange={(v) => onChange({ assertivenessLevel: v })}
+          options={DELIVERY_LEVEL_OPTIONS}
+        />
+      </Field>
+
+      <Field
+        label={t("agentStudio.builder.tabs.engine.verbosityLevel", "Verbosity")}
+        hint={t(
+          "agentStudio.builder.tabs.engine.verbosityLevelHint",
+          "How brief or elaborate the agent's responses are."
+        )}
+      >
+        <LabeledSelect value={agent.verbosityLevel} onChange={(v) => onChange({ verbosityLevel: v })} options={DELIVERY_LEVEL_OPTIONS} />
+      </Field>
     </TabPanel>
   );
 }

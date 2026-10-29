@@ -1,7 +1,7 @@
 # Intime Voice AI (Omni Bound) — Product Requirements Document
 
-**Status as of:** 2026-10-12
-**Scope:** Phase 3 — real inbound calling (many-to-many Agent Routing Rules replacing the old one-number-one-agent design); call recording (S3-backed) and a multi-lane session timeline; a real-time in-browser voice test of a published agent (alongside the existing text test chat); a from-scratch Agent Studio operability audit that found and fixed several silently-inert settings (STT Fallback Mode, Caller Silence Timeout, Advanced Analytics); a worker-stability pass (a confirmed 2050ms live-audio freeze from a database call on the event loop, a stuck noise-cancellation model, a premature call-finalization bug); two real production/CI incidents (shared-VPS CPU contention from an unrelated tenant, and a CI build failure from Turbopack's Google-Fonts resolver); a real data-isolation fix for the Knowledge Base (per-collection Pinecone namespaces, replacing one shared namespace every collection's documents silently leaked into); and persistence for the Agent Studio Playground's text test-chat (previously discarded the moment its modal closed).
+**Status as of:** 2026-10-26
+**Scope:** Phase 3 — real inbound calling (many-to-many Agent Routing Rules replacing the old one-number-one-agent design); call recording (S3-backed) and a multi-lane session timeline; a real-time in-browser voice test of a published agent (alongside the existing text test chat); a from-scratch Agent Studio operability audit that found and fixed several silently-inert settings (STT Fallback Mode, Caller Silence Timeout, Advanced Analytics); a worker-stability pass (a confirmed 2050ms live-audio freeze from a database call on the event loop, a stuck noise-cancellation model, a premature call-finalization bug); two real production/CI incidents (shared-VPS CPU contention from an unrelated tenant, and a CI build failure from Turbopack's Google-Fonts resolver); a real data-isolation fix for the Knowledge Base (per-collection Pinecone namespaces, replacing one shared namespace every collection's documents silently leaked into); and persistence for the Agent Studio Playground's text test-chat (previously discarded the moment its modal closed). **Phase 4** (this update) — a real Evaluator registry with LLM-graded auto-evaluation and a Regression Testing "Build + Judge" pipeline (both closing a gap Phase 3 explicitly deferred); real, enforced per-agent Outbound Calling Window restrictions; server-side date/agent filtering on the Dashboard and Calls page; a bulk-call capacity threshold that queues large CSV batches instead of risking a request timeout; Knowledge Base document files now S3-backed; the Integrations section consolidated from three dead mock pages into one real (if not-yet-consumed) webhook registry; and a round of Calls-page fixes — pagination, live filter options, real recording/transcript downloads, visibility for still-queued calls, and a misleading Duration display on unanswered calls.
 **Repository:** `frontend` (Next.js) + `backend` (FastAPI), pushed to `AIINTIME/Intime-Voice-AI` on branch `dev_swap_updated`
 
 ---
@@ -29,27 +29,42 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
 │   └── src/
 │       ├── app/(app)/                 Logged-in product shell (Agent Studio, Calls, Telephony, etc.)
 │       ├── features/<name>/           One folder per domain: components/, api/ (typed fetch clients), data/
-│       │   ├── calls/                 Calls list/detail — recording waveform + multi-lane timeline (§3.9)
+│       │   ├── calls/                 Calls list/detail — recording waveform + multi-lane timeline (§3.9),
+│       │   │                          pagination, live filter options, downloads (§3.24)
 │       │   ├── telephony/             Phone Numbers + Agent Routing Rules pages (§3.7)
-│       │   └── agent-studio/          Agent Builder tabs, incl. the voice Test Agent panel (§3.10)
-│       ├── components/                Cross-feature shared (ui/ primitives, layout/)
+│       │   ├── integrations/          One consolidated webhook-registry page, replacing three dead
+│       │   │                          mock pages (§3.19)
+│       │   ├── evaluations/           Evaluator CRUD + graded-call Results pages, replacing three dead
+│       │   │                          mock pages (§3.17)
+│       │   └── agent-studio/          Agent Builder tabs incl. voice Test Agent (§3.10), Regression
+│       │                              Tests (§3.18), Advanced Analytics (§3.13/§3.17)
+│       ├── components/                Cross-feature shared (ui/ primitives incl. date-range-filter.tsx
+│       │                              (§3.21), layout/)
 │       └── lib/                       api/client.ts, i18n/, utils.ts
 └── backend/                           FastAPI (Python), SQLAlchemy + Alembic — ONE requirements.txt,
     ├── app/                           ONE Docker image, shared by both the `backend` and `livekit-worker`
-    │   ├── models/                    services — agent_routing_rule.py (new, §3.7), phone_number.py,
-    │   │                              call.py (+ session_events, §3.9), agent.py
+    │   ├── models/                    services — agent_routing_rule.py (§3.7), phone_number.py,
+    │   │                              call.py (+ session_events §3.9, evaluation_result §3.17), agent.py
+    │   │                              (+ restrict_outbound_window/outbound_hours §3.20), evaluator.py
+    │   │                              (new, §3.17), regression.py (new, §3.18), integration.py (new, §3.19)
     │   ├── schemas/                   Pydantic request/response schemas (camelCase over the wire)
-    │   ├── routers/                   agent_routing_rules.py (new), phone_numbers.py (simplified to
-    │   │                              CRUD-only), agents.py (+ test-call/token, §3.10), calls.py
-    │   │                              (+ presigned recording URLs), outbound/scheduled_calls (+
-    │   │                              outbound-rule enforcement)
-    │   ├── livekit/                   worker.py (job entrypoint — now resolves outbound/inbound/
-    │   │                              voice-test rooms via one unified setup path, §3.7/§3.10),
-    │   │                              agent_session.py (session timeline capture, §3.9), provider_mapping.py
+    │   ├── routers/                   agent_routing_rules.py, phone_numbers.py (CRUD-only), agents.py
+    │   │                              (+ test-call/token §3.10), calls.py (+ presigned recording URLs,
+    │   │                              scheduled-call merge §3.24), outbound/scheduled_calls (+
+    │   │                              outbound-window + outbound-rule enforcement, §3.20), evaluators.py
+    │   │                              (new, §3.17), regression.py (new, §3.18), integrations.py (new, §3.19)
+    │   ├── livekit/                   worker.py (job entrypoint — resolves outbound/inbound/voice-test
+    │   │                              rooms via one unified setup path, §3.7/§3.10), agent_session.py
+    │   │                              (session timeline capture §3.9, webhook pre-run message §3.25),
+    │   │                              provider_mapping.py
     │   └── services/                  livekit_dispatch.py (SIP dial-out/transfer + call recording
     │                                  start/stop, §3.9), livekit_inbound.py (trunk/dispatch-rule
-    │                                  provisioning, §3.7), s3_storage.py (new — presigned recording
-    │                                  playback URLs, §3.9)
+    │                                  provisioning, §3.7), s3_storage.py (presigned recording playback
+    │                                  URLs §3.9, now also KB document storage §3.23), call_guard.py
+    │                                  (new — capacity slot reservation/stale-call reaping, now also
+    │                                  the shared Outbound Calling Window check, §3.20), date_filters.py
+    │                                  (new — IST-anchored custom date ranges, §3.21), evaluation.py
+    │                                  (new, §3.17), regression_testing.py (new, §3.18)
     ├── alembic/versions/               Schema migrations (run automatically on container start)
     └── Dockerfile                      Runs `alembic upgrade head` before the app starts
 ```
@@ -140,7 +155,76 @@ Also added: a **Delete** button on each collection card on the Knowledge Base pa
 **Backend:** `app/models/playground_session.py` (new table), `app/routers/agents.py` (`test_chat` now persists; new `GET`/`DELETE /agents/{id}/playground-sessions` endpoints)
 **Frontend:** `test-agent-modal.tsx` (new "History" tab alongside Text/Voice)
 
-The Agent Studio "Test Agent" text-chat was entirely stateless — every conversation lived only in frontend React state and was lost the moment the modal closed, with no DB write anywhere in `POST /api/agents/{id}/test-chat`. Fixed with a new `playground_sessions` table — one row per conversation, `messages` stored as a flat JSON list of `{role, content}` (the same single-JSON-column-per-row convention every other chat-turn-list field in this schema already uses, e.g. `Call.transcript` — never a normalized child-row-per-message table). `test_chat` now creates a session on the first turn and **overwrites** (not appends to) `messages` with the full accumulated history on every later turn, since the client already resends the whole history each time — this sidesteps any duplicate-append risk entirely. The modal gained a "History" tab listing past conversations (preview text, message count, last-updated time); clicking one reloads it to continue, with the same no-confirmation optimistic-delete pattern used for Knowledge Base collections. This was also an explicit prerequisite called out for the still-pending Evaluator registry item (§6) — you can't auto-evaluate a playground conversation that was never saved.
+The Agent Studio "Test Agent" text-chat was entirely stateless — every conversation lived only in frontend React state and was lost the moment the modal closed, with no DB write anywhere in `POST /api/agents/{id}/test-chat`. Fixed with a new `playground_sessions` table — one row per conversation, `messages` stored as a flat JSON list of `{role, content}` (the same single-JSON-column-per-row convention every other chat-turn-list field in this schema already uses, e.g. `Call.transcript` — never a normalized child-row-per-message table). `test_chat` now creates a session on the first turn and **overwrites** (not appends to) `messages` with the full accumulated history on every later turn, since the client already resends the whole history each time — this sidesteps any duplicate-append risk entirely. The modal gained a "History" tab listing past conversations (preview text, message count, last-updated time); clicking one reloads it to continue, with the same no-confirmation optimistic-delete pattern used for Knowledge Base collections. This was also an explicit prerequisite for the Evaluator registry's auto-evaluate-playground-sessions path (§3.17, §6) — you can't auto-evaluate a playground conversation that was never saved; that registry has since been built.
+
+---
+
+## 3.17–3.25 Phase 4 additions (2026-10-26)
+
+### 3.17 Evaluator Registry + Auto-Evaluation (closes a Phase 3 gap)
+
+**Backend:** `app/models/evaluator.py` (new), `app/models/agent.py` (`default_evaluator_id` converted from a dead string to a real FK), `app/services/evaluation.py` (new), `app/livekit/call_finalizer.py:82-89`, `app/models/call.py` (`evaluation_result`, new), `app/routers/evaluators.py` (new)
+**Frontend:** `evaluations/evaluators/page.tsx`, `evaluations/results/page.tsx` (both new), `advanced-analytics-tab.tsx`
+
+Phase 3's §6 explicitly flagged "no real Evaluator registry/CRUD anywhere in this codebase" as the reason Advanced Analytics' "Auto-Evaluate Calls" controls were removed from the UI (§3.13) rather than left silently inert. That registry now exists for real: `evaluators` (`name`, `criteria` — a JSON array of `{id, name, description}`, server-assigned ids so renames don't break history) with full CRUD plus `POST /{id}/grade-call/{call_id}` for on-demand grading and `GET /results?agent_id=` for review. `services/evaluation.py::grade_call` builds an LLM-as-judge prompt from the evaluator's criteria, calls the agent's configured LLM (primary then fallback, mirroring `post_call_analysis.py`'s existing fallback pattern), and parses a JSON verdict array — returning `None` rather than fabricating a pass whenever parsing fails or no provider responds. `should_auto_evaluate(agent, call)` fails closed on five independent conditions (Advanced Analytics enabled, Auto-Evaluate enabled, a default evaluator actually set, `call.duration_sec` meeting the configured minimum, and a random roll against the configured sample percentage) before `call_finalizer.py` calls it; grading runs in its own try/except so a crash there can never block call finalization or the DB commit. The three Evaluations pages that previously ran entirely on hardcoded seeded-PRNG mock data (`features/evaluations/data/evaluations.ts`, 288 lines, deleted — its own header comment read "Mock data... swap for real fetches without touching component props") are replaced by a real Evaluator CRUD page and a real per-agent graded-call Results page. The Advanced Analytics tab's Auto-Evaluate Calls toggle and its Sample Percentage/Min Duration fields are back in the UI, this time genuinely wired to the columns `should_auto_evaluate` reads.
+
+### 3.18 Regression Testing — a real "Build + Judge" pipeline
+
+**Backend:** `app/models/regression.py` (new), `app/services/regression_testing.py` (new), `app/routers/regression.py` (new)
+**Frontend:** `agent-studio/regression-tests/page.tsx` (rewritten), `features/agent-studio/api/regression.ts` (new)
+
+A per-agent `RegressionScenario` (caller input + expected outcome, optionally traced back to a real `Call` it was built from) can be "Built" — `regression_testing.py` reuses the existing `test_reply.py::generate_test_reply` against the agent's **published** version specifically (`resolve_effective_agent_for_testing`, which explicitly `db.expunge()`s the resolved object afterward so a scenario build can never leak draft-mode edits into some unrelated later commit) — and then "Judged" by an LLM-as-judge call using the same provider-fallback/JSON-parsing pattern as §3.17's evaluator, except it fails closed to **fail** rather than pass when ungradable. "Run All" persists a `RegressionRun` plus one `RegressionRunResult` per scenario (snapshotting the scenario's name at run time, so history survives a later rename/delete). The Regression Tests page — previously built on mock `agents`/`regressionScenarios`/`regressionRuns` arrays — now calls these real endpoints for build/run-all/run-history.
+
+### 3.19 Integrations — consolidated into a real, generic webhook registry (not yet consumed by any call)
+
+**Backend:** `app/models/integration.py` (new), `app/routers/integrations.py` (new)
+**Frontend:** `integrations/page.tsx` (replaces three deleted pages)
+
+The Integrations section's three sub-pages (`/crm`, `/omnichannel`, `/telephony` — 1,037 lines combined) were confirmed rendering entirely from a hardcoded mock file (`features/integrations/data/integrations.ts`, 325 lines, deleted — again self-documented as "Mock data... swap for real fetches") fabricating a 9-provider CRM list and fake sync-status records; none of it ever touched a backend. They're replaced by one consolidated page backed by a real, generic `Integration` row (`name`, `url`, `headers`, `agent_ids` — modeling an outbound automation webhook, e.g. n8n/Zapier/Make, not a CRM-specific connector) with full CRUD and a `/test` endpoint that fires a genuine live POST via the pre-existing `call_tool_webhook` service and reports real latency/status. **This is a working registry, not a stub** — rows persist and the Test button genuinely calls out — but nothing in the call or agent runtime currently reads the `integrations` table anywhere; see §6.
+
+### 3.20 Outbound Calling Window — real, enforced per-agent calling-hours restriction
+
+**Backend:** `app/models/agent.py` (`restrict_outbound_window`, `outbound_timezone`, `outbound_hours`, new), `app/services/call_guard.py` (new module), `app/routers/outbound.py`, `app/routers/scheduled_calls.py::dial_or_queue`, `app/services/scheduler.py`
+
+A previously entirely-absent capability (confirmed, earlier in this project's life, that no outbound-hours restriction existed on any agent) is now real: each agent can set `restrict_outbound_window` + a per-day `outbound_hours` JSON list (`{day, enabled, start, end}`, no cross-midnight support) in its own `outbound_timezone` (default `Asia/Kolkata`). `within_outbound_window()`/`describe_outbound_window()` live in a new shared module, `call_guard.py`, and fail **open** on any ambiguous state — no agent, the restriction disabled, no hours configured, or an unparseable timezone — a deliberate choice so a misconfiguration can't silently strand every call. This is enforced, not cosmetic, at all three real call-placement sites: `routers/outbound.py` rejects an immediate dial outside the window with a 400 and a human-readable reason; `scheduled_calls.py::dial_or_queue` (shared by the Contacts-based scheduling flow and the Bulk-CSV path, §3.22) re-queues the row as `pending` with an explanatory error instead of dropping it; and `scheduler.py`'s poller applies the same check before dialing a queued row. `call_guard.py` otherwise is a straight extraction, not new logic: `reserve_call_slot`/`reap_stale_active_call` — the `max_active_calls` capacity-slot and stale-call-reaping logic the Phase 3 PRD documented as living inline in `scheduler.py` — moved here unchanged, so `scheduler.py`, `outbound.py`, and `scheduled_calls.py` now all share one implementation instead of three copies.
+
+### 3.21 Dashboard + Calls — real, server-enforced date/agent/disposition filtering
+
+**Backend:** `app/routers/dashboard.py`, `app/routers/calls.py`, `app/services/date_filters.py` (new)
+**Frontend:** `components/ui/date-range-filter.tsx` (new), `dashboard/page.tsx`, `calls/page.tsx`
+
+`/kpis`, `/country-volume`, `/calls`, and `/calls/export` now accept real `since_days`/`start_date`/`end_date`/`agent_id`/`disposition` query parameters, applied as genuine SQL `WHERE` clauses rather than being filtered only in the browser — `/call-volume` deliberately keeps ignoring the date range (by design, a fixed trailing-24h window) while still honoring `agent_id`. A new `date_filters.py::ist_day_range_to_utc` anchors a custom range to IST calendar-day boundaries, fixing a real bug where the "Today" preset's rolling `since_days=1` window could still show most of yesterday's calls before midnight IST — the frontend now sends "Today" as an explicit same-day custom range instead of a rolling 24 hours. A new shared `DateRangeFilter` component (presets + native date-picker custom range, capped at today-IST) backs both the Calls and Dashboard pages, which previously had their own inconsistent, partly-hardcoded date logic.
+
+### 3.22 Bulk Call from CSV — a real event-loop bug fix and a new large-batch capacity threshold
+
+**Backend:** `app/routers/bulk_calls.py`, `app/config.py` (`bulk_call_sync_threshold`, new), `app/livekit/agent_session.py`
+**Frontend:** `bulk-call-from-csv-modal.tsx`
+
+A real, previously-unhit bug: `/bulk-call` and `/bulk-validate` were declared `async def`, but their call path (`dial_or_queue` → `livekit_dispatch.place_call_sync`) runs `asyncio.run()` internally — which cannot execute from a coroutine already running on the same event loop an `async def` FastAPI route occupies. Every immediate-dial row would raise. Fixed by making both routes plain `def`, so FastAPI dispatches them to its worker thread pool instead — the same pattern `scheduled_calls.py::schedule_calls` already used safely. Separately, a real capacity problem: dialing is rate-limited to 1 call/sec and previously ran entirely inline inside one HTTP request, so a large CSV (a real 371-row upload produced an actual nginx 504) held the request open too long. A new `settings.bulk_call_sync_threshold = 20` is the cutover: at or under 20 rows, every row still dials synchronously in-request as before; above it, every row is instead inserted as a `ScheduledCall(status="pending")` and the request returns immediately — the already-running scheduler poller (itself now capacity/CPS/outbound-window-gated per §3.20) dials them over the following minutes. The upload modal shows a banner explaining this large-batch queuing behavior. A second, unrelated bug bundled into the same commit is covered separately in §3.25.
+
+### 3.23 Knowledge Base document files now also stored in S3
+
+**Backend:** `app/services/storage.py`, `app/services/s3_storage.py`, `app/routers/knowledge.py`, `app/config.py` (`s3_kb_documents_prefix`, new)
+
+The pre-existing local-disk KB document storage (`storage.py::save_kb_document`) now delegates to S3 when configured, reusing the same private bucket call recordings already use (§3.9) under its own `voiceai-kb-documents/` key prefix, and falls back to local disk unchanged if S3 isn't configured. This is explicitly separate from Pinecone, which continues to store only the embedding vectors, not the source files (§3.15's namespace isolation is unaffected). Document deletion now routes to S3 or local disk by inspecting the stored `storage_url`'s prefix, alongside the existing Pinecone vector cleanup.
+
+### 3.24 Calls page — pagination, live filter options, real downloads, queued-call visibility, and a misleading Duration fix
+
+**Backend:** `app/routers/calls.py` (`list_calls` scheduled-call merge), `app/services/s3_storage.py` (presigned download filenames)
+**Frontend:** `calls/page.tsx`, `call-detail-drawer.tsx`, `campaign-detail-view.tsx`, `contact-detail-drawer.tsx`
+
+Several real, previously-reported gaps in the Calls page were closed:
+- **Pagination**: the table previously rendered every filtered row into the DOM at once with no page controls at all. Now paginates client-side at 20/page, resetting to page 1 on any filter/search/date change so a narrowed filter can never strand the user on an empty page. (The backend's `limit` on `/calls` remains a safety cap, not a real page size — pagination itself is client-side, a known simplification.)
+- **Status/Tags filters**: previously hardcoded label sets that didn't match the real machine-readable disposition codes (`no_answer`, not "No Answer"), so selecting a filter option could silently match nothing. Both dropdowns now derive their options live from whatever values the fetched calls actually contain.
+- **Recording/Transcript downloads**: the recording download is a genuine presigned S3 URL, now with `ResponseContentDisposition` set so it saves under a real human filename (`{contact}-{date}-{id}.mp3`) rather than an opaque key — the same URL still streams for in-page playback, since Content-Disposition is only honored on a direct navigation/download click. The transcript download, by contrast, has no backend export endpoint — it's built client-side as a plain `.txt` Blob from the already-fetched transcript turns (flagged as a gap in §6, since it can't include anything not already loaded in the drawer).
+- **Queued-call visibility**: `list_calls` now merges still-`pending` `ScheduledCall` rows into its response as synthetic rows with `disposition="scheduled"`, so a bulk-CSV batch queued via §3.22's new threshold (or any future-dated Contact schedule) is visible immediately rather than invisible until the scheduler actually dials it — without double-counting, since a dialed row's `ScheduledCall.status` flips away from `pending` the moment its real `Call` row exists.
+- **Duration display on unanswered calls** (this session's fix): `call_finalizer.py` computes `duration_sec` identically regardless of outcome — for a `no_answer` call, that number is ring/dial time (how long the SIP trunk rang before giving up), not talk time, since nothing was ever connected. Showing it in the same "Duration" column/field used for genuinely connected calls misleadingly implied a conversation had happened. Fixed by showing "—" for `no_answer` rows specifically, in all four places this field is rendered: the Calls table, the call detail drawer's Details tab, the campaign detail view, and the contact detail drawer's call history list. `tsc --noEmit` clean; uncommitted as of this writing.
+
+### 3.25 Webhook Tool "message before run" — a second real bug, found alongside §3.22
+
+**Backend:** `app/livekit/agent_session.py` (`_make_webhook_tool`, `build_custom_tools`)
+
+A webhook Tool's "Message Before Run" field (Agent Studio → Tools tab) was persisted in `tool_configs` but never actually spoken during a live call — the field round-tripped through CRUD with zero runtime effect. Fixed by having `_make_webhook_tool` fire `session.say(message_before_tool_runs, allow_interruptions=True)` (fire-and-forget) before invoking the webhook, reusing the exact `session.say()` primitive Call Transfer's `talk_while_waiting_message` already relied on.
 
 ---
 
@@ -156,8 +240,14 @@ Changes from Phase 2's schema (see §4 of the prior PRD revision, git history, f
 | `calls.recording_url` | Repurposed, same column — now holds an S3 object key, not a direct playable URL (bucket is private; presigned on every read, §3.9) |
 | `agents.stt_fallback_mode` | Existing column, now genuinely read for Sarvam fallback STT (§3.11) |
 | `agents.caller_silence_timeout_s` (new column) | Per-agent silence-reprompt threshold, seeded at 15.0 (§3.12) |
-| `agents.auto_evaluate_calls`, `evaluation_sample_percentage`, `evaluation_min_call_duration_sec`, `auto_evaluate_playground_sessions` | **Removed from the UI** (§3.13); columns kept, unused — same established retired-field pattern as `agent_transfers`/`background_audio_enabled` from Phase 2 |
+| `agents.auto_evaluate_calls`, `evaluation_sample_percentage`, `evaluation_min_call_duration_sec`, `auto_evaluate_playground_sessions` | Removed from the UI in Phase 3 (§3.13) for lack of a real Evaluator registry; **re-activated in Phase 4** — genuinely read by `should_auto_evaluate()` and back in the Advanced Analytics tab (§3.17) |
 | `playground_sessions` (new table) | `agent_id` (FK, `ondelete="CASCADE"`), `messages` (JSON list of `{role, content}`), `created_at`, `updated_at` — persists Playground text-chat conversations (§3.16) |
+| `evaluators` (new table, Phase 4) | `name`, `criteria` (JSON array of `{id, name, description}`, server-assigned ids) — the real registry Phase 3's §6 had flagged as missing (§3.17) |
+| `agents.default_evaluator_id` | Converted from a dead, never-populated string to a real FK → `evaluators.id` (`ondelete="SET NULL"`) (§3.17) |
+| `calls.evaluation_result` (new column, Phase 4) | JSON per-criterion grading verdict from `evaluation.py::grade_call`, kept separate from `extracted_data` since the shapes differ (§3.17) |
+| `regression_scenarios`, `regression_runs`, `regression_run_results` (new tables, Phase 4) | Per-agent test cases, batch "Run All" records, and per-scenario outcomes within a run (§3.18) |
+| `integrations` (new table, Phase 4) | `name`, `url`, `headers` (JSON), `agent_ids` (JSON, empty = account-wide) — a generic outbound-webhook registry row (§3.19) |
+| `agents.restrict_outbound_window`, `outbound_timezone`, `outbound_hours` (new columns, Phase 4) | Real, enforced per-agent outbound calling-hours restriction (§3.20) |
 
 All migrations are in `backend/alembic/versions/` and run automatically on every backend container start.
 
@@ -172,6 +262,8 @@ Changes from Phase 2's env var list (still accurate for `OPENAI_API_KEY`/other v
 - **`AWS_REGION`/`AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`/`AWS_S3_BUCKET`** — now genuinely required for call recording (§3.9); `app/config.py` accepts these exact names via `AliasChoices` (the canonical `S3_*` names also still work), since the real deployed `.env` already had AWS credentials under these names for an unrelated project — reused rather than provisioning a second account. **Real incident**: these existed in the GitHub Actions `BACKEND_ENV_FILE` secret but recording stayed silently disabled in production for a full day because updating that secret's value alone never pushes anything — the CI/CD workflow (§9.4) has to actually run before the VPS's `.env` picks up the change (§9.5).
 - **`backend/requirements.txt`**: added `boto3` (S3 presigned URLs, §3.9).
 - **`frontend/package.json`**: added `wavesurfer.js` (recording waveform, §3.9) and `livekit-client` (real-time voice test, §3.10); `"build"` script changed to `next build --webpack` (§9.6).
+- **`settings.bulk_call_sync_threshold`** (default `20`, Phase 4) — the row-count cutover between an in-request synchronous bulk-CSV dial and queuing every row as a `ScheduledCall` for the poller (§3.22).
+- **`settings.s3_kb_documents_prefix`** (default `"voiceai-kb-documents"`, Phase 4) — isolates Knowledge Base document files from call recordings within the same S3 bucket (§3.23).
 
 ---
 
@@ -179,10 +271,12 @@ Changes from Phase 2's env var list (still accurate for `OPENAI_API_KEY`/other v
 
 - **Agent-to-agent transfer is still not built** (unchanged from Phase 2) — would need a fresh LiveKit API investigation before being attempted.
 - **Conversation Flow tab is still a static, non-editable diagram** (unchanged from Phase 1/2).
-- **No real Evaluator registry/CRUD** — the Advanced Analytics tab's "Default Evaluator" dropdown remains a real, self-documented placeholder; building evaluators themselves was explicitly deferred to a future, separate pass (§3.13). Playground test-chats are now persisted (§3.16), removing the one real prerequisite blocker this item previously had — it's otherwise un-started.
+- ~~No real Evaluator registry/CRUD~~ — **resolved in Phase 4** (§3.17): a real Evaluator registry, LLM-graded auto-evaluation, and a Regression Testing "Build + Judge" pipeline (§3.18) are now built and wired in.
 - **STT Fallback Mode is Sarvam-only** by the real capability of the underlying vendor APIs, not a platform limitation — the UI makes this explicit rather than implying broader support.
 - **Shared-VPS resource contention is a known, recurring operational risk, not fully resolved** — see §9.3; a restart cleared it once, but the underlying unrelated tenant's app was not itself fixed, and the same CPU-starvation symptom could recur without warning.
 - **Two dead DB columns remain from before the Agent Routing Rules redesign** (`phone_numbers`-equivalent per-agent `sip_trunk_id` and `inbound_routes` fields on `Agent`) — confirmed fully superseded by `AgentRoutingRule`, with zero UI or code referencing them anymore; trivial cleanup (delete the columns/fields), not yet done.
+- **The Integrations webhook registry (§3.19) is real but not yet consumed anywhere** — rows persist and the `/test` endpoint genuinely fires a live POST, but no call-placement, agent-runtime, or post-call code path currently reads the `integrations` table; it's a working registry waiting on a real consumer.
+- **Transcript download has no backend export endpoint** (§3.24) — it's assembled client-side as a `.txt` Blob from whatever the drawer already has loaded, unlike the recording download's real presigned-S3-URL path; fine for a single call, but not a basis for any bulk/batch transcript export.
 
 ---
 
@@ -205,7 +299,8 @@ Every change in §3 was verified against real, installed packages, the real prod
 - **Worker stability (§9.2):** the 2050ms event-loop freeze was reproduced from a real production log line with a full stack trace, then confirmed fixed via `asyncio.to_thread`-wrapped real-logic tests for the refactored call-setup path.
 - **KB namespace isolation (§3.15):** a real read-only Pinecone dry run against the production index confirmed the migration script correctly resolves each existing document's file and target namespace before any write; new tests (`test_kb_namespace_isolation.py`, `test_kb_cache_isolation.py`) confirm every call site passes the right namespace and that the live-call result cache can never serve one collection's cached answer for a different collection's identical-text query.
 - **Playground persistence (§3.16):** real logic tests confirm a first turn creates a new `PlaygroundSession` row, a later turn with a `sessionId` overwrites (not duplicates) its `messages`, and a `sessionId` belonging to a different agent 404s rather than leaking another agent's conversation.
-- **All of the above:** backend test suite grew from 8 skipped (Phase 2 baseline) to 33 passed / 13 skipped (varying by which optional `livekit-agents`-dependent suites a given venv could run) with zero regressions; frontend `npx tsc --noEmit` clean after every change.
+- **All of the above (Phase 3):** backend test suite grew from 8 skipped (Phase 2 baseline) to 33 passed / 13 skipped (varying by which optional `livekit-agents`-dependent suites a given venv could run) with zero regressions; frontend `npx tsc --noEmit` clean after every change.
+- **Phase 4 (§3.17–§3.25):** each real behavioral claim above is backed by a mock-based logic test (no live DB/LLM, consistent with this suite's existing convention) — `test_evaluation.py` (fail-closed gating, never fabricating a pass), `test_regression_testing.py` (build-from-published-version, fail-closed-to-fail judging), `test_outbound_window.py` (window edges, fail-open on bad config, a real end-to-end block via a mocked restricted agent), `test_dashboard_filters.py`, `test_integrations.py` (webhook-row CRUD, agent-name resolution), `test_bulk_call_from_csv.py` (the `async def`/`asyncio.run()` fix and the sync/queue threshold split), `test_kb_s3_storage.py` (S3-vs-local-disk routing for KB documents), `test_calls_scheduled_merge.py` (the queued-call visibility merge, no double-counting), `test_webhook_tool_message_before_run.py`, `test_date_filters.py` (IST day-boundary anchoring). The Duration-display fix (§3.24) was verified via `tsc --noEmit` only — it's a pure presentation change with no backend logic to unit-test.
 
 ---
 

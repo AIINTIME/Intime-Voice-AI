@@ -7,6 +7,7 @@ export type ThinkingLevel = "low" | "medium" | "high";
 export type SttMode = "transcribe" | "translate" | "verbatim" | "translit" | "codemix";
 export type TurnDetectionModel = "none" | "english_vad" | "multilingual_vad" | "vad_only" | "stt_only";
 export type NoiseCancellationType = "none" | "ai_coustics_voice_focus" | "rnnoise";
+export type DeliveryLevel = "low" | "medium" | "high";
 
 /** One day of the outbound working-hours window. `start`/`end` are "HH:MM" 24h, interpreted in
  *  the agent's `outboundTimezone`. Cross-midnight windows are not supported. */
@@ -166,6 +167,13 @@ export interface AgentRecord {
   noiseCancellationType: NoiseCancellationType;
   noiseCancellationLevel: number;
 
+  // Delivery Style — no real LLM/TTS provider has a "formality"/"assertiveness"/"verbosity" API
+  // parameter; each level deterministically expands into a fixed coaching sentence appended to
+  // the system prompt server-side (app/livekit/agent_session.py::_apply_delivery_style).
+  formalityLevel: DeliveryLevel;
+  assertivenessLevel: DeliveryLevel;
+  verbosityLevel: DeliveryLevel;
+
   // Call tab
   callingHoursStart: string | null;
   callingHoursEnd: string | null;
@@ -315,6 +323,9 @@ export const WRITABLE_AGENT_KEYS = [
   "callerSilenceTimeoutS",
   "noiseCancellationType",
   "noiseCancellationLevel",
+  "formalityLevel",
+  "assertivenessLevel",
+  "verbosityLevel",
   "callingHoursStart",
   "callingHoursEnd",
   "requireDndScrub",
@@ -443,6 +454,10 @@ export function draftAgent(): AgentRecord {
 
     noiseCancellationType: "none",
     noiseCancellationLevel: 80,
+
+    formalityLevel: "medium",
+    assertivenessLevel: "medium",
+    verbosityLevel: "medium",
 
     callingHoursStart: null,
     callingHoursEnd: null,
