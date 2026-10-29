@@ -100,7 +100,7 @@ export function KnowledgeTab({
   ];
 
   return (
-    <div className="flex max-w-2xl flex-col gap-5 p-6">
+    <div className="mx-auto flex w-full max-w-[940px] flex-col gap-5 px-[22px] py-[18px]">
       <SectionHeading icon={BookOpen}>
         {t("agentStudio.builder.tabs.knowledge.sectionTitle", "Knowledge Base Tools")}
       </SectionHeading>
@@ -208,7 +208,7 @@ export function KnowledgeTab({
                 type="checkbox"
                 checked={tool.enabled}
                 onChange={(e) => update({ enabled: e.target.checked })}
-                className="h-3.5 w-3.5 rounded accent-accent-teal-500"
+                className="h-3.5 w-3.5 rounded accent-accent-violet-500"
               />
               {t("agentStudio.builder.tabs.knowledge.enabled", "Enabled — the agent may search this collection")}
             </label>
@@ -217,7 +217,7 @@ export function KnowledgeTab({
       />
 
       <div className="mt-2 flex flex-col gap-2">
-        <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+        <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
           {t("agentStudio.builder.tabs.knowledge.testRetrieval", "Test Retrieval — sanity-check grounding without leaving the builder")}
         </label>
         <div className="flex items-center gap-2">
@@ -228,13 +228,13 @@ export function KnowledgeTab({
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && runQuery()}
               placeholder={t("agentStudio.builder.tabs.knowledge.queryPlaceholder", "e.g. What is the application fee?")}
-              className="w-full rounded-xl bg-base py-2 pl-8 pr-3 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+              className="w-full py-2.5 pl-8 pr-3 text-sm text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
             />
           </div>
           <button
             onClick={runQuery}
             disabled={querying || attached.length === 0}
-            className="flex items-center gap-1.5 rounded-xl bg-accent-teal-50 px-4 py-2 text-sm font-medium text-accent-teal-700 hover:brightness-95 disabled:opacity-50 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
+            className="flex items-center gap-1.5 rounded-xl bg-accent-violet-50 px-4 py-2 text-sm font-medium text-accent-violet-700 hover:brightness-95 disabled:opacity-50 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
           >
             {querying && <Loader2 size={13} className="animate-spin" />}
             {t("agentStudio.builder.tabs.knowledge.query", "Query")}
@@ -250,10 +250,10 @@ export function KnowledgeTab({
         {results.length > 0 && (
           <div className="flex flex-col gap-2">
             {results.map((r) => (
-              <div key={r.id} className="rounded-xl bg-base p-3 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+              <div key={r.id} className="p-3 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
                 <div className="mb-1 flex items-center justify-between">
                   <span className="text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted">{r.source}</span>
-                  <span className="rounded-full bg-accent-teal-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-accent-teal-700 dark:bg-accent-teal-500/15 dark:text-accent-teal-300">
+                  <span className="rounded-full bg-accent-violet-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-accent-violet-700 dark:bg-accent-violet-500/15 dark:text-accent-violet-300">
                     {r.score.toFixed(2)}
                   </span>
                 </div>

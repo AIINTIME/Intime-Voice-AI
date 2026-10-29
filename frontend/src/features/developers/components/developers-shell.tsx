@@ -3,15 +3,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Check, Copy, Eye, EyeOff } from "lucide-react";
+import { Boxes, Check, Code2, Copy, Eye, EyeOff, KeyRound, Webhook } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TopBar } from "@/components/layout/top-bar";
 import { useT } from "@/lib/i18n/language-provider";
 
 const subTabs = [
-  { key: "apiKeys", label: "API Keys", href: "/developers/api-keys" },
-  { key: "webhooks", label: "Webhooks", href: "/developers/webhooks" },
-  { key: "mcp", label: "MCP", href: "/developers/mcp" },
+  { key: "apiKeys", label: "API Keys", href: "/developers/api-keys", icon: KeyRound },
+  { key: "webhooks", label: "Webhooks", href: "/developers/webhooks", icon: Webhook },
+  { key: "mcp", label: "MCP", href: "/developers/mcp", icon: Boxes },
 ];
 
 export function DevelopersSubTabs() {
@@ -21,30 +21,29 @@ export function DevelopersSubTabs() {
   const activeHref = activeIdx === -1 ? subTabs[0].href : subTabs[activeIdx].href;
 
   return (
-    <div className="flex h-16 w-full shrink-0 items-center gap-3 border-b border-ink/10 bg-base/60 px-6 dark:border-white/[0.06] dark:bg-white/[0.015]">
-      {subTabs.map((tab) => {
-        const active = tab.href === activeHref;
-        return (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            className={cn(
-              "flex flex-1 items-center justify-center rounded-xl px-3 py-2.5 text-center text-sm font-medium backdrop-blur-md transition-all duration-200 ease-soft",
-              active
-                ? cn(
-                    "border border-accent-cyan-500 bg-accent-cyan-500 text-white shadow-md hover:bg-accent-cyan-600",
-                    "dark:border-accent-cyan-500 dark:bg-accent-cyan-500 dark:text-white dark:shadow-none dark:hover:bg-accent-cyan-600"
-                  )
-                : cn(
-                    "border border-white/60 bg-white/70 text-ink shadow-sm hover:bg-white/90",
-                    "dark:border-white/10 dark:bg-[#161925]/80 dark:text-ink-dark-muted dark:hover:border-white/20 dark:hover:bg-[#1D2130]/80 dark:hover:text-ink-dark"
-                  )
-            )}
-          >
-            {t(`developers.shell.tabs.${tab.key}`, tab.label)}
-          </Link>
-        );
-      })}
+    <div className="px-4 pt-4">
+      <div className="glass-card flex flex-wrap items-center gap-3 p-3">
+        {subTabs.map((tab) => {
+          const active = tab.href === activeHref;
+          const Icon = tab.icon;
+          return (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex h-12 min-w-[190px] flex-1 items-center justify-center gap-3 rounded-[14px] border px-6 text-[14px] transition-all duration-200 ease-soft",
+                active
+                  ? "border-white/35 bg-gradient-accent font-semibold text-white shadow-[0_10px_22px_rgba(37,99,235,0.32)]"
+                  : "border-white bg-white/70 font-semibold text-ink shadow-[0_4px_12px_rgba(37,99,235,0.07)] hover:-translate-y-px hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark-muted dark:shadow-none dark:hover:bg-white/10 dark:hover:text-ink-dark"
+              )}
+            >
+              <Icon size={20} />
+              {t(`developers.shell.tabs.${tab.key}`, tab.label)}
+            </Link>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -52,14 +51,16 @@ export function DevelopersSubTabs() {
 export function DevelopersPageHeader({
   title,
   subtitle,
+  icon,
 }: {
   title: string;
   subtitle?: string;
+  icon?: React.ReactNode;
 }) {
   const t = useT();
   return (
     <div className="flex shrink-0 flex-col">
-      <TopBar title={title} subtitle={subtitle ?? t("developers.shell.defaultSubtitle", "Developers")} />
+      <TopBar title={title} subtitle={subtitle ?? t("developers.shell.defaultSubtitle", "Developers")} icon={icon ?? <Code2 size={24} />} />
       <DevelopersSubTabs />
     </div>
   );
@@ -76,7 +77,7 @@ export function ToolbarRow({
   return (
     <div
       className={cn(
-        "flex shrink-0 flex-wrap items-center gap-3 border-b border-ink/10 bg-base/60 px-6 py-3 dark:border-white/10 dark:bg-white/[0.02]",
+        "flex shrink-0 flex-wrap items-center gap-3 border-b border-white/60 bg-white/25 px-6 py-3 dark:border-white/[0.07] dark:bg-white/[0.02]",
         className
       )}
     >
@@ -100,7 +101,7 @@ export function ContentRegion({
   );
 }
 
-/** Cyan-accented primary button — Developers' domain color. Generate/Add/primary actions only. */
+/** Primary action button for the Developers pages (the shared blue gradient). */
 export function CyanButton({
   onClick,
   children,
@@ -123,7 +124,7 @@ export function CyanButton({
       disabled={disabled}
       title={title}
       className={cn(
-        "flex items-center gap-2 rounded-xl bg-accent-cyan-500 px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110 active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 dark:shadow-none",
+        "flex items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 py-2.5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all duration-200 ease-soft [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105 active:translate-y-0 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
     >
@@ -133,7 +134,7 @@ export function CyanButton({
 }
 
 /**
- * Monospace credential/endpoint display block — graphite-bordered, copy-to-clipboard.
+ * Monospace credential/endpoint display block — copy-to-clipboard.
  * Used for any API key, signing secret, MCP token, or endpoint URL. Never plain table text.
  */
 export function CodeBlock({
@@ -142,12 +143,15 @@ export function CodeBlock({
   onToggleReveal,
   revealed,
   className,
+  icon,
 }: {
   value: string;
   masked?: string;
   onToggleReveal?: () => void;
   revealed?: boolean;
   className?: string;
+  /** Optional leading icon (e.g. a link or key glyph). */
+  icon?: React.ReactNode;
 }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
@@ -167,30 +171,33 @@ export function CodeBlock({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 rounded-lg border border-graphite/20 bg-graphite/[0.04] px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]",
+        "flex items-center gap-2 rounded-[12px] border border-white bg-white/70 px-3.5 py-2.5 shadow-[0_2px_8px_rgba(37,99,235,0.06)] dark:border-white/10 dark:bg-white/[0.05] dark:shadow-none",
         className
       )}
     >
-      <code className="min-w-0 flex-1 truncate font-mono text-xs text-graphite dark:text-ink-dark" title={display}>
+      {icon && <span className="shrink-0 text-accent-blue-600 dark:text-accent-blue-300">{icon}</span>}
+      <code className="min-w-0 flex-1 truncate font-mono text-[13px] text-ink dark:text-ink-dark" title={display}>
         {display}
       </code>
       {onToggleReveal && (
         <button
+          type="button"
           onClick={onToggleReveal}
-          className="shrink-0 rounded-md p-1 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+          className="shrink-0 rounded-md p-1 text-[#34507c] transition-colors hover:bg-accent-violet-500/10 dark:text-ink-dark-muted dark:hover:bg-white/10"
           aria-label={revealLabel}
           title={revealLabel}
         >
-          {revealed ? <EyeOff size={13} /> : <Eye size={13} />}
+          {revealed ? <EyeOff size={15} /> : <Eye size={15} />}
         </button>
       )}
       <button
+        type="button"
         onClick={handleCopy}
-        className="shrink-0 rounded-md p-1 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+        className="shrink-0 rounded-md p-1 text-[#34507c] transition-colors hover:bg-accent-violet-500/10 dark:text-ink-dark-muted dark:hover:bg-white/10"
         aria-label={copyLabel}
         title={copyLabel}
       >
-        {copied ? <Check size={13} className="text-status-success-text dark:text-status-success" /> : <Copy size={13} />}
+        {copied ? <Check size={15} className="text-status-success-text dark:text-status-success" /> : <Copy size={15} />}
       </button>
     </div>
   );
@@ -198,7 +205,7 @@ export function CodeBlock({
 
 export function ScopeChip({ children }: { children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center rounded-full bg-accent-cyan-50 px-2 py-0.5 text-[11px] font-medium text-accent-cyan-700 dark:bg-accent-cyan-500/15 dark:text-accent-cyan-300">
+    <span className="inline-flex items-center rounded-full border border-accent-blue-500/25 bg-accent-blue-500/10 px-3 py-1 text-[12px] font-medium text-accent-blue-700 dark:text-accent-blue-300">
       {children}
     </span>
   );

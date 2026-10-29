@@ -78,7 +78,7 @@ export function OutboundHoursSection({
       />
 
       {agent.restrictOutboundWindow && (
-        <div className="flex flex-col gap-4 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+        <div className="flex flex-col gap-4 p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
           <Field
             label={
               <span className="flex items-center gap-1.5">
@@ -95,7 +95,7 @@ export function OutboundHoursSection({
           </Field>
 
           <div className="flex flex-col gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+            <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
               {t("agentStudio.builder.tabs.outboundHours.openHours", "Open Hours Per Day")}
             </p>
             {DAYS.map(({ key, label }) => {
@@ -107,7 +107,7 @@ export function OutboundHoursSection({
                       type="checkbox"
                       checked={entry.enabled}
                       onChange={(e) => updateDay(key, { enabled: e.target.checked })}
-                      className="h-4 w-4 rounded accent-accent-teal-500"
+                      className="h-4 w-4 rounded accent-accent-violet-500"
                     />
                     {label}
                   </label>
@@ -116,7 +116,7 @@ export function OutboundHoursSection({
                     value={entry.start}
                     disabled={!entry.enabled}
                     onChange={(e) => updateDay(key, { start: e.target.value })}
-                    className="rounded-xl bg-base px-3 py-1.5 font-mono text-xs text-ink shadow-neu-pressed outline-none disabled:opacity-40 dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+                    className="px-3 py-1.5 font-mono text-xs text-ink outline-none disabled:opacity-40 dark:text-ink-dark rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
                   />
                   <span className="text-xs text-ink-muted dark:text-ink-dark-muted">
                     {t("agentStudio.builder.tabs.outboundHours.to", "to")}
@@ -126,7 +126,7 @@ export function OutboundHoursSection({
                     value={entry.end}
                     disabled={!entry.enabled}
                     onChange={(e) => updateDay(key, { end: e.target.value })}
-                    className="rounded-xl bg-base px-3 py-1.5 font-mono text-xs text-ink shadow-neu-pressed outline-none disabled:opacity-40 dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+                    className="px-3 py-1.5 font-mono text-xs text-ink outline-none disabled:opacity-40 dark:text-ink-dark rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
                   />
                 </div>
               );

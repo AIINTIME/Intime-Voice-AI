@@ -46,7 +46,7 @@ export function TransfersTab({
         action={
           <button
             onClick={openNew}
-            className="flex items-center gap-1.5 rounded-lg bg-accent-teal-50 px-3 py-1.5 text-xs font-medium text-accent-teal-700 hover:brightness-95 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
+            className="flex items-center gap-1.5 rounded-lg bg-accent-violet-50 px-3 py-1.5 text-xs font-medium text-accent-violet-700 hover:brightness-95 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
           >
             <Plus size={13} /> {t("agentStudio.builder.tabs.transfers.addTransfer", "Add Transfer")}
           </button>
@@ -60,7 +60,7 @@ export function TransfersTab({
       </p>
 
       {callTransfers.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-xl bg-base px-6 py-12 text-center shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+        <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center rounded-[18px] border border-white bg-white/50 shadow-[inset_0_2px_8px_rgba(37,99,235,0.05)] dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none">
           <PhoneForwarded className="text-ink-muted dark:text-ink-dark-muted" size={26} />
           <p className="max-w-sm text-sm text-ink-muted dark:text-ink-dark-muted">
             {t(
@@ -126,13 +126,13 @@ function TransferRow({
   onDelete: () => void;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+    <div className="flex items-start justify-between gap-3 p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm font-medium text-ink dark:text-ink-dark">{title}</span>
           <span className="text-xs text-ink-muted dark:text-ink-dark-muted">{subtitle}</span>
           {badge && (
-            <span className="rounded-full bg-accent-teal-50 px-2 py-0.5 text-[10px] font-semibold text-accent-teal-700 dark:bg-accent-teal-500/15 dark:text-accent-teal-300">
+            <span className="rounded-full bg-accent-violet-50 px-2 py-0.5 text-[10px] font-semibold text-accent-violet-700 dark:bg-accent-violet-500/15 dark:text-accent-violet-300">
               {badge}
             </span>
           )}

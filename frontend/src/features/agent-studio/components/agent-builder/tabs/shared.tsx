@@ -15,11 +15,11 @@ export function Field({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+      <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
         {label}
       </label>
       {children}
-      {hint && <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{hint}</p>}
+      {hint && <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">{hint}</p>}
     </div>
   );
 }
@@ -37,7 +37,7 @@ export function Select({
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+      className="px-3.5 py-2.5 text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
     >
       {options.map((o) => (
         <option key={o} value={o}>
@@ -63,7 +63,7 @@ export function ProviderSelect({
     <select
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value)}
-      className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+      className="px-3.5 py-2.5 text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
     >
       <option value="" disabled>
         {placeholder}
@@ -97,7 +97,7 @@ export function VoiceSelect({
     <select
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value || null)}
-      className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+      className="px-3.5 py-2.5 text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
     >
       <option value="">{defaultLabel}</option>
       {options.map((o) => (
@@ -130,10 +130,10 @@ export function SliderField({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+        <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
           {label}
         </label>
-        <span className="rounded-lg bg-accent-teal-50 px-2 py-0.5 font-mono text-xs font-semibold text-accent-teal-700 dark:bg-accent-teal-500/15 dark:text-accent-teal-300">
+        <span className="rounded-lg bg-accent-violet-500/10 px-2 py-0.5 text-xs font-bold text-accent-violet-600 dark:bg-accent-violet-500/20 dark:text-accent-violet-300">
           {value}
           {unit}
         </span>
@@ -145,7 +145,7 @@ export function SliderField({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-ink/10 accent-accent-teal-500 dark:bg-white/10"
+        className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-ink/10 accent-accent-violet-500 dark:bg-white/10"
       />
     </div>
   );
@@ -163,7 +163,7 @@ export function Toggle({
   description?: string;
 }) {
   return (
-    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+    <label className="flex cursor-pointer items-start justify-between gap-4 p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
       <div>
         <p className="text-sm font-medium text-ink dark:text-ink-dark">{label}</p>
         {description && <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{description}</p>}
@@ -172,14 +172,14 @@ export function Toggle({
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-1 h-4 w-4 shrink-0 rounded accent-accent-teal-500"
+        className="mt-1 h-4 w-4 shrink-0 rounded accent-accent-violet-500"
       />
     </label>
   );
 }
 
 export function TabPanel({ children }: { children: React.ReactNode }) {
-  return <div className="flex max-w-2xl flex-col gap-5 p-6">{children}</div>;
+  return <div className="mx-auto flex w-full max-w-[940px] flex-col gap-5 px-[22px] py-[18px]">{children}</div>;
 }
 
 export function SectionHeading({
@@ -192,10 +192,10 @@ export function SectionHeading({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-accent-teal-200/50 pb-2 dark:border-accent-teal-500/20">
-      <div className="flex items-center gap-2 text-accent-teal-700 dark:text-accent-teal-300">
-        {Icon && <Icon size={15} />}
-        <h3 className="text-sm font-bold">{children}</h3>
+    <div className="flex items-center justify-between gap-2 border-b border-accent-violet-500/15 pb-2 dark:border-white/10">
+      <div className="flex items-center gap-2 text-accent-violet-600 dark:text-accent-violet-300">
+        {Icon && <Icon size={16} />}
+        <h3 className="text-[17px] font-bold tracking-[-0.01em]">{children}</h3>
       </div>
       {action}
     </div>
@@ -204,7 +204,7 @@ export function SectionHeading({
 
 /** Short explanatory paragraph under a heading. Most new sections lead with one. */
 export function SectionHint({ children }: { children: React.ReactNode }) {
-  return <p className="-mt-2 text-xs text-ink-muted dark:text-ink-dark-muted">{children}</p>;
+  return <p className="-mt-2 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">{children}</p>;
 }
 
 /** The "Advanced Configuration" disclosure used throughout Voice & Models. Collapsed by
@@ -220,11 +220,11 @@ export function Collapsible({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="rounded-xl bg-base shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+    <div className="rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted"
+        className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted"
       >
         {label}
         <ChevronDown size={14} className={cn("transition-transform", open && "rotate-180")} />
@@ -273,7 +273,7 @@ export function NumberField({
         step={step}
         placeholder={placeholder}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+        className="px-3.5 py-2.5 text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
       />
     </Field>
   );
@@ -304,7 +304,7 @@ export function TextAreaField({
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         className={cn(
-          "scrollbar-thin resize-y rounded-xl bg-base px-3 py-2 text-sm leading-relaxed text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark",
+          "scrollbar-thin resize-y px-3.5 py-2.5 text-sm leading-relaxed text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10",
           mono && "font-mono"
         )}
       />
@@ -332,7 +332,7 @@ export function LabeledSelect<T extends string>({
       value={value}
       onChange={(e) => onChange(e.target.value as T)}
       disabled={disabled}
-      className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none disabled:cursor-not-allowed disabled:opacity-40 dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+      className="px-3.5 py-2.5 text-sm text-ink outline-none disabled:cursor-not-allowed disabled:opacity-40 dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
     >
       {placeholder && (
         <option value="" disabled>
@@ -365,15 +365,15 @@ export function RadioGroup<T extends string>({
           className={cn(
             "flex cursor-pointer items-start gap-3 rounded-xl p-3 transition-colors",
             value === o.value
-              ? "bg-accent-teal-50 dark:bg-accent-teal-500/15"
-              : "bg-base shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark"
+              ? "bg-accent-violet-50 dark:bg-accent-violet-500/15"
+              : "rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none"
           )}
         >
           <input
             type="radio"
             checked={value === o.value}
             onChange={() => onChange(o.value)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-accent-teal-500"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-accent-violet-500"
           />
           <div>
             <p className="text-sm font-medium text-ink dark:text-ink-dark">{o.label}</p>
@@ -417,7 +417,7 @@ export function MultiSelect({
           {selected.map((value) => (
             <span
               key={value}
-              className="flex items-center gap-1 rounded-full bg-accent-teal-50 px-2.5 py-1 text-xs font-medium text-accent-teal-700 dark:bg-accent-teal-500/15 dark:text-accent-teal-300"
+              className="flex items-center gap-1 rounded-full bg-accent-violet-50 px-2.5 py-1 text-xs font-medium text-accent-violet-700 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
             >
               {options.find((o) => o.value === value)?.label ?? value}
               <button type="button" onClick={() => toggle(value)} className="hover:text-status-danger-text">
@@ -431,9 +431,9 @@ export function MultiSelect({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={searchPlaceholder}
-        className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+        className="px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
       />
-      <div className="scrollbar-thin max-h-44 overflow-y-auto rounded-xl bg-base p-1 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+      <div className="scrollbar-thin max-h-44 overflow-y-auto p-1 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
         {visible.length === 0 ? (
           <p className="px-2 py-2 text-xs text-ink-muted dark:text-ink-dark-muted">No matches.</p>
         ) : (
@@ -446,7 +446,7 @@ export function MultiSelect({
                 type="checkbox"
                 checked={selected.includes(o.value)}
                 onChange={() => toggle(o.value)}
-                className="h-3.5 w-3.5 rounded accent-accent-teal-500"
+                className="h-3.5 w-3.5 rounded accent-accent-violet-500"
               />
               {o.label}
             </label>
@@ -475,13 +475,13 @@ export function KeyValueRows({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+        <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
           {label}
         </label>
         <button
           type="button"
           onClick={() => onChange([...rows, { key: "", value: "" }])}
-          className="flex items-center gap-1 text-xs font-medium text-accent-purple-600 hover:underline dark:text-accent-purple-300"
+          className="flex items-center gap-1 text-xs font-medium text-accent-violet-600 hover:underline dark:text-accent-violet-300"
         >
           <Plus size={12} /> {addLabel}
         </button>
@@ -495,13 +495,13 @@ export function KeyValueRows({
               value={row.key}
               placeholder="Name"
               onChange={(e) => onChange(rows.map((r, j) => (j === i ? { ...r, key: e.target.value } : r)))}
-              className="rounded-lg bg-base px-2.5 py-1.5 font-mono text-xs text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+              className="px-2.5 py-1.5 font-mono text-xs text-ink outline-none dark:text-ink-dark rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
             />
             <input
               value={row.value}
               placeholder="Value"
               onChange={(e) => onChange(rows.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)))}
-              className="rounded-lg bg-base px-2.5 py-1.5 font-mono text-xs text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+              className="px-2.5 py-1.5 font-mono text-xs text-ink outline-none dark:text-ink-dark rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
             />
             <button
               type="button"
@@ -548,16 +548,16 @@ export function RepeatableList<T>({
   return (
     <div className="flex flex-col gap-3">
       {items.length === 0 && (emptyTitle || emptyBody) ? (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-xl bg-base px-6 py-10 text-center shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+        <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center rounded-[18px] border border-white bg-white/50 shadow-[inset_0_2px_8px_rgba(37,99,235,0.05)] dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none">
           {EmptyIcon && <EmptyIcon className="text-ink-muted dark:text-ink-dark-muted" size={24} />}
           {emptyTitle && <p className="text-sm font-medium text-ink dark:text-ink-dark">{emptyTitle}</p>}
           {emptyBody && <p className="max-w-sm text-xs text-ink-muted dark:text-ink-dark-muted">{emptyBody}</p>}
         </div>
       ) : (
         items.map((item, index) => (
-          <div key={index} className="flex flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+          <div key={index} className="flex flex-col gap-3 p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+              <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
                 {itemTitle ? itemTitle(item, index) : `Item ${index + 1}`}
               </p>
               <button
@@ -576,7 +576,7 @@ export function RepeatableList<T>({
       <button
         type="button"
         onClick={() => onChange([...items, makeNew()])}
-        className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-ink/20 py-2.5 text-sm font-medium text-ink-muted hover:border-accent-teal-400 hover:text-accent-teal-600 dark:border-white/15 dark:text-ink-dark-muted dark:hover:text-accent-teal-300"
+        className="flex h-[46px] items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-dashed border-accent-violet-500/35 bg-white/40 text-[13.5px] font-semibold text-accent-violet-600 transition-colors hover:border-accent-violet-500 hover:bg-accent-violet-500/10 dark:border-accent-violet-400/35 dark:bg-white/[0.03] dark:text-accent-violet-300"
       >
         <Plus size={14} /> {addLabel}
       </button>

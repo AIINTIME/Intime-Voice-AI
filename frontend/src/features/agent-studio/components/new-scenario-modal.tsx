@@ -1,22 +1,54 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Modal } from "@/components/ui/modal";
-import { BlueButton } from "@/features/agent-studio/components/agent-studio-shell";
+import { ChevronDown, ClipboardList, FileText, PhoneCall, X } from "lucide-react";
+import { Portal } from "@/components/ui/portal";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
 import { listAgents, type AgentRecord } from "@/features/agent-studio/api/agents";
 import { listCalls, getCall, type CallRecord } from "@/features/calls/api/calls";
 import { createScenario, type RegressionScenarioRecord } from "@/features/agent-studio/api/regression";
+import { Spinner } from "@/components/ui/loader";
 
 const inputClass =
-  "w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted";
+  "w-full rounded-[14px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2.5 text-[14px] text-ink shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] outline-none transition-[border-color,box-shadow,background-color] placeholder:text-ink-muted/70 focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:placeholder:text-ink-dark-muted dark:focus:bg-white/10";
 
-function FieldLabel({ children }: { children: React.ReactNode }) {
+function FieldLabel({ children, required }: { children: React.ReactNode; required?: boolean }) {
   return (
-    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+    <label className="mb-1.5 block text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
       {children}
+      {required && <span className="ml-1 text-status-danger-text dark:text-status-danger">*</span>}
     </label>
+  );
+}
+
+/** Select with a leading icon and a visible chevron. */
+function IconSelect({
+  icon: Icon,
+  value,
+  onChange,
+  children,
+  label,
+}: {
+  icon: React.ElementType;
+  value: string;
+  onChange: (v: string) => void;
+  children: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <div className="relative">
+      <Icon size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-accent-violet-600 dark:text-accent-violet-300" />
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(inputClass, "h-12 cursor-pointer appearance-none py-0 pl-10 pr-10")}
+      >
+        {children}
+      </select>
+      <ChevronDown size={16} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-muted dark:text-ink-dark-muted" />
+    </div>
   );
 }
 
@@ -106,6 +138,14 @@ export function NewScenarioModal({
     if (!name.trim()) setName(callerTurn.content.slice(0, 60));
   }
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   const canSave = name.trim().length > 0 && callerInput.trim().length > 0 && expectedOutcome.trim().length > 0;
 
   async function handleSave() {
@@ -130,115 +170,151 @@ export function NewScenarioModal({
 
   const turns = (selectedCall?.transcript ?? []) as TranscriptTurn[];
 
+  if (!open) return null;
+
   return (
-    <Modal
-      open={open}
-      onClose={close}
-      width="max-w-2xl"
-      title={t("agentStudio.newScenarioModal.title", "New Scenario")}
-      subtitle={t(
-        "agentStudio.newScenarioModal.subtitle",
-        "Build it from a real past call, or write it from scratch."
-      )}
-      footer={
-        <>
-          <button
-            onClick={close}
-            className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
-          >
-            {t("common.cancel", "Cancel")}
-          </button>
-          <BlueButton disabled={!canSave || saving} onClick={handleSave}>
-            {saving ? t("common.saving", "Saving...") : t("agentStudio.newScenarioModal.create", "Create Scenario")}
-          </BlueButton>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <div>
-          <FieldLabel>{t("agentStudio.newScenarioModal.agent", "Agent")}</FieldLabel>
-          <select className={inputClass} value={agentId} onChange={(e) => setAgentId(e.target.value)}>
-            {agents.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <FieldLabel>
-            {t("agentStudio.newScenarioModal.pickFromCall", "Optional — pick a moment from a real call")}
-          </FieldLabel>
-          <select
-            className={inputClass}
-            value={selectedCall?.id ?? ""}
-            onChange={(e) => pickRealCall(e.target.value)}
-          >
-            <option value="">{t("agentStudio.newScenarioModal.noRealCall", "— Write it manually instead —")}</option>
-            {recentCalls.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.contactName ?? c.contactPhone ?? "Unknown caller"} · {new Date(c.startedAt).toLocaleDateString()}
-              </option>
-            ))}
-          </select>
-          {loadingTranscript && (
-            <p className="mt-1 text-xs text-ink-muted dark:text-ink-dark-muted">{t("common.loading", "Loading…")}</p>
-          )}
-          {selectedCall && turns.length > 0 && (
-            <div className="scrollbar-thin mt-2 flex max-h-48 flex-col gap-1.5 overflow-y-auto rounded-xl bg-base p-2 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
-              <p className="px-1 text-xs text-ink-muted dark:text-ink-dark-muted">
-                {t("agentStudio.newScenarioModal.clickCallerTurn", "Click a caller line to use it as this scenario's question")}
+    <Portal>
+      {/* centred over the page content (to the right of the sidebar) */}
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 sm:p-6 lg:pl-[272px]">
+        <div className="absolute inset-0" onClick={close} />
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="relative flex max-h-[92vh] w-full max-w-[680px] flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95"
+        >
+          {/* header */}
+          <div className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-4 dark:border-white/10">
+            <span className="glass-tile flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl shadow-[0_10px_24px_rgba(37,99,235,0.18),inset_0_1px_0_#fff] dark:shadow-none">
+              <ClipboardList size={24} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-display text-[22px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">
+                {t("agentStudio.newScenarioModal.title", "New Scenario")}
+              </h2>
+              <p className="text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+                {t("agentStudio.newScenarioModal.subtitle", "Build it from a real past call, or write it from scratch.")}
               </p>
-              {turns.map((turn, i) => (
-                <button
-                  key={i}
-                  disabled={turn.role === "assistant"}
-                  onClick={() => pickMoment(i)}
-                  className={cn(
-                    "rounded-lg px-3 py-1.5 text-left text-xs",
-                    turn.role === "assistant"
-                      ? "bg-gradient-orchestration text-white opacity-70"
-                      : "bg-accent-blue-500 text-white hover:brightness-95"
-                  )}
-                >
-                  {turn.content}
-                </button>
-              ))}
             </div>
-          )}
-        </div>
+            <button
+              type="button"
+              onClick={close}
+              aria-label={t("common.close", "Close")}
+              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+            >
+              <X size={20} />
+            </button>
+          </div>
 
-        <div>
-          <FieldLabel>{t("agentStudio.newScenarioModal.name", "Scenario Name")}</FieldLabel>
-          <input
-            className={inputClass}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Caller asks about hostel fees"
-            autoFocus
-          />
+          {/* body */}
+          <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <FieldLabel required>{t("agentStudio.newScenarioModal.agent", "Agent")}</FieldLabel>
+                <IconSelect icon={PhoneCall} value={agentId} onChange={setAgentId} label="Agent">
+                  {agents.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </IconSelect>
+              </div>
+              <div>
+                <FieldLabel>{t("agentStudio.newScenarioModal.source", "Source")}</FieldLabel>
+                <IconSelect icon={FileText} value={selectedCall?.id ?? ""} onChange={pickRealCall} label="Source">
+                  <option value="">{t("agentStudio.newScenarioModal.noRealCall", "Write it manually instead")}</option>
+                  {recentCalls.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.contactName ?? c.contactPhone ?? "Unknown caller"} · {new Date(c.startedAt).toLocaleDateString()}
+                    </option>
+                  ))}
+                </IconSelect>
+              </div>
+            </div>
+
+            {loadingTranscript && (
+              <p className="flex items-center gap-2 text-xs text-ink-muted dark:text-ink-dark-muted">
+                <Spinner size={12} /> {t("common.loading", "Loading…")}
+              </p>
+            )}
+            {selectedCall && turns.length > 0 && (
+              <div className="scrollbar-thin flex max-h-48 flex-col gap-1.5 overflow-y-auto rounded-2xl border border-white bg-white/60 p-2 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+                <p className="px-1 text-xs text-ink-muted dark:text-ink-dark-muted">
+                  {t("agentStudio.newScenarioModal.clickCallerTurn", "Click a caller line to use it as this scenario's question")}
+                </p>
+                {turns.map((turn, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    disabled={turn.role === "assistant"}
+                    onClick={() => pickMoment(i)}
+                    className={cn(
+                      "rounded-[10px] px-3 py-1.5 text-left text-xs transition-all",
+                      turn.role === "assistant"
+                        ? "bg-accent-violet-500/10 text-ink-muted dark:text-ink-dark-muted"
+                        : "bg-gradient-accent text-white hover:brightness-105"
+                    )}
+                  >
+                    {turn.content}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div>
+              <FieldLabel required>{t("agentStudio.newScenarioModal.name", "Scenario Name")}</FieldLabel>
+              <input
+                className={inputClass}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Caller asks about hostel fees"
+                autoFocus
+                autoComplete="off"
+              />
+            </div>
+            <div>
+              <FieldLabel required>{t("agentStudio.newScenarioModal.inputSummary", "Caller's Question")}</FieldLabel>
+              <textarea
+                className={cn(inputClass, "scrollbar-thin min-h-[84px] resize-y leading-relaxed")}
+                value={callerInput}
+                onChange={(e) => setCallerInput(e.target.value)}
+                placeholder={'"How much is hostel accommodation per semester?"'}
+              />
+            </div>
+            <div>
+              <FieldLabel required>{t("agentStudio.newScenarioModal.expectedOutcome", "Expected Outcome")}</FieldLabel>
+              <textarea
+                className={cn(inputClass, "scrollbar-thin min-h-[84px] resize-y leading-relaxed")}
+                value={expectedOutcome}
+                onChange={(e) => setExpectedOutcome(e.target.value)}
+                placeholder="States the correct hostel fee, cites KB, offers to transfer for payment plans"
+              />
+            </div>
+          </div>
+
+          {/* footer */}
+          <div className="flex shrink-0 items-center gap-3 border-t border-accent-violet-500/10 px-6 py-3.5 dark:border-white/10">
+            {error && <p className="min-w-0 flex-1 text-[13px] text-status-danger-text dark:text-status-danger">{error}</p>}
+            <div className="ml-auto flex items-center gap-3">
+              <button
+                type="button"
+                onClick={close}
+                className="h-11 rounded-[14px] px-5 text-[13.5px] font-semibold text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+              >
+                {t("common.cancel", "Cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={!canSave || saving}
+                className="flex h-11 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-6 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
+              >
+                {saving && <Spinner size={15} className="!border-white/30 !border-t-white" />}
+                {saving ? t("common.saving", "Saving...") : t("agentStudio.newScenarioModal.create", "Create Scenario")}
+              </button>
+            </div>
+          </div>
         </div>
-        <div>
-          <FieldLabel>{t("agentStudio.newScenarioModal.inputSummary", "Caller's Question")}</FieldLabel>
-          <textarea
-            className={cn(inputClass, "min-h-16 resize-y")}
-            value={callerInput}
-            onChange={(e) => setCallerInput(e.target.value)}
-            placeholder={'"How much is hostel accommodation per semester?"'}
-          />
-        </div>
-        <div>
-          <FieldLabel>{t("agentStudio.newScenarioModal.expectedOutcome", "Expected Outcome")}</FieldLabel>
-          <textarea
-            className={cn(inputClass, "min-h-16 resize-y")}
-            value={expectedOutcome}
-            onChange={(e) => setExpectedOutcome(e.target.value)}
-            placeholder="States the correct hostel fee, cites KB, offers to transfer for payment plans"
-          />
-        </div>
-        {error && <p className="text-xs text-status-danger">{error}</p>}
       </div>
-    </Modal>
+    </Portal>
   );
 }

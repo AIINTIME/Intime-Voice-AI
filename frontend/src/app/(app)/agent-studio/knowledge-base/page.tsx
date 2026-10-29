@@ -1,10 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Plus, Search, UploadCloud, FileText, Database, Trash2, Loader2 } from "lucide-react";
-import { AgentStudioPageHeader, ToolbarRow, ContentRegion, BlueButton } from "@/features/agent-studio/components/agent-studio-shell";
-import { ToolbarSelect, ToolbarSearch } from "@/features/calls/components/form-controls";
-import { GlassCard } from "@/components/ui/glass-card";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Clock,
+  Database,
+  EllipsisVertical,
+  FilePlus2,
+  FileText,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  UploadCloud,
+} from "lucide-react";
+import { AgentStudioPageHeader } from "@/features/agent-studio/components/agent-studio-shell";
 import { EmbeddingStatusPill } from "@/features/agent-studio/components/badges";
 import {
   listCollections,
@@ -20,97 +29,230 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
 import { NewCollectionModal } from "@/features/agent-studio/components/new-collection-modal";
 import { TestRetrievalModal } from "@/features/agent-studio/components/test-retrieval-modal";
+import { PageLoader, Spinner } from "@/components/ui/loader";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 }
 
-export default function KnowledgeBasePage() {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-
-  return selectedId ? (
-    <CollectionDetail collectionId={selectedId} onBack={() => setSelectedId(null)} />
-  ) : (
-    <CollectionList onOpen={setSelectedId} />
+/** Small ⋮ menu with a single destructive action. */
+function RowMenu({ label, deleteLabel, onDelete }: { label: string; deleteLabel: string; onDelete: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-8 w-8 items-center justify-center rounded-[10px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+      >
+        <EllipsisVertical size={17} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <ul
+            role="menu"
+            className="absolute right-0 top-full z-20 mt-1.5 min-w-[170px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95"
+          >
+            <li role="none">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  onDelete();
+                }}
+                className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-status-danger-text hover:bg-status-danger-bg dark:text-status-danger dark:hover:bg-status-danger/15"
+              >
+                <Trash2 size={14} />
+                {deleteLabel}
+              </button>
+            </li>
+          </ul>
+        </>
+      )}
+    </div>
   );
 }
 
-function CollectionList({ onOpen }: { onOpen: (id: string) => void }) {
+export default function KnowledgeBasePage() {
   const t = useT();
-  const [clientFilter, setClientFilter] = useState("all");
-  const [search, setSearch] = useState("");
-  const [newCollectionOpen, setNewCollectionOpen] = useState(false);
   const [collections, setCollections] = useState<KnowledgeCollectionRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [clientFilter, setClientFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [newOpen, setNewOpen] = useState(false);
 
-  const refresh = () => {
-    setLoading(true);
+  const refresh = useCallback(() => {
     listCollections(clientFilter !== "all" ? clientFilter : undefined)
       .then((res) => setCollections(res.collections))
       .catch(() => setCollections([]))
       .finally(() => setLoading(false));
-  };
+  }, [clientFilter]);
 
-  useEffect(refresh, [clientFilter]);
+  useEffect(refresh, [refresh]);
+
+  const filtered = useMemo(
+    () => collections.filter((c) => !search || c.name.toLowerCase().includes(search.toLowerCase())),
+    [collections, search]
+  );
+
+  // Keep a valid selection: default to the first collection, and move on when the open one goes away.
+  const activeId = selectedId && collections.some((c) => c.id === selectedId) ? selectedId : (filtered[0]?.id ?? null);
 
   function handleDeleteCollection(id: string) {
     setCollections((prev) => prev.filter((c) => c.id !== id));
     deleteCollection(id).catch(() => refresh());
   }
 
-  const filtered = useMemo(() => {
-    return collections.filter((c) => !search || c.name.toLowerCase().includes(search.toLowerCase()));
-  }, [collections, search]);
-
   return (
     <>
-      <AgentStudioPageHeader title={t("agentStudio.knowledgeBase.title", "Knowledge Base")} />
+      <AgentStudioPageHeader
+        title={t("agentStudio.header.knowledgeBase.title", "Knowledge Base")}
+        subtitle={t("agentStudio.header.knowledgeBase.subtitle", "Manage collections and documents in one workspace.")}
+      />
 
-      <ToolbarRow>
-        <ToolbarSelect
-          value={clientFilter}
-          onChange={setClientFilter}
-          options={[{ label: t("agentStudio.knowledgeBase.allClients", "All Clients"), value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
-        />
-        <ToolbarSearch value={search} onChange={setSearch} placeholder={t("agentStudio.knowledgeBase.searchPlaceholder", "Search collections…")} />
-        <div className="ml-auto">
-          <BlueButton onClick={() => setNewCollectionOpen(true)}>
-            <Plus size={15} /> {t("agentStudio.knowledgeBase.newCollection", "New Collection")}
-          </BlueButton>
-        </div>
-      </ToolbarRow>
+      <div className="flex min-h-0 flex-1 gap-4 p-4">
+        {/* ---- collections ---- */}
+        <aside className="glass-card flex w-[400px] shrink-0 flex-col gap-3.5 p-4 max-xl:w-[340px]">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">
+              {t("agentStudio.knowledgeBase.collections", "Collections")}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setNewOpen(true)}
+              className="flex h-11 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105"
+            >
+              <Plus size={16} /> {t("agentStudio.knowledgeBase.newCollection", "New Collection")}
+            </button>
+          </div>
 
-      <ContentRegion className="p-6">
-        {loading ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-            <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("common.loading", "Loading…")}</p>
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-            <Database className="text-ink-muted dark:text-ink-dark-muted" size={28} />
-            <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
-              {t("agentStudio.knowledgeBase.emptyState", "No collections match these filters.")}
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((c) => (
-              <CollectionCard
-                key={c.id}
-                collection={c}
-                onOpen={() => onOpen(c.id)}
-                onDelete={() => handleDeleteCollection(c.id)}
+          <div className="flex gap-2.5">
+            <label className="glass-pill flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[14px] px-3 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+              <Search size={16} className="shrink-0" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t("agentStudio.knowledgeBase.searchPlaceholder", "Search collections...")}
+                className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
               />
-            ))}
+            </label>
+            <div className="relative shrink-0">
+              <select
+                value={clientFilter}
+                onChange={(e) => setClientFilter(e.target.value)}
+                aria-label={t("agentStudio.knowledgeBase.allClients", "All Clients")}
+                className="glass-pill h-11 cursor-pointer appearance-none rounded-[14px] pl-3.5 pr-9 text-[13.5px] font-medium text-ink outline-none dark:text-ink-dark"
+              >
+                <option value="all">{t("agentStudio.knowledgeBase.allClients", "All Clients")}</option>
+                {clients.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </div>
           </div>
-        )}
-      </ContentRegion>
+
+          <ul className="scrollbar-thin -mx-1 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto px-1 py-1">
+            {loading && (
+              <li>
+                <PageLoader size="md" label={t("common.loading", "Loading…")} />
+              </li>
+            )}
+            {!loading && filtered.length === 0 && (
+              <li className="flex flex-col items-center gap-2 px-3 py-10 text-center">
+                <Database className="text-ink-muted dark:text-ink-dark-muted" size={26} />
+                <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+                  {t("agentStudio.knowledgeBase.emptyState", "No collections match these filters.")}
+                </p>
+              </li>
+            )}
+            {filtered.map((c) => {
+              const selected = c.id === activeId;
+              return (
+                <li key={c.id}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-current={selected ? "true" : undefined}
+                    onClick={() => setSelectedId(c.id)}
+                    onKeyDown={(e) => {
+                      if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                        e.preventDefault();
+                        setSelectedId(c.id);
+                      }
+                    }}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-3.5 rounded-2xl border p-3 transition-all duration-200",
+                      selected
+                        ? "border-accent-violet-500/45 bg-[linear-gradient(90deg,rgba(37,99,235,0.14),rgba(14,165,255,0.06))] shadow-[0_6px_18px_rgba(37,99,235,0.12)]"
+                        : "border-white/80 bg-white/55 hover:-translate-y-px hover:bg-white/80 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+                    )}
+                  >
+                    <span className="glass-tile flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px]">
+                      <Database size={21} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-bold text-ink dark:text-ink-dark">{c.name}</p>
+                      <div className="mt-1 flex items-center gap-2.5">
+                        <span className="flex items-center gap-1.5 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                          <Clock size={13} />
+                          {c.documentCount} {c.documentCount === 1 ? t("agentStudio.knowledgeBase.document", "document") : t("agentStudio.knowledgeBase.documentsLower", "documents")}
+                        </span>
+                        <EmbeddingStatusPill status={c.embeddingStatus} />
+                      </div>
+                    </div>
+                    <RowMenu
+                      label={t("agentStudio.knowledgeBase.moreOptions", "More options")}
+                      deleteLabel={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
+                      onDelete={() => handleDeleteCollection(c.id)}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </aside>
+
+        {/* ---- selected collection ---- */}
+        <section className="glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          {activeId ? (
+            <CollectionDetail
+              key={activeId}
+              collectionId={activeId}
+              onChanged={refresh}
+              onDelete={() => handleDeleteCollection(activeId)}
+            />
+          ) : loading ? (
+            <PageLoader label={t("common.loading", "Loading…")} />
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+              <span className="glass-tile flex h-16 w-16 items-center justify-center rounded-[20px]">
+                <Database size={28} />
+              </span>
+              <p className="text-[15px] font-semibold text-ink dark:text-ink-dark">{t("agentStudio.knowledgeBase.noneTitle", "No collection selected")}</p>
+              <p className="max-w-[320px] text-sm text-ink-muted dark:text-ink-dark-muted">
+                {t("agentStudio.knowledgeBase.noneBody", "Create a collection to start adding documents for your agents.")}
+              </p>
+            </div>
+          )}
+        </section>
+      </div>
 
       <NewCollectionModal
-        open={newCollectionOpen}
-        onClose={() => setNewCollectionOpen(false)}
+        open={newOpen}
+        onClose={() => setNewOpen(false)}
         onCreated={() => {
-          setNewCollectionOpen(false);
+          setNewOpen(false);
           refresh();
         }}
       />
@@ -118,81 +260,31 @@ function CollectionList({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
-function CollectionCard({
-  collection,
-  onOpen,
+function CollectionDetail({
+  collectionId,
+  onChanged,
   onDelete,
 }: {
-  collection: KnowledgeCollectionRecord;
-  onOpen: () => void;
+  collectionId: string;
+  onChanged: () => void;
   onDelete: () => void;
 }) {
-  const t = useT();
-  return (
-    <GlassCard className="flex cursor-pointer flex-col gap-3 p-5" onClick={onOpen}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent-purple-50 dark:bg-accent-purple-500/10">
-            <Database size={18} className="text-accent-purple-600 dark:text-accent-purple-300" />
-          </div>
-          <div className="min-w-0">
-            <p className="truncate font-display text-base font-bold text-ink dark:text-ink-dark">{collection.name}</p>
-            <p className="truncate text-xs text-ink-muted dark:text-ink-dark-muted">{collection.client}</p>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpen();
-            }}
-            className="text-xs font-medium text-accent-purple-600 hover:underline dark:text-accent-purple-300"
-          >
-            {t("agentStudio.knowledgeBase.open", "Open")}
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete();
-            }}
-            className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/15 dark:hover:text-status-danger"
-            aria-label={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
-            title={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
-          >
-            <Trash2 size={15} />
-          </button>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2">
-        <EmbeddingStatusPill status={collection.embeddingStatus} />
-        <span className="text-xs text-ink-muted dark:text-ink-dark-muted">
-          {collection.documentCount} {t("agentStudio.knowledgeBase.columns.documents", "Documents")}
-        </span>
-      </div>
-
-      <p className="mt-auto border-t border-ink/10 pt-3 text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
-        {t("agentStudio.knowledgeBase.columns.lastSynced", "Last Synced")} {fmtDate(collection.lastSyncedAt)}
-      </p>
-    </GlassCard>
-  );
-}
-
-function CollectionDetail({ collectionId, onBack }: { collectionId: string; onBack: () => void }) {
   const t = useT();
   const [collection, setCollection] = useState<KnowledgeCollectionDetail | null>(null);
   const [queryOpen, setQueryOpen] = useState(false);
   const [uploading, setUploading] = useState<string[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const refresh = () => {
+  const refresh = useCallback(() => {
     getCollection(collectionId)
       .then(setCollection)
       .catch(() => setCollection(null));
-  };
+  }, [collectionId]);
 
-  useEffect(refresh, [collectionId]);
+  useEffect(refresh, [refresh]);
 
   async function handleFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -208,140 +300,211 @@ function CollectionDetail({ collectionId, onBack }: { collectionId: string; onBa
       }
     }
     refresh();
+    onChanged();
   }
 
-  async function removeDocument(documentId: string) {
-    await deleteDocument(documentId).catch(() => {});
+  async function removeDocuments(ids: string[]) {
+    await Promise.all(ids.map((id) => deleteDocument(id).catch(() => {})));
+    setSelected(new Set());
     refresh();
+    onChanged();
   }
 
-  if (!collection) return null;
+  if (!collection) return <PageLoader label={t("common.loading", "Loading…")} />;
+
+  const docs = collection.documents;
+  const allSelected = docs.length > 0 && docs.every((d) => selected.has(d.id));
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(docs.map((d) => d.id)));
+  const toggleOne = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const checkboxCls = "h-[18px] w-[18px] cursor-pointer rounded-md accent-[#2563eb]";
 
   return (
     <>
-      <AgentStudioPageHeader title={collection.name} subtitle={`Agent Studio · ${collection.client}`} />
-
-      <ToolbarRow>
-        <button
-          onClick={onBack}
-          className="flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
-        >
-          <ArrowLeft size={15} /> {t("agentStudio.knowledgeBase.detail.backToCollections", "Back to Collections")}
-        </button>
-        <div className="ml-auto flex items-center gap-3">
-          <EmbeddingStatusPill status={collection.embeddingStatus} />
-          <span className="text-xs text-ink-muted dark:text-ink-dark-muted">
-            {collection.documents.length} {t("agentStudio.knowledgeBase.detail.documentsCount", "documents")}
-          </span>
-          {/* Secondary utility, not a primary CTA — the page's job is managing documents, and
-              retrieval testing is occasional. Deliberately understated next to the status pill. */}
-          <button
-            onClick={() => setQueryOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl border border-accent-teal-500/40 bg-accent-teal-50 px-3 py-1.5 text-xs font-medium text-accent-teal-700 transition-colors duration-200 ease-soft hover:bg-accent-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal-500/50 dark:border-accent-teal-400/25 dark:bg-accent-teal-500/[0.12] dark:text-accent-teal-300 dark:hover:bg-accent-teal-500/[0.2]"
-          >
-            <Search size={13} /> {t("agentStudio.knowledgeBase.detail.query", "Query")}
-          </button>
-        </div>
-      </ToolbarRow>
-
-      {/* Flex column rather than a scrolling stack: the upload zone keeps its content height and
-          the document table takes every remaining pixel, so the visible row count follows the
-          viewport instead of a hardcoded max-height. */}
-      <ContentRegion className="flex flex-col gap-4 p-6">
-        {/* Upload widget */}
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          accept=".pdf,.docx,.txt"
-          className="hidden"
-          onChange={(e) => handleFiles(e.target.files)}
-        />
-        <label
-          onClick={() => fileInputRef.current?.click()}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            handleFiles(e.dataTransfer.files);
-          }}
-          className="flex shrink-0 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/15 bg-white/50 px-6 py-6 text-center hover:border-accent-purple-400 dark:border-white/15 dark:bg-white/[0.02]"
-        >
-          <UploadCloud size={24} className="text-ink-muted dark:text-ink-dark-muted" />
-          <p className="text-sm font-medium text-ink dark:text-ink-dark">{t("agentStudio.knowledgeBase.detail.dragDrop", "Drag & drop files, or click to browse")}</p>
-          <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.knowledgeBase.detail.uploadHint", "PDF, DOCX, TXT — real extraction, chunking, and embedding on upload")}</p>
-        </label>
-        {uploadError && <p className="shrink-0 text-xs text-status-danger-text dark:text-status-danger">{uploadError}</p>}
-
-        {/* Document table — takes all remaining height (min-h-0 so it can shrink below its content
-            and scroll rather than pushing the page). Header stays pinned while the rows move; it
-            needs an opaque background and a box-shadow divider (a border on a sticky cell drops
-            out under border-collapse) so rows don't bleed through it. */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
-          <div className="scrollbar-visible min-h-0 flex-1 overflow-y-scroll">
-            <table className="w-full table-fixed border-collapse text-sm">
-              <thead>
-                <tr className="text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-[#F1F2F5] [&>th]:shadow-[inset_0_-1px_0_rgba(15,18,32,0.10)] dark:[&>th]:bg-[#0E0F15] dark:[&>th]:shadow-[inset_0_-1px_0_rgba(255,255,255,0.10)]">
-                  <th className="w-[35%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.filename", "Filename")}</th>
-                  <th className="w-[15%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.size", "Size")}</th>
-                  <th className="w-[25%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.indexedStatus", "Indexed Status")}</th>
-                  <th className="w-[17%] px-4 py-3">{t("agentStudio.knowledgeBase.detail.columns.updated", "Updated")}</th>
-                  <th className="w-[8%] px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {uploading.map((filename) => (
-                  <tr key={filename} className="border-b border-ink/10 dark:border-white/10">
-                    <td className="truncate px-4 py-3 text-ink dark:text-ink-dark">
-                      <span className="flex items-center gap-2">
-                        <Loader2 size={14} className="animate-spin text-ink-muted dark:text-ink-dark-muted" />
-                        {filename}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">—</td>
-                    <td className="px-4 py-3 text-xs font-medium text-status-warning-text dark:text-status-warning">
-                      {t("agentStudio.knowledgeBase.detail.indexing", "Indexing")}…
-                    </td>
-                    <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.knowledgeBase.detail.justNow", "just now")}</td>
-                    <td className="px-4 py-3" />
-                  </tr>
-                ))}
-                {collection.documents.map((d) => (
-                  <tr key={d.id} className="border-b border-ink/10 last:border-0 dark:border-white/10">
-                    <td className="truncate px-4 py-3 text-ink dark:text-ink-dark">
-                      <span className="flex items-center gap-2">
-                        <FileText size={14} className="shrink-0 text-ink-muted dark:text-ink-dark-muted" />
-                        <span className="truncate">{d.filename}</span>
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{d.sizeKb} KB</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={cn(
-                          "text-xs font-medium",
-                          d.indexedStatus === "indexed" && "text-status-success-text dark:text-status-success",
-                          d.indexedStatus === "indexing" && "text-status-warning-text dark:text-status-warning",
-                          d.indexedStatus === "failed" && "text-status-danger-text dark:text-status-danger"
-                        )}
-                      >
-                        {t(`agentStudio.knowledgeBase.detail.status.${d.indexedStatus}`, d.indexedStatus)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{fmtDate(d.updatedAt)}</td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        onClick={() => removeDocument(d.id)}
-                        className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/10"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {/* collection header */}
+      <header className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-5 dark:border-white/10">
+        <span className="glass-tile flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-[20px] shadow-[0_10px_24px_rgba(37,99,235,0.18),inset_0_1px_0_#fff] dark:shadow-none">
+          <Database size={32} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="truncate font-display text-[24px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">{collection.name}</h2>
+            <EmbeddingStatusPill status={collection.embeddingStatus} />
+          </div>
+          <div className="mt-1.5 flex flex-col gap-1 text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+            <span className="flex items-center gap-2">
+              <Clock size={15} />
+              {docs.length} {t("agentStudio.knowledgeBase.detail.documentsCount", "documents")}
+            </span>
+            <span className="flex items-center gap-2">
+              <Clock size={15} />
+              {t("agentStudio.knowledgeBase.columns.lastSynced", "Last synced")} {fmtDate(collection.lastSyncedAt)}
+            </span>
           </div>
         </div>
-      </ContentRegion>
+        <button
+          type="button"
+          onClick={() => setQueryOpen(true)}
+          className="flex h-11 items-center gap-2.5 rounded-[14px] border border-accent-violet-500/55 bg-white/70 px-5 text-[13.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white dark:border-accent-violet-400/45 dark:bg-white/5 dark:text-accent-violet-300 dark:hover:bg-white/10"
+        >
+          <Search size={17} /> {t("agentStudio.knowledgeBase.detail.query", "Query")}
+        </button>
+        <RowMenu
+          label={t("agentStudio.knowledgeBase.moreOptions", "More options")}
+          deleteLabel={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
+          onDelete={onDelete}
+        />
+      </header>
+
+      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+        <input ref={fileInputRef} type="file" multiple accept=".pdf,.docx,.txt" className="hidden" onChange={(e) => handleFiles(e.target.files)} />
+
+        {/* drop zone */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => fileInputRef.current?.click()}
+          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && fileInputRef.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            handleFiles(e.dataTransfer.files);
+          }}
+          className={cn(
+            "flex shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[18px] border-[1.5px] border-dashed px-6 py-6 text-center transition-all duration-200",
+            dragging
+              ? "scale-[1.01] border-accent-violet-500 bg-accent-violet-500/10"
+              : "border-accent-violet-500/35 bg-white/40 hover:border-accent-violet-500 hover:bg-accent-violet-500/[0.06] dark:border-accent-violet-400/30 dark:bg-white/[0.03]"
+          )}
+        >
+          <UploadCloud size={30} strokeWidth={1.7} className="text-[#34507c] dark:text-ink-dark-muted" />
+          <p className="text-[15px] font-semibold text-ink dark:text-ink-dark">
+            {t("agentStudio.knowledgeBase.detail.dropHere", "Drop files here or")}{" "}
+            <span className="text-accent-violet-600 dark:text-accent-violet-300">{t("agentStudio.knowledgeBase.detail.browse", "browse")}</span>
+          </p>
+          <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+            {t("agentStudio.knowledgeBase.detail.uploadHint", "PDF, DOCX, TXT — real extraction, chunking, and embedding on upload")}
+          </p>
+        </div>
+        {uploadError && <p className="shrink-0 text-[13px] text-status-danger-text dark:text-status-danger">{uploadError}</p>}
+
+        {/* bulk action bar */}
+        {selected.size > 0 && (
+          <div className="flex shrink-0 items-center justify-between gap-3 rounded-[14px] border border-accent-violet-500/25 bg-accent-violet-500/[0.08] px-4 py-2.5">
+            <span className="text-[13.5px] font-medium text-accent-violet-600 dark:text-accent-violet-300">
+              {selected.size} {t("agentStudio.knowledgeBase.detail.selected", "selected")}
+            </span>
+            <button
+              type="button"
+              onClick={() => removeDocuments([...selected])}
+              className="flex h-9 items-center gap-2 rounded-[11px] border border-[#ef4444]/40 bg-white/70 px-3.5 text-[13px] font-semibold text-[#dc2626] transition-colors hover:bg-[#fff1f1] dark:bg-white/5 dark:text-[#fca5a5]"
+            >
+              <Trash2 size={14} /> {t("agentStudio.knowledgeBase.detail.deleteSelected", "Delete selected")}
+            </button>
+          </div>
+        )}
+
+        {/* documents table */}
+        <div className="flex min-h-[300px] flex-1 flex-col overflow-hidden rounded-[18px] border border-white bg-white/55 dark:border-white/10 dark:bg-white/[0.03]">
+          <div className="grid shrink-0 grid-cols-[44px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_44px] items-center gap-2 bg-accent-violet-500/[0.07] px-4 py-3.5 text-[12px] font-bold uppercase tracking-[0.06em] text-[#34507c] dark:bg-white/[0.06] dark:text-ink-dark-muted">
+            <input type="checkbox" className={checkboxCls} checked={allSelected} onChange={toggleAll} disabled={docs.length === 0} aria-label="Select all documents" />
+            <span>{t("agentStudio.knowledgeBase.detail.columns.filename", "Filename")}</span>
+            <span>{t("agentStudio.knowledgeBase.detail.columns.size", "Size")}</span>
+            <span>{t("agentStudio.knowledgeBase.detail.columns.indexedStatus", "Indexed Status")}</span>
+            <span>{t("agentStudio.knowledgeBase.detail.columns.updated", "Updated")}</span>
+            <span />
+          </div>
+
+          {docs.length === 0 && uploading.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-8 text-center">
+              <span className="relative mb-1">
+                <FileText size={56} strokeWidth={1.4} className="text-[#34507c]/70 dark:text-ink-dark-muted" />
+                <span className="absolute -bottom-1 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-accent text-white shadow-[0_4px_10px_rgba(37,99,235,0.4)]">
+                  <Plus size={14} strokeWidth={3} />
+                </span>
+              </span>
+              <p className="text-[18px] font-bold tracking-[-0.01em] text-ink dark:text-ink-dark">
+                {t("agentStudio.knowledgeBase.detail.emptyTitle", "No documents yet")}
+              </p>
+              <p className="max-w-[360px] text-[13.5px] leading-relaxed text-ink-muted dark:text-ink-dark-muted">
+                {t("agentStudio.knowledgeBase.detail.emptyBody", "Upload files to add knowledge to this collection. Files will be processed and indexed automatically.")}
+              </p>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="mt-3 flex h-12 items-center gap-2.5 rounded-2xl border border-white/35 bg-gradient-accent px-7 text-[14.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105"
+              >
+                <Upload size={17} /> {t("agentStudio.knowledgeBase.detail.upload", "Upload documents")}
+              </button>
+            </div>
+          ) : (
+            <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+              {uploading.map((filename) => (
+                <div key={filename} className="grid grid-cols-[44px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_44px] items-center gap-2 border-b border-accent-violet-500/10 px-4 py-3 text-[13.5px] dark:border-white/10">
+                  <Spinner size={16} />
+                  <span className="truncate text-ink dark:text-ink-dark">{filename}</span>
+                  <span className="text-ink-muted dark:text-ink-dark-muted">—</span>
+                  <span className="text-xs font-semibold text-status-warning-text dark:text-status-warning">{t("agentStudio.knowledgeBase.detail.indexing", "Indexing")}…</span>
+                  <span className="text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.knowledgeBase.detail.justNow", "just now")}</span>
+                  <span />
+                </div>
+              ))}
+              {docs.map((d) => (
+                <div
+                  key={d.id}
+                  className={cn(
+                    "grid grid-cols-[44px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_44px] items-center gap-2 border-b border-accent-violet-500/10 px-4 py-3 text-[13.5px] transition-colors last:border-0 hover:bg-white/60 dark:border-white/10 dark:hover:bg-white/[0.04]",
+                    selected.has(d.id) && "bg-accent-violet-500/[0.06]"
+                  )}
+                >
+                  <input type="checkbox" className={checkboxCls} checked={selected.has(d.id)} onChange={() => toggleOne(d.id)} aria-label={`Select ${d.filename}`} />
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span className="glass-tile flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]">
+                      <FileText size={15} />
+                    </span>
+                    <span className="truncate font-medium text-ink dark:text-ink-dark">{d.filename}</span>
+                  </span>
+                  <span className="text-ink-muted dark:text-ink-dark-muted">{d.sizeKb} KB</span>
+                  <span>
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
+                        d.indexedStatus === "indexed" && "bg-status-success-bg text-status-success-text dark:bg-status-success/[0.12] dark:text-status-success",
+                        d.indexedStatus === "indexing" && "bg-status-warning-bg text-status-warning-text dark:bg-status-warning/[0.12] dark:text-status-warning",
+                        d.indexedStatus === "failed" && "bg-status-danger-bg text-status-danger-text dark:bg-status-danger/[0.12] dark:text-status-danger"
+                      )}
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                      {t(`agentStudio.knowledgeBase.detail.status.${d.indexedStatus}`, d.indexedStatus)}
+                    </span>
+                  </span>
+                  <span className="text-ink-muted dark:text-ink-dark-muted">{fmtDate(d.updatedAt)}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeDocuments([d.id])}
+                    aria-label={t("common.delete", "Delete")}
+                    title={t("common.delete", "Delete")}
+                    className="flex h-8 w-8 items-center justify-center rounded-[10px] text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/10"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
 
       <TestRetrievalModal open={queryOpen} onClose={() => setQueryOpen(false)} collectionId={collectionId} />
     </>

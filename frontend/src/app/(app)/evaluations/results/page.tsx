@@ -10,6 +10,7 @@ import { useT } from "@/lib/i18n/language-provider";
 import { listAgents, type AgentRecord } from "@/features/agent-studio/api/agents";
 import { listEvaluationResults, type GradedCallSummary } from "@/features/evaluations/api/evaluators";
 import { getCall, type CallRecord } from "@/features/calls/api/calls";
+import { PageLoader } from "@/components/ui/loader";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
@@ -72,7 +73,7 @@ export default function EvaluationResultsPage() {
 
       <ContentRegion className="p-6">
         {loading ? (
-          <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("common.loading", "Loading…")}</p>
+          <PageLoader label={t("common.loading", "Loading…")} />
         ) : results.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
             <ClipboardList className="text-ink-muted dark:text-ink-dark-muted" size={28} />

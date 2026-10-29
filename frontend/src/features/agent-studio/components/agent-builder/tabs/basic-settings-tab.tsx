@@ -86,7 +86,7 @@ export function BasicSettingsTab({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 p-6">
-      <div className="shrink-0">
+      <div className="flex shrink-0 flex-col gap-4">
         <SectionHeading>{t("agentStudio.builder.tabs.basicSettings.sectionTitle", "Basic Settings")}</SectionHeading>
         <SectionHint>
           {t(
@@ -98,7 +98,7 @@ export function BasicSettingsTab({
 
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="mb-1.5 flex shrink-0 items-center justify-between">
-          <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+          <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
             {t("agentStudio.builder.tabs.basicSettings.mainPrompt", "Main Prompt")}
           </label>
           <span className="text-xs text-ink-muted dark:text-ink-dark-muted">
@@ -106,7 +106,7 @@ export function BasicSettingsTab({
           </span>
         </div>
 
-        <div className="mb-1.5 flex shrink-0 flex-wrap items-center gap-0.5 rounded-lg bg-base p-1 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+        <div className="mb-1.5 flex shrink-0 flex-wrap items-center gap-0.5 rounded-xl border border-white bg-white/60 px-2 py-1.5 dark:border-white/10 dark:bg-white/5">
           {TOOLBAR.map(({ icon: Icon, title, action }) => (
             <button
               key={title}
@@ -114,9 +114,9 @@ export function BasicSettingsTab({
               title={title}
               onMouseDown={(e) => e.preventDefault()} // keep the textarea selection alive
               onClick={() => applyMarkdown(action)}
-              className="rounded-md p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/5 dark:hover:text-ink-dark"
+              className="flex h-[30px] w-8 items-center justify-center rounded-lg text-[#34507c] transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-500 dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
             >
-              <Icon size={14} />
+              <Icon size={17} />
             </button>
           ))}
         </div>
@@ -129,7 +129,7 @@ export function BasicSettingsTab({
             "agentStudio.builder.tabs.basicSettings.mainPromptPlaceholder",
             "Describe the agent's role, goals, and constraints…"
           )}
-          className="scrollbar-thin min-h-[12rem] w-full flex-1 resize-none rounded-xl bg-base px-4 py-3 font-mono text-sm leading-relaxed text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+          className="scrollbar-thin min-h-[12rem] w-full flex-1 resize-none rounded-[14px] border border-white bg-white/70 px-[18px] py-4 font-mono text-[13px] leading-[1.7] text-ink shadow-[inset_0_2px_6px_rgba(37,99,235,0.06)] outline-none transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:focus:bg-white/10"
         />
       </div>
     </div>

@@ -15,6 +15,7 @@ import {
   Megaphone,
   Network,
   PhoneCall,
+  FlaskConical,
 } from "lucide-react";
 
 export interface NavChild {
@@ -33,6 +34,8 @@ export interface NavSingle {
   label: string;
   href: string;
   icon: LucideIcon;
+  /** Section root. When set, every page under it keeps this item highlighted (e.g. all Agent Studio tabs). */
+  matchPrefix?: string;
 }
 
 export type NavItem = NavGroup | NavSingle;
@@ -55,7 +58,7 @@ export const navItems: NavItem[] = [
     icon: LayoutDashboard,
   },
   {
-    label: "Calls",
+    label: "Call History",
     href: "/calls",
     icon: Phone,
   },
@@ -83,6 +86,11 @@ export const navItems: NavItem[] = [
     label: "Agent Studio",
     href: "/agent-studio/agents",
     icon: Bot,
+  },
+  {
+    label: "Simulation",
+    href: "/simulation",
+    icon: FlaskConical,
   },
   {
     label: "Evaluations",
@@ -137,17 +145,16 @@ export const navSections: NavSection[] = [
   {
     section: "Build",
     items: [
-      { label: "Agent Studio", href: "/agent-studio/agents", icon: Bot },
-      { label: "Second Brain", href: "/second-brain/telephone-gpt", icon: Sparkles },
+      { label: "Agent Studio", href: "/agent-studio/agents", icon: Bot, matchPrefix: "/agent-studio" },
+      { label: "Second Brain", href: "/second-brain/telephone-gpt", icon: Sparkles, matchPrefix: "/second-brain" },
       { label: "SIP Trunk", href: "/calls/sip-trunk", icon: Network },
-      { label: "Telephony", href: "/telephony/phone-numbers", icon: PhoneCall },
-      { label: "Widgets", href: "/widgets/email-marketing", icon: LayoutGrid },
+      { label: "Telephony", href: "/telephony/phone-numbers", icon: PhoneCall, matchPrefix: "/telephony" },
     ],
   },
   {
     section: "Engage",
     items: [
-      { label: "Calls", href: "/calls", icon: Phone },
+      { label: "Call History", href: "/calls", icon: Phone },
       { label: "Contacts", href: "/calls/contacts", icon: Contact },
       { label: "Outbound Campaigns", href: "/calls/campaigns", icon: Megaphone },
       { label: "Campaign Management", href: "/campaigns/management", icon: KanbanSquare },
@@ -156,9 +163,10 @@ export const navSections: NavSection[] = [
   {
     section: "Optimize",
     items: [
-      { label: "Evaluations", href: "/evaluations/evaluators", icon: CheckCircle2 },
+      { label: "Simulation", href: "/simulation", icon: FlaskConical, matchPrefix: "/simulation" },
+      { label: "Evaluations", href: "/evaluations/evaluators", icon: CheckCircle2, matchPrefix: "/evaluations" },
       { label: "Integrations", href: "/integrations", icon: Cable },
-      { label: "Developers", href: "/developers/api-keys", icon: Server },
+      { label: "Developers", href: "/developers/api-keys", icon: Server, matchPrefix: "/developers" },
     ],
   },
   {
@@ -169,3 +177,19 @@ export const navSections: NavSection[] = [
     ],
   },
 ];
+
+/** The nav item (and the root it matches on) that owns a pathname. The longest matching root wins, so
+ *  sibling routes like "Calls" -> /calls and "Contacts" -> /calls/contacts don't both light up. */
+export function findActiveNavItem(pathname: string | null): { href: string; label: string; icon: LucideIcon } | null {
+  if (!pathname) return null;
+  let best: { root: string; href: string; label: string; icon: LucideIcon } | null = null;
+  for (const group of navSections) {
+    for (const item of group.items) {
+      const href = "href" in item ? item.href : item.children[0].href;
+      const root = ("matchPrefix" in item && item.matchPrefix) || href;
+      const hit = root === "/dashboard" ? pathname === root : pathname === root || pathname.startsWith(root + "/");
+      if (hit && (!best || root.length > best.root.length)) best = { root, href, label: item.label, icon: item.icon };
+    }
+  }
+  return best;
+}

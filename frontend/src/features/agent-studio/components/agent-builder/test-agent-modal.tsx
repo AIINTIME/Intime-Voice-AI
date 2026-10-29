@@ -13,6 +13,7 @@ import {
 } from "@/features/agent-studio/api/agents";
 import { VoiceTestPanel } from "./voice-test-panel";
 import { useT } from "@/lib/i18n/language-provider";
+import { Portal } from "@/components/ui/portal";
 
 type Mode = "text" | "voice" | "history";
 
@@ -75,8 +76,9 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="flex h-[70vh] w-full max-w-lg flex-col rounded-2xl bg-base shadow-2xl dark:bg-[#161B2E]">
+    <Portal>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+      <div className="flex h-[70vh] w-full max-w-lg flex-col rounded-[22px] border border-white bg-white/95 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#161B2E]">
         <div className="flex shrink-0 items-start justify-between border-b border-ink/10 p-4 dark:border-white/10">
           <div>
             <h2 className="font-display text-lg font-bold text-ink dark:text-ink-dark">
@@ -190,7 +192,7 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && send()}
             placeholder={t("agentStudio.builder.testAgent.placeholder", "Type a message…")}
-            className="flex-1 rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+            className="flex-1 px-3.5 py-2.5 text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
           />
           <button
             onClick={send}
@@ -204,5 +206,6 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
         )}
       </div>
     </div>
+    </Portal>
   );
 }

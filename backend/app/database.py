@@ -1,5 +1,7 @@
+import json
 import logging
 import socket
+import urllib.request
 
 from sqlalchemy import create_engine
 from sqlalchemy.engine.url import make_url
@@ -43,10 +45,31 @@ def _connect_args_forcing_ipv4(database_url: str) -> dict:
     try:
         ipv4 = socket.getaddrinfo(url.host, url.port or 5432, socket.AF_INET)[0][4][0]
     except OSError:
-        logger.exception("DATABASE_IPV4_RESOLUTION_FAILED host=%s — connecting without a forced hostaddr", url.host)
-        return {}
+        ipv4 = _resolve_ipv4_over_https(url.host)
+        if not ipv4:
+            logger.exception("DATABASE_IPV4_RESOLUTION_FAILED host=%s — connecting without a forced hostaddr", url.host)
+            return {}
+        logger.warning("DATABASE_SYSTEM_DNS_FAILED host=%s — resolved via DNS-over-HTTPS instead", url.host)
     logger.info("DATABASE_FORCING_IPV4 host=%s -> hostaddr=%s", url.host, ipv4)
     return {"hostaddr": ipv4}
+
+
+def _resolve_ipv4_over_https(host: str) -> str | None:
+    """Fallback for when the machine's own DNS server refuses to answer for the database host.
+    Some home/ISP routers (seen 2026-10-27 on a Jio router) return REFUSED for *.neon.tech while
+    resolving everything else, which makes every request fail with "nodename nor servname
+    provided". Asking Cloudflare's public resolver over HTTPS gets the real address; libpq still
+    verifies TLS against the original hostname because only `hostaddr` is overridden."""
+    req = urllib.request.Request(
+        f"https://1.1.1.1/dns-query?name={host}&type=A",
+        headers={"accept": "application/dns-json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            answers = json.load(resp).get("Answer", [])
+    except (OSError, ValueError):
+        return None
+    return next((a["data"] for a in answers if a.get("type") == 1), None)
 
 
 engine = create_engine(settings.database_url, pool_pre_ping=True, connect_args=_connect_args_forcing_ipv4(settings.database_url))

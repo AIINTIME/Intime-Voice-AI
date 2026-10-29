@@ -2,31 +2,47 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowDown,
+  ArrowDownLeft,
   ArrowUp,
-  BarChart3,
+  ArrowUpRight,
+  Bot,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   Columns3,
-  CornerLeftDown,
   Download,
+  EllipsisVertical,
+  Eye,
+  Filter,
   Pause,
+  Phone,
+  PhoneCall,
+  PhoneMissed,
   Play,
+  Search,
   UploadCloud,
   XCircle,
 } from "lucide-react";
 import { TopBar } from "@/components/layout/top-bar";
-import { ToolbarButton, ToolbarSearch, MultiSelectPopover } from "@/features/calls/components/form-controls";
-import { ContentRegion } from "@/features/calls/components/calls-shell";
 import { CallDetailDrawer } from "@/features/calls/components/call-detail-drawer";
 import { BulkCallFromCsvModal } from "@/features/calls/components/bulk-call-from-csv-modal";
+import {
+  GlassMultiSelect,
+  MenuItem,
+  PopoverMenu,
+  StatCard,
+  headerButtonCls,
+  headerPrimaryButtonCls,
+} from "@/features/calls/components/calls-glass";
+import { GlassSelect } from "@/features/telephony/components/telephony-ui";
 import { DateRangeFilter, dateFilterToParams, type DateFilterValue } from "@/components/ui/date-range-filter";
 import { fmtTime, fmtOrdinalDate } from "@/features/calls/data/calls";
 import { listCalls, exportCallsCsv, type CallRecord } from "@/features/calls/api/calls";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
+import { PageLoader } from "@/components/ui/loader";
 
 const dateRangePresets: { key: number | null; label: string }[] = [
   { key: 1, label: "Today" },
@@ -37,6 +53,7 @@ const dateRangePresets: { key: number | null; label: string }[] = [
 ];
 
 const PAGE_SIZE = 20;
+const SPARK_BUCKETS = 16;
 
 // The real dispositions this app's backend ever writes to Call.disposition (app/livekit/call_finalizer.py,
 // app/services/call_guard.py, app/routers/*.py) — "failed" and "no_answer" are the two terminal
@@ -46,8 +63,8 @@ const failureDispositions = new Set<string>(["failed", "no_answer"]);
 
 function fmtClock(sec: number) {
   const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${m}:${s.toString().padStart(2, "0")}`;
+  const s = Math.round(sec % 60);
+  return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
 }
 
 function fmtRangeLabel(days: number | null) {
@@ -60,14 +77,20 @@ function fmtRangeLabel(days: number | null) {
   return `Last ${days} days · ${fmt(start)} – ${fmt(end)}`;
 }
 
+function initials(name: string | null) {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "";
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+}
+
 const allColumns = [
-  { key: "contact", label: "Contact" },
-  { key: "agent", label: "Agent" },
-  { key: "status", label: "Status" },
-  { key: "tags", label: "Tags" },
-  { key: "all", label: "All" },
-  { key: "duration", label: "Duration" },
-  { key: "analysis", label: "Analysis" },
+  { key: "contact", label: "Contact", width: "minmax(0,1.7fr)" },
+  { key: "agent", label: "Agent", width: "minmax(0,1.4fr)" },
+  { key: "status", label: "Status", width: "minmax(0,1fr)" },
+  { key: "tags", label: "Tags", width: "minmax(0,0.9fr)" },
+  { key: "all", label: "Started At", width: "minmax(0,1fr)" },
+  { key: "duration", label: "Duration", width: "minmax(0,0.8fr)" },
+  { key: "analysis", label: "Analysis", width: "minmax(0,1.2fr)" },
 ] as const;
 
 type ColumnKey = (typeof allColumns)[number]["key"];
@@ -75,42 +98,69 @@ type ColumnKey = (typeof allColumns)[number]["key"];
 function CallStatusPill({ disposition }: { disposition: string }) {
   const failed = failureDispositions.has(disposition);
   const scheduled = disposition === "scheduled";
+  const Icon = scheduled ? Clock : failed ? XCircle : CheckCircle2;
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium",
+        "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold",
         scheduled
           ? "bg-ink/5 text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted"
           : failed
-            ? "bg-status-danger-bg text-status-danger-text dark:bg-status-danger/15 dark:text-status-danger"
+            ? "bg-[#ef4444]/10 text-[#dc2626] dark:bg-status-danger/15 dark:text-status-danger"
             : "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success"
       )}
     >
-      {scheduled ? <Clock size={13} /> : failed ? <XCircle size={13} /> : <CheckCircle2 size={13} />}
+      <Icon size={13} />
       {disposition}
     </span>
   );
 }
 
+/** Calls bucketed over the span they cover, as the series behind each stat card's sparkline. */
+function bucketSeries(calls: CallRecord[], valueOf: (bucket: CallRecord[]) => number): number[] {
+  if (calls.length === 0) return Array(SPARK_BUCKETS).fill(0);
+  const times = calls.map((c) => new Date(c.startedAt).getTime());
+  const min = Math.min(...times);
+  const span = Math.max(...times) - min || 1;
+  const buckets: CallRecord[][] = Array.from({ length: SPARK_BUCKETS }, () => []);
+  calls.forEach((c, i) => buckets[Math.min(SPARK_BUCKETS - 1, Math.floor(((times[i] - min) / span) * SPARK_BUCKETS))].push(c));
+  return buckets.map((b) => (b.length ? valueOf(b) : 0));
+}
+
 export default function CallsPage() {
   const t = useT();
-  const [calls, setCalls] = useState<CallRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [direction, setDirection] = useState<"all" | "inbound" | "outbound">("all");
-  const [dispositionFilter, setDispositionFilter] = useState<string[]>([]);
-  const [tagFilter, setTagFilter] = useState<string[]>([]);
-  const [selected, setSelected] = useState<CallRecord | null>(null);
-  const [sortDesc, setSortDesc] = useState(true);
   const [paused, setPaused] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [visibleColumns, setVisibleColumns] = useState<ColumnKey[]>(allColumns.map((c) => c.key));
+  const [search, setSearch] = useState("");
+  const [direction, setDirection] = useState("all");
+  const [dispositionFilter, setDispositionFilter] = useState<string[]>([]);
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [agentFilter, setAgentFilter] = useState<string[]>([]);
   const [dateFilter, setDateFilter] = useState<DateFilterValue>({ mode: "preset", days: 7 });
+  const [sortDesc, setSortDesc] = useState(true);
+  const [visibleColumns, setVisibleColumns] = useState<ColumnKey[]>(allColumns.map((c) => c.key));
+  const [selected, setSelected] = useState<CallRecord | null>(null);
   const [downloading, setDownloading] = useState(false);
-  const [page, setPage] = useState(1);
-  const [pageInput, setPageInput] = useState("1");
+
+  // Calls are tagged with the request they answer, so a stale response can never be shown as current
+  // and "loading" is simply "we don't have this request's answer yet".
+  const fetchKey = JSON.stringify([dateFilterToParams(dateFilter), refreshKey]);
+  const [result, setResult] = useState<{ key: string; calls: CallRecord[] } | null>(null);
+  const loading = result?.key !== fetchKey;
+  const calls = useMemo(() => result?.calls ?? [], [result]);
+
+  useEffect(() => {
+    let cancelled = false;
+    listCalls({ ...dateFilterToParams(dateFilter), sort: "desc" })
+      .then((res) => !cancelled && setResult({ key: fetchKey, calls: res.calls }))
+      .catch(() => !cancelled && setResult({ key: fetchKey, calls: [] }));
+    return () => {
+      cancelled = true;
+    };
+    // fetchKey already encodes dateFilter + refreshKey
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchKey]);
 
   async function handleExport(connectedOnly: boolean) {
     setDownloading(true);
@@ -123,87 +173,62 @@ export default function CallsPage() {
     }
   }
 
-  useEffect(() => {
-    setLoading(true);
-    listCalls({
-      ...dateFilterToParams(dateFilter),
-      sort: "desc",
-    })
-      .then((res) => setCalls(res.calls))
-      .catch(() => setCalls([]))
-      .finally(() => setLoading(false));
-  }, [dateFilter, refreshKey]);
-
-  const agentNames = useMemo(
-    () => Array.from(new Set(calls.map((c) => c.agentName).filter((n): n is string => !!n))),
-    [calls]
-  );
-
+  const agentNames = useMemo(() => Array.from(new Set(calls.map((c) => c.agentName).filter((n): n is string => !!n))), [calls]);
   // Both derived from the real fetched calls (not any fixed/sample list) so the filter options
-  // always match whatever this account's actual data contains, and a brand-new disposition or
-  // breach tag value shows up here automatically the next time it's seen on a real call.
-  const statusOptions = useMemo(
-    () => Array.from(new Set(calls.map((c) => c.disposition).filter(Boolean))),
-    [calls]
-  );
-  const tagOptions = useMemo(
-    () => Array.from(new Set(calls.flatMap((c) => c.breachTags))),
-    [calls]
-  );
+  // always match whatever this account's actual data contains.
+  const statusOptions = useMemo(() => Array.from(new Set(calls.map((c) => c.disposition).filter(Boolean))), [calls]);
+  const tagOptions = useMemo(() => Array.from(new Set(calls.flatMap((c) => c.breachTags))), [calls]);
 
   const isColVisible = (key: ColumnKey) => visibleColumns.includes(key);
-  const toggleColumn = (key: ColumnKey) => {
+  const toggleColumn = (key: ColumnKey) =>
     setVisibleColumns((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
-  };
+  const toggleIn = (setter: React.Dispatch<React.SetStateAction<string[]>>) => (v: string) =>
+    setter((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]));
 
   const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
     return calls
       .filter((c) => {
         if (direction !== "all" && c.direction !== direction) return false;
         if (dispositionFilter.length && !dispositionFilter.includes(c.disposition)) return false;
         if (agentFilter.length && (!c.agentName || !agentFilter.includes(c.agentName))) return false;
         if (tagFilter.length && !c.breachTags.some((tag) => tagFilter.includes(tag))) return false;
-        if (
-          search &&
-          !(c.contactName ?? "").toLowerCase().includes(search.toLowerCase()) &&
-          !(c.contactPhone ?? "").includes(search)
-        )
-          return false;
+        if (q && !(c.contactName ?? "").toLowerCase().includes(q) && !(c.contactPhone ?? "").includes(search.trim()) && !(c.agentName ?? "").toLowerCase().includes(q)) return false;
         return true;
       })
-      .sort((a, b) =>
-        sortDesc
-          ? new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
-          : new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime()
-      );
+      .sort((a, b) => (sortDesc ? 1 : -1) * (new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()));
   }, [calls, search, direction, dispositionFilter, agentFilter, tagFilter, sortDesc]);
 
   const stats = useMemo(() => {
     // "Queued/scheduled" rows aren't calls yet (nothing has been dialed) — excluded from these
     // counts, even though they still render as rows in the table below.
     const attempted = filtered.filter((c) => c.disposition !== "scheduled");
-    const total = attempted.length;
-    const connected = attempted.filter((c) => !failureDispositions.has(c.disposition)).length;
-    const missed = attempted.filter((c) => c.disposition === "no_answer").length;
-    return { total, connected, missed };
+    const connectedCalls = attempted.filter((c) => !failureDispositions.has(c.disposition));
+    const timed = connectedCalls.filter((c) => (c.durationSec ?? 0) > 0);
+    const avgOf = (cs: CallRecord[]) => {
+      const withTime = cs.filter((c) => (c.durationSec ?? 0) > 0);
+      return withTime.length ? withTime.reduce((s, c) => s + (c.durationSec ?? 0), 0) / withTime.length : 0;
+    };
+    return {
+      total: attempted.length,
+      connected: connectedCalls.length,
+      missed: attempted.filter((c) => c.disposition === "no_answer").length,
+      avgDuration: avgOf(timed),
+      totalSeries: bucketSeries(attempted, (b) => b.length),
+      connectedSeries: bucketSeries(connectedCalls, (b) => b.length),
+      missedSeries: bucketSeries(attempted.filter((c) => c.disposition === "no_answer"), (b) => b.length),
+      durationSeries: bucketSeries(timed, avgOf),
+    };
   }, [filtered]);
 
-  // Filtering/sorting down to a smaller result set must never strand the user on a now-empty page.
-  useEffect(() => {
-    setPage(1);
-  }, [search, direction, dispositionFilter, agentFilter, tagFilter, sortDesc, dateFilter]);
-
+  // Pagination: the stored page belongs to the filter set it was chosen under; once any filter
+  // changes we fall back to page 1 without needing an effect to reset it.
+  const filterSig = JSON.stringify([search, direction, dispositionFilter, agentFilter, tagFilter, sortDesc, fetchKey]);
+  const [pageState, setPageState] = useState({ sig: filterSig, page: 1 });
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
+  const currentPage = Math.min(pageState.sig === filterSig ? pageState.page : 1, pageCount);
+  const goToPage = (next: number) => setPageState({ sig: filterSig, page: Math.min(Math.max(1, next), pageCount) });
   const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-
-  useEffect(() => {
-    setPageInput(String(currentPage));
-  }, [currentPage]);
-
-  function goToPage(next: number) {
-    setPage(Math.min(Math.max(1, next), pageCount));
-  }
 
   function pageNumbersToShow(): (number | "...")[] {
     const nums: number[] = [];
@@ -225,317 +250,419 @@ export default function CallsPage() {
     return withGaps;
   }
 
+  const gridCols = [...allColumns.filter((c) => isColVisible(c.key)).map((c) => c.width), "44px"].join(" ");
+
   return (
     <>
-      <TopBar title={t("calls.page.title", "Calls")} />
-
-      {/* Toolbar row */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-ink/10 bg-white px-6 py-3 dark:border-white/10 dark:bg-[#0D111C]">
-        <div className="ml-auto flex items-center gap-2">
-          <ToolbarButton variant="primary" onClick={() => setUploadOpen(true)}>
-            <UploadCloud size={14} /> {t("calls.page.bulkCallCsv", "Bulk Call from CSV")}
-          </ToolbarButton>
-          <details className="relative">
-            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">
-              <Download size={14} /> {downloading ? t("common.saving", "Saving…") : t("calls.page.download", "Download")}
-            </summary>
-            <div className="absolute right-0 top-full z-20 mt-2 w-56 rounded-xl border border-ink/10 bg-white p-2 shadow-2xl dark:border-white/10 dark:bg-[#161B2E]">
-              <button
-                onClick={(e) => {
-                  handleExport(true);
-                  (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
-                }}
-                className="flex w-full items-center rounded-lg px-2 py-1.5 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
-              >
-                {t("calls.page.downloadConnectedOnly", "Connected calls only")}
-              </button>
-              <button
-                onClick={(e) => {
-                  handleExport(false);
-                  (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open");
-                }}
-                className="flex w-full items-center rounded-lg px-2 py-1.5 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
-              >
-                {t("calls.page.downloadAll", "All calls")}
-              </button>
-            </div>
-          </details>
-          <details className="relative">
-            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark">
-              <Columns3 size={14} /> {t("calls.page.columns", `Columns (${visibleColumns.length}/${allColumns.length})`)}
-            </summary>
-            <div className="absolute right-0 top-full z-20 mt-2 w-52 rounded-xl border border-ink/10 bg-white p-2 shadow-2xl dark:border-white/10 dark:bg-[#161B2E]">
-              {allColumns.map((col) => (
-                <label
-                  key={col.key}
-                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
-                >
-                  <input
-                    type="checkbox"
-                    checked={isColVisible(col.key)}
-                    onChange={() => toggleColumn(col.key)}
-                    className="h-3.5 w-3.5 rounded accent-accent-blue-500"
-                  />
-                  {col.label}
-                </label>
-              ))}
-            </div>
-          </details>
-          <ToolbarButton variant={paused ? "danger" : "secondary"} onClick={() => setPaused((p) => !p)}>
-            {paused ? <Play size={14} /> : <Pause size={14} />}
-            {paused ? t("calls.page.resumeOutbound", "Resume Outbound") : t("calls.page.pauseOutbound", "Pause Outbound")}
-          </ToolbarButton>
-        </div>
-      </div>
-
-      {/* Search / direction / date / agents row */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-ink/10 bg-white px-6 py-3 dark:border-white/10 dark:bg-[#0D111C]">
-        <ToolbarSearch
-          value={search}
-          onChange={setSearch}
-          placeholder={t("calls.page.searchPlaceholder", "By contact name or phone.")}
-          className="w-72"
-        />
-        <select
-          value={direction}
-          onChange={(e) => setDirection(e.target.value as "all" | "inbound" | "outbound")}
-          className="rounded-xl bg-base px-3 py-2 text-sm font-medium text-ink shadow-neu-raised-sm outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-raised-dark"
-        >
-          <option value="all">{t("calls.page.all", "All")}</option>
-          <option value="inbound">{t("calls.history.direction.inbound", "inbound")}</option>
-          <option value="outbound">{t("calls.history.direction.outbound", "outbound")}</option>
-        </select>
-        <DateRangeFilter presets={dateRangePresets} value={dateFilter} onChange={setDateFilter} formatPresetLabel={fmtRangeLabel} />
-        <MultiSelectPopover
-          label={t("calls.page.agents", "Agents")}
-          selected={agentFilter}
-          options={agentNames}
-          onToggle={(v) => setAgentFilter((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]))}
-          onClear={() => setAgentFilter([])}
-        />
-      </div>
-
-      {/* Sort / status / tags row */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-ink/10 bg-white px-6 py-3 dark:border-white/10 dark:bg-[#0D111C]">
-        <ToolbarButton variant="secondary" onClick={() => setSortDesc((s) => !s)}>
-          {sortDesc ? <ArrowDown size={14} /> : <ArrowUp size={14} />}
-          {sortDesc ? t("calls.page.allCallsNewest", "Newest First") : t("calls.page.allCallsOldest", "Oldest First")}
-        </ToolbarButton>
-
-        <MultiSelectPopover
-          label={t("calls.page.status", "Status")}
-          selected={dispositionFilter}
-          options={statusOptions}
-          onToggle={(v) => setDispositionFilter((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]))}
-          onClear={() => setDispositionFilter([])}
-        />
-
-        <MultiSelectPopover
-          label={t("calls.page.filterByTag", "Filter by tag...")}
-          selected={tagFilter}
-          options={tagOptions}
-          onToggle={(v) => setTagFilter((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]))}
-          onClear={() => setTagFilter([])}
-        />
-
-        {/* Stat strip */}
-        <div className="ml-auto flex items-center gap-2 rounded-xl bg-ink/[0.03] px-4 py-2.5 text-sm font-medium text-ink dark:bg-white/[0.04] dark:text-ink-dark">
-          <BarChart3 size={15} className="mr-1 text-ink-muted dark:text-ink-dark-muted" />
-          <span>{stats.total} {t("calls.page.calls", "calls")}</span>
-          <span className="flex items-center gap-1.5 text-ink-muted dark:text-ink-dark-muted">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            {stats.connected} {t("calls.page.connected", "connected")}
-          </span>
-          <span className="flex items-center gap-1.5 text-ink-muted dark:text-ink-dark-muted">
-            <span className="h-2 w-2 rounded-full bg-orange-500" />
-            {stats.missed} {t("calls.page.missed", "missed")}
-          </span>
-        </div>
-      </div>
+      <TopBar
+        title={t("calls.page.title", "Call History")}
+        subtitle={t("calls.page.subtitle", "View, analyze, and manage all inbound and outbound calls across your agents.")}
+        icon={<Phone size={24} />}
+        actions={
+          <>
+            <button type="button" onClick={() => setUploadOpen(true)} className={headerPrimaryButtonCls}>
+              <UploadCloud size={15} /> {t("calls.page.bulkCallCsv", "Bulk Call from CSV")}
+            </button>
+            <PopoverMenu
+              align="right"
+              panelClassName="w-56"
+              trigger={({ toggle }) => (
+                <button type="button" onClick={toggle} disabled={downloading} className={headerButtonCls}>
+                  <Download size={15} /> {downloading ? t("common.saving", "Saving…") : t("calls.page.download", "Download")}
+                </button>
+              )}
+            >
+              {(close) => (
+                <>
+                  <MenuItem
+                    onClick={() => {
+                      handleExport(true);
+                      close();
+                    }}
+                  >
+                    {t("calls.page.downloadConnectedOnly", "Connected calls only")}
+                  </MenuItem>
+                  <MenuItem
+                    onClick={() => {
+                      handleExport(false);
+                      close();
+                    }}
+                  >
+                    {t("calls.page.downloadAll", "All calls")}
+                  </MenuItem>
+                </>
+              )}
+            </PopoverMenu>
+            <PopoverMenu
+              align="right"
+              panelClassName="w-52"
+              trigger={({ toggle }) => (
+                <button type="button" onClick={toggle} className={headerButtonCls}>
+                  <Columns3 size={15} /> {t("calls.page.columnsLabel", "Columns")} ({visibleColumns.length}/{allColumns.length})
+                </button>
+              )}
+            >
+              {() =>
+                allColumns.map((col) => (
+                  <label
+                    key={col.key}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] text-ink transition-colors hover:bg-accent-violet-500/10 dark:text-ink-dark dark:hover:bg-white/10"
+                  >
+                    <input type="checkbox" checked={isColVisible(col.key)} onChange={() => toggleColumn(col.key)} className="h-3.5 w-3.5 rounded accent-accent-blue-500" />
+                    {t(`calls.page.columns.${col.key}`, col.label)}
+                  </label>
+                ))
+              }
+            </PopoverMenu>
+            <button
+              type="button"
+              onClick={() => setPaused((p) => !p)}
+              className={cn(
+                headerButtonCls,
+                paused && "border-[#ef4444]/55 text-[#dc2626] dark:border-[#f87171]/45 dark:text-[#fca5a5]"
+              )}
+            >
+              {paused ? <Play size={15} /> : <Pause size={15} />}
+              {paused ? t("calls.page.resumeOutbound", "Resume Outbound") : t("calls.page.pauseOutbound", "Pause Outbound")}
+            </button>
+          </>
+        }
+      />
 
       {paused && (
-        <div className="flex shrink-0 items-center gap-2 bg-status-danger-bg px-6 py-2 text-sm font-medium text-status-danger-text dark:bg-status-danger/15 dark:text-status-danger">
-          <Pause size={14} /> {t("calls.page.pausedBanner", "Outbound dialing is paused — no new outbound calls will be placed.")}
+        <div className="mx-4 mt-4 flex shrink-0 items-center gap-2 rounded-[14px] border border-[#ef4444]/30 bg-[#ef4444]/10 px-4 py-2.5 text-[13.5px] font-medium text-[#dc2626] dark:text-[#fca5a5]">
+          <Pause size={15} /> {t("calls.page.pausedBanner", "Outbound dialing is paused — no new outbound calls will be placed.")}
         </div>
       )}
 
-      <ContentRegion>
-        {loading ? (
-          <div className="flex h-full items-center justify-center">
-            <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("common.loading", "Loading…")}</p>
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            <BarChart3 className="text-ink-muted dark:text-ink-dark-muted" size={28} />
-            <p className="font-medium text-ink dark:text-ink-dark">
-              {calls.length === 0
-                ? t("calls.page.noCallsYet", "No calls yet — real call history will appear here once outbound/inbound calling is live.")
-                : t("calls.page.emptyState", "No calls match these filters.")}
-            </p>
-          </div>
-        ) : (
-          <table className="w-full table-fixed border-collapse text-sm">
-            <colgroup>
-              {isColVisible("contact") && <col className="w-[16%]" />}
-              {isColVisible("agent") && <col className="w-[14%]" />}
-              {isColVisible("status") && <col className="w-[10%]" />}
-              {isColVisible("tags") && <col className="w-[7%]" />}
-              {isColVisible("all") && <col className="w-[26%]" />}
-              {isColVisible("duration") && <col className="w-[9%]" />}
-              {isColVisible("analysis") && <col className="w-[10%]" />}
-            </colgroup>
-            <thead className="sticky top-0 z-10 bg-ink/[0.035] backdrop-blur dark:bg-white/[0.04]">
-              <tr className="border-b border-ink/10 text-left text-sm font-semibold text-ink dark:border-white/10 dark:text-ink-dark">
-                {isColVisible("contact") && <th className="px-6 py-3.5">{t("calls.page.columns.contact", "Contact")}</th>}
-                {isColVisible("agent") && <th className="px-3 py-3.5">{t("calls.page.columns.agent", "Agent")}</th>}
-                {isColVisible("status") && <th className="px-3 py-3.5">{t("calls.page.columns.status", "Status")}</th>}
-                {isColVisible("tags") && <th className="px-3 py-3.5">{t("calls.page.columns.tags", "Tags")}</th>}
-                {isColVisible("all") && (
-                  <th className="px-3 py-3.5">
-                    <button onClick={() => setSortDesc((s) => !s)} className="flex items-center gap-1.5 hover:text-accent-blue-600 dark:hover:text-accent-blue-400">
-                      {t("calls.page.columns.all", "All")}
-                      {sortDesc ? <ArrowDown size={14} /> : <ArrowUp size={14} />}
-                    </button>
-                  </th>
-                )}
-                {isColVisible("duration") && <th className="px-3 py-3.5">{t("calls.page.columns.duration", "Duration")}</th>}
-                {isColVisible("analysis") && <th className="px-6 py-3.5">{t("calls.page.columns.analysis", "Analysis")}</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {pageItems.map((c) => (
-                <tr
-                  key={c.id}
-                  onClick={() => setSelected(c)}
-                  className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-accent-blue-50/50 dark:border-white/10 dark:hover:bg-white/5"
-                >
-                  {isColVisible("contact") && (
-                    <td className="truncate px-6 py-3.5">
-                      <div className="flex items-start gap-2">
-                        <CornerLeftDown size={15} className="mt-0.5 shrink-0 text-accent-blue-500" />
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold text-ink dark:text-ink-dark">{c.contactName ?? "—"}</p>
-                          <p className="truncate text-sm text-accent-blue-600 dark:text-accent-blue-400">{c.contactPhone ?? ""}</p>
-                        </div>
-                      </div>
-                    </td>
-                  )}
-                  {isColVisible("agent") && (
-                    <td className="truncate px-3 py-3.5 text-ink-muted dark:text-ink-dark-muted">{c.agentName ?? "—"}</td>
-                  )}
-                  {isColVisible("status") && (
-                    <td className="px-3 py-3.5">
-                      <CallStatusPill disposition={c.disposition} />
-                    </td>
-                  )}
-                  {isColVisible("tags") && (
-                    <td className="px-3 py-3.5 text-ink-muted dark:text-ink-dark-muted">
-                      {c.breachTags.length > 0 ? c.breachTags.length : ""}
-                    </td>
-                  )}
-                  {isColVisible("all") && (
-                    <td className="whitespace-nowrap px-3 py-3.5">
-                      <span className="text-ink dark:text-ink-dark">
-                        {c.disposition === "scheduled" ? t("calls.page.queuedFor", "Queued for:") : t("calls.page.started", "Started:")}
-                      </span>{" "}
-                      <span className="font-semibold text-ink dark:text-ink-dark">{fmtTime(c.startedAt)}</span>{" "}
-                      <span className="text-accent-blue-500">{fmtOrdinalDate(c.startedAt)}</span>
-                    </td>
-                  )}
-                  {isColVisible("duration") && (
-                    <td className="px-3 py-3.5 text-ink-muted dark:text-ink-dark-muted">
-                      {/* duration_sec is ring time (dial-to-giveup), not talk time, when nobody ever
-                          answered — showing it next to "no_answer" misleadingly implies a conversation
-                          happened, so it's blanked here rather than formatted as a clock value. */}
-                      {c.disposition === "no_answer" ? "—" : fmtClock(c.durationSec ?? 0)}
-                    </td>
-                  )}
-                  {isColVisible("analysis") && (
-                    <td className="px-6 py-3.5" onClick={(e) => e.stopPropagation()}>
-                      {c.hasTranscript ? (
-                        <button
-                          onClick={() => setSelected(c)}
-                          className="rounded-lg bg-ink/5 px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink dark:bg-white/10 dark:text-ink-dark-muted dark:hover:text-ink-dark"
-                        >
-                          {t("calls.page.sessionSummary", "Session Summary")}
-                        </button>
-                      ) : null}
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </ContentRegion>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+        {/* ---- stat cards ---- */}
+        <div className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard icon={PhoneCall} tone="blue" value={String(stats.total)} label={t("calls.page.totalCalls", "Total Calls")} series={stats.totalSeries} />
+          <StatCard icon={Phone} tone="green" value={String(stats.connected)} label={t("calls.page.connectedLabel", "Connected")} series={stats.connectedSeries} />
+          <StatCard icon={PhoneMissed} tone="red" value={String(stats.missed)} label={t("calls.page.missedLabel", "Missed")} series={stats.missedSeries} />
+          <StatCard icon={Clock} tone="violet" value={fmtClock(stats.avgDuration)} label={t("calls.page.avgDuration", "Avg. Duration")} series={stats.durationSeries} />
+        </div>
 
-      {filtered.length > 0 && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-ink/10 bg-white px-6 py-3 text-sm dark:border-white/10 dark:bg-[#0D111C]">
-          <p className="text-ink-muted dark:text-ink-dark-muted">
-            {t(
-              "calls.page.showingRange",
-              `Showing ${(currentPage - 1) * PAGE_SIZE + 1}–${Math.min(currentPage * PAGE_SIZE, filtered.length)} of ${filtered.length} calls`
-            )}
-          </p>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => goToPage(currentPage - 1)}
-              disabled={currentPage === 1}
-              className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 dark:text-ink-dark-muted dark:hover:bg-white/5 dark:hover:text-ink-dark"
-              aria-label="Previous page"
-            >
-              <ChevronLeft size={16} />
-            </button>
-            {pageNumbersToShow().map((n, i) =>
-              n === "..." ? (
-                <span key={`gap-${i}`} className="px-1.5 text-ink-muted dark:text-ink-dark-muted">
-                  …
-                </span>
-              ) : (
-                <button
-                  key={n}
-                  onClick={() => goToPage(n)}
-                  className={cn(
-                    "min-w-[28px] rounded-lg px-2 py-1 text-center font-medium",
-                    n === currentPage
-                      ? "bg-accent-blue-500 text-white"
-                      : "text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/5 dark:hover:text-ink-dark"
-                  )}
-                >
-                  {n}
-                </button>
-              )
-            )}
-            <button
-              onClick={() => goToPage(currentPage + 1)}
-              disabled={currentPage === pageCount}
-              className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 dark:text-ink-dark-muted dark:hover:bg-white/5 dark:hover:text-ink-dark"
-              aria-label="Next page"
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
-          <div className="flex items-center gap-2 text-ink-muted dark:text-ink-dark-muted">
-            <label htmlFor="calls-go-to-page">{t("calls.page.goToPage", "Go to page")}</label>
+        {/* ---- filters ---- */}
+        <div className="flex shrink-0 flex-wrap items-center gap-3">
+          <label className="glass-pill flex h-11 min-w-[260px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+            <Search size={16} />
             <input
-              id="calls-go-to-page"
-              type="number"
-              min={1}
-              max={pageCount}
-              value={pageInput}
-              onChange={(e) => setPageInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") goToPage(Number(pageInput) || 1);
-              }}
-              onBlur={() => goToPage(Number(pageInput) || 1)}
-              className="w-16 rounded-lg bg-base px-2 py-1 text-center text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("calls.page.searchPlaceholder", "Search by contact name, phone number, or agent...")}
+              autoComplete="off"
+              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
             />
-            <span>{t("calls.page.ofPages", `of ${pageCount}`)}</span>
-          </div>
+          </label>
+          <GlassMultiSelect
+            iconOnly
+            icon={Filter}
+            label={t("calls.page.filterByTag", "Filter by tag")}
+            selected={tagFilter}
+            options={tagOptions}
+            onToggle={toggleIn(setTagFilter)}
+            onClear={() => setTagFilter([])}
+          />
+          <GlassSelect
+            ariaLabel={t("calls.page.direction", "Direction")}
+            value={direction}
+            onChange={setDirection}
+            className="w-[160px]"
+            options={[
+              { value: "all", label: t("calls.page.allCalls", "All Calls") },
+              { value: "inbound", label: t("calls.history.direction.inbound", "Inbound") },
+              { value: "outbound", label: t("calls.history.direction.outbound", "Outbound") },
+            ]}
+          />
+          <DateRangeFilter glass presets={dateRangePresets} value={dateFilter} onChange={setDateFilter} formatPresetLabel={fmtRangeLabel} />
+          <GlassMultiSelect
+            icon={Bot}
+            className="w-[170px]"
+            label={t("calls.page.agents", "Agents")}
+            allLabel={t("calls.page.allAgents", "All Agents")}
+            selected={agentFilter}
+            options={agentNames}
+            onToggle={toggleIn(setAgentFilter)}
+            onClear={() => setAgentFilter([])}
+          />
+          <GlassMultiSelect
+            icon={CheckCircle2}
+            className="w-[170px]"
+            label={t("calls.page.status", "Status")}
+            allLabel={t("calls.page.allStatus", "All Status")}
+            selected={dispositionFilter}
+            options={statusOptions}
+            onToggle={toggleIn(setDispositionFilter)}
+            onClear={() => setDispositionFilter([])}
+          />
         </div>
-      )}
 
-      <CallDetailDrawer call={selected} onClose={() => setSelected(null)} onUpdated={(next) => setCalls((prev) => prev.map((c) => (c.id === next.id ? next : c)))} />
+        {/* ---- table ---- */}
+        <section className="glass-card flex min-h-0 flex-1 flex-col overflow-hidden">
+          {loading ? (
+            <PageLoader label={t("common.loading", "Loading…")} />
+          ) : filtered.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+              <PhoneCall className="text-ink-muted dark:text-ink-dark-muted" size={28} />
+              <p className="max-w-md font-medium text-ink dark:text-ink-dark">
+                {calls.length === 0
+                  ? t("calls.page.noCallsYet", "No calls yet — real call history will appear here once outbound/inbound calling is live.")
+                  : t("calls.page.emptyState", "No calls match these filters.")}
+              </p>
+            </div>
+          ) : (
+            <>
+              <div
+                className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[13px] font-bold text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted"
+                style={{ gridTemplateColumns: gridCols }}
+              >
+                {allColumns
+                  .filter((c) => isColVisible(c.key))
+                  .map((c) =>
+                    c.key === "all" ? (
+                      <button
+                        key={c.key}
+                        type="button"
+                        onClick={() => setSortDesc((s) => !s)}
+                        className="flex items-center gap-1.5 text-left hover:text-accent-violet-600 dark:hover:text-accent-violet-300"
+                      >
+                        {t("calls.page.columns.all", c.label)}
+                        {sortDesc ? <ChevronDown size={15} /> : <ArrowUp size={15} />}
+                      </button>
+                    ) : (
+                      <span key={c.key}>{t(`calls.page.columns.${c.key}`, c.label)}</span>
+                    )
+                  )}
+                <span className="text-right">{t("calls.page.columns.actions", "Actions")}</span>
+              </div>
+
+              <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+                {pageItems.map((c) => {
+                  const inbound = c.direction === "inbound";
+                  const DirIcon = inbound ? ArrowDownLeft : ArrowUpRight;
+                  return (
+                    <div
+                      key={c.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelected(c)}
+                      onKeyDown={(e) => {
+                        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                          e.preventDefault();
+                          setSelected(c);
+                        }
+                      }}
+                      className="grid cursor-pointer items-center gap-3 border-b border-accent-violet-500/[0.07] px-5 py-3 transition-colors last:border-b-0 hover:bg-white/55 dark:border-white/[0.06] dark:hover:bg-white/[0.04]"
+                      style={{ gridTemplateColumns: gridCols }}
+                    >
+                      {isColVisible("contact") && (
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span
+                            className={cn(
+                              "flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]",
+                              inbound
+                                ? "bg-accent-blue-500/10 text-accent-blue-600 dark:text-accent-blue-300"
+                                : "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success"
+                            )}
+                            title={inbound ? t("calls.history.direction.inbound", "Inbound") : t("calls.history.direction.outbound", "Outbound")}
+                          >
+                            <DirIcon size={16} />
+                          </span>
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-blue-500/10 text-[13px] font-bold text-accent-blue-600 dark:text-accent-blue-300">
+                            {initials(c.contactName) || <Phone size={15} />}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-[14px] font-bold text-ink dark:text-ink-dark">{c.contactName ?? "—"}</p>
+                            <p className="truncate text-[12.5px] text-ink-muted dark:text-ink-dark-muted">{c.contactPhone ?? ""}</p>
+                          </div>
+                        </div>
+                      )}
+
+                      {isColVisible("agent") && (
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="glass-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-accent-violet-600 dark:text-accent-violet-300">
+                            <Bot size={17} />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-[13.5px] font-semibold text-ink dark:text-ink-dark">{c.agentName ?? "—"}</p>
+                            <p className="text-[12px] capitalize text-ink-muted dark:text-ink-dark-muted">{c.direction}</p>
+                          </div>
+                        </div>
+                      )}
+
+                      {isColVisible("status") && (
+                        <div>
+                          <CallStatusPill disposition={c.disposition} />
+                        </div>
+                      )}
+
+                      {isColVisible("tags") && (
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          {c.breachTags.length > 0 && (
+                            <>
+                              <span className="max-w-full truncate rounded-full border border-accent-violet-500/20 bg-accent-violet-500/10 px-2.5 py-1 text-[12px] font-medium text-ink-muted dark:text-ink-dark-muted" title={c.breachTags.join(", ")}>
+                                {c.breachTags[0]}
+                              </span>
+                              {c.breachTags.length > 1 && <span className="shrink-0 text-[12px] font-semibold text-ink-muted dark:text-ink-dark-muted">+{c.breachTags.length - 1}</span>}
+                            </>
+                          )}
+                        </div>
+                      )}
+
+                      {isColVisible("all") && (
+                        <div className="whitespace-nowrap">
+                          <p className="text-[14px] font-semibold text-ink dark:text-ink-dark">{fmtTime(c.startedAt)}</p>
+                          <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                            {c.disposition === "scheduled" && <span>{t("calls.page.queuedFor", "Queued for:")} </span>}
+                            {fmtOrdinalDate(c.startedAt)}
+                          </p>
+                        </div>
+                      )}
+
+                      {isColVisible("duration") && (
+                        <div className="flex items-center gap-2 text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+                          <Clock size={15} /> {fmtClock(c.durationSec ?? 0)}
+                        </div>
+                      )}
+
+                      {isColVisible("analysis") && (
+                        <div className="flex items-center gap-2.5" onClick={(e) => e.stopPropagation()}>
+                          {c.hasRecording && (
+                            <button
+                              type="button"
+                              onClick={() => setSelected(c)}
+                              aria-label={t("calls.page.playRecording", "Play recording")}
+                              title={t("calls.page.playRecording", "Play recording")}
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-accent-violet-500/25 bg-white/80 text-accent-violet-600 shadow-[0_4px_10px_rgba(37,99,235,0.1)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-accent-violet-300"
+                            >
+                              <Play size={14} className="ml-0.5" fill="currentColor" />
+                            </button>
+                          )}
+                          {c.hasTranscript && (
+                            <button
+                              type="button"
+                              onClick={() => setSelected(c)}
+                              className="rounded-full border border-accent-violet-500/20 bg-accent-violet-500/10 px-3 py-1 text-[12px] font-semibold text-accent-violet-600 transition-colors hover:bg-accent-violet-500/20 dark:text-accent-violet-300"
+                            >
+                              {t("calls.page.sessionSummary", "Session Summary")}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+                        <PopoverMenu
+                          align="right"
+                          panelClassName="w-44"
+                          trigger={({ toggle }) => (
+                            <button
+                              type="button"
+                              onClick={toggle}
+                              aria-label={t("calls.page.rowActions", "Row actions")}
+                              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                            >
+                              <EllipsisVertical size={17} />
+                            </button>
+                          )}
+                        >
+                          {(close) => (
+                            <MenuItem
+                              onClick={() => {
+                                close();
+                                setSelected(c);
+                              }}
+                            >
+                              <span className="flex items-center gap-2">
+                                <Eye size={14} /> {t("calls.page.viewDetails", "View details")}
+                              </span>
+                            </MenuItem>
+                          )}
+                        </PopoverMenu>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-accent-violet-500/10 px-5 py-3 text-[13px] dark:border-white/10">
+                <p className="text-ink-muted dark:text-ink-dark-muted">
+                  {t("calls.page.showing", "Showing")} {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filtered.length)} {t("calls.page.of", "of")} {filtered.length}{" "}
+                  {t("calls.page.callsLower", "calls")}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => goToPage(currentPage - 1)}
+                    disabled={currentPage === 1}
+                    aria-label={t("common.previous", "Previous page")}
+                    className="flex h-9 w-9 items-center justify-center rounded-[11px] text-ink-muted transition-colors hover:bg-white/70 disabled:opacity-40 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  {pageNumbersToShow().map((n, i) =>
+                    n === "..." ? (
+                      <span key={`gap-${i}`} className="px-1 text-ink-muted dark:text-ink-dark-muted">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => goToPage(n)}
+                        aria-current={n === currentPage ? "page" : undefined}
+                        className={cn(
+                          "flex h-9 min-w-9 items-center justify-center rounded-[11px] px-2 text-[13.5px] font-semibold transition-colors",
+                          n === currentPage
+                            ? "border border-accent-violet-500/30 bg-accent-violet-500/10 text-accent-violet-600 dark:text-accent-violet-300"
+                            : "text-ink-muted hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                        )}
+                      >
+                        {n}
+                      </button>
+                    )
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => goToPage(currentPage + 1)}
+                    disabled={currentPage === pageCount}
+                    aria-label={t("common.next", "Next page")}
+                    className="flex h-9 w-9 items-center justify-center rounded-[11px] text-ink-muted transition-colors hover:bg-white/70 disabled:opacity-40 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 text-ink-muted dark:text-ink-dark-muted">
+                  <label htmlFor="calls-go-to-page">{t("calls.page.goToPage", "Go to page")}</label>
+                  <input
+                    id="calls-go-to-page"
+                    key={currentPage}
+                    type="number"
+                    min={1}
+                    max={pageCount}
+                    defaultValue={currentPage}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") goToPage(Number(e.currentTarget.value) || 1);
+                    }}
+                    onBlur={(e) => goToPage(Number(e.currentTarget.value) || 1)}
+                    className="glass-pill h-9 w-16 rounded-[11px] px-2 text-center text-[13.5px] text-ink outline-none dark:text-ink-dark"
+                  />
+                  <span>
+                    {t("calls.page.of", "of")} {pageCount}
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+
+      <CallDetailDrawer
+        call={selected}
+        onClose={() => setSelected(null)}
+        onUpdated={(next) => setResult((r) => (r ? { ...r, calls: r.calls.map((c) => (c.id === next.id ? next : c)) } : r))}
+      />
       <BulkCallFromCsvModal
         open={uploadOpen}
         onClose={() => {

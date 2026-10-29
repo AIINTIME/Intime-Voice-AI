@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
+import { Portal } from "@/components/ui/portal";
 
 export function Drawer({
   open,
@@ -36,20 +37,21 @@ export function Drawer({
   if (!open) return null;
 
   return (
+    <Portal>
     <div className="fixed inset-0 z-40 flex justify-end">
       <div
-        className="absolute inset-0 bg-black/30 backdrop-blur-[2px] dark:bg-black/60"
+        className="absolute inset-0 bg-black/45 dark:bg-black/60"
         onClick={onClose}
       />
       <div
         className={cn(
-          "relative flex h-screen max-h-screen flex-col border-l border-ink/10 bg-white shadow-2xl dark:border-white/10 dark:bg-[#0D111C]",
+          "relative flex h-screen max-h-screen flex-col border-l border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95",
           width
         )}
       >
         <div className="flex shrink-0 items-start justify-between border-b border-ink/10 px-6 py-4 dark:border-white/10">
           <div>
-            <h2 className="font-display text-lg font-bold text-ink dark:text-ink-dark">
+            <h2 className="font-display text-lg font-bold tracking-tight text-ink dark:text-ink-dark">
               {title}
             </h2>
             {subtitle && (
@@ -74,5 +76,6 @@ export function Drawer({
         </div>
       </div>
     </div>
+    </Portal>
   );
 }

@@ -44,7 +44,7 @@ export function ToolsKbTab({
 
   return (
     <TabPanel>
-      <div className="flex items-center justify-between gap-2 border-b border-accent-teal-200/50 pb-2 text-accent-teal-700 dark:border-accent-teal-500/20 dark:text-accent-teal-300">
+      <div className="flex items-center justify-between gap-2 border-b border-accent-violet-200/50 pb-2 text-accent-violet-700 dark:border-accent-violet-500/20 dark:text-accent-violet-300">
         <div className="flex items-center gap-2">
           <Wrench size={15} />
           <h3 className="text-sm font-bold">{t("agentStudio.builder.tabs.tools.toolsSectionTitle", "Tools")}</h3>
@@ -65,7 +65,7 @@ export function ToolsKbTab({
       </SectionHint>
 
       {loaded && catalog.length === 0 && (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-xl bg-base px-6 py-10 text-center shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+        <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center rounded-[18px] border border-white bg-white/50 shadow-[inset_0_2px_8px_rgba(37,99,235,0.05)] dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none">
           <Wrench className="text-ink-muted dark:text-ink-dark-muted" size={24} />
           <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
             {t(
@@ -103,7 +103,7 @@ export function ToolsKbTab({
             return (
               <div
                 key={attachment.toolId}
-                className="flex flex-col gap-2 rounded-xl bg-base px-4 py-3 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark"
+                className="flex flex-col gap-2 px-4 py-3 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -143,7 +143,7 @@ export function ToolsKbTab({
                     type="checkbox"
                     checked={attachment.enabled}
                     onChange={(e) => updateAttachment(attachment.toolId, { enabled: e.target.checked })}
-                    className="h-3.5 w-3.5 rounded accent-accent-teal-500"
+                    className="h-3.5 w-3.5 rounded accent-accent-violet-500"
                   />
                   {t("agentStudio.builder.tabs.tools.toolEnabled", "Enabled — the agent may call this tool")}
                 </label>

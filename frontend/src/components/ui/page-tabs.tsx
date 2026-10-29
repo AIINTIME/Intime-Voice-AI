@@ -12,16 +12,16 @@ export function PageTabs({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 gap-1 rounded-xl bg-base p-1 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark w-fit">
+      <div className="glass-pill flex w-fit shrink-0 gap-1 rounded-[14px] p-1">
         {tabs.map((tab, i) => (
           <button
             key={tab.label}
             onClick={() => setActive(i)}
             className={cn(
-              "rounded-lg px-4 py-2 text-sm font-medium transition-all duration-200 ease-soft",
+              "rounded-[11px] px-4 py-2 text-sm font-semibold transition-all duration-200 ease-soft",
               active === i
-                ? "bg-gradient-accent text-white shadow-neu-raised-sm dark:shadow-none"
-                : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+                ? "bg-gradient-accent text-white shadow-[0_8px_18px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.4)]"
+                : "text-ink-muted hover:bg-white/60 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
             )}
           >
             {tab.label}
