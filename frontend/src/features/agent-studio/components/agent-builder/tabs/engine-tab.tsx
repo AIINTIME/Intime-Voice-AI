@@ -134,43 +134,32 @@ export function EngineTab({
       </Field>
 
       {isDynamic ? (
-        <>
-          <div className="grid grid-cols-2 gap-3">
-            <NumberField
-              label={t("agentStudio.builder.tabs.engine.endpointingMinSec", "Min Delay (seconds)")}
-              value={msToSec(agent.endpointingMinMs)}
-              onChange={(v) => onChange({ endpointingMinMs: secToMs(v) })}
-              min={0.1}
-              max={2}
-              step={0.1}
-              hint={t(
-                "agentStudio.builder.tabs.engine.endpointingMinSecHint",
-                "Minimum delay before considering the user finished speaking."
-              )}
-            />
-            <NumberField
-              label={t("agentStudio.builder.tabs.engine.endpointingMaxSec", "Max Delay (seconds)")}
-              value={msToSec(agent.endpointingMaxMs)}
-              onChange={(v) => onChange({ endpointingMaxMs: secToMs(v) })}
-              min={0.5}
-              max={6}
-              step={0.1}
-              hint={t(
-                "agentStudio.builder.tabs.engine.endpointingMaxSecHint",
-                "Maximum delay before forcing endpointing."
-              )}
-            />
-          </div>
-          <Toggle
-            label={t("agentStudio.builder.tabs.engine.waitForMoreInput", "Wait for More Input")}
-            checked={agent.waitForMoreInput}
-            onChange={(v) => onChange({ waitForMoreInput: v })}
-            description={t(
-              "agentStudio.builder.tabs.engine.waitForMoreInputHint",
-              "Let the agent stay silent and keep listening when the user pauses mid-dictation (e.g. phone numbers, addresses, email)."
+        <div className="grid grid-cols-2 gap-3">
+          <NumberField
+            label={t("agentStudio.builder.tabs.engine.endpointingMinSec", "Min Delay (seconds)")}
+            value={msToSec(agent.endpointingMinMs)}
+            onChange={(v) => onChange({ endpointingMinMs: secToMs(v) })}
+            min={0.1}
+            max={2}
+            step={0.1}
+            hint={t(
+              "agentStudio.builder.tabs.engine.endpointingMinSecHint",
+              "Minimum delay before considering the user finished speaking."
             )}
           />
-        </>
+          <NumberField
+            label={t("agentStudio.builder.tabs.engine.endpointingMaxSec", "Max Delay (seconds)")}
+            value={msToSec(agent.endpointingMaxMs)}
+            onChange={(v) => onChange({ endpointingMaxMs: secToMs(v) })}
+            min={0.5}
+            max={6}
+            step={0.1}
+            hint={t(
+              "agentStudio.builder.tabs.engine.endpointingMaxSecHint",
+              "Maximum delay before forcing endpointing."
+            )}
+          />
+        </div>
       ) : (
         <NumberField
           label={t("agentStudio.builder.tabs.engine.endpointingTimeoutSec", "Endpointing Delay (seconds)")}

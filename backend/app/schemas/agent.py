@@ -76,14 +76,16 @@ class AgentBase(CamelModel):
     tts_fallback_language: str | None = None
     tts_emotions: list[str] = []
 
-    # Engine (VAD) tab
+    # Engine (VAD) tab. endpointing_timeout_ms/min_ms/max_ms tightened 2026-10-29 (platform-wide
+    # latency fix) — see app/models/agent.py's comment. wait_for_more_input is retired/unread,
+    # kept only so existing stored values keep round-tripping through the API.
     turn_detection_model: TurnDetectionModel = "multilingual_vad"
     barge_in_sensitivity: int = 50
-    endpointing_timeout_ms: int = 700
+    endpointing_timeout_ms: int = 400
     echo_cancellation: bool = True
     endpointing_mode: Literal["fixed", "dynamic"] = "fixed"
-    endpointing_min_ms: int = 500
-    endpointing_max_ms: int = 3000
+    endpointing_min_ms: int = 400
+    endpointing_max_ms: int = 1200
     wait_for_more_input: bool = False
 
     # Interruption handling

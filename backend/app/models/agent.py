@@ -101,16 +101,29 @@ class Agent(Base):
     # none | english_vad | multilingual_vad | vad_only | stt_only
     turn_detection_model: Mapped[str] = mapped_column(String, server_default="multilingual_vad", nullable=False)
     barge_in_sensitivity: Mapped[int | None] = mapped_column(Integer, server_default="50")
-    endpointing_timeout_ms: Mapped[int | None] = mapped_column(Integer, server_default="700")
+    # Lowered from 700 (2026-10-29, platform-wide latency fix): this is now purely the fast
+    # session-level baseline (see agent_session.py::_resolve_endpointing's docstring) — real
+    # per-turn patience for dictation-prone replies (phone numbers, addresses) is handled
+    # dynamically by agent_session.py::_apply_content_aware_endpointing instead, so the
+    # always-on baseline no longer needs to carry that slack itself.
+    endpointing_timeout_ms: Mapped[int | None] = mapped_column(Integer, server_default="400")
     echo_cancellation: Mapped[bool | None] = mapped_column(Boolean, server_default="true")
     # "fixed" uses endpointing_timeout_ms as-is (unchanged default behavior); "dynamic" scales
     # the required silence between endpointing_min_ms/endpointing_max_ms based on how long the
     # caller has been talking — see app/services/vad.py::dynamic_endpointing_ms.
     endpointing_mode: Mapped[str] = mapped_column(String, server_default="fixed", nullable=False)
-    endpointing_min_ms: Mapped[int] = mapped_column(Integer, server_default="500", nullable=False)
-    endpointing_max_ms: Mapped[int] = mapped_column(Integer, server_default="3000", nullable=False)
-    # Extends the endpointing delay to endpointing_max_ms when the caller appears to be
-    # dictating (digits/words with pauses between them) rather than finished talking.
+    endpointing_min_ms: Mapped[int] = mapped_column(Integer, server_default="400", nullable=False)
+    # Lowered from 3000 (2026-10-29): this only applies when endpointing_mode is explicitly set
+    # to "dynamic" for the whole call — the dictation-specific patience case now has its own,
+    # separately-capped profile (agent_session.py::_PATIENT_ENDPOINTING, max 2.0s) that arms only
+    # for the one turn that needs it.
+    endpointing_max_ms: Mapped[int] = mapped_column(Integer, server_default="1200", nullable=False)
+    # Retired (2026-10-29): used to force endpointing_mode to "dynamic" with a wide max_delay for
+    # the ENTIRE call, just to protect the rare dictation-style turns — every ordinary short reply
+    # paid that same patience cost too. No longer read by agent_session.py::_resolve_endpointing;
+    # replaced by _apply_content_aware_endpointing's per-turn, content-aware patience. Column kept,
+    # unread, matching this model's established pattern for retired fields (see realtime_engine's
+    # own comment above).
     wait_for_more_input: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
 
     # Interruption handling. Plain VAD treats any caller audio as a barge-in, which fires on

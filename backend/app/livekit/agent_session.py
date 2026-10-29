@@ -425,15 +425,23 @@ def _resolve_endpointing(agent_row: AgentModel) -> dict:
     inspect.getsource on the real installed package: mode/min_delay/max_delay/alpha, seconds not
     ms — this project's columns store milliseconds, converted here at the boundary).
 
-    wait_for_more_input's own documented intent (see app/models/agent.py's comment) is narrower
-    than what's wired here — it describes detecting mid-dictation pauses specifically (phone
-    numbers, addresses) and extending the delay just for those. The real API has no such
-    pattern-specific detector; "dynamic" mode's own continuous EMA-based delay scaling (see
-    EndpointingOptions.alpha's docstring) is the closest real behavior that also naturally waits
-    longer through hesitant/paused speech, so wait_for_more_input=True forces dynamic mode
-    (overriding the explicit endpointing_mode field) as the nearest real equivalent, not a literal
-    reproduction of the originally-described heuristic."""
-    mode = "dynamic" if agent_row.wait_for_more_input else agent_row.endpointing_mode
+    This is the SESSION-level baseline only — i.e. what's used before the agent has said
+    anything turn-specific yet (the reply to the opening greeting). From the first agent
+    response onward, _apply_content_aware_endpointing below overrides this per-turn on the
+    active Agent instance, which the SDK resolves with priority over this session default
+    (confirmed via agent_activity.py's AgentActivity.endpointing_opts property, which merges
+    `session._opts.endpointing_overrides` with `self._agent._turn_handling["endpointing"]`,
+    agent-level taking precedence).
+
+    `wait_for_more_input` is deliberately no longer read here (2026-10-29) — it used to force
+    "dynamic" mode, with its wide max_delay, for the ENTIRE call just to protect the rare turns
+    where a caller dictates a phone number/address with pauses, so every ordinary short reply
+    paid that same patience cost too. Replaced by _apply_content_aware_endpointing, which arms
+    that patience only for the one turn right after the agent actually asked something
+    dictation-prone. The column stays in the model/schema, unread, matching this model's
+    established pattern for retired fields (see realtime_engine's own comment in
+    app/models/agent.py)."""
+    mode = agent_row.endpointing_mode
     if mode == "dynamic":
         return {
             "mode": "dynamic",
@@ -441,6 +449,65 @@ def _resolve_endpointing(agent_row: AgentModel) -> dict:
             "max_delay": (agent_row.endpointing_max_ms or 3000) / 1000,
         }
     return {"mode": "fixed", "min_delay": (agent_row.endpointing_timeout_ms or 500) / 1000}
+
+
+# Content-aware endpointing patience (platform-wide latency fix, 2026-10-29) --------------------
+#
+# Real production call data (Call.session_events) showed two separate agents paying 1-3+ seconds
+# of avoidable silence-wait on EVERY turn: one because it had wait_for_more_input=True (patient
+# mode forced for the whole call), one because its Knowledge Base search blocked every reply (see
+# the KB_TIMEOUT change in app/config.py for that half of the fix). This section fixes the first
+# problem at its root: instead of a single whole-call patience setting, decide per-turn, based on
+# what the agent itself just asked, whether the caller's next reply is likely to be dictated with
+# pauses (a phone number, address, pincode, etc.) and therefore deserves more patience — otherwise
+# use a fast, fixed wait. This is a deliberately simple, reviewable keyword match, not a model
+# call: it only ever biases patience up for one turn, it never blocks or makes a decision with
+# real stakes, so a false positive/negative just means one turn is a bit more/less patient than
+# ideal, never a dropped or mishandled call.
+_DICTATION_TRIGGER_RE = re.compile(
+    r"\b("
+    r"phone\s*number|mobile\s*number|contact\s*number|whatsapp\s*number|"
+    r"pin\s*code|zip\s*code|postal\s*code|address|"
+    r"e[-\s]?mail|date of birth|spell(?:\s+(?:it|that|your name))?|otp|"
+    r"card\s*number|account\s*number|aadhaar?|pan\s*number|"
+    r"reference\s*number|order\s*number|policy\s*number"
+    r")\b",
+    re.IGNORECASE,
+)
+
+# Fast default: most turns are short, direct answers and should get a quick, snappy reply.
+_FAST_ENDPOINTING: dict = {"mode": "fixed", "min_delay": 0.4}
+# Patient profile: armed only for the one turn right after a dictation-prone question. "dynamic"
+# mode's real EMA-based scaling (EndpointingOptions.alpha) naturally extends the wait through
+# hesitant/paused speech rather than cutting the caller off mid-number, capped well below the
+# old 3.0s blanket ceiling.
+_PATIENT_ENDPOINTING: dict = {"mode": "dynamic", "min_delay": 0.6, "max_delay": 2.0, "alpha": 0.9}
+
+
+def _is_dictation_prone_prompt(text: str) -> bool:
+    """True when `text` (something the agent just said) plausibly invites an answer that's read
+    out with pauses (a phone number, address, pincode, spelled-out word, etc.) — real callers
+    dictate these slowly, so the NEXT caller turn deserves more patience before the agent decides
+    they're done talking."""
+    return bool(_DICTATION_TRIGGER_RE.search(text or ""))
+
+
+def _apply_content_aware_endpointing(session: agents.AgentSession, agent_text: str) -> None:
+    """Call right after the agent finishes speaking a turn (on a real "assistant"
+    conversation_item_added event). Arms the patient endpointing profile for the caller's next
+    reply only when the agent's own just-spoken text plausibly invites a dictated answer;
+    otherwise arms the fast profile. Every turn re-decides this independently — there's no
+    persistent "patient mode" that can get stuck on.
+
+    Mutates the currently active Agent's own turn_handling dict — the SDK's own sanctioned
+    per-Agent override point, read fresh on every turn (not frozen at session construction):
+    confirmed via inspect.getsource on the real installed livekit-agents==1.8.2 package,
+    agent_activity.py's AgentActivity.endpointing_opts property reads
+    `self._agent._turn_handling.get("endpointing")` live and merges it over the session default,
+    agent-level taking precedence — exactly the mechanism EndpointingOptions' own docstring
+    describes ("Missing keys inherit from the session default (at the Agent level)")."""
+    profile = _PATIENT_ENDPOINTING if _is_dictation_prone_prompt(agent_text) else _FAST_ENDPOINTING
+    session.current_agent._turn_handling["endpointing"] = profile
 
 
 def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession:
@@ -725,13 +792,15 @@ def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID, ev
 
     @session.on("conversation_item_added")
     def _on_item_added(ev) -> None:
-        if events_log is None:
-            return
         item = ev.item
         role = getattr(item, "role", None)
+        text = item.text_content
+        if role == "assistant" and text:
+            _apply_content_aware_endpointing(session, text)
+        if events_log is None:
+            return
         if role not in ("user", "assistant"):
             return
-        text = item.text_content
         if not text:
             return
         events_log.append(

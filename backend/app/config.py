@@ -97,7 +97,13 @@ class Settings(BaseSettings):
 
     # Orchestration-level timeouts used by app/livekit/agent_session.py — bound stages that would
     # otherwise have no timeout of their own, so a hung call can never wait forever on one stage.
-    kb_timeout_s: float = 3.0
+    # Lowered from 3.0 (2026-10-29): real production session_events showed KB-grounded agents
+    # hitting this ceiling on every turn (on_user_turn_completed_delay measured up to exactly
+    # 3.000s), fully blocking the reply. worker.py's own cold/warm KB-search measurement
+    # (~1.4s warm) still fits comfortably under this tighter bound; a genuinely cold/slow search
+    # now degrades gracefully (the agent replies without that turn's KB context) well before it
+    # becomes a multi-second, caller-visible stall.
+    kb_timeout_s: float = 1.5
     # Retired (2026-09-30): moved to Agent.caller_silence_timeout_s, a real per-agent Agent
     # Studio setting, since one fixed platform-wide value didn't fit every agent's real STT/
     # LLM/TTS round-trip latency. Kept, unused, rather than removed — same established pattern
