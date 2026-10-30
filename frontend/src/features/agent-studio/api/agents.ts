@@ -264,7 +264,6 @@ export function listAgents(params: AgentListParams = {}): Promise<AgentListRespo
 export function getAgentLanguages(): Promise<string[]> {
   return apiRequest<string[]>(`/api/agents/languages`);
 }
-}
 
 export function getAgent(id: string) {
   return apiRequest<AgentRecord>(`/api/agents/${id}`);
