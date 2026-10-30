@@ -53,10 +53,27 @@ class CallOut(CamelModel):
     has_recording: bool
     has_transcript: bool
 
+    # Derived, not stored — true only while a real call is still actively in progress right now
+    # (disposition == "in_progress" is set at call start, worker.py, and cleared once the call
+    # finalizes). Powers the Dashboard's Recent Conversations "Live" status badge.
+    is_live: bool = False
+    # Derived, not stored — true when an in_progress call is already older than
+    # settings.max_call_age_minutes, the same threshold app/services/call_guard.py's
+    # reap_stale_active_call uses to auto-fail a stuck call. There is no live/zombie signal beyond
+    # this age heuristic anywhere in this system (confirmed — no LiveKit room-liveness check is
+    # performed here) — surfaced so the Calls History UI can visually distinguish "likely safe to
+    # force-end" from "may still be a real, live call" before someone force-ends it.
+    is_stale: bool = False
+
 
 class CallListResponse(CamelModel):
     calls: list[CallOut]
     total: int
+
+
+class ForceEndCallResponse(CamelModel):
+    ended: bool
+    was_stale: bool
 
 
 class DispositionListResponse(CamelModel):

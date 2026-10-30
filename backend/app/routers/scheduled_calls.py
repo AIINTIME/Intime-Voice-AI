@@ -207,3 +207,34 @@ def schedule_calls(payload: ScheduleCallsRequest, db: Session = Depends(get_db))
 
     db.commit()
     return ScheduleCallsResponse(results=results)
+
+
+@router.delete("/{scheduled_call_id}", status_code=204)
+def cancel_scheduled_call(scheduled_call_id: uuid.UUID, db: Session = Depends(get_db)):
+    """Rejects one still-queued call — the scheduler (scheduler.py's _place_due_calls) only ever
+    queries status == "pending", so setting any other value is immediately sufficient to keep this
+    row out of the dial queue forever; no change needed in the scheduler loop itself. "cancelled"
+    was already documented as a valid status value on this column (see scheduled_call.py's own
+    comment) but nothing ever set it until now."""
+    sc = db.get(ScheduledCall, scheduled_call_id)
+    if not sc:
+        raise HTTPException(status_code=404, detail="Scheduled call not found")
+    if sc.status != "pending":
+        raise HTTPException(status_code=409, detail=f"Cannot cancel a call that is already {sc.status}")
+    sc.status = "cancelled"
+    db.commit()
+
+
+@router.delete("", status_code=200)
+def cancel_all_scheduled_calls(db: Session = Depends(get_db)):
+    """Clears the entire queue of still-pending calls in one request — real use case: a test call
+    triggered manually otherwise has to wait behind every older queued row, since the scheduler
+    dials strictly in scheduled_at order, one at a time per poll tick (scheduler.py's own FIFO
+    behavior, not a capacity-limit issue — see that module's docstring)."""
+    updated = (
+        db.query(ScheduledCall)
+        .filter(ScheduledCall.status == "pending")
+        .update({"status": "cancelled"}, synchronize_session=False)
+    )
+    db.commit()
+    return {"cancelled": updated}

@@ -133,6 +133,62 @@ def test_get_call_volume_filters_by_agent_but_not_since_days(db_session):
     assert total_all == 2
 
 
+def test_get_daily_trend_buckets_by_ist_calendar_day_and_zero_fills(db_session):
+    from app.routers.dashboard import get_daily_trend
+    from app.services.date_filters import IST
+
+    today = datetime.now(IST).date()
+    # A call placed "now" (UTC) should land in today's IST bucket.
+    _call(db_session, started_at=datetime.now(timezone.utc))
+
+    result = get_daily_trend(days=7, agent_id=None, db=db_session)
+    assert len(result.data) == 7
+    assert result.data[-1].date == today.isoformat()
+    assert result.data[-1].total_calls == 1
+    # Every other day in the window has no calls — zero-filled, not omitted.
+    assert all(p.total_calls == 0 for p in result.data[:-1])
+
+
+def test_get_daily_trend_counts_connected_and_qualified_correctly(db_session):
+    from app.models.call import Call
+
+    from app.routers.dashboard import get_daily_trend
+
+    now = datetime.now(timezone.utc)
+    db_session.add_all(
+        [
+            Call(direction="outbound", started_at=now, ended_at=now, disposition="Qualified Lead"),
+            Call(direction="outbound", started_at=now, ended_at=None, disposition="No Answer"),
+            Call(direction="inbound", started_at=now, ended_at=now, disposition="Qualified Lead"),
+        ]
+    )
+    db_session.commit()
+
+    result = get_daily_trend(days=1, agent_id=None, db=db_session)
+    today_point = result.data[-1]
+    assert today_point.total_calls == 3
+    assert today_point.connected_calls == 2
+    # Qualified Lead only counts for OUTBOUND calls, matching get_kpis's own convention —
+    # the inbound "Qualified Lead" call above must not be counted.
+    assert today_point.qualified_leads == 1
+
+
+def test_get_daily_trend_filters_by_agent_id(db_session):
+    from app.routers.dashboard import get_daily_trend
+
+    now = datetime.now(timezone.utc)
+    agent_a = _agent(db_session, "DashTest Agent F")
+    agent_b = _agent(db_session, "DashTest Agent G")
+    _call(db_session, agent_id=agent_a.id, started_at=now)
+    _call(db_session, agent_id=agent_b.id, started_at=now)
+
+    result_a = get_daily_trend(days=1, agent_id=agent_a.id, db=db_session)
+    assert result_a.data[-1].total_calls == 1
+
+    result_all = get_daily_trend(days=1, agent_id=None, db=db_session)
+    assert result_all.data[-1].total_calls == 2
+
+
 def test_get_country_volume_filters_by_since_days_and_agent(db_session):
     from app.models.contact import Contact
     from app.routers.dashboard import get_country_volume

@@ -53,6 +53,13 @@ export interface CallRecord {
 
   hasRecording: boolean;
   hasTranscript: boolean;
+
+  /** True only while this call is actively in progress right now. */
+  isLive: boolean;
+  /** True when an in_progress call is already older than the backend's own stale-call age
+   *  threshold — the only signal available to distinguish a likely-stuck row from one that may
+   *  still be a real, live call. Always false for any non-in_progress disposition. */
+  isStale: boolean;
 }
 
 export interface CallListParams {
@@ -88,6 +95,14 @@ export function listCalls(params: CallListParams = {}): Promise<{ calls: CallRec
 
   const qs = query.toString();
   return apiRequest(`/api/calls${qs ? `?${qs}` : ""}`);
+}
+
+/** Manually ends an in_progress call — real risk: this may hang up a genuinely live call with a
+ *  real person on the line right now, not just a stuck/stale row. See `isStale` on `CallRecord`
+ *  for the only signal this system has to distinguish the two (age vs. the same threshold the
+ *  backend's own automatic stale-call cleanup already trusts). */
+export function forceEndCall(id: string) {
+  return apiRequest<{ ended: boolean; wasStale: boolean }>(`/api/calls/${id}/force-end`, { method: "POST" });
 }
 
 export function listDispositions() {

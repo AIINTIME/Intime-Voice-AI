@@ -22,3 +22,15 @@ export interface ScheduleCallsResponse {
 export function scheduleCalls(input: ScheduleCallsInput) {
   return apiRequest<ScheduleCallsResponse>("/api/scheduled-calls", { method: "POST", body: JSON.stringify(input) });
 }
+
+/** Rejects one still-queued call. `id` is the scheduled call's own id — for a Calls History row
+ *  with disposition === "scheduled", that's the row's `id` itself (see
+ *  backend/app/routers/calls.py::_scheduled_call_to_call_out). */
+export function cancelScheduledCall(id: string) {
+  return apiRequest<void>(`/api/scheduled-calls/${id}`, { method: "DELETE" });
+}
+
+/** Clears the entire queue of still-pending calls in one request. */
+export function cancelAllScheduledCalls() {
+  return apiRequest<{ cancelled: number }>("/api/scheduled-calls", { method: "DELETE" });
+}

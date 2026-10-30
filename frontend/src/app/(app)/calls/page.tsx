@@ -23,6 +23,7 @@ import {
   Play,
   Search,
   UploadCloud,
+  Ban,
   XCircle,
 } from "lucide-react";
 import { TopBar } from "@/components/layout/top-bar";
@@ -39,7 +40,8 @@ import {
 import { GlassSelect } from "@/features/telephony/components/telephony-ui";
 import { DateRangeFilter, dateFilterToParams, type DateFilterValue } from "@/components/ui/date-range-filter";
 import { fmtTime, fmtOrdinalDate } from "@/features/calls/data/calls";
-import { listCalls, exportCallsCsv, type CallRecord } from "@/features/calls/api/calls";
+import { listCalls, exportCallsCsv, forceEndCall, type CallRecord } from "@/features/calls/api/calls";
+import { cancelScheduledCall, cancelAllScheduledCalls } from "@/features/calls/api/scheduled-calls";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
 import { PageLoader } from "@/components/ui/loader";
@@ -142,6 +144,8 @@ export default function CallsPage() {
   const [visibleColumns, setVisibleColumns] = useState<ColumnKey[]>(allColumns.map((c) => c.key));
   const [selected, setSelected] = useState<CallRecord | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [confirmingCancelAll, setConfirmingCancelAll] = useState(false);
+  const [cancellingAll, setCancellingAll] = useState(false);
 
   // Calls are tagged with the request they answer, so a stale response can never be shown as current
   // and "loading" is simply "we don't have this request's answer yet".
@@ -170,6 +174,29 @@ export default function CallsPage() {
       // Silent — the download simply won't start; nothing state-worthy to show for a failed export.
     } finally {
       setDownloading(false);
+    }
+  }
+
+  const hasScheduledCalls = useMemo(() => calls.some((c) => c.disposition === "scheduled"), [calls]);
+
+  // Checkbox selection for bulk Reject/Force-End — only "scheduled" (not yet dialed, safe to
+  // reject) and "in_progress" (may be a real live call — see isStale) rows are ever selectable;
+  // a completed/failed call already happened and has nothing to cancel.
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [confirmingBulk, setConfirmingBulk] = useState(false);
+  const [bulkActing, setBulkActing] = useState(false);
+  const isCancellable = (c: CallRecord) => c.disposition === "scheduled" || c.disposition === "in_progress";
+
+  async function handleCancelAll() {
+    setCancellingAll(true);
+    try {
+      await cancelAllScheduledCalls();
+      setConfirmingCancelAll(false);
+      setRefreshKey((k) => k + 1);
+    } catch {
+      // Left visible on failure so the user can retry rather than wondering if it worked.
+    } finally {
+      setCancellingAll(false);
     }
   }
 
@@ -230,6 +257,42 @@ export default function CallsPage() {
   const goToPage = (next: number) => setPageState({ sig: filterSig, page: Math.min(Math.max(1, next), pageCount) });
   const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
+  const cancellableOnPage = useMemo(() => pageItems.filter(isCancellable), [pageItems]);
+  const allOnPageSelected = cancellableOnPage.length > 0 && cancellableOnPage.every((c) => selectedIds.has(c.id));
+
+  function toggleOne(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAllOnPage() {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allOnPageSelected) {
+        cancellableOnPage.forEach((c) => next.delete(c.id));
+      } else {
+        cancellableOnPage.forEach((c) => next.add(c.id));
+      }
+      return next;
+    });
+  }
+
+  async function handleBulkAction() {
+    setBulkActing(true);
+    const targets = calls.filter((c) => selectedIds.has(c.id));
+    await Promise.allSettled(
+      targets.map((c) => (c.disposition === "scheduled" ? cancelScheduledCall(c.id) : forceEndCall(c.id)))
+    );
+    setBulkActing(false);
+    setConfirmingBulk(false);
+    setSelectedIds(new Set());
+    setRefreshKey((k) => k + 1);
+  }
+
   function pageNumbersToShow(): (number | "...")[] {
     const nums: number[] = [];
     const add = (n: number) => {
@@ -250,7 +313,7 @@ export default function CallsPage() {
     return withGaps;
   }
 
-  const gridCols = [...allColumns.filter((c) => isColVisible(c.key)).map((c) => c.width), "44px"].join(" ");
+  const gridCols = ["32px", ...allColumns.filter((c) => isColVisible(c.key)).map((c) => c.width), "44px"].join(" ");
 
   return (
     <>
@@ -263,6 +326,46 @@ export default function CallsPage() {
             <button type="button" onClick={() => setUploadOpen(true)} className={headerPrimaryButtonCls}>
               <UploadCloud size={15} /> {t("calls.page.bulkCallCsv", "Bulk Call from CSV")}
             </button>
+            {hasScheduledCalls && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setConfirmingCancelAll(true)}
+                  disabled={cancellingAll}
+                  className={cn(headerButtonCls, "border-status-danger/40 text-status-danger-text dark:text-status-danger")}
+                >
+                  <Ban size={15} /> {t("calls.page.cancelAllScheduled", "Cancel All Scheduled")}
+                </button>
+                {confirmingCancelAll && (
+                  <div className="absolute right-0 top-full z-50 mt-1.5 w-72 rounded-[14px] border border-white bg-white/95 p-3 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95">
+                    <p className="text-[13px] text-ink dark:text-ink-dark">
+                      {t(
+                        "calls.page.cancelAllScheduledWarning",
+                        "This cancels every currently queued call across the whole account, not just what's visible in this view. This cannot be undone."
+                      )}
+                    </p>
+                    <div className="mt-2.5 flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingCancelAll(false)}
+                        disabled={cancellingAll}
+                        className="rounded-lg px-2.5 py-1.5 text-[12.5px] text-ink-muted hover:bg-ink/5 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                      >
+                        {t("common.cancel", "Cancel")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCancelAll}
+                        disabled={cancellingAll}
+                        className="rounded-lg bg-status-danger px-2.5 py-1.5 text-[12.5px] font-medium text-white hover:opacity-90"
+                      >
+                        {cancellingAll ? t("common.saving", "Saving…") : t("calls.page.confirmCancelAll", "Cancel All")}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <PopoverMenu
               align="right"
               panelClassName="w-56"
@@ -399,6 +502,59 @@ export default function CallsPage() {
           />
         </div>
 
+        {selectedIds.size > 0 && (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[14px] border border-status-danger/30 bg-status-danger-bg px-4 py-2.5 dark:bg-status-danger/10">
+            <span className="text-[13px] font-medium text-status-danger-text dark:text-status-danger">
+              {t("calls.page.selectedCount", "{n} selected").replace("{n}", String(selectedIds.size))}
+            </span>
+            <div className="flex items-center gap-2">
+              {!confirmingBulk ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds(new Set())}
+                    className="rounded-lg px-2.5 py-1.5 text-[12.5px] text-ink-muted hover:bg-ink/5 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                  >
+                    {t("common.clear", "Clear")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingBulk(true)}
+                    className="rounded-lg bg-status-danger px-3 py-1.5 text-[12.5px] font-medium text-white hover:opacity-90"
+                  >
+                    {t("calls.page.rejectSelected", "Reject / End Selected")}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="text-[12.5px] text-status-danger-text dark:text-status-danger">
+                    {t(
+                      "calls.page.rejectSelectedWarning",
+                      "Any selected in-progress call may be real and live — this will really end it. Continue?"
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingBulk(false)}
+                    disabled={bulkActing}
+                    className="rounded-lg px-2.5 py-1.5 text-[12.5px] text-ink-muted hover:bg-ink/5 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                  >
+                    {t("common.cancel", "Cancel")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBulkAction}
+                    disabled={bulkActing}
+                    className="rounded-lg bg-status-danger px-3 py-1.5 text-[12.5px] font-medium text-white hover:opacity-90"
+                  >
+                    {bulkActing ? t("common.saving", "Saving…") : t("calls.page.confirmRejectSelected", "Yes, Reject / End")}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* ---- table ---- */}
         <section className="glass-card flex min-h-0 flex-1 flex-col overflow-hidden">
           {loading ? (
@@ -418,6 +574,15 @@ export default function CallsPage() {
                 className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[13px] font-bold text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted"
                 style={{ gridTemplateColumns: gridCols }}
               >
+                <input
+                  type="checkbox"
+                  checked={allOnPageSelected}
+                  onChange={toggleAllOnPage}
+                  disabled={cancellableOnPage.length === 0}
+                  aria-label={t("calls.page.selectAll", "Select all cancellable calls on this page")}
+                  className="h-3.5 w-3.5 rounded accent-accent-blue-500 disabled:opacity-30"
+                  onClick={(e) => e.stopPropagation()}
+                />
                 {allColumns
                   .filter((c) => isColVisible(c.key))
                   .map((c) =>
@@ -457,6 +622,18 @@ export default function CallsPage() {
                       className="grid cursor-pointer items-center gap-3 border-b border-accent-violet-500/[0.07] px-5 py-3 transition-colors last:border-b-0 hover:bg-white/55 dark:border-white/[0.06] dark:hover:bg-white/[0.04]"
                       style={{ gridTemplateColumns: gridCols }}
                     >
+                      {isCancellable(c) ? (
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(c.id)}
+                          onChange={() => toggleOne(c.id)}
+                          aria-label={t("calls.page.selectRow", "Select this call")}
+                          className="h-3.5 w-3.5 rounded accent-accent-blue-500"
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      ) : (
+                        <span />
+                      )}
                       {isColVisible("contact") && (
                         <div className="flex min-w-0 items-center gap-3">
                           <span
@@ -493,8 +670,19 @@ export default function CallsPage() {
                       )}
 
                       {isColVisible("status") && (
-                        <div>
+                        <div className="flex items-center gap-1.5">
                           <CallStatusPill disposition={c.disposition} />
+                          {c.isStale && (
+                            <span
+                              title={t(
+                                "calls.page.staleHint",
+                                "Past the system's stale-call threshold — likely safe to force-end."
+                              )}
+                              className="rounded-full bg-ink/5 px-2 py-0.5 text-[11px] font-medium text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted"
+                            >
+                              {t("calls.page.staleLabel", "Stale")}
+                            </span>
+                          )}
                         </div>
                       )}
 
@@ -568,16 +756,56 @@ export default function CallsPage() {
                           )}
                         >
                           {(close) => (
-                            <MenuItem
-                              onClick={() => {
-                                close();
-                                setSelected(c);
-                              }}
-                            >
-                              <span className="flex items-center gap-2">
-                                <Eye size={14} /> {t("calls.page.viewDetails", "View details")}
-                              </span>
-                            </MenuItem>
+                            <>
+                              <MenuItem
+                                onClick={() => {
+                                  close();
+                                  setSelected(c);
+                                }}
+                              >
+                                <span className="flex items-center gap-2">
+                                  <Eye size={14} /> {t("calls.page.viewDetails", "View details")}
+                                </span>
+                              </MenuItem>
+                              {c.disposition === "scheduled" && (
+                                <MenuItem
+                                  onClick={() => {
+                                    close();
+                                    cancelScheduledCall(c.id)
+                                      .then(() => setRefreshKey((k) => k + 1))
+                                      .catch(() => {});
+                                  }}
+                                >
+                                  <span className="flex items-center gap-2 text-status-danger-text dark:text-status-danger">
+                                    <Ban size={14} /> {t("calls.page.reject", "Reject")}
+                                  </span>
+                                </MenuItem>
+                              )}
+                              {c.disposition === "in_progress" && (
+                                <MenuItem
+                                  onClick={() => {
+                                    close();
+                                    const warning = c.isStale
+                                      ? t(
+                                          "calls.page.forceEndStaleWarning",
+                                          "This call looks stuck (already past the system's own stale-call threshold) — ending it should be safe."
+                                        )
+                                      : t(
+                                          "calls.page.forceEndLiveWarning",
+                                          "This call is still within its normal duration — it may be a real, ongoing call with a real person on the line. Ending it will really hang up."
+                                        );
+                                    if (!window.confirm(`${warning}\n\n${t("calls.page.forceEndConfirm", "End this call now?")}`)) return;
+                                    forceEndCall(c.id)
+                                      .then(() => setRefreshKey((k) => k + 1))
+                                      .catch(() => {});
+                                  }}
+                                >
+                                  <span className="flex items-center gap-2 text-status-danger-text dark:text-status-danger">
+                                    <Ban size={14} /> {t("calls.page.forceEndCall", "Force End Call")}
+                                  </span>
+                                </MenuItem>
+                              )}
+                            </>
                           )}
                         </PopoverMenu>
                       </div>

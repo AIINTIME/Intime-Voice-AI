@@ -259,6 +259,13 @@ export function listAgents(params: AgentListParams = {}): Promise<AgentListRespo
   return apiRequest<AgentListResponse>(`/api/agents${qs ? `?${qs}` : ""}`);
 }
 
+/** Real, distinct Agent.primary_language values actually set in the builder — empty until
+ *  someone sets one (see basic-settings-tab.tsx's Primary Language field). */
+export function getAgentLanguages(): Promise<string[]> {
+  return apiRequest<string[]>(`/api/agents/languages`);
+}
+}
+
 export function getAgent(id: string) {
   return apiRequest<AgentRecord>(`/api/agents/${id}`);
 }

@@ -3,20 +3,29 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.models.agent import Agent
 from app.models.call import Call
 from app.models.contact import Contact
 from app.schemas.dashboard import (
+    AgentLeaderboardItem,
+    AgentLeaderboardResponse,
+    AlertItem,
     CallVolumePoint,
     CallVolumeResponse,
     CountryVolumeItem,
     CountryVolumeResponse,
+    DailyTrendPoint,
+    DailyTrendResponse,
     DashboardKpis,
+    FailedCallRateAlertResponse,
+    NotificationItem,
+    NotificationsResponse,
 )
-from app.services.date_filters import ist_day_range_to_utc
+from app.services.date_filters import IST, ist_day_range_to_utc
 from app.services.phone_country import phone_to_country
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
@@ -26,6 +35,15 @@ def _pct(numerator: int, denominator: int) -> float:
     return round((numerator / denominator) * 100, 1) if denominator else 0.0
 
 
+def _agent_ids_for_language(db: Session, language: str) -> list[uuid.UUID]:
+    """Agent.primary_language is real, per-agent config set in the Agent Studio wizard — this is
+    the first runtime code to actually read it (previously write-only, confirmed unused anywhere
+    else in the backend). Filters calls down to agents whose primary_language matches; this is
+    agent configuration, not a record of what language a given call was actually conducted in
+    (no such field exists on Call) — see the Dashboard KPI audit this filter is based on."""
+    return list(db.scalars(select(Agent.id).where(Agent.primary_language == language)))
+
+
 @router.get("/kpis", response_model=DashboardKpis)
 def get_kpis(
     since_days: int | None = Query(default=None, ge=1),
@@ -33,6 +51,7 @@ def get_kpis(
     end_date: date | None = Query(default=None, description="Custom range end (IST calendar day), inclusive"),
     agent_id: uuid.UUID | None = Query(default=None),
     disposition: str | None = Query(default=None, description="Comma-separated list"),
+    language: str | None = Query(default=None, description="Filter to agents configured for this primary_language"),
     db: Session = Depends(get_db),
 ):
     call_stmt = select(Call)
@@ -47,6 +66,8 @@ def get_kpis(
         contact_stmt = contact_stmt.where(Contact.created_at >= since)
     if agent_id:
         call_stmt = call_stmt.where(Call.agent_id == agent_id)
+    if language:
+        call_stmt = call_stmt.where(Call.agent_id.in_(_agent_ids_for_language(db, language)))
     if disposition:
         call_stmt = call_stmt.where(Call.disposition.in_(disposition.split(",")))
 
@@ -94,6 +115,210 @@ def get_kpis(
         answered=answered,
         answer_rate=answer_rate,
         missed=missed,
+    )
+
+
+@router.get("/daily-trend", response_model=DailyTrendResponse)
+def get_daily_trend(
+    days: int | None = Query(default=None, ge=1, le=90),
+    start_date: date | None = Query(default=None, description="Custom range start (IST calendar day), paired with end_date"),
+    end_date: date | None = Query(default=None, description="Custom range end (IST calendar day), inclusive"),
+    agent_id: uuid.UUID | None = Query(default=None),
+    language: str | None = Query(default=None, description="Filter to agents configured for this primary_language"),
+    db: Session = Depends(get_db),
+):
+    """Real per-day breakdown (IST calendar days) for the Executive Dashboard's "Calls & Outcomes"
+    chart — total/connected/qualified counts per day, zero-filled for days with no calls (not
+    fabricated), same convention as get_call_volume above. Definitions mirror get_kpis exactly:
+    connected = Call.ended_at is not None (any direction); qualified_leads = outbound calls with
+    disposition == "Qualified Lead".
+
+    Accepts either `days` (a trailing window ending today, the original/default shape) or an
+    explicit `start_date`/`end_date` pair (so the shared DateRangeFilter's "All Time"/custom-range
+    presets — which don't fit a single trailing-days count — still work). Either way, the actual
+    bucketed window is capped at 90 days so a very wide range still renders a readable chart
+    instead of thousands of daily points, the same ceiling `days` itself already had."""
+    today = datetime.now(IST).date()
+    if start_date and end_date:
+        start_day, end_day = start_date, end_date
+        if (end_day - start_day).days + 1 > 90:
+            start_day = end_day - timedelta(days=89)
+    else:
+        window = days or 7
+        end_day = today
+        start_day = today - timedelta(days=window - 1)
+    num_days = (end_day - start_day).days + 1
+    range_start, range_end = ist_day_range_to_utc(start_day, end_day)
+
+    stmt = select(Call).where(Call.started_at >= range_start, Call.started_at < range_end)
+    if agent_id:
+        stmt = stmt.where(Call.agent_id == agent_id)
+    if language:
+        stmt = stmt.where(Call.agent_id.in_(_agent_ids_for_language(db, language)))
+    calls = db.scalars(stmt).all()
+
+    buckets: dict[date, dict[str, int]] = {
+        start_day + timedelta(days=i): {"total": 0, "connected": 0, "qualified": 0} for i in range(num_days)
+    }
+    for call in calls:
+        day = call.started_at.astimezone(IST).date()
+        bucket = buckets.get(day)
+        if bucket is None:
+            continue
+        bucket["total"] += 1
+        if call.ended_at is not None:
+            bucket["connected"] += 1
+        if call.direction == "outbound" and call.disposition == "Qualified Lead":
+            bucket["qualified"] += 1
+
+    data = [
+        DailyTrendPoint(
+            date=day.isoformat(),
+            total_calls=b["total"],
+            connected_calls=b["connected"],
+            qualified_leads=b["qualified"],
+        )
+        for day, b in sorted(buckets.items())
+    ]
+    return DailyTrendResponse(data=data)
+
+
+@router.get("/notifications", response_model=NotificationsResponse)
+def get_notifications(
+    since: datetime = Query(..., description="ISO timestamp — only calls started after this are returned"),
+    limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    """Simple polling-based notification feed (2026-10-30) — no new infra (no websocket/SSE/queue):
+    the client polls this every ~30s with the `server_time` this endpoint last returned as `since`,
+    matching the pattern this project already uses elsewhere for "what's new" (e.g. the Calls
+    page's own refetch-on-interval). Two real, meaningful call-level events, matching this
+    project's actual dispositions (call_finalizer.py/call_guard.py): a new Qualified Lead, or a
+    new failed call — not a fabricated "KPI crossed a threshold" heuristic, which would need a
+    configurable threshold this project has no UI for yet."""
+    if since.tzinfo is None:
+        since = since.replace(tzinfo=timezone.utc)
+    stmt = (
+        select(Call)
+        .where(Call.started_at > since, Call.disposition.in_(["Qualified Lead", "failed"]))
+        .order_by(Call.started_at.desc())
+        .limit(limit)
+    )
+    calls = db.scalars(stmt).all()
+
+    items = []
+    for call in calls:
+        if call.disposition == "Qualified Lead":
+            items.append(
+                NotificationItem(
+                    id=str(call.id),
+                    type="qualified_lead",
+                    title="New Qualified Lead",
+                    detail=f"A {call.direction} call was marked as a Qualified Lead.",
+                    time=call.started_at.isoformat(),
+                    severity="Low",
+                )
+            )
+        else:
+            items.append(
+                NotificationItem(
+                    id=str(call.id),
+                    type="failed_call",
+                    title="Call Failed",
+                    detail=f"A {call.direction} call ended with a failed disposition.",
+                    time=call.started_at.isoformat(),
+                    severity="Medium",
+                )
+            )
+
+    return NotificationsResponse(data=items, server_time=datetime.now(timezone.utc).isoformat())
+
+
+@router.get("/agent-leaderboard", response_model=AgentLeaderboardResponse)
+def get_agent_leaderboard(
+    since_days: int | None = Query(default=None, ge=1),
+    start_date: date | None = Query(default=None, description="Custom range start (IST calendar day), paired with end_date"),
+    end_date: date | None = Query(default=None, description="Custom range end (IST calendar day), inclusive"),
+    language: str | None = Query(default=None, description="Filter to agents configured for this primary_language"),
+    limit: int = Query(default=10, ge=1, le=50),
+    db: Session = Depends(get_db),
+):
+    """Real per-agent Connect Rate / Qualified Leads ranking for the Executive Dashboard's "Top
+    Agent Performance" card — a genuine SQL GROUP BY aggregation (unlike get_kpis, which loads
+    full rows into Python; calling that once per agent would mean one full table scan per agent,
+    which doesn't scale as agent count grows). Outbound-only, matching get_kpis' own
+    connect_rate/qualified_leads definitions exactly. No "appointments" metric — confirmed in the
+    Dashboard KPI audit that no appointment concept exists anywhere in this schema."""
+    conditions = [Call.agent_id.is_not(None), Call.direction == "outbound"]
+    if start_date and end_date:
+        range_start, range_end = ist_day_range_to_utc(start_date, end_date)
+        conditions += [Call.started_at >= range_start, Call.started_at < range_end]
+    elif since_days:
+        conditions.append(Call.started_at >= datetime.now(timezone.utc) - timedelta(days=since_days))
+    if language:
+        conditions.append(Call.agent_id.in_(_agent_ids_for_language(db, language)))
+
+    rows = db.execute(
+        select(
+            Call.agent_id,
+            func.count().label("dials"),
+            func.sum(case((Call.ended_at.is_not(None), 1), else_=0)).label("connects"),
+            func.sum(case((Call.disposition == "Qualified Lead", 1), else_=0)).label("qualified"),
+        )
+        .where(*conditions)
+        .group_by(Call.agent_id)
+    ).all()
+
+    agent_ids = [r.agent_id for r in rows]
+    agents = {a.id: a for a in db.scalars(select(Agent).where(Agent.id.in_(agent_ids)))} if agent_ids else {}
+
+    items = []
+    for r in rows:
+        agent = agents.get(r.agent_id)
+        if not agent or agent.deleted_at is not None:
+            continue
+        items.append(
+            AgentLeaderboardItem(
+                agent_id=str(r.agent_id),
+                agent_name=agent.name,
+                dials=r.dials,
+                connects=int(r.connects or 0),
+                connect_rate=_pct(int(r.connects or 0), r.dials),
+                qualified_leads=int(r.qualified or 0),
+            )
+        )
+    items.sort(key=lambda i: i.qualified_leads, reverse=True)
+    return AgentLeaderboardResponse(data=items[:limit])
+
+
+@router.get("/failed-call-rate-alert", response_model=FailedCallRateAlertResponse)
+def get_failed_call_rate_alert(
+    window_minutes: int = Query(default=30, ge=1, le=1440),
+    min_calls: int = Query(default=5, ge=1, description="Minimum real call volume before a rate is meaningful"),
+    threshold_pct: float = Query(default=10.0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """Real, trivial aggregation on data that already exists — same `disposition == "failed"`
+    value get_notifications already queries, just aggregated into a rate instead of itemized
+    events. Returns alert=None (not a fabricated always-on alert, and not a noisy alert off a
+    handful of calls) unless there's enough real volume AND the rate genuinely exceeds the
+    threshold."""
+    since = datetime.now(timezone.utc) - timedelta(minutes=window_minutes)
+    calls = db.scalars(select(Call).where(Call.started_at >= since)).all()
+    total = len(calls)
+    failed = sum(1 for c in calls if c.disposition == "failed")
+    rate = _pct(failed, total)
+
+    if total < min_calls or rate < threshold_pct:
+        return FailedCallRateAlertResponse(alert=None)
+
+    return FailedCallRateAlertResponse(
+        alert=AlertItem(
+            id="failed-call-rate",
+            title="High Failed Call Rate",
+            detail=f"{rate:.1f}% failed calls in the last {window_minutes} minutes.",
+            severity="High" if rate >= 25 else "Medium",
+        )
     )
 
 

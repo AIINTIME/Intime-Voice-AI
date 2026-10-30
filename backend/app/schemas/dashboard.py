@@ -33,6 +33,55 @@ class CallVolumeResponse(CamelModel):
     data: list[CallVolumePoint]
 
 
+class DailyTrendPoint(CamelModel):
+    date: str  # ISO "YYYY-MM-DD", IST calendar day
+    total_calls: int
+    connected_calls: int
+    qualified_leads: int
+
+
+class DailyTrendResponse(CamelModel):
+    data: list[DailyTrendPoint]
+
+
+class NotificationItem(CamelModel):
+    id: str
+    type: str  # "qualified_lead" | "failed_call"
+    title: str
+    detail: str
+    time: str  # ISO 8601 timestamp (call.started_at)
+    severity: str  # "High" | "Medium" | "Low"
+
+
+class NotificationsResponse(CamelModel):
+    data: list[NotificationItem]
+    server_time: str  # ISO 8601 — the client stores this as its next poll's `since`, not its own clock
+
+
+class AgentLeaderboardItem(CamelModel):
+    agent_id: str
+    agent_name: str
+    dials: int
+    connects: int
+    connect_rate: float
+    qualified_leads: int
+
+
+class AgentLeaderboardResponse(CamelModel):
+    data: list[AgentLeaderboardItem]
+
+
+class AlertItem(CamelModel):
+    id: str
+    title: str
+    detail: str
+    severity: str  # "High" | "Medium" | "Low"
+
+
+class FailedCallRateAlertResponse(CamelModel):
+    alert: AlertItem | None
+
+
 class CountryVolumeItem(CamelModel):
     country: str
     calls: int

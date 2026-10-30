@@ -4,11 +4,15 @@ import { smoothPath, type Point } from "@/features/dashboard/lib/smooth-path";
 export function Sparkline({ values, color, height = 64 }: { values: number[]; color: string; height?: number }) {
   const id = useId();
   const w = 120;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  // Real (non-mock) data can legitimately be a single point (e.g. a 1-day custom range) — divide
+  // by (values.length - 1) would be divide-by-zero in that case, so duplicate it into a flat
+  // 2-point line instead of producing NaN coordinates.
+  const safeValues = values.length > 1 ? values : [values[0] ?? 0, values[0] ?? 0];
+  const min = Math.min(...safeValues);
+  const max = Math.max(...safeValues);
   const range = max - min || 1;
   const pad = 4;
-  const pts: Point[] = values.map((v, i) => [(i / (values.length - 1)) * w, pad + (1 - (v - min) / range) * (height - pad * 2)]);
+  const pts: Point[] = safeValues.map((v, i) => [(i / (safeValues.length - 1)) * w, pad + (1 - (v - min) / range) * (height - pad * 2)]);
   const line = smoothPath(pts);
   const area = `${line} L${w},${height} L0,${height} Z`;
 

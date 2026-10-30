@@ -4,7 +4,31 @@ import { useRef } from "react";
 import { Bold, Italic, Heading1, Heading2, Heading3, List, ListOrdered, Quote, Code, Link2 } from "lucide-react";
 import { useT } from "@/lib/i18n/language-provider";
 import type { AgentRecord } from "@/features/agent-studio/api/agents";
-import { SectionHeading, SectionHint } from "./shared";
+import { Field, LabeledSelect, SectionHeading, SectionHint } from "./shared";
+
+// Agent.primary_language existed as a DB column/API field since the original wizard, but no UI
+// anywhere ever actually wrote to it (confirmed 2026-10-30 — it was a genuinely orphaned field,
+// always null on every real agent). Restored here as the first real control for it, so the
+// Executive Dashboard's "filter by agent language" feature has something real to filter on.
+const PRIMARY_LANGUAGE_OPTIONS = [
+  { value: "English", label: "English" },
+  { value: "Hindi", label: "Hindi" },
+  { value: "Bengali", label: "Bengali" },
+  { value: "Marathi", label: "Marathi" },
+  { value: "Tamil", label: "Tamil" },
+  { value: "Telugu", label: "Telugu" },
+  { value: "Kannada", label: "Kannada" },
+  { value: "Malayalam", label: "Malayalam" },
+  { value: "Gujarati", label: "Gujarati" },
+  { value: "Punjabi", label: "Punjabi" },
+  { value: "Odia", label: "Odia" },
+  { value: "Assamese", label: "Assamese" },
+  { value: "Urdu", label: "Urdu" },
+  { value: "Arabic", label: "Arabic" },
+  { value: "Spanish", label: "Spanish" },
+  { value: "French", label: "French" },
+  { value: "German", label: "German" },
+];
 
 /** Formatting actions for the prompt editor.
  *
@@ -94,6 +118,21 @@ export function BasicSettingsTab({
             "Configure the fundamental settings for your agent including name, status, and main prompt."
           )}
         </SectionHint>
+
+        <Field
+          label={t("agentStudio.builder.tabs.basicSettings.primaryLanguage", "Primary Language")}
+          hint={t(
+            "agentStudio.builder.tabs.basicSettings.primaryLanguageHint",
+            "The language this agent primarily speaks. Used to filter dashboard reporting by language."
+          )}
+        >
+          <LabeledSelect
+            value={agent.primaryLanguage ?? ""}
+            onChange={(v) => onChange({ primaryLanguage: v || null })}
+            options={PRIMARY_LANGUAGE_OPTIONS}
+            placeholder={t("agentStudio.builder.tabs.basicSettings.primaryLanguagePlaceholder", "Not set")}
+          />
+        </Field>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col">

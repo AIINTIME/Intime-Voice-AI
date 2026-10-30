@@ -1,5 +1,6 @@
 import csv
 import io
+import logging
 import uuid
 from datetime import date, datetime, timedelta, timezone
 
@@ -8,14 +9,18 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.models.agent import Agent
 from app.models.call import Call
 from app.models.contact import Contact
 from app.models.scheduled_call import ScheduledCall
-from app.schemas.call import CallBreachUpdate, CallCreate, CallListResponse, CallOut, DispositionListResponse
+from app.schemas.call import CallBreachUpdate, CallCreate, CallListResponse, CallOut, DispositionListResponse, ForceEndCallResponse
+from app.services import livekit_dispatch
 from app.services.date_filters import ist_day_range_to_utc
 from app.services.s3_storage import presigned_recording_url
+
+logger = logging.getLogger("calls_router")
 
 router = APIRouter(prefix="/api/calls", tags=["calls"])
 
@@ -64,6 +69,12 @@ def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> Ca
         agent_name=(f"{agent.name} (Deleted)" if agent.deleted_at else agent.name) if agent else None,
         has_recording=call.recording_url is not None,
         has_transcript=call.transcript is not None,
+        is_live=call.disposition == "in_progress" and call.ended_at is None,
+        is_stale=(
+            call.disposition == "in_progress"
+            and call.ended_at is None
+            and call.started_at < datetime.now(timezone.utc) - timedelta(minutes=settings.max_call_age_minutes)
+        ),
     )
 
 
@@ -306,3 +317,38 @@ def update_call_breach(call_id: uuid.UUID, payload: CallBreachUpdate, db: Sessio
     contact = db.get(Contact, call.contact_id) if call.contact_id else None
     agent = db.get(Agent, call.agent_id) if call.agent_id else None
     return _to_call_out(call, contact, agent)
+
+
+@router.post("/{call_id}/force-end", response_model=ForceEndCallResponse)
+async def force_end_call(call_id: uuid.UUID, db: Session = Depends(get_db)):
+    """Manually ends an in_progress call — real risk: unlike a "scheduled" row (which hasn't
+    happened yet), an in_progress row MAY be a genuinely live call with a real person on the
+    line right now; the system has no way to tell that apart from a stale/zombie row (one whose
+    real call already ended but the DB row never got updated) other than age vs
+    settings.max_call_age_minutes — the same threshold app/services/call_guard.py's
+    reap_stale_active_call already trusts for its own automatic cleanup (see CallOut.is_stale).
+
+    Actually tears down the LiveKit room via livekit_dispatch.end_call() (previously unused
+    anywhere in this codebase) — if the call is genuinely still live, this really hangs up on
+    whoever is on the line. If the room is already gone (the call already ended on its own, or
+    this is a genuinely stale/zombie row with no real room left), delete_room simply has nothing
+    to delete — that's not treated as a failure, since the end goal (free this capacity slot) is
+    still correct either way."""
+    call = db.get(Call, call_id)
+    if not call:
+        raise HTTPException(status_code=404, detail="Call not found")
+    if call.disposition != "in_progress":
+        raise HTTPException(status_code=409, detail=f"Cannot end a call that is already {call.disposition}")
+
+    was_stale = call.started_at < datetime.now(timezone.utc) - timedelta(minutes=settings.max_call_age_minutes)
+
+    try:
+        await livekit_dispatch.end_call(f"call-{call.id}")
+    except Exception as e:
+        logger.warning("[call=%s] FORCE_END_ROOM_DELETE_FAILED error=%s", call.id, e)
+
+    call.disposition = "failed"
+    call.ended_at = datetime.now(timezone.utc)
+    db.commit()
+
+    return ForceEndCallResponse(ended=True, was_stale=was_stale)

@@ -93,6 +93,20 @@ def list_agents(
     )
 
 
+@router.get("/languages", response_model=list[str])
+def list_agent_languages(db: Session = Depends(get_db)):
+    """Real, distinct Agent.primary_language values actually set by someone in the builder —
+    powers the Executive Dashboard's language filter dropdown. Returns an empty list until at
+    least one agent has a language configured (see basic-settings-tab.tsx's Primary Language
+    field); never a hardcoded guess at what languages "should" exist."""
+    values = db.scalars(
+        select(Agent.primary_language)
+        .where(Agent.deleted_at.is_(None), Agent.primary_language.is_not(None))
+        .distinct()
+    ).all()
+    return sorted(values)
+
+
 @router.get("/{agent_id}", response_model=AgentOut)
 def get_agent(agent_id: uuid.UUID, db: Session = Depends(get_db)):
     agent = db.get(Agent, agent_id)
