@@ -15,6 +15,7 @@ import {
   Megaphone,
   PhoneCall,
   FlaskConical,
+  TrendingUp,
 } from "lucide-react";
 
 export interface NavChild {
@@ -70,6 +71,11 @@ export const navItems: NavItem[] = [
     label: "Outbound Campaigns",
     href: "/calls/campaigns",
     icon: Megaphone,
+  },
+  {
+    label: "Campaign Results",
+    href: "/calls/campaigns/results",
+    icon: TrendingUp,
   },
   {
     label: "Telephony",
@@ -150,6 +156,7 @@ export const navSections: NavSection[] = [
       { label: "Call History", href: "/calls", icon: Phone },
       { label: "Contacts", href: "/calls/contacts", icon: Contact },
       { label: "Outbound Campaigns", href: "/calls/campaigns", icon: Megaphone },
+      { label: "Campaign Results", href: "/calls/campaigns/results", icon: TrendingUp },
       { label: "Campaign Management", href: "/campaigns/management", icon: KanbanSquare },
     ],
   },

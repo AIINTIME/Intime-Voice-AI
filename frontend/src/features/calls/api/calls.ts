@@ -40,6 +40,12 @@ export interface CallRecord {
     criteria: { criterionId: string; name: string; passed: boolean; reason: string }[];
     gradedAt: string;
   } | null;
+  /** Campaign calls that reached a person: hot / warm / cold, why, who decided, and whether it later became a sale. */
+  leadTemperature: "hot" | "warm" | "cold" | null;
+  leadReason: string | null;
+  leadSource: "ai" | "manual" | null;
+  leadConverted: boolean;
+  campaignId: string | null;
   createdAt: string;
   updatedAt: string;
 

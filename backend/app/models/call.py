@@ -71,6 +71,15 @@ class Call(Base):
     # A separate column from extracted_data since the two have genuinely different shapes (a flat
     # value-map vs. a list of graded pass/fail criteria) and different purposes.
     evaluation_result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Lead temperature ("hot" | "warm" | "cold") for campaign calls that reached a person, set by
+    # app/services/lead_scoring.py (lead_source="ai") or by a person (lead_source="manual", never
+    # overwritten by the AI afterwards). lead_converted_at is set by a person (or CRM) once the lead
+    # actually bought / booked; the call itself cannot tell us that.
+    lead_temperature: Mapped[str | None] = mapped_column(String, nullable=True)
+    lead_reason: Mapped[str | None] = mapped_column(String, nullable=True)
+    lead_source: Mapped[str | None] = mapped_column(String, nullable=True)
+    lead_scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lead_converted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

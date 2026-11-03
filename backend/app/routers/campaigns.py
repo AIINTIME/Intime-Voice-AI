@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.models.agent import Agent
+from app.models.call import Call
 from app.models.campaign import Campaign, CampaignContact
 from app.models.contact import Contact
 from app.schemas.campaign import (
@@ -30,7 +31,9 @@ from app.schemas.campaign import (
     CsvPreview,
     LaunchRequest,
 )
-from app.services import campaign_csv, campaign_runner as runner
+from app.schemas.campaign_results import CampaignResultsList, LeadRubricUpdate, ScoreLeadsResult
+from app.services import campaign_csv, campaign_runner as runner, lead_scoring
+from app.services.campaign_results import MIN_ANSWERED_FOR_RANKING, build_results
 from app.services.phone_validation import COUNTRY_RULES
 
 router = APIRouter(prefix="/api/campaigns", tags=["campaigns"])
@@ -161,6 +164,56 @@ def create_campaign(payload: CampaignCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(c)
     return _out(db, c)
+
+
+@router.get("/results", response_model=CampaignResultsList)
+def campaign_results_list(ids: str | None = Query(default=None, description="Comma-separated campaign ids; omit for every campaign that has placed calls"), db: Session = Depends(get_db)):
+    """Funnel + hot/warm/cold numbers per campaign, for the Campaign Results page (also used to compare campaigns)."""
+    if ids:
+        try:
+            wanted = [uuid.UUID(x) for x in ids.split(",") if x.strip()][:20]
+        except ValueError:
+            raise HTTPException(status_code=422, detail="ids must be campaign ids separated by commas")
+        stmt = select(Campaign).where(Campaign.id.in_(wanted))
+    else:
+        has_calls = select(Call.campaign_id).where(Call.campaign_id.is_not(None)).distinct()
+        stmt = select(Campaign).where(Campaign.id.in_(has_calls)).order_by(Campaign.created_at.desc()).limit(50)
+    return CampaignResultsList(items=[build_results(db, c) for c in db.scalars(stmt).all()], min_answered_for_ranking=MIN_ANSWERED_FOR_RANKING)
+
+
+@router.patch("/{campaign_id}/lead-rubric", response_model=CampaignOut)
+def update_lead_rubric(campaign_id: uuid.UUID, payload: LeadRubricUpdate, db: Session = Depends(get_db)):
+    """What counts as a hot / warm / cold lead in this campaign. Allowed in any status: it only affects calls scored from now on."""
+    c = _get(db, campaign_id)
+    c.lead_rubric = (payload.lead_rubric or "").strip() or None
+    db.commit()
+    db.refresh(c)
+    return _out(db, c)
+
+
+@router.post("/{campaign_id}/score-leads", response_model=ScoreLeadsResult)
+def score_unscored_leads(campaign_id: uuid.UUID, dry_run: bool = Query(default=False), limit: int = Query(default=50, ge=1, le=100), db: Session = Depends(get_db)):
+    """Scores answered calls of this campaign that have no lead temperature yet (calls made before scoring existed, or
+    where the AI step failed). dry_run only counts them. Each call is one small LLM request; at most `limit` per request."""
+    c = _get(db, campaign_id)
+    agent = db.get(Agent, c.agent_id)
+    base = (
+        select(Call)
+        .where(Call.campaign_id == c.id, Call.disposition == "completed", Call.lead_temperature.is_(None), Call.transcript.is_not(None))
+        .order_by(Call.started_at.desc())
+    )
+    candidates = [call for call in db.scalars(base).all() if lead_scoring.has_conversation(call.transcript)]
+    if dry_run:
+        return ScoreLeadsResult(eligible=len(candidates), scored=0, failed=0, remaining=len(candidates))
+    scored = failed = 0
+    for call in candidates[:limit]:
+        if lead_scoring.score_call(db, call, agent, c.lead_rubric):
+            scored += 1
+            db.commit()
+        else:
+            failed += 1
+            db.rollback()
+    return ScoreLeadsResult(eligible=len(candidates), scored=scored, failed=failed, remaining=max(0, len(candidates) - scored))
 
 
 @router.get("/{campaign_id}", response_model=CampaignOut)

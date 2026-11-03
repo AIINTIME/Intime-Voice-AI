@@ -9,6 +9,7 @@ import { CallTimeline } from "@/features/calls/components/call-timeline";
 import { RecordingPlayer } from "@/features/calls/components/recording-player";
 import { fmtDuration, fmtFullDateTime, dispositionStatus, breachTypes, type Disposition, type BreachType } from "@/features/calls/data/calls";
 import { updateCallBreach, type CallRecord } from "@/features/calls/api/calls";
+import { leadTemperatureLabel, leadTemperatureTone } from "@/features/calls/api/campaign-results";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
 
@@ -376,6 +377,18 @@ export function CallDetailDrawer({
               <p className="font-medium text-ink dark:text-ink-dark">{call.agentName ?? "—"}</p>
             </div>
           </div>
+
+          {call.leadTemperature && (
+            <div>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">Lead rating</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusPill status={leadTemperatureTone[call.leadTemperature]}>{leadTemperatureLabel[call.leadTemperature]}</StatusPill>
+                <span className="text-[12.5px] text-ink dark:text-ink-dark">{call.leadReason ?? ""}</span>
+                <span className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{call.leadSource === "manual" ? "Set by a person" : "Set by AI"}</span>
+                {call.leadConverted && <StatusPill status="success">Converted</StatusPill>}
+              </div>
+            </div>
+          )}
 
           {(call.sttProvider || call.llmProvider || call.ttsProvider) && (
             <div>

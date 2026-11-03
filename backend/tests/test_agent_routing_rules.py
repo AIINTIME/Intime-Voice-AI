@@ -227,7 +227,10 @@ def test_scheduler_leaves_pending_when_agent_has_no_outbound_rule(monkeypatch):
     monkeypatch.setattr(sch, "SessionLocal", lambda: db)
 
     query_mock = MagicMock()
-    query_mock.filter.return_value.order_by.return_value.first.return_value = sc
+    # The scheduler skips a call it can't dial this round and asks for the next one (the second
+    # query adds a "not in skipped" filter); a real database would return nothing else here.
+    query_mock.filter.return_value.order_by.return_value.first.side_effect = [sc, None]
+    query_mock.filter.return_value.filter.return_value.order_by.return_value.first.side_effect = [None]
     db.query.return_value = query_mock
 
     place_call_mock = MagicMock()

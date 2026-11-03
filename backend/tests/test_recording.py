@@ -29,6 +29,11 @@ def _fake_call(**overrides):
         llm_provider=None,
         tts_provider=None,
         extracted_data=None,
+        lead_temperature=None,
+        lead_reason=None,
+        lead_source=None,
+        lead_converted_at=None,
+        campaign_id=None,
         created_at=datetime.now(timezone.utc),
         updated_at=datetime.now(timezone.utc),
     )
