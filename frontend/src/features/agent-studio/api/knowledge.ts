@@ -51,7 +51,7 @@ export function deleteCollection(id: string) {
   return apiRequest<void>(`/api/kb/collections/${id}`, { method: "DELETE" });
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+import { API_BASE_URL } from "@/lib/api/base-url";
 
 export async function uploadDocument(collectionId: string, file: File): Promise<KnowledgeDocumentRecord> {
   const formData = new FormData();
