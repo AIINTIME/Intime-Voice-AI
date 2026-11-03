@@ -29,7 +29,7 @@ import { listCalls, type CallRecord } from "@/features/calls/api/calls";
 import { DateRangeFilter, dateFilterToParams, todayIsoIst, type DateFilterValue } from "@/components/ui/date-range-filter";
 import { GlassSelect } from "@/features/telephony/components/telephony-ui";
 import {
-  callsOutcomes, campaignFunnel, kpis, rankColors,
+  campaignFunnel, kpis, rankColors,
   type CallsOutcomes, type Kpi,
 } from "@/features/dashboard/data/dashboard";
 import type { Locale } from "@/lib/i18n/config";
@@ -267,7 +267,7 @@ function buildRealCallsOutcomes(
   return { range: rangeLabel, labels, series, yMax, yTicks };
 }
 
-function KpiCard({ kpi, label, vsYesterday, rangeTotal }: { kpi: Kpi; label: string; vsYesterday: string; rangeTotal: string }) {
+function KpiCard({ kpi, label, vsYesterday, rangeTotal, loading = false }: { kpi: Kpi; label: string; vsYesterday: string; rangeTotal: string; loading?: boolean }) {
   const Arrow = kpi.delta.dir === "up" ? ArrowUp : ArrowDown;
   const hasComparison = kpi.delta.pct !== "—";
   return (
@@ -278,11 +278,11 @@ function KpiCard({ kpi, label, vsYesterday, rangeTotal }: { kpi: Kpi; label: str
         </span>
         <span>{label}</span>
       </div>
-      <div className="kpi-value">
-        <CountUp value={kpi.value} />
-      </div>
+      <div className="kpi-value">{loading ? <span className="skel skel-value" aria-label="Loading" /> : <CountUp value={kpi.value} />}</div>
       <div className="kpi-delta">
-        {hasComparison ? (
+        {loading ? (
+          <span className="skel skel-line" />
+        ) : hasComparison ? (
           <>
             <span className={`delta-pill ${kpi.delta.good ? "good" : "bad"}`}>
               <Arrow size={12} strokeWidth={2.8} />
@@ -295,7 +295,13 @@ function KpiCard({ kpi, label, vsYesterday, rangeTotal }: { kpi: Kpi; label: str
         )}
       </div>
       <div className="kpi-spark">
-        <Sparkline values={kpi.trend} color={kpi.color} />
+        {loading ? (
+          <span className="skel skel-spark" />
+        ) : (
+          <div className="spark-reveal">
+            <Sparkline values={kpi.trend} color={kpi.color} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -696,6 +702,7 @@ function AlertsCard({ alerts, t }: { alerts: DashboardAlert[] | null; t: TFn }) 
 export default function DashboardPage() {
   const { locale, t } = useLanguage();
   const [trend, setTrend] = useState<{ data: DailyTrendPoint[]; granularity: TrendGranularity } | null>(null);
+  const [trendFailed, setTrendFailed] = useState(false);
   const [dateFilter, setDateFilter] = useState<DateFilterValue>({ mode: "preset", days: 1 });
   const [agents, setAgents] = useState<AgentRecord[]>([]);
   const [agentId, setAgentId] = useState<string>("");
@@ -727,11 +734,12 @@ export default function DashboardPage() {
     let cancelled = false;
     getDailyTrend({ ...dateFilterToTrendParams(dateFilter), agentId: agentId || null, language: language || null, granularity: "auto" })
       .then((res) => {
-        if (!cancelled) setTrend(res);
+        if (cancelled) return;
+        setTrend(res);
+        setTrendFailed(false);
       })
       .catch(() => {
-        // Real data failed to load (e.g. offline) — stays on the mock placeholder below rather
-        // than showing a broken/empty dashboard.
+        if (!cancelled) setTrendFailed(true);
       });
     return () => {
       cancelled = true;
@@ -811,6 +819,8 @@ export default function DashboardPage() {
   const trendData = trend?.data ?? null;
   const granularity = trend?.granularity ?? "day";
   const hasRealData = trendData !== null && trendData.length >= 1;
+  // Only the cards backed by the trend endpoint wait on it; the rest still use placeholder data.
+  const trendLoading = trend === null && !trendFailed;
   const realKpiOverrides = hasRealData ? buildRealKpiOverrides(trendData, isTodayFilter ? "today" : "range") : null;
   const kpiLabel = (k: Kpi): string => {
     if (k.key === "calls") return isTodayFilter ? t("dashboard.kpi.callsToday", "Calls Today") : t("dashboard.kpi.totalCalls", "Total Calls");
@@ -818,12 +828,13 @@ export default function DashboardPage() {
     return entry ? t(entry.i18n, entry.fallback) : k.label;
   };
   const displayKpis = kpis.map((k) => {
+    if (!REAL_KPI_KEYS.includes(k.key as RealKpiKey)) return k;
     const real = realKpiOverrides?.[k.key as RealKpiKey];
-    return real ? { ...k, value: real.value, delta: real.delta, trend: real.trend } : k;
+    return real ? { ...k, value: real.value, delta: real.delta, trend: real.trend } : { ...k, value: "—", delta: NO_COMPARISON_DELTA, trend: [0, 0] };
   });
   // "Today" still plots a trailing week (see dateFilterToTrendParams), so the chart's own chip says so.
   const rangeLabel = isTodayFilter ? presetLabel(7, t) : presetLabel(dateFilter.mode === "custom" ? -1 : dateFilter.days, t);
-  const displayCallsOutcomes = hasRealData ? buildRealCallsOutcomes(trendData, rangeLabel, granularity, locale, t) : callsOutcomes;
+  const displayCallsOutcomes = hasRealData ? buildRealCallsOutcomes(trendData, rangeLabel, granularity, locale, t) : null;
   const granularityNote =
     granularity === "week" ? t("dashboard.chart.weekly", "Showing weekly totals") : granularity === "month" ? t("dashboard.chart.monthly", "Showing monthly totals") : "";
   const chartSub = [t("dashboard.chart.sub", "Volume and conversion trends for the selected period"), granularityNote].filter(Boolean).join(" · ");
@@ -878,6 +889,7 @@ export default function DashboardPage() {
               label={kpiLabel(k)}
               vsYesterday={t("dashboard.kpi.vsYesterday", "vs. yesterday")}
               rangeTotal={t("dashboard.kpi.rangeTotal", "Selected range total")}
+              loading={trendLoading && REAL_KPI_KEYS.includes(k.key as RealKpiKey)}
             />
           ))}
         </section>
@@ -885,7 +897,15 @@ export default function DashboardPage() {
         <section className="grid-3 rise">
           <div className="card card-pad span-chart lift">
             <CardHead icon={<ChartLine size={20} />} title={t("dashboard.chart.title", "Calls & Outcomes")} sub={chartSub} />
-            <CallsChart data={displayCallsOutcomes} ariaLabel={t("dashboard.chart.aria", "Calls and outcomes chart")} />
+            {displayCallsOutcomes ? (
+              <CallsChart data={displayCallsOutcomes} ariaLabel={t("dashboard.chart.aria", "Calls and outcomes chart")} />
+            ) : trendLoading ? (
+              <div className="chart-wrap">
+                <span className="skel skel-chart" aria-label={t("common.loading", "Loading…")} />
+              </div>
+            ) : (
+              <p className="chart-error">{t("dashboard.chart.error", "Couldn't load chart data.")}</p>
+            )}
           </div>
 
           <div className="card card-pad lift">
