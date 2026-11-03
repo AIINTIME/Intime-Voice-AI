@@ -1,24 +1,26 @@
 import type { Metadata } from "next";
-import { Merriweather, Inter, Montserrat } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { AppProviders } from "@/providers";
 
-const merriweather = Merriweather({
-  subsets: ["latin"],
-  weight: ["400", "700", "900"],
+// Self-hosted (variable) fonts: no network access to Google Fonts needed at build time.
+const merriweather = localFont({
+  src: "../fonts/Merriweather-latin.woff2",
+  weight: "300 900",
   variable: "--font-merriweather",
   display: "swap",
 });
 
-const inter = Inter({
-  subsets: ["latin"],
+const inter = localFont({
+  src: "../fonts/Inter-latin.woff2",
+  weight: "100 900",
   variable: "--font-inter",
   display: "swap",
 });
 
-const montserrat = Montserrat({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+const montserrat = localFont({
+  src: "../fonts/Montserrat-latin.woff2",
+  weight: "400 800",
   variable: "--font-montserrat",
   display: "swap",
 });
