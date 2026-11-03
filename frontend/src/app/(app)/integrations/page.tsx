@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Cable, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Cable, Check, Copy, Eye, EyeOff, History, Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { IntegrationsPageHeader, ToolbarRow, ContentRegion, BlueButton } from "@/features/integrations/components/integrations-shell";
 import { Drawer } from "@/components/ui/drawer";
-import { Field, KeyValueRows, MultiSelect, TabPanel } from "@/features/agent-studio/components/agent-builder/tabs/shared";
+import { Field, KeyValueRows, MultiSelect, TabPanel, Toggle } from "@/features/agent-studio/components/agent-builder/tabs/shared";
 import { useT } from "@/lib/i18n/language-provider";
 import { listAgents, type AgentRecord } from "@/features/agent-studio/api/agents";
 import {
@@ -13,14 +13,42 @@ import {
   updateIntegration,
   deleteIntegration,
   testIntegration,
+  listDeliveries,
+  retryDelivery,
+  listConnectorKinds,
+  INTEGRATION_EVENT_TYPES,
+  TICKET_EVENT_TYPES,
+  type ConnectorFieldSpec,
+  type ConnectorKindSpec,
+  type IntegrationDelivery,
   type IntegrationRecord,
   type IntegrationHeader,
 } from "@/features/integrations/api/integrations";
+import { extractErrorDetail } from "@/features/telephony/components/telephony-ui";
 import { PageLoader } from "@/components/ui/loader";
+import { cn } from "@/lib/utils";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 }
+
+const EVENT_LABELS: Record<string, { key: string; label: string; hint: string }> = {
+  "call.ended": { key: "callEnded", label: "Call ended", hint: "Every call that finishes — completed, no answer or failed." },
+  "call.disposition_changed": { key: "dispositionChanged", label: "Disposition changed", hint: "Someone changes a call's disposition in Call History." },
+  "lead.qualified": { key: "leadQualified", label: "Lead qualified", hint: "A call is marked \"Qualified Lead\"." },
+  "ticket.created": { key: "ticketCreated", label: "Support ticket created", hint: "A new ticket is logged in Customer Support." },
+  "ticket.updated": { key: "ticketUpdated", label: "Support ticket updated", hint: "A ticket's status, priority, category or assignee changes." },
+  "ticket.commented": { key: "ticketCommented", label: "Support ticket reply", hint: "A reply is added to a ticket (internal notes are never sent)." },
+};
+
+const inputCls =
+  "rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark";
+
+const STATUS_STYLES: Record<string, string> = {
+  success: "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success",
+  pending: "bg-status-warning-bg text-status-warning-text dark:bg-status-warning/15 dark:text-status-warning",
+  failed: "bg-status-danger-bg text-status-danger-text dark:bg-status-danger/15 dark:text-status-danger",
+};
 
 export default function IntegrationsPage() {
   const t = useT();
@@ -28,44 +56,107 @@ export default function IntegrationsPage() {
   const [agents, setAgents] = useState<AgentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<IntegrationRecord | "new" | null>(null);
+  const [kinds, setKinds] = useState<ConnectorKindSpec[]>([]);
+  const [kind, setKind] = useState("webhook");
+  const [configValues, setConfigValues] = useState<Record<string, string>>({});
+  const [secretValues, setSecretValues] = useState<Record<string, string>>({});
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [headers, setHeaders] = useState<IntegrationHeader[]>([]);
   const [agentIds, setAgentIds] = useState<string[]>([]);
+  const [enabled, setEnabled] = useState(true);
+  const [events, setEvents] = useState<string[]>([...INTEGRATION_EVENT_TYPES]);
+  const [includeTranscript, setIncludeTranscript] = useState(false);
+  const [includeRecording, setIncludeRecording] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [secretVisible, setSecretVisible] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [testingId, setTestingId] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<{ id: string; ok: boolean; message: string } | null>(null);
+  const [logFor, setLogFor] = useState<IntegrationRecord | null>(null);
+  const [deliveries, setDeliveries] = useState<IntegrationDelivery[] | null>(null);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+
+  function fetchIntegrations() {
+    return listIntegrations().then((res) => setIntegrations(res.integrations)).catch(() => setIntegrations([])).finally(() => setLoading(false));
+  }
 
   function refresh() {
     setLoading(true);
-    listIntegrations().then((res) => setIntegrations(res.integrations)).catch(() => setIntegrations([])).finally(() => setLoading(false));
+    fetchIntegrations();
   }
 
   useEffect(() => {
-    refresh();
+    fetchIntegrations(); // `loading` already starts true, so no setState is needed before the first fetch
     listAgents({ pageSize: 100 }).then((res) => setAgents(res.agents)).catch(() => setAgents([]));
+    listConnectorKinds().then((res) => setKinds(res.kinds)).catch(() => setKinds([]));
   }, []);
 
+  /** Defaults for a connector's non-secret fields (e.g. "Create the table: Yes"). */
+  function defaultsFor(spec: ConnectorKindSpec | undefined): Record<string, string> {
+    return Object.fromEntries((spec?.fields ?? []).filter((f) => !f.secret && f.default).map((f) => [f.name, f.default]));
+  }
+
+  function chooseKind(next: string) {
+    setKind(next);
+    setConfigValues(defaultsFor(kinds.find((k) => k.kind === next)));
+    setSecretValues({});
+    setSaveError(null);
+  }
+
   function openNew() {
+    setKind("webhook");
+    setConfigValues({});
+    setSecretValues({});
     setName("");
     setUrl("");
     setHeaders([]);
     setAgentIds([]);
+    setEnabled(true);
+    setEvents([...INTEGRATION_EVENT_TYPES]);
+    setIncludeTranscript(false);
+    setIncludeRecording(false);
+    setSaveError(null);
+    setSecretVisible(false);
     setEditing("new");
   }
 
   function openEdit(integration: IntegrationRecord) {
+    setKind(integration.kind);
+    setConfigValues(integration.config);
+    setSecretValues({});
     setName(integration.name);
     setUrl(integration.url);
     setHeaders(integration.headers);
     setAgentIds(integration.agentIds);
+    setEnabled(integration.enabled);
+    setEvents(integration.events);
+    setIncludeTranscript(integration.includeTranscript);
+    setIncludeRecording(integration.includeRecording);
+    setSaveError(null);
+    setSecretVisible(false);
     setEditing(integration);
   }
 
   async function handleSave() {
     setSaving(true);
+    setSaveError(null);
     try {
-      const input = { name: name.trim(), url: url.trim(), headers, agentIds };
+      const secrets = Object.fromEntries(Object.entries(secretValues).filter(([, v]) => v.trim() !== ""));
+      const input = {
+        name: name.trim(),
+        kind,
+        url: url.trim(),
+        headers,
+        config: configValues,
+        secrets,
+        agentIds,
+        enabled,
+        events,
+        includeTranscript,
+        includeRecording,
+      };
       if (editing === "new") {
         await createIntegration(input);
       } else if (editing) {
@@ -73,8 +164,9 @@ export default function IntegrationsPage() {
       }
       setEditing(null);
       refresh();
-    } catch {
-      // Keep the drawer open with the user's edits intact so they can retry.
+    } catch (err) {
+      // Keep the drawer open with the user's edits intact, and say WHY (e.g. a private URL is refused).
+      setSaveError(extractErrorDetail(err) ?? t("integrations.page.saveError", "Couldn't save this integration."));
     } finally {
       setSaving(false);
     }
@@ -98,8 +190,102 @@ export default function IntegrationsPage() {
     }
   }
 
-  const canSave = name.trim().length > 0 && url.trim().length > 0;
+  function loadDeliveries(integration: IntegrationRecord) {
+    setDeliveries(null);
+    listDeliveries(integration.id)
+      .then((res) => setDeliveries(res.deliveries))
+      .catch(() => setDeliveries([]));
+  }
+
+  function openLog(integration: IntegrationRecord) {
+    setLogFor(integration);
+    loadDeliveries(integration);
+  }
+
+  async function handleRetry(deliveryId: string) {
+    setRetryingId(deliveryId);
+    try {
+      await retryDelivery(deliveryId);
+      if (logFor) loadDeliveries(logFor);
+    } finally {
+      setRetryingId(null);
+    }
+  }
+
+  async function copySecret(secret: string) {
+    try {
+      await navigator.clipboard.writeText(secret);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard blocked (e.g. insecure context) — the secret is still visible to copy by hand.
+    }
+  }
+
+  /** One input of a native connector's form, rendered from the field spec the backend sends. */
+  function renderConnectorField(f: ConnectorFieldSpec) {
+    const value = f.secret ? (secretValues[f.name] ?? "") : (configValues[f.name] ?? "");
+    const set = (v: string) =>
+      f.secret ? setSecretValues((prev) => ({ ...prev, [f.name]: v })) : setConfigValues((prev) => ({ ...prev, [f.name]: v }));
+    const placeholder = f.secret && secretSaved(f) ? t("integrations.page.secretSaved", "•••••••• saved — leave blank to keep") : f.placeholder;
+    let control: ReactNode;
+    if (f.type === "select") {
+      control = (
+        <select value={value} onChange={(e) => set(e.target.value)} className={inputCls}>
+          {f.options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      );
+    } else if (f.type === "textarea") {
+      control = (
+        <textarea
+          rows={6}
+          value={value}
+          onChange={(e) => set(e.target.value)}
+          placeholder={placeholder}
+          spellCheck={false}
+          className={cn(inputCls, "font-mono text-xs")}
+        />
+      );
+    } else {
+      control = (
+        <input
+          type={f.type === "password" ? "password" : f.type === "number" ? "number" : "text"}
+          value={value}
+          onChange={(e) => set(e.target.value)}
+          placeholder={placeholder}
+          autoComplete={f.secret ? "new-password" : "off"}
+          className={inputCls}
+        />
+      );
+    }
+    return (
+      <Field key={f.name} label={`${f.label}${f.required ? " *" : ""}`} hint={f.hint || undefined}>
+        {control}
+      </Field>
+    );
+  }
+
+  function toggleEvent(type: string) {
+    setEvents((prev) => (prev.includes(type) ? prev.filter((e) => e !== type) : [...prev, type]));
+  }
+
+  const editingRecord = editing && editing !== "new" ? editing : null;
+  const isWebhook = kind === "webhook";
+  const kindSpec = kinds.find((k) => k.kind === kind);
+  const secretSaved = (f: ConnectorFieldSpec) => !!editingRecord?.secretFieldsSet.includes(f.name);
+  // A connector is ready once every required field has a value (a saved secret counts when editing).
+  const connectorReady =
+    !!kindSpec &&
+    kindSpec.fields.every(
+      (f) => !f.required || (f.secret ? (secretValues[f.name] ?? "").trim() !== "" || secretSaved(f) : (configValues[f.name] ?? "").trim() !== "")
+    );
+  const canSave = name.trim().length > 0 && events.length > 0 && (isWebhook ? url.trim().length > 0 : connectorReady);
   const headerRows = headers.map((h) => ({ key: h.key, value: h.value }));
+  const kindLabel = (k: string) => (k === "webhook" ? t("integrations.page.kindWebhook", "Webhook") : (kinds.find((x) => x.kind === k)?.label ?? k));
 
   return (
     <>
@@ -132,10 +318,10 @@ export default function IntegrationsPage() {
               <thead>
                 <tr className="text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted [&>th]:bg-[#F1F2F5] [&>th]:px-4 [&>th]:py-3 dark:[&>th]:bg-[#0E0F15]">
                   <th className="w-[20%]">{t("integrations.page.columns.name", "Name")}</th>
-                  <th className="w-[30%]">{t("integrations.page.columns.url", "URL")}</th>
-                  <th className="w-[25%]">{t("integrations.page.columns.agents", "Agents")}</th>
-                  <th className="w-[15%]">{t("integrations.page.columns.createdDate", "Created Date")}</th>
-                  <th className="w-[10%]" />
+                  <th className="w-[28%]">{t("integrations.page.columns.url", "URL")}</th>
+                  <th className="w-[22%]">{t("integrations.page.columns.agents", "Agents")}</th>
+                  <th className="w-[14%]">{t("integrations.page.columns.createdDate", "Created Date")}</th>
+                  <th className="w-[16%]" />
                 </tr>
               </thead>
               <tbody>
@@ -145,7 +331,18 @@ export default function IntegrationsPage() {
                     onClick={() => openEdit(i)}
                     className="cursor-pointer border-t border-ink/10 hover:bg-ink/[0.02] dark:border-white/10 dark:hover:bg-white/[0.02]"
                   >
-                    <td className="truncate px-4 py-3 font-medium text-ink dark:text-ink-dark">{i.name}</td>
+                    <td className="truncate px-4 py-3 font-medium text-ink dark:text-ink-dark">
+                      <span className="flex items-center gap-2">
+                        <span
+                          className={cn("h-2 w-2 shrink-0 rounded-full", i.enabled ? "bg-status-success" : "bg-ink-muted")}
+                          title={i.enabled ? t("integrations.page.active", "Active") : t("integrations.page.paused", "Paused")}
+                        />
+                        <span className="truncate">{i.name}</span>
+                        <span className="shrink-0 rounded-full bg-ink/5 px-2 py-0.5 text-[10.5px] font-semibold text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted">
+                          {kindLabel(i.kind)}
+                        </span>
+                      </span>
+                    </td>
                     <td className="truncate px-4 py-3 font-mono text-xs text-ink-muted dark:text-ink-dark-muted">{i.url}</td>
                     <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">
                       {i.agentNames.length > 0 ? i.agentNames.join(", ") : t("integrations.page.allAgents", "All Agents")}
@@ -154,9 +351,16 @@ export default function IntegrationsPage() {
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                         <button
+                          onClick={() => openLog(i)}
+                          title={t("integrations.page.deliveries", "Delivery log")}
+                          className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600 dark:text-ink-dark-muted"
+                        >
+                          <History size={13} />
+                        </button>
+                        <button
                           onClick={() => handleTest(i.id)}
                           disabled={testingId === i.id}
-                          title={t("integrations.page.test", "Test")}
+                          title={t("integrations.page.test", "Send test event")}
                           className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600 dark:text-ink-dark-muted"
                         >
                           <RefreshCw size={13} className={testingId === i.id ? "animate-spin" : ""} />
@@ -183,37 +387,77 @@ export default function IntegrationsPage() {
         )}
       </ContentRegion>
 
+      {/* ---- add / edit ---- */}
       <Drawer
         open={!!editing}
         onClose={() => setEditing(null)}
         title={editing === "new" ? t("integrations.page.connectExternal", "Connect External") : (editing?.name ?? "")}
-        subtitle={t("integrations.page.drawerSubtitle", "A real webhook — most often an n8n/Zapier/Make endpoint that handles the external system for you.")}
+        subtitle={t(
+          "integrations.page.drawerSubtitle",
+          "Sends signed call events to a webhook — n8n, Make, Zapier or any HTTPS endpoint that handles the external system for you."
+        )}
         width="w-[560px]"
       >
         <TabPanel>
+          <Field
+            label={t("integrations.page.type", "Type")}
+            hint={isWebhook ? t("integrations.page.typeWebhookHint", "Sends signed JSON to any URL — n8n, Make, Zapier, your own service.") : kindSpec?.description}
+          >
+            {editingRecord ? (
+              <p className="px-1 py-2 text-sm font-medium text-ink dark:text-ink-dark">{kindLabel(kind)}</p>
+            ) : (
+              <select value={kind} onChange={(e) => chooseKind(e.target.value)} className={inputCls}>
+                <option value="webhook">{t("integrations.page.typeWebhook", "Webhook — n8n, Make, Zapier or any URL")}</option>
+                {kinds.map((k) => (
+                  <option key={k.kind} value={k.kind}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
           <Field label={t("integrations.page.name", "Name")}>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Salesforce via n8n"
-              className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+              placeholder={isWebhook ? "e.g. Salesforce via n8n" : `e.g. ${kindLabel(kind)} — admissions`}
+              className={inputCls}
               autoFocus
             />
           </Field>
-          <Field label={t("integrations.page.url", "Webhook URL")}>
-            <input
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://n8n.example.com/webhook/leads"
-              className="rounded-xl bg-base px-3 py-2 font-mono text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
-            />
-          </Field>
-          <KeyValueRows
-            label={t("integrations.page.headers", "Headers (for auth tokens, etc.)")}
-            rows={headerRows}
-            onChange={(rows) => setHeaders(rows)}
-            emptyLabel={t("integrations.page.noHeaders", "No headers configured")}
-          />
+          {isWebhook ? (
+            <>
+              <Field
+                label={t("integrations.page.url", "Webhook URL")}
+                hint={t(
+                  "integrations.page.urlHint",
+                  "n8n: Webhook node → Production URL · Make: Custom webhook · Zapier: Webhooks → Catch Hook · or any public HTTPS endpoint."
+                )}
+              >
+                <input
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="https://n8n.example.com/webhook/leads"
+                  className={cn(inputCls, "font-mono")}
+                />
+              </Field>
+              <KeyValueRows
+                label={t("integrations.page.headers", "Headers (for auth tokens, etc.)")}
+                rows={headerRows}
+                onChange={(rows) => setHeaders(rows)}
+                emptyLabel={t("integrations.page.noHeaders", "No headers configured")}
+              />
+            </>
+          ) : kindSpec ? (
+            <>
+              {kindSpec.fields.map(renderConnectorField)}
+              <p className="-mt-2 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                {t("integrations.page.credentialsNote", "Credentials are encrypted before they're saved and are never shown again.")}
+              </p>
+            </>
+          ) : (
+            <PageLoader label={t("common.loading", "Loading…")} />
+          )}
           <MultiSelect
             label={t("integrations.page.agentsLabel", "Agents")}
             selected={agentIds}
@@ -221,6 +465,93 @@ export default function IntegrationsPage() {
             options={agents.map((a) => ({ value: a.id, label: a.name }))}
             hint={t("integrations.page.agentsHint", "Leave empty to apply account-wide, to every agent's data.")}
           />
+
+          <Field label={t("integrations.page.eventsLabel", "Events to send")}>
+            <div className="flex flex-col gap-2">
+              {[...INTEGRATION_EVENT_TYPES, ...(isWebhook ? TICKET_EVENT_TYPES : [])].map((type) => {
+                const meta = EVENT_LABELS[type];
+                return (
+                  <label
+                    key={type}
+                    className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white bg-white/60 p-3 dark:border-white/10 dark:bg-white/[0.04]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={events.includes(type)}
+                      onChange={() => toggleEvent(type)}
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded accent-accent-violet-500"
+                    />
+                    <span>
+                      <span className="block text-sm font-medium text-ink dark:text-ink-dark">
+                        {t(`integrations.page.events.${meta.key}`, meta.label)} <span className="font-mono text-[11px] text-ink-muted dark:text-ink-dark-muted">{type}</span>
+                      </span>
+                      <span className="block text-xs text-ink-muted dark:text-ink-dark-muted">{t(`integrations.page.events.${meta.key}Hint`, meta.hint)}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </Field>
+
+          <Toggle
+            label={t("integrations.page.includeTranscript", "Include the call transcript")}
+            description={t("integrations.page.includeTranscriptHint", "Off by default — transcripts contain what the caller said. Only turn on if the receiver needs it.")}
+            checked={includeTranscript}
+            onChange={setIncludeTranscript}
+          />
+          <Toggle
+            label={t("integrations.page.includeRecording", "Include a recording link")}
+            description={t("integrations.page.includeRecordingHint", "Adds a temporary download link to the call audio (expires after a short time).")}
+            checked={includeRecording}
+            onChange={setIncludeRecording}
+          />
+          <Toggle
+            label={t("integrations.page.enabled", "Enabled")}
+            description={t("integrations.page.enabledHint", "Turn off to pause sending without deleting this integration.")}
+            checked={enabled}
+            onChange={setEnabled}
+          />
+
+          {isWebhook && editingRecord?.signingSecret && (
+            <Field
+              label={t("integrations.page.signingSecret", "Signing secret")}
+              hint={t(
+                "integrations.page.signingSecretHint",
+                "Every request carries an X-Omnibound-Signature header (HMAC-SHA256 of the timestamp and body with this secret). Verify it so only we can trigger your workflow."
+              )}
+            >
+              <div className="flex items-center gap-2">
+                <input
+                  readOnly
+                  value={secretVisible ? editingRecord.signingSecret : "•".repeat(24)}
+                  className={cn(inputCls, "flex-1 font-mono text-xs")}
+                  onFocus={(e) => e.currentTarget.select()}
+                />
+                <button
+                  type="button"
+                  onClick={() => setSecretVisible((v) => !v)}
+                  title={secretVisible ? t("integrations.page.hideSecret", "Hide") : t("integrations.page.revealSecret", "Reveal")}
+                  className="rounded-lg p-2 text-ink-muted hover:bg-ink/5 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                >
+                  {secretVisible ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => copySecret(editingRecord.signingSecret ?? "")}
+                  title={t("integrations.page.copySecret", "Copy")}
+                  className="rounded-lg p-2 text-ink-muted hover:bg-ink/5 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                >
+                  {copied ? <Check size={15} className="text-status-success" /> : <Copy size={15} />}
+                </button>
+              </div>
+            </Field>
+          )}
+
+          {saveError && (
+            <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text dark:text-status-danger">
+              {saveError}
+            </p>
+          )}
         </TabPanel>
 
         <div className="flex justify-end gap-2 border-t border-ink/10 px-6 py-4 dark:border-white/10">
@@ -233,6 +564,63 @@ export default function IntegrationsPage() {
           <BlueButton disabled={!canSave || saving} onClick={handleSave}>
             {saving ? t("common.saving", "Saving...") : t("common.save", "Save")}
           </BlueButton>
+        </div>
+      </Drawer>
+
+      {/* ---- delivery log ---- */}
+      <Drawer
+        open={!!logFor}
+        onClose={() => setLogFor(null)}
+        title={t("integrations.page.deliveries", "Delivery log")}
+        subtitle={logFor ? `${logFor.name} — ${t("integrations.page.deliveriesSub", "the 50 most recent events")}` : undefined}
+        width="w-[640px]"
+        headerActions={
+          <button
+            onClick={() => logFor && loadDeliveries(logFor)}
+            title={t("integrations.page.refresh", "Refresh")}
+            className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10"
+          >
+            <RefreshCw size={15} />
+          </button>
+        }
+      >
+        <div className="px-6 py-4">
+          {deliveries === null ? (
+            <PageLoader label={t("common.loading", "Loading…")} />
+          ) : deliveries.length === 0 ? (
+            <p className="py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+              {t("integrations.page.noDeliveries", "Nothing sent yet. Events appear here when a call ends or a disposition changes.")}
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2.5">
+              {deliveries.map((d) => (
+                <li key={d.id} className="rounded-2xl border border-white bg-white/60 p-3 dark:border-white/10 dark:bg-white/[0.04]">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-semibold text-ink dark:text-ink-dark">{d.eventType}</span>
+                    <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", STATUS_STYLES[d.status])}>{d.status}</span>
+                    <span className="ml-auto text-[11.5px] text-ink-muted dark:text-ink-dark-muted">{fmtDate(d.createdAt)} UTC</span>
+                    {d.status !== "success" && (
+                      <button
+                        onClick={() => handleRetry(d.id)}
+                        disabled={retryingId === d.id}
+                        title={t("integrations.page.retry", "Retry now")}
+                        className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600 disabled:opacity-50 dark:text-ink-dark-muted"
+                      >
+                        <RotateCcw size={13} className={retryingId === d.id ? "animate-spin" : ""} />
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-ink-muted dark:text-ink-dark-muted">
+                    {t("integrations.page.attempts", "Attempts")}: {d.attempts}
+                    {d.responseStatus ? ` · HTTP ${d.responseStatus}` : ""}
+                    {d.status === "pending" && d.attempts > 0 ? ` · ${t("integrations.page.nextAttempt", "next try")} ${fmtDate(d.nextAttemptAt)} UTC` : ""}
+                    {d.error ? ` · ${d.error}` : ""}
+                    {d.status === "success" && d.detail ? ` · ${d.detail}` : ""}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </Drawer>
     </>

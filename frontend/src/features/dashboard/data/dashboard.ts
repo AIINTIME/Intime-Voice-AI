@@ -22,7 +22,9 @@ export interface Series {
 
 export interface CallsOutcomes {
   range: string;
-  labels: { day: string; weekday: string }[];
+  /** `day`/`weekday` are the two axis lines (weekday may be "" for week/month buckets); `full` is
+   *  the tooltip heading for that bucket. */
+  labels: { day: string; weekday: string; full?: string }[];
   series: Series[];
   yMax: number;
   yTicks: number[];

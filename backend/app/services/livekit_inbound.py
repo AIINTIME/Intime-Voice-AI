@@ -18,7 +18,7 @@ from livekit import api
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import LIVEKIT_AGENT_NAME
+from app.config import LIVEKIT_AGENT_NAME, settings
 from app.models.agent_routing_rule import AgentRoutingRule
 from app.models.phone_number import PhoneNumber
 from app.services.livekit_dispatch import build_lk_api
@@ -43,6 +43,68 @@ def resolve_outbound_caller_number(db: Session, agent_id: uuid.UUID | None) -> s
             PhoneNumber.enabled.is_(True),
         )
     )
+
+
+def resolve_outbound_trunk_id(db: Session, number: str | None) -> str | None:
+    """The LiveKit outbound trunk an outbound call presenting `number` as its Caller ID must dial
+    through: the one configured (LIVEKIT_OUTBOUND_TRUNK_IDS) for the carrier that number was bought
+    from. Returns None — meaning "use the default trunk" — for no number, a manually added number,
+    or a carrier with no trunk configured, so existing behaviour is unchanged unless an admin has
+    set a trunk up for that carrier."""
+    if not number:
+        return None
+    provider = db.scalar(select(PhoneNumber.provider).where(PhoneNumber.number == number))
+    if not provider:
+        return None
+    trunk_id = settings.livekit_outbound_trunk_ids.get(provider)
+    if not trunk_id:
+        logger.warning(
+            "OUTBOUND_TRUNK_NOT_CONFIGURED provider=%s number=%s — using the default trunk, which "
+            "the carrier will likely reject for a number it doesn't own. Set LIVEKIT_OUTBOUND_TRUNK_IDS.",
+            provider, number,
+        )
+    return trunk_id or None
+
+
+async def _update_outbound_trunk_numbers(provider: str | None, number: str, *, add: bool) -> str | None:
+    """Adds/removes `number` on the carrier's LiveKit OUTBOUND trunk using a list *delta* (ListUpdate
+    add/remove), never a replace — so it can't clobber numbers that are already on the trunk (the
+    deprecated update_sip_outbound_trunk_fields(numbers=[...]) would). Returns None if there's nothing
+    to do or it worked, otherwise a short message for the user."""
+    trunk_id = settings.livekit_outbound_trunk_ids.get(provider or "")
+    if not trunk_id:
+        return None  # no LiveKit outbound trunk configured for this carrier — nothing to keep in sync
+    lk_api = None
+    try:
+        lk_api = build_lk_api()
+        delta = api.ListUpdate(add=[number]) if add else api.ListUpdate(remove=[number])
+        await lk_api.sip.update_sip_outbound_trunk(
+            api.UpdateSIPOutboundTrunkRequest(sip_trunk_id=trunk_id, update=api.SIPOutboundTrunkUpdate(numbers=delta))
+        )
+        logger.info("LIVEKIT_OUTBOUND_TRUNK_NUMBER_%s number=%s trunk_id=%s", "ADDED" if add else "REMOVED", number, trunk_id)
+        return None
+    except Exception as e:
+        logger.exception("LIVEKIT_OUTBOUND_TRUNK_NUMBER_UPDATE_FAILED add=%s number=%s trunk_id=%s", add, number, trunk_id)
+        return (
+            f"Couldn't {'add it to' if add else 'remove it from'} the LiveKit outbound trunk automatically "
+            f"({type(e).__name__}). {'Add' if add else 'Remove'} {number} {'to' if add else 'from'} that trunk's numbers in LiveKit."
+        )
+    finally:
+        if lk_api is not None:
+            await lk_api.aclose()
+
+
+async def register_outbound_number(provider: str | None, number: str) -> str | None:
+    """Makes a number bought through the app usable for outbound calls with no trip to the LiveKit
+    dashboard: adds it to its carrier's outbound trunk (LIVEKIT_OUTBOUND_TRUNK_IDS). Returns a warning
+    string on failure — callers surface it but never undo the purchase, since the number is already
+    paid for and saved."""
+    return await _update_outbound_trunk_numbers(provider, number, add=True)
+
+
+async def unregister_outbound_number(provider: str | None, number: str) -> None:
+    """Best-effort mirror of register_outbound_number when a number is deleted; never raises."""
+    await _update_outbound_trunk_numbers(provider, number, add=False)
 
 
 async def provision_inbound_number(*, number: str, routing_rule_id: uuid.UUID, label: str | None) -> tuple[str, str]:

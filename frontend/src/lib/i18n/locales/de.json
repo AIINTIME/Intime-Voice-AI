@@ -28,5 +28,130 @@
       "dateFormat": "Datumsformat",
       "timeFormat": "Zeitformat"
     }
+  },
+  "dashboard": {
+    "title": "Executive-Dashboard",
+    "subtitle": "Überblick über Voice-AI-Betrieb, Kampagnenergebnisse und Plattformzustand.",
+    "createCampaign": "Kampagne erstellen",
+    "agent": {
+      "all": "Alle Agenten",
+      "label": "Agent"
+    },
+    "date": {
+      "today": "Heute",
+      "last7": "Letzte 7 Tage",
+      "last30": "Letzte 30 Tage",
+      "allTime": "Gesamter Zeitraum",
+      "custom": "Benutzerdefinierter Zeitraum"
+    },
+    "lang": {
+      "filterActive": "Sprache: {language}",
+      "clear": "Alle Sprachen anzeigen"
+    },
+    "kpi": {
+      "callsToday": "Anrufe heute",
+      "totalCalls": "Anrufe gesamt",
+      "connected": "Verbundene Anrufe",
+      "qualified": "Qualifizierte Leads",
+      "appointments": "Termine",
+      "revenue": "Umsatz",
+      "conversion": "Konversionsrate",
+      "vsYesterday": "ggü. gestern",
+      "rangeTotal": "Summe des gewählten Zeitraums"
+    },
+    "chart": {
+      "title": "Anrufe & Ergebnisse",
+      "sub": "Volumen- und Konversionstrends für den gewählten Zeitraum",
+      "total": "Anrufe gesamt",
+      "connected": "Verbundene Anrufe",
+      "qualified": "Qualifizierte Leads",
+      "daily": "Tagessummen werden angezeigt",
+      "weekly": "Wochensummen werden angezeigt",
+      "monthly": "Monatssummen werden angezeigt",
+      "weekOf": "Woche ab {date}",
+      "aria": "Diagramm zu Anrufen und Ergebnissen"
+    },
+    "funnel": {
+      "title": "Kampagnen-Funnel",
+      "sub": "Von hochgeladenen Kontakten zu konvertierten Kunden",
+      "thisWeek": "Diese Woche",
+      "uploaded": "Hochgeladene Kontakte",
+      "attempted": "Versuchte Anrufe",
+      "connected": "Verbunden",
+      "qualified": "Qualifiziert",
+      "appointments": "Termine",
+      "converted": "Konvertiert"
+    },
+    "langDist": {
+      "title": "Sprachverteilung",
+      "sub": "Anteil der Anrufe nach Agentensprache",
+      "empty": "In diesem Zeitraum gibt es noch keine Anrufe.",
+      "notSet": "Nicht festgelegt",
+      "other": "Sonstige"
+    },
+    "recent": {
+      "title": "Letzte Gespräche",
+      "sub": "Neueste abgeschlossene und laufende Interaktionen",
+      "viewAll": "Alle anzeigen",
+      "contact": "Kontakt",
+      "agent": "Agent",
+      "language": "Sprache",
+      "duration": "Dauer",
+      "outcome": "Ergebnis",
+      "status": "Status",
+      "live": "Live",
+      "pending": "Ausstehend",
+      "completed": "Abgeschlossen",
+      "loading": "Wird geladen…",
+      "none": "Noch keine Anrufe."
+    },
+    "top": {
+      "title": "Top-Agentenleistung",
+      "qualified": "Qualifizierte Leads",
+      "connect": "Verbindungsrate",
+      "empty": "Noch keine ausgehenden Anrufe für die gewählten Filter.",
+      "dials": "{n} Anrufe"
+    },
+    "alerts": {
+      "title": "Warnungen & Ausnahmen",
+      "sub": "Betriebliche Probleme, die Aufmerksamkeit erfordern.",
+      "viewAll": "Alle anzeigen",
+      "empty": "Alles in Ordnung – derzeit keine betrieblichen Probleme.",
+      "dialogTitle": "Alle Warnungen",
+      "close": "Schließen",
+      "high": "Hoch",
+      "medium": "Mittel",
+      "low": "Niedrig",
+      "failed_rate_recent": {
+        "title": "Hohe Rate fehlgeschlagener Anrufe",
+        "detail": "{rate} % der Anrufe sind in den letzten 60 Minuten fehlgeschlagen ({failed} von {total})."
+      },
+      "failed_rate_day": {
+        "title": "Erhöhte Rate fehlgeschlagener Anrufe",
+        "detail": "{rate} % der Anrufe sind in den letzten 24 Stunden fehlgeschlagen ({failed} von {total})."
+      },
+      "no_answer_rate": {
+        "title": "Viele Anrufe blieben unbeantwortet",
+        "detail": "{rate} % der Anrufe der letzten 24 Stunden wurden nicht beantwortet ({count} von {total})."
+      },
+      "low_connect_agent": {
+        "title": "Niedrige Verbindungsrate",
+        "detail": "Agent „{agent}“ hat in den letzten 7 Tagen nur {rate} % von {dials} ausgehenden Anrufen verbunden."
+      },
+      "eval_failures": {
+        "title": "Anrufe bestanden die Bewertung nicht",
+        "detail": "{count} bewertete(r) Anruf/Anrufe der letzten 24 Stunden hat/haben die Bewertung nicht bestanden."
+      },
+      "qualified_leads": {
+        "title": "Neue qualifizierte Leads",
+        "detail": "{count} qualifizierte(r) Lead(s) in den letzten 24 Stunden."
+      }
+    },
+    "time": {
+      "now": "gerade eben",
+      "min": "vor {n} Min.",
+      "hour": "vor {n} Std.",
+      "day": "vor {n} T."
+    }
   }
 }

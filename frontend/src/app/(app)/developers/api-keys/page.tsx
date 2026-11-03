@@ -1,24 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Copy, EllipsisVertical, KeyRound, Link2, Plus, Search, ShieldX, Tag } from "lucide-react";
 import { DevelopersPageHeader, CodeBlock, ScopeChip } from "@/features/developers/components/developers-shell";
 import { MenuItem, PopoverMenu, headerPrimaryButtonCls } from "@/features/calls/components/calls-glass";
-import { DialogFooter, FormField, GlassDialog, GlassSelect, IconField, fieldBase } from "@/features/telephony/components/telephony-ui";
+import { DialogFooter, FormField, GlassDialog, GlassSelect, IconField, extractErrorDetail, fieldBase } from "@/features/telephony/components/telephony-ui";
 import { avatarTone } from "@/features/calls/lib/tones";
+import { PageLoader } from "@/components/ui/loader";
+import { userProfile } from "@/features/settings/data/settings";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
-import {
-  apiKeys as initialApiKeys,
-  apiKeyScopes,
-  type ApiKey,
-  type ApiKeyScope,
-} from "@/features/developers/data/developers";
-
-function genFullKey() {
-  const rand = Array.from({ length: 24 }, () => Math.floor(Math.random() * 36).toString(36)).join("");
-  return `vops_live_${rand}`;
-}
+import { createApiKey, listApiKeys, revokeApiKey, type ApiKey, type ApiScope } from "@/features/developers/api/developers";
 
 function initials(name: string) {
   return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
@@ -28,17 +20,41 @@ const COLS = "minmax(0,1.7fr) minmax(0,1.6fr) minmax(0,1.7fr) minmax(0,1.5fr) mi
 
 export default function ApiKeysPage() {
   const t = useT();
-  const [keys, setKeys] = useState<ApiKey[]>(initialApiKeys);
+  const [keys, setKeys] = useState<ApiKey[]>([]);
+  const [scopeCatalog, setScopeCatalog] = useState<ApiScope[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [generateOpen, setGenerateOpen] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<ApiKey | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Generate flow state
   const [name, setName] = useState("");
-  const [scopes, setScopes] = useState<ApiKeyScope[]>([]);
+  const [scopes, setScopes] = useState<string[]>([]);
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    listApiKeys()
+      .then((res) => {
+        if (cancelled) return;
+        setKeys(res.keys);
+        setScopeCatalog(res.scopes);
+      })
+      .catch((e) => {
+        if (!cancelled) setLoadError(extractErrorDetail(e) ?? "Couldn't load API keys.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -54,31 +70,40 @@ export default function ApiKeysPage() {
     setName("");
     setScopes([]);
     setRevealedKey(null);
+    setActionError(null);
   };
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     if (!name.trim() || scopes.length === 0) return;
-    const fullKey = genFullKey();
-    const newKey: ApiKey = {
-      id: `key_${Date.now()}`,
-      name: name.trim(),
-      keyPrefix: fullKey.slice(0, 14),
-      scopes,
-      createdBy: "Mainak Chaudhuri",
-      createdAt: new Date().toISOString(),
-      lastUsedAt: null,
-      status: "active",
-    };
-    setKeys((prev) => [newKey, ...prev]);
-    setRevealedKey(fullKey);
+    setBusy(true);
+    setActionError(null);
+    try {
+      // The server makes the key, stores only its hash and hands the full key back this one time.
+      const res = await createApiKey({ name: name.trim(), scopes, createdBy: userProfile.name });
+      setKeys((prev) => [res.key, ...prev]);
+      setRevealedKey(res.fullKey);
+    } catch (e) {
+      setActionError(extractErrorDetail(e) ?? t("developers.apiKeys.modal.generateError", "Couldn't generate the key."));
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const toggleScope = (s: ApiKeyScope) => setScopes((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
+  const toggleScope = (s: string) => setScopes((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
 
-  const handleRevoke = () => {
+  const handleRevoke = async () => {
     if (!revokeTarget) return;
-    setKeys((prev) => prev.map((k) => (k.id === revokeTarget.id ? { ...k, status: "revoked" } : k)));
-    setRevokeTarget(null);
+    setBusy(true);
+    setActionError(null);
+    try {
+      const updated = await revokeApiKey(revokeTarget.id);
+      setKeys((prev) => prev.map((k) => (k.id === updated.id ? updated : k)));
+      setRevokeTarget(null);
+    } catch (e) {
+      setActionError(extractErrorDetail(e) ?? t("developers.apiKeys.modal.revokeError", "Couldn't revoke the key."));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const daysAgo = (iso: string) => {
@@ -143,7 +168,13 @@ export default function ApiKeysPage() {
           </div>
 
           <div className="scrollbar-thin min-h-0 overflow-y-auto">
-            {filtered.length === 0 ? (
+            {loading ? (
+              <PageLoader label={t("common.loading", "Loading…")} />
+            ) : loadError ? (
+              <p role="alert" className="px-6 py-14 text-center text-sm text-status-danger-text dark:text-status-danger">
+                {loadError}
+              </p>
+            ) : filtered.length === 0 ? (
               <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
                 <KeyRound className="text-ink-muted dark:text-ink-dark-muted" size={28} />
                 <p className="max-w-md text-sm text-ink-muted dark:text-ink-dark-muted">
@@ -259,7 +290,7 @@ export default function ApiKeysPage() {
           revealedKey ? (
             <DialogFooterDone onClick={closeGenerate} label={t("developers.apiKeys.modal.done", "Done")} />
           ) : (
-            <DialogFooter onCancel={closeGenerate} onConfirm={handleGenerate} disabled={!name.trim() || scopes.length === 0} confirmLabel={t("developers.apiKeys.modal.generateKey", "Generate Key")} />
+            <DialogFooter onCancel={closeGenerate} onConfirm={handleGenerate} saving={busy} disabled={!name.trim() || scopes.length === 0} confirmLabel={t("developers.apiKeys.modal.generateKey", "Generate Key")} />
           )
         }
       >
@@ -294,16 +325,19 @@ export default function ApiKeysPage() {
             </FormField>
             <FormField label={t("developers.apiKeys.modal.scopes", "Scopes")} required>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {apiKeyScopes.map((s) => {
+                {scopeCatalog.map((s) => {
                   const on = scopes.includes(s.value);
                   return (
                     <button
                       key={s.value}
                       type="button"
+                      disabled={!s.available}
+                      title={s.description}
                       onClick={() => toggleScope(s.value)}
                       aria-pressed={on}
                       className={cn(
                         "flex items-center gap-3 rounded-[12px] border px-3 py-2.5 text-left transition-colors",
+                        !s.available && "cursor-not-allowed opacity-50",
                         on
                           ? "border-accent-violet-500/45 bg-accent-blue-500/10"
                           : "border-white bg-white/60 hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
@@ -319,13 +353,20 @@ export default function ApiKeysPage() {
                       </span>
                       <span className="min-w-0">
                         <code className="block truncate font-mono text-[12.5px] text-ink dark:text-ink-dark">{s.value}</code>
-                        <span className="block truncate text-[12px] text-ink-muted dark:text-ink-dark-muted">{s.label}</span>
+                        <span className="block truncate text-[12px] text-ink-muted dark:text-ink-dark-muted">
+                          {s.available ? s.label : t("developers.apiKeys.modal.comingSoon", "Coming soon")}
+                        </span>
                       </span>
                     </button>
                   );
                 })}
               </div>
             </FormField>
+            {actionError && (
+              <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text dark:text-status-danger">
+                {actionError}
+              </p>
+            )}
           </>
         )}
       </GlassDialog>
@@ -338,7 +379,7 @@ export default function ApiKeysPage() {
         width="max-w-[480px]"
         title={t("developers.apiKeys.modal.revokeTitle", "Revoke API Key")}
         subtitle={revokeTarget?.name}
-        footer={<DialogFooter danger onCancel={() => setRevokeTarget(null)} onConfirm={handleRevoke} confirmLabel={t("developers.apiKeys.modal.revokeKey", "Revoke Key")} />}
+        footer={<DialogFooter danger onCancel={() => setRevokeTarget(null)} onConfirm={handleRevoke} saving={busy} confirmLabel={t("developers.apiKeys.modal.revokeKey", "Revoke Key")} />}
       >
         <p className="text-[14px] text-ink dark:text-ink-dark">
           {t(
@@ -346,6 +387,11 @@ export default function ApiKeysPage() {
             "Any system currently using this key will start failing immediately. This action is irreversible — a revoked key cannot be reactivated; a new key must be generated instead."
           )}
         </p>
+        {actionError && revokeTarget && (
+          <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text dark:text-status-danger">
+            {actionError}
+          </p>
+        )}
       </GlassDialog>
     </>
   );

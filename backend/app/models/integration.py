@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, String, func, text
+from sqlalchemy import JSON, Boolean, DateTime, String, Text, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -25,6 +25,26 @@ class Integration(Base):
     url: Mapped[str] = mapped_column(String, nullable=False)
     headers: Mapped[list] = mapped_column(JSON, nullable=False, server_default="[]")  # [{key, value}]
     agent_ids: Mapped[list] = mapped_column(JSON, nullable=False, server_default="[]")  # list of agent id strings
+
+    # Outbound event delivery (app/services/integration_events.py). Call events are POSTed to `url`
+    # as signed JSON for every event type in `events`, via the integration_deliveries outbox.
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    events: Mapped[list] = mapped_column(JSON, nullable=False)  # subset of integration_events.EVENT_TYPES
+    # Transcripts and recordings are personal data — off unless the owner opts in per integration.
+    include_transcript: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    include_recording: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    # Key for the X-Omnibound-Signature HMAC; generated on create (lazily for any older row).
+    signing_secret: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    # What this integration delivers to: "webhook" (url + headers above) or a native connector
+    # key from app/services/connectors (salesforce | microsoft365 | google_drive | mysql | sqlserver).
+    kind: Mapped[str] = mapped_column(String, nullable=False, server_default="webhook")
+    # Connector settings that aren't secret (instance URL, folder id, table name, ...).
+    config: Mapped[dict] = mapped_column(JSON, nullable=False, server_default="{}")
+    # Connector credentials as a Fernet token (app/services/secret_box.py) — never stored in plaintext
+    # and never returned by the API (only which fields are set is).
+    secrets_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

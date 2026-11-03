@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Filter, Pencil, Phone, PhoneCall, Plus, Search, Tag, Trash2 } from "lucide-react";
+import { ChevronRight, Filter, Pencil, Phone, PhoneCall, Plus, Search, ShoppingCart, Tag, Trash2 } from "lucide-react";
 import { TelephonyPageHeader } from "@/features/telephony/components/telephony-shell";
 import {
   createPhoneNumber,
@@ -12,6 +12,7 @@ import {
 } from "@/features/telephony/api/phone-numbers";
 import { deleteAgentRoutingRule, listAgentRoutingRules, type AgentRoutingRuleRecord } from "@/features/telephony/api/agent-routing-rules";
 import { listAgents, type AgentRecord } from "@/features/agent-studio/api/agents";
+import { BuyNumbersDialog } from "@/features/telephony/components/buy-numbers-dialog";
 import { MappingTable } from "@/features/telephony/components/mapping-table";
 import { RoutingRuleModal } from "@/features/telephony/components/routing-rule-modal";
 import {
@@ -44,6 +45,8 @@ export default function PhoneNumbersPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [filterOpen, setFilterOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [buyOpen, setBuyOpen] = useState(false);
+  const [buyWarning, setBuyWarning] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
@@ -197,6 +200,14 @@ export default function PhoneNumbersPage() {
             <button type="button" onClick={() => setAddOpen(true)} className={cn(primaryButtonCls, "h-12 w-full")}>
               <Plus size={16} /> {t("telephony.phoneNumbers.addNumber", "Add Phone Number")}
             </button>
+            <button type="button" onClick={() => setBuyOpen(true)} className={cn(glassButtonCls, "h-12 w-full")}>
+              <ShoppingCart size={16} /> {t("telephony.phoneNumbers.buyNumbers", "Buy Phone Numbers")}
+            </button>
+            {buyWarning && (
+              <p role="status" className="rounded-[12px] border border-status-warning/30 bg-status-warning/10 px-3 py-2 text-[12.5px] text-status-warning-text dark:text-status-warning">
+                {buyWarning}
+              </p>
+            )}
 
             <ul className="scrollbar-thin -mx-1 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto px-1 py-1">
               {numbers.length === 0 && (
@@ -356,6 +367,16 @@ export default function PhoneNumbersPage() {
         onClose={() => setAddOpen(false)}
         onSaved={(n) => {
           setSelectedId(n.id);
+          reload();
+        }}
+      />
+      <BuyNumbersDialog
+        open={buyOpen}
+        onClose={() => setBuyOpen(false)}
+        onPurchased={({ number, warning }) => {
+          // A bought number lands in the same list as a manually added one, ready for Add Mapping.
+          setBuyWarning(warning);
+          setSelectedId(number.id);
           reload();
         }}
       />

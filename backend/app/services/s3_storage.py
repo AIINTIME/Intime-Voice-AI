@@ -65,6 +65,22 @@ def delete_kb_object(object_key: str) -> None:
         logger.exception("S3_KB_DOCUMENT_DELETE_FAILED key=%s", object_key)
 
 
+def ticket_attachment_object_key(ticket_id: uuid.UUID, attachment_id: uuid.UUID, safe_name: str) -> str:
+    return f"{settings.s3_ticket_attachments_prefix}/{ticket_id}/{attachment_id}_{safe_name}"
+
+
+def upload_ticket_attachment(object_key: str, data: bytes) -> None:
+    """Raises on failure — the ticket upload route turns that into an error for the user."""
+    _client().put_object(Bucket=settings.s3_bucket, Key=object_key, Body=data)
+
+
+def delete_ticket_object(object_key: str) -> None:
+    try:
+        _client().delete_object(Bucket=settings.s3_bucket, Key=object_key)
+    except Exception:
+        logger.exception("S3_TICKET_ATTACHMENT_DELETE_FAILED key=%s", object_key)
+
+
 def presigned_recording_url(object_key: str, *, download_filename: str | None = None) -> str | None:
     """Returns None (not a raised exception) on any failure — a missing/misconfigured bucket, or
     an object that doesn't exist yet (e.g. Egress hasn't finished uploading), must not break

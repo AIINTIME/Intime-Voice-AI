@@ -3,14 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, Check, Code2, Copy, Eye, EyeOff, KeyRound, Webhook } from "lucide-react";
+import { Boxes, Check, Code2, Copy, Eye, EyeOff, KeyRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TopBar } from "@/components/layout/top-bar";
 import { useT } from "@/lib/i18n/language-provider";
 
+// Webhooks are not a tab here: they're managed in Integrations (one real engine, one place).
 const subTabs = [
   { key: "apiKeys", label: "API Keys", href: "/developers/api-keys", icon: KeyRound },
-  { key: "webhooks", label: "Webhooks", href: "/developers/webhooks", icon: Webhook },
   { key: "mcp", label: "MCP", href: "/developers/mcp", icon: Boxes },
 ];
 

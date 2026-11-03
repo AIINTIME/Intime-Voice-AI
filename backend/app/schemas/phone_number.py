@@ -25,3 +25,39 @@ class PhoneNumberOut(CamelModel):
 
 class PhoneNumberListResponse(CamelModel):
     numbers: list[PhoneNumberOut]
+
+
+class NumberProviderOut(CamelModel):
+    """The carrier the "Buy Phone Numbers" pop-up currently talks to, and whether it's usable."""
+
+    key: str
+    label: str
+    configured: bool
+    missing: list[str]  # settings still unset when not configured
+
+
+class CountryOut(CamelModel):
+    code: str
+    name: str
+
+
+class AvailableNumberOut(CamelModel):
+    number: str
+    country: str
+    region: str | None
+    locality: str | None
+    number_type: str | None
+    monthly_fee: float | None
+    setup_fee: float | None
+    currency: str | None
+    needs_verification: bool
+
+
+class PurchaseRequest(CamelModel):
+    number: str  # E.164
+    label: str | None = None
+
+
+class PurchaseResponse(CamelModel):
+    number: PhoneNumberOut
+    warning: str | None = None  # bought and saved, but a follow-up step (SIP trunk attach) failed

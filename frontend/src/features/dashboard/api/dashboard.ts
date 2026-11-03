@@ -83,12 +83,16 @@ export function getCallVolume(agentId?: string | null, hours = 24) {
   return apiRequest<{ data: CallVolumePoint[] }>(`/api/dashboard/call-volume?${query.toString()}`);
 }
 
+export type TrendGranularity = "day" | "week" | "month";
+
 export interface DailyTrendParams {
   days?: number;
   startDate?: string;
   endDate?: string;
   agentId?: string | null;
   language?: string | null;
+  /** "auto" lets the server roll wide ranges up into weeks/months; the response says what it chose. */
+  granularity?: TrendGranularity | "auto";
 }
 
 export function getDailyTrend(params: DailyTrendParams = {}) {
@@ -101,7 +105,8 @@ export function getDailyTrend(params: DailyTrendParams = {}) {
   }
   if (params.agentId) query.set("agent_id", params.agentId);
   if (params.language) query.set("language", params.language);
-  return apiRequest<{ data: DailyTrendPoint[] }>(`/api/dashboard/daily-trend?${query.toString()}`);
+  if (params.granularity) query.set("granularity", params.granularity);
+  return apiRequest<{ data: DailyTrendPoint[]; granularity: TrendGranularity }>(`/api/dashboard/daily-trend?${query.toString()}`);
 }
 
 export function getCountryVolume(params: DashboardFilterParams) {
@@ -140,18 +145,52 @@ export function getAgentLeaderboard(params: DashboardFilterParams & { limit?: nu
     query.set("since_days", String(params.sinceDays));
   }
   if (params.language) query.set("language", params.language);
+  if (params.agentId) query.set("agent_id", params.agentId);
   if (params.limit) query.set("limit", String(params.limit));
   const qs = query.toString();
   return apiRequest<{ data: AgentLeaderboardItem[] }>(`/api/dashboard/agent-leaderboard${qs ? `?${qs}` : ""}`);
 }
 
-export interface FailedCallRateAlertItem {
-  id: string;
-  title: string;
-  detail: string;
-  severity: "High" | "Medium" | "Low";
+export interface LanguageShareItem {
+  /** Agent.primary_language; "" = calls by agents with no language set; "__other__" = the rolled-up tail. */
+  language: string;
+  calls: number;
+  pct: number;
 }
 
-export function getFailedCallRateAlert() {
-  return apiRequest<{ alert: FailedCallRateAlertItem | null }>(`/api/dashboard/failed-call-rate-alert`);
+export function getLanguageDistribution(params: DashboardFilterParams = {}) {
+  const query = new URLSearchParams();
+  if (params.startDate && params.endDate) {
+    query.set("start_date", params.startDate);
+    query.set("end_date", params.endDate);
+  } else if (params.sinceDays) {
+    query.set("since_days", String(params.sinceDays));
+  }
+  if (params.agentId) query.set("agent_id", params.agentId);
+  const qs = query.toString();
+  return apiRequest<{ data: LanguageShareItem[]; totalCalls: number }>(`/api/dashboard/language-distribution${qs ? `?${qs}` : ""}`);
+}
+
+export type DashboardAlertCode =
+  | "failed_rate_recent"
+  | "failed_rate_day"
+  | "no_answer_rate"
+  | "low_connect_agent"
+  | "eval_failures"
+  | "qualified_leads";
+
+export interface DashboardAlert {
+  id: string;
+  code: DashboardAlertCode;
+  severity: "High" | "Medium" | "Low";
+  /** English fallback text — the page translates by `code` + `params` and only falls back to these. */
+  title: string;
+  detail: string;
+  time: string;
+  params: Record<string, string | number>;
+}
+
+export function getDashboardAlerts(agentId?: string | null) {
+  const qs = agentId ? `?agent_id=${encodeURIComponent(agentId)}` : "";
+  return apiRequest<{ data: DashboardAlert[] }>(`/api/dashboard/alerts${qs}`);
 }

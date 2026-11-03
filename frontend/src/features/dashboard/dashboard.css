@@ -215,9 +215,12 @@
 .dashboard-page .bar-track { height: 8px; background: rgba(70, 120, 190, 0.16); border-radius: 999px; overflow: hidden; flex: 1; box-shadow: inset 0 1px 2px rgba(37, 99, 235, 0.1); }
 .dark .dashboard-page .bar-track { background: rgba(255, 255, 255, 0.08); box-shadow: none; }
 .dashboard-page .bar-fill { height: 100%; border-radius: 999px; transform-origin: left; animation: dash-grow-x 0.9s var(--ease) both; max-width: 100%; }
-.dashboard-page .lang-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; flex: 1; }
-.dashboard-page .lang-list li { display: grid; grid-template-columns: 96px 1fr 36px; align-items: center; gap: 10px; }
-.dashboard-page .lang-name { color: var(--text-2); font-size: 13px; white-space: nowrap; }
+.dashboard-page .lang-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 16px; flex: none; }
+.dashboard-page .lang-list li { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 10px; }
+.dashboard-page .lang-name { color: var(--text-2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dashboard-page .lang-empty, .dashboard-page .alerts-empty { color: var(--muted); font-size: 13px; padding: 4px; }
+.dashboard-page .alerts-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; min-height: 200px; }
+.dashboard-page .alerts-empty p { margin: 0; }
 .dashboard-page .lang-pct { text-align: right; font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* ---------- table ---------- */
@@ -242,11 +245,16 @@
 .dashboard-page .badge.is-live::before { content: ""; position: absolute; left: 9px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: currentColor; animation: dash-pulse-dot 1.6s ease-in-out infinite; }
 
 /* ---------- ranking ---------- */
-.dashboard-page .rank-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; flex: 1; }
+/* Rows stack from the top at a fixed rhythm — they used to be spread with space-between, which
+   stretched two or three agents apart across the whole card height. */
+.dashboard-page .rank-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 16px; flex: none; }
 .dashboard-page .rank-list li {
   display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; grid-template-areas: "num name val" "num bar bar";
-  column-gap: 12px; row-gap: 8px; align-items: center;
+  column-gap: 12px; row-gap: 7px; align-items: center;
 }
+.dashboard-page .rank-name { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.dashboard-page .rank-name b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dashboard-page .rank-name small { color: var(--muted); font-size: 11px; }
 .dashboard-page .rank-num { grid-area: num; }
 .dashboard-page .rank-name { grid-area: name; }
 .dashboard-page .rank-val { grid-area: val; text-align: right; }
@@ -254,8 +262,8 @@
 .dashboard-page .rank-num { width: 32px; height: 32px; border-radius: 50%; background: rgba(255, 255, 255, 0.8); color: var(--primary-600); font-weight: 700; display: grid; place-items: center; flex-shrink: 0; border: 1px solid rgba(37, 99, 235, 0.2); box-shadow: 0 3px 10px rgba(37, 99, 235, 0.12); }
 .dark .dashboard-page .rank-num { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.12); box-shadow: none; }
 .dashboard-page .rank-num.first { background: var(--grad); color: #fff; border-color: transparent; box-shadow: 0 6px 14px rgba(37, 99, 235, 0.4); }
-.dashboard-page .rank-name { font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dashboard-page .rank-val { font-size: 13px; font-variant-numeric: tabular-nums; }
+.dashboard-page .rank-name { font-size: 13px; color: var(--text-2); }
+.dashboard-page .rank-val { font-size: 14px; font-variant-numeric: tabular-nums; }
 
 /* ---------- alerts ---------- */
 .dashboard-page .alerts-card { display: flex; flex-direction: column; min-height: 360px; }
@@ -291,7 +299,7 @@
   .dashboard-page .grid-3 { gap: 12px; margin-bottom: 12px; }
   .dashboard-page .funnel { grid-template-columns: minmax(96px, 0.8fr) minmax(0, 1fr); gap: 10px; }
   .dashboard-page .card-head { flex-wrap: wrap; }
-  .dashboard-page .lang-list li { grid-template-columns: 92px 1fr 36px; }
+  .dashboard-page .lang-list li { grid-template-columns: 92px 1fr 44px; }
   .dashboard-page .table-scroll { margin: 0; padding: 0; overflow: visible; }
   .dashboard-page .card-pad { padding: 16px; }
 

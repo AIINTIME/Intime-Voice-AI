@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models.agent import Agent
 from app.models.call import Call
+from app.services.integration_events import emit_call_ended
 
 logger = logging.getLogger("call_guard")
 
@@ -95,6 +96,7 @@ def reap_stale_active_call(db: Session) -> None:
     for call in stale:
         call.disposition = "failed"
         call.ended_at = datetime.now(timezone.utc)
+        emit_call_ended(db, call)
         logger.warning("[call=%s] STALE_CALL_REAPED age_minutes=%s", call.id, settings.max_call_age_minutes)
     if stale:
         db.commit()

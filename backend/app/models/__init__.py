@@ -8,8 +8,24 @@ from app.models.playground_session import PlaygroundSession
 from app.models.regression import RegressionRun, RegressionRunResult, RegressionScenario
 from app.models.evaluator import Evaluator
 from app.models.integration import Integration
+from app.models.integration_delivery import IntegrationDelivery
+from app.models.api_key import ApiAuditLog, ApiKey
+from app.models.developer_setting import DeveloperSetting
+from app.models.mcp_connection import McpConnection
+from app.models.campaign import Campaign, CampaignContact
+from app.models.support_ticket import SupportTicket, SupportTicketAttachment, SupportTicketComment, SupportTicketEvent
 
 __all__ = [
+    "Campaign",
+    "CampaignContact",
+    "SupportTicket",
+    "SupportTicketAttachment",
+    "SupportTicketComment",
+    "SupportTicketEvent",
+    "McpConnection",
+    "ApiAuditLog",
+    "ApiKey",
+    "DeveloperSetting",
     "Contact",
     "ContactAuditLog",
     "Agent",
@@ -25,4 +41,5 @@ __all__ = [
     "RegressionRunResult",
     "Evaluator",
     "Integration",
+    "IntegrationDelivery",
 ]

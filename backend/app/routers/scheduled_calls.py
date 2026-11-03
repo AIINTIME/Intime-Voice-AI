@@ -13,8 +13,9 @@ from app.models.contact import Contact
 from app.models.scheduled_call import ScheduledCall
 from app.schemas.scheduled_call import ScheduleCallsRequest, ScheduleCallsResponse, ScheduledCallResult
 from app.services import livekit_dispatch
+from app.services.integration_events import emit_call_ended
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot, within_outbound_window
-from app.services.livekit_inbound import resolve_outbound_caller_number
+from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
 
 logger = logging.getLogger("scheduled_calls")
 
@@ -138,16 +139,23 @@ def dial_or_queue(
 
     logger.info("[call=%s] LIVEKIT_REQUEST_SENT", call.id)
     try:
-        result = livekit_dispatch.place_call_sync(to=phone, call_id=call.id, from_number=from_number)
+        result = livekit_dispatch.place_call_sync(
+            to=phone,
+            call_id=call.id,
+            from_number=from_number,
+            trunk_id=resolve_outbound_trunk_id(db, from_number),
+        )
     except livekit_dispatch.LiveKitNotConfigured as e:
         call.disposition = "failed"
         call.ended_at = datetime.now(timezone.utc)
+        emit_call_ended(db, call)
         db.commit()
         logger.warning("[call=%s] LIVEKIT_REQUEST_FAILED: %s", call.id, e)
         return ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)), dialed_this_request
     except Exception as e:
         call.disposition = "failed"
         call.ended_at = datetime.now(timezone.utc)
+        emit_call_ended(db, call)
         db.commit()
         logger.exception("[call=%s] LIVEKIT_REQUEST_FAILED", call.id)
         return ScheduledCallResult(contact_id=contact_id, status="failed", error=str(e)), dialed_this_request

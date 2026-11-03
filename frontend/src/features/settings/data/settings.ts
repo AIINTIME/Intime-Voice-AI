@@ -162,7 +162,7 @@ export const connectorsSummary: ConnectorSummary[] = [
   { name: "Salesforce", type: "CRM", status: "disconnected", lastChecked: "2 days ago", manageHref: "/integrations" },
   { name: "WhatsApp Business", type: "Omnichannel", status: "connected", lastChecked: "1 min ago", manageHref: "/integrations" },
   { name: "Email Channel", type: "Omnichannel", status: "connected", lastChecked: "5 min ago", manageHref: "/integrations" },
-  { name: "Secondary SIP Carrier — Airtel", type: "Secondary Carrier", status: "connected", lastChecked: "8 min ago", manageHref: "/calls/sip-trunk" },
+  { name: "Secondary SIP Carrier — Airtel", type: "Secondary Carrier", status: "connected", lastChecked: "8 min ago", manageHref: "/telephony/phone-numbers" },
   { name: "Knowledge Base MCP", type: "MCP", status: "connected", lastChecked: "2 min ago", manageHref: "/developers/mcp" },
   { name: "CRM Sync MCP", type: "MCP", status: "degraded", lastChecked: "14 min ago", manageHref: "/developers/mcp" },
 ];

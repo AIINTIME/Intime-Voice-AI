@@ -55,6 +55,14 @@ livekit-plugins-silero==1.8.2
 livekit-plugins-ai-coustics==0.3.2
 livekit-plugins-noise-cancellation==0.3.2
 
+# Integration connectors (app/services/connectors/): credential encryption (Fernet), RS256 JWT for the
+# Google service-account login, and the MySQL / SQL Server drivers used through SQLAlchemy. All but the
+# two drivers were already installed transitively; they're listed here because the code imports them directly.
+cryptography>=43
+PyJWT>=2.8
+pymysql>=1.1
+pymssql>=2.3
+
 # Call recording (Calls tab) — generates short-lived presigned GET URLs for playback from the
 # private S3 bucket LiveKit's own Egress uploads recordings to (app/services/s3_storage.py).
 boto3==1.35.36

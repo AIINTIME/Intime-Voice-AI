@@ -28,5 +28,130 @@
       "dateFormat": "Date Format",
       "timeFormat": "Time Format"
     }
+  },
+  "dashboard": {
+    "title": "Executive Dashboard",
+    "subtitle": "Overview of voice AI operations, campaign outcomes and platform health.",
+    "createCampaign": "Create Campaign",
+    "agent": {
+      "all": "All Agents",
+      "label": "Agent"
+    },
+    "date": {
+      "today": "Today",
+      "last7": "Last 7 days",
+      "last30": "Last 30 days",
+      "allTime": "All Time",
+      "custom": "Custom Range"
+    },
+    "lang": {
+      "filterActive": "Language: {language}",
+      "clear": "Show all languages"
+    },
+    "kpi": {
+      "callsToday": "Calls Today",
+      "totalCalls": "Total Calls",
+      "connected": "Connected Calls",
+      "qualified": "Qualified Leads",
+      "appointments": "Appointments",
+      "revenue": "Revenue",
+      "conversion": "Conversion Rate",
+      "vsYesterday": "vs. yesterday",
+      "rangeTotal": "Selected range total"
+    },
+    "chart": {
+      "title": "Calls & Outcomes",
+      "sub": "Volume and conversion trends for the selected period",
+      "total": "Total Calls",
+      "connected": "Connected Calls",
+      "qualified": "Qualified Leads",
+      "daily": "Showing daily totals",
+      "weekly": "Showing weekly totals",
+      "monthly": "Showing monthly totals",
+      "weekOf": "Week of {date}",
+      "aria": "Calls and outcomes chart"
+    },
+    "funnel": {
+      "title": "Campaign Funnel",
+      "sub": "From uploaded contacts to converted customers",
+      "thisWeek": "This Week",
+      "uploaded": "Uploaded Contacts",
+      "attempted": "Calls Attempted",
+      "connected": "Connected",
+      "qualified": "Qualified",
+      "appointments": "Appointments",
+      "converted": "Converted"
+    },
+    "langDist": {
+      "title": "Language Distribution",
+      "sub": "Share of calls by agent language",
+      "empty": "No calls in this period yet.",
+      "notSet": "Not set",
+      "other": "Other"
+    },
+    "recent": {
+      "title": "Recent Conversations",
+      "sub": "Latest completed and in-progress interactions",
+      "viewAll": "View all",
+      "contact": "Contact",
+      "agent": "Agent",
+      "language": "Language",
+      "duration": "Duration",
+      "outcome": "Outcome",
+      "status": "Status",
+      "live": "Live",
+      "pending": "Pending",
+      "completed": "Completed",
+      "loading": "Loading…",
+      "none": "No calls yet."
+    },
+    "top": {
+      "title": "Top Agent Performance",
+      "qualified": "Qualified Leads",
+      "connect": "Connect Rate",
+      "empty": "No outbound calls yet for the selected filters.",
+      "dials": "{n} calls"
+    },
+    "alerts": {
+      "title": "Alerts & Exceptions",
+      "sub": "Operational issues requiring attention.",
+      "viewAll": "View all",
+      "empty": "All clear — no operational issues right now.",
+      "dialogTitle": "All alerts",
+      "close": "Close",
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low",
+      "failed_rate_recent": {
+        "title": "High failed call rate",
+        "detail": "{rate}% of calls failed in the last 60 minutes ({failed} of {total})."
+      },
+      "failed_rate_day": {
+        "title": "Elevated failed call rate",
+        "detail": "{rate}% of calls failed in the last 24 hours ({failed} of {total})."
+      },
+      "no_answer_rate": {
+        "title": "Many calls went unanswered",
+        "detail": "{rate}% of calls in the last 24 hours had no answer ({count} of {total})."
+      },
+      "low_connect_agent": {
+        "title": "Low connect rate",
+        "detail": "Agent '{agent}' connected only {rate}% of {dials} outbound calls in the last 7 days."
+      },
+      "eval_failures": {
+        "title": "Calls failed evaluation",
+        "detail": "{count} graded call(s) in the last 24 hours did not pass their evaluator."
+      },
+      "qualified_leads": {
+        "title": "New qualified leads",
+        "detail": "{count} qualified lead(s) in the last 24 hours."
+      }
+    },
+    "time": {
+      "now": "just now",
+      "min": "{n}m ago",
+      "hour": "{n}h ago",
+      "day": "{n}d ago"
+    }
   }
 }

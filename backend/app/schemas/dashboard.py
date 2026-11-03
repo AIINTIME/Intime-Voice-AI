@@ -42,6 +42,9 @@ class DailyTrendPoint(CamelModel):
 
 class DailyTrendResponse(CamelModel):
     data: list[DailyTrendPoint]
+    # "day" | "week" | "month" — what each point's `date` (the bucket's first IST calendar day)
+    # actually covers. Wide ranges (e.g. All Time) are rolled up so the chart stays readable.
+    granularity: str = "day"
 
 
 class NotificationItem(CamelModel):
@@ -80,6 +83,31 @@ class AlertItem(CamelModel):
 
 class FailedCallRateAlertResponse(CamelModel):
     alert: AlertItem | None
+
+
+class LanguageShareItem(CamelModel):
+    language: str  # Agent.primary_language, or "" for calls by agents with no language set
+    calls: int
+    pct: float
+
+
+class LanguageDistributionResponse(CamelModel):
+    data: list[LanguageShareItem]
+    total_calls: int
+
+
+class DashboardAlert(CamelModel):
+    id: str
+    code: str  # failed_rate_recent | failed_rate_day | no_answer_rate | low_connect_agent | eval_failures | qualified_leads
+    severity: str  # "High" | "Medium" | "Low"
+    title: str  # English fallback — the client translates by `code` + `params`
+    detail: str
+    time: str  # ISO 8601 — the newest call that contributed to this alert
+    params: dict[str, str | int | float] = {}
+
+
+class DashboardAlertsResponse(CamelModel):
+    data: list[DashboardAlert]
 
 
 class CountryVolumeItem(CamelModel):

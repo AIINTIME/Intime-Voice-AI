@@ -75,6 +75,8 @@ export interface CallListParams {
   startDate?: string;
   endDate?: string;
   limit?: number;
+  /** Only calls placed by this outbound campaign (id). */
+  campaign?: string;
 }
 
 export function listCalls(params: CallListParams = {}): Promise<{ calls: CallRecord[]; total: number }> {
@@ -92,6 +94,7 @@ export function listCalls(params: CallListParams = {}): Promise<{ calls: CallRec
     query.set("since_days", String(params.sinceDays));
   }
   if (params.limit) query.set("limit", String(params.limit));
+  if (params.campaign) query.set("campaign", params.campaign);
 
   const qs = query.toString();
   return apiRequest(`/api/calls${qs ? `?${qs}` : ""}`);

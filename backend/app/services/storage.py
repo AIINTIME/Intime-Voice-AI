@@ -27,6 +27,36 @@ def save_kb_document(document_id: uuid.UUID, filename: str, data: bytes) -> str:
     return str(path)
 
 
+def save_ticket_attachment(ticket_id: uuid.UUID, attachment_id: uuid.UUID, safe_name: str, data: bytes) -> str:
+    """Stores one support-ticket attachment (S3 when configured, else local disk) and returns its storage key.
+    `safe_name` must already be sanitised (see services/support_tickets.safe_filename)."""
+    if s3_storage.is_configured():
+        key = s3_storage.ticket_attachment_object_key(ticket_id, attachment_id, safe_name)
+        s3_storage.upload_ticket_attachment(key, data)
+        return key
+    folder = Path(settings.storage_dir) / "tickets" / str(ticket_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{attachment_id}_{safe_name}"
+    path.write_bytes(data)
+    return str(path)
+
+
+def is_s3_ticket_key(storage_key: str) -> bool:
+    return storage_key.startswith(f"{settings.s3_ticket_attachments_prefix}/")
+
+
+def delete_ticket_attachment(storage_key: str) -> None:
+    if not storage_key:
+        return
+    if is_s3_ticket_key(storage_key):
+        s3_storage.delete_ticket_object(storage_key)
+        return
+    try:
+        Path(storage_key).unlink(missing_ok=True)
+    except OSError:
+        logger.exception("TICKET_ATTACHMENT_LOCAL_DELETE_FAILED path=%s", storage_key)
+
+
 def delete_kb_document(storage_url: str) -> None:
     """Best-effort cleanup of whatever save_kb_document above actually wrote — an S3 object if
     storage_url is one of this app's own KB-document keys (distinguished by its prefix, not by

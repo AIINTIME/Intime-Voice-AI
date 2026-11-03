@@ -13,7 +13,6 @@ import {
   Headset,
   Contact,
   Megaphone,
-  Network,
   PhoneCall,
   FlaskConical,
 } from "lucide-react";
@@ -71,11 +70,6 @@ export const navItems: NavItem[] = [
     label: "Outbound Campaigns",
     href: "/calls/campaigns",
     icon: Megaphone,
-  },
-  {
-    label: "SIP Trunk",
-    href: "/calls/sip-trunk",
-    icon: Network,
   },
   {
     label: "Telephony",
@@ -147,7 +141,6 @@ export const navSections: NavSection[] = [
     items: [
       { label: "Agent Studio", href: "/agent-studio/agents", icon: Bot, matchPrefix: "/agent-studio" },
       { label: "Second Brain", href: "/second-brain/telephone-gpt", icon: Sparkles, matchPrefix: "/second-brain" },
-      { label: "SIP Trunk", href: "/calls/sip-trunk", icon: Network },
       { label: "Telephony", href: "/telephony/phone-numbers", icon: PhoneCall, matchPrefix: "/telephony" },
     ],
   },

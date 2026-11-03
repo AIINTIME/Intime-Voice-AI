@@ -20,8 +20,12 @@ from app.schemas.dashboard import (
     CountryVolumeResponse,
     DailyTrendPoint,
     DailyTrendResponse,
+    DashboardAlert,
+    DashboardAlertsResponse,
     DashboardKpis,
     FailedCallRateAlertResponse,
+    LanguageDistributionResponse,
+    LanguageShareItem,
     NotificationItem,
     NotificationsResponse,
 )
@@ -42,6 +46,26 @@ def _agent_ids_for_language(db: Session, language: str) -> list[uuid.UUID]:
     agent configuration, not a record of what language a given call was actually conducted in
     (no such field exists on Call) — see the Dashboard KPI audit this filter is based on."""
     return list(db.scalars(select(Agent.id).where(Agent.primary_language == language)))
+
+
+_AUTO_DAY_MAX_SPAN = 45  # days — up to ~6 weeks stays one point per day
+_AUTO_WEEK_MAX_SPAN = 210  # days — up to ~7 months is weekly, anything wider is monthly
+
+
+def _bucket_start(day: date, granularity: str) -> date:
+    if granularity == "week":
+        return day - timedelta(days=day.weekday())  # Monday
+    if granularity == "month":
+        return day.replace(day=1)
+    return day
+
+
+def _next_bucket(start: date, granularity: str) -> date:
+    if granularity == "week":
+        return start + timedelta(days=7)
+    if granularity == "month":
+        return (start.replace(day=28) + timedelta(days=4)).replace(day=1)
+    return start + timedelta(days=1)
 
 
 @router.get("/kpis", response_model=DashboardKpis)
@@ -125,6 +149,11 @@ def get_daily_trend(
     end_date: date | None = Query(default=None, description="Custom range end (IST calendar day), inclusive"),
     agent_id: uuid.UUID | None = Query(default=None),
     language: str | None = Query(default=None, description="Filter to agents configured for this primary_language"),
+    granularity: str = Query(
+        default="day",
+        pattern="^(day|week|month|auto)$",
+        description="Bucket size. 'auto' picks day/week/month from the span so wide ranges stay readable",
+    ),
     db: Session = Depends(get_db),
 ):
     """Real per-day breakdown (IST calendar days) for the Executive Dashboard's "Calls & Outcomes"
@@ -137,38 +166,58 @@ def get_daily_trend(
     explicit `start_date`/`end_date` pair (so the shared DateRangeFilter's "All Time"/custom-range
     presets — which don't fit a single trailing-days count — still work). Either way, the actual
     bucketed window is capped at 90 days so a very wide range still renders a readable chart
-    instead of thousands of daily points, the same ceiling `days` itself already had."""
+    instead of thousands of daily points, the same ceiling `days` itself already had.
+
+    `granularity` ("week"/"month"/"auto") lifts that 90-day cap by rolling days up into Monday-
+    started weeks or calendar months instead. With any of those, the window start is also clamped
+    to the first call that actually exists, so "All Time" doesn't plot years of empty history."""
     today = datetime.now(IST).date()
+    filters = []
+    if agent_id:
+        filters.append(Call.agent_id == agent_id)
+    if language:
+        filters.append(Call.agent_id.in_(_agent_ids_for_language(db, language)))
+
     if start_date and end_date:
         start_day, end_day = start_date, end_date
-        if (end_day - start_day).days + 1 > 90:
-            start_day = end_day - timedelta(days=89)
+        if granularity != "day":
+            first_call = db.scalar(select(func.min(Call.started_at)).where(*filters))
+            first_day = first_call.astimezone(IST).date() if first_call else end_day
+            start_day = min(max(start_day, first_day), end_day)
     else:
         window = days or 7
         end_day = today
         start_day = today - timedelta(days=window - 1)
-    num_days = (end_day - start_day).days + 1
+
+    span = (end_day - start_day).days + 1
+    if granularity == "auto":
+        granularity = "day" if span <= _AUTO_DAY_MAX_SPAN else "week" if span <= _AUTO_WEEK_MAX_SPAN else "month"
+    if granularity == "day" and span > 90:
+        start_day = end_day - timedelta(days=89)
     range_start, range_end = ist_day_range_to_utc(start_day, end_day)
 
-    stmt = select(Call).where(Call.started_at >= range_start, Call.started_at < range_end)
-    if agent_id:
-        stmt = stmt.where(Call.agent_id == agent_id)
-    if language:
-        stmt = stmt.where(Call.agent_id.in_(_agent_ids_for_language(db, language)))
-    calls = db.scalars(stmt).all()
+    # Only the four columns the buckets need — selecting whole Call rows would drag every call's
+    # transcript/session_events JSON across the wire, which made wide ranges (All Time) time out.
+    calls = db.execute(
+        select(Call.started_at, Call.ended_at, Call.direction, Call.disposition).where(
+            Call.started_at >= range_start, Call.started_at < range_end, *filters
+        )
+    ).all()
 
-    buckets: dict[date, dict[str, int]] = {
-        start_day + timedelta(days=i): {"total": 0, "connected": 0, "qualified": 0} for i in range(num_days)
-    }
-    for call in calls:
-        day = call.started_at.astimezone(IST).date()
+    buckets: dict[date, dict[str, int]] = {}
+    cursor = _bucket_start(start_day, granularity)
+    while cursor <= end_day:
+        buckets[cursor] = {"total": 0, "connected": 0, "qualified": 0}
+        cursor = _next_bucket(cursor, granularity)
+    for started_at, ended_at, direction, disposition in calls:
+        day = _bucket_start(started_at.astimezone(IST).date(), granularity)
         bucket = buckets.get(day)
         if bucket is None:
             continue
         bucket["total"] += 1
-        if call.ended_at is not None:
+        if ended_at is not None:
             bucket["connected"] += 1
-        if call.direction == "outbound" and call.disposition == "Qualified Lead":
+        if direction == "outbound" and disposition == "Qualified Lead":
             bucket["qualified"] += 1
 
     data = [
@@ -180,7 +229,7 @@ def get_daily_trend(
         )
         for day, b in sorted(buckets.items())
     ]
-    return DailyTrendResponse(data=data)
+    return DailyTrendResponse(data=data, granularity=granularity)
 
 
 @router.get("/notifications", response_model=NotificationsResponse)
@@ -240,6 +289,7 @@ def get_agent_leaderboard(
     start_date: date | None = Query(default=None, description="Custom range start (IST calendar day), paired with end_date"),
     end_date: date | None = Query(default=None, description="Custom range end (IST calendar day), inclusive"),
     language: str | None = Query(default=None, description="Filter to agents configured for this primary_language"),
+    agent_id: uuid.UUID | None = Query(default=None),
     limit: int = Query(default=10, ge=1, le=50),
     db: Session = Depends(get_db),
 ):
@@ -257,6 +307,8 @@ def get_agent_leaderboard(
         conditions.append(Call.started_at >= datetime.now(timezone.utc) - timedelta(days=since_days))
     if language:
         conditions.append(Call.agent_id.in_(_agent_ids_for_language(db, language)))
+    if agent_id:
+        conditions.append(Call.agent_id == agent_id)
 
     rows = db.execute(
         select(
@@ -289,6 +341,197 @@ def get_agent_leaderboard(
         )
     items.sort(key=lambda i: i.qualified_leads, reverse=True)
     return AgentLeaderboardResponse(data=items[:limit])
+
+
+@router.get("/language-distribution", response_model=LanguageDistributionResponse)
+def get_language_distribution(
+    since_days: int | None = Query(default=None, ge=1),
+    start_date: date | None = Query(default=None, description="Custom range start (IST calendar day), paired with end_date"),
+    end_date: date | None = Query(default=None, description="Custom range end (IST calendar day), inclusive"),
+    agent_id: uuid.UUID | None = Query(default=None),
+    limit: int = Query(default=6, ge=1, le=20, description="Languages shown before the rest are rolled into 'Other'"),
+    db: Session = Depends(get_db),
+):
+    """Real share of calls per language, grouped by the placing agent's `primary_language` (set in
+    Agent Studio's Basic Settings). Call itself has no detected-language field, so this is the
+    language each call's agent is *configured* for, not what was actually spoken. Calls by agents
+    with no language set come back as language "" (the client labels it). Deliberately ignores the
+    dashboard's language filter — a distribution filtered to one language would always be 100%."""
+    conditions = [Call.agent_id.is_not(None)]
+    if start_date and end_date:
+        range_start, range_end = ist_day_range_to_utc(start_date, end_date)
+        conditions += [Call.started_at >= range_start, Call.started_at < range_end]
+    elif since_days:
+        conditions.append(Call.started_at >= datetime.now(timezone.utc) - timedelta(days=since_days))
+    if agent_id:
+        conditions.append(Call.agent_id == agent_id)
+
+    lang = func.coalesce(Agent.primary_language, "").label("lang")
+    rows = db.execute(
+        select(lang, func.count().label("calls"))
+        .select_from(Call)
+        .join(Agent, Agent.id == Call.agent_id)
+        .where(*conditions)
+        .group_by(lang)
+        .order_by(func.count().desc())
+    ).all()
+
+    total = sum(r.calls for r in rows)
+    shown = list(rows[:limit])
+    items = [LanguageShareItem(language=r.lang, calls=r.calls, pct=_pct(r.calls, total)) for r in shown]
+    rest = sum(r.calls for r in rows[limit:])
+    if rest:
+        items.append(LanguageShareItem(language="__other__", calls=rest, pct=_pct(rest, total)))
+    return LanguageDistributionResponse(data=items, total_calls=total)
+
+
+_FINISHED_EXCLUDED = ["in_progress", "scheduled"]
+_SEVERITY_ORDER = {"High": 0, "Medium": 1, "Low": 2}
+
+
+def _window_stats(db: Session, since: datetime, agent_id: uuid.UUID | None, disposition: str):
+    """(finished calls, how many have `disposition`, newest started_at among those) since `since`."""
+    stmt = select(
+        func.count(),
+        func.sum(case((Call.disposition == disposition, 1), else_=0)),
+        func.max(case((Call.disposition == disposition, Call.started_at))),
+    ).where(Call.started_at >= since, Call.disposition.notin_(_FINISHED_EXCLUDED))
+    if agent_id:
+        stmt = stmt.where(Call.agent_id == agent_id)
+    total, matched, newest = db.execute(stmt).one()
+    return int(total or 0), int(matched or 0), newest
+
+
+@router.get("/alerts", response_model=DashboardAlertsResponse)
+def get_alerts(
+    agent_id: uuid.UUID | None = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    """Operational alerts for the Executive Dashboard's "Alerts & Exceptions" card, computed from
+    real call data on every request — nothing is stored or fabricated, and a rule only fires once
+    there's enough real volume for its rate to mean something. Rules: failed-call rate (last hour,
+    else last 24h), unanswered-call rate (24h), outbound agents with a low connect rate (7d),
+    failed post-call evaluations (24h), plus new Qualified Leads (24h) as a positive signal.
+    Things this schema doesn't track (telephony latency, TTS fallback, API quota, storage) are
+    intentionally absent. Sorted High → Low, newest first."""
+    now = datetime.now(timezone.utc)
+    alerts: list[DashboardAlert] = []
+
+    def iso(ts: datetime | None) -> str:
+        return (ts or now).isoformat()
+
+    hour_total, hour_failed, hour_newest = _window_stats(db, now - timedelta(minutes=60), agent_id, "failed")
+    hour_rate = _pct(hour_failed, hour_total)
+    day_total, day_failed, day_newest = _window_stats(db, now - timedelta(hours=24), agent_id, "failed")
+    day_rate = _pct(day_failed, day_total)
+    if hour_total >= 5 and hour_rate >= 10:
+        alerts.append(
+            DashboardAlert(
+                id="failed-rate-recent", code="failed_rate_recent",
+                severity="High" if hour_rate >= 25 else "Medium",
+                title="High failed call rate",
+                detail=f"{hour_rate:.1f}% of calls failed in the last 60 minutes ({hour_failed} of {hour_total}).",
+                time=iso(hour_newest), params={"rate": hour_rate, "failed": hour_failed, "total": hour_total},
+            )
+        )
+    elif day_total >= 10 and day_rate >= 10:
+        alerts.append(
+            DashboardAlert(
+                id="failed-rate-day", code="failed_rate_day",
+                severity="High" if day_rate >= 25 else "Medium",
+                title="Elevated failed call rate",
+                detail=f"{day_rate:.1f}% of calls failed in the last 24 hours ({day_failed} of {day_total}).",
+                time=iso(day_newest), params={"rate": day_rate, "failed": day_failed, "total": day_total},
+            )
+        )
+
+    na_total, na_count, na_newest = _window_stats(db, now - timedelta(hours=24), agent_id, "no_answer")
+    na_rate = _pct(na_count, na_total)
+    if na_total >= 10 and na_rate >= 40:
+        alerts.append(
+            DashboardAlert(
+                id="no-answer-rate", code="no_answer_rate",
+                severity="High" if na_rate >= 60 else "Medium",
+                title="Many calls went unanswered",
+                detail=f"{na_rate:.1f}% of calls in the last 24 hours had no answer ({na_count} of {na_total}).",
+                time=iso(na_newest), params={"rate": na_rate, "count": na_count, "total": na_total},
+            )
+        )
+
+    agent_stmt = (
+        select(
+            Call.agent_id,
+            Agent.name,
+            func.count().label("dials"),
+            func.sum(case((Call.ended_at.is_not(None), 1), else_=0)).label("connects"),
+            func.max(Call.started_at).label("newest"),
+        )
+        .join(Agent, Agent.id == Call.agent_id)
+        .where(
+            Call.direction == "outbound",
+            Call.started_at >= now - timedelta(days=7),
+            Call.disposition.notin_(_FINISHED_EXCLUDED),
+            Agent.deleted_at.is_(None),
+        )
+        .group_by(Call.agent_id, Agent.name)
+    )
+    if agent_id:
+        agent_stmt = agent_stmt.where(Call.agent_id == agent_id)
+    low_agents = []
+    for r in db.execute(agent_stmt).all():
+        rate = _pct(int(r.connects or 0), r.dials)
+        if r.dials >= 10 and rate < 40:
+            low_agents.append((rate, r))
+    for rate, r in sorted(low_agents, key=lambda x: x[0])[:3]:
+        alerts.append(
+            DashboardAlert(
+                id=f"low-connect-{r.agent_id}", code="low_connect_agent",
+                severity="High" if rate < 20 else "Medium",
+                title="Low connect rate",
+                detail=f"Agent '{r.name}' connected only {rate:.1f}% of {r.dials} outbound calls in the last 7 days.",
+                time=iso(r.newest), params={"agent": r.name, "rate": rate, "dials": r.dials},
+            )
+        )
+
+    eval_stmt = select(Call.evaluation_result, Call.started_at).where(
+        Call.started_at >= now - timedelta(hours=24), Call.evaluation_result.is_not(None)
+    )
+    if agent_id:
+        eval_stmt = eval_stmt.where(Call.agent_id == agent_id)
+    eval_failed = [
+        started
+        for result, started in db.execute(eval_stmt.limit(500)).all()
+        if isinstance(result, dict) and result.get("overallPass") is False
+    ]
+    if eval_failed:
+        alerts.append(
+            DashboardAlert(
+                id="eval-failures", code="eval_failures",
+                severity="Medium" if len(eval_failed) >= 3 else "Low",
+                title="Calls failed evaluation",
+                detail=f"{len(eval_failed)} graded call(s) in the last 24 hours did not pass their evaluator.",
+                time=iso(max(eval_failed)), params={"count": len(eval_failed)},
+            )
+        )
+
+    q_stmt = select(func.count(), func.max(Call.started_at)).where(
+        Call.started_at >= now - timedelta(hours=24), Call.direction == "outbound", Call.disposition == "Qualified Lead"
+    )
+    if agent_id:
+        q_stmt = q_stmt.where(Call.agent_id == agent_id)
+    q_count, q_newest = db.execute(q_stmt).one()
+    if q_count:
+        alerts.append(
+            DashboardAlert(
+                id="qualified-leads", code="qualified_leads", severity="Low",
+                title="New qualified leads",
+                detail=f"{q_count} qualified lead(s) in the last 24 hours.",
+                time=iso(q_newest), params={"count": int(q_count)},
+            )
+        )
+
+    alerts.sort(key=lambda a: (_SEVERITY_ORDER[a.severity], -datetime.fromisoformat(a.time).timestamp()))
+    return DashboardAlertsResponse(data=alerts)
 
 
 @router.get("/failed-call-rate-alert", response_model=FailedCallRateAlertResponse)

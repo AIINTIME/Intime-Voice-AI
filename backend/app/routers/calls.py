@@ -18,6 +18,7 @@ from app.models.scheduled_call import ScheduledCall
 from app.schemas.call import CallBreachUpdate, CallCreate, CallListResponse, CallOut, DispositionListResponse, ForceEndCallResponse
 from app.services import livekit_dispatch
 from app.services.date_filters import ist_day_range_to_utc
+from app.services.integration_events import emit_call_ended, emit_disposition_change
 from app.services.s3_storage import presigned_recording_url
 
 logger = logging.getLogger("calls_router")
@@ -125,6 +126,7 @@ def list_calls(
     since_days: int | None = Query(default=None, ge=1, description="Only calls started in the last N days"),
     start_date: date | None = Query(default=None, description="Custom range start (IST calendar day), paired with end_date"),
     end_date: date | None = Query(default=None, description="Custom range end (IST calendar day), inclusive"),
+    campaign: uuid.UUID | None = Query(default=None, description="Only calls placed by this outbound campaign"),
     limit: int = Query(default=500, ge=1, le=1000),
     db: Session = Depends(get_db),
 ):
@@ -139,6 +141,8 @@ def list_calls(
         stmt = stmt.where(Call.started_at >= datetime.now(timezone.utc) - timedelta(days=since_days))
     if direction:
         stmt = stmt.where(Call.direction == direction)
+    if campaign:
+        stmt = stmt.where(Call.campaign_id == campaign)
     if disposition:
         stmt = stmt.where(Call.disposition.in_(disposition.split(",")))
     if agent:
@@ -167,7 +171,7 @@ def list_calls(
     # filtering is already done client-side on the full merged list (see calls/page.tsx), so it
     # isn't replicated here.
     disposition_values = disposition.split(",") if disposition else None
-    include_scheduled = (not direction or direction == "outbound") and (
+    include_scheduled = campaign is None and (not direction or direction == "outbound") and (
         disposition_values is None or "scheduled" in disposition_values
     )
     if include_scheduled:
@@ -306,10 +310,13 @@ def update_call_breach(call_id: uuid.UUID, payload: CallBreachUpdate, db: Sessio
     if not call:
         raise HTTPException(status_code=404, detail="Call not found")
 
+    previous_disposition = call.disposition
     if payload.breach_tags is not None:
         call.breach_tags = payload.breach_tags
     if payload.disposition is not None:
         call.disposition = payload.disposition
+        # Queue call.disposition_changed (and lead.qualified) for matching Integrations.
+        emit_disposition_change(db, call, previous_disposition)
 
     db.commit()
     db.refresh(call)
@@ -349,6 +356,7 @@ async def force_end_call(call_id: uuid.UUID, db: Session = Depends(get_db)):
 
     call.disposition = "failed"
     call.ended_at = datetime.now(timezone.utc)
+    emit_call_ended(db, call)
     db.commit()
 
     return ForceEndCallResponse(ended=True, was_stale=was_stale)

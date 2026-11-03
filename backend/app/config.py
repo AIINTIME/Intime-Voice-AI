@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     # real tenants now share this one bucket (the unrelated LMS app, recordings, KB documents),
     # each confined to its own prefix so none can ever read/overwrite another's files.
     s3_kb_documents_prefix: str = "voiceai-kb-documents"
+    # Customer Support ticket attachments (screenshots, logs) — same bucket, own prefix.
+    s3_ticket_attachments_prefix: str = "voiceai-ticket-attachments"
 
     # KB document storage falls back to local disk only when S3 credentials aren't set (e.g.
     # local dev without AWS creds) — not used in any environment where S3 is configured.
@@ -72,6 +74,41 @@ class Settings(BaseSettings):
     # to originate from on that trunk.
     livekit_sip_trunk_id: str | None = None
     livekit_sip_caller_id: str | None = None
+    # Extra LiveKit outbound trunks, by the number_providers key a number was bought from — e.g.
+    # LIVEKIT_OUTBOUND_TRUNK_IDS={"twilio":"ST_xxxx"}. A call whose Caller ID number came from one
+    # of these providers dials out through that provider's trunk; everything else (Vobiz numbers,
+    # manually added numbers, no mapping) keeps using livekit_sip_trunk_id above.
+    livekit_outbound_trunk_ids: dict[str, str] = {}
+
+    # Integrations (outbound webhooks) POST to a URL a user typed in, from this server. By default
+    # that URL may not point at loopback/private/link-local addresses (SSRF: it would let anyone
+    # with access to the Integrations page probe this server's internal network and cloud metadata
+    # endpoint). Set true ONLY for local development, e.g. to test against a receiver on localhost.
+    integrations_allow_private_urls: bool = False
+    # The address shown on Developers → MCP as the server endpoint. Leave unset to use whatever address the
+    # page was reached on (fine locally); set it to the public https URL once the backend is deployed,
+    # e.g. https://api.yourcompany.com — MCP clients on other machines need a reachable address.
+    mcp_public_base_url: str | None = None
+    # Fernet key that encrypts connector credentials (Salesforce / Microsoft 365 / Google Drive /
+    # SQL passwords and keys) at rest. Generate one with:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # Losing it makes saved credentials unreadable (they'd have to be re-entered), so back it up.
+    integrations_encryption_key: str | None = None
+
+    # --- "Buy Phone Numbers" (app/services/number_providers/) ---
+    # Which carrier the Telephony page's "Buy Phone Numbers" pop-up searches and buys from: a key
+    # of number_providers.PROVIDERS ("vobiz" | "twilio"). This env value stands in for the Admin
+    # page's provider choice until that page exists — it is the one thing that page should write.
+    number_provider: str = "vobiz"
+    vobiz_auth_id: str | None = None
+    vobiz_auth_token: str | None = None
+    # Optional: a bought Vobiz number is attached to this trunk group so its calls reach LiveKit.
+    vobiz_trunk_group_id: str | None = None
+    twilio_account_sid: str | None = None
+    twilio_auth_token: str | None = None
+    # Optional: a bought Twilio number is added to this Elastic SIP Trunk (TK...), whose origination
+    # URI points at LiveKit's SIP endpoint, so inbound calls reach LiveKit.
+    twilio_sip_trunk_sid: str | None = None
 
     # --- Active-call capacity (see backend/app/services/call_guard.py) ---
     # How many outbound calls can be active at once. Deliberately backend-only — not exposed to
@@ -83,6 +120,12 @@ class Settings(BaseSettings):
     # A Call stuck at disposition="in_progress" longer than this (crash, dropped webhook, etc.)
     # is treated as stale and reaped so it can't permanently occupy one of the limited slots.
     max_call_age_minutes: int = 10
+    # Outbound campaigns: the engine ticks this often, and no campaign may be set to call outside these local
+    # hours regardless of what its creator types (server-enforced). Default 09:00-21:00 - have your compliance
+    # owner confirm the legal hours for your use case and change them here if needed.
+    campaign_tick_seconds: int = 5
+    campaign_earliest_hour: int = 9
+    campaign_latest_hour: int = 21
     # Bulk Call from CSV (2026-10-15): dialing is rate-limited to 1 call/sec (CPS_SPACING_SECONDS)
     # and runs inside the single HTTP request placing the batch, so a file with more rows than this
     # would keep that request open long enough to trip a reverse-proxy timeout (confirmed: a

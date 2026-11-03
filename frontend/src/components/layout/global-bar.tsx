@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Bell, Bot, CalendarDays, Check, ChevronDown, Command, Globe, Search, Sparkles, UserRound } from "lucide-react";
+import { AlertTriangle, Bell, Bot, Check, ChevronDown, Command, Globe, Search, Sparkles, UserRound } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { userProfile } from "@/features/settings/data/settings";
 import { languageOptions, localeLabels } from "@/lib/i18n/config";
@@ -20,14 +20,6 @@ const pillBtn =
   "glass-pill flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-[14px] px-3.5 text-[13px] text-[#34507c] transition-shadow hover:shadow-neu-raised dark:text-ink-dark-muted";
 const iconBtn =
   "relative flex h-10 w-10 items-center justify-center rounded-[14px] text-[#34507c] transition-all hover:bg-white/65 active:scale-95 dark:text-ink-dark-muted dark:hover:bg-white/10";
-
-function weekRangeLabel() {
-  const end = new Date();
-  const start = new Date();
-  start.setDate(end.getDate() - 6);
-  const f = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  return `${f(start)} – ${f(end)}`;
-}
 
 function LanguageMenu() {
   const { locale, setLocale } = useLanguage();
@@ -327,19 +319,11 @@ function NotificationMenu() {
 }
 
 export function GlobalBar() {
-  const range = weekRangeLabel();
-
   return (
     <div className="flex shrink-0 items-center justify-between gap-3 pb-2.5 pr-0.5">
       <GlobalSearch />
 
       <div className="flex items-center gap-2.5">
-        <button type="button" className={cn(pillBtn, "hidden xl:flex")}>
-          <CalendarDays size={17} className="text-accent-violet-500" />
-          <span suppressHydrationWarning className="text-[13.5px] font-medium text-ink dark:text-ink-dark">{range}</span>
-          <ChevronDown size={15} />
-        </button>
-        <span className="hidden h-7 w-px bg-accent-violet-500/20 xl:block dark:bg-white/10" aria-hidden="true" />
         <LanguageMenu />
         <NotificationMenu />
         <span className="hidden h-7 w-px bg-accent-violet-500/20 lg:block dark:bg-white/10" aria-hidden="true" />

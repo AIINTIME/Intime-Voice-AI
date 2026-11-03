@@ -62,7 +62,9 @@ def build_lk_api() -> api.LiveKitAPI:
     )
 
 
-async def place_call(to: str, call_id: uuid.UUID, *, from_number: str | None = None) -> dict:
+async def place_call(
+    to: str, call_id: uuid.UUID, *, from_number: str | None = None, trunk_id: str | None = None
+) -> dict:
     """Creates a LiveKit room (named after our own call_id, so the dispatched agent worker job
     can recover the matching Agent/Call row from the room name alone — see
     app/livekit/worker.py's `_call_id_from_room_name`) and asks LiveKit to dial `to` into it via
@@ -75,13 +77,18 @@ async def place_call(to: str, call_id: uuid.UUID, *, from_number: str | None = N
     the trunk's own configured caller id in place, unchanged from this function's original
     behavior. Kept as a plain string param rather than resolving it here — this module stays
     LiveKit-API-only with no DB dependency of its own, same as before this feature existed.
+
+    `trunk_id` picks a different LiveKit outbound trunk than the default — the caller passes the
+    one matching the carrier the `from_number` was bought from (see
+    app/services/livekit_inbound.py::resolve_outbound_trunk_id), since a number can only be
+    presented over its own carrier's trunk. None uses the default Vobiz trunk, as before.
     """
     room_name = f"call-{call_id}"
     lk_api = build_lk_api()
     try:
         participant = await lk_api.sip.create_sip_participant(
             api.CreateSIPParticipantRequest(
-                sip_trunk_id=settings.livekit_sip_trunk_id,
+                sip_trunk_id=trunk_id or settings.livekit_sip_trunk_id,
                 sip_call_to=to,
                 room_name=room_name,
                 participant_identity=f"caller-{call_id}",
@@ -105,7 +112,9 @@ async def place_call(to: str, call_id: uuid.UUID, *, from_number: str | None = N
     return {"request_uuid": participant.participant_id, "room_name": room_name}
 
 
-def place_call_sync(to: str, call_id: uuid.UUID, *, from_number: str | None = None) -> dict:
+def place_call_sync(
+    to: str, call_id: uuid.UUID, *, from_number: str | None = None, trunk_id: str | None = None
+) -> dict:
     """Sync wrapper around place_call() for call-placement sites that are plain (sync) functions
     rather than async FastAPI routes — scheduled_calls.py's immediate-call branch (used by both
     Schedule Calls and Bulk Call from CSV, both plain def routes) and scheduler.py's due-call
@@ -114,7 +123,7 @@ def place_call_sync(to: str, call_id: uuid.UUID, *, from_number: str | None = No
     never an async def route calling this directly, which would already be running ON the event
     loop and make asyncio.run() raise "cannot be called from a running event loop" (a real bug
     this caused once, when Bulk Call from CSV's route was briefly declared async def)."""
-    return asyncio.run(place_call(to=to, call_id=call_id, from_number=from_number))
+    return asyncio.run(place_call(to=to, call_id=call_id, from_number=from_number, trunk_id=trunk_id))
 
 
 async def end_call(room_name: str) -> None:

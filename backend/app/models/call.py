@@ -21,6 +21,10 @@ class Call(Base):
     # real name/phone instead of blanks when contact_id is None.
     ad_hoc_caller_name: Mapped[str | None] = mapped_column(String, nullable=True)
     ad_hoc_caller_phone: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Set when this call was placed by an outbound campaign (app/services/campaign_runner.py) so campaign
+    # stats, the Call Log tab and webhook payloads can filter by campaign. No ON DELETE needed beyond SET NULL.
+    campaign_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("campaigns.id", ondelete="SET NULL"), nullable=True, index=True)
+    campaign_contact_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("campaign_contacts.id", ondelete="SET NULL"), nullable=True)
     direction: Mapped[str] = mapped_column(String, nullable=False)  # "inbound" | "outbound"
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

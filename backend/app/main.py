@@ -11,8 +11,11 @@ from app.routers import (
     background_audio,
     bulk_calls,
     calls,
+    campaigns,
     contacts,
     dashboard,
+    developer_api_keys,
+    developer_mcp,
     evaluators,
     integrations,
     knowledge,
@@ -20,12 +23,17 @@ from app.routers import (
     outbound,
     phone_numbers,
     providers,
+    public_v1,
     regression,
     scheduled_calls,
     stt,
+    support_tickets,
     tools,
     tts,
 )
+from app.mcp_server.server import mcp, mcp_app
+from app.services.campaign_runner import run_campaign_loop
+from app.services.integration_events import run_integration_delivery_loop
 from app.services.scheduler import run_scheduler_loop
 
 # Without this, every module's logging.getLogger("telephony")/("conversation_turn")/etc. call has
@@ -41,8 +49,14 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     scheduler_task = asyncio.create_task(run_scheduler_loop())
-    yield
+    integration_task = asyncio.create_task(run_integration_delivery_loop())
+    campaign_task = asyncio.create_task(run_campaign_loop())
+    # The MCP server (mounted at /mcp below) needs its session manager running for as long as the app is.
+    async with mcp.session_manager.run():
+        yield
     scheduler_task.cancel()
+    integration_task.cancel()
+    campaign_task.cancel()
 
 
 app = FastAPI(title="voiceops-backend", lifespan=lifespan)
@@ -73,8 +87,18 @@ app.include_router(bulk_calls.router)
 app.include_router(regression.router)
 app.include_router(evaluators.router)
 app.include_router(integrations.router)
+app.include_router(developer_api_keys.router)
+app.include_router(developer_mcp.router)
+app.include_router(public_v1.router)
+app.include_router(support_tickets.router)
+app.include_router(campaigns.router)
 
 
 @app.get("/health")
 def health():
     return {"ok": True}
+
+
+# Must stay LAST: a mount at "/" would otherwise swallow routes registered after it. It only answers /mcp
+# (bearer-token protected, see mcp_server/server.py); any other path falls through to a plain 404.
+app.mount("/", mcp_app)

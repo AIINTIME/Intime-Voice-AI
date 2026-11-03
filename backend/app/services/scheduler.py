@@ -15,8 +15,9 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.models.scheduled_call import ScheduledCall
 from app.services import livekit_dispatch
+from app.services.integration_events import emit_call_ended
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot, within_outbound_window
-from app.services.livekit_inbound import resolve_outbound_caller_number
+from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
 
 logger = logging.getLogger("scheduler")
 
@@ -101,12 +102,18 @@ def _place_due_calls() -> None:
 
             logger.info("[call=%s] LIVEKIT_REQUEST_SENT scheduled_call_id=%s", call.id, sc.id)
             try:
-                result = livekit_dispatch.place_call_sync(to=sc.phone, call_id=call.id, from_number=from_number)
+                result = livekit_dispatch.place_call_sync(
+                    to=sc.phone,
+                    call_id=call.id,
+                    from_number=from_number,
+                    trunk_id=resolve_outbound_trunk_id(db, from_number),
+                )
             except Exception as e:
                 sc.status = "failed"
                 sc.error = str(e)
                 call.disposition = "failed"
                 call.ended_at = datetime.now(timezone.utc)
+                emit_call_ended(db, call)
                 db.commit()
                 logger.exception("[call=%s] LIVEKIT_REQUEST_FAILED scheduled_call_id=%s", call.id, sc.id)
                 continue

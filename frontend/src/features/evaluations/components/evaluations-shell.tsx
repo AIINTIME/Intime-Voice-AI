@@ -9,6 +9,7 @@ import { useT } from "@/lib/i18n/language-provider";
 const subTabs = [
   { key: "evaluators", label: "Evaluators", href: "/evaluations/evaluators" },
   { key: "results", label: "Results", href: "/evaluations/results" },
+  { key: "auditLogs", label: "Audit Logs", href: "/evaluations/audit-logs" },
 ];
 
 export function EvaluationsSubTabs() {

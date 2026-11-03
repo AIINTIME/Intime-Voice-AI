@@ -23,6 +23,11 @@ class PhoneNumber(Base):
     number: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)
     label: Mapped[str | None] = mapped_column(String, nullable=True)
     enabled: Mapped[bool] = mapped_column(Boolean, server_default="true", nullable=False)
+    # Which carrier a *bought* number came from (number_providers key, e.g. "twilio"). Decides which
+    # LiveKit outbound trunk dials out when an agent presents this number as Caller ID — see
+    # app/services/livekit_inbound.py::resolve_outbound_trunk_id. NULL = added manually, which
+    # keeps using the default trunk.
+    provider: Mapped[str | None] = mapped_column(String, nullable=True)
 
     # Which agent(s) use this number, for what direction, now live entirely in
     # app/models/agent_routing_rule.py::AgentRoutingRule (a real many-to-many: one number can

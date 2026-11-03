@@ -10,13 +10,14 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.schemas.telephony import PlaceCallRequest, PlaceCallResponse
 from app.services import livekit_dispatch
+from app.services.integration_events import emit_call_ended
 from app.services.call_guard import (
     describe_outbound_window,
     reap_stale_active_call,
     reserve_call_slot,
     within_outbound_window,
 )
-from app.services.livekit_inbound import resolve_outbound_caller_number
+from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
 
 logger = logging.getLogger("outbound")
 
@@ -34,6 +35,7 @@ def _mark_call_failed(call_id: uuid.UUID, error: str) -> None:
         if call:
             call.disposition = "failed"
             call.ended_at = datetime.now(timezone.utc)
+            emit_call_ended(db, call)
             db.commit()
         logger.warning("[call=%s] LIVEKIT_REQUEST_FAILED: %s", call_id, error)
     finally:
@@ -44,6 +46,16 @@ def _resolve_outbound_caller_number(agent_id: uuid.UUID | None) -> str | None:
     db = SessionLocal()
     try:
         return resolve_outbound_caller_number(db, agent_id)
+    finally:
+        db.close()
+
+
+def _resolve_outbound_trunk_id(from_number: str | None) -> str | None:
+    if not from_number:
+        return None  # nothing to look up — keeps agent-less calls free of any DB round trip
+    db = SessionLocal()
+    try:
+        return resolve_outbound_trunk_id(db, from_number)
     finally:
         db.close()
 
@@ -133,7 +145,10 @@ async def trigger_outbound_call(payload: PlaceCallRequest):
 
     logger.info("[call=%s] LIVEKIT_REQUEST_SENT", call_id)
     try:
-        result = await livekit_dispatch.place_call(to=payload.to, call_id=call_id, from_number=from_number)
+        trunk_id = await asyncio.to_thread(_resolve_outbound_trunk_id, from_number)
+        result = await livekit_dispatch.place_call(
+            to=payload.to, call_id=call_id, from_number=from_number, trunk_id=trunk_id
+        )
     except livekit_dispatch.LiveKitNotConfigured as e:
         _mark_call_failed(call_id, str(e))
         raise HTTPException(status_code=400, detail=str(e)) from e

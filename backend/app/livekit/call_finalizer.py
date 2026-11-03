@@ -18,6 +18,7 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.models.evaluator import Evaluator
 from app.services import evaluation, post_call_analysis
+from app.services.integration_events import emit_call_ended
 
 logger = logging.getLogger("livekit_call_finalizer")
 
@@ -86,6 +87,10 @@ def finalize_livekit_call(
                         call.evaluation_result = evaluation.grade_call(agent, evaluator, transcript_log)
             except Exception:
                 logger.exception("[call=%s] LIVEKIT post-call evaluation crashed", call_id)
+
+        # Queue `call.ended` for any matching Integrations (n8n/Make/Zapier/…). After extraction and
+        # evaluation so the payload carries them; never raises (runs in its own savepoint).
+        emit_call_ended(db, call)
 
         try:
             db.commit()
