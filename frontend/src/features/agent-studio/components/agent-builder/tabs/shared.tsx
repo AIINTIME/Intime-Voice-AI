@@ -1,20 +1,23 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DropdownPanel, useDropdownPanel } from "@/components/ui/form-select";
 
 export function Field({
   label,
   children,
   hint,
+  className,
 }: {
   label: React.ReactNode;
   children: React.ReactNode;
   hint?: string;
+  className?: string;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={cn("flex flex-col gap-1.5", className)}>
       <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
         {label}
       </label>
@@ -394,6 +397,7 @@ export function MultiSelect({
   options,
   hint,
   searchPlaceholder = "Search options",
+  placeholder = "Select…",
 }: {
   label: string;
   selected: string[];
@@ -401,58 +405,92 @@ export function MultiSelect({
   options: { value: string; label: string }[];
   hint?: string;
   searchPlaceholder?: string;
+  placeholder?: string;
 }) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panel = useDropdownPanel(triggerRef, Math.min(options.length, 7) * 36 + 70);
+  const { mounted, shown, open, close } = panel;
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   const visible = needle ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options;
+  const labelOf = (value: string) => options.find((o) => o.value === value)?.label ?? value;
 
   function toggle(value: string) {
     onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]);
   }
 
+  function openList() {
+    setQuery("");
+    open();
+  }
+
   return (
     <Field label={label} hint={hint}>
-      {selected.length > 0 && (
-        <div className="mb-1.5 flex flex-wrap gap-1.5">
-          {selected.map((value) => (
-            <span
-              key={value}
-              className="flex items-center gap-1 rounded-full bg-accent-violet-50 px-2.5 py-1 text-xs font-medium text-accent-violet-700 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
-            >
-              {options.find((o) => o.value === value)?.label ?? value}
-              <button type="button" onClick={() => toggle(value)} className="hover:text-status-danger-text">
-                <X size={11} />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={searchPlaceholder}
-        className="px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
-      />
-      <div className="scrollbar-thin max-h-44 overflow-y-auto p-1 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
-        {visible.length === 0 ? (
-          <p className="px-2 py-2 text-xs text-ink-muted dark:text-ink-dark-muted">No matches.</p>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={shown}
+        onClick={() => (mounted ? close() : openList())}
+        className="flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-accent-violet-500/25 bg-white/70 px-3.5 py-2 text-left text-sm text-ink shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] outline-none transition-[border-color,box-shadow,background-color] hover:bg-white focus-visible:border-accent-violet-500 focus-visible:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:hover:bg-white/10"
+      >
+        {selected.length === 0 ? (
+          <span className="truncate text-ink-muted dark:text-ink-dark-muted">{placeholder}</span>
         ) : (
-          visible.map((o) => (
-            <label
-              key={o.value}
-              className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
-            >
-              <input
-                type="checkbox"
-                checked={selected.includes(o.value)}
-                onChange={() => toggle(o.value)}
-                className="h-3.5 w-3.5 rounded accent-accent-violet-500"
-              />
-              {o.label}
-            </label>
-          ))
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+            {selected.slice(0, 2).map((value) => (
+              <span
+                key={value}
+                className="max-w-[60%] truncate rounded-full bg-accent-violet-50 px-2.5 py-0.5 text-xs font-medium text-accent-violet-700 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
+              >
+                {labelOf(value)}
+              </span>
+            ))}
+            {selected.length > 2 && <span className="shrink-0 text-xs font-medium text-ink-muted dark:text-ink-dark-muted">+{selected.length - 2}</span>}
+          </span>
         )}
-      </div>
+        <ChevronDown size={16} className={cn("shrink-0 text-ink-muted transition-transform duration-200 dark:text-ink-dark-muted", shown && "rotate-180")} />
+      </button>
+
+      {mounted && (
+        <DropdownPanel panel={panel} className="flex flex-col overflow-hidden p-1.5">
+          <input
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation(); // keep the dialog this lives in open
+                close();
+                triggerRef.current?.focus();
+              }
+            }}
+            placeholder={searchPlaceholder}
+            className="mb-1 shrink-0 rounded-[10px] border border-accent-violet-500/20 bg-white/70 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted focus:border-accent-violet-500 dark:border-white/10 dark:bg-white/5 dark:text-ink-dark"
+          />
+          <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+            {visible.length === 0 ? (
+              <p className="px-2 py-2 text-xs text-ink-muted dark:text-ink-dark-muted">No matches.</p>
+            ) : (
+              visible.map((o) => (
+                <label
+                  key={o.value}
+                  className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink transition-colors hover:bg-accent-violet-500/10 dark:text-ink-dark dark:hover:bg-white/10"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(o.value)}
+                    onChange={() => toggle(o.value)}
+                    className="h-4 w-4 shrink-0 rounded accent-accent-violet-500"
+                  />
+                  <span className="truncate">{o.label}</span>
+                </label>
+              ))
+            )}
+          </div>
+        </DropdownPanel>
+      )}
       <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{selected.length} selected</p>
     </Field>
   );
@@ -465,13 +503,25 @@ export function KeyValueRows({
   onChange,
   emptyLabel = "None configured",
   addLabel = "Add",
+  maxRowsClassName,
 }: {
   label: string;
   rows: { key: string; value: string }[];
   onChange: (rows: { key: string; value: string }[]) => void;
   emptyLabel?: string;
   addLabel?: string;
+  /** Max-height class for the rows area (e.g. "max-h-44"): past it the rows scroll inside the
+   *  field instead of making the surrounding form taller. Unset = grow with the rows. */
+  maxRowsClassName?: string;
 }) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const prevCount = useRef(rows.length);
+  // A row added below the fold would be invisible in a capped list — scroll it into view.
+  useEffect(() => {
+    if (rows.length > prevCount.current) listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+    prevCount.current = rows.length;
+  }, [rows.length]);
+
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
@@ -489,29 +539,31 @@ export function KeyValueRows({
       {rows.length === 0 ? (
         <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{emptyLabel}</p>
       ) : (
-        rows.map((row, i) => (
-          <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+        <div ref={listRef} className={cn("flex flex-col gap-2", maxRowsClassName && cn("scrollbar-thin -m-1 overflow-y-auto p-1", maxRowsClassName))}>
+        {rows.map((row, i) => (
+          <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2">
             <input
               value={row.key}
               placeholder="Name"
               onChange={(e) => onChange(rows.map((r, j) => (j === i ? { ...r, key: e.target.value } : r)))}
-              className="px-2.5 py-1.5 font-mono text-xs text-ink outline-none dark:text-ink-dark rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+              className="min-h-11 min-w-0 px-3.5 py-2.5 font-mono text-sm text-ink outline-none dark:text-ink-dark rounded-xl border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
             />
             <input
               value={row.value}
               placeholder="Value"
               onChange={(e) => onChange(rows.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)))}
-              className="px-2.5 py-1.5 font-mono text-xs text-ink outline-none dark:text-ink-dark rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+              className="min-h-11 min-w-0 px-3.5 py-2.5 font-mono text-sm text-ink outline-none dark:text-ink-dark rounded-xl border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
             />
             <button
               type="button"
               onClick={() => onChange(rows.filter((_, j) => j !== i))}
-              className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/10"
+              className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/10"
             >
               <Trash2 size={13} />
             </button>
           </div>
-        ))
+        ))}
+        </div>
       )}
     </div>
   );

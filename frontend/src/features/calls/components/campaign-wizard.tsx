@@ -222,13 +222,13 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
 
       <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-6">
         {loadError && (
-          <p role="alert" className="mb-4 max-w-lg rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-sm text-status-danger-text dark:text-status-danger">
+          <p role="alert" className="mb-4 w-full rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-sm text-status-danger-text dark:text-status-danger">
             {loadError}
           </p>
         )}
 
         {step === "Audience" && (
-          <div className="flex max-w-lg flex-col gap-4">
+          <div className="grid w-full grid-cols-1 items-start gap-x-8 gap-y-5 lg:grid-cols-2">
             <Field label={t("calls.campaignWizard.campaignName", "Campaign Name")}>
               <input value={name} maxLength={150} onChange={(e) => setName(e.target.value)} placeholder={t("calls.campaignWizard.campaignNamePlaceholder", "e.g. Fall Admissions Push")} className={inputCls} />
             </Field>
@@ -251,7 +251,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
             </Field>
 
             {source === "csv" && (
-              <div className="flex flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+              <div className="flex flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark lg:col-span-2">
                 <div className="flex flex-wrap items-center gap-3">
                   <select
                     value={csvCountry}
@@ -336,7 +336,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
                 </select>
               </Field>
             )}
-            <Field label={t("calls.campaignWizard.filterAudienceByTag", "Filter Audience by Tag")}>
+            <Field className="lg:col-span-2" label={t("calls.campaignWizard.filterAudienceByTag", "Filter Audience by Tag")}>
               <div className="flex flex-wrap gap-1.5">
                 {(source === "csv" ? (csvPreview?.tags ?? []) : (options?.tags ?? [])).map((tag) => (
                   <button
@@ -364,7 +364,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
               title={t("calls.campaignWizard.requireConsent", "Only call contacts with captured consent")}
               hint={t("calls.campaignWizard.requireConsentHint", "Contacts whose consent is still 'pending' are skipped.")}
             />}
-            <div className="rounded-xl bg-accent-blue-50 px-4 py-3 text-sm font-medium text-accent-blue-700 dark:bg-accent-blue-500/10 dark:text-accent-blue-300">
+            <div className="rounded-xl bg-accent-blue-50 px-4 py-3 text-sm font-medium lg:col-span-2 text-accent-blue-700 dark:bg-accent-blue-500/10 dark:text-accent-blue-300">
               {source === "csv" ? (
                 csvPreview ? (
                   <>
@@ -392,7 +392,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
         )}
 
         {step === "Agent & Pacing" && (
-          <div className="flex max-w-lg flex-col gap-4">
+          <div className="grid w-full grid-cols-1 items-start gap-x-8 gap-y-5 lg:grid-cols-2">
             <Field label={t("calls.campaignWizard.agent", "Agent")}>
               <select value={agentId} onChange={(e) => setAgentId(e.target.value)} className={inputCls}>
                 <option value="">{t("calls.campaignWizard.selectAgent", "Select an agent…")}</option>
@@ -408,20 +408,20 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
               <input type="number" value={maxConcurrency} onChange={(e) => setMaxConcurrency(Math.max(1, Math.min(maxCap, Number(e.target.value) || 1)))} min={1} max={maxCap} className={cn(inputCls, "w-32")} />
               <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{`${t("calls.campaignWizard.concurrencyHint", "Up to")} ${maxCap} ${t("calls.campaignWizard.concurrencyHint2", "(your account's call limit, shared by all campaigns and other outbound calls).")}`}</p>
             </Field>
-            <div className="grid grid-cols-2 gap-4">
+            <>
               <Field label={t("calls.campaignWizard.maxAttempts", "Attempts per contact")}>
                 <input type="number" value={maxAttempts} onChange={(e) => setMaxAttempts(Math.max(1, Math.min(5, Number(e.target.value) || 1)))} min={1} max={5} className={cn(inputCls, "w-28")} />
               </Field>
               <Field label={t("calls.campaignWizard.retryDelay", "Retry after (minutes)")}>
                 <input type="number" value={retryDelay} onChange={(e) => setRetryDelay(Math.max(1, Math.min(1440, Number(e.target.value) || 1)))} min={1} max={1440} className={cn(inputCls, "w-28")} />
               </Field>
-            </div>
-            <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{t("calls.campaignWizard.retryHint", "A contact is retried when the call isn't answered or fails to connect, until the attempts are used up.")}</p>
+            </>
+            <p className="text-xs text-ink-muted dark:text-ink-dark-muted lg:col-span-2">{t("calls.campaignWizard.retryHint", "A contact is retried when the call isn't answered or fails to connect, until the attempts are used up.")}</p>
           </div>
         )}
 
         {step === "Compliance & Schedule" && (
-          <div className="flex max-w-lg flex-col gap-4">
+          <div className="grid w-full grid-cols-1 items-start gap-x-8 gap-y-5 lg:grid-cols-2">
             <Field label={t("calls.campaignWizard.callingDays", "Calling days")}>
               <div className="flex flex-wrap gap-1.5">
                 {DAY_KEYS.map((d) => (
@@ -471,7 +471,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
 
             <div
               className={cn(
-                "flex items-start gap-2 rounded-xl px-4 py-3 text-sm",
+                "flex items-start gap-2 rounded-xl px-4 py-3 text-sm lg:col-span-2",
                 gatePassed ? "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success" : "bg-status-warning-bg text-status-warning-text dark:bg-status-warning/15 dark:text-status-warning"
               )}
             >
@@ -491,7 +491,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
         )}
 
         {step === "Review" && (
-          <div className="flex max-w-lg flex-col gap-3">
+          <div className="grid w-full grid-cols-1 gap-x-10 gap-y-1 lg:grid-cols-2">
             <ReviewRow label={t("calls.campaignWizard.campaignName", "Campaign Name")} value={name || t("calls.campaignWizard.untitled", "(untitled)")} />
             <ReviewRow label={t("calls.campaignWizard.audience", "Audience")} value={`${dialable} ${t("calls.campaignWizard.contactsSuffix", "contacts")}${source === "csv" ? ` · CSV: ${csvFileName}` : ""}${tagFilter.length ? ` · ${tagFilter.join(", ")}` : ""}${client ? ` · ${client}` : ""}`} />
             <ReviewRow label={t("calls.campaignWizard.agentReview", "Agent")} value={agentName || "—"} />
@@ -501,7 +501,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
             <ReviewRow label={t("calls.campaignWizard.startLabel", "Start")} value={startMode === "now" ? t("calls.campaignWizard.startNow", "Start right away") : startAtLocal ? new Date(startAtLocal).toLocaleString() : "—"} />
             <ReviewRow label={t("calls.campaignWizard.complianceGate", "Compliance Gate")} value={gatePassed ? t("calls.campaignWizard.passed", "Passed") : t("calls.campaignWizard.notPassed", "Not passed")} />
             {error && (
-              <p role="alert" className="rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-sm text-status-danger-text dark:text-status-danger">
+              <p role="alert" className="rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-sm text-status-danger-text dark:text-status-danger lg:col-span-2">
                 {error}
               </p>
             )}
@@ -533,9 +533,9 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={cn("flex flex-col gap-1.5", className)}>
       <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{label}</label>
       {children}
     </div>

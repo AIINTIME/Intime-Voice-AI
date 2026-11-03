@@ -4,7 +4,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Cable, Check, Copy, Eye, EyeOff, History, Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { IntegrationsPageHeader, ToolbarRow, ContentRegion, BlueButton } from "@/features/integrations/components/integrations-shell";
 import { Drawer } from "@/components/ui/drawer";
-import { Field, KeyValueRows, MultiSelect, TabPanel, Toggle } from "@/features/agent-studio/components/agent-builder/tabs/shared";
+import { Modal } from "@/components/ui/modal";
+import { FormSelect } from "@/components/ui/form-select";
+import { Field, KeyValueRows, MultiSelect, Toggle } from "@/features/agent-studio/components/agent-builder/tabs/shared";
 import { useT } from "@/lib/i18n/language-provider";
 import { listAgents, type AgentRecord } from "@/features/agent-studio/api/agents";
 import {
@@ -42,7 +44,7 @@ const EVENT_LABELS: Record<string, { key: string; label: string; hint: string }>
 };
 
 const inputCls =
-  "rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark";
+  "min-h-11 rounded-xl bg-base px-3.5 py-2.5 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark";
 
 const STATUS_STYLES: Record<string, string> = {
   success: "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success",
@@ -231,13 +233,7 @@ export default function IntegrationsPage() {
     let control: ReactNode;
     if (f.type === "select") {
       control = (
-        <select value={value} onChange={(e) => set(e.target.value)} className={inputCls}>
-          {f.options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+        <FormSelect value={value} onChange={set} options={f.options} ariaLabel={f.label} className={inputCls} />
       );
     } else if (f.type === "textarea") {
       control = (
@@ -388,7 +384,7 @@ export default function IntegrationsPage() {
       </ContentRegion>
 
       {/* ---- add / edit ---- */}
-      <Drawer
+      <Modal
         open={!!editing}
         onClose={() => setEditing(null)}
         title={editing === "new" ? t("integrations.page.connectExternal", "Connect External") : (editing?.name ?? "")}
@@ -396,9 +392,23 @@ export default function IntegrationsPage() {
           "integrations.page.drawerSubtitle",
           "Sends signed call events to a webhook — n8n, Make, Zapier or any HTTPS endpoint that handles the external system for you."
         )}
-        width="w-[560px]"
+        width="max-w-6xl"
+        centerInContent
+        footer={
+          <>
+            <button
+              onClick={() => setEditing(null)}
+              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+            >
+              {t("common.cancel", "Cancel")}
+            </button>
+            <BlueButton disabled={!canSave || saving} onClick={handleSave}>
+              {saving ? t("common.saving", "Saving...") : t("common.save", "Save")}
+            </BlueButton>
+          </>
+        }
       >
-        <TabPanel>
+        <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3.5 md:grid-cols-2 lg:grid-cols-3">
           <Field
             label={t("integrations.page.type", "Type")}
             hint={isWebhook ? t("integrations.page.typeWebhookHint", "Sends signed JSON to any URL — n8n, Make, Zapier, your own service.") : kindSpec?.description}
@@ -406,14 +416,16 @@ export default function IntegrationsPage() {
             {editingRecord ? (
               <p className="px-1 py-2 text-sm font-medium text-ink dark:text-ink-dark">{kindLabel(kind)}</p>
             ) : (
-              <select value={kind} onChange={(e) => chooseKind(e.target.value)} className={inputCls}>
-                <option value="webhook">{t("integrations.page.typeWebhook", "Webhook — n8n, Make, Zapier or any URL")}</option>
-                {kinds.map((k) => (
-                  <option key={k.kind} value={k.kind}>
-                    {k.label}
-                  </option>
-                ))}
-              </select>
+              <FormSelect
+                value={kind}
+                onChange={chooseKind}
+                ariaLabel={t("integrations.page.type", "Type")}
+                className={inputCls}
+                options={[
+                  { value: "webhook", label: t("integrations.page.typeWebhook", "Webhook — n8n, Make, Zapier or any URL") },
+                  ...kinds.map((k) => ({ value: k.kind, label: k.label })),
+                ]}
+              />
             )}
           </Field>
           <Field label={t("integrations.page.name", "Name")}>
@@ -446,17 +458,18 @@ export default function IntegrationsPage() {
                 rows={headerRows}
                 onChange={(rows) => setHeaders(rows)}
                 emptyLabel={t("integrations.page.noHeaders", "No headers configured")}
+                maxRowsClassName="max-h-[6.5rem]"
               />
             </>
           ) : kindSpec ? (
             <>
               {kindSpec.fields.map(renderConnectorField)}
-              <p className="-mt-2 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+              <p className="text-[12.5px] md:col-span-2 lg:col-span-3 text-ink-muted dark:text-ink-dark-muted">
                 {t("integrations.page.credentialsNote", "Credentials are encrypted before they're saved and are never shown again.")}
               </p>
             </>
           ) : (
-            <PageLoader label={t("common.loading", "Loading…")} />
+            <div className="md:col-span-2 lg:col-span-3"><PageLoader label={t("common.loading", "Loading…")} /></div>
           )}
           <MultiSelect
             label={t("integrations.page.agentsLabel", "Agents")}
@@ -464,16 +477,38 @@ export default function IntegrationsPage() {
             onChange={setAgentIds}
             options={agents.map((a) => ({ value: a.id, label: a.name }))}
             hint={t("integrations.page.agentsHint", "Leave empty to apply account-wide, to every agent's data.")}
+            placeholder={t("integrations.page.allAgents", "All Agents")}
           />
 
-          <Field label={t("integrations.page.eventsLabel", "Events to send")}>
-            <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-1 gap-3 md:col-span-2 md:grid-cols-3 lg:col-span-3">
+          <Toggle
+            label={t("integrations.page.includeTranscript", "Include the call transcript")}
+            description={t("integrations.page.includeTranscriptHint", "Off by default — transcripts contain what the caller said. Only turn on if the receiver needs it.")}
+            checked={includeTranscript}
+            onChange={setIncludeTranscript}
+          />
+          <Toggle
+            label={t("integrations.page.includeRecording", "Include a recording link")}
+            description={t("integrations.page.includeRecordingHint", "Adds a temporary download link to the call audio (expires after a short time).")}
+            checked={includeRecording}
+            onChange={setIncludeRecording}
+          />
+          <Toggle
+            label={t("integrations.page.enabled", "Enabled")}
+            description={t("integrations.page.enabledHint", "Turn off to pause sending without deleting this integration.")}
+            checked={enabled}
+            onChange={setEnabled}
+          />
+          </div>
+
+          <Field label={t("integrations.page.eventsLabel", "Events to send")} className="md:col-span-2 lg:col-span-3">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3">
               {[...INTEGRATION_EVENT_TYPES, ...(isWebhook ? TICKET_EVENT_TYPES : [])].map((type) => {
                 const meta = EVENT_LABELS[type];
                 return (
                   <label
                     key={type}
-                    className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white bg-white/60 p-3 dark:border-white/10 dark:bg-white/[0.04]"
+                    className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white bg-white/60 px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]"
                   >
                     <input
                       type="checkbox"
@@ -493,27 +528,9 @@ export default function IntegrationsPage() {
             </div>
           </Field>
 
-          <Toggle
-            label={t("integrations.page.includeTranscript", "Include the call transcript")}
-            description={t("integrations.page.includeTranscriptHint", "Off by default — transcripts contain what the caller said. Only turn on if the receiver needs it.")}
-            checked={includeTranscript}
-            onChange={setIncludeTranscript}
-          />
-          <Toggle
-            label={t("integrations.page.includeRecording", "Include a recording link")}
-            description={t("integrations.page.includeRecordingHint", "Adds a temporary download link to the call audio (expires after a short time).")}
-            checked={includeRecording}
-            onChange={setIncludeRecording}
-          />
-          <Toggle
-            label={t("integrations.page.enabled", "Enabled")}
-            description={t("integrations.page.enabledHint", "Turn off to pause sending without deleting this integration.")}
-            checked={enabled}
-            onChange={setEnabled}
-          />
-
           {isWebhook && editingRecord?.signingSecret && (
             <Field
+              className="md:col-span-2 lg:col-span-3"
               label={t("integrations.page.signingSecret", "Signing secret")}
               hint={t(
                 "integrations.page.signingSecretHint",
@@ -548,24 +565,12 @@ export default function IntegrationsPage() {
           )}
 
           {saveError && (
-            <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text dark:text-status-danger">
+            <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] md:col-span-2 lg:col-span-3 text-status-danger-text dark:text-status-danger">
               {saveError}
             </p>
           )}
-        </TabPanel>
-
-        <div className="flex justify-end gap-2 border-t border-ink/10 px-6 py-4 dark:border-white/10">
-          <button
-            onClick={() => setEditing(null)}
-            className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
-          >
-            {t("common.cancel", "Cancel")}
-          </button>
-          <BlueButton disabled={!canSave || saving} onClick={handleSave}>
-            {saving ? t("common.saving", "Saving...") : t("common.save", "Save")}
-          </BlueButton>
         </div>
-      </Drawer>
+      </Modal>
 
       {/* ---- delivery log ---- */}
       <Drawer

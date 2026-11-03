@@ -153,7 +153,10 @@ export default function ApiKeysPage() {
         </div>
 
         {/* ---- table ---- */}
-        <section className="glass-card flex min-h-0 flex-col overflow-hidden">
+        <section className="glass-card flex min-h-0 flex-1 flex-col overflow-hidden">
+         {/* header + rows share one horizontal scroller so the columns stay aligned */}
+         <div className="scrollbar-thin flex min-h-0 flex-1 overflow-x-auto">
+          <div className="flex min-h-0 min-w-[1080px] flex-1 flex-col">
           <div
             className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted"
             style={{ gridTemplateColumns: COLS }}
@@ -167,7 +170,7 @@ export default function ApiKeysPage() {
             <span className="text-right">{t("developers.apiKeys.table.actions", "Actions")}</span>
           </div>
 
-          <div className="scrollbar-thin min-h-0 overflow-y-auto">
+          <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
             {loading ? (
               <PageLoader label={t("common.loading", "Loading…")} />
             ) : loadError ? (
@@ -276,6 +279,8 @@ export default function ApiKeysPage() {
               ))
             )}
           </div>
+          </div>
+         </div>
         </section>
       </div>
 

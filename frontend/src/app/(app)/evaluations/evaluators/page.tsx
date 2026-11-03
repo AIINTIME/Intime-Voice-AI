@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { ClipboardCheck, Plus, Trash2 } from "lucide-react";
 import { EvaluationsPageHeader, ToolbarRow, ContentRegion } from "@/features/evaluations/components/evaluations-shell";
 import { BlueButton } from "@/features/agent-studio/components/agent-studio-shell";
-import { Field, RepeatableList, TextAreaField, TabPanel } from "@/features/agent-studio/components/agent-builder/tabs/shared";
+import { Field, RepeatableList, TextAreaField } from "@/features/agent-studio/components/agent-builder/tabs/shared";
 import { GlassCard } from "@/components/ui/glass-card";
-import { Drawer } from "@/components/ui/drawer";
+import { Modal } from "@/components/ui/modal";
 import { useT } from "@/lib/i18n/language-provider";
 import {
   listEvaluators,
@@ -129,14 +129,27 @@ export default function EvaluatorsPage() {
         )}
       </ContentRegion>
 
-      <Drawer
+      <Modal
         open={!!editing}
         onClose={() => setEditing(null)}
         title={editing === "new" ? t("evaluations.evaluators.new", "New Evaluator") : (editing?.name ?? "")}
         subtitle={t("evaluations.evaluators.drawerSubtitle", "Each criterion is graded pass/fail against the real call transcript.")}
-        width="w-[560px]"
+        width="max-w-2xl"
+        footer={
+          <>
+            <button
+              onClick={() => setEditing(null)}
+              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+            >
+              {t("common.cancel", "Cancel")}
+            </button>
+            <BlueButton disabled={!canSave || saving} onClick={handleSave}>
+              {saving ? t("common.saving", "Saving...") : t("common.save", "Save")}
+            </BlueButton>
+          </>
+        }
       >
-        <TabPanel>
+        <div className="flex flex-col gap-5">
           <Field label={t("evaluations.evaluators.name", "Evaluator Name")}>
             <input
               value={name}
@@ -176,20 +189,8 @@ export default function EvaluatorsPage() {
               </>
             )}
           />
-        </TabPanel>
-
-        <div className="flex justify-end gap-2 border-t border-ink/10 px-6 py-4 dark:border-white/10">
-          <button
-            onClick={() => setEditing(null)}
-            className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
-          >
-            {t("common.cancel", "Cancel")}
-          </button>
-          <BlueButton disabled={!canSave || saving} onClick={handleSave}>
-            {saving ? t("common.saving", "Saving...") : t("common.save", "Save")}
-          </BlueButton>
         </div>
-      </Drawer>
+      </Modal>
     </>
   );
 }

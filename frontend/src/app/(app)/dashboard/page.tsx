@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
-  ArrowDown, ArrowRight, ArrowUp, ChartLine, ChevronDown, CircleCheck, Ellipsis, Filter, Languages as LanguagesIcon, MessageSquareText, Plus, X,
+  ArrowDown, ArrowRight, ArrowUp, ChartLine, CircleCheck, Ellipsis, Filter, Languages as LanguagesIcon, MessageSquareText, Plus, X,
 } from "lucide-react";
 import { TopBar } from "@/components/layout/top-bar";
 import { Modal } from "@/components/ui/modal";
@@ -313,14 +313,6 @@ function CardHead({ icon, title, sub, children }: { icon?: ReactNode; title: str
       </div>
       {children}
     </div>
-  );
-}
-
-function RangeChip({ label }: { label: string }) {
-  return (
-    <span className="select-btn range-chip">
-      {label} <ChevronDown size={14} />
-    </span>
   );
 }
 
@@ -847,6 +839,7 @@ export default function DashboardPage() {
         icon={<GeminiSpark size={32} />}
         actions={
           <>
+            <DateRangeFilter glass presets={presets} value={dateFilter} onChange={setDateFilter} formatPresetLabel={(days) => presetLabel(days, t)} />
             <GlassSelect
               ariaLabel={t("dashboard.agent.label", "Agent")}
               value={agentId}
@@ -862,9 +855,8 @@ export default function DashboardPage() {
       />
 
       <div className="dashboard-page scrollbar-thin min-h-0 flex-1 overflow-y-auto p-[18px]">
+        {language && (
         <section className="flex shrink-0 flex-wrap items-center gap-3 pb-1">
-          <DateRangeFilter glass presets={presets} value={dateFilter} onChange={setDateFilter} formatPresetLabel={(days) => presetLabel(days, t)} />
-          {language && (
             <button
               type="button"
               onClick={() => setLanguageFilterOffFor(locale)}
@@ -875,8 +867,8 @@ export default function DashboardPage() {
               {fmt(t("dashboard.lang.filterActive", "Language: {language}"), { language: languageChipName })}
               <X size={14} className="text-ink-muted dark:text-ink-dark-muted" />
             </button>
-          )}
         </section>
+        )}
 
         <section className="kpi-grid rise">
           {displayKpis.map((k) => (
@@ -892,16 +884,12 @@ export default function DashboardPage() {
 
         <section className="grid-3 rise">
           <div className="card card-pad span-chart lift">
-            <CardHead icon={<ChartLine size={20} />} title={t("dashboard.chart.title", "Calls & Outcomes")} sub={chartSub}>
-              <RangeChip label={displayCallsOutcomes.range} />
-            </CardHead>
+            <CardHead icon={<ChartLine size={20} />} title={t("dashboard.chart.title", "Calls & Outcomes")} sub={chartSub} />
             <CallsChart data={displayCallsOutcomes} ariaLabel={t("dashboard.chart.aria", "Calls and outcomes chart")} />
           </div>
 
           <div className="card card-pad lift">
-            <CardHead icon={<Filter size={20} />} title={t("dashboard.funnel.title", "Campaign Funnel")} sub={t("dashboard.funnel.sub", "From uploaded contacts to converted customers")}>
-              <RangeChip label={t("dashboard.funnel.thisWeek", "This Week")} />
-            </CardHead>
+            <CardHead icon={<Filter size={20} />} title={t("dashboard.funnel.title", "Campaign Funnel")} sub={t("dashboard.funnel.sub", "From uploaded contacts to converted customers")} />
             <Funnel t={t} />
           </div>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
@@ -13,6 +13,7 @@ export function Modal({
   subtitle,
   width = "max-w-2xl",
   footer,
+  centerInContent = false,
   children,
 }: {
   open: boolean;
@@ -21,6 +22,8 @@ export function Modal({
   subtitle?: string;
   width?: string;
   footer?: React.ReactNode;
+  /** Centre the dialog in the page area right of the sidebar instead of the whole viewport. */
+  centerInContent?: boolean;
   children: React.ReactNode;
 }) {
   const t = useT();
@@ -33,11 +36,28 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  // Left edge of <main>, so the dialog centres in the content area; tracks the sidebar collapsing.
+  const [contentLeft, setContentLeft] = useState(0);
+  useEffect(() => {
+    if (!open || !centerInContent) return;
+    const main = document.querySelector("main");
+    if (!main) return;
+    const measure = () => setContentLeft(main.getBoundingClientRect().left);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(main);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [open, centerInContent]);
+
   if (!open) return null;
 
   return (
     <Portal>
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={centerInContent ? { paddingLeft: contentLeft + 24 } : undefined}>
       <div
         className="absolute inset-0 bg-black/45 dark:bg-black/70"
         onClick={onClose}
