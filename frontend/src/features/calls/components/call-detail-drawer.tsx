@@ -91,10 +91,10 @@ function TranscriptMessage({ turn, t }: { turn: TranscriptTurn; t: (k: string, d
   return (
     <div
       className={cn(
-        "rounded-xl border px-4 py-2.5 text-sm",
+        "max-w-[88%] rounded-2xl border border-l-4 px-4 py-2.5 text-sm shadow-sm",
         isAgent
-          ? "border-accent-teal-200/50 bg-accent-teal-50/40 dark:border-accent-teal-500/20 dark:bg-accent-teal-500/5"
-          : "border-accent-blue-200/50 bg-accent-blue-50/40 dark:border-accent-blue-500/20 dark:bg-accent-blue-500/5"
+          ? "mr-auto rounded-tl-sm border-emerald-200 border-l-emerald-500 bg-emerald-50 dark:border-emerald-500/25 dark:border-l-emerald-400 dark:bg-emerald-500/10"
+          : "ml-auto rounded-tr-sm border-blue-200 border-l-blue-500 bg-blue-50 dark:border-blue-500/25 dark:border-l-blue-400 dark:bg-blue-500/10"
       )}
     >
       <div className="mb-1 flex items-center gap-2">
@@ -102,7 +102,7 @@ function TranscriptMessage({ turn, t }: { turn: TranscriptTurn; t: (k: string, d
         <span
           className={cn(
             "text-[10px] font-semibold uppercase tracking-wide",
-            isAgent ? "text-accent-teal-700 dark:text-accent-teal-300" : "text-accent-blue-700 dark:text-accent-blue-300"
+            isAgent ? "text-emerald-700 dark:text-emerald-300" : "text-blue-700 dark:text-blue-300"
           )}
         >
           {isAgent ? t("calls.detailDrawer.roleAgent", "Agent") : t("calls.detailDrawer.roleUser", "User")}

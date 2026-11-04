@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bot, Phone, PhoneIncoming, PhoneOutgoing } from "lucide-react";
+import { ArrowRightLeft as PhoneCall, Bot, Phone, PhoneIncoming, PhoneOutgoing } from "lucide-react";
 import {
   createAgentRoutingRule,
   updateAgentRoutingRule,
@@ -43,7 +43,8 @@ function RoutingRuleForm({
   const t = useT();
   const [agentId, setAgentId] = useState(editingRule?.agentId ?? "");
   const [phoneNumberId, setPhoneNumberId] = useState(editingRule?.phoneNumberId ?? presetNumberId ?? "");
-  const [direction, setDirection] = useState<RoutingDirection>(editingRule?.direction ?? "inbound");
+  // "both" exists only in the form: it saves as two rules (inbound + outbound) for the same number.
+  const [direction, setDirection] = useState<RoutingDirection | "both">(editingRule?.direction ?? "inbound");
   const [enabled, setEnabled] = useState(editingRule?.enabled ?? true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +58,18 @@ function RoutingRuleForm({
     setError(null);
     try {
       if (editingRule) {
-        await updateAgentRoutingRule(editingRule.id, { agentId, phoneNumberId, direction, enabled });
+        if (direction === "both") {
+          // Keep this rule as inbound and add the matching outbound one.
+          await updateAgentRoutingRule(editingRule.id, { agentId, phoneNumberId, direction: "inbound", enabled });
+          await createAgentRoutingRule({ agentId, phoneNumberId, direction: "outbound", enabled });
+        } else {
+          await updateAgentRoutingRule(editingRule.id, { agentId, phoneNumberId, direction, enabled });
+        }
+      } else if (direction === "both") {
+        // Outbound first (nothing to provision), then inbound, so a "number already has an
+        // inbound agent" refusal leaves no half-saved pair behind.
+        await createAgentRoutingRule({ agentId, phoneNumberId, direction: "outbound", enabled });
+        await createAgentRoutingRule({ agentId, phoneNumberId, direction: "inbound", enabled });
       } else {
         await createAgentRoutingRule({ agentId, phoneNumberId, direction, enabled });
       }
@@ -107,9 +119,15 @@ function RoutingRuleForm({
       </FormField>
 
       <FormField label={t("telephony.agentMapping.policy", "Policy")}>
-        <div className="grid grid-cols-2 gap-2.5">
-          {(["inbound", "outbound"] as RoutingDirection[]).map((dir) => {
-            const Icon = dir === "inbound" ? PhoneIncoming : PhoneOutgoing;
+        <div className="grid grid-cols-3 gap-2">
+          {(["inbound", "outbound", "both"] as const).map((dir) => {
+            const Icon = dir === "inbound" ? PhoneIncoming : dir === "outbound" ? PhoneOutgoing : PhoneCall;
+            const label =
+              dir === "inbound"
+                ? t("telephony.agentMapping.handleInbound", "Handle Inbound")
+                : dir === "outbound"
+                  ? t("telephony.agentMapping.handleOutbound", "Handle Outbound")
+                  : t("telephony.agentMapping.handleBoth", "Both");
             return (
               <button
                 key={dir}
@@ -117,14 +135,14 @@ function RoutingRuleForm({
                 onClick={() => setDirection(dir)}
                 aria-pressed={direction === dir}
                 className={cn(
-                  "flex h-12 items-center justify-center gap-2 rounded-[14px] border text-[13.5px] font-semibold transition-all",
+                  "flex h-12 items-center justify-center gap-1.5 rounded-[14px] border px-1 text-[12.5px] font-semibold transition-all",
                   direction === dir
                     ? "border-white/35 bg-gradient-accent text-white shadow-[0_10px_22px_rgba(37,99,235,0.32)]"
                     : "border-white bg-white/70 text-ink hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark-muted dark:hover:bg-white/10"
                 )}
               >
-                <Icon size={16} />
-                {dir === "inbound" ? t("telephony.agentMapping.handleInbound", "Handle Inbound") : t("telephony.agentMapping.handleOutbound", "Handle Outbound")}
+                <Icon size={15} className="shrink-0" />
+                {label}
               </button>
             );
           })}
