@@ -56,34 +56,6 @@ type ToolBadge = {
   path: string;
 };
 
-/**
- * Bolna.ai's mark is a waveform of vertical bars (not a single-path glyph),
- * fetched directly from their production /logos/logo-white.svg. Rendered as
- * its own component so it can reuse the real bar coordinates on a 24x18 grid.
- */
-const BOLNA_BAR_HEIGHTS = [
-  4, 6, 4, 5, 8, 8, 9, 12, 9, 9, 9, 7, 7, 7, 11, 8, 8, 9, 9, 6, 7, 5, 9, 6,
-];
-
-function BolnaIcon({ className }: { className?: string }) {
-  const barWidth = 24 / BOLNA_BAR_HEIGHTS.length;
-  return (
-    <svg viewBox="0 0 24 18" className={className} aria-hidden="true">
-      {BOLNA_BAR_HEIGHTS.map((h, i) => (
-        <rect
-          key={i}
-          x={i * barWidth + barWidth * 0.2}
-          y={9 - h / 2}
-          width={barWidth * 0.6}
-          height={h}
-          rx={barWidth * 0.3}
-          fill="currentColor"
-        />
-      ))}
-    </svg>
-  );
-}
-
 const TOOL_STACK: ToolBadge[] = [
   CUSTOM_BRAND_ICONS.salesforce,
   siZapier,
@@ -280,12 +252,6 @@ export function IntegrationsOrbit() {
                   </span>
                 </span>
               ))}
-              <span className="group flex items-center gap-2 rounded-full border border-black/10 bg-black/5 px-3.5 py-1.5 text-xs font-medium text-ink-muted backdrop-blur-sm transition-colors duration-300 hover:border-black/20 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-ink-dark-muted dark:hover:border-white/30 dark:hover:bg-white">
-                <BolnaIcon className="h-3.5 w-3.5 shrink-0 text-black/60 transition-colors duration-300 group-hover:text-[#4640DE] dark:text-white/70" />
-                <span className="transition-colors duration-300 group-hover:text-black dark:group-hover:text-black">
-                  Bolna.ai
-                </span>
-              </span>
             </div>
 
             <h3 className="font-display text-3xl font-bold text-ink dark:text-ink-dark sm:text-4xl lg:text-5xl">

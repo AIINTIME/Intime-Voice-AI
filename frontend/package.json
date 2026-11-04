@@ -17,8 +17,6 @@
     "ogl": "^1.0.11",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "react-globe.gl": "^2.38.0",
-    "recharts": "^2.15.4",
     "simple-icons": "^16.28.0",
     "three": "^0.185.1",
     "wavesurfer.js": "^8.0.1"
