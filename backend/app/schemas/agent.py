@@ -2,6 +2,8 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
+from pydantic import Field
+
 from app.schemas.base import CamelModel
 from app.schemas.call_transfer import CallTransfer
 
@@ -108,6 +110,10 @@ class AgentBase(CamelModel):
     formality_level: DeliveryLevel = "medium"
     assertiveness_level: DeliveryLevel = "medium"
     verbosity_level: DeliveryLevel = "medium"
+
+    # Thinking phrases (spoken filler while a slow KB search runs) — app/livekit/thinking_phrases.py
+    thinking_phrases_enabled: bool = False
+    thinking_phrases_custom: list[str] = Field(default_factory=list, max_length=10)
 
     # Call / compliance tab
     calling_hours_start: str | None = None
@@ -224,6 +230,8 @@ class AgentUpdate(CamelModel):
     formality_level: DeliveryLevel | None = None
     assertiveness_level: DeliveryLevel | None = None
     verbosity_level: DeliveryLevel | None = None
+    thinking_phrases_enabled: bool | None = None
+    thinking_phrases_custom: list[str] | None = Field(default=None, max_length=10)
     calling_hours_start: str | None = None
     calling_hours_end: str | None = None
     require_dnd_scrub: bool | None = None
