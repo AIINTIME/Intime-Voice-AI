@@ -7,3 +7,9 @@ header ul[class*="-translate-x-1/2"]:not(.hh-nav){display:none !important}
 section[data-track-section],section[data-track-view]{scroll-margin-top:84px}
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* mobile / tablet menu (see hi-hello-mobile-nav.js): same options as the desktop navbar */
+.hh-mhide{display:none !important}
+.hh-mnav .hh-mitem a.button{color:#475a7a;text-decoration:none}
+.hh-mnav .hh-mitem a.button:hover{color:#142b55}
+.hh-mnav .hh-mitem a.button.hh-on{color:#2f6fe0;background:rgba(47,111,224,.09)}

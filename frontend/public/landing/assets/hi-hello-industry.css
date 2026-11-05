@@ -104,6 +104,46 @@
 .hhi-coin{animation:hhi-coin 2.6s ease-in-out infinite}
 @keyframes hhi-coin{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
 
+
+/* ---- Healthcare scene: layered clinic illustration (assets/hh-hc-*.webp), every element animated ---- */
+.hhi-art.hhi-hc .hhi-plat,.hhi-art.hhi-hc .hhi-ring{visibility:hidden}
+.hhi-art .hhi-scene image{pointer-events:none}
+/* trees sway from the trunk, bushes breathe from the roots */
+.hc-sway,.hc-breathe,.hc-cross,.hc-beat,.hc-heart,.hc-avatar,.hc-lobby{transform-box:fill-box}
+.hc-sway{transform-origin:55% 98%;animation:hc-sway 5.6s ease-in-out infinite}
+.hc-sway2{transform-origin:50% 98%;animation-duration:6.6s;animation-delay:-2.1s}
+@keyframes hc-sway{0%,100%{transform:rotate(-1.5deg) skewX(.8deg)}50%{transform:rotate(1.5deg) skewX(-.8deg)}}
+.hc-breathe{transform-origin:50% 100%;animation:hc-breathe 3.8s ease-in-out infinite}
+@keyframes hc-breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.035,.965)}}
+/* floating calendar and patient card (small amplitude so the base never shows through) */
+.hc-float{animation:hc-float 4.6s ease-in-out infinite}
+.hc-float2{animation-duration:5.4s;animation-delay:-1.8s}
+@keyframes hc-float{0%,100%{transform:translateY(1.4px)}50%{transform:translateY(-1.4px)}}
+/* sweeping highlight across each card */
+.hc-shine{animation:hc-shine 4.2s ease-in-out infinite;opacity:0}
+@keyframes hc-shine{0%{opacity:0;transform:translateX(0)}8%{opacity:1}42%{opacity:1;transform:translateX(var(--hcw,200px))}50%,100%{opacity:0;transform:translateX(var(--hcw,200px))}}
+/* booked day and heartbeat tile (grow-only so they always cover the original pixels) */
+.hc-beat{transform-origin:50% 50%;animation:hc-pop 2.6s ease-in-out infinite;filter:drop-shadow(0 0 2px rgba(47,102,230,.7))}
+@keyframes hc-pop{0%,60%,100%{transform:scale(1)}72%{transform:scale(1.2)}84%{transform:scale(1.04)}}
+.hc-heart{transform-origin:50% 50%;animation:hc-lubdub 1.9s ease-in-out infinite}
+@keyframes hc-lubdub{0%,100%{transform:scale(1)}14%{transform:scale(1.14)}28%{transform:scale(1.02)}42%{transform:scale(1.1)}60%{transform:scale(1)}}
+.hc-avatar{transform-origin:50% 50%;animation:hc-avatar 3.2s ease-in-out infinite}
+@keyframes hc-avatar{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.hc-ping{fill:none;stroke:#2f66e6;stroke-width:1.2;opacity:0;transform-box:fill-box;transform-origin:50% 50%;animation:hc-ping 2.4s ease-out infinite}
+@keyframes hc-ping{0%{opacity:.75;transform:scale(.7)}100%{opacity:0;transform:scale(2.5)}}
+/* clinic sign cross */
+.hc-cross{transform-origin:50% 50%;animation:hc-cross 2.8s ease-in-out infinite}
+@keyframes hc-cross{0%,100%{transform:scale(1);filter:drop-shadow(0 0 0 rgba(47,102,230,0))}50%{transform:scale(1.1);filter:drop-shadow(0 0 5px rgba(79,140,255,.9))}}
+/* warm lobby glow */
+.hc-lobby{animation:hc-lobby 4.4s ease-in-out infinite;filter:brightness(1.45) saturate(1.15)}
+@keyframes hc-lobby{0%,100%{opacity:0}50%{opacity:.6}}
+/* platform ripples and rising "+" particles */
+.hc-ripple{fill:none;stroke:#8db3ff;stroke-width:1.6;transform-box:fill-box;transform-origin:50% 50%;animation:hc-ripple 4s ease-out infinite}
+.hc-ripple.r2{animation-delay:2s}
+@keyframes hc-ripple{0%{opacity:.7;transform:scale(.9)}100%{opacity:0;transform:scale(1.08)}}
+.hc-plus{fill:#5b8df3;opacity:0;animation:hc-plus 5.6s ease-in infinite}
+@keyframes hc-plus{0%{opacity:0;transform:translateY(8px)}15%{opacity:.9}100%{opacity:0;transform:translateY(-60px)}}
+
 /* ---- reduced motion: show everything, no movement ---- */
 @media (prefers-reduced-motion:reduce){
   .hhi *,.hhi *::before{animation:none !important;transition:none !important}
