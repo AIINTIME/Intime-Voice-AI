@@ -1,0 +1,29 @@
+/* "Know what happened in every conversation" section: blue theme */
+section[data-track-view="analytics_demo"]{
+  --hh-b1:#4189f5;--hh-b2:#142b55;--hh-b3:#86b9ff;--hh-bsoft:#e6f0ff;
+}
+/* status greens -> blue */
+section[data-track-view="analytics_demo"] .text-emerald-600{color:#2f6fe0 !important}
+section[data-track-view="analytics_demo"] .bg-emerald-500{background-color:var(--hh-b1) !important}
+/* issue tags (were red) -> blue */
+section[data-track-view="analytics_demo"] .bg-rose-500\/10{background-color:rgba(65,137,245,.12) !important}
+section[data-track-view="analytics_demo"] .text-rose-600{color:#2a5fc4 !important}
+section[data-track-view="analytics_demo"] .bg-rose-500{background-color:var(--hh-b1) !important}
+/* selected row + audio bar + panels: soft blue instead of grey */
+section[data-track-view="analytics_demo"] .bg-foreground\/\[0\.06\]{background-color:rgba(65,137,245,.13) !important}
+section[data-track-view="analytics_demo"] .bg-foreground\/\[0\.04\]{background-color:rgba(65,137,245,.09) !important}
+section[data-track-view="analytics_demo"] .hover\:bg-foreground\/\[0\.03\]:hover{background-color:rgba(65,137,245,.07) !important}
+/* play button: navy gradient like the site's CTA buttons */
+section[data-track-view="analytics_demo"] button[data-track-item="demo_recording"]{
+  background:linear-gradient(135deg,#10408f,#0a2557) !important;color:#fff !important;box-shadow:0 4px 12px rgba(10,37,87,.28)}
+section[data-track-view="analytics_demo"] button[data-track-item="demo_recording"] svg{color:#fff}
+/* trend chart lines + legend dots: three blues */
+section[data-track-view="analytics_demo"] svg [stroke="#10b981"]{stroke:#4189f5 !important}
+section[data-track-view="analytics_demo"] svg [stroke="#6366f1"]{stroke:#142b55 !important}
+section[data-track-view="analytics_demo"] svg [stroke="#f97316"]{stroke:#86b9ff !important}
+section[data-track-view="analytics_demo"] [style*="#10b981"],section[data-track-view="analytics_demo"] [style*="rgb(16, 185, 129)"]{background-color:#4189f5 !important}
+section[data-track-view="analytics_demo"] [style*="#6366f1"],section[data-track-view="analytics_demo"] [style*="rgb(99, 102, 241)"]{background-color:#142b55 !important}
+section[data-track-view="analytics_demo"] [style*="#f97316"],section[data-track-view="analytics_demo"] [style*="rgb(249, 115, 22)"]{background-color:#86b9ff !important}
+/* card borders + soft blue shadow */
+section[data-track-view="analytics_demo"] .border-border{border-color:#d9e5f8 !important}
+section[data-track-view="analytics_demo"] .rounded-3xl,section[data-track-view="analytics_demo"] .rounded-2xl{box-shadow:0 18px 44px -18px rgba(65,137,245,.32)}

@@ -1,0 +1,186 @@
+/* Replaces the footer content with the Hi & Hello footer */
+(function () {
+  var NAV = [
+    ['Platform', 'section[data-track-section="hero"]'],
+    ['Business workflows', 'section[data-track-view="workflows"]'],
+    ['Industries', 'section[data-track-view="industry_solutions"]'],
+    ['Developers', 'https://docs.ringg.ai/get-started/introduction'],
+    ['Security', 'section[data-track-view="privacy_banner"]'],
+    ['FAQ', 'section[data-track-view="faq"]']
+  ];
+  function build() {
+    var f = document.createElement('footer'); f.className = 'hh-footer'; f.setAttribute('data-hh-footer', '');
+    var inner = document.createElement('div'); inner.className = 'hh-fi';
+    inner.innerHTML =
+      '<div class="hh-ftop"><div>' +
+        '<a class="hh-flogo" href="/" aria-label="Hi &amp; Hello home"><img src="/assets/favicon.svg" alt=""><span><b>Hi &amp; Hello</b><i>INTERACTION OS</i></span></a>' +
+        '<p class="hh-ftag">AI That Interacts. AI That Executes.<br>An interaction platform connecting conversations, context and authorized business actions.</p>' +
+      '</div><nav class="hh-fnav" aria-label="Footer"></nav></div>' +
+      '<hr><div class="hh-fbot"><span>© 2026 INTIME IT Services Pvt. Ltd. All rights reserved. Hi &amp; Hello is a product of INTIME IT Services Pvt. Ltd.</span></div>';
+    var nav = inner.querySelector('.hh-fnav');
+    NAV.forEach(function (it) {
+      var a = document.createElement('a'); a.textContent = it[0];
+      if (/^https?:/.test(it[1])) { a.href = it[1]; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      else {
+        a.href = '#' + it[0].toLowerCase().replace(/\s+/g, '-');
+        a.addEventListener('click', function (e) {
+          var t = document.querySelector(it[1]); if (!t) return; e.preventDefault();
+          if (it[0] === 'Platform') window.scrollTo({ top: 0, behavior: 'smooth' }); else t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      }
+      nav.appendChild(a);
+    });
+    f.appendChild(inner); return f;
+  }
+
+  /* ---------- animated wave (replaces the tile pattern under the footer) ---------- */
+  function startWaveProc(box) {
+    var cv = box.querySelector('canvas'), ctx = cv.getContext('2d');
+    var W = 0, H = 0, dpr = 1, raf = 0, running = false, t0 = performance.now();
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var LAYERS = [
+      { c: .56, a: .27, wl: .31, sp: .50, ph: 0.0, tw: 1.15, n: 46 },
+      { c: .56, a: .23, wl: .31, sp: .50, ph: 1.05, tw: -.95, n: 42 },
+      { c: .56, a: .15, wl: .46, sp: .34, ph: 2.4, tw: .8, n: 26 }
+    ];
+    var SP = []; for (var i = 0; i < 70; i++) SP.push({ x: Math.random(), y: .2 + Math.random() * .75, r: .5 + Math.random() * 1.4, p: Math.random() * 6.28, s: .6 + Math.random() * 1.4 });
+    function size() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = box.clientWidth; H = box.clientHeight;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function yAt(L, x, u, time) {
+      var k = 6.2832 / (W * L.wl), w = time * L.sp * 1.6;
+      var env = .82 + .18 * Math.sin(x / W * 4 + time * .3 + L.ph);                    // slow swell along the ribbon
+      var tw = L.tw * (.75 + .25 * Math.sin(x / W * 2.6 - time * .35 + L.ph));           // twist between the two edges
+      var e1 = Math.sin(k * x + w + L.ph), e2 = Math.sin(k * x + w + L.ph + tw);
+      return H * L.c + H * L.a * env * ((1 - u) * e1 + u * e2) + H * .02 * Math.sin(k * 2.3 * x + w * 1.4);
+    }
+    function frame(now) {
+      var time = (now - t0) / 1000;
+      ctx.clearRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      var g = ctx.createLinearGradient(0, 0, W, 0);
+      g.addColorStop(0, '#22d3ee'); g.addColorStop(.25, '#3b82f6'); g.addColorStop(.5, '#7c5cff'); g.addColorStop(.75, '#a855f7'); g.addColorStop(1, '#3b82f6');
+      var step = Math.max(4, Math.round(W / 260));
+      LAYERS.forEach(function (L) {
+        ctx.strokeStyle = g; ctx.lineWidth = 1; ctx.shadowBlur = 0;
+        // mesh: long strands
+        ctx.globalAlpha = .2;
+        for (var i = 0; i <= L.n; i++) {
+          var u = i / L.n; ctx.beginPath();
+          for (var x = -step; x <= W + step; x += step) { var y = yAt(L, x, u, time); if (x <= -step) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+          ctx.stroke();
+        }
+        // mesh: cross-hatching between the two edges
+        ctx.globalAlpha = .09;
+        ctx.beginPath();
+        for (var x2 = 0; x2 <= W; x2 += 6) { ctx.moveTo(x2, yAt(L, x2, 0, time)); ctx.lineTo(x2, yAt(L, x2, 1, time)); }
+        ctx.stroke();
+        // glowing edges
+        [0, 1].forEach(function (u) {
+          ctx.beginPath();
+          for (var x = -step; x <= W + step; x += step) { var y = yAt(L, x, u, time); if (x <= -step) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+          ctx.shadowBlur = 18; ctx.shadowColor = u ? '#8b5cf6' : '#38bdf8'; ctx.lineWidth = 2; ctx.globalAlpha = .75; ctx.stroke();
+          ctx.shadowBlur = 0; ctx.lineWidth = 1; ctx.globalAlpha = .55; ctx.strokeStyle = '#bfe9ff'; ctx.stroke(); ctx.strokeStyle = g;
+        });
+      });
+      // drifting sparks
+      ctx.shadowBlur = 0; ctx.fillStyle = '#7cc4ff';
+      SP.forEach(function (s) {
+        ctx.globalAlpha = (.25 + .6 * (.5 + .5 * Math.sin(time * s.s + s.p))) * .8;
+        var x = ((s.x + time * .004 * s.s) % 1) * W, y = H * s.y + Math.sin(time * .5 + s.p) * 4;
+        ctx.beginPath(); ctx.arc(x, y, s.r, 0, 6.2832); ctx.fill();
+      });
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+    function loop(now) { frame(now); raf = requestAnimationFrame(loop); }
+    function play() { if (running || reduce) return; running = true; raf = requestAnimationFrame(loop); }
+    function stop() { running = false; cancelAnimationFrame(raf); }
+    size(); frame(performance.now());
+    if (window.ResizeObserver) new ResizeObserver(function () { size(); if (!running) frame(performance.now()); }).observe(box);
+    if (window.IntersectionObserver) new IntersectionObserver(function (es) { es[0].isIntersecting ? play() : stop(); }, { threshold: 0 }).observe(box); else play();
+  }
+
+  /* the supplied wave picture, drawn on a canvas: endless mirrored scroll + ripple + glow pulse */
+  function startWave(box) {
+    var img = new Image(); img.decoding = 'async';
+    img.onload = function () { startWaveImg(box, img); };
+    img.onerror = function () { startWaveProc(box); };
+    img.src = '/assets/hh-footer-wave.webp?v=12';
+  }
+  function startWaveImg(box, img) {
+    box.classList.add('hh-wave-img');
+    var cv = box.querySelector('canvas'), ctx = cv.getContext('2d');
+    var W = 0, H = 0, dpr = 1, sc = 1, P = 1, raf = 0, running = false, t0 = performance.now();
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var IW = img.naturalWidth, IH = img.naturalHeight, STRIP = 2;
+    var SP = []; for (var i = 0; i < 46; i++) SP.push({ x: Math.random(), y: .1 + Math.random() * .8, r: .5 + Math.random() * 1.2, p: Math.random() * 6.28, s: .5 + Math.random() * 1.3 });
+    function size() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = box.clientWidth; H = box.clientHeight;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sc = Math.max(W / IW, H / IH); P = IW * sc;           // cover: picture width on screen
+    }
+    // x on screen -> x in the picture, mirrored every other tile so the loop is seamless
+    function srcX(x, off) { var m = (x + off) % (2 * P); if (m < 0) m += 2 * P; return (m < P ? m : 2 * P - m) / sc; }
+    function draw(time) {
+      var off = time * 20 * Math.max(.6, W / 1440);          // slow drift (px/s)
+      var ch = IH * sc, yC = H / 2;
+      var kx = 6.2832 / (W * .5), kx2 = 6.2832 / (W * .8), kx3 = 6.2832 / (W * .33);
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H);
+      var sw = STRIP / sc;
+      for (var x = 0; x < W; x += STRIP) {
+        // travelling pulses (different speeds/lengths, so the shape keeps evolving instead of repeating)
+        var lift = H * .085 * Math.sin(x * kx - time * 1.05) + H * .04 * Math.sin(x * kx3 + time * .7);
+        var stretch = 1 + .34 * Math.sin(x * kx2 - time * .62 + 1.3) + .10 * Math.sin(x * kx3 - time * 1.3);
+        var warp = 26 * Math.sin(x * .006 + time * .8);                   // sideways flow
+        var sx = Math.min(Math.max(srcX(x + warp, off), 0), IW - sw);
+        var dh = ch * stretch;
+        ctx.drawImage(img, sx, 0, sw + .6, IH, x, yC - dh / 2 + lift, STRIP + .6, dh);
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      // sparks
+      ctx.fillStyle = '#7cc4ff';
+      SP.forEach(function (s) {
+        ctx.globalAlpha = (.2 + .6 * (.5 + .5 * Math.sin(time * s.s + s.p))) * .7;
+        var x = ((s.x + time * .003 * s.s) % 1) * W, y = H * s.y + Math.sin(time * .5 + s.p) * 4;
+        ctx.beginPath(); ctx.arc(x, y, s.r, 0, 6.2832); ctx.fill();
+      });
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+    function loop(now) { draw((now - t0) / 1000); raf = requestAnimationFrame(loop); }
+    function play() { if (running || reduce) return; running = true; raf = requestAnimationFrame(loop); }
+    function stop() { running = false; cancelAnimationFrame(raf); }
+    size(); draw(0);
+    if (window.ResizeObserver) new ResizeObserver(function () { size(); if (!running) draw((performance.now() - t0) / 1000); }).observe(box);
+    if (window.IntersectionObserver) new IntersectionObserver(function (es) { es[0].isIntersecting ? play() : stop(); }, { threshold: 0 }).observe(box); else play();
+  }
+  function mountWave() {
+    var old = document.querySelector('footer[data-track-section="footer"]'); if (!old) return;
+    var tiles = old.parentElement && old.parentElement.nextElementSibling;
+    if (tiles && /bg-black/.test(tiles.className) && !tiles.classList.contains('hh-wave')) tiles.classList.add('hh-hide-tiles');
+    if (document.querySelector('.hh-wave')) return;
+    var box = document.createElement('div'); box.className = 'hh-wave'; box.setAttribute('aria-hidden', 'true');
+    box.innerHTML = '<canvas></canvas>';
+    (tiles && tiles.classList.contains('hh-hide-tiles') ? tiles : old.parentElement).insertAdjacentElement('afterend', box);
+    startWave(box);
+  }
+  function owned(el) { return !!el && Object.keys(el).some(function (k) { return k.indexOf('__react') === 0; }); }
+  function mount() {
+    var old = document.querySelector('footer[data-track-section="footer"]');
+    if (!old || document.querySelector('footer[data-hh-footer]')) return;
+    old.insertAdjacentElement('afterend', build());
+  }
+  function mountAll() { mount(); mountWave(); }
+  var tries = 0, pend = false;
+  function keep() { if (pend) return; pend = true; requestAnimationFrame(function () { pend = false; var old = document.querySelector('footer[data-track-section="footer"]'); if (old && owned(old)) mountAll(); }); }
+  function poll() {
+    var old = document.querySelector('footer[data-track-section="footer"]');
+    if (old && (owned(old) || tries > 80)) { mountAll(); new MutationObserver(keep).observe(document.body, { childList: true, subtree: true }); return; }
+    if (++tries < 300) setTimeout(poll, 100);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', poll); else poll();
+})();

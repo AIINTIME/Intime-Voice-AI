@@ -1,0 +1,57 @@
+/* Navbar CTA buttons: navy "Log in" and light-blue "Get Started" */
+a[data-track-item="book_a_demo_cta"]{
+  background:#d3e3ff;
+  color:#142b55;
+  font-weight:600;
+  border-color:transparent;
+  transition:background-color .2s ease;
+}
+a[data-track-item="book_a_demo_cta"]:hover{background:#c2d8ff}
+/* label: "Book a Demo" -> "Get Started" (CSS swap, so React's own text node is left untouched) */
+a[data-track-item="book_a_demo_cta"]{font-size:0 !important}
+a[data-track-item="book_a_demo_cta"]::after{content:"Get Started";font-size:var(--text-base,1rem);line-height:var(--text-base--line-height,1.5)}
+a[data-track-item="log_in_cta"]{
+  background:linear-gradient(135deg,#10408f 0%,#0a2557 100%);
+  color:#fff;
+  font-weight:600;
+  box-shadow:0 4px 12px rgba(10,37,87,.25);
+  transition:filter .2s ease,box-shadow .2s ease;
+}
+a[data-track-item="log_in_cta"]:hover{filter:brightness(1.15);box-shadow:0 6px 16px rgba(10,37,87,.3)}
+
+/* Hero "Try an agent" button + form shadow */
+button[aria-label="Try an agent"]{
+  background:linear-gradient(135deg,#10408f 0%,#0a2557 100%);
+  color:#fff;
+  font-weight:600;
+  box-shadow:0 4px 12px rgba(10,37,87,.25);
+  transition:filter .2s ease,box-shadow .2s ease;
+}
+button[aria-label="Try an agent"]:hover{filter:brightness(1.15)}
+section[data-track-section="hero"] form{
+  box-shadow:0 12px 32px -4px rgba(66,137,245,.28),0 4px 12px -2px rgba(66,137,245,.18) !important;
+  border-color:#dbe7fb;
+}
+
+/* Support / call widget (third-party, styled inline) */
+#ringg_ai_container [data-ringg="widget-root"]{
+  --widget-primary:#10408f !important;
+  --widget-text:#142b55 !important;
+  border-color:#d9e5f8 !important;
+}
+#ringg_ai_container [data-ringg="trigger-button"],
+#ringg_ai_container [data-ringg="start-chat-button"],
+#ringg_ai_container [data-ringg="start-call-button"]{
+  background:linear-gradient(135deg,#10408f 0%,#0a2557 100%) !important;
+  color:#fff !important;
+}
+#ringg_ai_container [data-ringg="trigger-button"]{
+  box-shadow:0 10px 24px -4px rgba(16,64,143,.45) !important;
+}
+#ringg_ai_container [data-ringg="header-title"]{color:#142b55 !important}
+#ringg_ai_container [data-ringg="header-logo"]{
+  background:#fff url(/assets/favicon.svg) center/62% no-repeat !important;
+  border:1px solid #d9e5f8;
+}
+#ringg_ai_container [data-ringg="header-logo-image"]{opacity:0 !important}
+#ringg_ai_container [data-ringg="legal-disclaimer"]{display:none !important}

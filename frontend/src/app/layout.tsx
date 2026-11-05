@@ -26,7 +26,7 @@ const montserrat = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Omni Bound",
+  title: "Hi & Hello",
   description: "Voice AI telephony operations platform",
 };
 
