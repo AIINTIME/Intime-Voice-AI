@@ -40,11 +40,11 @@ function Lane({
 }) {
   return (
     <div className="flex items-stretch gap-3">
-      <div className="flex w-20 shrink-0 items-center gap-1.5 text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted">
-        <Icon size={12} />
-        {label}
+      <div className="flex w-[68px] shrink-0 items-center gap-1.5 text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted">
+        <Icon size={12} className="shrink-0" />
+        <span className="truncate">{label}</span>
       </div>
-      <div className="relative h-8 min-w-0 flex-1 rounded-md bg-ink/[0.03] dark:bg-white/[0.03]">{children}</div>
+      <div className="relative h-8 min-w-0 flex-1 overflow-hidden rounded-md bg-ink/[0.03] dark:bg-white/[0.03]">{children}</div>
     </div>
   );
 }
@@ -65,7 +65,6 @@ export function CallTimeline({
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(durationSec || 0);
-  const [width, setWidth] = useState(0);
   const [selected, setSelected] = useState<CallSessionEvent | null>(null);
 
   useEffect(() => {
@@ -95,17 +94,14 @@ export function CallTimeline({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);
 
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const update = () => setWidth(el.clientWidth);
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const pxPerSec = duration > 0 ? width / duration : 0;
+  // Everything is positioned in % of the lane track (not px of the whole row), so the lanes, the
+  // waveform and the playhead always line up and never spill past the drawer edge.
+  const pct = (sec: number) => (duration > 0 ? Math.min(100, Math.max(0, (sec / duration) * 100)) : 0);
+  const segStyle = (e: CallSessionEvent) => {
+    const left = pct(e.start);
+    const w = Math.max(0.4, pct(e.end ?? e.start) - left);
+    return { left: `${left}%`, width: `${Math.min(w, 100 - left)}%` };
+  };
 
   function seekTo(sec: number) {
     if (!waveRef.current || duration <= 0) return;
@@ -138,12 +134,11 @@ export function CallTimeline({
       </div>
 
       <div ref={containerRef} className="relative flex flex-col gap-2">
-        {/* Synced playhead across every lane */}
-        {pxPerSec > 0 && (
-          <div
-            className="pointer-events-none absolute top-0 bottom-0 z-10 w-px bg-accent-blue-500"
-            style={{ left: 80 + currentTime * pxPerSec }}
-          />
+        {/* Synced playhead across every lane (overlay covers only the track area, right of the labels) */}
+        {duration > 0 && (
+          <div className="pointer-events-none absolute top-0 right-0 bottom-0 left-20 z-10 overflow-hidden">
+            <div className="absolute top-0 bottom-0 w-px bg-accent-blue-500" style={{ left: `${pct(currentTime)}%` }} />
+          </div>
         )}
 
         <Lane icon={Volume2} label={t("calls.detailDrawer.laneAudio", "Audio")}>
@@ -155,7 +150,7 @@ export function CallTimeline({
             <div
               key={e.id}
               className="absolute top-1 bottom-1 rounded-sm bg-emerald-500/80"
-              style={{ left: e.start * pxPerSec, width: Math.max(2, ((e.end ?? e.start) - e.start) * pxPerSec) }}
+              style={segStyle(e)}
             />
           ))}
         </Lane>
@@ -172,7 +167,7 @@ export function CallTimeline({
                 "absolute top-1 bottom-1 w-[3px] rounded-full opacity-80 hover:opacity-100",
                 selected?.id === e.id && "ring-2 ring-accent-blue-500"
               )}
-              style={{ left: e.start * pxPerSec, backgroundColor: EVENT_COLORS[e.type] ?? "#94a3b8" }}
+              style={{ left: `${pct(e.start)}%`, backgroundColor: EVENT_COLORS[e.type] ?? "#94a3b8" }}
               title={e.type}
             />
           ))}
@@ -183,7 +178,7 @@ export function CallTimeline({
             <div
               key={e.id}
               className="absolute top-1 bottom-1 rounded-sm bg-accent-blue-500/80"
-              style={{ left: e.start * pxPerSec, width: Math.max(2, ((e.end ?? e.start) - e.start) * pxPerSec) }}
+              style={segStyle(e)}
             />
           ))}
         </Lane>
@@ -200,7 +195,7 @@ export function CallTimeline({
                 "absolute top-1 bottom-1 w-[3px] rounded-full opacity-80 hover:opacity-100",
                 selected?.id === e.id && "ring-2 ring-accent-blue-500"
               )}
-              style={{ left: e.start * pxPerSec, backgroundColor: EVENT_COLORS[e.type] ?? "#94a3b8" }}
+              style={{ left: `${pct(e.start)}%`, backgroundColor: EVENT_COLORS[e.type] ?? "#94a3b8" }}
               title={e.type}
             />
           ))}

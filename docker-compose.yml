@@ -51,7 +51,13 @@ services:
         # call an insecure address) — this happened for real (2026-09-21), traced directly by
         # confirming the backend API itself returns real data via curl while the browser's
         # Network tab showed the exact 3 cross-origin fetches failing with no HTTP status at all.
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://voiceops.138.252.200.244.nip.io}
+        #
+        # Deliberately NOT read from NEXT_PUBLIC_API_URL: docker compose loads the same .env the backend
+        # uses, and that file can carry a copied-over `NEXT_PUBLIC_API_URL=...localhost:8000` line. That got
+        # baked into the build (2026-11-03) so every visitor's browser called its OWN localhost and every
+        # page showed no data. nginx serves the API under /api on the site's own domain, so this default
+        # is correct; set FRONTEND_API_URL only if the API ever moves to a different host.
+        NEXT_PUBLIC_API_URL: ${FRONTEND_API_URL:-https://hiandhello.si}
     image: intime_voice_ai_fimg
     container_name: intime_voice_ai_fcontainer
     restart: unless-stopped

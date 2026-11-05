@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ARRAY, JSON, Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, func, text
+from sqlalchemy import ARRAY, JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -37,6 +37,10 @@ class Campaign(Base):
     window_start: Mapped[str] = mapped_column(String, nullable=False, server_default="09:00")  # HH:MM local
     window_end: Mapped[str] = mapped_column(String, nullable=False, server_default="21:00")
     timezone: Mapped[str] = mapped_column(String, nullable=False, server_default="Asia/Kolkata")
+
+    # Optional plain-language rules for what makes a lead hot / warm / cold in THIS campaign
+    # (app/services/lead_scoring.py); empty -> the built-in default rubric.
+    lead_rubric: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     max_concurrency: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="2")  # total tries per contact

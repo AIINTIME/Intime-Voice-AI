@@ -16,8 +16,9 @@ from datetime import datetime, timezone
 from app.database import SessionLocal
 from app.models.agent import Agent
 from app.models.call import Call
+from app.models.campaign import Campaign
 from app.models.evaluator import Evaluator
-from app.services import evaluation, post_call_analysis
+from app.services import evaluation, lead_scoring, post_call_analysis
 from app.services.integration_events import emit_call_ended
 
 logger = logging.getLogger("livekit_call_finalizer")
@@ -87,6 +88,14 @@ def finalize_livekit_call(
                         call.evaluation_result = evaluation.grade_call(agent, evaluator, transcript_log)
             except Exception:
                 logger.exception("[call=%s] LIVEKIT post-call evaluation crashed", call_id)
+
+        # Campaign calls that reached a person get a hot/warm/cold lead score (best effort; never blocks the call end).
+        if call.campaign_id and not force_failed and call.disposition == "completed" and lead_scoring.has_conversation(transcript_log):
+            try:
+                campaign = db.get(Campaign, call.campaign_id)
+                lead_scoring.score_call(db, call, agent, campaign.lead_rubric if campaign else None)
+            except Exception:
+                logger.exception("[call=%s] LIVEKIT lead scoring crashed", call_id)
 
         # Queue `call.ended` for any matching Integrations (n8n/Make/Zapier/…). After extraction and
         # evaluation so the payload carries them; never raises (runs in its own savepoint).

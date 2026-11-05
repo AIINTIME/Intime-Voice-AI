@@ -147,6 +147,12 @@ class Settings(BaseSettings):
     # now degrades gracefully (the agent replies without that turn's KB context) well before it
     # becomes a multi-second, caller-visible stall.
     kb_timeout_s: float = 1.5
+    # Skip the KB search for pure acknowledgement turns ("yes", "haan", "ok", ...) - see
+    # app/livekit/kb_gate.py. Set false to restore searching on every turn.
+    kb_skip_fillers: bool = True
+    # How long a KB search may run before an enabled agent speaks a "thinking phrase"
+    # (Agent.thinking_phrases_enabled). A search that finishes sooner plays nothing.
+    thinking_phrase_delay_s: float = 0.6
     # Retired (2026-09-30): moved to Agent.caller_silence_timeout_s, a real per-agent Agent
     # Studio setting, since one fixed platform-wide value didn't fit every agent's real STT/
     # LLM/TTS round-trip latency. Kept, unused, rather than removed — same established pattern

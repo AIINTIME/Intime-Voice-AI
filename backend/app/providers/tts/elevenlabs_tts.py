@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 import httpx
 
 from app.config import settings
+from app.providers.tts import models
 from app.providers.tts.base import TTSProvider
 
 ELEVENLABS_URL_TEMPLATE = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
@@ -16,7 +17,7 @@ DEFAULT_VOICE_ID = "21m00Tcm4TlvDq8ikWAM"
 # times slower), which was a direct, unexamined contributor to overall turn latency. Kept
 # parameterized (like every other TTS adapter's model) rather than hardcoded again, so a future
 # agent-level quality/speed choice is just a constructor arg away.
-DEFAULT_MODEL_ID = "eleven_flash_v2_5"
+DEFAULT_MODEL_ID = models.ELEVENLABS_MODEL
 
 
 class ElevenLabsTTS(TTSProvider):

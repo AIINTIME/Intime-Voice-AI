@@ -1,5 +1,5 @@
 """Read-only diagnostic: print the live DB's current alembic revision and the actual columns of
-tables touched by the diverged dev_swap_updated / dev_swap_Bolna migration chains, so a merge
+tables touched by the diverged dev-branch migration chains, so a merge
 migration can be written against ground truth instead of guessed from history. Safe to delete
 once that's resolved — makes no writes."""
 

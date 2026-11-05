@@ -174,6 +174,12 @@ export interface AgentRecord {
   assertivenessLevel: DeliveryLevel;
   verbosityLevel: DeliveryLevel;
 
+  // Thinking phrases — a short spoken filler ("Hmm, one second…") played only while a slow
+  // Knowledge Base search is still running; wording follows the agent's language, Formality and
+  // Verbosity (backend app/livekit/thinking_phrases.py). Custom phrases override the built-in ones.
+  thinkingPhrasesEnabled: boolean;
+  thinkingPhrasesCustom: string[];
+
   // Call tab
   callingHoursStart: string | null;
   callingHoursEnd: string | null;
@@ -332,6 +338,8 @@ export const WRITABLE_AGENT_KEYS = [
   "formalityLevel",
   "assertivenessLevel",
   "verbosityLevel",
+  "thinkingPhrasesEnabled",
+  "thinkingPhrasesCustom",
   "callingHoursStart",
   "callingHoursEnd",
   "requireDndScrub",
@@ -464,6 +472,9 @@ export function draftAgent(): AgentRecord {
     formalityLevel: "medium",
     assertivenessLevel: "medium",
     verbosityLevel: "medium",
+
+    thinkingPhrasesEnabled: false,
+    thinkingPhrasesCustom: [],
 
     callingHoursStart: null,
     callingHoursEnd: null,

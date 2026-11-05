@@ -1,12 +1,13 @@
 "use client";
 
-import { AudioWaveform, Clock, MessageSquare, Scissors, Waves } from "lucide-react";
+import { AudioWaveform, Clock, Hourglass, MessageSquare, Scissors, Waves } from "lucide-react";
 import {
   Field,
   LabeledSelect,
   NumberField,
   Select,
   SliderField,
+  TextAreaField,
   TabPanel,
   SectionHeading,
   SectionHint,
@@ -305,6 +306,40 @@ export function EngineTab({
       >
         <LabeledSelect value={agent.verbosityLevel} onChange={(v) => onChange({ verbosityLevel: v })} options={DELIVERY_LEVEL_OPTIONS} />
       </Field>
+
+      <SectionHeading icon={Hourglass}>
+        {t("agentStudio.builder.tabs.engine.thinkingPhrasesTitle", "Thinking Phrases")}
+      </SectionHeading>
+      <SectionHint>
+        {t(
+          "agentStudio.builder.tabs.engine.thinkingPhrasesHint",
+          "When the agent has to look something up in its Knowledge Base and it takes more than about half a second, it says a short phrase like \"Hmm, one second…\" so the caller never hears silence. A fast lookup plays nothing. The wording follows the agent's language, Formality and Verbosity; the answer always waits for the phrase to finish."
+        )}
+      </SectionHint>
+
+      <Toggle
+        label={t("agentStudio.builder.tabs.engine.thinkingPhrasesEnable", "Enable thinking phrases")}
+        checked={agent.thinkingPhrasesEnabled}
+        onChange={(v) => onChange({ thinkingPhrasesEnabled: v })}
+        description={t(
+          "agentStudio.builder.tabs.engine.thinkingPhrasesEnableHint",
+          "Off by default. Only applies to agents with a Knowledge Base attached."
+        )}
+      />
+
+      {agent.thinkingPhrasesEnabled && (
+        <TextAreaField
+          label={t("agentStudio.builder.tabs.engine.thinkingPhrasesCustom", "Custom phrases (optional)")}
+          hint={t(
+            "agentStudio.builder.tabs.engine.thinkingPhrasesCustomHint",
+            "One per line, in the language the agent speaks. Leave empty to use the built-in phrases. Keep each under about 5 words."
+          )}
+          value={agent.thinkingPhrasesCustom.join("\n")}
+          onChange={(v) => onChange({ thinkingPhrasesCustom: v.split("\n") })}
+          rows={3}
+          placeholder={"Hmm, ek second…\nJi, ek minute…"}
+        />
+      )}
     </TabPanel>
   );
 }

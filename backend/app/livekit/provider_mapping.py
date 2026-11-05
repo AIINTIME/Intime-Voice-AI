@@ -32,6 +32,7 @@ without raising" level, which is as far as verification can go without live Live
 from livekit.agents import llm as lk_llm
 from livekit.agents import stt as lk_stt
 from livekit.agents import tts as lk_tts
+from app.providers.tts import models
 from livekit.plugins import anthropic, cartesia, deepgram, elevenlabs, google, inworld, openai, sarvam, silero, soniox
 
 from app.config import settings
@@ -240,17 +241,17 @@ class _TTSTuning:
 def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning | None = None) -> lk_tts.TTS:
     tuning = tuning or _TTSTuning()
     if provider_id == "openai-tts":
-        kwargs = {"model": "tts-1", "voice": voice_id or "ash", "api_key": settings.openai_api_key}
+        kwargs = {"model": models.OPENAI_TTS_MODEL, "voice": voice_id or "ash", "api_key": settings.openai_api_key}
         if tuning.speaking_rate is not None:
             kwargs["speed"] = tuning.speaking_rate
         return openai.TTS(**kwargs)
     if provider_id == "openai-gpt-4o-mini-tts":
-        kwargs = {"model": "gpt-4o-mini-tts", "voice": voice_id or "ash", "api_key": settings.openai_api_key}
+        kwargs = {"model": models.OPENAI_MINI_TTS_MODEL, "voice": voice_id or "ash", "api_key": settings.openai_api_key}
         if tuning.speaking_rate is not None:
             kwargs["speed"] = tuning.speaking_rate
         return openai.TTS(**kwargs)
     if provider_id == "openai-tts-hd":
-        kwargs = {"model": "tts-1-hd", "voice": voice_id or "ash", "api_key": settings.openai_api_key}
+        kwargs = {"model": models.OPENAI_TTS_HD_MODEL, "voice": voice_id or "ash", "api_key": settings.openai_api_key}
         if tuning.speaking_rate is not None:
             kwargs["speed"] = tuning.speaking_rate
         return openai.TTS(**kwargs)
@@ -258,14 +259,14 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
         # elevenlabs.TTS has no speaking-rate/temperature/emotion kwarg at all (confirmed via
         # inspect.signature) — those only take effect through voice_settings, a per-voice object
         # this project doesn't currently expose a UI for; language is supported and applied.
-        kwargs = {"api_key": settings.elevenlabs_api_key}
+        kwargs = {"model": models.ELEVENLABS_MODEL, "api_key": settings.elevenlabs_api_key}
         if voice_id:
             kwargs["voice_id"] = voice_id
         if tuning.language:
             kwargs["language"] = tuning.language
         return elevenlabs.TTS(**kwargs)
     if provider_id == "cartesia-sonic":
-        kwargs = {"model": "sonic-3.6", "api_key": settings.cartesia_api_key}
+        kwargs = {"model": models.CARTESIA_MODEL, "api_key": settings.cartesia_api_key}
         if voice_id:
             kwargs["voice"] = voice_id
         if tuning.speaking_rate is not None:
@@ -276,7 +277,7 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
             kwargs["language"] = tuning.language
         return cartesia.TTS(**kwargs)
     if provider_id == "inworld-tts-1":
-        kwargs = {"api_key": settings.inworld_api_key}
+        kwargs = {"model": models.INWORLD_MODEL, "api_key": settings.inworld_api_key}
         if voice_id:
             kwargs["voice"] = voice_id
         if tuning.speaking_rate is not None:
@@ -300,7 +301,7 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
         # via inspect.signature) — Aura voices don't expose these controls in this plugin version.
         return deepgram.TTS(model=voice_id or "aura-2-thalia-en", api_key=settings.deepgram_api_key)
     if provider_id == "sarvam-bulbul":
-        kwargs = {"model": "bulbul:v3", "speaker": voice_id, "api_key": settings.sarvam_api_key}
+        kwargs = {"model": models.SARVAM_MODEL, "speaker": voice_id, "api_key": settings.sarvam_api_key}
         if tuning.speaking_rate is not None:
             kwargs["pace"] = tuning.speaking_rate  # sarvam's own name for this concept
         if tuning.temperature is not None:
@@ -309,7 +310,7 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
             kwargs["target_language_code"] = tuning.language
         return sarvam.TTS(**kwargs)
     if provider_id == "soniox-tts":
-        kwargs = {"model": "tts-rt-v2", "api_key": settings.soniox_api_key}
+        kwargs = {"model": models.SONIOX_MODEL, "api_key": settings.soniox_api_key}
         if voice_id:
             kwargs["voice"] = voice_id
         if tuning.speaking_rate is not None:

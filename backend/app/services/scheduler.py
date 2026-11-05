@@ -35,6 +35,10 @@ def _place_due_calls() -> None:
 
         now = datetime.now(timezone.utc)
         dialed_this_tick = 0
+        # Rows that can't dial right now (their agent is outside its outbound window, or has no
+        # outbound number). They stay `pending` for the next tick, but must not block later rows
+        # that belong to other agents, so they are skipped for the rest of this tick only.
+        skipped: set = set()
 
         while True:
             # reserve_call_slot() takes a Postgres advisory lock around the capacity check —
@@ -45,12 +49,12 @@ def _place_due_calls() -> None:
                 # rows stay `pending` and are retried on the next poll once a slot frees up.
                 break
 
-            sc = (
-                db.query(ScheduledCall)
-                .filter(ScheduledCall.status == "pending", ScheduledCall.scheduled_at <= now)
-                .order_by(ScheduledCall.scheduled_at.asc())
-                .first()
+            query = db.query(ScheduledCall).filter(
+                ScheduledCall.status == "pending", ScheduledCall.scheduled_at <= now
             )
+            if skipped:
+                query = query.filter(ScheduledCall.id.notin_(skipped))
+            sc = query.order_by(ScheduledCall.scheduled_at.asc()).first()
             if sc is None:
                 db.rollback()  # release the reservation's lock — nothing due to dial with it
                 break
@@ -59,11 +63,11 @@ def _place_due_calls() -> None:
             # the agent's window opens instead of needing to be rescheduled by hand.
             agent = db.get(Agent, sc.agent_id) if sc.agent_id else None
             if not within_outbound_window(agent, now):
+                skipped.add(sc.id)
                 db.rollback()
-                # Stop this tick rather than skipping to a later due row, to keep the existing
-                # earliest-due-first ordering guarantee simple — this row is retried every tick
-                # until its agent's window opens.
-                break
+                # Skip just this row (retried every tick until its agent's window opens) and
+                # carry on, so one agent's closed hours never hold up another agent's calls.
+                continue
 
             # Enforced going forward (2026-09-29): a named agent must have a real Telephony
             # "Agent Mapping" outbound rule before it can place any call at all — checked before
@@ -73,11 +77,12 @@ def _place_due_calls() -> None:
             # resubmission needed.
             from_number = resolve_outbound_caller_number(db, sc.agent_id) if sc.agent_id else None
             if sc.agent_id is not None and from_number is None:
-                db.rollback()
+                skipped.add(sc.id)
                 logger.warning(
                     "[scheduled_call=%s] LIVEKIT_NO_OUTBOUND_NUMBER agent_id=%s — leaving pending", sc.id, sc.agent_id
                 )
-                break
+                db.rollback()
+                continue
 
             # Create the Call row before placing the call so its id can be embedded in the
             # LiveKit room name (call-{call.id}) — that's how the dispatched worker job later

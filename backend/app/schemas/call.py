@@ -39,6 +39,13 @@ class CallOut(CamelModel):
     # ends and (if the agent has a default Evaluator attached and auto-evaluate enabled) the
     # grading pass has run.
     evaluation_result: dict[str, Any] | None = None
+    # Campaign calls only: hot / warm / cold, why, who decided ("ai" | "manual"), and whether the lead
+    # was later marked as a real sale/booking. See app/services/lead_scoring.py.
+    lead_temperature: str | None = None
+    lead_reason: str | None = None
+    lead_source: str | None = None
+    lead_converted: bool = False
+    campaign_id: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
 

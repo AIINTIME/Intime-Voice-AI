@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 import httpx
 
 from app.config import settings
+from app.providers.tts import models
 from app.providers.tts.base import TTSProvider
 
 # Verified against Inworld's own inworld-ai/inworld-api-examples repo
@@ -15,7 +16,7 @@ INWORLD_TTS_URL = "https://api.inworld.ai/tts/v1/voice"
 INWORLD_TTS_STREAM_URL = "https://api.inworld.ai/tts/v1/voice:stream"
 INWORLD_VOICES_URL = "https://api.inworld.ai/tts/v1/voices"
 DEFAULT_VOICE_ID = "Ashley"
-DEFAULT_MODEL_ID = "inworld-tts-1"
+DEFAULT_MODEL_ID = models.INWORLD_MODEL
 
 
 class InworldTTS(TTSProvider):

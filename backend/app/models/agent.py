@@ -154,6 +154,13 @@ class Agent(Base):
     assertiveness_level: Mapped[str] = mapped_column(String, server_default="medium", nullable=False)
     verbosity_level: Mapped[str] = mapped_column(String, server_default="medium", nullable=False)
 
+    # "Thinking phrases": a short spoken filler ("Hmm, ek second…") played only when the Knowledge
+    # Base search is still running after settings.thinking_phrase_delay_s — see
+    # app/livekit/thinking_phrases.py. Off by default; custom phrases (one per entry) override the
+    # built-in per-language bank. add_column default is server-side so existing agents stay off.
+    thinking_phrases_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
+    thinking_phrases_custom: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)
+
     # Call / compliance tab
     calling_hours_start: Mapped[str | None] = mapped_column(String, nullable=True)
     calling_hours_end: Mapped[str | None] = mapped_column(String, nullable=True)

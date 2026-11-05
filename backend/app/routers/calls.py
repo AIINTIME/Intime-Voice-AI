@@ -16,7 +16,8 @@ from app.models.call import Call
 from app.models.contact import Contact
 from app.models.scheduled_call import ScheduledCall
 from app.schemas.call import CallBreachUpdate, CallCreate, CallListResponse, CallOut, DispositionListResponse, ForceEndCallResponse
-from app.services import livekit_dispatch
+from app.schemas.campaign_results import LeadUpdate
+from app.services import lead_scoring, livekit_dispatch
 from app.services.date_filters import ist_day_range_to_utc
 from app.services.integration_events import emit_call_ended, emit_disposition_change
 from app.services.s3_storage import presigned_recording_url
@@ -60,6 +61,11 @@ def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> Ca
         tts_provider=call.tts_provider,
         extracted_data=call.extracted_data,
         evaluation_result=call.evaluation_result,
+        lead_temperature=call.lead_temperature,
+        lead_reason=call.lead_reason,
+        lead_source=call.lead_source,
+        lead_converted=call.lead_converted_at is not None,
+        campaign_id=call.campaign_id,
         created_at=call.created_at,
         updated_at=call.updated_at,
         contact_id=contact.id if contact else None,
@@ -321,6 +327,30 @@ def update_call_breach(call_id: uuid.UUID, payload: CallBreachUpdate, db: Sessio
     db.commit()
     db.refresh(call)
 
+    contact = db.get(Contact, call.contact_id) if call.contact_id else None
+    agent = db.get(Agent, call.agent_id) if call.agent_id else None
+    return _to_call_out(call, contact, agent)
+
+
+@router.patch("/{call_id}/lead", response_model=CallOut)
+def update_call_lead(call_id: uuid.UUID, payload: LeadUpdate, db: Session = Depends(get_db)):
+    """A person overrides the lead temperature (the AI never changes it again) and/or marks the lead as converted
+    (a real sale or booking, which a call transcript alone cannot prove)."""
+    call = db.get(Call, call_id)
+    if not call:
+        raise HTTPException(status_code=404, detail="Call not found")
+    if payload.temperature is None and payload.converted is None:
+        raise HTTPException(status_code=422, detail="Nothing to change")
+    if payload.temperature is not None:
+        if call.disposition in ("in_progress", "no_answer", "failed"):
+            raise HTTPException(status_code=409, detail="Only a call that reached a person can be rated as a lead.")
+        lead_scoring.apply_score(db, call, payload.temperature, (payload.reason or call.lead_reason or "").strip(), "manual")
+    if payload.converted is not None:
+        if call.lead_temperature is None:
+            raise HTTPException(status_code=409, detail="Rate the lead first, then mark it converted.")
+        call.lead_converted_at = datetime.now(timezone.utc) if payload.converted else None
+    db.commit()
+    db.refresh(call)
     contact = db.get(Contact, call.contact_id) if call.contact_id else None
     agent = db.get(Agent, call.agent_id) if call.agent_id else None
     return _to_call_out(call, contact, agent)

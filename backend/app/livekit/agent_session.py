@@ -26,7 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.livekit import provider_mapping
+from app.livekit import kb_gate, provider_mapping, thinking_phrases
 from app.models.agent import Agent as AgentModel
 from app.models.tool import Tool as ToolModel
 from app.schemas.call_transfer import CallTransfer
@@ -129,6 +129,57 @@ class OmniBoundAgent(agents.Agent):
         super().__init__(instructions=instructions, **kwargs)
         self._agent_row = agent_row
         self._kb_collection_ids = tuple(kb_collection_ids)
+        self._thinking_counter = 0
+
+    async def _search_kb(self, query: str) -> tuple[str, ...]:
+        """The KB search, plus the optional "thinking phrase".
+
+        If the agent has Thinking phrases on and the search is still running after
+        `thinking_phrase_delay_s`, a short filler is spoken. A search that finishes sooner plays
+        nothing. Ordering is safe by construction: this hook runs BEFORE LiveKit schedules the
+        LLM reply (agent_activity._user_turn_completed_task), so the filler is queued first, plays
+        in full, and the real answer is queued behind it — the answer never cuts the filler off.
+        Only the caller speaking can interrupt it (allow_interruptions=True)."""
+        search = asyncio.ensure_future(
+            asyncio.wait_for(
+                asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT, self._kb_collection_ids),
+                timeout=settings.kb_timeout_s,
+            )
+        )
+        try:
+            if getattr(self._agent_row, "thinking_phrases_enabled", False):
+                done, _ = await asyncio.wait({search}, timeout=settings.thinking_phrase_delay_s)
+                if not done:
+                    self._say_thinking_phrase()
+            return await search
+        finally:
+            if not search.done():
+                search.cancel()
+
+    def _say_thinking_phrase(self) -> None:
+        """Speak one filler. Never raises — a failed filler must not break the caller's turn."""
+        row = self._agent_row
+        try:
+            language = thinking_phrases.resolve_language(
+                getattr(row, "primary_language", None),
+                getattr(row, "languages", None),
+                getattr(row, "stt_language", None),
+            )
+            phrase = thinking_phrases.pick_phrase(
+                language,
+                getattr(row, "formality_level", None),
+                getattr(row, "verbosity_level", None),
+                getattr(row, "thinking_phrases_custom", None),
+                self._thinking_counter,
+            )
+            if not phrase:
+                return
+            self._thinking_counter += 1
+            # add_to_chat_ctx=False: the LLM must not see its own filler as something it said.
+            self.session.say(phrase, allow_interruptions=True, add_to_chat_ctx=False)
+            logger.info("[agent=%s] LIVEKIT_THINKING_PHRASE lang=%s %r", row.id, language, phrase)
+        except Exception:
+            logger.exception("[agent=%s] LIVEKIT_THINKING_PHRASE_FAILED", getattr(row, "id", "?"))
 
     async def on_user_turn_completed(self, turn_ctx: agents.llm.ChatContext, new_message: agents.llm.ChatMessage) -> None:
         if not self._kb_collection_ids:
@@ -136,11 +187,13 @@ class OmniBoundAgent(agents.Agent):
         query = new_message.text_content
         if not query:
             return
+        if settings.kb_skip_fillers and kb_gate.is_filler_turn(query):
+            # A bare acknowledgement ("yes", "haan", "ঠিক আছে") can't be answered from a KB, so
+            # skip the ~1-1.5 s embedding+Pinecone round-trip and let the agent reply at once.
+            logger.info("[agent=%s] LIVEKIT_KB_SKIPPED filler turn: %r", self._agent_row.id, query[:40])
+            return
         try:
-            texts = await asyncio.wait_for(
-                asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT, self._kb_collection_ids),
-                timeout=settings.kb_timeout_s,
-            )
+            texts = await self._search_kb(query)
         except asyncio.TimeoutError:
             logger.warning(
                 "[agent=%s] LIVEKIT_KB_TIMEOUT after %.1fs — replying without KB context",

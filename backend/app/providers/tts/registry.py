@@ -1,5 +1,6 @@
 from app.config import settings
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
+from app.providers.tts import models
 from app.providers.tts.base import TTSProvider
 from app.providers.tts.cartesia_tts import CartesiaTTS
 from app.providers.tts.deepgram_tts import DeepgramTTS
@@ -73,15 +74,15 @@ def get_tts_provider(provider_id: str) -> TTSProvider:
 
     label = CATALOG[provider_id]["label"]
     if provider_id == "openai-tts":
-        instance: TTSProvider = OpenAITTS(provider_id, label, "tts-1", settings.openai_api_key)  # type: ignore[arg-type]
+        instance: TTSProvider = OpenAITTS(provider_id, label, models.OPENAI_TTS_MODEL, settings.openai_api_key)  # type: ignore[arg-type]
     elif provider_id == "elevenlabs":
         instance = ElevenLabsTTS(provider_id, label, settings.elevenlabs_api_key)  # type: ignore[arg-type]
     elif provider_id == "openai-gpt-4o-mini-tts":
-        instance = OpenAITTS(provider_id, label, "gpt-4o-mini-tts", settings.openai_api_key)  # type: ignore[arg-type]
+        instance = OpenAITTS(provider_id, label, models.OPENAI_MINI_TTS_MODEL, settings.openai_api_key)  # type: ignore[arg-type]
     elif provider_id == "openai-tts-hd":
-        instance = OpenAITTS(provider_id, label, "tts-1-hd", settings.openai_api_key)  # type: ignore[arg-type]
+        instance = OpenAITTS(provider_id, label, models.OPENAI_TTS_HD_MODEL, settings.openai_api_key)  # type: ignore[arg-type]
     elif provider_id == "cartesia-sonic":
-        instance = CartesiaTTS(provider_id, label, "sonic-3.6", settings.cartesia_api_key)  # type: ignore[arg-type]
+        instance = CartesiaTTS(provider_id, label, models.CARTESIA_MODEL, settings.cartesia_api_key)  # type: ignore[arg-type]
     elif provider_id == "inworld-tts-1":
         instance = InworldTTS(provider_id, label, settings.inworld_api_key)  # type: ignore[arg-type]
     elif provider_id == "google-tts":
@@ -89,9 +90,9 @@ def get_tts_provider(provider_id: str) -> TTSProvider:
     elif provider_id == "deepgram-aura":
         instance = DeepgramTTS(provider_id, label, "aura-2-thalia-en", settings.deepgram_api_key)  # type: ignore[arg-type]
     elif provider_id == "sarvam-bulbul":
-        instance = SarvamTTS(provider_id, label, "bulbul:v3", settings.sarvam_api_key)  # type: ignore[arg-type]
+        instance = SarvamTTS(provider_id, label, models.SARVAM_MODEL, settings.sarvam_api_key)  # type: ignore[arg-type]
     elif provider_id == "soniox-tts":
-        instance = SonioxTTS(provider_id, label, "tts-rt-v2", settings.soniox_api_key)  # type: ignore[arg-type]
+        instance = SonioxTTS(provider_id, label, models.SONIOX_MODEL, settings.soniox_api_key)  # type: ignore[arg-type]
     else:
         raise ProviderNotConfigured(provider_id)
 

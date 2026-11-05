@@ -1,6 +1,6 @@
 import { apiRequest } from "@/lib/api/client";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+import { API_BASE_URL } from "@/lib/api/base-url";
 
 export interface CountryOption {
   iso: string;

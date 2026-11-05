@@ -58,6 +58,7 @@ class CampaignOut(CamelModel):
     audience_tags: list[str]
     skip_dnd: bool
     require_consent: bool
+    lead_rubric: str | None = None
     start_at: datetime | None
     window_days: list[str]
     window_start: str
