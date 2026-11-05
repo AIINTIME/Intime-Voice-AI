@@ -1,0 +1,9 @@
+/* navbar: centre options replaced (see hi-hello-nav.js) */
+header ul[class*="-translate-x-1/2"]:not(.hh-nav){display:none !important}
+.hh-nav{gap:2px !important}
+.hh-nav a.button{padding-left:14px;padding-right:14px;color:#475a7a;font-weight:600;white-space:nowrap;text-decoration:none}
+.hh-nav a.button:hover{color:#142b55}
+.hh-nav a.button.hh-on{color:#2f6fe0}
+section[data-track-section],section[data-track-view]{scroll-margin-top:84px}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

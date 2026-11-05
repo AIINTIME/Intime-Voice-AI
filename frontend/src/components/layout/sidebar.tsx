@@ -65,12 +65,12 @@ export function Sidebar() {
         )}
       >
         {!collapsed && (
-          <div className="relative h-8 w-[150px] shrink-0">
+          <div className="relative h-12 w-[166px] shrink-0">
             <Image
-              src="/brand/intime-logo.png"
-              alt={t("sidebar.brand", "InTime Voice AI")}
+              src="/brand/hi-hello-logo.png"
+              alt="Hi & Hello"
               fill
-              sizes="150px"
+              sizes="166px"
               className="object-contain object-left"
               priority
             />

@@ -1,0 +1,28 @@
+/* InTime client logos in the "Best brands win" strip */
+img[src^="/assets/brands/"]{filter:none !important;opacity:.8 !important;width:auto !important;max-width:none !important;object-fit:contain}
+img[src="/assets/brands/brand1.png"]{height:50px !important}
+img[src="/assets/brands/brand2.png"]{height:50px !important}
+img[src="/assets/brands/brand3.png"]{height:50px !important}
+img[src="/assets/brands/brand4.png"]{height:50px !important}
+img[src="/assets/brands/brand5.png"]{height:41.6px !important}
+img[src="/assets/brands/brand6.png"]{height:25.0px !important}
+img[src="/assets/brands/brand7.png"]{height:50px !important}
+img[src="/assets/brands/brand8.png"]{height:50px !important}
+img[src="/assets/brands/brand9.png"]{height:50px !important}
+img[src="/assets/brands/brand10.png"]{height:50px !important}
+img[src="/assets/brands/brand11.png"]{height:50px !important}
+img[src="/assets/brands/brand12.png"]{height:50px !important}
+img[src="/assets/brands/brand13.png"]{height:50px !important}
+img[src="/assets/brands/brand14.png"]{height:50px !important}
+img[src="/assets/brands/brand15.png"]{height:50px !important}
+
+/* carousel: original wrapped grid is replaced by a single-line, auto-scrolling, draggable track */
+html.hh-marq section[data-track-view="logo_strip"] > div:not(.hh-marquee){display:none !important}
+.hh-marquee{width:100%;max-width:1240px;margin:0 auto;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;cursor:grab;
+  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 9%,#000 91%,transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 9%,#000 91%,transparent 100%);
+  overscroll-behavior-x:contain}
+.hh-marquee::-webkit-scrollbar{display:none}
+.hh-marquee.hh-drag{cursor:grabbing;user-select:none}
+.hh-marquee-track{display:flex;flex-wrap:nowrap;align-items:center;width:max-content;gap:72px;padding:18px 36px}
+.hh-marquee-track > div{flex:0 0 auto;display:flex;align-items:center;justify-content:center;height:56px}
+.hh-marquee img{-webkit-user-drag:none;user-select:none}

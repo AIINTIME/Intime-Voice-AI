@@ -1,0 +1,4 @@
+/* background globe in "Industry leading tech": blue dots (white globe body unchanged) */
+section[data-track-view="tech_features"] > div[aria-hidden="true"]{
+  filter:sepia(1) saturate(9) hue-rotate(178deg) brightness(.9) contrast(1.25);
+  opacity:1 !important}

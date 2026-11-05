@@ -1,0 +1,37 @@
+/* Bottom CTA -> simple blue "Contact us" card (built by hi-hello-contact.js) */
+section.hhc{--hhc-blue:#1550e0;--hhc-sky:#4189f5;--hhc-navy:#0b1b3f;--hhc-line:#d9e5f8;padding-bottom:64px}
+section.hhc > div{max-width:1080px;min-height:0 !important;padding:56px 24px 56px !important;gap:0;
+  border:1px solid var(--hhc-line);border-radius:28px;overflow:hidden;
+  background:radial-gradient(90% 80% at 50% 0%,#e4eeff 0%,#f4f8ff 55%,var(--background,#fafbfd) 100%);
+  box-shadow:0 22px 50px -26px rgba(21,80,224,.35)}
+@media (min-width:768px){section.hhc > div{padding:72px 56px 72px !important}}
+section.hhc > div > div:first-of-type{flex:none !important;gap:0 !important}
+/* original "Sign up" button is replaced by the two buttons below */
+section.hhc a[data-track-item="sign_up_cta"]{display:none !important}
+section.hhc h2{color:var(--hhc-sky);font-weight:400}
+section.hhc h2::first-line{color:var(--foreground,#18181b)}
+
+.hhc-eyebrow{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 16px;font-size:clamp(16px,1.6vw,24px);line-height:1.2;font-weight:500;text-transform:uppercase;color:var(--foreground,#18181b)}
+.hhc-eyebrow::before{content:"";flex:none;width:15px;height:15px;background:var(--hhc-sky);clip-path:polygon(8% 4%,96% 50%,8% 96%)}
+.hhc-sub{margin:18px auto 0;max-width:620px;text-align:center;font-size:clamp(16px,1.4vw,20px);line-height:1.35;color:var(--muted,#71717a);text-wrap:balance}
+.hhc-btns{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:14px;margin-top:28px}
+.hhc-btn{display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 28px;border-radius:999px;font-size:1rem;font-weight:600;text-decoration:none;
+  transition:opacity .7s ease,transform .8s cubic-bezier(.22,.9,.3,1),box-shadow .25s ease,background .25s ease,border-color .25s ease}
+.hhc-btn svg{width:20px;height:20px;transition:transform .3s ease}
+.hhc-btn:hover svg{transform:translateX(5px)}
+.hhc-btn:focus-visible{outline:2px solid var(--hhc-blue);outline-offset:3px}
+.hhc-primary{color:#fff;background:linear-gradient(135deg,#1a5cf0,#0f45c9);box-shadow:0 14px 26px -12px rgba(21,80,224,.8)}
+.hhc-primary:hover{box-shadow:0 18px 32px -12px rgba(21,80,224,.9)}
+.hhc-ghost{color:var(--hhc-blue);background:#fff;border:1px solid #b9cff5;box-shadow:0 10px 22px -16px rgba(21,80,224,.5)}
+.hhc-ghost:hover{background:#f2f7ff;border-color:var(--hhc-sky)}
+
+/* entrance animation */
+section.hhc h2,.hhc-eyebrow,.hhc-sub{transition:opacity .7s ease,transform .8s cubic-bezier(.22,.9,.3,1)}
+section.hhc:not(.hhc-in) h2,section.hhc:not(.hhc-in) .hhc-eyebrow,section.hhc:not(.hhc-in) .hhc-sub,section.hhc:not(.hhc-in) .hhc-btn{opacity:0;transform:translateY(24px)}
+section.hhc:not(.hhc-in) .hhc-eyebrow::before{transform:scale(0) rotate(-90deg)}
+.hhc-eyebrow::before{transition:transform .7s cubic-bezier(.22,.9,.3,1.4) .1s}
+section.hhc h2{transition-delay:.1s}
+.hhc-sub{transition-delay:.25s}
+.hhc-primary{transition-delay:.4s,.4s,0s,0s,0s,0s}
+.hhc-ghost{transition-delay:.5s,.5s,0s,0s,0s,0s}
+@media (prefers-reduced-motion:reduce){section.hhc *,section.hhc *::before{animation:none !important;transition:none !important}}

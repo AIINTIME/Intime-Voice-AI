@@ -1,0 +1,34 @@
+/* New footer (see hi-hello-footer.js); the original footer is hidden in hi-hello-invoice-flow.css */
+.hh-footer{background:#000;color:rgba(255,255,255,.6);font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;position:relative;z-index:1}
+.hh-footer .hh-fi{max-width:1280px;margin:0 auto;padding:48px 16px 40px}
+@media (min-width:768px){.hh-footer .hh-fi{padding:80px 32px 64px}}
+.hh-footer .hh-ftop{display:flex;justify-content:space-between;gap:32px;flex-wrap:wrap}
+.hh-footer .hh-flogo{display:flex;align-items:center;gap:12px;text-decoration:none}
+.hh-footer .hh-flogo img{width:40px;height:40px;display:block;object-fit:contain;background:#fff;border-radius:11px;padding:5px;box-sizing:content-box}
+.hh-footer .hh-flogo b{display:block;font-size:26px;line-height:1;font-weight:700;letter-spacing:-.045em;color:#fff}
+.hh-footer .hh-flogo i{display:block;margin-top:9px;font-style:normal;font-size:10.5px;line-height:1;font-weight:600;letter-spacing:.24em;color:rgba(255,255,255,.6)}
+.hh-footer .hh-ftag{margin:22px 0 0;max-width:520px;font-size:17px;line-height:1.95;color:rgba(255,255,255,.6)}
+.hh-footer .hh-fnav{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:flex-start;padding-top:46px}
+.hh-footer .hh-fnav a{font-size:16px;color:rgba(255,255,255,.6);text-decoration:none}
+.hh-footer .hh-fnav a:hover{color:#fff}
+.hh-footer hr{border:0;border-top:1px solid rgba(255,255,255,.14);margin:38px 0 26px}
+.hh-footer .hh-fbot{display:flex;justify-content:space-between;gap:12px 32px;flex-wrap:wrap;font-size:13px;line-height:1.5;color:rgba(255,255,255,.5)}
+@media (max-width:768px){.hh-footer .hh-fnav{padding-top:0}.hh-footer .hh-ftag{font-size:16px}}
+
+/* wave under the footer (replaces the tile pattern) */
+.hh-hide-tiles{display:none !important}
+.hh-wave{position:relative;overflow:hidden;background:#000;height:clamp(240px,27vw,400px);margin-top:-1px}
+.hh-wave::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 55% at 50% 58%,rgba(59,130,246,.18),rgba(124,92,255,.08) 45%,transparent 72%)}
+.hh-wave canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+/* tile pattern under the footer: removed (works without the script) */
+[data-track-section="pixel_grid"]{display:none !important}
+div:has(> [data-track-section="pixel_grid"]){display:none !important}
+
+/* picture wave: pure black, picture fades into it at the top and bottom */
+.hh-wave.hh-wave-img{height:clamp(170px,21vw,340px);background:#000}
+.hh-wave.hh-wave-img::before{display:none}
+.hh-wave.hh-wave-img canvas{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 20%,#000 80%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 20%,#000 80%,transparent 100%)}
+.hh-wave.hh-wave-img canvas{animation:hhWaveGlow 5.5s ease-in-out infinite}
+@keyframes hhWaveGlow{0%,100%{filter:brightness(.95) saturate(1)}50%{filter:brightness(1.22) saturate(1.2)}}
+@media (prefers-reduced-motion:reduce){.hh-wave.hh-wave-img canvas{animation:none}}

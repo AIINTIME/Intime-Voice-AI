@@ -1,0 +1,112 @@
+/* "INDUSTRY SOLUTIONS" section (built by hi-hello-industry.js), placed below the Channels card.
+   Heading block is centred like the Channels heading; every element animates in on scroll. */
+.hhi{--hhi-blue:#1550e0;--hhi-sky:#4189f5;--hhi-navy:#0b1b3f;--hhi-line:#d9e5f8;position:relative;padding:48px 16px 24px;background:var(--background,transparent);overflow:hidden}
+@media (min-width:768px){.hhi{padding:64px 24px 32px}}
+.hhi-wrap{position:relative;max-width:1080px;margin:0 auto}
+.hhi-wrap::before{content:"";position:absolute;left:50%;top:150px;width:80%;height:420px;transform:translateX(-50%);z-index:0;pointer-events:none;
+  background:radial-gradient(50% 55% at 50% 45%,rgba(160,196,255,.34),rgba(190,214,255,0) 72%)}
+.hhi-wrap>*{position:relative;z-index:1}
+
+/* ---- centred heading block (matches the Channels heading) ---- */
+.hhi-eyebrow{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 16px;font-size:clamp(16px,1.6vw,24px);line-height:1.2;font-weight:500;text-transform:uppercase;color:var(--foreground,#18181b)}
+.hhi-eyebrow::before{content:"";flex:none;width:15px;height:15px;background:var(--hhi-sky);clip-path:polygon(8% 4%,96% 50%,8% 96%)}
+.hhi-h{margin:0 auto;max-width:900px;text-align:center;font-family:inherit;font-size:clamp(30px,3.6vw,48px);line-height:1.1;font-weight:400;letter-spacing:-.025em;color:var(--foreground,#18181b);text-wrap:balance}
+.hhi-h .hhi-blue{color:var(--hhi-sky)}
+.hhi-sub{margin:14px auto 0;max-width:1040px;text-align:center;font-size:clamp(16px,1.4vw,20px);line-height:1.3;color:var(--muted,#71717a);text-wrap:balance}
+
+/* ---- illustration ---- */
+.hhi-art{width:min(88%,420px);margin:14px auto 0;pointer-events:none}
+.hhi-art svg{display:block;width:100%;height:auto;overflow:visible}
+.hhi-scene{opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s}
+.hhi-scene.hhi-act{opacity:1;visibility:visible;transition-delay:0s}
+
+/* ---- industry buttons ---- */
+.hhi-pills{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:18px 0 26px}
+.hhi-pill{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 20px 0 16px;border:1px solid var(--hhi-line);border-radius:999px;background:rgba(255,255,255,.7);color:var(--hhi-navy);font-family:inherit;font-size:.9375rem;font-weight:500;line-height:1;cursor:pointer;
+  transition:opacity .7s ease,transform .8s cubic-bezier(.22,.9,.3,1),background .25s ease,color .25s ease,border-color .25s ease,box-shadow .25s ease}
+.hhi-pill svg{width:20px;height:20px;flex:none;transition:transform .35s cubic-bezier(.22,.9,.3,1.4)}
+.hhi-pill:hover{border-color:#a9c4f5;background:#fff}
+.hhi-pill:hover svg{transform:scale(1.15) rotate(-6deg)}
+.hhi-pill.hhi-on{background:linear-gradient(135deg,#1a5cf0,#0f45c9);border-color:transparent;color:#fff;box-shadow:0 10px 22px -10px rgba(21,80,224,.75)}
+.hhi-pill:focus-visible,.hhi-cta:focus-visible{outline:2px solid var(--hhi-blue);outline-offset:3px}
+
+/* ---- panel ---- */
+.hhi-panel{display:grid;gap:28px;padding:24px;border:1px solid var(--hhi-line);border-radius:28px;text-align:left;
+  background:linear-gradient(135deg,#eef4ff 0%,#f6f9ff 55%,#eef4ff 100%);box-shadow:0 22px 50px -26px rgba(21,80,224,.35)}
+@media (min-width:900px){.hhi-panel{grid-template-columns:minmax(0,1.15fr) 1px minmax(0,1fr);gap:32px;padding:40px;align-items:center}}
+.hhi-div{display:none;align-self:stretch;background:var(--hhi-line);transform-origin:top;animation:none}
+@media (min-width:900px){.hhi-div{display:block}}
+.hhi-tag{display:inline-block;padding:7px 14px;border-radius:999px;background:#e3edff;color:var(--hhi-blue);font-size:.75rem;line-height:1;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.hhi-title{margin:18px 0 0;font-size:clamp(24px,2.6vw,34px);line-height:1.12;font-weight:600;letter-spacing:-.03em;color:var(--hhi-navy)}
+.hhi-text{margin:14px 0 0;max-width:520px;font-size:1rem;line-height:1.6;color:var(--muted,#6b7280)}
+.hhi-cta{display:inline-flex;align-items:center;gap:10px;margin-top:24px;height:50px;padding:0 24px;border-radius:999px;background:linear-gradient(135deg,#1a5cf0,#0f45c9);color:#fff;font-weight:600;font-size:1rem;text-decoration:none;box-shadow:0 14px 26px -12px rgba(21,80,224,.8)}
+.hhi-cta:hover{box-shadow:0 18px 32px -12px rgba(21,80,224,.9)}
+.hhi-cta-i{width:20px;height:20px;stroke-width:2.2;transition:transform .3s ease}
+.hhi-cta:hover .hhi-cta-i{transform:translateX(5px)}
+.hhi-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (min-width:1100px){.hhi-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.hhi-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:150px;padding:18px 10px;border-radius:20px;background:#fff;text-align:center;
+  box-shadow:0 14px 30px -18px rgba(21,80,224,.35),0 1px 0 rgba(255,255,255,.9) inset}
+.hhi-tile-ic{display:grid;place-items:center;width:54px;height:54px;border-radius:14px;background:linear-gradient(135deg,#e6f0ff,#d3e4ff);color:var(--hhi-blue);transition:transform .35s cubic-bezier(.22,.9,.3,1.4)}
+.hhi-tile:hover .hhi-tile-ic{transform:scale(1.12) rotate(-5deg)}
+.hhi-tile-ic svg{width:28px;height:28px}
+.hhi-tile-l{font-size:1rem;line-height:1.3;font-weight:500;color:var(--hhi-navy)}
+.hhi-note{margin:16px 0 0;text-align:center;font-size:.875rem;line-height:1.5;color:var(--muted,#6b7280)}
+
+/* ================= ENTRANCE ANIMATIONS ================= */
+.hhi-r,.hhi-w,.hhi-panel [data-a]{transition:opacity .7s ease,transform .8s cubic-bezier(.22,.9,.3,1),filter .7s ease}
+.hhi-pill.hhi-r{transition:opacity .7s ease,transform .8s cubic-bezier(.22,.9,.3,1),background .25s ease,color .25s ease,border-color .25s ease,box-shadow .25s ease}
+.hhi-r{transition-delay:calc(var(--i,0)*60ms)}
+.hhi-pill.hhi-r{transition-delay:calc(var(--i,0)*60ms),calc(var(--i,0)*60ms),0s,0s,0s,0s}
+.hhi-w{display:inline-block;transition-delay:calc(var(--i,0)*80ms)}
+.hhi-panel [data-a]{transition-delay:calc(var(--i,0)*60ms)}
+.hhi-ready .hhi-r,.hhi-ready .hhi-w{transition-delay:0s}
+.hhi-ready .hhi-pill.hhi-r{transition-delay:0s}
+.hhi-ready .hhi-panel [data-a]{transition-delay:calc(var(--j,0)*70ms)}
+.hhi:not(.hhi-in) .hhi-r,.hhi:not(.hhi-in) .hhi-w,.hhi:not(.hhi-in) .hhi-panel [data-a]{opacity:0;transform:translateY(24px)}
+.hhi:not(.hhi-in) .hhi-w{filter:blur(6px)}
+.hhi:not(.hhi-in) .hhi-panel [data-a="pop"]{transform:translateY(24px) scale(.88)}
+.hhi:not(.hhi-in) .hhi-panel.hhi-r{transform:translateY(34px) scale(.98)}
+/* switching industry: children fade out, then stagger back in */
+.hhi-panel.hhi-swap [data-a]{opacity:0;transform:translateY(12px);transition-duration:.16s;transition-delay:0s !important}
+.hhi-panel.hhi-swap [data-a="pop"]{transform:translateY(12px) scale(.9)}
+/* eyebrow triangle + underline-free heading words reveal */
+.hhi:not(.hhi-in) .hhi-eyebrow::before{transform:scale(0) rotate(-90deg)}
+.hhi-eyebrow::before{transition:transform .7s cubic-bezier(.22,.9,.3,1.4) .1s}
+/* art entrance */
+.hhi-art{transition:opacity .8s ease .2s,transform .9s cubic-bezier(.22,.9,.3,1) .2s}
+.hhi:not(.hhi-in) .hhi-art{opacity:0;transform:translateY(30px) scale(.94)}
+
+/* ---- scene: objects drop in one after another, then idle animations loop ---- */
+.hhi-pop{opacity:0}
+.hhi-in .hhi-scene.hhi-act .hhi-pop{animation:hhi-drop .85s cubic-bezier(.2,.9,.3,1.15) both;animation-delay:calc(var(--i,0)*.1s + .2s)}
+@keyframes hhi-drop{from{opacity:0;transform:translateY(-38px)}to{opacity:1;transform:none}}
+.hhi-plat{transform-box:fill-box;transform-origin:50% 50%}
+.hhi-in .hhi-plat{animation:hhi-plat 1s cubic-bezier(.22,.9,.3,1) both}
+@keyframes hhi-plat{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:none}}
+.hhi-ring{transform-box:fill-box;transform-origin:50% 50%}
+.hhi-in .hhi-ring{animation:hhi-ring 3.6s ease-out infinite}
+@keyframes hhi-ring{0%{opacity:.7;transform:scale(.94)}100%{opacity:0;transform:scale(1.1)}}
+.hhi-float{animation:hhi-float 4.2s ease-in-out infinite}
+@keyframes hhi-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.hhi-bar{transform-box:fill-box;transform-origin:50% 100%;animation:hhi-bar 2.8s ease-in-out infinite}
+@keyframes hhi-bar{0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1)}}
+.hhi-belt{animation:hhi-belt 3.4s linear infinite}
+@keyframes hhi-belt{0%{transform:translate(0,0);opacity:0}12%{opacity:1}88%{opacity:1}100%{transform:translate(104px,52px);opacity:0}}
+.hhi-arm{transform-origin:0 0;animation:hhi-swing 3.4s ease-in-out infinite}
+@keyframes hhi-swing{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(11deg)}}
+.hhi-smoke{transform-box:fill-box;transform-origin:center;opacity:0;animation:hhi-smoke 3.2s ease-out infinite}
+@keyframes hhi-smoke{0%{transform:translate(0,0) scale(.5);opacity:0}20%{opacity:.8}100%{transform:translate(10px,-52px) scale(1.7);opacity:0}}
+.hhi-pulse{transform-box:fill-box;transform-origin:50% 100%;animation:hhi-pulse 2.2s ease-in-out infinite}
+@keyframes hhi-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.hhi-beat{stroke-dasharray:220;stroke-dashoffset:220;animation:hhi-beat 2.4s ease-in-out infinite}
+@keyframes hhi-beat{0%{stroke-dashoffset:220}60%,100%{stroke-dashoffset:0}}
+.hhi-coin{animation:hhi-coin 2.6s ease-in-out infinite}
+@keyframes hhi-coin{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+
+/* ---- reduced motion: show everything, no movement ---- */
+@media (prefers-reduced-motion:reduce){
+  .hhi *,.hhi *::before{animation:none !important;transition:none !important}
+  .hhi .hhi-pop{opacity:1 !important}
+  .hhi .hhi-beat{stroke-dashoffset:0}
+}
