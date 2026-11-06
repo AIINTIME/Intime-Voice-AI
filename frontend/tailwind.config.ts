@@ -4,6 +4,7 @@ const config: Config = {
   darkMode: "class",
   content: [
     "./src/**/*.{js,ts,jsx,tsx,mdx}",
+    "./Mockup Data/**/*.{ts,tsx}",
   ],
   theme: {
     extend: {
@@ -135,9 +136,8 @@ const config: Config = {
         },
       },
       fontFamily: {
-        display: ["var(--font-inter)", "system-ui", "sans-serif"],
-        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
-        montserrat: ["var(--font-montserrat)", "system-ui", "sans-serif"],
+        display: ["var(--font-automat)", "Arial", "system-ui", "sans-serif"],
+        sans: ["var(--font-automat)", "Arial", "system-ui", "sans-serif"],
       },
       borderRadius: {
         xl2: "1.125rem",

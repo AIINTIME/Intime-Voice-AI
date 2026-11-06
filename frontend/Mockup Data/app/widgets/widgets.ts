@@ -3,7 +3,7 @@
 // loop — each type below stands alone, none write to Contact/Call/Campaign entities.
 // Shapes mirror the indicative API contracts — swap for real fetches without touching component props.
 
-import { clients, type Client } from "@/features/calls/data/calls";
+import { clients, type Client } from "@mock/calls/calls";
 
 export { clients };
 export type { Client };

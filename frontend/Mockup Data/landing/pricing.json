@@ -1,0 +1,55 @@
+{
+  "hero": {
+    "pill": "Prices exclusive of GST",
+    "title": "One platform.",
+    "titleAccent": "Zero missed leads.",
+    "sub": "Built for Indian SMBs. Your lead fills the form, Hi & Hello calls them within 30 seconds. Zero delays."
+  },
+  "plan": {
+    "badge": "India only",
+    "label": "AI CALLING",
+    "price": "₹4–6",
+    "unit": "/min",
+    "priceNote": "(depending upon the volume)",
+    "blurb": "Setup and number rental extra as per usage and complexity",
+    "tag": "Indian numbers only",
+    "groups": [
+      {
+        "title": "CALLING ENGINE",
+        "items": [
+          "Natural, human-like AI voice",
+          "Bulk calling — dial your whole list at once",
+          "Speaks Hindi, English & regional languages",
+          "24/7 automated outbound calling"
+        ]
+      },
+      {
+        "title": "QUALIFY & CONNECT",
+        "items": [
+          "Asks your qualifying questions on every call",
+          "Detects real purchase intent",
+          "Live handoff to your team when lead is hot",
+          "Books meetings on the spot"
+        ]
+      },
+      {
+        "title": "FOLLOW-UP & RECORDS",
+        "items": [
+          "WhatsApp follow-up after each call",
+          "Every call recorded & transcribed",
+          "Auto call notes + lead status updates",
+          "Reactivate old lead databases"
+        ]
+      }
+    ],
+    "topup": "Top up minutes anytime · billed at ₹4–6/min depending on volume",
+    "cta": "Contact sales",
+    "ctaHref": "/contact-sales"
+  },
+  "enterprise": {
+    "label": "ENTERPRISE",
+    "title": "Custom pricing for high call volume",
+    "text": "Dedicated numbers · Volume rates below ₹4/min · Priority routing · Dedicated support · SLA guarantee",
+    "cta": "Contact sales"
+  }
+}

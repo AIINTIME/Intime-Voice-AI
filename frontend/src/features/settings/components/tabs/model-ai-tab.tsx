@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { SettingsSection, SaveButton } from "@/features/settings/components/settings-section";
 import { FormField, Select } from "@/features/settings/components/form-field";
-import { modelAiPreferences, providerOptions, type ProviderCategory } from "@/features/settings/data/settings";
+import { modelAiPreferences, providerOptions, type ProviderCategory } from "@mock/settings/settings";
 import { useT } from "@/lib/i18n/language-provider";
 
 const blocks: { key: ProviderCategory; labelKey: string; label: string }[] = [

@@ -45,7 +45,7 @@
    '<g filter="url(#hhShS)"><rect x="-42" y="-92" width="84" height="84" rx="22" fill="url(#hhIg)" transform="translate(0 2)"/>' +
    '<rect x="-24" y="-72" width="48" height="48" rx="14" fill="none" stroke="#fff" stroke-width="7" transform="translate(0 2)"/><circle cx="0" cy="-46" r="11" fill="none" stroke="#fff" stroke-width="7"/><circle cx="17" cy="-64" r="3.6" fill="#fff"/>' +
    '<rect x="-84" y="8" width="84" height="60" rx="15" fill="#e5342b"/><path d="M-52 22L-30 38L-52 54Z" fill="#fff"/>' +
-   '<rect x="12" y="-2" width="72" height="72" rx="12" fill="#1f6fb5"/><text x="48" y="54" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="44" fill="#fff">in</text></g>' +
+   '<rect x="12" y="-2" width="72" height="72" rx="12" fill="#1f6fb5"/><text x="48" y="54" text-anchor="middle" font-family="inherit" font-weight="700" font-size="44" fill="#fff">in</text></g>' +
   '</g></g></g>' +
   '</svg>';
 
@@ -83,7 +83,7 @@
   '<g class="e" style="--dx:245px;--dy:225px;--d:.35s"><g class="fl f1"><g transform="translate(255 205) rotate(-10)">' + TILE2 +
    '<path d="M-52 -76H22L56 -42V50C56 58 50 64 42 64H-52C-60 64 -66 58 -66 50V-62C-66 -70 -60 -76 -52 -76Z" fill="url(#hhBlue)"/><path d="M22 -76L56 -42H34C27 -42 22 -47 22 -54Z" fill="#9cc4f4"/>' +
    '<rect x="-48" y="-52" width="52" height="9" rx="4.5" fill="#fff" fill-opacity=".85"/><rect x="-48" y="-32" width="78" height="9" rx="4.5" fill="#fff" fill-opacity=".85"/><rect x="-48" y="-12" width="68" height="9" rx="4.5" fill="#fff" fill-opacity=".85"/>' +
-   '<rect x="-70" y="22" width="128" height="46" rx="10" fill="#3c78cf"/><text x="-6" y="56" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="31" fill="#fff" letter-spacing="1">DOC</text>' +
+   '<rect x="-70" y="22" width="128" height="46" rx="10" fill="#3c78cf"/><text x="-6" y="56" text-anchor="middle" font-family="inherit" font-weight="800" font-size="31" fill="#fff" letter-spacing="1">DOC</text>' +
   '</g></g></g>' +
   // tile: user + history (top-right)
   '<g class="e" style="--dx:-330px;--dy:195px;--d:.5s"><g class="fl f2"><g transform="translate(830 235) rotate(8)">' + TILE2 +

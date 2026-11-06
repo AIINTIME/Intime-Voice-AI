@@ -7,7 +7,7 @@ import {
   SettingsTableCell,
 } from "@/features/settings/components/settings-table";
 import { SettingsSection } from "@/features/settings/components/settings-section";
-import { activeSessions } from "@/features/settings/data/settings";
+import { activeSessions } from "@mock/settings/settings";
 import { useT } from "@/lib/i18n/language-provider";
 
 export function SecurityTab() {

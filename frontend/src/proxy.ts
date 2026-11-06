@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * Serves the static marketing landing page (public/landing) at "/".
+ * Serves the static marketing landing page (public/landing) at "/", its pricing page at "/pricing" and its contact-sales page at "/contact-sales".
  * Its HTML uses root-absolute URLs, so we rewrite those requests to the
  * landing folder instead of editing the page. Nothing else is touched.
  */
@@ -11,6 +11,14 @@ export function proxy(req: NextRequest) {
 
   if (pathname === "/") {
     url.pathname = "/landing/index.html";
+    return NextResponse.rewrite(url);
+  }
+  if (pathname === "/pricing") {
+    url.pathname = "/landing/pricing.html";
+    return NextResponse.rewrite(url);
+  }
+  if (pathname === "/contact-sales") {
+    url.pathname = "/landing/contact-sales.html";
     return NextResponse.rewrite(url);
   }
   if (pathname === "/_next/image") {
@@ -30,5 +38,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/_next/image", "/_next/static/immutable/:path*", "/assets/:path*"],
+  matcher: ["/", "/pricing", "/contact-sales", "/_next/image", "/_next/static/immutable/:path*", "/assets/:path*"],
 };

@@ -16,13 +16,11 @@
     box.insertBefore(sub, center.nextSibling);
 
     var row = el('div', 'hhc-btns');
-    var a = el('a', 'hhc-btn hhc-primary'); a.href = '/contact'; a.target = '_blank'; a.rel = 'noopener noreferrer';
-    a.setAttribute('data-track-item', 'contact_us_cta');
-    a.appendChild(document.createTextNode('Contact us')); a.insertAdjacentHTML('beforeend', ARROW);
-    var b = el('a', 'hhc-btn hhc-ghost'); b.href = '/book-a-demo'; b.target = '_blank'; b.rel = 'noopener noreferrer';
+    // one button: "Request a demo" opens the contact-sales page
+    var b = el('a', 'hhc-btn hhc-primary hhc-dark'); b.href = '/contact-sales';
     b.setAttribute('data-track-item', 'request_demo_cta');
     b.appendChild(document.createTextNode('Request a demo')); b.insertAdjacentHTML('beforeend', ARROW);
-    row.appendChild(a); row.appendChild(b);
+    row.appendChild(b);
     box.insertBefore(row, sub.nextSibling);
 
     var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;

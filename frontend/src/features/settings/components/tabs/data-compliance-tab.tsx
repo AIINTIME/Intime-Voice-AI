@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { FormField, TextInput } from "@/features/settings/components/form-field";
 import { SettingsSection, SaveButton } from "@/features/settings/components/settings-section";
-import { dataComplianceConfig } from "@/features/settings/data/settings";
+import { dataComplianceConfig } from "@mock/settings/settings";
 import { useT } from "@/lib/i18n/language-provider";
 
 export function DataComplianceTab() {

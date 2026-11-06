@@ -1,5 +1,5 @@
 import { apiRequest, apiUpload, apiUrl } from "@/lib/api/client";
-import type { TicketCategory, TicketPriority, TicketStatus } from "@/features/support/data/support";
+import type { TicketCategory, TicketPriority, TicketStatus } from "@mock/support/support";
 
 /** Same limits the backend enforces (services/support_tickets.py) — checked here too so people get an
  *  instant message instead of waiting for an upload to be refused. */

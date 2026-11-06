@@ -1,0 +1,74 @@
+import { API_BASE_URL } from "@/lib/api/base-url";
+import { ApiError, apiRequest } from "@/lib/api/client";
+import { clearSession, readSession, saveSession, sessionFromResponse } from "@/lib/auth/session";
+import type { AuthResponse, AuthUser } from "@/lib/auth/types";
+
+/** The readable message from a failed auth call (the backend replies `{"detail": "..."}`). */
+export function authErrorMessage(e: unknown, fallback = "Something went wrong. Please try again."): string {
+  if (e instanceof ApiError) {
+    try {
+      const parsed = JSON.parse(e.message);
+      if (typeof parsed?.detail === "string") return parsed.detail;
+      if (Array.isArray(parsed?.detail) && typeof parsed.detail[0]?.msg === "string") return parsed.detail[0].msg;
+    } catch {
+      /* not JSON */
+    }
+    return e.message || fallback;
+  }
+  if (e instanceof TypeError) return "Can't reach the server. Check your connection and try again.";
+  return fallback;
+}
+
+/** Login / register aren't authenticated yet, so they bypass `apiRequest` (no token to attach, no refresh-on-401). */
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new ApiError(res.status, (await res.text()) || res.statusText);
+  return res.json() as Promise<T>;
+}
+
+export async function login(email: string, password: string): Promise<AuthUser> {
+  const res = await post<AuthResponse>("/api/auth/login", { email, password });
+  saveSession(sessionFromResponse(res));
+  return res.user;
+}
+
+export async function register(name: string, email: string, password: string): Promise<AuthUser> {
+  const res = await post<AuthResponse>("/api/auth/register", { name, email, password });
+  saveSession(sessionFromResponse(res));
+  return res.user;
+}
+
+/** Signs out on this device at once, and tells the server to revoke the refresh token in the background
+ *  (`keepalive` lets that request finish even though the page is about to navigate away). */
+export function logout(): void {
+  const s = readSession();
+  clearSession();
+  if (!s) return;
+  fetch(`${API_BASE_URL}/api/auth/logout`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken: s.refreshToken }),
+    keepalive: true,
+  }).catch(() => {
+    /* the token expires on its own; nothing more to do */
+  });
+}
+
+export const fetchMe = () => apiRequest<AuthUser>("/api/auth/me");
+
+export const updateProfile = (name: string) =>
+  apiRequest<AuthUser>("/api/auth/me", { method: "PATCH", body: JSON.stringify({ name }) });
+
+/** Sets a new password. Every other device is signed out; this one gets fresh tokens, which we store. */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<AuthUser> {
+  const res = await apiRequest<AuthResponse>("/api/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  saveSession(sessionFromResponse(res));
+  return res.user;
+}

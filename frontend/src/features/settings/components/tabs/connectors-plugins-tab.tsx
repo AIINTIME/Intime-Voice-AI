@@ -9,7 +9,7 @@ import {
   SettingsTableRow,
   SettingsTableCell,
 } from "@/features/settings/components/settings-table";
-import { connectorsSummary, type ConnectorSummary } from "@/features/settings/data/settings";
+import { connectorsSummary, type ConnectorSummary } from "@mock/settings/settings";
 import { useT } from "@/lib/i18n/language-provider";
 
 const statusVariant: Record<ConnectorSummary["status"], "success" | "warning" | "danger"> = {

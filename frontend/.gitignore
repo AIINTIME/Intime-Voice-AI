@@ -31,3 +31,6 @@ next-env.d.ts
 
 # local temp dir for dev server
 .tmp/
+
+# local contact-sales submissions (see src/app/api/contact-sales/route.ts)
+/.data/

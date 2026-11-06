@@ -1,15 +1,34 @@
-/* Navbar CTA buttons: navy "Log in" and light-blue "Get Started" */
+/* Navbar CTA buttons. Signed out: light-blue "Sign up" + navy "Log in". Signed in (html.hh-authed, set by
+   hi-hello-get-started.js from the saved login): only the navy "Get Started", which opens the app. */
 a[data-track-item="book_a_demo_cta"]{
+  display:none !important; /* hidden until we know the visitor is logged in */
+  background:linear-gradient(135deg,#10408f 0%,#0a2557 100%);
+  color:#fff;
+  font-weight:600;
+  border-color:transparent;
+  box-shadow:0 4px 12px rgba(10,37,87,.25);
+  transition:filter .2s ease,box-shadow .2s ease;
+}
+a[data-track-item="book_a_demo_cta"]:hover{filter:brightness(1.15);box-shadow:0 6px 16px rgba(10,37,87,.3)}
+html.hh-authed a[data-track-item="book_a_demo_cta"]{display:inline-flex !important}
+html.hh-authed a[data-track-item="log_in_cta"],
+html.hh-authed a[data-hh-signup],
+html.hh-authed li:has(> a[data-track-item="log_in_cta"]){display:none !important}
+/* label: "Book a Demo" -> "Get Started" (CSS swap, so React's own text node is left untouched) */
+/* gap:0 — the hidden "Book a Demo" text still counts as a flex item, and the button's 8px gap would push the label off-centre */
+a[data-track-item="book_a_demo_cta"]{font-size:0 !important;gap:0 !important;justify-content:center !important}
+a[data-track-item="book_a_demo_cta"]::after{content:"Get Started";font-size:var(--text-base,1rem);line-height:var(--text-base--line-height,1.5)}
+/* Navbar "Sign up": same look as "Get Started" (see hi-hello-get-started.js); desktop only, like "Log in" */
+a[data-hh-signup]{
+  display:none;
   background:#d3e3ff;
   color:#142b55;
   font-weight:600;
   border-color:transparent;
   transition:background-color .2s ease;
 }
-a[data-track-item="book_a_demo_cta"]:hover{background:#c2d8ff}
-/* label: "Book a Demo" -> "Get Started" (CSS swap, so React's own text node is left untouched) */
-a[data-track-item="book_a_demo_cta"]{font-size:0 !important}
-a[data-track-item="book_a_demo_cta"]::after{content:"Get Started";font-size:var(--text-base,1rem);line-height:var(--text-base--line-height,1.5)}
+a[data-hh-signup]:hover{background:#c2d8ff}
+@media (min-width:1280px){a[data-hh-signup]{display:inline-flex}}
 a[data-track-item="log_in_cta"]{
   background:linear-gradient(135deg,#10408f 0%,#0a2557 100%);
   color:#fff;
@@ -56,6 +75,5 @@ section[data-track-section="hero"] form{
 #ringg_ai_container [data-ringg="header-logo-image"]{opacity:0 !important}
 #ringg_ai_container [data-ringg="legal-disclaimer"]{display:none !important}
 
-/* Login is disabled: no "Log in" / "Sign up" buttons (navbar, mobile menu, footer) */
-a[data-track-item="log_in_cta"],a[data-track-item="sign_up_cta"],a[href="/login"]{display:none !important}
-li:has(> a[data-track-item="log_in_cta"]){display:none !important}
+/* "Log in" button is shown (frontend only, no auth backend); "Sign up" stays hidden */
+a[data-track-item="sign_up_cta"]{display:none !important}

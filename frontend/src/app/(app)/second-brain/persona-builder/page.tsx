@@ -6,8 +6,8 @@ import { EllipsisVertical, FileText, FlaskConical, MessageCircle, Mic, Play, Plu
 import { SecondBrainPageHeader } from "@/features/second-brain/components/second-brain-shell";
 import { Drawer } from "@/components/ui/drawer";
 import { Spinner } from "@/components/ui/loader";
-import { agents } from "@/features/agent-studio/data/agent-studio";
-import { personas as initialPersonas, fmtRelative, type Persona } from "@/features/second-brain/data/second-brain";
+import { agents } from "@mock/agent-studio/agent-studio";
+import { personas as initialPersonas, fmtRelative, type Persona } from "@mock/second-brain/second-brain";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
 

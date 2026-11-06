@@ -6,7 +6,7 @@ import { Plus, X, Sun, Moon, MonitorSmartphone } from "lucide-react";
 import { FormField, Select } from "@/features/settings/components/form-field";
 import { SettingsSection, SaveButton } from "@/features/settings/components/settings-section";
 import { cn } from "@/lib/utils";
-import { personalizationPreference, tabGroupOptions, dateFormatOptions } from "@/features/settings/data/settings";
+import { personalizationPreference, tabGroupOptions, dateFormatOptions } from "@mock/settings/settings";
 import { useLanguage, useT } from "@/lib/i18n/language-provider";
 import { languageOptions, type Locale } from "@/lib/i18n/config";
 

@@ -21,7 +21,7 @@ import {
 import { AgentStatusDropdown } from "@/features/agent-studio/components/badges";
 import { BlueButton } from "@/features/agent-studio/components/agent-studio-shell";
 import { CategoryBadge, CategorySelect } from "@/features/agent-studio/components/category-picker";
-import { findCategory, tintStyles } from "@/features/agent-studio/data/categories";
+import { findCategory, tintStyles } from "@mock/agent-studio/categories";
 import { useSaveStateReporter } from "@/features/agent-studio/components/agents-workspace/agents-context";
 import { BotOffCircleIcon } from "@/components/ui/bot-off-icon";
 import { useT } from "@/lib/i18n/language-provider";

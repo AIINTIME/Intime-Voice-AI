@@ -7,8 +7,8 @@ import { EllipsisVertical, PhoneIncoming, PhoneOutgoing, Plus, Search, Trash2 } 
 import { AgentStatusPill } from "@/features/agent-studio/components/badges";
 import { useAgents } from "@/features/agent-studio/components/agents-workspace/agents-context";
 import { deleteAgent as deleteAgentApi, updateAgentStatus, type AgentRecord, type AgentStatus } from "@/features/agent-studio/api/agents";
-import { findCategory, tintStyles } from "@/features/agent-studio/data/categories";
-import { clients } from "@/features/calls/data/calls";
+import { findCategory, tintStyles } from "@mock/agent-studio/categories";
+import { clients } from "@mock/calls/calls";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
 import { PageLoader } from "@/components/ui/loader";

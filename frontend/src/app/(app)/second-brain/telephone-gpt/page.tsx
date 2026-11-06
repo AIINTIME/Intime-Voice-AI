@@ -13,8 +13,9 @@ import {
   type GPTMessage,
   type Citation,
   type CitationSourceType,
-} from "@/features/second-brain/data/second-brain";
+} from "@mock/second-brain/second-brain";
 import { useT } from "@/lib/i18n/language-provider";
+import { useAuth } from "@/lib/auth/auth-context";
 
 const citationIcon: Record<CitationSourceType, typeof FileText> = {
   "kb-doc": FileText,
@@ -161,6 +162,7 @@ function dayBucket(iso: string): string {
 
 export default function TelephoneGptPage() {
   const t = useT();
+  const { user } = useAuth();
   const [threads, setThreads] = useState<GPTThread[]>(initialThreads);
   const [activeThreadId, setActiveThreadId] = useState<string>(initialThreads[0]?.id ?? "");
   const [draft, setDraft] = useState("");
@@ -197,7 +199,7 @@ export default function TelephoneGptPage() {
     const newThread: GPTThread = {
       id: `th_${Date.now()}`,
       title: "New conversation",
-      createdBy: "Mainak Chaudhuri",
+      createdBy: user?.name ?? "",
       lastMessageAt: new Date().toISOString(),
       messages: [],
     };

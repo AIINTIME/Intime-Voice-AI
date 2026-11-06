@@ -7,7 +7,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { BreachChip } from "@/features/calls/components/breach-chip";
 import { CallTimeline } from "@/features/calls/components/call-timeline";
 import { RecordingPlayer } from "@/features/calls/components/recording-player";
-import { fmtDuration, fmtFullDateTime, dispositionStatus, breachTypes, type Disposition, type BreachType } from "@/features/calls/data/calls";
+import { fmtDuration, fmtFullDateTime, dispositionStatus, breachTypes, type Disposition, type BreachType } from "@mock/calls/calls";
 import { updateCallBreach, type CallRecord } from "@/features/calls/api/calls";
 import { leadTemperatureLabel, leadTemperatureTone } from "@/features/calls/api/campaign-results";
 import { cn } from "@/lib/utils";

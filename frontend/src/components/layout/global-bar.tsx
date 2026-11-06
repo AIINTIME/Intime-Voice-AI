@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Bell, Bot, Check, ChevronDown, Command, Globe, Search, Sparkles, UserRound } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
-import { userProfile } from "@/features/settings/data/settings";
+import { AccountMenu } from "@/components/layout/account-menu";
 import { languageOptions, localeLabels } from "@/lib/i18n/config";
 import { useLanguage } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
@@ -328,16 +328,7 @@ export function GlobalBar() {
         <NotificationMenu />
         <span className="hidden h-7 w-px bg-accent-violet-500/20 lg:block dark:bg-white/10" aria-hidden="true" />
         <ThemeToggle />
-        <button type="button" className="flex items-center gap-3 px-0.5" aria-label="Account menu">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-accent text-[15px] font-bold text-white shadow-[0_6px_14px_rgba(37,99,235,0.35),0_0_0_3px_rgba(255,255,255,0.8)] dark:shadow-[0_6px_14px_rgba(0,0,0,0.4),0_0_0_3px_rgba(255,255,255,0.12)]">
-            {userProfile.name.charAt(0)}
-          </span>
-          <span className="hidden flex-col text-left leading-tight xl:flex">
-            <strong className="text-[13.5px] text-ink dark:text-ink-dark">{userProfile.name}</strong>
-            <small className="max-w-[140px] truncate text-[11.5px] text-ink-muted dark:text-ink-dark-muted">{userProfile.role}</small>
-          </span>
-          <ChevronDown size={15} className="hidden text-[#34507c] xl:block dark:text-ink-dark-muted" />
-        </button>
+        <AccountMenu />
       </div>
     </div>
   );

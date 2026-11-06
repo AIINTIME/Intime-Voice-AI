@@ -39,7 +39,7 @@ import {
 } from "@/features/calls/components/calls-glass";
 import { GlassSelect } from "@/features/telephony/components/telephony-ui";
 import { DateRangeFilter, dateFilterToParams, type DateFilterValue } from "@/components/ui/date-range-filter";
-import { fmtTime, fmtOrdinalDate } from "@/features/calls/data/calls";
+import { fmtTime, fmtOrdinalDate } from "@mock/calls/calls";
 import { listCalls, exportCallsCsv, forceEndCall, type CallRecord } from "@/features/calls/api/calls";
 import { cancelScheduledCall, cancelAllScheduledCalls } from "@/features/calls/api/scheduled-calls";
 import { useT } from "@/lib/i18n/language-provider";

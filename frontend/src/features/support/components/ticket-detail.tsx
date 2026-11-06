@@ -20,7 +20,7 @@ import {
   type TicketDetail,
   type TicketEvent,
 } from "@/features/support/api/support";
-import { categoryLabel, priorityLabel, statusLabel, type TicketCategory, type TicketPriority, type TicketStatus } from "@/features/support/data/support";
+import { categoryLabel, priorityLabel, statusLabel, type TicketCategory, type TicketPriority, type TicketStatus } from "@mock/support/support";
 
 function fmtRelative(iso: string) {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));

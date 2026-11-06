@@ -1,0 +1,10 @@
+{
+  "start": 1,
+  "agents": [
+    { "name": "Customer Support Agent", "text": "Resolve queries, assist users, and deliver 24/7 support.", "tone": "t1" },
+    { "name": "Admissions Agent", "text": "Guide applicants, answer questions, and simplify the admission journey.", "tone": "t2" },
+    { "name": "Real Estate Agent", "text": "Capture leads, share property details, and schedule site visits.", "tone": "t3" },
+    { "name": "Receptionist for Hotels", "text": "Handle reservations, guest requests, and front-desk calls.", "tone": "t4" },
+    { "name": "Citizen Helpline", "text": "Answer citizens’ queries and route service requests, 24/7.", "tone": "t5" }
+  ]
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { StatusPill } from "@/components/ui/status-pill";
-import type { AgentStatus, RegressionBadge, ScenarioResult, MCPAuthStatus, EmbeddingStatus, ToolTestStatus } from "@/features/agent-studio/data/agent-studio";
+import type { AgentStatus, RegressionBadge, ScenarioResult, MCPAuthStatus, EmbeddingStatus, ToolTestStatus } from "@mock/agent-studio/agent-studio";
 import { useT } from "@/lib/i18n/language-provider";
 
 export function RegressionResultPill({ result }: { result: RegressionBadge }) {

@@ -31,8 +31,8 @@ import { SecondBrainPageHeader } from "@/features/second-brain/components/second
 import { Modal } from "@/components/ui/modal";
 import { Drawer } from "@/components/ui/drawer";
 import { Spinner } from "@/components/ui/loader";
-import { tintStyles, type CategoryTint } from "@/features/agent-studio/data/categories";
-import { agents } from "@/features/agent-studio/data/agent-studio";
+import { tintStyles, type CategoryTint } from "@mock/agent-studio/categories";
+import { agents } from "@mock/agent-studio/agent-studio";
 import {
   promptComponents as initialComponents,
   promptComponentTypes,
@@ -40,9 +40,10 @@ import {
   fmtRelative,
   type PromptComponent,
   type PromptComponentType,
-} from "@/features/second-brain/data/second-brain";
+} from "@mock/second-brain/second-brain";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
+import { useAuth } from "@/lib/auth/auth-context";
 
 const PAGE_SIZE = 6;
 const CONTENT_MAX = 5000;
@@ -127,6 +128,7 @@ function Menu({ label, items }: { label: string; items: { label: string; icon: R
 
 export default function PromptBuilderPage() {
   const t = useT();
+  const { user } = useAuth();
   const [components, setComponents] = useState<PromptComponent[]>(initialComponents);
   const [typeFilter, setTypeFilter] = useState<PromptComponentType | "all">("all");
   const [scopeFilter, setScopeFilter] = useState<"all" | "global" | string>("all");
@@ -227,7 +229,7 @@ export default function PromptBuilderPage() {
         clientId,
         clientLabel,
         usedByAgentIds: [],
-        createdBy: "Mainak Chaudhuri",
+        createdBy: user?.name ?? "",
         updatedAt: new Date().toISOString(),
       };
       setComponents((prev) => [created, ...prev]);

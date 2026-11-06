@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import WaveSurfer from "wavesurfer.js";
 import { Pause, Play } from "lucide-react";
-import { fmtDuration } from "@/features/calls/data/calls";
+import { fmtDuration } from "@mock/calls/calls";
 import { useT } from "@/lib/i18n/language-provider";
 
 /** Real waveform + play/pause playback for a call recording (Calls tab, Conversation panel) —

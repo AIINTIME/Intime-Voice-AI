@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "@/lib/api/base-url";
+import { getAccessToken, refreshSession } from "@/lib/auth/session";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -6,8 +7,28 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * fetch() that sends the login token (`Authorization: Bearer ...`). The access token is renewed first if it is
+ * about to expire, and a 401 gets one renew-and-retry; if the refresh token is no longer valid the session is
+ * cleared and the app returns to the login page. Signed-out requests go out without a token, unchanged.
+ */
+export async function authFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const send = (token: string | null) => {
+    const headers = new Headers(init.headers);
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    return fetch(url, { ...init, headers });
+  };
+  const token = await getAccessToken();
+  let res = await send(token);
+  if (res.status === 401 && token) {
+    const fresh = await refreshSession();
+    if (fresh) res = await send(fresh.accessToken);
+  }
+  return res;
+}
+
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}${path}`, {
+  const res = await authFetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
@@ -29,7 +50,7 @@ export function apiUrl(path: string): string {
 /** multipart/form-data POST (file uploads). Deliberately sets NO Content-Type: the browser must add it
  *  itself so the multipart boundary is included — `apiRequest` would force application/json. */
 export async function apiUpload<T>(path: string, body: FormData): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}${path}`, { method: "POST", body });
+  const res = await authFetch(`${API_BASE_URL}${path}`, { method: "POST", body });
   if (!res.ok) {
     const text = await res.text();
     throw new ApiError(res.status, text || res.statusText);
@@ -40,7 +61,7 @@ export async function apiUpload<T>(path: string, body: FormData): Promise<T> {
 /** Fetches a file response (e.g. a CSV export) and triggers a real browser download — for
  *  endpoints that return Content-Disposition: attachment rather than JSON. */
 export async function apiDownload(path: string, fallbackFilename: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}${path}`);
+  const res = await authFetch(`${API_BASE_URL}${path}`);
   if (!res.ok) {
     throw new ApiError(res.status, await res.text());
   }

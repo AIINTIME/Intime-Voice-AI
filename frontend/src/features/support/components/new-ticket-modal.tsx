@@ -8,7 +8,7 @@ import { AttachmentPicker } from "@/features/support/components/attachment-picke
 import { extractErrorDetail } from "@/features/telephony/components/telephony-ui";
 import { useT } from "@/lib/i18n/language-provider";
 import { createTicket, uploadAttachments, type TicketDetail } from "@/features/support/api/support";
-import type { TicketCategory, TicketPriority } from "@/features/support/data/support";
+import type { TicketCategory, TicketPriority } from "@mock/support/support";
 
 export interface RelatedOption {
   label: string;

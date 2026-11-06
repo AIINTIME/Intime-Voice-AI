@@ -1,0 +1,255 @@
+"""Login: password hashing, token lifetimes + rotation, role bootstrap, and the "same email = same account"
+rule for provider (Google) logins. Runs on in-memory SQLite — the three auth tables only, no real DB."""
+
+import os
+import uuid
+from datetime import timedelta
+
+import jwt
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import MetaData, create_engine, select
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+os.environ.setdefault("DATABASE_URL", "postgresql://u:p@localhost:5432/test")
+
+from app.config import settings  # noqa: E402
+from app.database import Base, get_db  # noqa: E402
+from app.models.user import AuthIdentity, RefreshToken, User  # noqa: E402
+from app.routers import auth as auth_router  # noqa: E402
+from app.services import auth as svc  # noqa: E402
+
+SECRET = "x" * 48
+
+
+@pytest.fixture(autouse=True)
+def _secret(monkeypatch):
+    monkeypatch.setattr(settings, "jwt_secret", SECRET)
+    monkeypatch.setattr(settings, "allow_signup", True)
+
+
+@pytest.fixture()
+def db():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    # SQLite can't take Postgres' `DEFAULT gen_random_uuid()` in DDL (the ORM supplies ids itself), so build
+    # the three tables from copies with that server default removed.
+    md = MetaData()
+    for table in (User.__table__, AuthIdentity.__table__, RefreshToken.__table__):
+        copy = table.to_metadata(md)
+        for col in copy.columns:
+            if col.server_default is not None and "gen_random_uuid" in str(col.server_default.arg):
+                col.server_default = None
+    md.create_all(engine)
+    with sessionmaker(bind=engine)() as session:
+        yield session
+
+
+@pytest.fixture()
+def client(db):
+    app = FastAPI()
+    app.include_router(auth_router.router)
+    app.dependency_overrides[get_db] = lambda: db
+    return TestClient(app)
+
+
+def _register(client, email="Ann@Example.com", password="correct horse", name="Ann"):
+    return client.post("/api/auth/register", json={"name": name, "email": email, "password": password})
+
+
+# ---------- passwords ----------
+
+def test_password_hash_roundtrip_and_salting():
+    a, b = svc.hash_password("hunter2hunter2"), svc.hash_password("hunter2hunter2")
+    assert a != b  # per-hash salt
+    assert svc.verify_password("hunter2hunter2", a)
+    assert not svc.verify_password("hunter2hunter3", a)
+    assert not svc.verify_password("x", None)  # Google-only account has no password
+    assert not svc.verify_password("x", "garbage")
+
+
+# ---------- register / login / roles ----------
+
+def test_first_user_is_super_admin_then_new_accounts_are_admins(client):
+    first = _register(client, "a@x.com").json()
+    second = _register(client, "b@x.com").json()
+    third = _register(client, "c@x.com").json()
+    assert first["user"]["role"] == "super_admin" and first["user"]["roleLabel"] == "Super Admin"
+    assert second["user"]["role"] == "admin" and second["user"]["roleLabel"] == "Admin"
+    assert third["user"]["role"] == "admin"
+
+
+def test_google_created_accounts_are_admins_too(db):
+    svc.create_password_user(db, email="owner@x.com", name="Owner", password="correct horse")  # first = super admin
+    g = svc.resolve_user_for_identity(db, provider="google", subject="g-new", email="new@x.com", email_verified=True)
+    assert g.role == "admin"
+
+
+def test_email_is_case_insensitive_and_unique(client):
+    assert _register(client, "Ann@Example.com").status_code == 201
+    assert _register(client, " ann@example.COM ").status_code == 409
+    ok = client.post("/api/auth/login", json={"email": "ANN@example.com", "password": "correct horse"})
+    assert ok.status_code == 200 and ok.json()["user"]["email"] == "ann@example.com"
+
+
+def test_login_failures_are_generic(client):
+    _register(client)
+    wrong_pw = client.post("/api/auth/login", json={"email": "ann@example.com", "password": "nope nope nope"})
+    no_user = client.post("/api/auth/login", json={"email": "ghost@example.com", "password": "nope nope nope"})
+    assert wrong_pw.status_code == no_user.status_code == 401
+    assert wrong_pw.json()["detail"] == no_user.json()["detail"]
+
+
+def test_register_validation_and_signup_switch(client, monkeypatch):
+    assert _register(client, "not-an-email").status_code == 422
+    assert _register(client, "a@x.com", password="short").status_code == 422
+    monkeypatch.setattr(settings, "allow_signup", False)
+    assert _register(client, "b@x.com").status_code == 403
+
+
+def test_inactive_user_cannot_log_in_or_refresh(client, db):
+    tokens = _register(client).json()
+    db.scalar(select(User)).is_active = False
+    db.commit()
+    assert client.post("/api/auth/login", json={"email": "ann@example.com", "password": "correct horse"}).status_code == 401
+    assert client.post("/api/auth/refresh", json={"refreshToken": tokens["refreshToken"]}).status_code == 401
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {tokens['accessToken']}"}).status_code == 401
+
+
+# ---------- tokens ----------
+
+def test_access_token_lasts_30_minutes_and_unlocks_me(client):
+    body = _register(client).json()
+    assert body["expiresIn"] == 30 * 60
+    claims = jwt.decode(body["accessToken"], SECRET, algorithms=["HS256"])
+    assert claims["exp"] - claims["iat"] == 30 * 60 and claims["typ"] == "access"
+    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {body['accessToken']}"})
+    assert me.status_code == 200 and me.json()["email"] == "ann@example.com"
+
+
+def test_me_rejects_missing_expired_and_wrong_type_tokens(client):
+    body = _register(client).json()
+    assert client.get("/api/auth/me").status_code == 401
+    assert client.get("/api/auth/me", headers={"Authorization": "Bearer junk"}).status_code == 401
+    # a refresh token must not work as an access token
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {body['refreshToken']}"}).status_code == 401
+    uid = jwt.decode(body["accessToken"], SECRET, algorithms=["HS256"])["sub"]
+    now = svc.utcnow()
+    expired = jwt.encode({"sub": uid, "typ": "access", "iat": now - timedelta(hours=1), "exp": now - timedelta(minutes=31)}, SECRET)
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {expired}"}).status_code == 401
+    forged = jwt.encode({"sub": uid, "typ": "access", "exp": now + timedelta(hours=1)}, "y" * 48)
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {forged}"}).status_code == 401
+
+
+def test_no_secret_means_no_tokens(client, monkeypatch):
+    monkeypatch.setattr(settings, "jwt_secret", None)
+    assert _register(client).status_code == 503
+
+
+def test_refresh_rotates_and_old_token_dies(client, monkeypatch):
+    first = _register(client).json()
+    second = client.post("/api/auth/refresh", json={"refreshToken": first["refreshToken"]})
+    assert second.status_code == 200
+    new = second.json()
+    assert new["refreshToken"] != first["refreshToken"]
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {new['accessToken']}"}).status_code == 200
+    # old token inside the grace window: refused, but the new session survives
+    assert client.post("/api/auth/refresh", json={"refreshToken": first["refreshToken"]}).status_code == 401
+    assert client.post("/api/auth/refresh", json={"refreshToken": new["refreshToken"]}).status_code == 200
+
+
+def test_replayed_old_refresh_token_revokes_the_family(client, db):
+    first = _register(client).json()
+    new = client.post("/api/auth/refresh", json={"refreshToken": first["refreshToken"]}).json()
+    # pretend the rotation happened a while ago
+    old = db.get(RefreshToken, uuid.UUID(jwt.decode(first["refreshToken"], SECRET, algorithms=["HS256"])["jti"]))
+    old.revoked_at = svc.utcnow() - timedelta(minutes=5)
+    db.commit()
+    assert client.post("/api/auth/refresh", json={"refreshToken": first["refreshToken"]}).status_code == 401
+    assert client.post("/api/auth/refresh", json={"refreshToken": new["refreshToken"]}).status_code == 401  # theft => all dead
+
+
+def test_expired_refresh_token_is_rejected(client, db):
+    body = _register(client).json()
+    row = db.scalar(select(RefreshToken))
+    row.expires_at = svc.utcnow() - timedelta(seconds=1)
+    db.commit()
+    assert client.post("/api/auth/refresh", json={"refreshToken": body["refreshToken"]}).status_code == 401
+
+
+def test_logout_revokes_refresh_token(client):
+    body = _register(client).json()
+    assert client.post("/api/auth/logout", json={"refreshToken": body["refreshToken"]}).status_code == 204
+    assert client.post("/api/auth/refresh", json={"refreshToken": body["refreshToken"]}).status_code == 401
+    assert client.post("/api/auth/logout", json={"refreshToken": "garbage"}).status_code == 204  # never errors
+
+
+def test_change_password(client):
+    body = _register(client).json()
+    auth = {"Authorization": f"Bearer {body['accessToken']}"}
+    bad = client.post("/api/auth/change-password", headers=auth, json={"currentPassword": "wrong wrong", "newPassword": "brand new pass"})
+    assert bad.status_code == 400
+    weak = client.post("/api/auth/change-password", headers=auth, json={"currentPassword": "correct horse", "newPassword": "short"})
+    assert weak.status_code == 422
+    ok = client.post("/api/auth/change-password", headers=auth, json={"currentPassword": "correct horse", "newPassword": "brand new pass"})
+    assert ok.status_code == 200
+    assert client.post("/api/auth/refresh", json={"refreshToken": body["refreshToken"]}).status_code == 401  # other devices out
+    assert client.post("/api/auth/refresh", json={"refreshToken": ok.json()["refreshToken"]}).status_code == 200  # this one stays in
+    assert client.post("/api/auth/login", json={"email": "ann@example.com", "password": "brand new pass"}).status_code == 200
+
+
+def test_update_profile_name(client):
+    body = _register(client).json()
+    r = client.patch("/api/auth/me", headers={"Authorization": f"Bearer {body['accessToken']}"}, json={"name": "  Ann B  "})
+    assert r.status_code == 200 and r.json()["name"] == "Ann B"
+
+
+# ---------- same email = same account (Google later) ----------
+
+def test_google_login_with_same_email_lands_on_the_password_account(client, db):
+    body = _register(client, "ann@example.com").json()
+    user = svc.resolve_user_for_identity(db, provider="google", subject="g-123", email="Ann@Example.com", email_verified=True, name="Ann G")
+    db.commit()
+    assert str(user.id) == body["user"]["id"]
+    assert db.scalar(select(User.id).where(User.email == "ann@example.com")) == user.id
+    assert len(db.scalars(select(User)).all()) == 1  # no second account
+    assert svc.linked_providers(db, user.id) == ["google"]
+    # and the next Google login (even if Google's email changed) still finds it by subject
+    again = svc.resolve_user_for_identity(db, provider="google", subject="g-123", email="new@elsewhere.com", email_verified=True)
+    assert again.id == user.id
+
+
+def test_google_signup_then_password_register_is_blocked_as_duplicate(client, db):
+    g = svc.resolve_user_for_identity(db, provider="google", subject="g-9", email="bob@x.com", email_verified=True, name="Bob")
+    db.commit()
+    assert g.password_hash is None and g.email_verified_at is not None
+    assert _register(client, "bob@x.com").status_code == 409  # can't plant a password on a Google-only account
+    assert client.post("/api/auth/login", json={"email": "bob@x.com", "password": "anything goes"}).status_code == 401
+
+
+def test_unverified_provider_email_is_never_trusted(db):
+    svc.create_password_user(db, email="victim@x.com", name="V", password="correct horse")
+    db.commit()
+    with pytest.raises(svc.AuthError):
+        svc.resolve_user_for_identity(db, provider="google", subject="evil", email="victim@x.com", email_verified=False)
+    assert db.scalars(select(AuthIdentity)).all() == []
+
+
+def test_provider_login_defuses_a_preplanted_password(client, db):
+    # An attacker registers the victim's email with a password they know (email never verified)...
+    planted = _register(client, "victim@x.com", password="attacker knows this").json()
+    # ...the real owner then signs in with Google and lands on that account, which must no longer accept it.
+    svc.resolve_user_for_identity(db, provider="google", subject="real-owner", email="victim@x.com", email_verified=True)
+    db.commit()
+    assert client.post("/api/auth/login", json={"email": "victim@x.com", "password": "attacker knows this"}).status_code == 401
+    assert client.post("/api/auth/refresh", json={"refreshToken": planted["refreshToken"]}).status_code == 401
+
+
+def test_one_google_account_cannot_attach_to_two_users(db):
+    svc.resolve_user_for_identity(db, provider="google", subject="g-1", email="a@x.com", email_verified=True)
+    other = svc.create_password_user(db, email="b@x.com", name="B", password="correct horse")
+    db.commit()
+    # g-1 is already linked to a@x.com, so it resolves there even if it now claims b@x.com
+    user = svc.resolve_user_for_identity(db, provider="google", subject="g-1", email="b@x.com", email_verified=True)
+    assert user.email == "a@x.com" and user.id != other.id

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Tag, X } from "lucide-react";
-import { agentCategories, tintStyles } from "@/features/agent-studio/data/categories";
+import { agentCategories, tintStyles } from "@mock/agent-studio/categories";
 import { cn } from "@/lib/utils";
 
 /** Colour-coded category dropdown. Choosing "No category" clears it. */

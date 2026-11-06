@@ -21,7 +21,7 @@ import {
   type TimeBucket,
 } from "@/features/calls/api/campaign-results";
 import { campaignStatusLabel, campaignStatusTone, type CampaignStatus } from "@/features/calls/api/campaigns";
-import { fmtDateTime, fmtDuration } from "@/features/calls/data/calls";
+import { fmtDateTime, fmtDuration } from "@mock/calls/calls";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
 

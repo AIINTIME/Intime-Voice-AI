@@ -13,7 +13,7 @@ import {
   advancedSettings, agentVersions, cannedReplies, customSessionTemplate, defaultConfig,
   evaluationThresholds, initialHistory, languageMixOptions, pageMeta, personas as seedPersonas, sessionMeta, sessions,
   type HistoryEntry, type Message, type Persona, type Session as SessionData, type Tone,
-} from "@/features/simulation/data/simulation";
+} from "@mock/simulation/simulation";
 import { cn } from "@/lib/utils";
 import "@/features/simulation/simulation.css";
 

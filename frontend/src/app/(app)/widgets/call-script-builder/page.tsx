@@ -19,7 +19,7 @@ import {
   type ScriptCategory,
   type ScriptTurn,
   type Client,
-} from "@/features/widgets/data/widgets";
+} from "@mock/widgets/widgets";
 import { useT } from "@/lib/i18n/language-provider";
 
 const statusPillStatus: Record<CallScript["status"], "success" | "warning" | "neutral"> = {

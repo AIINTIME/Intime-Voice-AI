@@ -283,7 +283,7 @@
     s += pop(4, coins(c1[0], c1[1], 5, 0));
     s += pop(5, coins(c2[0], c2[1], 3, 0.6));
     s += pop(6, '<g transform="translate(56 26)"><g class="hhi-float"><rect x="-6" y="-6" width="118" height="90" rx="13" fill="#fff" fill-opacity=".92" stroke="#d3e3ff"/>' +
-      '<circle cx="53" cy="39" r="27" fill="#2f66e6"/><text x="53" y="50" text-anchor="middle" font-size="32" font-weight="700" fill="#fff" font-family="Inter,system-ui,sans-serif">₹</text></g></g>');
+      '<circle cx="53" cy="39" r="27" fill="#2f66e6"/><text x="53" y="50" text-anchor="middle" font-size="32" font-weight="700" fill="#fff" font-family="inherit">₹</text></g></g>');
     return s;
   }
 
