@@ -77,3 +77,11 @@ section[data-track-section="hero"] form{
 
 /* "Log in" button is shown (frontend only, no auth backend); "Sign up" stays hidden */
 a[data-track-item="sign_up_cta"]{display:none !important}
+
+/* India-only demo-call popup (assets/hi-hello-india-only.js) */
+.hh-io-backdrop{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,24,52,.45);backdrop-filter:blur(3px)}
+.hh-io-card{width:100%;max-width:380px;background:#fff;border-radius:20px;padding:26px 24px 22px;text-align:center;box-shadow:0 24px 60px -12px rgba(16,64,143,.45);font-family:inherit}
+.hh-io-card h2{margin:0 0 8px;font-size:20px;font-weight:600;color:#142b55}
+.hh-io-card p{margin:0 0 20px;font-size:15px;line-height:1.5;color:#4a5a78}
+.hh-io-btn{border:0;border-radius:999px;padding:11px 28px;font-size:15px;font-weight:500;color:#fff;background:#0f2f6b;cursor:pointer}
+.hh-io-btn:hover{filter:brightness(1.15)}

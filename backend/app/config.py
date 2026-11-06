@@ -207,5 +207,10 @@ class Settings(BaseSettings):
     # still shows artifacts. See providers/tts/openai_tts.py and elevenlabs_tts.py.
     tts_output_sample_rate: int = 16000
 
+    # Landing-page "Try an agent" demo call (app/routers/public_demo.py). Optional: the agent that
+    # places the call. When unset, the agent named demo_agent_name below is looked up instead.
+    demo_agent_id: str | None = None
+    demo_agent_name: str = "Hi&HelloSales Agent"
+
 
 settings = Settings()

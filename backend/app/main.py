@@ -24,6 +24,7 @@ from app.routers import (
     outbound,
     phone_numbers,
     providers,
+    public_demo,
     public_v1,
     regression,
     scheduled_calls,
@@ -92,6 +93,7 @@ app.include_router(integrations.router)
 app.include_router(developer_api_keys.router)
 app.include_router(developer_mcp.router)
 app.include_router(public_v1.router)
+app.include_router(public_demo.router)
 app.include_router(support_tickets.router)
 app.include_router(campaigns.router)
 
