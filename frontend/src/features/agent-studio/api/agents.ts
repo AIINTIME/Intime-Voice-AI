@@ -174,6 +174,17 @@ export interface AgentRecord {
   assertivenessLevel: DeliveryLevel;
   verbosityLevel: DeliveryLevel;
 
+  // Spoken style — appends a fixed "speak like a phone counsellor" block to the system prompt, after
+  // Delivery Style (backend app/livekit/agent_session.py::_apply_spoken_style). Off by default.
+  spokenStyleEnabled: boolean;
+
+  // Expressive voice — emotion/delivery tags the voice speaks as expression (Inworld TTS 2, Cartesia,
+  // Soniox) or a plain-English steering note (OpenAI GPT-4o mini TTS). Off by default; a no-op for
+  // other voices (backend app/livekit/expressive.py).
+  expressiveEnabled: boolean;
+  /** OpenAI GPT-4o mini TTS only: the delivery note. Empty = a built-in default. */
+  ttsStyleNote: string | null;
+
   // Thinking phrases — a short spoken filler ("Hmm, one second…") played only while a slow
   // Knowledge Base search is still running; wording follows the agent's language, Formality and
   // Verbosity (backend app/livekit/thinking_phrases.py). Custom phrases override the built-in ones.
@@ -338,6 +349,9 @@ export const WRITABLE_AGENT_KEYS = [
   "formalityLevel",
   "assertivenessLevel",
   "verbosityLevel",
+  "spokenStyleEnabled",
+  "expressiveEnabled",
+  "ttsStyleNote",
   "thinkingPhrasesEnabled",
   "thinkingPhrasesCustom",
   "callingHoursStart",
@@ -473,6 +487,9 @@ export function draftAgent(): AgentRecord {
     assertivenessLevel: "medium",
     verbosityLevel: "medium",
 
+    spokenStyleEnabled: false,
+    expressiveEnabled: false,
+    ttsStyleNote: null,
     thinkingPhrasesEnabled: false,
     thinkingPhrasesCustom: [],
 

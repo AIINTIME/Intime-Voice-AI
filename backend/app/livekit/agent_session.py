@@ -10,6 +10,7 @@ already deprecated in favor of `livekit.agents.inference.TurnDetector`, confirme
 """
 
 import asyncio
+import contextlib
 import functools
 import logging
 import re
@@ -26,7 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.livekit import kb_gate, provider_mapping, thinking_phrases
+from app.livekit import expressive, kb_gate, provider_mapping, thinking_phrases, tts_normalizer
 from app.models.agent import Agent as AgentModel
 from app.models.tool import Tool as ToolModel
 from app.schemas.call_transfer import CallTransfer
@@ -84,6 +85,35 @@ def _apply_delivery_style(system_prompt: str, agent: AgentModel) -> str:
     return f"{system_prompt}\n\nDelivery style (follow these instructions): " + " ".join(lines)
 
 
+# Fixed, reviewable "speak like a phone counsellor" block (PRD §3.45), same pattern as Delivery
+# Style: deterministic text appended to the system prompt, not LLM-generated. Appended AFTER
+# Delivery Style so a deliberate Verbosity low/high still wins on length. Off unless the agent's
+# `spoken_style_enabled` is true.
+SPOKEN_STYLE_BLOCK = (
+    "Speak like a phone counsellor, not a document.\n"
+    "- Use 1-2 short sentences per turn. One idea and at most one question at a time.\n"
+    "- Start with a brief natural acknowledgement, then answer.\n"
+    "- Never read out more than 2 items; offer to continue instead.\n"
+    "- Match the caller's language mix. Do not be more formal than the caller.\n"
+    "- Use no markdown, bullet points, symbols or emoji. Write numbers and amounts normally; they are "
+    "converted for speech separately.\n"
+    "- If you are unsure what the caller meant, ask one short clarifying question instead of guessing."
+)
+
+
+def _apply_spoken_style(system_prompt: str, agent: AgentModel) -> str:
+    if not getattr(agent, "spoken_style_enabled", False):
+        return system_prompt
+    block = SPOKEN_STYLE_BLOCK
+    gender = (getattr(agent, "gender", None) or "").strip()
+    if gender:
+        block += (
+            f"\n- You are {gender}: use your own gender in verb forms (Hindi, Bangla, Marathi) "
+            "and when you refer to yourself."
+        )
+    return f"{system_prompt}\n\nSpoken style (follow these instructions):\n{block}"
+
+
 @functools.lru_cache(maxsize=256)
 def _cached_kb_search_texts(query: str, top_k: int, collection_ids: tuple[uuid.UUID, ...]) -> tuple[str, ...]:
     """Exact-text KB cache — safe by construction: a cache miss (any query not seen verbatim
@@ -130,28 +160,118 @@ class OmniBoundAgent(agents.Agent):
         self._agent_row = agent_row
         self._kb_collection_ids = tuple(kb_collection_ids)
         self._thinking_counter = 0
+        self._spec_task: asyncio.Future | None = None
+        self._spec_norm: str | None = None
+        self._spec_debounce: asyncio.Task | None = None
+
+    # ---- speculative KB retrieval (PRD §3.46) ------------------------------------------------
+    # LiveKit emits interim transcripts while the caller is still talking
+    # (`user_input_transcribed`, is_final=False — verified in livekit-agents 1.8.2). Once a
+    # transcript of >= KB_SPECULATIVE_MIN_WORDS words has been stable for KB_SPECULATIVE_DEBOUNCE_MS
+    # we start the KB search in the background, hiding most of it inside the endpointing wait. At
+    # end-of-turn the result is reused ONLY if the final text normalizes equal to the speculated
+    # text; otherwise it is discarded and the search runs as before. The cache key still carries
+    # collection_ids (via _cached_kb_search_texts), so no collection can leak into another.
+
+    async def on_enter(self) -> None:
+        try:
+            self.session.on("user_input_transcribed", self._on_user_input_transcribed)
+        except Exception:
+            logger.exception("[agent=%s] LIVEKIT_KB_SPECULATIVE_ATTACH_FAILED — speculation disabled", self._agent_row.id)
+
+    async def on_exit(self) -> None:
+        self._cancel_speculation()
+        with contextlib.suppress(Exception):
+            self.session.off("user_input_transcribed", self._on_user_input_transcribed)
+
+    def _kb_search_task(self, query: str) -> "asyncio.Future[tuple[str, ...]]":
+        task = asyncio.ensure_future(
+            asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT, self._kb_collection_ids)
+        )
+        # Retrieve the exception of a task nobody awaits (a discarded speculation), so asyncio
+        # never logs "exception was never retrieved".
+        task.add_done_callback(lambda t: t.cancelled() or t.exception())
+        return task
+
+    def _cancel_speculation(self) -> None:
+        for task in (self._spec_debounce, self._spec_task):
+            if task is not None and not task.done():
+                task.cancel()
+        self._spec_debounce = None
+        self._spec_task = None
+        self._spec_norm = None
+
+    def _on_user_input_transcribed(self, ev) -> None:
+        """Sync event callback — must never raise."""
+        try:
+            if not (settings.kb_speculative_enabled and self._kb_collection_ids):
+                return
+            text = getattr(ev, "transcript", "") or ""
+            norm = kb_gate.normalize(text)
+            if norm == self._spec_norm and self._spec_task is not None:
+                return  # already searching for exactly this text
+            if self._spec_debounce is not None and not self._spec_debounce.done():
+                self._spec_debounce.cancel()
+            if len(norm.split()) < settings.kb_speculative_min_words or kb_gate.is_filler_turn(text):
+                return
+            self._spec_debounce = asyncio.get_running_loop().create_task(self._speculate_after_debounce(text, norm))
+        except Exception:
+            logger.exception("[agent=%s] LIVEKIT_KB_SPECULATIVE_EVENT_FAILED", self._agent_row.id)
+
+    async def _speculate_after_debounce(self, text: str, norm: str) -> None:
+        try:
+            await asyncio.sleep(settings.kb_speculative_debounce_ms / 1000)
+            if self._spec_task is not None and not self._spec_task.done():
+                self._spec_task.cancel()  # one search in flight per call: the stale one goes
+            self._spec_norm = norm
+            self._spec_task = self._kb_search_task(text)
+            logger.info("[agent=%s] LIVEKIT_KB_SPECULATIVE_STARTED %r", self._agent_row.id, text[:60])
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("[agent=%s] LIVEKIT_KB_SPECULATIVE_START_FAILED", self._agent_row.id)
+
+    def _take_speculation(self, query: str) -> "asyncio.Future[tuple[str, ...]] | None":
+        """The speculative search for exactly this final text, or None. Never returns a result
+        for different text; a failed/cancelled speculation is discarded."""
+        if self._spec_debounce is not None and not self._spec_debounce.done():
+            self._spec_debounce.cancel()
+        self._spec_debounce = None
+        task, norm = self._spec_task, self._spec_norm
+        self._spec_task = None
+        self._spec_norm = None
+        if task is None:
+            return None
+        if norm == kb_gate.normalize(query) and not (task.done() and (task.cancelled() or task.exception())):
+            logger.info("[agent=%s] LIVEKIT_KB_SPECULATIVE_REUSED done=%s", self._agent_row.id, task.done())
+            return task
+        if not task.done():
+            task.cancel()
+        logger.info("[agent=%s] LIVEKIT_KB_SPECULATIVE_DISCARDED", self._agent_row.id)
+        return None
 
     async def _search_kb(self, query: str) -> tuple[str, ...]:
-        """The KB search, plus the optional "thinking phrase".
+        """The KB search (reusing a matching speculative one), plus the optional "thinking phrase".
 
         If the agent has Thinking phrases on and the search is still running after
-        `thinking_phrase_delay_s`, a short filler is spoken. A search that finishes sooner plays
-        nothing. Ordering is safe by construction: this hook runs BEFORE LiveKit schedules the
-        LLM reply (agent_activity._user_turn_completed_task), so the filler is queued first, plays
-        in full, and the real answer is queued behind it — the answer never cuts the filler off.
-        Only the caller speaking can interrupt it (allow_interruptions=True)."""
-        search = asyncio.ensure_future(
-            asyncio.wait_for(
-                asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT, self._kb_collection_ids),
-                timeout=settings.kb_timeout_s,
-            )
-        )
+        `thinking_phrase_delay_s`, a short filler is spoken. A search that finishes sooner (or a
+        reused speculative one that is already done) plays nothing. Ordering is safe by
+        construction: this hook runs BEFORE LiveKit schedules the LLM reply
+        (agent_activity._user_turn_completed_task), so the filler is queued first, plays in full,
+        and the real answer is queued behind it — the answer never cuts the filler off. Only the
+        caller speaking can interrupt it (allow_interruptions=True).
+
+        The overall bound is KB_TIMEOUT_S measured from now, whether the search is fresh or a
+        reused speculative one, so speculation can never make a turn slower than before."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + settings.kb_timeout_s
+        search = self._take_speculation(query) or self._kb_search_task(query)
         try:
-            if getattr(self._agent_row, "thinking_phrases_enabled", False):
+            if getattr(self._agent_row, "thinking_phrases_enabled", False) and not search.done():
                 done, _ = await asyncio.wait({search}, timeout=settings.thinking_phrase_delay_s)
                 if not done:
                     self._say_thinking_phrase()
-            return await search
+            return await asyncio.wait_for(asyncio.shield(search), timeout=max(0.0, deadline - loop.time()))
         finally:
             if not search.done():
                 search.cancel()
@@ -390,6 +510,8 @@ def build_agent(
 ) -> OmniBoundAgent:
     system_prompt = _apply_guardrails(agent_row.system_prompt or "", agent_row)
     system_prompt = _apply_delivery_style(system_prompt, agent_row)
+    system_prompt = _apply_spoken_style(system_prompt, agent_row)
+    system_prompt = expressive.apply_to_prompt(system_prompt, agent_row)
     # caller_name/caller_phone come from the call's linked Contact when one exists, or from
     # Bulk Call from CSV's ad-hoc name/phone otherwise (see worker.py::_resolve_call_setup) — both
     # are None for inbound calls with no matched Contact. Also appends
@@ -435,6 +557,7 @@ def build_agent(
             temperature=agent_row.tts_temperature,
             emotions=agent_row.tts_emotions or None,
             fallback_language=agent_row.tts_fallback_language,
+            instructions=expressive.openai_note(agent_row),
         ),
     )
 
@@ -591,8 +714,35 @@ def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession
     Min Duration/Min Words now come straight from agent_row's own columns (real user input from
     the Engine tab), not derived from Barge-in Sensitivity — see _sensitivity_to_interruption_
     thresholds's docstring for why that changed."""
+    session_kwargs: dict = {}
+    # Replaces LiveKit's default transform list, so keep its two built-in filters first (they leave
+    # <expr>/[tag] markup untouched — verified), then expression tags -> vendor syntax, then the
+    # number/currency normalizer. TTS input only: chat history and the stored transcript keep the
+    # AI's original text (verified in generation.py).
+    transforms: list = []
+    expressive_mode, skip_reason = expressive.resolve_mode(agent_row)
+    if getattr(agent_row, "expressive_enabled", False):
+        transforms.append(expressive.make_expressive_transform(expressive_mode))  # also strips stray tags
+        if expressive_mode:
+            logger.info("[agent=%s] LIVEKIT_EXPRESSIVE_ACTIVE mode=%s", getattr(agent_row, "id", "?"), expressive_mode)
+        else:
+            logger.warning(
+                "[agent=%s] LIVEKIT_EXPRESSIVE_SKIPPED reason=%s — the switch is on but this voice setup "
+                "cannot use tags, so none are requested or spoken",
+                getattr(agent_row, "id", "?"), skip_reason,
+            )
+    if settings.tts_normalize_enabled:
+        language = thinking_phrases.resolve_language(
+            getattr(agent_row, "primary_language", None),
+            getattr(agent_row, "languages", None),
+            getattr(agent_row, "stt_language", None),
+        )
+        transforms.append(tts_normalizer.make_tts_transform(language))
+    if transforms:
+        session_kwargs["tts_text_transforms"] = ["filter_markdown", "filter_emoji", *transforms]
     return agents.AgentSession(
         vad=vad,
+        **session_kwargs,
         turn_handling=agents.TurnHandlingOptions(
             turn_detection=_resolve_turn_detection(agent_row.turn_detection_model),
             endpointing=_resolve_endpointing(agent_row),
@@ -894,6 +1044,8 @@ def record_conversation_transcript(session: agents.AgentSession, transcript_log:
         if role not in ("user", "assistant"):
             return
         text = item.text_content
+        if role == "assistant" and text:
+            text = expressive.clean_transcript(text)  # no vendor tags in the stored transcript
         if not text:
             return
         transcript_log.append({"role": role, "content": text, "ts": datetime.fromtimestamp(ev.created_at, tz=timezone.utc).isoformat()})
@@ -931,6 +1083,8 @@ def _generate_opening_line(agent_row: AgentModel) -> str:
 
     system_prompt = _apply_guardrails(agent_row.system_prompt or "", agent_row)
     system_prompt = _apply_delivery_style(system_prompt, agent_row)
+    system_prompt = _apply_spoken_style(system_prompt, agent_row)
+    system_prompt = expressive.apply_to_prompt(system_prompt, agent_row)
     system_prompt = apply_known_context_vars(system_prompt, None, None)
 
     kickoff = [
@@ -958,7 +1112,56 @@ def _generate_opening_line(agent_row: AgentModel) -> str:
     return ""
 
 
-async def speak_protected_greeting(session: agents.AgentSession, agent_row: AgentModel, call_id: uuid.UUID) -> str:
+async def resolve_greeting_text(agent_row: AgentModel) -> str:
+    """The opening line to speak: a static welcome_message wins; otherwise the LLM writes one; else a
+    generic greeting. Placeholders that were never filled in are stripped."""
+    greeting_text = agent_row.welcome_message
+    if not greeting_text and agent_row.system_prompt:
+        greeting_text = await asyncio.to_thread(_generate_opening_line, agent_row)
+    greeting_text = greeting_text or "Hello, thanks for taking my call."
+    return _strip_unresolved_placeholders(greeting_text)
+
+
+def _agent_language_key(agent_row: AgentModel) -> str | None:
+    return thinking_phrases.resolve_language(
+        getattr(agent_row, "primary_language", None),
+        getattr(agent_row, "languages", None),
+        getattr(agent_row, "stt_language", None),
+    )
+
+
+async def prepare_opening_greeting(
+    agent: "agents.Agent", agent_row: AgentModel, call_id: uuid.UUID
+) -> tuple[str, list | None]:
+    """Resolves the greeting text and, when possible, its audio ahead of time (PRD §3.43): served
+    from the greeting cache for a static greeting, synthesized with the agent's own TTS otherwise.
+    Returns (text, frames) — frames is None when synthesis was not possible, in which case the text
+    is still spoken the normal way. Never raises past the caller's fail-open handling."""
+    from app.livekit import greeting_audio
+
+    text = await resolve_greeting_text(agent_row)
+    tts = getattr(agent, "tts", None)
+    if not tts or not hasattr(tts, "synthesize"):
+        return text, None
+    frames = await greeting_audio.prepare_greeting(
+        tts,
+        text,
+        agent_row=agent_row,
+        language=_agent_language_key(agent_row),
+        cacheable=greeting_audio.is_static_greeting(agent_row.welcome_message),
+        call_id=call_id,
+    )
+    return text, frames
+
+
+async def speak_protected_greeting(
+    session: agents.AgentSession,
+    agent_row: AgentModel,
+    call_id: uuid.UUID,
+    *,
+    prepared: "asyncio.Task | None" = None,
+    prepared_grace_s: float = 0.0,
+) -> str:
     """Plays the agent's greeting with allow_interruptions=False — the LiveKit-engine equivalent
     of the custom engine's CallSession.greeting_in_progress flag (app/routers/telephony.py),
     which disables barge-in entirely for the duration of the opening line. Returns the text
@@ -966,14 +1169,46 @@ async def speak_protected_greeting(session: agents.AgentSession, agent_row: Agen
 
     Matches conversation_turn.generate_opening_line's behavior: a static welcome_message always
     wins if set; otherwise, if system_prompt is set, ask the LLM for the real opening line (see
-    _generate_opening_line above) before falling back to a generic static greeting."""
-    greeting_text = agent_row.welcome_message
-    if not greeting_text and agent_row.system_prompt:
-        greeting_text = await asyncio.to_thread(_generate_opening_line, agent_row)
-    greeting_text = greeting_text or "Hello, thanks for taking my call."
-    greeting_text = _strip_unresolved_placeholders(greeting_text)
+    _generate_opening_line above) before falling back to a generic static greeting.
+
+    `prepared` (PRD §3.43) is an already-running `prepare_opening_greeting` task. If it has finished
+    (optionally after waiting at most `prepared_grace_s`, used only for cache lookups) its audio is
+    played directly via `session.say(text, audio=...)`; if not, we speak normally — the pickup path
+    NEVER waits on a slow synthesis."""
+    from app.livekit import greeting_audio
+
+    greeting_text: str | None = None
+    frames: list | None = None
+    if prepared is not None:
+        try:
+            if not prepared.done() and prepared_grace_s > 0:
+                await asyncio.wait({prepared}, timeout=prepared_grace_s)
+            if prepared.done() and not prepared.cancelled() and prepared.exception() is None:
+                greeting_text, frames = prepared.result()
+                if frames:
+                    logger.info("[call=%s] LIVEKIT_GREETING_PRESYNTH_READY", call_id)
+            else:
+                logger.info("[call=%s] LIVEKIT_GREETING_PRESYNTH_FALLBACK not ready — speaking normally", call_id)
+                # A static greeting's task may finish later and fill the cache for the next call;
+                # an LLM-written one would only be regenerated, so stop it.
+                if not greeting_audio.is_static_greeting(agent_row.welcome_message):
+                    prepared.cancel()
+        except Exception:
+            logger.exception("[call=%s] LIVEKIT_GREETING_PRESYNTH_FALLBACK", call_id)
+            greeting_text, frames = None, None
+    if greeting_text is None:
+        greeting_text = await resolve_greeting_text(agent_row)
     logger.info("[call=%s] LIVEKIT_GREETING_STARTED", call_id)
-    handle = session.say(greeting_text, allow_interruptions=False)
+    if frames:
+        try:
+            handle = session.say(
+                greeting_text, audio=greeting_audio.frames_iter(frames), allow_interruptions=False
+            )
+        except Exception:
+            logger.exception("[call=%s] LIVEKIT_GREETING_PRESYNTH_FALLBACK say(audio=) failed", call_id)
+            handle = session.say(greeting_text, allow_interruptions=False)
+    else:
+        handle = session.say(greeting_text, allow_interruptions=False)
     await handle.wait_for_playout()
     logger.info("[call=%s] LIVEKIT_GREETING_DONE", call_id)
     return greeting_text

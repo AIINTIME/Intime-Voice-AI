@@ -263,3 +263,34 @@ Current status per PRD.md §5:
 
 See PRD.md §6 (Known Gaps / Explicit Simplifications) for everything else that's deliberately not
 built yet, and why.
+
+## Call-feel settings
+
+The voice pipeline has a few optional, fail-open features (documented in `../PRD.md` §3.40–§3.46); each
+can be switched off with an env var in `.env.example` if it ever misbehaves:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `KB_SKIP_FILLERS` | `true` | skip the Knowledge Base search on "yes / okay / haan…" |
+| `THINKING_PHRASE_DELAY_S` | `0.6` | per-agent "thinking phrase" fires if the KB search is slower than this |
+| `GREETING_PRESYNTH_ENABLED` / `GREETING_CACHE_ENABLED` | `true` | greeting audio prepared while ringing / cached for static inbound greetings |
+| `TTS_NORMALIZE_ENABLED` | `true` | numbers, ₹ amounts, phone numbers, URLs, `B.Tech`… made speakable (dictionary: `app/livekit/tts_dictionary.json`) |
+| `KB_SPECULATIVE_*` | `true`, 3 words, 250 ms | start the KB search on the live transcript |
+
+Per-agent switches in Agent Studio → Advanced Settings: **Spoken style** and **Thinking Phrases** (both off by default).
+Grep the worker log for `LIVEKIT_KB_SKIPPED`, `LIVEKIT_THINKING_PHRASE`, `LIVEKIT_GREETING_*` and `LIVEKIT_KB_SPECULATIVE_*`.
+
+## Expressive voice and the listening test
+
+Agent Studio → Advanced Settings → **Expressive voice** (off by default) works only with Inworld TTS 2, Cartesia,
+Soniox and OpenAI GPT-4o mini TTS; for every other voice it does nothing (PRD §3.47). To compare voices blind:
+
+```bash
+cd backend
+../venv/Scripts/python.exe -m scripts.voice_bakeoff --lang hi \
+    --providers inworld-tts-1,inworld-tts-2,cartesia-sonic,sarvam-bulbul,soniox-tts --with-tags --phone --out bakeoff_hi
+```
+
+It writes randomly named clips, `answer_key.csv` (keep it away from the raters) and `listening_sheet.csv`. Play the
+`*_phone.wav` copies over a real phone, not a laptop. The sentence file `scripts/voice_bakeoff_sentences.json` is a
+starter: extend it to ~20 real sentences per language and have a native speaker fix the non-English lines.

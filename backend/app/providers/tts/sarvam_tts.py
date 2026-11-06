@@ -7,6 +7,7 @@ import httpx
 import websockets
 
 from app.config import settings
+from app.providers.tts import models, sarvam_v4_voices
 from app.providers.tts.base import TTSProvider
 
 # Verified against Sarvam's current API reference (docs.sarvam.ai/api-reference/text-to-speech/
@@ -39,16 +40,34 @@ class SarvamTTS(TTSProvider):
         # synthesize_stream()'s raw websocket below stays per-call: tied to one utterance.
         self._client = httpx.Client(headers={"api-subscription-key": api_key}, timeout=30.0)
 
+    @property
+    def _is_v4(self) -> bool:
+        return self._model == models.SARVAM_V4_MODEL
+
+    def _speaker_and_language(self, voice: str | None, language: str | None = None) -> tuple[str, str]:
+        """v3 uses `language` (default en-IN) with the "anand" default voice. v4 voices carry their
+        language in the id (`ritu_hi_customer` -> hi-IN), and the documented default voice is used when
+        none is picked."""
+        if self._is_v4:
+            speaker = voice or sarvam_v4_voices.DEFAULT_V4_SPEAKER
+            return speaker, sarvam_v4_voices.language_code_for_voice(speaker, language)
+        return voice or DEFAULT_SPEAKER, language or "en-IN"
+
     def list_voices(self) -> list[dict]:
-        # Only bulbul:v3 is wired up in the registry today; this list is specific to that model.
+        # Sarvam has no list-voices API: v3's speaker set and v4 Flash's persona catalog are static tables.
+        if self._is_v4:
+            return sarvam_v4_voices.list_v4_voices()
         return _VOICES if self._model == "bulbul:v3" else []
 
-    def synthesize(self, text: str, voice: str | None = None, output_format: str | None = None) -> tuple[bytes, str]:
+    def synthesize(
+        self, text: str, voice: str | None = None, output_format: str | None = None, language: str | None = None
+    ) -> tuple[bytes, str]:
         codec = "wav" if output_format == "pcm" else "mp3"
+        speaker, language = self._speaker_and_language(voice, language)
         body = {
             "text": text,
-            "target_language_code": "en-IN",
-            "speaker": voice or DEFAULT_SPEAKER,
+            "target_language_code": language,
+            "speaker": speaker,
             "model": self._model,
             "output_audio_codec": codec,
         }
@@ -65,6 +84,7 @@ class SarvamTTS(TTSProvider):
         self, text: str, voice: str | None = None, output_format: str | None = None
     ) -> AsyncIterator[bytes]:
         headers = {"api-subscription-key": self._api_key}
+        speaker, language = self._speaker_and_language(voice)
         async with websockets.connect(SARVAM_TTS_STREAM_URL, additional_headers=headers) as ws:
             await ws.send(
                 json.dumps(
@@ -72,8 +92,8 @@ class SarvamTTS(TTSProvider):
                         "type": "config",
                         "data": {
                             "model": self._model,
-                            "language_code": "en-IN",
-                            "speaker": voice or DEFAULT_SPEAKER,
+                            "language_code": language,
+                            "speaker": speaker,
                             "output_audio_codec": "wav" if output_format == "pcm" else "mp3",
                             **(
                                 {"speech_sample_rate": str(settings.tts_output_sample_rate)}

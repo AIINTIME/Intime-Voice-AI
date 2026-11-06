@@ -307,6 +307,27 @@ export function EngineTab({
         <LabeledSelect value={agent.verbosityLevel} onChange={(v) => onChange({ verbosityLevel: v })} options={DELIVERY_LEVEL_OPTIONS} />
       </Field>
 
+      <Toggle
+        label={t("agentStudio.builder.tabs.engine.spokenStyleEnable", "Spoken style")}
+        checked={agent.spokenStyleEnabled}
+        onChange={(v) => onChange({ spokenStyleEnabled: v })}
+        description={t(
+          "agentStudio.builder.tabs.engine.spokenStyleHint",
+          "Short, human phone replies: 1-2 sentences, one idea, at most one question, a quick acknowledgement first. Added after Delivery Style, so Verbosity still wins. Off by default."
+        )}
+      />
+
+      <Toggle
+        label={t("agentStudio.builder.tabs.engine.expressiveEnable", "Expressive voice")}
+        checked={agent.expressiveEnabled}
+        onChange={(v) => onChange({ expressiveEnabled: v })}
+        description={t(
+          "agentStudio.builder.tabs.engine.expressiveHint",
+          "Lets the voice sound human: soft sighs, a warmer tone, pauses. Works only with Inworld TTS 2, Cartesia, Soniox, ElevenLabs v3, Fish Audio and OpenAI GPT-4o mini TTS; for any other voice this switch does nothing. Off by default."
+        )}
+      />
+      {agent.expressiveEnabled && <ExpressiveStatus agent={agent} onChange={onChange} />}
+
       <SectionHeading icon={Hourglass}>
         {t("agentStudio.builder.tabs.engine.thinkingPhrasesTitle", "Thinking Phrases")}
       </SectionHeading>
@@ -341,5 +362,76 @@ export function EngineTab({
         />
       )}
     </TabPanel>
+  );
+}
+
+const TAG_VOICES: Record<string, string> = {
+  "inworld-tts-2": "Inworld TTS 2",
+  "cartesia-sonic": "Cartesia",
+  "soniox-tts": "Soniox",
+  "elevenlabs-v3": "ElevenLabs v3",
+  "fish-audio-s2": "Fish Audio",
+};
+
+/** Says, in plain words, what the Expressive voice switch will actually do for the chosen voice. */
+function ExpressiveStatus({
+  agent,
+  onChange,
+}: {
+  agent: AgentRecord;
+  onChange: (patch: Partial<AgentRecord>) => void;
+}) {
+  const t = useT();
+  const primary = agent.ttsPrimaryVoice;
+  const fallback = agent.ttsFallbackVoice;
+  const isNote = primary === "openai-gpt-4o-mini-tts";
+  const tagVoice = primary ? TAG_VOICES[primary] : undefined;
+  let message: string;
+  let tone: "ok" | "warn" = "ok";
+  if (isNote) {
+    message = t(
+      "agentStudio.builder.tabs.engine.expressiveNote",
+      "OpenAI GPT-4o mini TTS does not use tags. Instead it follows a short plain-English delivery note, set below."
+    );
+  } else if (!tagVoice) {
+    tone = "warn";
+    message = t(
+      "agentStudio.builder.tabs.engine.expressiveUnsupported",
+      "The selected voice does not support expression, so this switch has no effect and nothing extra is spoken. Choose Inworld TTS 2, Cartesia, Soniox, ElevenLabs v3, Fish Audio or OpenAI GPT-4o mini TTS on the Voice & Models tab."
+    );
+  } else if (fallback && fallback !== primary) {
+    tone = "warn";
+    message = t(
+      "agentStudio.builder.tabs.engine.expressiveFallback",
+      "A different fallback voice is set, and it would read the expression tags aloud if it ever took over. Expression is therefore switched off until the fallback voice is removed or matches."
+    );
+  } else {
+    message = `${tagVoice}: ` + t("agentStudio.builder.tabs.engine.expressiveActive", "expression tags are active. The tags are never spoken aloud and never appear in the transcript.");
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <p
+        className={
+          tone === "ok"
+            ? "rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-200"
+            : "rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200"
+        }
+      >
+        {message}
+      </p>
+      {isNote && (
+        <TextAreaField
+          label={t("agentStudio.builder.tabs.engine.expressiveNoteLabel", "Delivery note (optional)")}
+          hint={t(
+            "agentStudio.builder.tabs.engine.expressiveNoteHint",
+            "A plain-English instruction for how the voice should speak, e.g. \"warm, slow and reassuring\". Leave empty to use the built-in warm phone-counsellor note."
+          )}
+          value={agent.ttsStyleNote ?? ""}
+          onChange={(v) => onChange({ ttsStyleNote: v || null })}
+          rows={3}
+          placeholder="Speak warmly and naturally, like a helpful phone counsellor…"
+        />
+      )}
+    </div>
   );
 }

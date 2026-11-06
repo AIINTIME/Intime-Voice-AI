@@ -39,10 +39,12 @@ from app.livekit.agent_session import (
     build_background_audio,
     build_noise_cancellation,
     build_session,
+    prepare_opening_greeting,
     record_conversation_transcript,
     speak_protected_greeting,
     watch_caller_silence,
 )
+from app.livekit import greeting_audio
 from app.livekit.call_finalizer import finalize_livekit_call
 from app.models.agent import Agent as AgentModel
 from app.models.agent_routing_rule import AgentRoutingRule
@@ -355,7 +357,26 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             # is captured through this same path, not hand-appended separately.
             record_conversation_transcript(session, transcript_log)
 
-            await speak_protected_greeting(session, agent_row, call_id)
+            # Instant pickup (PRD §3.43). Outbound: the opening line is synthesized while the phone is
+            # still ringing and played the moment the callee answers. Inbound: only a static
+            # greeting is looked up in the cache (a short grace wait; never a live synthesis).
+            # Every step fails open to today's behaviour (speak normally right now).
+            greeting_prep: asyncio.Task | None = None
+            greeting_grace_s = 0.0
+            try:
+                static_greeting = greeting_audio.is_static_greeting(agent_row.welcome_message)
+                if outbound and settings.greeting_presynth_enabled:
+                    greeting_prep = asyncio.create_task(prepare_opening_greeting(agent, agent_row, call_id))
+                elif (not outbound) and settings.greeting_cache_enabled and static_greeting:
+                    greeting_prep = asyncio.create_task(prepare_opening_greeting(agent, agent_row, call_id))
+                    greeting_grace_s = 0.3
+                if outbound and settings.greeting_presynth_enabled:
+                    await greeting_audio.wait_for_callee_answer(ctx.room, settings.greeting_answer_wait_s)
+            except Exception:
+                logger.exception("[call=%s] LIVEKIT_GREETING_PRESYNTH_FALLBACK setup failed", call_id)
+            await speak_protected_greeting(
+                session, agent_row, call_id, prepared=greeting_prep, prepared_grace_s=greeting_grace_s
+            )
 
             # Real, confirmed bug fixed here (2026-09-30): `ctx.wait_for_participant()` returns
             # IMMEDIATELY if the participant has already joined (confirmed via its own docstring

@@ -33,7 +33,7 @@ from livekit.agents import llm as lk_llm
 from livekit.agents import stt as lk_stt
 from livekit.agents import tts as lk_tts
 from app.providers.tts import models
-from livekit.plugins import anthropic, cartesia, deepgram, elevenlabs, google, inworld, openai, sarvam, silero, soniox
+from livekit.plugins import anthropic, cartesia, deepgram, elevenlabs, fishaudio, google, inworld, openai, sarvam, silero, soniox
 
 from app.config import settings
 
@@ -231,11 +231,14 @@ class _TTSTuning:
         temperature: float | None = None,
         emotions: list[str] | None = None,
         language: str | None = None,
+        instructions: str | None = None,
     ):
         self.speaking_rate = speaking_rate
         self.temperature = temperature
         self.emotions = emotions
         self.language = language
+        # Plain-English delivery note, only used by OpenAI gpt-4o-mini-tts (its `instructions` kwarg).
+        self.instructions = instructions
 
 
 def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning | None = None) -> lk_tts.TTS:
@@ -249,6 +252,8 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
         kwargs = {"model": models.OPENAI_MINI_TTS_MODEL, "voice": voice_id or "ash", "api_key": settings.openai_api_key}
         if tuning.speaking_rate is not None:
             kwargs["speed"] = tuning.speaking_rate
+        if tuning.instructions:
+            kwargs["instructions"] = tuning.instructions
         return openai.TTS(**kwargs)
     if provider_id == "openai-tts-hd":
         kwargs = {"model": models.OPENAI_TTS_HD_MODEL, "voice": voice_id or "ash", "api_key": settings.openai_api_key}
@@ -264,6 +269,14 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
             kwargs["voice_id"] = voice_id
         if tuning.language:
             kwargs["language"] = tuning.language
+        return elevenlabs.TTS(**kwargs)
+    if provider_id == "elevenlabs-v3":
+        # eleven_v3_conversational goes through ElevenLabs' text-to-dialogue API, which ignores speed,
+        # language normalization and most voice settings (the plugin warns), so only the model, key and
+        # voice are passed. Expression comes from audio tags in the text (app/livekit/expressive.py).
+        kwargs = {"model": models.ELEVENLABS_V3_MODEL, "api_key": settings.elevenlabs_api_key}
+        if voice_id:
+            kwargs["voice_id"] = voice_id
         return elevenlabs.TTS(**kwargs)
     if provider_id == "cartesia-sonic":
         kwargs = {"model": models.CARTESIA_MODEL, "api_key": settings.cartesia_api_key}
@@ -284,6 +297,16 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
             kwargs["speaking_rate"] = tuning.speaking_rate
         if tuning.temperature is not None:
             kwargs["temperature"] = tuning.temperature
+        if tuning.language:
+            kwargs["language"] = tuning.language
+        return inworld.TTS(**kwargs)
+    if provider_id == "inworld-tts-2":
+        # inworld-tts-2 ignores `temperature` (the plugin documents it as 1.5-Max-only), so it is not passed.
+        kwargs = {"model": models.INWORLD_TTS2_MODEL, "api_key": settings.inworld_api_key}
+        if voice_id:
+            kwargs["voice"] = voice_id
+        if tuning.speaking_rate is not None:
+            kwargs["speaking_rate"] = tuning.speaking_rate
         if tuning.language:
             kwargs["language"] = tuning.language
         return inworld.TTS(**kwargs)
@@ -309,6 +332,32 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
         if tuning.language:
             kwargs["target_language_code"] = tuning.language
         return sarvam.TTS(**kwargs)
+    if provider_id == "sarvam-bulbul-v4":
+        # Bulbul v4 Flash: style lives in the voice id (<name>_<lang>_<style>) and the language is implied
+        # by it. Per Sarvam's own migration table `temperature` is ignored on v4, so it is not passed; the
+        # installed plugin also leaves pitch/loudness/dict_id out for any model but v2/v3.
+        from app.providers.tts import sarvam_v4_voices
+
+        speaker = voice_id or sarvam_v4_voices.DEFAULT_V4_SPEAKER
+        kwargs = {
+            "model": models.SARVAM_V4_MODEL,
+            "speaker": speaker,
+            "api_key": settings.sarvam_api_key,
+            "target_language_code": sarvam_v4_voices.language_code_for_voice(speaker, tuning.language),
+        }
+        if tuning.speaking_rate is not None:
+            kwargs["pace"] = tuning.speaking_rate
+        return sarvam.TTS(**kwargs)
+    if provider_id == "fish-audio-s2":
+        # Fish plugin streams over wss://api.fish.audio/v1/tts/live. `temperature` is deliberately not passed:
+        # the agent-level slider is 0-2 for other vendors while Fish's is 0-1 (plugin default 0.7). Expression
+        # comes from free-form [bracket] cues written by the LLM (app/livekit/expressive.py).
+        kwargs = {"model": models.FISH_MODEL, "api_key": settings.fish_api_key, "latency_mode": "balanced"}
+        if voice_id:
+            kwargs["voice_id"] = voice_id
+        if tuning.speaking_rate is not None:
+            kwargs["speed"] = tuning.speaking_rate
+        return fishaudio.TTS(**kwargs)
     if provider_id == "soniox-tts":
         kwargs = {"model": models.SONIOX_MODEL, "api_key": settings.soniox_api_key}
         if voice_id:
@@ -390,10 +439,13 @@ def build_tts(
     temperature: float | None = None,
     emotions: list[str] | None = None,
     fallback_language: str | None = None,
+    instructions: str | None = None,
 ) -> lk_tts.TTS:
     if not primary_id:
         raise UnmappedProvider("tts", "<none configured>")
-    primary = _build_tts_leaf(primary_id, primary_voice_id, _TTSTuning(speaking_rate, temperature, emotions))
+    primary = _build_tts_leaf(
+        primary_id, primary_voice_id, _TTSTuning(speaking_rate, temperature, emotions, instructions=instructions)
+    )
     if not fallback_id:
         return primary
     try:
@@ -401,7 +453,9 @@ def build_tts(
         # speaking_rate/temperature/emotions apply to both legs identically, matching how the
         # tab presents them as one set of tuning knobs, not separate primary/fallback ones.
         fallback = _build_tts_leaf(
-            fallback_id, fallback_voice_id, _TTSTuning(speaking_rate, temperature, emotions, fallback_language)
+            fallback_id,
+            fallback_voice_id,
+            _TTSTuning(speaking_rate, temperature, emotions, fallback_language, instructions=instructions),
         )
     except UnmappedProvider:
         return primary

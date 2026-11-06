@@ -63,6 +63,7 @@ class Settings(BaseSettings):
     cartesia_api_key: str | None = None
     deepgram_api_key: str | None = None
     soniox_api_key: str | None = None
+    fish_api_key: str | None = None  # FISH_API_KEY — Fish Audio TTS (PRD §3.49)
     smallest_api_key: str | None = None
     groq_api_key: str | None = None
     openrouter_api_key: str | None = None
@@ -153,6 +154,21 @@ class Settings(BaseSettings):
     # How long a KB search may run before an enabled agent speaks a "thinking phrase"
     # (Agent.thinking_phrases_enabled). A search that finishes sooner plays nothing.
     thinking_phrase_delay_s: float = 0.6
+
+    # --- Call-feel pass (PRD §3.43-§3.46) ---
+    # Greeting audio: pre-synthesize the opening line (outbound: while the phone rings; inbound
+    # static greeting: cached in S3 + an in-process LRU) so it plays the instant the call is answered.
+    greeting_cache_enabled: bool = True
+    greeting_presynth_enabled: bool = True
+    s3_greeting_cache_prefix: str = "voiceai-greeting-cache"
+    # How long an outbound call may ring before the greeting plays anyway (fail-open bound).
+    greeting_answer_wait_s: float = 60.0
+    # Text-to-speech normalizer (numbers, currency, abbreviations, URLs -> speakable text).
+    tts_normalize_enabled: bool = True
+    # Speculative KB retrieval: start the search on the live (interim) transcript.
+    kb_speculative_enabled: bool = True
+    kb_speculative_min_words: int = 3
+    kb_speculative_debounce_ms: int = 250
     # Retired (2026-09-30): moved to Agent.caller_silence_timeout_s, a real per-agent Agent
     # Studio setting, since one fixed platform-wide value didn't fit every agent's real STT/
     # LLM/TTS round-trip latency. Kept, unused, rather than removed — same established pattern

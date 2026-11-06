@@ -55,6 +55,22 @@ export const PROVIDER_NOTES: Record<string, { title: string; body: string }> = {
     title: "ElevenLabs configuration",
     body: "Highest voice fidelity of the configured providers, with fine-grained control over delivery. Cost per character is correspondingly higher.",
   },
+  "elevenlabs-v3": {
+    title: "ElevenLabs v3 Conversational configuration",
+    body: "ElevenLabs' expressive realtime model (about 165 ms median per their docs). Understands audio tags such as [sighs] when the Expressive voice switch is on. Speed and most voice settings are ignored by this model; Indian languages are listed as supported, but check Hindi, Bangla and Odia on a real call.",
+  },
+  "inworld-tts-2": {
+    title: "Inworld TTS 2 configuration",
+    body: "Inworld's newest model: understands delivery descriptions, sounds like [sigh] and pauses when the Expressive voice switch is on. The temperature setting does not apply to this model. Test each language before moving a client.",
+  },
+  "fish-audio-s2": {
+    title: "Fish Audio S2.1 Pro configuration",
+    body: "Expressive voices: understands free-form cues such as [sighing] or [very empathetic] when the Expressive voice switch is on. Billed per byte of text, so Hindi and Bengali cost about three times as much per character as English. Pick a voice by its Fish voice id (fish.audio/m/<id>); Odia, Malayalam and Assamese are not confirmed. Check Fish's commercial terms before using it with clients.",
+  },
+  "sarvam-bulbul-v4": {
+    title: "Sarvam Bulbul v4 Flash configuration",
+    body: "Sarvam's newest model. It has no emotion tags: the style is part of the voice you pick (for example ritu_hi_customer_warm or ratan_hi_customer_expressive). Hindi, English, Hindi-English, Bengali and a few other languages have voices; Odia, Malayalam and Assamese do not.",
+  },
 };
 
 /** Language hints for STT — BCP-47-ish codes matching what the Indian-language providers accept. */

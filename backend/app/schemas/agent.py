@@ -111,6 +111,14 @@ class AgentBase(CamelModel):
     assertiveness_level: DeliveryLevel = "medium"
     verbosity_level: DeliveryLevel = "medium"
 
+    # Spoken style: fixed "phone counsellor" prompt block, off by default (agent_session.py::_apply_spoken_style)
+    spoken_style_enabled: bool = False
+
+    # Expressive voice: emotion/delivery tags (Inworld TTS-2, Cartesia, Soniox) or a steering note
+    # (OpenAI gpt-4o-mini-tts); off by default — app/livekit/expressive.py
+    expressive_enabled: bool = False
+    tts_style_note: str | None = Field(default=None, max_length=600)
+
     # Thinking phrases (spoken filler while a slow KB search runs) — app/livekit/thinking_phrases.py
     thinking_phrases_enabled: bool = False
     thinking_phrases_custom: list[str] = Field(default_factory=list, max_length=10)
@@ -230,6 +238,9 @@ class AgentUpdate(CamelModel):
     formality_level: DeliveryLevel | None = None
     assertiveness_level: DeliveryLevel | None = None
     verbosity_level: DeliveryLevel | None = None
+    spoken_style_enabled: bool | None = None
+    expressive_enabled: bool | None = None
+    tts_style_note: str | None = Field(default=None, max_length=600)
     thinking_phrases_enabled: bool | None = None
     thinking_phrases_custom: list[str] | None = Field(default=None, max_length=10)
     calling_hours_start: str | None = None

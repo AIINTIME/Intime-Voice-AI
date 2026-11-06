@@ -1,0 +1,52 @@
+{
+  "_comment": "STARTER set for the blind voice listening test (PRD §3.47) — 5 sentences per language; extend each to ~20 real counsellor sentences. THE NON-ENGLISH LINES ARE MY DRAFTS: have a native speaker correct them before using them with clients. 'tag_prefix' is prepended to a sentence when the script runs with --with-tags (keys = expressive mode: inworld, cartesia, soniox, elevenlabs, fishaudio).",
+  "sentences": [
+    {"id": "greeting", "text": {
+      "en": "Hello, this is Jeet, the AI assistant of HIT Haldia. Is this a good time to talk about your admission?",
+      "hi": "नमस्ते, मैं जीत, HIT हल्दिया का AI असिस्टेंट। क्या अभी बात करना ठीक रहेगा?",
+      "bn": "নমস্কার, আমি জিৎ, HIT হলদিয়ার এআই সহকারী। এখন কি কথা বলার ঠিক সময়?",
+      "or": "ନମସ୍କାର, ମୁଁ ଜିତ୍, HIT ହାଲଦିଆର ଏଆଇ ସହାୟକ। ଏବେ କଥା ହେବାକୁ ଠିକ୍ ସମୟ କି?",
+      "as": "নমস্কাৰ, মই জিৎ, HIT হলদিয়াৰ এআই সহায়ক। এতিয়া কথা পতাৰ সময় হয়নে?"
+    }},
+    {"id": "worried_parent", "tag_prefix": {
+        "inworld": "<expr type=\"expression\" label=\"calm, soft and reassuring\"/> <expr type=\"sound\" label=\"sigh\"/> ",
+        "cartesia": "<expr type=\"expression\" label=\"calm\"/> ",
+        "soniox": "[calm] [sighs] ",
+        "elevenlabs": "[sighs] ",
+        "fishaudio": "<expr type=\"expression\" label=\"empathetic\"/> <expr type=\"sound\" label=\"sigh\"/> "
+      }, "text": {
+      "en": "Missing the cut-off by two marks is really hard. But there are still options.",
+      "hi": "दो नंबर से रह जाना सच में मुश्किल होता है। लेकिन अभी भी विकल्प मौजूद हैं।",
+      "bn": "মাত্র দুই নম্বরের জন্য আটকে যাওয়া সত্যিই কষ্টের। তবে এখনও কিছু বিকল্প আছে।",
+      "or": "ମାତ୍ର ଦୁଇ ନମ୍ବର ପାଇଁ ଛାଡ଼ି ଯିବା ସତରେ କଷ୍ଟକର। କିନ୍ତୁ ଏବେ ବି କିଛି ବିକଳ୍ପ ଅଛି।",
+      "as": "মাত্ৰ দুটা নম্বৰৰ বাবে ৰৈ যোৱাটো সচাকৈয়ে কষ্টকৰ। কিন্তু এতিয়াও কিছু বিকল্প আছে।"
+    }},
+    {"id": "fee_answer", "text": {
+      "en": "The B.Tech fee is ₹1,35,000 per year, and the hostel is ₹60,000 extra.",
+      "hi": "बी.टेक की फीस ₹1,35,000 प्रति वर्ष है, और हॉस्टल का खर्च ₹60,000 अलग से है।",
+      "bn": "বি.টেকের ফি বছরে ₹1,35,000, আর হোস্টেলের জন্য আলাদা ₹60,000।",
+      "or": "ବି.ଟେକ୍ ଫି ବର୍ଷକୁ ₹1,35,000, ଆଉ ହଷ୍ଟେଲ ପାଇଁ ଅଲଗା ₹60,000।",
+      "as": "বি.টেকৰ ফি বছৰত ₹1,35,000, আৰু হোষ্টেলৰ বাবে বেলেগকৈ ₹60,000।"
+    }},
+    {"id": "checking", "tag_prefix": {
+        "inworld": "<expr type=\"expression\" label=\"friendly and unhurried\"/> ",
+        "cartesia": "<expr type=\"expression\" label=\"calm\"/> ",
+        "soniox": "[warm] ",
+        "elevenlabs": "[short pause] ",
+        "fishaudio": "<expr type=\"expression\" label=\"friendly\"/> "
+      }, "text": {
+      "en": "Sure, let me check that for you. One moment.",
+      "hi": "ज़रूर, एक मिनट रुकिए, अभी जानकारी देखते हैं।",
+      "bn": "ঠিক আছে, এক মিনিট, আমি তথ্যটা দেখে নিচ্ছি।",
+      "or": "ଠିକ୍ ଅଛି, ଏକ ମିନିଟ୍, ମୁଁ ସୂଚନା ଦେଖୁଛି।",
+      "as": "ঠিক আছে, এক মিনিট, মই তথ্যখিনি চাই আছোঁ।"
+    }},
+    {"id": "goodbye", "text": {
+      "en": "Thank you for your time. You can call us any day between 10 and 5. Take care!",
+      "hi": "आपके समय के लिए धन्यवाद। आप हमें किसी भी दिन सुबह दस से शाम पाँच बजे के बीच कॉल कर सकते हैं।",
+      "bn": "আপনার সময়ের জন্য ধন্যবাদ। আপনি যেকোনো দিন সকাল দশটা থেকে বিকেল পাঁচটার মধ্যে ফোন করতে পারেন।",
+      "or": "ଆପଣଙ୍କ ସମୟ ପାଇଁ ଧନ୍ୟବାଦ। ଆପଣ ଯେକୌଣସି ଦିନ ସକାଳ ଦଶରୁ ସନ୍ଧ୍ୟା ପାଞ୍ଚ ମଧ୍ୟରେ ଫୋନ୍ କରିପାରିବେ।",
+      "as": "আপোনাৰ সময়ৰ বাবে ধন্যবাদ। আপুনি যিকোনো দিনা পুৱা দহৰ পৰা সন্ধিয়া পাঁচৰ ভিতৰত ফোন কৰিব পাৰে।"
+    }}
+  ]
+}

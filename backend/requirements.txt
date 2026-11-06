@@ -48,6 +48,7 @@ livekit-plugins-elevenlabs==1.8.2
 livekit-plugins-sarvam==1.8.2
 livekit-plugins-inworld==1.8.2
 livekit-plugins-soniox==1.8.2
+livekit-plugins-fishaudio==1.8.2
 livekit-plugins-silero==1.8.2
 
 # Noise cancellation (Advanced Settings > Engine tab) — installed and constructed against
@@ -66,3 +67,8 @@ pymssql>=2.3
 # Call recording (Calls tab) — generates short-lived presigned GET URLs for playback from the
 # private S3 bucket LiveKit's own Egress uploads recordings to (app/services/s3_storage.py).
 boto3==1.35.36
+
+# Spoken-number words for the TTS normalizer (app/livekit/tts_normalizer.py): English (en_IN lakh/crore),
+# Bengali, Arabic, Spanish, French, German. Hindi has its own tables there; Kannada/Telugu output was
+# checked and is wrong, so those fall back to digit-by-digit.
+num2words==0.5.14

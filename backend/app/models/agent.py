@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ARRAY, JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, func, text
+from sqlalchemy import ARRAY, JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -153,6 +153,17 @@ class Agent(Base):
     formality_level: Mapped[str] = mapped_column(String, server_default="medium", nullable=False)
     assertiveness_level: Mapped[str] = mapped_column(String, server_default="medium", nullable=False)
     verbosity_level: Mapped[str] = mapped_column(String, server_default="medium", nullable=False)
+
+    # Spoken style (PRD §3.45): appends a fixed "speak like a phone counsellor" block to the system
+    # prompt, after Delivery Style. Off for every agent until someone switches it on.
+    spoken_style_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
+
+    # Expressive voice (PRD §3.47): lets the agent write emotion/delivery tags that the voice speaks as
+    # expression (Inworld TTS-2, Cartesia, Soniox) or sends a steering note (OpenAI gpt-4o-mini-tts).
+    # Off by default; a no-op for voices without support (app/livekit/expressive.py).
+    expressive_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
+    # OpenAI gpt-4o-mini-tts only: the plain-English delivery note ("speak warmly ..."). Empty = built-in default.
+    tts_style_note: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # "Thinking phrases": a short spoken filler ("Hmm, ek second…") played only when the Knowledge
     # Base search is still running after settings.thinking_phrase_delay_s — see

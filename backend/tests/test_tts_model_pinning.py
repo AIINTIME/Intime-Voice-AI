@@ -13,15 +13,19 @@ LIVE = {
     "openai-gpt-4o-mini-tts": models.OPENAI_MINI_TTS_MODEL,
     "cartesia-sonic": models.CARTESIA_MODEL,
     "inworld-tts-1": models.INWORLD_MODEL,
+    "inworld-tts-2": models.INWORLD_TTS2_MODEL,
     "elevenlabs": models.ELEVENLABS_MODEL,
+    "elevenlabs-v3": models.ELEVENLABS_V3_MODEL,
     "sarvam-bulbul": models.SARVAM_MODEL,
+    "sarvam-bulbul-v4": models.SARVAM_V4_MODEL,
     "soniox-tts": models.SONIOX_MODEL,
+    "fish-audio-s2": models.FISH_MODEL,
 }
 
 
 @pytest.fixture(autouse=True)
 def keys(monkeypatch):
-    for k in ("openai_api_key", "cartesia_api_key", "inworld_api_key", "elevenlabs_api_key", "sarvam_api_key", "soniox_api_key"):
+    for k in ("openai_api_key", "cartesia_api_key", "inworld_api_key", "elevenlabs_api_key", "sarvam_api_key", "soniox_api_key", "fish_api_key"):
         monkeypatch.setattr(settings, k, "test-key")
 
 

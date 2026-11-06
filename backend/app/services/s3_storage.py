@@ -102,3 +102,26 @@ def presigned_recording_url(object_key: str, *, download_filename: str | None = 
     except Exception:
         logger.exception("S3_PRESIGN_FAILED key=%s", object_key)
         return None
+
+
+def greeting_cache_object_key(cache_key: str) -> str:
+    """Where a pre-synthesized greeting (WAV) lives — content-addressed by sha256 of text + voice +
+    pinned model + language (app/livekit/greeting_audio.py), so editing the greeting or changing
+    the voice yields a different key and a stale file is simply never read again."""
+    return f"{settings.s3_greeting_cache_prefix}/{cache_key}.wav"
+
+
+def get_greeting_audio(object_key: str) -> bytes | None:
+    """Best-effort read: None when missing or on any error (the caller then synthesizes live)."""
+    try:
+        return _client().get_object(Bucket=settings.s3_bucket, Key=object_key)["Body"].read()
+    except Exception:
+        return None
+
+
+def put_greeting_audio(object_key: str, data: bytes) -> None:
+    """Best-effort write — a failed cache upload must never affect the call."""
+    try:
+        _client().put_object(Bucket=settings.s3_bucket, Key=object_key, Body=data, ContentType="audio/wav")
+    except Exception:
+        logger.exception("S3_GREETING_CACHE_PUT_FAILED key=%s", object_key)
