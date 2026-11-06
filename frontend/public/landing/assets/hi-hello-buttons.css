@@ -55,3 +55,7 @@ section[data-track-section="hero"] form{
 }
 #ringg_ai_container [data-ringg="header-logo-image"]{opacity:0 !important}
 #ringg_ai_container [data-ringg="legal-disclaimer"]{display:none !important}
+
+/* Login is disabled: no "Log in" / "Sign up" buttons (navbar, mobile menu, footer) */
+a[data-track-item="log_in_cta"],a[data-track-item="sign_up_cta"],a[href="/login"]{display:none !important}
+li:has(> a[data-track-item="log_in_cta"]){display:none !important}

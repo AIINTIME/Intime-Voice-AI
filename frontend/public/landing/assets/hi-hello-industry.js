@@ -189,39 +189,38 @@
   }
   function planter(x, y) { return box(x, y, 0, 26, 18, 12, C.pale); }
   function sceneHealthcare() {
-    var s = '', bld = '', glass = '#7fa6f8', glass2 = '#a9c8ff';
-    // planters + trees (back to front)
-    bld += pop(1, planter(-96, -20) + tree(-83, -11, true) + planter(-84, 10) + tree(-71, 19, false));
-    // main two-storey block with big glazing
-    var gl = '';
-    for (var x = -64; x < 16; x += 20) { gl += winL(0, x, x + 16, 8, 26, glass2) + winL(0, x, x + 16, 32, 52, '#eaf2ff'); }
-    bld += pop(2, box(-76, -70, 0, 96, 70, 62, C.blue) + gl + box(-76, -70, 62, 96, 70, 5, C.deep));
-    // entrance volume (glass) + cantilever roof slab
-    var gd = winL(2, 8, 34, 0, 34, glass2) + winL(2, 38, 70, 0, 34, glass) +
-      poly([P(21, 2, 0), P(21, 2, 34), P(23, 2, 34), P(23, 2, 0)], '#7fa6f8') + poly([P(54, 2, 0), P(54, 2, 34), P(56, 2, 34), P(56, 2, 0)], '#7fa6f8') +
-      winR(80, -60, -20, 4, 32, '#a9c6fb');
-    bld += pop(3, box(2, -70, 0, 78, 72, 38, C.blue) + gd);
-    bld += pop(4, box(-4, -76, 38, 92, 90, 8, C.pale) + box(-4, -76, 46, 92, 90, 3, C.deep));
-    // "Clinic" sign: cross + wordmark on the front face of the slab
-    var sg = box(6, 8, 49, 60, 6, 20, C.pale) +
-      winL(14, 12, 16, 54, 66, '#2f66e6') + winL(14, 9, 19, 58, 62, '#2f66e6');
-    var tp = P(23, 14, 55);
-    sg += '<text transform="matrix(.9 .45 0 1 ' + tp[0].toFixed(1) + ' ' + (tp[1] + 0).toFixed(1) + ')" font-size="15" font-weight="700" fill="#2f66e6" font-family="Inter,system-ui,sans-serif">Clinic</text>';
-    bld += pop(5, sg);
-    // right planters + trees
-    bld += pop(6, planter(86, -14) + tree(99, -5, true) + planter(70, 14) + tree(83, 23, false));
-    s += '<g transform="translate(260 232) scale(1.16) translate(-260 -224)">' + bld + '</g>';
-    // floating calendar (top right)
-    var cal = '', gx = 0;
-    for (var r = 0; r < 3; r++) for (var c = 0; c < 5; c++) { cal += '<rect x="' + (14 + c * 17) + '" y="' + (38 + r * 15) + '" width="11" height="9" rx="2.5" fill="#dbe7ff"/>'; }
-    cal += '<rect x="48" y="53" width="12" height="9" rx="2.5" fill="#2f66e6"/><path d="M50.5 57.5l2.2 2.2 4-4.4" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
-    s += pop(7, '<g transform="translate(372 6)"><g class="hhi-float"><rect width="100" height="84" rx="12" fill="#fff" fill-opacity=".94" stroke="#d3e3ff"/>' +
-      '<path d="M0 12a12 12 0 0 1 12-12h76a12 12 0 0 1 12 12v14H0z" fill="#8db3ff"/><circle cx="28" cy="6" r="3" fill="#fff"/><circle cx="72" cy="6" r="3" fill="#fff"/>' + cal + '</g></g>');
-    // floating patient card (front left)
-    s += pop(8, '<g transform="translate(34 196)"><g class="hhi-float" style="animation-delay:-1.6s"><rect width="128" height="70" rx="12" fill="#fff" fill-opacity=".95" stroke="#d3e3ff"/>' +
-      '<circle cx="28" cy="26" r="14" fill="#8db3ff"/><circle cx="28" cy="22" r="5" fill="#fff"/><path d="M18 36a10 8 0 0 1 20 0z" fill="#fff"/>' +
-      '<rect x="52" y="16" width="62" height="7" rx="3.5" fill="#dbe7ff"/><rect x="52" y="30" width="40" height="7" rx="3.5" fill="#dbe7ff"/>' +
-      '<rect x="88" y="42" width="28" height="22" rx="6" fill="#2f66e6"/><polyline class="hhi-beat" points="92,53 98,53 101,47 105,59 108,53 112,53" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g></g>');
+    /* Layered, animated clinic illustration: the building is the base image; the calendar, patient card,
+       trees, bushes, sign and lobby are separate cut-outs (assets/hh-hc-*.webp) animated with CSS (.hc-*). */
+    var L = {"treeL": [36.49, 176.63, 54.25, 82.49], "bushL": [22.84, 228.67, 31.73, 29.51], "treeR": [450.84, 203.28, 49.81, 52.98], "bushR1": [381.99, 227.4, 38.71, 32.36], "bushR2": [417.52, 222.64, 32.68, 35.53], "cal": [346.14, 35.45, 131.67, 119.93], "calchk": [410.23, 99.85, 20.94, 21.57], "card": [77.1, 194.4, 154.83, 98.35], "cardpulse": [180.84, 243.89, 35.85, 33.95], "avatar": [93.59, 208.36, 38.39, 38.39], "cross": [277.93, 123.02, 33.63, 41.24], "lobby": [280.78, 189.32, 64.09, 75.19], "base": [0.0, 18.0, 520.0, 304.58]};
+    function im(n, cls) { var b = L[n]; return '<image' + (cls ? ' class="' + cls + '"' : '') + ' href="/assets/hh-hc-' + n + '.webp?v=1" x="' + b[0] + '" y="' + b[1] + '" width="' + b[2] + '" height="' + b[3] + '"/>'; }
+    function ping(cx, cy, r, d) { return '<circle class="hc-ping" cx="' + cx + '" cy="' + cy + '" r="' + r + '" style="animation-delay:' + d + 's"/>'; }
+    function plus(x, y, sc, d, dur) { return '<g transform="translate(' + x + ' ' + y + ') scale(' + sc + ')"><path class="hc-plus" style="animation-delay:' + d + 's;animation-duration:' + dur + 's" d="M-1.2 -4h2.4v2.8h2.8v2.4h-2.8v2.8h-2.4v-2.8h-2.8v-2.4h2.8z"/></g>'; }
+    function shine(n, d) { var b = L[n]; return '<g mask="url(#hc-m-' + n + ')"><rect class="hc-shine" x="' + (b[0] - 60) + '" y="' + (b[1] - 4) + '" width="46" height="' + (b[3] + 8) + '" fill="url(#hc-sh)" style="animation-delay:' + d + 's;--hcw:' + (b[2] + 70) + 'px"/></g>'; }
+    var s = '<defs>' +
+      '<linearGradient id="hc-sh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
+      '<mask id="hc-m-card" maskUnits="userSpaceOnUse">' + im('card') + '</mask><mask id="hc-m-cal" maskUnits="userSpaceOnUse">' + im('cal') + '</mask></defs>';
+    var cx = L.cross[0] + L.cross[2] / 2, cy = L.cross[1] + L.cross[3] / 2;
+    // platform ripples + the building (base image)
+    s += pop(0, '<ellipse class="hc-ripple" cx="260" cy="270" rx="236" ry="36"/><ellipse class="hc-ripple r2" cx="260" cy="270" rx="236" ry="36"/>');
+    s += pop(1, im('base'));
+    // lobby: warm light breathes
+    s += pop(2, im('lobby', 'hc-lobby'));
+    // trees and bushes sway / breathe from their roots
+    s += pop(3, '<g class="hc-sway hc-sway1">' + im('treeL') + '</g><g class="hc-breathe" style="animation-delay:-1.2s">' + im('bushL') + '</g>');
+    s += pop(4, '<g class="hc-breathe" style="animation-delay:-2.4s">' + im('bushR1') + '</g><g class="hc-breathe" style="animation-delay:-.4s">' + im('bushR2') + '</g><g class="hc-sway hc-sway2">' + im('treeR') + '</g>');
+    // clinic sign: the cross pulses and glows
+    s += pop(5, '<g class="hc-cross">' + im('cross') + '</g>');
+    // floating "+" particles
+    s += pop(6, plus(cx - 6, 150, 1.5, 0, 5) + plus(cx + 70, 140, 1.1, 1.6, 6) + plus(cx + 150, 150, 1.3, 3.1, 5.6) + plus(cx - 70, 160, 1, 2.2, 6.4) + plus(cx + 215, 165, 1.2, 0.9, 5.2));
+    // calendar: floats, shines, the booked day pulses and pings
+    var chk = L.calchk, chx = chk[0] + chk[2] / 2, chy = chk[1] + chk[3] / 2;
+    s += pop(7, '<g class="hc-float"><g class="hc-cal">' + im('cal') + shine('cal', 0.4) +
+      ping(chx, chy, 9, 0) + ping(chx, chy, 9, 1.2) + '<g class="hc-beat">' + im('calchk') + '</g></g></g>');
+    // patient card: floats (other phase), shines, avatar and heartbeat tile pulse
+    var cp = L.cardpulse, cpx = cp[0] + cp[2] / 2, cpy = cp[1] + cp[3] / 2, av = L.avatar, avx = av[0] + av[2] / 2, avy = av[1] + av[3] / 2;
+    s += pop(8, '<g class="hc-float hc-float2"><g>' + im('card') + shine('card', 1.6) +
+      '<g class="hc-avatar">' + im('avatar') + '</g>' + ping(avx, avy, 17, .6) +
+      ping(cpx, cpy, 13, 0) + '<g class="hc-heart">' + im('cardpulse') + '</g></g></g>');
     return s;
   }
 
@@ -372,7 +371,7 @@
       if (i === cur) return;
       cur = i;
       btns.forEach(function (b, k) { b.classList.toggle('hhi-on', k === i); b.setAttribute('aria-selected', k === i ? 'true' : 'false'); });
-      Array.prototype.forEach.call(scenes, function (g, k) { g.classList.toggle('hhi-act', k === i); });
+      Array.prototype.forEach.call(scenes, function (g, k) { g.classList.toggle('hhi-act', k === i); }); art.classList.toggle('hhi-hc', i === 2);
       clearTimeout(swapTimer);
       if (!animate) { fill(i); return; }
       panel.classList.add('hhi-swap');
