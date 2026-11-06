@@ -5,7 +5,7 @@ import { ShieldCheck, ShieldX, Trash2, PhoneIncoming, PhoneOutgoing } from "luci
 import { Drawer } from "@/components/ui/drawer";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ToolbarButton } from "@/features/calls/components/form-controls";
-import { dispositionStatus, fmtDuration, fmtDate } from "@/features/calls/data/calls";
+import { dispositionStatus, fmtDuration, fmtDate } from "@mock/calls/calls";
 import { getContact, deleteContact, type Contact } from "@/features/calls/api/contacts";
 import { useT } from "@/lib/i18n/language-provider";
 

@@ -25,6 +25,8 @@ openai==2.54.0
 anthropic==0.42.0
 httpx==0.28.1
 python-multipart==0.0.20
+# Login tokens (app/services/auth.py). Also pulled in by livekit-api; listed so it is not an accident.
+PyJWT>=2.8.0,<3
 pypdf==5.1.0
 python-docx==1.1.2
 pinecone==9.1.0

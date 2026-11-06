@@ -2,7 +2,7 @@
 
 import { AlertTriangle, ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { breachSeverity, type BreachType } from "@/features/calls/data/calls";
+import { breachSeverity, type BreachType } from "@mock/calls/calls";
 import { useT } from "@/lib/i18n/language-provider";
 
 export function BreachChip({ type }: { type: BreachType }) {

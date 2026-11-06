@@ -29,7 +29,7 @@ import {
 import { StatusPill } from "@/components/ui/status-pill";
 import { GlassSelect, extractErrorDetail, primaryButtonCls } from "@/features/telephony/components/telephony-ui";
 import { avatarTone } from "@/features/calls/lib/tones";
-import { dispositionStatus, fmtDateTime, fmtDuration } from "@/features/calls/data/calls";
+import { dispositionStatus, fmtDateTime, fmtDuration } from "@mock/calls/calls";
 import { listCalls, type CallRecord } from "@/features/calls/api/calls";
 import {
   campaignStatusLabel,

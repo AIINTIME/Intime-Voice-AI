@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState } from "react";
-import { organizations, type IndustryType, type Organization } from "@/features/settings/data/settings";
+import { organizations, type IndustryType, type Organization } from "@mock/settings/settings";
 
 interface SettingsContextValue {
   activeOrg: Organization;

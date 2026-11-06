@@ -13,7 +13,7 @@ import {
   billingUsageStrip,
   billingUsageByProvider,
   invoices,
-} from "@/features/settings/data/settings";
+} from "@mock/settings/settings";
 import { useT } from "@/lib/i18n/language-provider";
 
 export function BillingUsageTab() {

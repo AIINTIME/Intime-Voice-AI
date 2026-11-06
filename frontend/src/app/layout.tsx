@@ -3,26 +3,14 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { AppProviders } from "@/providers";
 
-// Self-hosted (variable) fonts: no network access to Google Fonts needed at build time.
-const merriweather = localFont({
-  src: "../fonts/Merriweather-latin.woff2",
-  weight: "300 900",
-  variable: "--font-merriweather",
-  display: "swap",
-});
-
-const inter = localFont({
-  src: "../fonts/Inter-latin.woff2",
+// The site font (automatGrotesk), self-hosted: the same variable font the landing pages use, so the whole
+// website (landing, pricing, contact, sign-in and the app) reads as one. No network access needed at build time.
+const automat = localFont({
+  src: "../fonts/AutomatGrotesk-latin.woff2",
   weight: "100 900",
-  variable: "--font-inter",
+  variable: "--font-automat",
   display: "swap",
-});
-
-const montserrat = localFont({
-  src: "../fonts/Montserrat-latin.woff2",
-  weight: "400 800",
-  variable: "--font-montserrat",
-  display: "swap",
+  adjustFontFallback: "Arial",
 });
 
 export const metadata: Metadata = {
@@ -38,7 +26,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${merriweather.variable} ${inter.variable} ${montserrat.variable} font-sans`}
+        className={`${automat.variable} font-sans`}
         suppressHydrationWarning
       >
         <AppProviders>{children}</AppProviders>

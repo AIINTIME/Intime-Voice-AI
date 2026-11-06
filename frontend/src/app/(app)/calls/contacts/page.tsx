@@ -22,7 +22,7 @@ import { AddContactModal } from "@/features/calls/components/add-contact-modal";
 import { ScheduleCallsModal } from "@/features/calls/components/schedule-calls-modal";
 import { ContactDetailDrawer } from "@/features/calls/components/contact-detail-drawer";
 import { avatarTone, tagTone } from "@/features/calls/lib/tones";
-import { fmtDateTime } from "@/features/calls/data/calls";
+import { fmtDateTime } from "@mock/calls/calls";
 import { listContacts, deleteContact, type Contact } from "@/features/calls/api/contacts";
 import { PageLoader } from "@/components/ui/loader";
 import { useT } from "@/lib/i18n/language-provider";

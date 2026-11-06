@@ -10,7 +10,9 @@
     ['Workflows', 'section[data-track-view="workflows"]'],
     ['Channels', 'section[data-track-view="omnichannel_banner"]'],
     ['Industries', 'section[data-track-view="industry_solutions"]'],
-    ['FAQ', 'section[data-track-view="faq"]']
+    ['FAQ', 'section[data-track-view="faq"]'],
+    ['Pricing', null, '/pricing'], // not a section: opens the pricing page
+    ['Contact sales', null, '/contact-sales'] // opens the contact-sales page
   ];
   var LINK_CLS = 'button button--full-width button--lg button--ghost h-12 justify-start rounded-xl px-4 font-semibold focus-visible:status-focused';
 
@@ -23,6 +25,7 @@
     if (b && b.getAttribute('aria-expanded') !== 'false') b.click();
   }
   function go(i) {
+    if (ITEMS[i][2]) { window.location.assign(ITEMS[i][2]); return; }
     closeMenu();
     // wait for the menu to collapse (and scroll lock to release) before scrolling
     setTimeout(function () {
@@ -42,8 +45,8 @@
     ITEMS.forEach(function (it, i) {
       var li = document.createElement('li'); li.className = 'hh-mitem';
       var a = document.createElement('a'); a.className = LINK_CLS + (i === act ? ' hh-on' : '');
-      a.textContent = it[0]; a.href = '#' + it[0].toLowerCase().replace(/\s+/g, '-');
-      a.addEventListener('click', function (e) { e.preventDefault(); go(i); });
+      a.textContent = it[0]; a.href = it[2] || ('#' + it[0].toLowerCase().replace(/\s+/g, '-'));
+      a.addEventListener('click', function (e) { if (!it[2]) e.preventDefault(); go(i); });
       li.appendChild(a); ul.insertBefore(li, first);
     });
     ul.classList.add('hh-mnav');

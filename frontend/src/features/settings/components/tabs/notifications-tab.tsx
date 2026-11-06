@@ -7,7 +7,7 @@ import {
   notificationEvents,
   type NotificationChannel,
   type NotificationEvent,
-} from "@/features/settings/data/settings";
+} from "@mock/settings/settings";
 import { useT } from "@/lib/i18n/language-provider";
 
 const channels: { key: NotificationChannel; labelKey: string; label: string }[] = [

@@ -1,0 +1,50 @@
+/* Contact sales page (/contact-sales). Builds on hi-hello-pricing.css (header, footer, buttons, tokens). */
+.hcs-main{max-width:1240px;padding-top:22px;padding-bottom:48px}
+.hcs{display:grid;grid-template-columns:1fr;gap:28px;align-items:stretch}
+@media (min-width:980px){.hcs{grid-template-columns:minmax(0,.9fr) minmax(0,1.25fr);gap:36px}}
+
+/* left panel */
+.hcs-panel{order:2;display:flex;flex-direction:column;padding:44px 36px;border-radius:32px;border:1px solid var(--blue-line);background:linear-gradient(170deg,#f3f7ff 0%,#e4eeff 100%)}
+@media (min-width:980px){.hcs-panel{order:0;padding:48px 40px}.hcs-steps{flex:1;align-content:space-evenly}.hcs-mark{margin-top:8px}}
+.hcs-mark{width:200px;height:80px;margin:0 auto 34px}
+.hcs-panel-h{margin:0 0 22px;padding-bottom:18px;border-bottom:1px solid rgba(65,137,245,.25);text-align:center;font-size:22px;font-weight:500;letter-spacing:-.01em;color:#4b5563}
+.hcs-steps{margin:0;padding:0;list-style:none;display:grid;gap:22px;counter-reset:s}
+.hcs-steps li{position:relative;padding-left:52px;counter-increment:s;display:grid;gap:4px}
+.hcs-steps li::before{content:counter(s);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600}
+.hcs-steps b{font-size:17px;font-weight:600}
+.hcs-steps span{font-size:15px;line-height:1.45;color:var(--muted)}
+
+/* right: heading + form */
+.hcs-formwrap{min-width:0}
+.hcs-h1{margin:0;font-size:34px;line-height:1.08;font-weight:400;letter-spacing:-.03em}
+@media (min-width:768px){.hcs-h1{font-size:clamp(36px,3.4vw,44px)}}
+.hcs-sub{margin:8px 0 18px;font-size:17px;line-height:1.4;color:var(--muted)}
+.hcs-card{padding:22px 24px;border-radius:26px;background:#fff;border:1px solid var(--border);box-shadow:0 20px 44px -30px rgba(65,137,245,.4);display:grid;gap:14px}
+@media (max-width:520px){.hcs-card{padding:24px 18px}.hcs-panel{padding:32px 22px}}
+.hcs-row{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:640px){.hcs-row{grid-template-columns:1fr 1fr}}
+.hcs-f{display:grid;gap:5px;min-width:0;align-content:start}
+.hcs-f label{font-size:14.5px;font-weight:500}
+.hcs-f label i{font-style:normal;color:#e11d48}
+.hcs-f input,.hcs-f select,.hcs-f textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid #d9dde3;border-radius:999px;padding:0 20px;height:44px;outline:none;transition:border-color .2s,box-shadow .2s}
+.hcs-f textarea{height:auto;min-height:84px;padding:12px 20px;border-radius:22px;resize:vertical;line-height:1.4}
+.hcs-f input::placeholder,.hcs-f textarea::placeholder{color:#9ca3af}
+.hcs-f input:focus,.hcs-f select:focus,.hcs-f textarea:focus{border-color:var(--blue);box-shadow:0 0 0 4px rgba(65,137,245,.16)}
+.hcs-f [aria-invalid="true"]{border-color:#e11d48;box-shadow:0 0 0 4px rgba(225,29,72,.1)}
+.hcs-sel{position:relative}
+.hcs-sel::after{content:"";position:absolute;right:20px;top:50%;width:9px;height:9px;margin-top:-7px;border:solid #6b7280;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.hcs-f select{appearance:none;-webkit-appearance:none;padding-right:46px;cursor:pointer;background:#f9fafb}
+.hcs-f select:invalid{color:#9ca3af}
+.hcs-f select option{color:var(--ink)}
+.hcs-err{margin:0;min-height:0;font-size:13px;color:#e11d48}
+.hcs-err:empty{display:none}
+.hcs-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.hcs-fail{margin:12px 0 0;padding:12px 16px;border-radius:14px;background:#fff1f2;border:1px solid #fecdd3;color:#be123c;font-size:15px}
+.hcs-foot{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:14px}
+.hcs-submit{height:48px;padding:0 38px;font-size:17px;flex:0 0 auto}
+.hcs-submit:disabled{opacity:.7;cursor:progress;filter:none}
+.hcs-consent{margin:0;flex:1 1 240px;font-size:13px;line-height:1.4;color:var(--muted)}
+.hcs-done{justify-items:start;gap:14px;padding:40px 32px}
+.hcs-done svg{width:44px;height:44px}
+.hcs-done h2{margin:0;font-size:28px;font-weight:500;letter-spacing:-.02em}
+.hcs-done p{margin:0;font-size:17px;color:var(--muted)}

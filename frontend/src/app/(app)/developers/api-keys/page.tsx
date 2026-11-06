@@ -7,7 +7,7 @@ import { MenuItem, PopoverMenu, headerPrimaryButtonCls } from "@/features/calls/
 import { DialogFooter, FormField, GlassDialog, GlassSelect, IconField, extractErrorDetail, fieldBase } from "@/features/telephony/components/telephony-ui";
 import { avatarTone } from "@/features/calls/lib/tones";
 import { PageLoader } from "@/components/ui/loader";
-import { userProfile } from "@/features/settings/data/settings";
+import { useAuth } from "@/lib/auth/auth-context";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
 import { createApiKey, listApiKeys, revokeApiKey, type ApiKey, type ApiScope } from "@/features/developers/api/developers";
@@ -19,6 +19,7 @@ function initials(name: string) {
 const COLS = "minmax(0,1.7fr) minmax(0,1.6fr) minmax(0,1.7fr) minmax(0,1.5fr) minmax(0,1.1fr) minmax(0,0.9fr) 64px";
 
 export default function ApiKeysPage() {
+  const { user } = useAuth();
   const t = useT();
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [scopeCatalog, setScopeCatalog] = useState<ApiScope[]>([]);
@@ -79,7 +80,7 @@ export default function ApiKeysPage() {
     setActionError(null);
     try {
       // The server makes the key, stores only its hash and hands the full key back this one time.
-      const res = await createApiKey({ name: name.trim(), scopes, createdBy: userProfile.name });
+      const res = await createApiKey({ name: name.trim(), scopes, createdBy: user?.name ?? "" });
       setKeys((prev) => [res.key, ...prev]);
       setRevealedKey(res.fullKey);
     } catch (e) {

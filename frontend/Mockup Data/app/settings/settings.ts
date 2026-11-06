@@ -49,15 +49,6 @@ export const organizations: Organization[] = [
   { id: "org-c5", name: "Client Pending — FMCG Brand", logoUrl: null, registrationNo: "", gstin: "", pan: "", registeredAddress: "", industryType: null, timezone: "Asia/Kolkata", region: "India — DPDP", status: "onboarding", createdAt: "2026-08-01" },
 ];
 
-export const userProfile = {
-  id: "u1",
-  name: "Mainak Chaudhuri",
-  email: "mainakchaudhuri671@gmail.com",
-  avatarUrl: null as string | null,
-  role: "Founder / Platform Admin",
-  lastLoginAt: "2026-08-11 09:14 IST",
-};
-
 export interface ActiveSession {
   id: string;
   device: string;

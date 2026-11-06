@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.routers import (
     agent_routing_rules,
     agents,
+    auth,
     background_audio,
     bulk_calls,
     calls,
@@ -68,6 +69,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router)
 app.include_router(agents.router)
 app.include_router(contacts.router)
 app.include_router(calls.router)

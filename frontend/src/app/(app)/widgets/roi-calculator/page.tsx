@@ -9,8 +9,9 @@ import {
   roiScenarios as initialScenarios,
   type CalculatorScenario,
   type RoiInputs,
-} from "@/features/widgets/data/widgets";
+} from "@mock/widgets/widgets";
 import { useT } from "@/lib/i18n/language-provider";
+import { useAuth } from "@/lib/auth/auth-context";
 
 const defaultInputs: RoiInputs = {
   currentConversionRate: 18,
@@ -42,6 +43,7 @@ function fmtDate(iso: string) {
 
 export default function RoiCalculatorPage() {
   const t = useT();
+  const { user } = useAuth();
   const [scenarios, setScenarios] = useState<CalculatorScenario<"roi">[]>(initialScenarios);
   const [inputs, setInputs] = useState<RoiInputs>(defaultInputs);
   const [scenarioName, setScenarioName] = useState("");
@@ -67,7 +69,7 @@ export default function RoiCalculatorPage() {
         name: scenarioName.trim(),
         inputs: { ...inputs },
         outputs: { ...outputs },
-        createdBy: "Mainak Chaudhuri",
+        createdBy: user?.name ?? "",
         createdAt: new Date().toISOString(),
       },
       ...prev,

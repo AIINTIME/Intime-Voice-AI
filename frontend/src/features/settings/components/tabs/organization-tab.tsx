@@ -6,7 +6,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { FormField, TextInput } from "@/features/settings/components/form-field";
 import { SettingsSection, SaveButton } from "@/features/settings/components/settings-section";
 import { useSettings } from "@/features/settings/context/settings-context";
-import type { IndustryType, OrgStatus } from "@/features/settings/data/settings";
+import type { IndustryType, OrgStatus } from "@mock/settings/settings";
 import { useT } from "@/lib/i18n/language-provider";
 
 const statusVariant: Record<OrgStatus, "success" | "warning" | "neutral"> = {

@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
     root: path.resolve(__dirname),
   },
   outputFileTracingRoot: path.resolve(__dirname),
+  // The mock-data route reads "Mockup Data/landing" at runtime; make sure the standalone build ships it.
+  outputFileTracingIncludes: {
+    "/mockup-data/[name]": ["./Mockup Data/landing/**/*"],
+  },
 };
 
 export default nextConfig;

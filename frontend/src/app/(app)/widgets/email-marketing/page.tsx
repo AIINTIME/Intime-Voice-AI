@@ -12,14 +12,14 @@ import {
 import { ToolbarSelect } from "@/features/calls/components/form-controls";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Modal } from "@/components/ui/modal";
-import { contacts } from "@/features/calls/data/calls";
+import { contacts } from "@mock/calls/calls";
 import {
   emailCampaigns as initialCampaigns,
   clients,
   type EmailCampaign,
   type CampaignStatus,
   type Client,
-} from "@/features/widgets/data/widgets";
+} from "@mock/widgets/widgets";
 import { useT } from "@/lib/i18n/language-provider";
 
 const statusPillStatus: Record<CampaignStatus, "neutral" | "info" | "success"> = {

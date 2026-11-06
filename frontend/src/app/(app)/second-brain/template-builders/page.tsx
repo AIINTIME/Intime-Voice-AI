@@ -15,15 +15,15 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { Drawer } from "@/components/ui/drawer";
 import { Modal } from "@/components/ui/modal";
 import { FlowTab } from "@/features/agent-studio/components/agent-builder/tabs/flow-tab";
-import { agents } from "@/features/agent-studio/data/agent-studio";
-import { clients, type Client } from "@/features/calls/data/calls";
+import { agents } from "@mock/agent-studio/agent-studio";
+import { clients, type Client } from "@mock/calls/calls";
 import {
   flowTemplates as initialTemplates,
   flowTemplateCategories,
   fmtRelative,
   type FlowTemplate,
   type FlowTemplateCategory,
-} from "@/features/second-brain/data/second-brain";
+} from "@mock/second-brain/second-brain";
 import { useT } from "@/lib/i18n/language-provider";
 
 const categoryLabelMeta: Record<FlowTemplateCategory, { key: string; fallback: string }> = {

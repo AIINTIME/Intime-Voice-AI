@@ -37,7 +37,7 @@ import {
   type CampaignTarget,
   type CampaignTargetChannel,
   type CampaignTargetStage,
-} from "@/features/campaigns/data/campaigns";
+} from "@mock/campaigns/campaigns";
 import { useT } from "@/lib/i18n/language-provider";
 
 type ViewMode = "kanban" | "list";

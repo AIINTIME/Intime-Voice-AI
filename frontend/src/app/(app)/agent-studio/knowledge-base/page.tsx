@@ -24,7 +24,7 @@ import {
   type KnowledgeCollectionRecord,
   type KnowledgeCollectionDetail,
 } from "@/features/agent-studio/api/knowledge";
-import { clients } from "@/features/calls/data/calls";
+import { clients } from "@mock/calls/calls";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
 import { NewCollectionModal } from "@/features/agent-studio/components/new-collection-modal";

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BarChart3, CalendarClock, ClipboardList, History, PhoneIncoming, PhoneOutgoing, Play, Plus, RefreshCw, Search, Sparkle, Trash2 } from "lucide-react";
 import { AgentStudioPageHeader } from "@/features/agent-studio/components/agent-studio-shell";
 import { AgentStatusPill, ScenarioResultPill } from "@/features/agent-studio/components/badges";
-import { findCategory, tintStyles } from "@/features/agent-studio/data/categories";
+import { findCategory, tintStyles } from "@mock/agent-studio/categories";
 import { PageLoader, Spinner } from "@/components/ui/loader";
 import { Drawer } from "@/components/ui/drawer";
 import { GlassCard } from "@/components/ui/glass-card";

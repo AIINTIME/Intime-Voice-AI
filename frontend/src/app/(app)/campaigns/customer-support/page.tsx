@@ -9,14 +9,14 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { Drawer } from "@/components/ui/drawer";
 import { PageLoader } from "@/components/ui/loader";
 import { extractErrorDetail } from "@/features/telephony/components/telephony-ui";
-import { userProfile } from "@/features/settings/data/settings";
+import { useAuth } from "@/lib/auth/auth-context";
 import { NewTicketModal, type RelatedOption } from "@/features/support/components/new-ticket-modal";
 import { TicketDetailView } from "@/features/support/components/ticket-detail";
 import { useT } from "@/lib/i18n/language-provider";
 import { listCalls } from "@/features/calls/api/calls";
 import { listAgents } from "@/features/agent-studio/api/agents";
 import { getTicket, listTickets, type TicketDetail, type TicketListResponse } from "@/features/support/api/support";
-import { categoryLabel, priorityLabel, priorityTone, statusLabel, statusTone } from "@/features/support/data/support";
+import { categoryLabel, priorityLabel, priorityTone, statusLabel, statusTone } from "@mock/support/support";
 
 function fmtRelative(iso: string) {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -53,7 +53,7 @@ function writeSeen(store: SeenStore) {
 
 export default function CustomerSupportPage() {
   const t = useT();
-  const actor = userProfile.name;
+  const actor = useAuth().user?.name ?? "";
 
   const [data, setData] = useState<TicketListResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);

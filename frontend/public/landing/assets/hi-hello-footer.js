@@ -4,16 +4,16 @@
     ['Platform', 'section[data-track-section="hero"]'],
     ['Business workflows', 'section[data-track-view="workflows"]'],
     ['Industries', 'section[data-track-view="industry_solutions"]'],
-    ['Developers', 'https://docs.ringg.ai/get-started/introduction'],
-    ['Security', 'section[data-track-view="privacy_banner"]'],
     ['FAQ', 'section[data-track-view="faq"]']
   ];
-  function build() {
+  // on other pages (pricing, contact sales) the same footer is drawn into <div id="hh-site-footer">; its links then go to the landing page
+  var ABS = { 'Platform': '/', 'Business workflows': '/#workflows', 'Industries': '/#industries', 'FAQ': '/#faq' };
+  function build(abs) {
     var f = document.createElement('footer'); f.className = 'hh-footer'; f.setAttribute('data-hh-footer', '');
     var inner = document.createElement('div'); inner.className = 'hh-fi';
     inner.innerHTML =
       '<div class="hh-ftop"><div>' +
-        '<a class="hh-flogo" href="/" aria-label="Hi &amp; Hello home"><img src="/assets/favicon.svg" alt=""><span><b>Hi &amp; Hello</b><i>INTERACTION OS</i></span></a>' +
+        '<a class="hh-flogo" href="/" aria-label="Hi &amp; Hello home"><img src="/brand/hi-hello-logo-light.png" alt="Hi &amp; Hello" width="158" height="50"></a>' +
         '<p class="hh-ftag">AI That Interacts. AI That Executes.<br>An interaction platform connecting conversations, context and authorized business actions.</p>' +
       '</div><nav class="hh-fnav" aria-label="Footer"></nav></div>' +
       '<hr><div class="hh-fbot"><span>© 2026 INTIME IT Services Pvt. Ltd. All rights reserved. Hi &amp; Hello is a product of INTIME IT Services Pvt. Ltd.</span></div>';
@@ -21,6 +21,7 @@
     NAV.forEach(function (it) {
       var a = document.createElement('a'); a.textContent = it[0];
       if (/^https?:/.test(it[1])) { a.href = it[1]; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      else if (abs) a.href = ABS[it[0]] || '/';
       else {
         a.href = '#' + it[0].toLowerCase().replace(/\s+/g, '-');
         a.addEventListener('click', function (e) {
@@ -162,11 +163,7 @@
     var old = document.querySelector('footer[data-track-section="footer"]'); if (!old) return;
     var tiles = old.parentElement && old.parentElement.nextElementSibling;
     if (tiles && /bg-black/.test(tiles.className) && !tiles.classList.contains('hh-wave')) tiles.classList.add('hh-hide-tiles');
-    if (document.querySelector('.hh-wave')) return;
-    var box = document.createElement('div'); box.className = 'hh-wave'; box.setAttribute('aria-hidden', 'true');
-    box.innerHTML = '<canvas></canvas>';
-    (tiles && tiles.classList.contains('hh-hide-tiles') ? tiles : old.parentElement).insertAdjacentElement('afterend', box);
-    startWave(box);
+    // The animated wave band that used to be added under the footer has been removed (startWave and friends are now unused).
   }
   function owned(el) { return !!el && Object.keys(el).some(function (k) { return k.indexOf('__react') === 0; }); }
   function mount() {
@@ -182,5 +179,6 @@
     if (old && (owned(old) || tries > 80)) { mountAll(); new MutationObserver(keep).observe(document.body, { childList: true, subtree: true }); return; }
     if (++tries < 300) setTimeout(poll, 100);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', poll); else poll();
+  function standalone() { var host = document.getElementById('hh-site-footer'); if (host) host.replaceWith(build(true)); return !!host; }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { standalone() || poll(); }); else standalone() || poll();
 })();

@@ -31,7 +31,7 @@ import { GlassSelect } from "@/features/telephony/components/telephony-ui";
 import {
   campaignFunnel, kpis, rankColors,
   type CallsOutcomes, type Kpi,
-} from "@/features/dashboard/data/dashboard";
+} from "@mock/dashboard/dashboard";
 import type { Locale } from "@/lib/i18n/config";
 import { useLanguage } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";

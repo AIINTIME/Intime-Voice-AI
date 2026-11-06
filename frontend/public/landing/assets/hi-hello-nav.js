@@ -1,4 +1,4 @@
-/* Navbar centre options: Platform / Product experience / Workflows / Channels / Industries (-> Industry solutions section) / FAQ */
+/* Navbar centre options: Platform / Product experience / Workflows / Channels / Industries (-> Industry solutions section) / FAQ / Pricing (placeholder: no target yet) */
 (function () {
   var ITEMS = [
     ['Platform', 'section[data-track-section="hero"]'],
@@ -6,7 +6,9 @@
     ['Workflows', 'section[data-track-view="workflows"]'],
     ['Channels', 'section[data-track-view="omnichannel_banner"]'],
     ['Industries', 'section[data-track-view="industry_solutions"]'],
-    ['FAQ', 'section[data-track-view="faq"]']
+    ['FAQ', 'section[data-track-view="faq"]'],
+    ['Pricing', null, '/pricing'], // not a section: opens the pricing page
+    ['Contact sales', null, '/contact-sales'] // opens the contact-sales page
   ];
   var CLS = 'absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-2 xl:flex hh-nav';
   function mount() {
@@ -16,8 +18,9 @@
     ITEMS.forEach(function (it, i) {
       var li = document.createElement('li'), a = document.createElement('a');
       a.className = 'button button--lg button--ghost rounded-full'; a.textContent = it[0];
-      a.href = '#' + it[0].toLowerCase().replace(/\s+/g, '-'); a.setAttribute('data-hh-i', i);
+      a.href = it[2] || ('#' + it[0].toLowerCase().replace(/\s+/g, '-')); a.setAttribute('data-hh-i', i);
       a.addEventListener('click', function (e) {
+        if (!it[1]) return; // link to another page: let the browser follow the href
         var t = document.querySelector(it[1]); if (!t) return;
         e.preventDefault();
         if (i === 0) window.scrollTo({ top: 0, behavior: 'smooth' }); else t.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -54,7 +57,7 @@
     function attach() {
       var missing = 0;
       ITEMS.forEach(function (it, i) {
-        if (seen[i]) return;
+        if (seen[i] || !it[1]) return;
         var t = document.querySelector(it[1]);
         if (t) { seen[i] = 1; t.setAttribute('data-hh-k', i); io.observe(t); } else missing++;
       });
@@ -62,6 +65,18 @@
     }
     if (attach()) { var n = 0, iv = setInterval(function () { if (!attach() || ++n > 80) clearInterval(iv); }, 300); }
   }
+  // landing page opened at /#faq, /#contact ... (links from the pricing page): scroll to that section once it exists
+  (function () {
+    var h = (location.hash || '').replace('#', ''); if (!h) return;
+    var map = { contact: 'section[data-track-view="bottom_cta"]' };
+    ITEMS.forEach(function (it) { if (it[1]) map[it[0].toLowerCase().replace(/\s+/g, '-')] = it[1]; });
+    var sel = map[h]; if (!sel) return;
+    var n = 0, iv = setInterval(function () {
+      var t = document.querySelector(sel);
+      if (t && document.readyState === 'complete') { clearInterval(iv); setTimeout(function () { t.scrollIntoView({ block: h === 'contact' ? 'center' : 'start' }); }, 400); }
+      else if (++n > 60) clearInterval(iv);
+    }, 250);
+  })();
   // any other "Industries" link (e.g. the dropdown menu) scrolls to the Industry solutions section instead of leaving the page
   if (!window.__hhIndLink) document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href="/industries"]');

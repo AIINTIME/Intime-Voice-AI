@@ -90,6 +90,19 @@ class Settings(BaseSettings):
     # page was reached on (fine locally); set it to the public https URL once the backend is deployed,
     # e.g. https://api.yourcompany.com — MCP clients on other machines need a reachable address.
     mcp_public_base_url: str | None = None
+    # --- Login (app/routers/auth.py, app/services/auth.py) ---
+    # Secret that signs the login (access + refresh) tokens. REQUIRED for login to work; use a long random
+    # value, e.g.  python -c "import secrets; print(secrets.token_urlsafe(48))"  Changing it logs everyone out.
+    jwt_secret: str | None = None
+    jwt_algorithm: str = "HS256"
+    # How long a login stays valid without renewing: the access token lives this many minutes, then the
+    # app silently swaps its refresh token for a new pair. The refresh token is what lets a session
+    # outlive the access token; set refresh_token_days low to force a real re-login sooner.
+    access_token_minutes: int = 30
+    refresh_token_days: int = 7
+    # Whether POST /api/auth/register is open. The first account ever created becomes Super Admin.
+    allow_signup: bool = True
+
     # Fernet key that encrypts connector credentials (Salesforce / Microsoft 365 / Google Drive /
     # SQL passwords and keys) at rest. Generate one with:
     #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"

@@ -8,8 +8,9 @@ import {
   leadCostScenarios as initialScenarios,
   type CalculatorScenario,
   type LeadCostInputs,
-} from "@/features/widgets/data/widgets";
+} from "@mock/widgets/widgets";
 import { useT } from "@/lib/i18n/language-provider";
+import { useAuth } from "@/lib/auth/auth-context";
 
 const defaultInputs: LeadCostInputs = {
   monthlyLeadVolume: 500,
@@ -28,6 +29,7 @@ function fmtDate(iso: string) {
 
 export default function LeadCostCalculatorPage() {
   const t = useT();
+  const { user } = useAuth();
   const [scenarios, setScenarios] = useState<CalculatorScenario<"lead-cost">[]>(initialScenarios);
   const [inputs, setInputs] = useState<LeadCostInputs>(defaultInputs);
   const [scenarioName, setScenarioName] = useState("");
@@ -55,7 +57,7 @@ export default function LeadCostCalculatorPage() {
         name: scenarioName.trim(),
         inputs: { ...inputs },
         outputs: { ...outputs },
-        createdBy: "Mainak Chaudhuri",
+        createdBy: user?.name ?? "",
         createdAt: new Date().toISOString(),
       },
       ...prev,

@@ -1,0 +1,55 @@
+"use client";
+
+import { useEffect, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { PageLoader } from "@/components/ui/loader";
+import { useAuth } from "@/lib/auth/auth-context";
+import { COMING_SOON_PATH, canUseApp } from "@/lib/auth/roles";
+
+/** Keeps the app pages behind login: signed-out visitors go to /login and come back here afterwards.
+ *  Signed-in people whose role can't use the app yet (Admin, User) are sent to the coming-soon page. */
+export function AuthGate({ children }: { children: ReactNode }) {
+  const { status, user, reload } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (status === "unauthenticated") {
+      const next = pathname && pathname !== "/" ? `?next=${encodeURIComponent(pathname)}` : "";
+      router.replace(`/login${next}`);
+    }
+  }, [status, pathname, router]);
+
+  const allowed = status === "authenticated" && canUseApp(user);
+
+  useEffect(() => {
+    if (status === "authenticated" && !canUseApp(user)) router.replace(COMING_SOON_PATH);
+  }, [status, user, router]);
+
+  if (allowed) return <>{children}</>;
+
+  if (status === "unavailable") {
+    return (
+      <div className="flex h-screen w-screen flex-col items-center justify-center gap-3 px-6 text-center">
+        <p className="text-base font-semibold text-ink dark:text-ink-dark">Can&apos;t reach the server</p>
+        <p className="max-w-sm text-sm text-ink-muted dark:text-ink-dark-muted">
+          Your session is still saved. Check your connection and try again.
+        </p>
+        <button
+          type="button"
+          onClick={reload}
+          className="rounded-full bg-gradient-to-br from-[#10408f] to-[#0a2557] px-5 py-2 text-sm font-semibold text-white shadow-[0_4px_12px_rgba(10,37,87,0.25)] transition hover:brightness-110"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  // loading, or unauthenticated while the redirect happens
+  return (
+    <div className="flex h-screen w-screen items-center justify-center">
+      <PageLoader />
+    </div>
+  );
+}
