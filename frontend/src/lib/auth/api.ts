@@ -58,7 +58,12 @@ export function logout(): void {
   });
 }
 
-export const fetchMe = () => apiRequest<AuthUser>("/api/auth/me");
+export async function fetchMe(): Promise<AuthUser> {
+  const user = await apiRequest<AuthUser>("/api/auth/me");
+  const session = readSession();
+  if (session && session.role !== user.role) saveSession({ ...session, role: user.role });
+  return user;
+}
 
 export const updateProfile = (name: string) =>
   apiRequest<AuthUser>("/api/auth/me", { method: "PATCH", body: JSON.stringify({ name }) });

@@ -18,6 +18,7 @@ html.hh-authed li:has(> a[data-track-item="log_in_cta"]){display:none !important
 /* gap:0 — the hidden "Book a Demo" text still counts as a flex item, and the button's 8px gap would push the label off-centre */
 a[data-track-item="book_a_demo_cta"]{font-size:0 !important;gap:0 !important;justify-content:center !important}
 a[data-track-item="book_a_demo_cta"]::after{content:"Get Started";font-size:var(--text-base,1rem);line-height:var(--text-base--line-height,1.5)}
+a[data-track-item="book_a_demo_cta"][data-hh-cta-label]::after{content:attr(data-hh-cta-label)}
 /* Navbar "Sign up": same look as "Get Started" (see hi-hello-get-started.js); desktop only, like "Log in" */
 a[data-hh-signup]{
   display:none;
