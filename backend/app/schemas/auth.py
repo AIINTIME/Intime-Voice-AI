@@ -67,12 +67,31 @@ class UserOut(CamelModel):
     role: str
     role_label: str
     is_active: bool
+    subscribed: bool
     email_verified: bool
     has_password: bool
     providers: list[str]  # external logins linked to this account, e.g. ["google"]
     last_login_at: datetime | None = None
     created_at: datetime
     consent: ConsentOut | None = None
+
+
+class AccountAccessOut(CamelModel):
+    """One account as a super admin sees it on the dashboard-access list."""
+
+    id: uuid.UUID
+    email: str
+    name: str
+    role: str
+    role_label: str
+    is_active: bool
+    subscribed: bool
+    last_login_at: datetime | None = None
+    created_at: datetime
+
+
+class SubscriptionRequest(CamelModel):
+    subscribed: bool
 
 
 class AuthResponse(CamelModel):
@@ -93,6 +112,7 @@ def user_out(user, providers: list[str], consent=None) -> UserOut:
         role=user.role,
         role_label=ROLE_LABELS.get(user.role, user.role),
         is_active=user.is_active,
+        subscribed=user.subscribed,
         email_verified=user.email_verified_at is not None,
         has_password=user.password_hash is not None,
         providers=providers,

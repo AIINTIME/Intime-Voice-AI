@@ -34,8 +34,9 @@ export function readSession(): StoredSession | null {
   return null;
 }
 
-export function sessionFromResponse(res: Pick<AuthResponse, "accessToken" | "refreshToken" | "expiresIn">): StoredSession {
+export function sessionFromResponse(res: Pick<AuthResponse, "accessToken" | "refreshToken" | "expiresIn" | "user">): StoredSession {
   return {
+    role: res.user.role,
     accessToken: res.accessToken,
     refreshToken: res.refreshToken,
     accessExpiresAt: Date.now() + res.expiresIn * 1000,

@@ -18,17 +18,30 @@ html.hh-authed li:has(> a[data-track-item="log_in_cta"]){display:none !important
 /* gap:0 — the hidden "Book a Demo" text still counts as a flex item, and the button's 8px gap would push the label off-centre */
 a[data-track-item="book_a_demo_cta"]{font-size:0 !important;gap:0 !important;justify-content:center !important}
 a[data-track-item="book_a_demo_cta"]::after{content:"Get Started";font-size:var(--text-base,1rem);line-height:var(--text-base--line-height,1.5)}
+a[data-track-item="book_a_demo_cta"][data-hh-cta-label]::after{content:attr(data-hh-cta-label)}
 /* Navbar "Sign up": same look as "Get Started" (see hi-hello-get-started.js); desktop only, like "Log in" */
 a[data-hh-signup]{
   display:none;
   background:#d3e3ff;
   color:#142b55;
   font-weight:600;
-  border-color:transparent;
+  border:1px solid #a6c1f0;
   transition:background-color .2s ease;
 }
-a[data-hh-signup]:hover{background:#c2d8ff}
+a[data-hh-signup]:hover{background:#c2d8ff;border-color:#8aaae6}
 @media (min-width:1280px){a[data-hh-signup]{display:inline-flex}}
+/* Navbar "Log out": same soft look as "Sign up", but shown only when signed in (hi-hello-get-started.js adds it). Hidden on phones,
+   where the navbar is full: there it is an item in the mobile menu instead (hi-hello-mobile-nav.js). */
+a[data-hh-logout]{
+  display:none !important;
+  background:#d3e3ff;
+  color:#142b55;
+  font-weight:600;
+  border:1px solid #a6c1f0;
+  transition:background-color .2s ease;
+}
+a[data-hh-logout]:hover{background:#c2d8ff;border-color:#8aaae6}
+@media (min-width:640px){html.hh-authed a[data-hh-logout]{display:inline-flex !important}}
 a[data-track-item="log_in_cta"]{
   background:linear-gradient(135deg,#10408f 0%,#0a2557 100%);
   color:#fff;

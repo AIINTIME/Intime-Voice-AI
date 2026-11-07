@@ -1,4 +1,6 @@
-/* "Get Started" (shown only to logged-in visitors) opens the app dashboard; "Log in" opens /login and "Sign up" /signup.
+/* Signed-in CTA: "Get Started" for super admins, "View profile" for other roles.
+   Opens the app dashboard, whose auth gate sends other roles to their profile page.
+   "Log in" opens /login and "Sign up" /signup.
    1) Rewrites the links' href, so plain navigation, middle-click and "open in new tab" all work.
    2) Capture-phase click handler as a backstop, in case React re-renders the original href. */
 (function () {
@@ -7,13 +9,21 @@
   var DASHBOARD = '/dashboard';
   var LOGIN = '/login';
   var SIGNUP = '/signup';
+  var ctaLabel = 'Get Started';
 
   // Is someone logged in? The app (same origin) keeps its login under this key in localStorage.
   // <html class="hh-authed"> makes the CSS show "Get Started" and hide "Log in" / "Sign up".
   function syncAuthState() {
     var authed = false;
-    try { authed = !!window.localStorage.getItem('intime-auth-session'); } catch (e) {}
+    ctaLabel = 'Get Started';
+    try {
+      var raw = window.localStorage.getItem('intime-auth-session');
+      authed = !!raw;
+      var session = raw && JSON.parse(raw);
+      if (session && session.role && session.role !== 'super_admin') ctaLabel = 'View profile';
+    } catch (e) {}
     document.documentElement.classList.toggle('hh-authed', authed);
+    fixLinks();
   }
   syncAuthState();
   window.addEventListener('storage', syncAuthState);
@@ -25,15 +35,21 @@
     var item = el.getAttribute('data-track-item');
     if (item === 'log_in_cta') return LOGIN;
     if (item === 'sign_up_nav' || item === 'sign_up_cta') return SIGNUP; // navbar clone / footer "Sign up"
-    if (item === 'book_a_demo_cta') return DASHBOARD; // navbar CTA, relabelled "Get Started" in hi-hello-buttons.css
+    if (item === 'book_a_demo_cta') return DASHBOARD; // navbar CTA, labelled in hi-hello-buttons.css
     if ((el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase() === 'get started') return DASHBOARD;
     return null;
   }
 
   function fixLinks() {
-    var links = document.querySelectorAll('a[data-track-item="book_a_demo_cta"], a[data-track-item="sign_up_cta"], a[href="/login"], a[href="/book-a-demo"]');
+    var links = document.querySelectorAll('a[data-track-item="book_a_demo_cta"], a[data-track-item="sign_up_cta"], a[href="/login"], a[href="/book-a-demo"], a.hhp-in[href="/dashboard"]');
     for (var i = 0; i < links.length; i++) {
       var a = links[i];
+      if (a.getAttribute('data-track-item') === 'book_a_demo_cta') {
+        if (a.getAttribute('data-hh-cta-label') !== ctaLabel) a.setAttribute('data-hh-cta-label', ctaLabel);
+        if (a.getAttribute('aria-label') !== ctaLabel) a.setAttribute('aria-label', ctaLabel);
+      } else if (a.classList.contains('hhp-in') && a.textContent !== ctaLabel) {
+        a.textContent = ctaLabel;
+      }
       // footer "Book a Demo" / "Request a demo" text links are left alone
       if (a.getAttribute('href') === '/book-a-demo' && a.getAttribute('data-track-item') !== 'book_a_demo_cta') continue;
       var dest = targetFor(a) || DASHBOARD;
@@ -54,6 +70,8 @@
     if (!slot || !slot.parentElement) return;
     if (slot.parentElement.querySelector('a[data-hh-signup]')) return;
     var a = gs.cloneNode(false);
+    a.removeAttribute('aria-label');
+    a.removeAttribute('data-hh-cta-label');
     a.removeAttribute('target');
     a.setAttribute('href', SIGNUP);
     a.setAttribute('data-track-item', 'sign_up_nav');
@@ -62,14 +80,37 @@
     slot.parentElement.insertBefore(a, slot);
   }
 
+  // Navbar "Log out": shown only to signed-in visitors (CSS keys it on html.hh-authed), next to "Get Started". It links to the app's
+  // /logout page, which signs out properly (server-side too) and brings the visitor back here. Re-added if React redraws the navbar.
+  function addLogOut() {
+    var gs = document.querySelector('header a[data-track-item="book_a_demo_cta"]');
+    if (!gs || !gs.parentElement) return;
+    if (gs.parentElement.querySelector('a[data-hh-logout]')) return;
+    var a = gs.cloneNode(false);
+    a.removeAttribute('aria-label');
+    a.removeAttribute('data-hh-cta-label');
+    a.removeAttribute('target');
+    a.setAttribute('href', '/logout');
+    a.setAttribute('data-track-item', 'log_out_nav');
+    a.setAttribute('data-hh-logout', '');
+    a.textContent = 'Log out';
+    gs.parentElement.insertBefore(a, gs);
+  }
+
   var pending = false;
   function schedule() {
     if (pending) return;
     pending = true;
-    requestAnimationFrame(function () { pending = false; fixLinks(); addSignUp(); });
+    requestAnimationFrame(function () { pending = false; fixLinks(); addSignUp(); addLogOut(); });
   }
-  fixLinks(); addSignUp();
-  document.addEventListener('DOMContentLoaded', function () { fixLinks(); addSignUp(); });
+  fixLinks(); addSignUp(); addLogOut();
+  // "Log out" and "Sign up" are also in the page's HTML. If the page's own code redraws the navbar and drops them, put them back
+  // straight away (this observer's callback runs before the next paint), so a visitor never sees a button vanish and return.
+  new MutationObserver(function () {
+    if (!document.querySelector('a[data-hh-logout]')) addLogOut();
+    if (!document.querySelector('a[data-hh-signup]')) addSignUp();
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', function () { fixLinks(); addSignUp(); addLogOut(); });
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
 
   document.addEventListener('click', function (e) {

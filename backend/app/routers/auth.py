@@ -4,26 +4,31 @@ New accounts are Admins; only the Super Admin gets the app UI right now (the fro
 "coming soon" page). Nothing on the API restricts by role yet — `get_current_user` and `require_roles`
 (app/services/auth.py) are what to put on routes when that changes."""
 
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.models.user import User
+from app.models.user import ROLE_SUPER_ADMIN, User
 from app.schemas.auth import (
+    AccountAccessOut,
     AuthResponse,
     ChangePasswordRequest,
     ConsentRequest,
     LoginRequest,
     RefreshRequest,
     RegisterRequest,
+    SubscriptionRequest,
     UpdateProfileRequest,
     UserOut,
     user_out,
 )
 from app.services import auth as auth_service
 from app.services import consent as consent_service
-from app.services.auth import AuthError, get_current_user
+from app.services.auth import ROLE_LABELS, AuthError, get_current_user, require_roles
 from app.services.consent import ConsentStorageMissing
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -150,3 +155,44 @@ def withdraw_consent(request: Request, user: User = Depends(get_current_user), d
         raise HTTPException(status_code=503, detail=CONSENT_STORAGE_MISSING)
     db.commit()
     return _user(db, user)
+
+
+# ---------- dashboard access (super admin only) ----------
+
+
+def _account(user: User) -> AccountAccessOut:
+    return AccountAccessOut(
+        id=user.id,
+        email=user.email,
+        name=user.name,
+        role=user.role,
+        role_label=ROLE_LABELS.get(user.role, user.role),
+        is_active=user.is_active,
+        subscribed=user.subscribed,
+        last_login_at=user.last_login_at,
+        created_at=user.created_at,
+    )
+
+
+@router.get("/users", response_model=list[AccountAccessOut])
+def list_accounts(_: User = Depends(require_roles(ROLE_SUPER_ADMIN)), db: Session = Depends(get_db)):
+    """Every account with its dashboard-access switch, for a super admin to manage. Oldest first."""
+    return [_account(u) for u in db.scalars(select(User).order_by(User.created_at, User.email)).all()]
+
+
+@router.patch("/users/{user_id}/subscription", response_model=AccountAccessOut)
+def set_subscription(
+    user_id: uuid.UUID,
+    body: SubscriptionRequest,
+    _: User = Depends(require_roles(ROLE_SUPER_ADMIN)),
+    db: Session = Depends(get_db),
+):
+    """Turns dashboard access on or off for an Admin or User account. Super admins always have it, so theirs can't be changed."""
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Account not found.")
+    if target.role == ROLE_SUPER_ADMIN:
+        raise HTTPException(status_code=400, detail="Super admins always have dashboard access.")
+    target.subscribed = body.subscribed
+    db.commit()
+    return _account(target)

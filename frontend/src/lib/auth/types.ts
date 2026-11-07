@@ -46,6 +46,8 @@ export interface AuthResponse {
 
 /** What we keep in the browser between page loads. */
 export interface StoredSession {
+  /** Cached for the public site's CTA label; app access is checked separately. */
+  role?: string;
   accessToken: string;
   refreshToken: string;
   /** When the access token expires (ms since epoch). */

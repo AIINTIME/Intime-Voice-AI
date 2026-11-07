@@ -49,6 +49,10 @@
       a.addEventListener('click', function (e) { if (!it[2]) e.preventDefault(); go(i); });
       li.appendChild(a); ul.insertBefore(li, first);
     });
+    // signed-in visitors also get "Log out" (the original "Log in" item is hidden for them); CSS shows it only when signed in
+    var out = document.createElement('li'); out.className = 'hh-mitem hh-mlogout';
+    var oa = document.createElement('a'); oa.className = LINK_CLS; oa.textContent = 'Log out'; oa.href = '/logout';
+    out.appendChild(oa); ul.appendChild(out);
     ul.classList.add('hh-mnav');
   }
   function scan() {
