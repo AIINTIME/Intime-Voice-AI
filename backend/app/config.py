@@ -212,5 +212,10 @@ class Settings(BaseSettings):
     demo_agent_id: str | None = None
     demo_agent_name: str = "Hi&HelloSales Agent"
 
+    # Landing-page carousel voice demos (app/routers/public_demo.py). Optional JSON map of
+    # {slug: agent_id} in the env (DEMO_VOICE_AGENT_IDS) to pin a slug to a specific agent instead of
+    # looking it up by its name in Agent Studio.
+    demo_voice_agent_ids: dict[str, str] = {}
+
 
 settings = Settings()

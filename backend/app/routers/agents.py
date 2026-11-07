@@ -413,6 +413,49 @@ def delete_playground_session(agent_id: uuid.UUID, session_id: uuid.UUID, db: Se
     return None
 
 
+async def build_test_call_token(
+    agent_id: uuid.UUID, *, empty_timeout: int = 120, ttl_seconds: int | None = None
+) -> TestCallTokenResponse:
+    """Creates the LiveKit test room (production worker dispatched into it) and a join token for
+    the browser. Shared by the authenticated Test Agent endpoint below and the public landing-page
+    voice demo (app/routers/public_demo.py), so both run the exact same pipeline."""
+    livekit_dispatch._require_configured()
+
+    room_name = f"test-{uuid.uuid4()}"
+    identity = f"tester-{uuid.uuid4()}"
+
+    lk_api = livekit_dispatch.build_lk_api()
+    try:
+        await lk_api.room.create_room(
+            api.CreateRoomRequest(
+                name=room_name,
+                empty_timeout=empty_timeout,
+                agents=[
+                    api.RoomAgentDispatch(
+                        agent_name=LIVEKIT_AGENT_NAME,
+                        metadata=json.dumps({"test_agent_id": str(agent_id)}),
+                    )
+                ],
+            )
+        )
+    finally:
+        await lk_api.aclose()
+
+    builder = (
+        api.AccessToken(settings.livekit_api_key, settings.livekit_api_secret)
+        .with_identity(identity)
+        .with_name("Tester")
+        .with_grants(
+            api.VideoGrants(room_join=True, room=room_name, can_publish=True, can_subscribe=True)
+        )
+    )
+    if ttl_seconds:
+        from datetime import timedelta
+
+        builder = builder.with_ttl(timedelta(seconds=ttl_seconds))
+    return TestCallTokenResponse(url=settings.livekit_url, token=builder.to_jwt(), room_name=room_name)
+
+
 @router.post("/{agent_id}/test-call/token", response_model=TestCallTokenResponse)
 async def create_test_call_token(agent_id: uuid.UUID, db: Session = Depends(get_db)):
     """Real-time VOICE sanity check of the agent's *published* configuration — unlike
@@ -431,35 +474,4 @@ async def create_test_call_token(agent_id: uuid.UUID, db: Session = Depends(get_
     agent = db.get(Agent, agent_id)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
-    livekit_dispatch._require_configured()
-
-    room_name = f"test-{uuid.uuid4()}"
-    identity = f"tester-{uuid.uuid4()}"
-
-    lk_api = livekit_dispatch.build_lk_api()
-    try:
-        await lk_api.room.create_room(
-            api.CreateRoomRequest(
-                name=room_name,
-                empty_timeout=120,
-                agents=[
-                    api.RoomAgentDispatch(
-                        agent_name=LIVEKIT_AGENT_NAME,
-                        metadata=json.dumps({"test_agent_id": str(agent_id)}),
-                    )
-                ],
-            )
-        )
-    finally:
-        await lk_api.aclose()
-
-    token = (
-        api.AccessToken(settings.livekit_api_key, settings.livekit_api_secret)
-        .with_identity(identity)
-        .with_name("Tester")
-        .with_grants(
-            api.VideoGrants(room_join=True, room=room_name, can_publish=True, can_subscribe=True)
-        )
-        .to_jwt()
-    )
-    return TestCallTokenResponse(url=settings.livekit_url, token=token, room_name=room_name)
+    return await build_test_call_token(agent_id)

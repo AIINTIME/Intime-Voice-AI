@@ -38,3 +38,23 @@ def test_rate_limit_per_ip():
         assert pd.check_and_record(f"+9198765432{i:02d}", "9.9.9.9", t + i) is None
     assert pd.check_and_record("+919800000099", "9.9.9.9", t + 10) is not None
     assert pd.check_and_record("+919800000099", "8.8.8.8", t + 10) is None
+
+
+def test_voice_slug_whitelist_and_names():
+    assert set(pd.DEMO_VOICE_AGENTS) == {
+        "citizen-helpline", "sahosh", "hotel-receptionist", "admissions", "order-tracking", "real-estate",
+    }
+    assert pd.DEMO_VOICE_AGENTS["order-tracking"] == "Order Tracking Agent"
+
+
+def test_voice_limits_per_ip_and_global():
+    pd._hits.clear()
+    t = 3_000_000.0
+    for i in range(6):
+        assert pd.check_voice_limits("5.5.5.5", t + i) is None
+    assert pd.check_voice_limits("5.5.5.5", t + 10) is not None  # 7th from the same IP
+    pd._hits.clear()
+    for i in range(12):
+        assert pd.check_voice_limits(f"10.0.0.{i}", t + i) is None
+    assert pd.check_voice_limits("10.0.0.99", t + 20) is not None  # global cap
+    assert pd.check_voice_limits("10.0.0.99", t + 400) is None  # window passed

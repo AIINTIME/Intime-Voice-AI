@@ -42,7 +42,7 @@
       cards += '<div class="hhv-card ' + a.tone + '" data-i="' + i + '">' + CARD_WAVES +
         '<h3>' + a.name + '</h3>' +
         '<div class="hhv-info"><p>' + a.text + '</p>' +
-        '<button type="button" class="hhv-play" title="Voice preview coming soon" aria-label="Play ' + a.name + ' voice preview (coming soon)">' + I.play + '</button></div>' +
+        '<button type="button" class="hhv-play" data-slug="' + (a.slug || '') + '" data-name="' + a.name.replace(/"/g, '&quot;') + '" title="Talk to ' + a.name.replace(/"/g, '&quot;') + '" aria-label="Talk to ' + a.name.replace(/"/g, '&quot;') + ' (live voice demo)">' + I.play + '</button></div>' +
         '</div>';
       dots += '<button type="button" class="hhv-dot" data-i="' + i + '" aria-label="Show ' + a.name + '"></button>';
     });
