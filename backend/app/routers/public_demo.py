@@ -165,7 +165,7 @@ DEMO_VOICE_AGENTS: dict[str, str] = {
     "citizen-helpline": "Jan Sahay",
     "sahosh": "Sahosh",
     "hotel-receptionist": "Hotel Receptionist",
-    "admissions": "Admissions Agent",
+    "admissions": "Admission Advisor",
     "order-tracking": "Order Tracking Agent",
     "real-estate": "Real Estate Agent",
 }
@@ -191,8 +191,12 @@ def check_voice_limits(ip: str, now: float | None = None) -> str | None:
     return None
 
 
+# Extra spellings of an agent name that are also accepted (agent names are typed by hand in Agent Studio).
+_NAME_ALIASES: dict[str, list[str]] = {"admissions": ["Admission Advisior", "Admissions Agent"]}
+
+
 def _resolve_voice_agent_id(slug: str) -> uuid.UUID | None:
-    name = DEMO_VOICE_AGENTS[slug]
+    names = [DEMO_VOICE_AGENTS[slug], *_NAME_ALIASES.get(slug, [])]
     db = SessionLocal()
     try:
         pinned = settings.demo_voice_agent_ids.get(slug)
@@ -204,7 +208,7 @@ def _resolve_voice_agent_id(slug: str) -> uuid.UUID | None:
             if agent is not None and agent.deleted_at is None and agent.status == "active":
                 return agent.id
         agent = db.scalars(
-            select(Agent).where(Agent.name == name, Agent.deleted_at.is_(None), Agent.status == "active")
+            select(Agent).where(Agent.name.in_(names), Agent.deleted_at.is_(None), Agent.status == "active")
         ).first()
         return agent.id if agent else None
     finally:
