@@ -1,7 +1,7 @@
-"""Public landing-page "Try an agent" demo call.
+"""Public landing-page "Talk with Ola" demo call.
 
 A visitor types their phone number into the hero box on the marketing page and the Hi&HelloSales
-Agent calls them. Only Indian (+91) numbers are allowed for now — Vobiz is the only provider with
+Agent (whose persona is Ola) calls them. Only Indian (+91) numbers are allowed for now — Vobiz is the only provider with
 a mapped number; international (Twilio) numbers are "coming soon". The agent is fixed server-side
 (visitors can never choose one), and the call itself goes through the exact same code path as the
 dashboard's outbound calls (outbound.trigger_outbound_call), so the agent's mapped Vobiz number,

@@ -202,141 +202,54 @@ section[data-track-view="privacy_banner"]{display:none !important}
 .hh-art .hh-rw>img.hh-rpaid{inset:auto}
 /* "Paid" badge: pulses with a soft warm glow */
 .hh-art.hh-art-in .hh-rpaid{transform-origin:50% 50%;animation:hhPaidB 3.4s ease-in-out 1.2s infinite}
-@keyframes hhPaidB{0%,55%,100%{transform:scale(1);filter:none}68%{transform:scale(1.13);filter:drop-shadow(0 0 7px rgba(176,128,104,.85))}82%{transform:scale(1.02);filter:none}}
+@keyframes hhPaidB{0%,55%,100%{transform:scale(1);filter:none}68%{transform:scale(1.13);filter:drop-shadow(0 0 7px rgba(65,137,245,.85))}82%{transform:scale(1.02);filter:none}}
 /* voice tile: live equaliser instead of the flat waveform icon */
-.hh-art .hh-vb{position:absolute;border-radius:3px;background:#4b2b1d;transform-origin:50% 50%;transform:scaleY(.45)}
+.hh-art .hh-vb{position:absolute;border-radius:3px;background:#3f74dc;transform-origin:50% 50%;transform:scaleY(.45)}
 .hh-art.hh-art-in .hh-vb{animation:hhEq .85s ease-in-out infinite alternate}
 /* rings radiating from the invoice */
-.hh-art .hh-rring{position:absolute;width:62%;aspect-ratio:1;border-radius:50%;border:1.5px solid rgba(150,105,85,.5);transform:translate(-50%,-50%) scale(.5);opacity:0;pointer-events:none}
+.hh-art .hh-rring{position:absolute;width:62%;aspect-ratio:1;border-radius:50%;border:1.5px solid rgba(65,137,245,.55);transform:translate(-50%,-50%) scale(.5);opacity:0;pointer-events:none}
 .hh-art.hh-art-in .hh-rring{animation:hhRingR 4.2s ease-out .6s infinite}
 .hh-art.hh-art-in .hh-rring.r2{animation-delay:2.7s}
 @keyframes hhRingR{0%{transform:translate(-50%,-50%) scale(.5);opacity:.5}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
 /* nodes on the orbit: pulse in place */
-.hh-art .hh-rdot{position:absolute;border-radius:50%;background:#8d6b59;transform:translate(-50%,-50%);pointer-events:none}
+.hh-art .hh-rdot{position:absolute;border-radius:50%;background:#143480;transform:translate(-50%,-50%);pointer-events:none}
 .hh-art.hh-art-in .hh-rdot{animation:hhDotP 3.2s ease-out infinite}
-@keyframes hhDotP{0%{box-shadow:0 0 0 0 rgba(150,105,85,.55)}65%,100%{box-shadow:0 0 0 9px rgba(150,105,85,0)}}
+@keyframes hhDotP{0%{box-shadow:0 0 0 0 rgba(65,137,245,.55)}65%,100%{box-shadow:0 0 0 9px rgba(65,137,245,0)}}
 @media (prefers-reduced-motion:reduce){.hh-art .hh-vb{transform:none}}
 
 /* selected option pill: deep navy (was black) */
 section[data-track-view="workflows"] button.button--primary.rounded-full{background:#061432 !important;color:#fff !important}
 section[data-track-view="workflows"] button.button--primary.rounded-full:hover{background:#0c1f4a !important}
 
-/* ---------- Invoice & payment follow-up flow: warm palette (same browns as the artwork on the left) ---------- */
-.hh-inv.hh-warm{color:#3d2519}
-.hh-inv.hh-warm b{color:#2e1a12}
-.hh-inv.hh-warm small,.hh-inv.hh-warm label,.hh-inv.hh-warm .hh-cond .lbl{color:#8f766a}
-.hh-inv.hh-warm .hh-n{border-color:#efdfd5;box-shadow:0 10px 26px -12px rgba(122,82,62,.38),0 2px 6px rgba(122,82,62,.08)}
-.hh-inv.hh-warm .hh-hd{background:linear-gradient(180deg,#a8806c,#8e6552)}
-.hh-inv.hh-warm .hh-ico,.hh-inv.hh-warm .hh-spark{color:#98705d}
-.hh-inv.hh-warm .hh-sel{border-color:#f0e3da;box-shadow:0 2px 8px -3px rgba(122,82,62,.25);color:#2e1a12}
-.hh-inv.hh-warm .hh-sel svg{color:#9a8173}
-.hh-inv.hh-warm .hh-tab{background:#f8f0ea;color:#5b4033;border-color:#efe2d9}
-.hh-inv.hh-warm .hh-msg{background:#f8f0ea;color:#2e1a12}
-.hh-inv.hh-warm .hh-ln,.hh-inv.hh-warm .hh-fork i{background:#dcc4b5}
-.hh-inv.hh-warm .hh-chip.paid{background:#f3e4da;color:#8a543f}
-.hh-inv.hh-warm .hh-tag.ok{background:#f6ebe3;color:#8a5a45;border-color:#e6cdbd}
-.hh-inv.hh-warm .hh-big .circ{background:#a67d69}
-.hh-inv.hh-warm .hh-li{color:#2e1a12}
-.hh-inv.hh-warm .hh-li.g svg{color:#a67d69}
-.hh-inv.hh-warm .hh-li.m svg{color:#9a8173}
-.hh-inv.hh-warm.hh-in .hh-tab{animation-name:hhTabOnW}
-.hh-inv.hh-warm.hh-in .hh-chip.paid{animation-name:hhChipAW}
-@keyframes hhTabOnW{0%,28%{background:#f1dfd3;color:#7a4a35;border-color:#e2c6b6;box-shadow:0 4px 12px -4px rgba(140,95,75,.45)}34%,100%{background:#f8f0ea;color:#5b4033;border-color:#efe2d9;box-shadow:none}}
-@keyframes hhChipAW{0%,40%{transform:scale(1.08);box-shadow:0 0 0 3px rgba(141,100,82,.18)}55%,100%{transform:scale(1);box-shadow:none}}
-
 /* ---------- Customer support: artwork (layers cut from the supplied picture, see hi-hello-invoice-flow.js) ---------- */
 .hh-art.hh-art-cs{width:min(100%,420px);margin-top:0}
-.hh-art-cs .hh-rring{border-color:rgba(105,112,72,.5)}
-.hh-art-cs .hh-rdot{background:#6b7048}
-.hh-art.hh-art-cs.hh-art-in .hh-rdot{animation-name:hhDotPS}
-@keyframes hhDotPS{0%{box-shadow:0 0 0 0 rgba(105,112,72,.55)}65%,100%{box-shadow:0 0 0 9px rgba(105,112,72,0)}}
 .hh-art.hh-art-cs.hh-art-in .hh-csbase{transform-origin:50% 50%;animation:hhBreathe 9s ease-in-out infinite}
 @keyframes hhBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
 /* signal running along the waves, towards the laptop from both sides */
-.hh-art .hh-wshine::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(58,64,30,.95) 50%,transparent 60%);background-size:300% 100%;-webkit-mask-image:var(--m);mask-image:var(--m);-webkit-mask-size:100% 100%;mask-size:100% 100%;opacity:0}
+.hh-art .hh-wshine::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(24,64,170,.95) 50%,transparent 60%);background-size:300% 100%;-webkit-mask-image:var(--m);mask-image:var(--m);-webkit-mask-size:100% 100%;mask-size:100% 100%;opacity:0}
 .hh-art.hh-art-in .hh-wr::after{background-position:150% 0;animation:hhShine 3.8s ease-in-out .8s infinite}
 .hh-art.hh-art-in .hh-wl::after{background-position:-50% 0;animation:hhShineRev 3.8s ease-in-out 1.6s infinite}
 @keyframes hhShineRev{0%,45%{background-position:-50% 0;opacity:0}50%{opacity:1}100%{background-position:150% 0;opacity:1}}
 /* chat bubbles type live */
-.hh-art .hh-tdot{position:absolute;border-radius:50%;background:#20210c;opacity:.55}
+.hh-art .hh-tdot{position:absolute;border-radius:50%;background:#143480;opacity:.55}
 .hh-art.hh-art-in .hh-tdot{animation:hhDotBounce 1.3s ease-in-out infinite}
 @keyframes hhDotBounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-34%);opacity:1}}
-.hh-art .hh-tline{position:absolute;border-radius:4px;background:#9a977c;transform-origin:0 50%;transform:scaleX(.2)}
+.hh-art .hh-tline{position:absolute;border-radius:4px;background:#86a9ee;transform-origin:0 50%;transform:scaleX(.2)}
 .hh-art.hh-art-in .hh-tline{animation:hhLineGrow 3.8s ease-in-out infinite}
 @keyframes hhLineGrow{0%,10%{transform:scaleX(.18)}42%,82%{transform:scaleX(1)}100%{transform:scaleX(.18)}}
 @media (prefers-reduced-motion:reduce){.hh-art .hh-tline{transform:none}}
 
-/* ---------- Customer support flow: sage palette (same olive greens as the artwork on the left) ---------- */
-.hh-inv.hh-sage{color:#2d3020}
-.hh-inv.hh-sage b{color:#22250f}
-.hh-inv.hh-sage small,.hh-inv.hh-sage label,.hh-inv.hh-sage .hh-cond .lbl{color:#7f8163}
-.hh-inv.hh-sage .hh-n{border-color:#dfe2cf;box-shadow:0 10px 26px -12px rgba(86,92,56,.38),0 2px 6px rgba(86,92,56,.08)}
-.hh-inv.hh-sage .hh-hd{background:linear-gradient(180deg,#8a8e66,#6f734d)}
-.hh-inv.hh-sage .hh-ico,.hh-inv.hh-sage .hh-spark{color:#6f734d}
-.hh-inv.hh-sage .hh-sel{border-color:#e6e9d8;box-shadow:0 2px 8px -3px rgba(86,92,56,.25);color:#22250f}
-.hh-inv.hh-sage .hh-sel svg{color:#8a8d70}
-.hh-inv.hh-sage .hh-tab{background:#f3f5ea;color:#4c5035;border-color:#e8ebda}
-.hh-inv.hh-sage .hh-msg{background:#f3f5ea;color:#22250f}
-.hh-inv.hh-sage .hh-ln,.hh-inv.hh-sage .hh-fork i{background:#cbd0b4}
-.hh-inv.hh-sage .hh-big .circ{background:#7a8554}
-.hh-inv.hh-sage .hh-li{color:#22250f}
-.hh-inv.hh-sage .hh-li.g svg{color:#7a8554}
-.hh-inv.hh-sage .hh-li.m svg{color:#8a8d70}
-.hh-inv.hh-sage.hh-in .hh-tab{animation-name:hhTabOnS}
-.hh-inv.hh-sage.hh-in .hh-chip.good{animation-name:hhChipAS}
-@keyframes hhTabOnS{0%,28%{background:#e6ead2;color:#4f5a2c;border-color:#cfd6b2;box-shadow:0 4px 12px -4px rgba(106,114,70,.45)}34%,100%{background:#f3f5ea;color:#4c5035;border-color:#e8ebda;box-shadow:none}}
-@keyframes hhChipAS{0%,40%{transform:scale(1.08);box-shadow:0 0 0 3px rgba(106,114,70,.2)}55%,100%{transform:scale(1);box-shadow:none}}
-
 /* ---------- Admissions: artwork (layers cut from the supplied picture, see hi-hello-invoice-flow.js) ---------- */
 .hh-art.hh-art-adm{width:min(100%,420px);margin-top:0}
 .hh-art.hh-art-adm.hh-art-in .hh-csbase{transform-origin:50% 50%;animation:hhBreathe 9s ease-in-out infinite}
-.hh-art-adm .hh-vb{background:#7b4a2a}
-.hh-art-adm .hh-wshine::after{background-image:linear-gradient(105deg,transparent 40%,rgba(125,72,36,.95) 50%,transparent 60%)}
-.hh-art .hh-rdot.hh-hollow{background:transparent;border:2px solid #9d704a;box-sizing:border-box}
+.hh-art .hh-rdot.hh-hollow{background:transparent;border:2px solid #1d3f9c;box-sizing:border-box}
 /* the flag waves from its pole */
 .hh-art.hh-art-in .hh-flagw{transform-origin:var(--fo,11%) 55%;animation:hhFlagW 2.4s ease-in-out infinite alternate}
 @keyframes hhFlagW{from{transform:skewY(-8deg) scaleX(1)}to{transform:skewY(8deg) scaleX(.9)}}
 
-/* ---------- Admissions: orange live overlays (match the orange ink of the artwork) ---------- */
-.hh-art-adm .hh-vb{background:#c4501a}
-.hh-art-adm .hh-wshine::after{background-image:linear-gradient(105deg,transparent 40%,rgba(196,72,12,.95) 50%,transparent 60%)}
-.hh-art-adm .hh-rring{border-color:rgba(232,93,31,.5)}
-.hh-art-adm .hh-rdot{background:#b3460f}
-.hh-art-adm .hh-rdot.hh-hollow{background:transparent;border-color:#c4501a}
-.hh-art.hh-art-adm.hh-art-in .hh-rdot{animation-name:hhDotPO}
-@keyframes hhDotPO{0%{box-shadow:0 0 0 0 rgba(232,93,31,.55)}65%,100%{box-shadow:0 0 0 9px rgba(232,93,31,0)}}
-
-/* ---------- Admissions flow: orange palette (the orange of the "Admissions Agent" card) ---------- */
-.hh-inv.hh-orange{color:#3d2519}
-.hh-inv.hh-orange b{color:#2e1a12}
-.hh-inv.hh-orange small,.hh-inv.hh-orange label,.hh-inv.hh-orange .hh-cond .lbl{color:#94766a}
-.hh-inv.hh-orange .hh-n{border-color:#fbdcc8;box-shadow:0 10px 26px -12px rgba(210,85,26,.38),0 2px 6px rgba(210,85,26,.1)}
-.hh-inv.hh-orange .hh-hd{background:linear-gradient(180deg,#ea7a2e,#d2551a)}
-.hh-inv.hh-orange .hh-ico,.hh-inv.hh-orange .hh-spark{color:#d2551a}
-.hh-inv.hh-orange .hh-sel{border-color:#fde6d8;box-shadow:0 2px 8px -3px rgba(210,85,26,.28);color:#2e1a12}
-.hh-inv.hh-orange .hh-sel svg{color:#a68776}
-.hh-inv.hh-orange .hh-tab{background:#fdf3ec;color:#6a3d27;border-color:#fbe6d8}
-.hh-inv.hh-orange .hh-msg{background:#fdf1e8;color:#2e1a12}
-.hh-inv.hh-orange .hh-ln,.hh-inv.hh-orange .hh-fork i{background:#f6c9ad}
-.hh-inv.hh-orange .hh-tag.ok{background:#fdeadc;color:#b3410b;border-color:#f7c8aa}
-.hh-inv.hh-orange .hh-big .circ{background:#d2551a}
-.hh-inv.hh-orange .hh-li{color:#2e1a12}
-.hh-inv.hh-orange .hh-li.g svg{color:#d2551a}
-.hh-inv.hh-orange .hh-li.m svg{color:#a68776}
-.hh-inv.hh-orange.hh-in .hh-tab{animation-name:hhTabOnO}
-@keyframes hhTabOnO{0%,28%{background:#fde1cf;color:#b3410b;border-color:#f9bf9c;box-shadow:0 4px 12px -4px rgba(210,85,26,.5)}34%,100%{background:#fdf3ec;color:#6a3d27;border-color:#fbe6d8;box-shadow:none}}
-
 /* ---------- Real estate: artwork (layers cut from the supplied picture, see hi-hello-invoice-flow.js) ---------- */
 .hh-art.hh-art-re{width:min(100%,420px);margin-top:0}
 .hh-art.hh-art-re.hh-art-in .hh-csbase{transform-origin:50% 50%;animation:hhBreathe 9s ease-in-out infinite}
-.hh-art-re .hh-vb{background:#3f74dc}
-.hh-art-re .hh-tline{background:#86a9ee}
-.hh-art-re .hh-wshine::after{background-image:linear-gradient(105deg,transparent 40%,rgba(24,64,170,.95) 50%,transparent 60%)}
-.hh-art-re .hh-rring{border-color:rgba(65,137,245,.55)}
-.hh-art-re .hh-rdot{background:#143480}
-.hh-art-re .hh-rdot.hh-hollow{background:transparent;border-color:#1d3f9c}
-.hh-art.hh-art-re.hh-art-in .hh-rdot{animation-name:hhDotPG}
-@keyframes hhDotPG{0%{box-shadow:0 0 0 0 rgba(65,137,245,.55)}65%,100%{box-shadow:0 0 0 9px rgba(65,137,245,0)}}
 /* chart bars grow and settle, the pin bobs, the tree sways from its trunk */
 .hh-art .hh-cb{position:absolute;border-radius:3px;background:#5b8be6;transform-origin:50% 100%;transform:scaleY(.4)}
 .hh-art.hh-art-in .hh-cb{animation:hhBarGrow 2.8s ease-in-out infinite alternate}

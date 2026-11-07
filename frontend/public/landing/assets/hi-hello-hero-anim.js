@@ -1,5 +1,9 @@
 /* Hero mockup animation: layers slide in when the hero is visible, reverse when it leaves. */
 (function () {
+  // Switched off: the hero mockup picture is hidden (see the end of hi-hello-hero-anim.css), so nothing is built or
+  // downloaded for it. To bring it back, set this to true and delete the "Removed from the hero" rules in the stylesheet.
+  var ENABLED = false;
+  if (!ENABLED) return;
   var ALT = 'Hi & Hello platform';
   var LAYERS = [['hh-ring', '/assets/hero/ring.webp'], ['hh-dash', '/assets/hero/dashboard.webp'], ['hh-phone', '/assets/hero/phone.webp'], ['hh-b1', '/assets/hero/bubble1.webp'], ['hh-b2', '/assets/hero/bubble2.webp']];
   var tries = 0;

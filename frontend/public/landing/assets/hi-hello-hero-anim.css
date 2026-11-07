@@ -48,3 +48,71 @@ img[alt="Hi & Hello platform"][data-hh]{opacity:0;animation:none}
 .hh-waves.hh-in{opacity:.62;transition:opacity 1.2s ease .3s}
 .hh-waves img{display:block;width:100%;height:auto}
 @media (prefers-reduced-motion:reduce){.hh-waves{opacity:.62 !important;transition:none !important}}
+
+/* Removed from the hero: the row of app icons above the headline, and the large mockup picture (phone, dashboard, chat
+   bubbles, waves) under the buttons. Hidden rather than deleted because the page's own code owns those elements. */
+section[data-track-section="hero"] > div.h-16.w-full{display:none !important}
+section[data-track-section="hero"] > div.relative.z-10.flex.w-full.justify-center{display:none !important}
+section[data-track-section="hero"] > div:has(> img[alt="Hi & Hello platform"]){display:none !important}
+
+/* ---------- Hero design (matches the supplied reference) ----------
+   The pill and the tagline are added by hi-hello-hero-tagline.js; until they exist their room is kept free (the two
+   "h1:first-child" / "h1 + h2" rules), so nothing jumps when they appear. */
+@font-face{font-family:"HH Inter";src:url(/_next/static/immutable/media/inter_vf_latin-s.p.23d5jljmt72l0.woff2) format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+section[data-track-section="hero"]{font-family:"HH Inter",inter,"automatGrotesk Fallback",Arial,sans-serif;--hh-ink:#0b1330;--hh-blue:#0f4fe0;--hh-tl-fs:clamp(19px,1.9vw,27px);--hh-tl-lh:1.3;--hh-pill-h:clamp(34px,2.85vw,41px)}
+
+/* pill above the headline */
+.hh-pill{position:relative;z-index:10;display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;width:fit-content;height:var(--hh-pill-h);margin:0 auto 26px;padding:0 clamp(14px,1.3vw,19px) 0 clamp(12px,1.1vw,16px);border-radius:999px;background:#e8eefb;color:var(--hh-ink);font-size:clamp(13.5px,1.18vw,17px);font-weight:500;letter-spacing:-.005em;white-space:nowrap}
+.hh-pill svg{flex:none;width:1.5em;height:1.5em;color:#1d4ed8}
+section[data-track-section="hero"] h1:first-child{margin-top:calc(var(--hh-pill-h) + 26px)}
+
+/* headline: big and heavy, two lines, "Executes." in blue with a curved underline */
+section[data-track-section="hero"] h1{font-size:clamp(38px,5vw,72px);font-weight:800;line-height:1.05;letter-spacing:-.018em;color:var(--hh-ink)}
+section[data-track-section="hero"] h1 > span{display:block;width:fit-content;margin:0 auto;position:relative;color:var(--hh-blue) !important}
+section[data-track-section="hero"] h1 > span::after{content:"";position:absolute;left:56%;right:7%;bottom:-.22em;height:.2em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 16' preserveAspectRatio='none'%3E%3Cpath d='M3 11C70 4 190 2 297 8' fill='none' stroke='%235b8df2' stroke-width='6.5' stroke-linecap='round'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+
+@media (max-width:639px){section[data-track-section="hero"] h1{font-size:clamp(32px,9.7vw,38px)}}
+section[data-track-section="hero"] h1 > span{white-space:nowrap}
+
+/* tagline: "A Human-AI Interaction & Execution OS for Any Business." */
+.hh-tagline{position:relative;z-index:10;margin:22px 0 22px;text-align:center;font-family:inherit;font-weight:500;font-size:var(--hh-tl-fs);line-height:var(--hh-tl-lh);letter-spacing:-.012em;color:var(--hh-ink);text-wrap:balance}
+.hh-tagline .hh-tl-em{color:var(--hh-blue);font-weight:700}
+@media (max-width:639px){.hh-tl-br{display:none}}
+section[data-track-section="hero"] h1 + h2{margin-top:calc(var(--hh-tl-fs) * var(--hh-tl-lh) * 2 + 44px)}
+
+/* subtitle: narrower, three lines */
+section[data-track-section="hero"] h2{font-size:clamp(16px,1.33vw,19.2px);max-width:min(650px,100%);margin-left:auto;margin-right:auto;line-height:1.5;color:#6b7280;text-wrap:wrap}
+
+/* phone box: larger, with a divider before the button; solid royal-blue button */
+section[data-track-section="hero"] form > div:first-child{position:relative}
+section[data-track-section="hero"] form > div:first-child::after{content:"";position:absolute;right:0;top:50%;height:38px;width:1px;margin-top:-19px;background:#dde3ee}
+section[data-track-section="hero"] button[aria-label="Talk with Ola"]{background:linear-gradient(135deg,#0e47c6 0%,#0a35a2 100%)}
+@media (min-width:768px){
+  section[data-track-section="hero"] form{width:min(544px,100%) !important;height:75px !important;padding:9px 10px 9px 30px;gap:14px;border-color:#e6ecf8}
+  section[data-track-section="hero"] form .PhoneInputInput,section[data-track-section="hero"] form > div > span{font-size:19px !important}
+  section[data-track-section="hero"] form button[type="submit"]{font-size:19px;padding-left:32px;padding-right:32px}
+  section[data-track-section="hero"] form button[type="submit"] svg{width:21px;height:21px}
+}
+
+/* Soft pale-blue rings in the top-right and bottom-left corners of the first screen. They live on the hero (not the body):
+   the page wrapper has an opaque background that would hide anything behind it, while a z-index:-1 layer on the hero paints
+   above that background and below the hero's content. It reaches 84px up to cover the navbar strip too, and stops exactly at the
+   hero's bottom edge: the rings belong to the hero and do not run on into the next section. */
+section[data-track-section="hero"]::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:-84px;height:calc(100% + 84px);pointer-events:none;
+  background:
+    radial-gradient(circle at 101vw 1.5svh,#f6f9ff 0 15vw,#e4edfd calc(15vw + .2vw) 23.5vw,transparent calc(23.5vw + .2vw)),
+    radial-gradient(circle at -2vw calc(100% + 4vw),#f6f9ff 0 17vw,#e4edfd calc(17vw + .2vw) 26.5vw,transparent calc(26.5vw + .2vw))}
+
+/* At the very top of the page the navbar's frosted layer is cleared so the rings show straight through it. */
+nav.sticky.top-0 header div.absolute.inset-0{transition:background-color .25s ease,backdrop-filter .25s ease,-webkit-backdrop-filter .25s ease}
+html[data-hh-top] nav.sticky.top-0 header div.absolute.inset-0{background-color:transparent !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+
+/* First screen shows only the hero, its content centred; scrolling brings in the next section.
+   84px = the space the page keeps above the hero (navbar + padding). min-height, not height: on a window too short for
+   the content, the hero simply grows. The negative margin trims the gap to the next section so it isn't a long blank scroll.
+   padding-top is removed (the page gave the hero 32px) and padding-bottom is set so the centred content sits slightly higher: the gap
+   from the top of the SCREEN to the pill then equals the gap from the phone box to the bottom of the screen (the navbar's 84px
+   would otherwise make the top gap look bigger). 50px / 38px are measured, not derived: they absorb the page's invisible
+   one-line space under the phone box. */
+section[data-track-section="hero"]{min-height:calc(100vh - 84px);min-height:calc(100svh - 84px);justify-content:center;margin-bottom:-60px;padding-top:0;padding-bottom:38px}
+@media (min-width:768px){section[data-track-section="hero"]{margin-bottom:-120px;padding-bottom:50px}}

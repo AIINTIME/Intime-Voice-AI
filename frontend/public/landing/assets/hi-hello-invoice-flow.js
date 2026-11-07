@@ -56,7 +56,6 @@
 
   var FLOWS = [
     { label: 'Invoice and payment follow-up workflow',
-      warm: true,
       trig: { icon: 'cal', title: 'New Invoice', sub: 'from billing system', fields: [['When', 'Payment is not received'], ['After', 'Due date + 3 days']] },
       ai: { tabs: [['call', 'Call'], ['mail', 'Email'], ['sms', 'SMS']], action: 'Send payment reminder', msg: 'Hi {{customer_name}}, your invoice #{{invoice_no}} for ₹{{amount}} is due. Would you like to make the payment now?' },
       cond: { title: 'Payment Status', rows: [['if', 'payment_status', 'equals', 'Paid', 'paid'], ['Else', 'payment_status', 'equals', 'Unpaid', 'unpaid']] },
@@ -75,7 +74,6 @@
         { head: 'Nurture Lead', big: 'usersBig', title: 'Keep in Touch', sub: 'Nurture and re-engage later', kind: 'm', items: [['clock', 'Send property updates (weekly)'], ['mail', 'Share new listings & offers'], ['refresh', 'Follow up after 7 days']] }
       ] },
     { label: 'Customer support workflow',
-      sage: true,
       trig: { icon: 'headset', title: 'New Customer Support Request', sub: 'from chat / email / web form', fields: [['Channel', 'Any (Chat, Email, Web)']] },
       ai: { tabs: [['sms', 'Chat'], ['mail', 'Email'], ['call', 'Call']], action: 'Understand & Assist', msg: 'Hi {{customer_name}}, how can I help you today? I can assist with your order, account, refund, or technical issue.' },
       cond: { title: 'Issue Classification', rows: [['if', 'intent', 'equals', 'Common Issue', 'good'], ['Else', 'intent', 'equals', 'Complex Issue', 'warn']] },
@@ -85,7 +83,6 @@
         { head: 'Escalate to Human', big: 'usersBig', title: 'Create Support Ticket', sub: 'Handoff to the right team', kind: 'm', items: [['ticket', 'Create and assign a ticket (e.g., Billing / Technical / Account)'], ['users', 'Add conversation summary'], ['bellO', 'Notify the support team'], ['clock', 'Follow up until resolution']] }
       ] },
     { label: 'Admissions workflow',
-      orange: true,
       trig: { icon: 'grad', title: 'New Admission Enquiry', sub: 'from website / phone / WhatsApp', fields: [['Source', 'Any (Form, Call, Chat, WhatsApp)']] },
       ai: { tabs: [['call', 'Call'], ['mail', 'Email'], ['wa', 'WhatsApp']], action: 'Engage & Guide Applicant', msg: 'Hi {{name}}, I can help you with course details, eligibility, application process, fees and important dates.' },
       cond: { title: 'Application Status', rows: [['if', 'application_submitted', 'equals', 'Yes', 'good'], ['Else', 'application_submitted', 'equals', 'No', 'warn']] },
@@ -105,18 +102,18 @@
   var ART =
     '<div class="hh-art-scene">' +
       '<span class="hh-rring" style="left:49.742%;top:42.323%;width:46%"></span><span class="hh-rring r2" style="left:49.742%;top:42.323%;width:46%"></span>' +
-      '<img class="hh-e hh-csbase" src="' + AR + 'ref-base.webp?v=2" alt="" style="inset:0;width:100%;height:100%;--ed:0s">' +
-      '<div class="hh-e hh-rw hh-wshine hh-wl" style="left:6.718%;top:45.571%;width:17.829%;height:19.587%;--ed:.3s;--m:url(' + AR + 'ref-waveL.webp?v=2)"><img src="' + AR + 'ref-waveL.webp?v=2" alt=""></div>' +
-      '<div class="hh-e hh-rw hh-wshine hh-wr" style="left:69.444%;top:27.362%;width:22.287%;height:25.984%;--ed:.4s;--m:url(' + AR + 'ref-waveR.webp?v=2)"><img src="' + AR + 'ref-waveR.webp?v=2" alt=""></div>' +
+      '<img class="hh-e hh-csbase" src="' + AR + 'ref-base.webp?v=3" alt="" style="inset:0;width:100%;height:100%;--ed:0s">' +
+      '<div class="hh-e hh-rw hh-wshine hh-wl" style="left:6.718%;top:45.571%;width:17.829%;height:19.587%;--ed:.3s;--m:url(' + AR + 'ref-waveL.webp?v=3)"><img src="' + AR + 'ref-waveL.webp?v=3" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-wshine hh-wr" style="left:69.444%;top:27.362%;width:22.287%;height:25.984%;--ed:.4s;--m:url(' + AR + 'ref-waveR.webp?v=3)"><img src="' + AR + 'ref-waveR.webp?v=3" alt=""></div>' +
       '<i class="hh-rdot" style="left:50.129%;top:7.185%;width:1.292%;aspect-ratio:1;animation-delay:0.0s"></i>' +
       '<i class="hh-rdot hh-hollow" style="left:31.331%;top:23.524%;width:1.421%;aspect-ratio:1;animation-delay:0.6s"></i>' +
       '<i class="hh-rdot hh-hollow" style="left:74.548%;top:37.697%;width:1.292%;aspect-ratio:1;animation-delay:1.2s"></i>' +
       '<i class="hh-rdot" style="left:23.773%;top:72.539%;width:1.163%;aspect-ratio:1;animation-delay:1.8s"></i>' +
       '<i class="hh-rdot" style="left:49.742%;top:93.602%;width:1.163%;aspect-ratio:1;animation-delay:2.4s"></i>' +
-      '<div class="hh-e hh-rw hh-flagw" style="left:48.966%;top:50.689%;width:3.488%;height:3.445%;--ed:.9s;--fo:11.111%"><img src="' + AR + 'ref-flag.webp?v=2" alt=""></div>' +
-      '<div class="hh-e hh-rw hh-tile" style="left:43.863%;top:32.776%;width:12.145%;height:11.22%;--ed:.5s;--bd:4.4s;--bdl:.1s"><img src="' + AR + 'ref-cap.webp?v=2" alt=""></div>' +
-      '<div class="hh-e hh-rw hh-tile" style="left:24.354%;top:43.602%;width:15.31%;height:23.327%;--ed:.6s;--bd:5s;--bdl:.2s"><img src="' + AR + 'ref-person.webp?v=2" alt=""></div>' +
-      '<div class="hh-e hh-rw hh-tile" style="left:64.341%;top:14.075%;width:20.22%;height:15.354%;--ed:.8s;--bd:4.6s;--bdl:.7s"><img src="' + AR + 'ref-pill.webp?v=2" alt="">' +
+      '<div class="hh-e hh-rw hh-flagw" style="left:48.966%;top:50.689%;width:3.488%;height:3.445%;--ed:.9s;--fo:11.111%"><img src="' + AR + 'ref-flag.webp?v=3" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:43.863%;top:32.776%;width:12.145%;height:11.22%;--ed:.5s;--bd:4.4s;--bdl:.1s"><img src="' + AR + 'ref-cap.webp?v=3" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:24.354%;top:43.602%;width:15.31%;height:23.327%;--ed:.6s;--bd:5s;--bdl:.2s"><img src="' + AR + 'ref-person.webp?v=3" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:64.341%;top:14.075%;width:20.22%;height:15.354%;--ed:.8s;--bd:4.6s;--bdl:.7s"><img src="' + AR + 'ref-pill.webp?v=3" alt="">' +
         '<i class="hh-vb" style="left:25.879%;top:45.833%;width:2.236%;height:8.333%;animation-duration:0.70s;animation-delay:-0.00s"></i>' +
         '<i class="hh-vb" style="left:32.268%;top:43.91%;width:2.236%;height:11.538%;animation-duration:1.14s;animation-delay:-0.13s"></i>' +
         '<i class="hh-vb" style="left:38.658%;top:38.141%;width:2.236%;height:23.718%;animation-duration:0.92s;animation-delay:-0.26s"></i>' +
@@ -127,7 +124,7 @@
         '<i class="hh-vb" style="left:69.01%;top:44.551%;width:2.236%;height:10.897%;animation-duration:1.14s;animation-delay:-0.91s"></i>' +
         '<i class="hh-vb" style="left:75.559%;top:45.833%;width:2.236%;height:8.333%;animation-duration:0.92s;animation-delay:-1.04s"></i>' +
         '</div>' +
-      '<div class="hh-e hh-rw hh-tile hh-shine" style="left:57.429%;top:49.016%;width:21.77%;height:29.134%;--ed:1s;--bd:5.4s;--bdl:1.2s;--m:url(' + AR + 'ref-card.webp?v=2)"><img src="' + AR + 'ref-card.webp?v=2" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile hh-shine" style="left:57.429%;top:49.016%;width:21.77%;height:29.134%;--ed:1s;--bd:5.4s;--bdl:1.2s;--m:url(' + AR + 'ref-card.webp?v=3)"><img src="' + AR + 'ref-card.webp?v=3" alt=""></div>' +
     '</div>';
 
   var R = '/assets/hh-re-';
@@ -180,16 +177,16 @@
   var ART_CS =
     '<div class="hh-art-scene">' +
       '<span class="hh-rring" style="left:49.225%;top:47.244%"></span><span class="hh-rring r2" style="left:49.225%;top:47.244%"></span>' +
-      '<img class="hh-e hh-csbase" src="' + CS + 'ref-base.webp?v=1" alt="" style="inset:0;width:100%;height:100%;--ed:0s">' +
-      '<div class="hh-e hh-rw hh-wshine hh-wl" style="left:2.584%;top:35.925%;width:31.266%;height:37.795%;--ed:.3s;--m:url(' + CS + 'ref-waveL.webp?v=1)"><img src="' + CS + 'ref-waveL.webp?v=1" alt=""></div>' +
-      '<div class="hh-e hh-rw hh-wshine hh-wr" style="left:64.147%;top:19.882%;width:32.494%;height:30.61%;--ed:.4s;--m:url(' + CS + 'ref-waveR.webp?v=1)"><img src="' + CS + 'ref-waveR.webp?v=1" alt=""></div>' +
+      '<img class="hh-e hh-csbase" src="' + CS + 'ref-base.webp?v=2" alt="" style="inset:0;width:100%;height:100%;--ed:0s">' +
+      '<div class="hh-e hh-rw hh-wshine hh-wl" style="left:2.584%;top:35.925%;width:31.266%;height:37.795%;--ed:.3s;--m:url(' + CS + 'ref-waveL.webp?v=2)"><img src="' + CS + 'ref-waveL.webp?v=2" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-wshine hh-wr" style="left:64.147%;top:19.882%;width:32.494%;height:30.61%;--ed:.4s;--m:url(' + CS + 'ref-waveR.webp?v=2)"><img src="' + CS + 'ref-waveR.webp?v=2" alt=""></div>' +
       '<i class="hh-rdot" style="left:51.227%;top:11.811%;width:0.969%;aspect-ratio:1;animation-delay:0.0s"></i>' +
       '<i class="hh-rdot" style="left:33.463%;top:22.047%;width:0.969%;aspect-ratio:1;animation-delay:0.6s"></i>' +
       '<i class="hh-rdot" style="left:71.253%;top:39.173%;width:0.969%;aspect-ratio:1;animation-delay:1.2s"></i>' +
       '<i class="hh-rdot" style="left:47.351%;top:83.268%;width:0.969%;aspect-ratio:1;animation-delay:1.8s"></i>' +
       '<i class="hh-rdot" style="left:21.318%;top:74.213%;width:0.711%;aspect-ratio:1;animation-delay:2.4s"></i>' +
-      '<div class="hh-e hh-rw hh-sheetw hh-shine" style="left:29.522%;top:29.724%;width:45.672%;height:45.177%;--ed:.2s;--m:url(' + CS + 'ref-laptop.webp?v=1)"><img src="' + CS + 'ref-laptop.webp?v=1" alt=""></div>' +
-      '<div class="hh-e hh-rw hh-tile" style="left:26.55%;top:54.331%;width:12.08%;height:18.209%;--ed:.6s;--bd:5s;--bdl:.2s"><img src="' + CS + 'ref-person.webp?v=1" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-sheetw hh-shine" style="left:29.522%;top:29.724%;width:45.672%;height:45.177%;--ed:.2s;--m:url(' + CS + 'ref-laptop.webp?v=2)"><img src="' + CS + 'ref-laptop.webp?v=2" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:26.55%;top:54.331%;width:12.08%;height:18.209%;--ed:.6s;--bd:5s;--bdl:.2s"><img src="' + CS + 'ref-person.webp?v=2" alt=""></div>' +
       '<div class="hh-e hh-rw hh-tile" style="left:56.977%;top:19.882%;width:13.243%;height:15.157%;--ed:.8s;--bd:4.6s;--bdl:.7s"><img src="' + CS + 'ref-b1.webp?v=1" alt="">' +
         '<i class="hh-tdot" style="left:27.024%;top:40%;width:10.244%;aspect-ratio:1;animation-delay:0.00s"></i>' +
         '<i class="hh-tdot" style="left:45.561%;top:39.87%;width:10.244%;aspect-ratio:1;animation-delay:0.18s"></i>' +
@@ -209,23 +206,23 @@
   var ART_INV =
     '<div class="hh-art-scene">' +
       '<span class="hh-rring" style="left:49.018%;top:53.8%"></span><span class="hh-rring r2" style="left:49.018%;top:53.8%"></span>' +
-      '<img class="hh-e" src="' + IV + 'ref-base.webp?v=1" alt="" style="inset:0;width:100%;height:100%;--ed:0s">' +
+      '<img class="hh-e" src="' + IV + 'ref-base.webp?v=2" alt="" style="inset:0;width:100%;height:100%;--ed:0s">' +
       '<i class="hh-rdot" style="left:34.724%;top:7.2%;width:1.472%;aspect-ratio:1;animation-delay:0.0s"></i>' +
       '<i class="hh-rdot" style="left:26.258%;top:50.2%;width:0.982%;aspect-ratio:1;animation-delay:0.6s"></i>' +
       '<i class="hh-rdot" style="left:79.755%;top:81.2%;width:1.718%;aspect-ratio:1;animation-delay:1.2s"></i>' +
       '<i class="hh-rdot" style="left:26.871%;top:94.8%;width:1.718%;aspect-ratio:1;animation-delay:1.8s"></i>' +
-      '<div class="hh-e hh-rw hh-tile hh-shine" style="left:8.344%;top:8%;width:15.215%;height:26%;--ed:.4s;--bd:5s;--bdl:.3s;--m:url(' + IV + 'ref-cal.webp?v=1)"><img src="' + IV + 'ref-cal.webp?v=1" alt=""></div>' +
-      '<div class="hh-e hh-rw hh-tile" style="left:2.577%;top:53.6%;width:14.11%;height:26%;--ed:.5s;--bd:5.2s;--bdl:0s"><img src="' + IV + 'ref-mail.webp?v=1" alt=""></div>' +
-      '<div class="hh-e hh-rw hh-tile" style="left:75.828%;top:7.4%;width:13.988%;height:22%;--ed:.7s;--bd:4.6s;--bdl:.6s"><img src="' + IV + 'ref-voice.webp?v=1" alt="">' +
+      '<div class="hh-e hh-rw hh-tile hh-shine" style="left:8.344%;top:8%;width:15.215%;height:26%;--ed:.4s;--bd:5s;--bdl:.3s;--m:url(' + IV + 'ref-cal.webp?v=2)"><img src="' + IV + 'ref-cal.webp?v=2" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:2.577%;top:53.6%;width:14.11%;height:26%;--ed:.5s;--bd:5.2s;--bdl:0s"><img src="' + IV + 'ref-mail.webp?v=2" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:75.828%;top:7.4%;width:13.988%;height:22%;--ed:.7s;--bd:4.6s;--bdl:.6s"><img src="' + IV + 'ref-voice.webp?v=2" alt="">' +
         '<i class="hh-vb" style="left:33.772%;top:41.818%;width:4.386%;height:10.909%;animation-duration:0.70s;animation-delay:-0.00s"></i>' +
         '<i class="hh-vb" style="left:42.105%;top:35.455%;width:4.386%;height:23.636%;animation-duration:1.09s;animation-delay:-0.15s"></i>' +
         '<i class="hh-vb" style="left:50.439%;top:27.273%;width:4.386%;height:40%;animation-duration:0.83s;animation-delay:-0.30s"></i>' +
         '<i class="hh-vb" style="left:59.211%;top:35.455%;width:4.386%;height:23.636%;animation-duration:1.22s;animation-delay:-0.45s"></i>' +
         '<i class="hh-vb" style="left:68.86%;top:41.364%;width:4.386%;height:11.818%;animation-duration:0.96s;animation-delay:-0.60s"></i>' +
         '</div>' +
-      '<div class="hh-e hh-rw hh-tile hh-shine" style="left:79.018%;top:46.4%;width:17.791%;height:24.8%;--ed:1.1s;--bd:5.4s;--bdl:1.4s;--m:url(' + IV + 'ref-card.webp?v=1)"><img src="' + IV + 'ref-card.webp?v=1" alt=""></div>' +
-      '<div class="hh-e hh-rw hh-sheetw" style="left:24.417%;top:15.8%;width:49.202%;height:76%;--ed:.2s"><img src="' + IV + 'ref-sheet.webp?v=1" alt="">' +
-        '<img class="hh-rpaid" src="' + IV + 'ref-paid.webp?v=1" alt="" style="left:44.14%;top:68.947%;width:34.414%;height:16.053%"></div>' +
+      '<div class="hh-e hh-rw hh-tile hh-shine" style="left:79.018%;top:46.4%;width:17.791%;height:24.8%;--ed:1.1s;--bd:5.4s;--bdl:1.4s;--m:url(' + IV + 'ref-card.webp?v=2)"><img src="' + IV + 'ref-card.webp?v=2" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-sheetw" style="left:24.417%;top:15.8%;width:49.202%;height:76%;--ed:.2s"><img src="' + IV + 'ref-sheet.webp?v=2" alt="">' +
+        '<img class="hh-rpaid" src="' + IV + 'ref-paid.webp?v=2" alt="" style="left:44.14%;top:68.947%;width:34.414%;height:16.053%"></div>' +
     '</div>';
 
   var ARTS = [
@@ -247,7 +244,7 @@
       grid.children[0].appendChild(el); return { idx: a.idx, el: el };
     });
     var boxes = FLOWS.map(function (f) {
-      var box = document.createElement('div'); box.className = 'hh-inv' + (f.warm ? ' hh-warm' : '') + (f.sage ? ' hh-sage' : '') + (f.orange ? ' hh-orange' : ''); box.setAttribute('aria-label', f.label);
+      var box = document.createElement('div'); box.className = 'hh-inv'; box.setAttribute('aria-label', f.label);
       box.innerHTML = flow(f);        // static, trusted markup defined above
       col.appendChild(box); return box;
     });

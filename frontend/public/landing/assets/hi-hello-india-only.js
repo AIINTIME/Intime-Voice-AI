@@ -1,4 +1,4 @@
-/* Hero "Try an agent" box: India-only demo calls.
+/* Hero "Talk with Ola" box: India-only demo calls.
  *
  * The box is part of the compiled landing bundle (it was built for another product's demo agent
  * and an OTP flow our backend doesn't have). This script runs BEFORE that bundle's own submit
