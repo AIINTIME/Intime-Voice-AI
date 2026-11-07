@@ -13,6 +13,7 @@ from app.models.user import User
 from app.schemas.auth import (
     AuthResponse,
     ChangePasswordRequest,
+    ConsentRequest,
     LoginRequest,
     RefreshRequest,
     RegisterRequest,
@@ -21,9 +22,16 @@ from app.schemas.auth import (
     user_out,
 )
 from app.services import auth as auth_service
+from app.services import consent as consent_service
 from app.services.auth import AuthError, get_current_user
+from app.services.consent import ConsentStorageMissing
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+
+def _user(db: Session, user: User) -> UserOut:
+    """The person as the app sees them: profile, linked logins, and where they stand on the business-user agreement."""
+    return user_out(user, auth_service.linked_providers(db, user.id), consent_service.current_state(db, user.id))
 
 
 def _response(db: Session, user: User, pair: auth_service.TokenPair) -> AuthResponse:
@@ -31,7 +39,7 @@ def _response(db: Session, user: User, pair: auth_service.TokenPair) -> AuthResp
         access_token=pair.access_token,
         refresh_token=pair.refresh_token,
         expires_in=pair.expires_in,
-        user=user_out(user, auth_service.linked_providers(db, user.id)),
+        user=_user(db, user),
     )
 
 
@@ -80,7 +88,7 @@ def logout(body: RefreshRequest, db: Session = Depends(get_db)):
 
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return user_out(user, auth_service.linked_providers(db, user.id))
+    return _user(db, user)
 
 
 @router.patch("/me", response_model=UserOut)
@@ -90,7 +98,7 @@ def update_me(body: UpdateProfileRequest, user: User = Depends(get_current_user)
         raise HTTPException(status_code=422, detail="Enter your name.")
     user.name = name
     db.commit()
-    return user_out(user, auth_service.linked_providers(db, user.id))
+    return _user(db, user)
 
 
 @router.post("/change-password", response_model=AuthResponse)
@@ -107,3 +115,38 @@ def change_password(body: ChangePasswordRequest, request: Request, user: User = 
     pair = auth_service.issue_tokens(db, user, request=request)
     db.commit()
     return _response(db, user, pair)
+
+
+CONSENT_STORAGE_MISSING = (
+    "Consent can't be saved yet: the database update for it hasn't been applied. Ask an administrator to run the migration."
+)
+
+
+@router.post("/consent", response_model=UserOut)
+def accept_consent(body: ConsentRequest, request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Accepts the business-user agreement on behalf of an organisation: the box must be ticked and both fields filled in."""
+    organisation = " ".join(body.organisation_name.split())
+    designation = " ".join(body.designation.split())
+    if not body.agree:
+        raise HTTPException(status_code=422, detail="Tick the box to agree before continuing.")
+    if len(organisation) < 2:
+        raise HTTPException(status_code=422, detail="Enter your company or organisation name.")
+    if len(designation) < 2:
+        raise HTTPException(status_code=422, detail="Enter your designation (your role in the organisation).")
+    try:
+        consent_service.accept(db, user, organisation, designation, request)
+    except ConsentStorageMissing:
+        raise HTTPException(status_code=503, detail=CONSENT_STORAGE_MISSING)
+    db.commit()
+    return _user(db, user)
+
+
+@router.post("/consent/withdraw", response_model=UserOut)
+def withdraw_consent(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Withdraws the agreement. The app asks for it again at the next sign-in (the frontend signs the person out)."""
+    try:
+        consent_service.withdraw(db, user, request)
+    except ConsentStorageMissing:
+        raise HTTPException(status_code=503, detail=CONSENT_STORAGE_MISSING)
+    db.commit()
+    return _user(db, user)

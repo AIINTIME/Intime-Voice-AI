@@ -5,6 +5,7 @@ import { FormField, TextInput } from "@/features/settings/components/form-field"
 import { SettingsSection, SaveButton } from "@/features/settings/components/settings-section";
 import { Modal } from "@/components/ui/modal";
 import { useT } from "@/lib/i18n/language-provider";
+import { ConsentPanel } from "@/features/consent/consent-panel";
 import { changePassword, authErrorMessage, updateProfile } from "@/lib/auth/api";
 import { initials, useAuth } from "@/lib/auth/auth-context";
 
@@ -126,6 +127,8 @@ export function ProfileTab() {
           {saveError}
         </p>
       )}
+
+      <ConsentPanel variant="settings" />
 
       <Modal
         open={pwOpen}

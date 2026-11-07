@@ -13,13 +13,14 @@ from app.models.api_key import ApiAuditLog, ApiKey
 from app.models.developer_setting import DeveloperSetting
 from app.models.mcp_connection import McpConnection
 from app.models.campaign import Campaign, CampaignContact
-from app.models.user import AuthIdentity, RefreshToken, User
+from app.models.user import AuthIdentity, RefreshToken, User, UserConsent
 from app.models.support_ticket import SupportTicket, SupportTicketAttachment, SupportTicketComment, SupportTicketEvent
 
 __all__ = [
     "AuthIdentity",
     "RefreshToken",
     "User",
+    "UserConsent",
     "Campaign",
     "CampaignContact",
     "SupportTicket",

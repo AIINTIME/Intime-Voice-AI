@@ -41,6 +41,24 @@ class ChangePasswordRequest(CamelModel):
     new_password: str = Field(max_length=MAX_PASSWORD_LENGTH)
 
 
+class ConsentOut(CamelModel):
+    """Where this person stands on the business-user agreement."""
+
+    enabled: bool  # False only while the database update for consent hasn't been applied (nothing is enforced then)
+    accepted: bool  # accepted the current version and has not withdrawn
+    version: str  # the version that has to be accepted right now
+    accepted_at: datetime | None = None
+    withdrawn_at: datetime | None = None
+    organisation_name: str | None = None  # from the last acceptance
+    designation: str | None = None
+
+
+class ConsentRequest(CamelModel):
+    organisation_name: str = Field(max_length=200)
+    designation: str = Field(max_length=120)
+    agree: bool
+
+
 class UserOut(CamelModel):
     id: uuid.UUID
     email: str
@@ -54,6 +72,7 @@ class UserOut(CamelModel):
     providers: list[str]  # external logins linked to this account, e.g. ["google"]
     last_login_at: datetime | None = None
     created_at: datetime
+    consent: ConsentOut | None = None
 
 
 class AuthResponse(CamelModel):
@@ -64,7 +83,8 @@ class AuthResponse(CamelModel):
     user: UserOut
 
 
-def user_out(user, providers: list[str]) -> UserOut:
+def user_out(user, providers: list[str], consent=None) -> UserOut:
+    """`consent` is a services.consent.ConsentState (duck-typed here, so the schemas don't import the services)."""
     return UserOut(
         id=user.id,
         email=user.email,
@@ -78,4 +98,15 @@ def user_out(user, providers: list[str]) -> UserOut:
         providers=providers,
         last_login_at=user.last_login_at,
         created_at=user.created_at,
+        consent=ConsentOut(
+            enabled=consent.enabled,
+            accepted=consent.accepted,
+            version=consent.version,
+            accepted_at=consent.accepted_at,
+            withdrawn_at=consent.withdrawn_at,
+            organisation_name=consent.organisation_name,
+            designation=consent.designation,
+        )
+        if consent is not None
+        else None,
     )

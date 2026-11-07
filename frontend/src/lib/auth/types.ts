@@ -1,3 +1,18 @@
+/** Where the person stands on the "Corporate / Business User Consent & Declaration" (see features/consent). */
+export interface ConsentState {
+  /** False only while the database update for consent hasn't been applied: nothing is enforced then. */
+  enabled: boolean;
+  /** Accepted the current version and has not withdrawn it. */
+  accepted: boolean;
+  /** The version that has to be accepted right now. */
+  version: string;
+  acceptedAt: string | null;
+  withdrawnAt: string | null;
+  /** From the last acceptance (kept after a withdrawal, to pre-fill the form). */
+  organisationName: string | null;
+  designation: string | null;
+}
+
 /** The signed-in person, as returned by the backend (`/api/auth/me`). */
 export interface AuthUser {
   id: string;
@@ -15,6 +30,8 @@ export interface AuthUser {
   providers: string[];
   lastLoginAt: string | null;
   createdAt: string;
+  /** Absent when talking to a backend that doesn't know about consent yet. */
+  consent?: ConsentState | null;
 }
 
 /** Body of login / register / refresh / change-password responses. */

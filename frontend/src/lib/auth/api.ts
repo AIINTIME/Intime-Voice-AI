@@ -72,3 +72,13 @@ export async function changePassword(currentPassword: string, newPassword: strin
   saveSession(sessionFromResponse(res));
   return res.user;
 }
+
+/** Accepts the business-user agreement on behalf of an organisation. Returns the person with their new consent state. */
+export const acceptConsent = (organisationName: string, designation: string) =>
+  apiRequest<AuthUser>("/api/auth/consent", {
+    method: "POST",
+    body: JSON.stringify({ organisationName, designation, agree: true }),
+  });
+
+/** Withdraws the agreement. The caller signs the person out afterwards; it is asked for again at the next sign-in. */
+export const withdrawConsent = () => apiRequest<AuthUser>("/api/auth/consent/withdraw", { method: "POST" });

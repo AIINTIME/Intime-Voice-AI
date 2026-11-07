@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint, func, text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -86,4 +86,38 @@ class RefreshToken(Base):
     replaced_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     user_agent: Mapped[str | None] = mapped_column(String, nullable=True)
     ip: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# The agreement every signed-in person has to accept before using the app ("Corporate / Business User Consent &
+# Declaration"). Bump CONSENT_VERSION when its text changes materially: everyone is then asked to accept again.
+CONSENT_VERSION = "2026-11-07"
+CONSENT_ACCEPTED = "accepted"
+CONSENT_WITHDRAWN = "withdrawn"
+
+
+class UserConsent(Base):
+    """Append-only record of the business-user agreement: one row each time a person accepts it or withdraws it.
+
+    The newest row for a user is their current state; older rows are the history (what was agreed, for which
+    organisation, in which role, when and from where), so nothing is ever overwritten. `email` is a snapshot of the
+    account's email at that moment."""
+
+    __tablename__ = "user_consents"
+    __table_args__ = (
+        CheckConstraint("action in ('accepted', 'withdrawn')", name="ck_user_consents_action"),
+        Index("ix_user_consents_user_created", "user_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    version: Mapped[str] = mapped_column(String, nullable=False)  # which text of the agreement
+    action: Mapped[str] = mapped_column(String, nullable=False)  # "accepted" | "withdrawn"
+    organisation_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    designation: Mapped[str | None] = mapped_column(String, nullable=True)  # the person's role in that organisation
+    email: Mapped[str] = mapped_column(String, nullable=False)
+    ip: Mapped[str | None] = mapped_column(String, nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
