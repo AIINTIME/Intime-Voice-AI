@@ -48,11 +48,7 @@ export function ProfileCard({ user }: { user: AuthUser }) {
           </div>
         )}
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-2 rounded-full border border-white bg-white/80 px-3 py-1 text-[12.5px] font-semibold text-[#1646c9] shadow-[0_4px_14px_rgba(37,99,235,0.1)]">
-            <span className={`h-2 w-2 rounded-full ${user.isActive ? "bg-emerald-500" : "bg-slate-400"}`} aria-hidden="true" />
-            {user.roleLabel} · {user.isActive ? "Active" : "Inactive"}
-          </p>
-          <h1 id="profile-title" className="mt-2 truncate text-[28px] font-bold leading-tight tracking-tight text-[#0b1739] sm:text-[32px]">
+          <h1 id="profile-title" className="truncate text-[28px] font-bold leading-tight tracking-tight text-[#0b1739] sm:text-[32px]">
             {user.name}
           </h1>
           <p className="truncate text-[15.5px] text-slate-500">{user.email}</p>

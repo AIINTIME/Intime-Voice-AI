@@ -62,14 +62,35 @@
     slot.parentElement.insertBefore(a, slot);
   }
 
+  // Navbar "Log out": shown only to signed-in visitors (CSS keys it on html.hh-authed), next to "Get Started". It links to the app's
+  // /logout page, which signs out properly (server-side too) and brings the visitor back here. Re-added if React redraws the navbar.
+  function addLogOut() {
+    var gs = document.querySelector('header a[data-track-item="book_a_demo_cta"]');
+    if (!gs || !gs.parentElement) return;
+    if (gs.parentElement.querySelector('a[data-hh-logout]')) return;
+    var a = gs.cloneNode(false);
+    a.removeAttribute('target');
+    a.setAttribute('href', '/logout');
+    a.setAttribute('data-track-item', 'log_out_nav');
+    a.setAttribute('data-hh-logout', '');
+    a.textContent = 'Log out';
+    gs.parentElement.insertBefore(a, gs);
+  }
+
   var pending = false;
   function schedule() {
     if (pending) return;
     pending = true;
-    requestAnimationFrame(function () { pending = false; fixLinks(); addSignUp(); });
+    requestAnimationFrame(function () { pending = false; fixLinks(); addSignUp(); addLogOut(); });
   }
-  fixLinks(); addSignUp();
-  document.addEventListener('DOMContentLoaded', function () { fixLinks(); addSignUp(); });
+  fixLinks(); addSignUp(); addLogOut();
+  // "Log out" and "Sign up" are also in the page's HTML. If the page's own code redraws the navbar and drops them, put them back
+  // straight away (this observer's callback runs before the next paint), so a visitor never sees a button vanish and return.
+  new MutationObserver(function () {
+    if (!document.querySelector('a[data-hh-logout]')) addLogOut();
+    if (!document.querySelector('a[data-hh-signup]')) addSignUp();
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', function () { fixLinks(); addSignUp(); addLogOut(); });
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
 
   document.addEventListener('click', function (e) {

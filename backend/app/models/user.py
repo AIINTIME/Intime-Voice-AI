@@ -35,6 +35,9 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
     role: Mapped[str] = mapped_column(String, nullable=False, server_default=ROLE_USER)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    # Dashboard access switch, turned on by a super admin. Super admins always have the dashboard; Admin and User accounts only
+    # once this is on (until then the site shows them "View Profile" instead of "Get Started"). Off by default.
+    subscribed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     # Set once a provider (Google) has vouched that the owner controls this email.
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
