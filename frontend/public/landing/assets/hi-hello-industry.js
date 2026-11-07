@@ -65,6 +65,10 @@
   };
 
   var DATA = [
+    { key: 'healthcare', pill: 'Healthcare', tag: 'Healthcare operations',
+      title: 'An AI patient-service coordinator.',
+      text: 'Answer routine service questions from approved sources, coordinate appointments and send reminders. Medical advice and emergencies remain with qualified professionals.',
+      tiles: ['Patient enquiry', 'Approved guidance', 'Appointment', 'Human escalation'] },
     { key: 'manufacturing', pill: 'Manufacturing', tag: 'Manufacturing & distribution',
       title: 'An AI assistant for orders and receivables.',
       text: 'Retrieve permitted order and invoice information, coordinate customer follow-ups, capture responses and keep the appropriate team informed.',
@@ -73,10 +77,6 @@
       title: 'An AI property sales advisor.',
       text: 'Qualify buyer enquiries, use approved project information, organize site visits and synchronize permitted CRM updates.',
       tiles: ['Lead arrives', 'Buyer preferences', 'Schedule site visit', 'CRM follow-up'] },
-    { key: 'healthcare', pill: 'Healthcare', tag: 'Healthcare operations',
-      title: 'An AI patient-service coordinator.',
-      text: 'Answer routine service questions from approved sources, coordinate appointments and send reminders. Medical advice and emergencies remain with qualified professionals.',
-      tiles: ['Patient enquiry', 'Approved guidance', 'Appointment', 'Human escalation'] },
     { key: 'education', pill: 'Education', tag: 'Education & admissions',
       title: 'An AI admissions counsellor.',
       text: 'Answer course and admissions questions, speak in supported languages, capture interest and coordinate human counselling.',
@@ -288,7 +288,7 @@
   }
 
   function buildArt() {
-    var scenes = [sceneManufacturing, sceneRealEstate, sceneHealthcare, sceneEducation, sceneRetail, sceneFinance];
+    var scenes = [sceneHealthcare, sceneManufacturing, sceneRealEstate, sceneEducation, sceneRetail, sceneFinance]; // same order as DATA
     var out = '<svg viewBox="0 0 520 330" aria-hidden="true" focusable="false"><defs>' +
       '<linearGradient id="hhi-pt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6f9ff"/><stop offset="1" stop-color="#c8dbff"/></linearGradient>' +
       '<linearGradient id="hhi-ps" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bcd3fe"/><stop offset="1" stop-color="#93b5f8"/></linearGradient></defs>' +
@@ -371,7 +371,7 @@
       if (i === cur) return;
       cur = i;
       btns.forEach(function (b, k) { b.classList.toggle('hhi-on', k === i); b.setAttribute('aria-selected', k === i ? 'true' : 'false'); });
-      Array.prototype.forEach.call(scenes, function (g, k) { g.classList.toggle('hhi-act', k === i); }); art.classList.toggle('hhi-hc', i === 2);
+      Array.prototype.forEach.call(scenes, function (g, k) { g.classList.toggle('hhi-act', k === i); }); art.classList.toggle('hhi-hc', DATA[i].key === 'healthcare');
       clearTimeout(swapTimer);
       if (!animate) { fill(i); return; }
       panel.classList.add('hhi-swap');
@@ -380,6 +380,43 @@
     show(0, false);
 
     anchor.parentNode.insertBefore(sec, anchor.nextSibling);
+
+    // Every industry card is as tall as the tallest one, so switching tabs never changes its size.
+    // Measured with each tab's text in place; redone when the width changes or the font finishes loading.
+    function equalize() {
+      var keep = cur, tallest = 0;
+      panel.style.minHeight = '';
+      DATA.forEach(function (d, i) { fill(i); tallest = Math.max(tallest, panel.offsetHeight); });
+      fill(keep);
+      panel.style.minHeight = tallest + 'px';
+    }
+    // Fit the whole section (heading to card) inside the window: on shorter windows the illustration shrinks to the
+    // room that is left, and is dropped when there is no room for even a small one. The stacked mobile layout just scrolls.
+    var ART_RATIO = 520 / 330, ART_MIN = 96, eyebrow = wrap.querySelector('.hhi-eyebrow');
+    function fit() {
+      art.style.width = ''; art.style.display = '';
+      if (window.innerWidth < 900) return;
+      var hdr = document.querySelector('header');
+      var avail = window.innerHeight - (hdr ? hdr.getBoundingClientRect().bottom : 0) - 28; // below the navbar, minus a little air
+      var natural = art.offsetHeight;
+      var rest = panel.offsetTop + panel.offsetHeight - eyebrow.offsetTop - natural;       // everything except the illustration
+      var room = avail - rest;
+      if (room >= natural) return;
+      if (room < ART_MIN) { art.style.display = 'none'; return; }
+      art.style.width = Math.round(room * ART_RATIO) + 'px';
+    }
+    function layout() { equalize(); fit(); }
+
+    var eqTimer = null, eqWidth = window.innerWidth;
+    window.addEventListener('resize', function () {
+      clearTimeout(eqTimer);
+      eqTimer = setTimeout(function () {
+        if (window.innerWidth !== eqWidth) { eqWidth = window.innerWidth; equalize(); } // a height-only change doesn't reflow the card
+        fit();
+      }, 120);
+    });
+    layout();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
 
     // scroll-in reveal (everything staggers in once the section is on screen)
     var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -12,7 +12,7 @@ function Tile({ className, delay, children }: { className: string; delay: number
   );
 }
 
-/** The brand "H" standing on a glowing pedestal inside an orbit ring, with four floating feature tiles. */
+/** The official brand "H" mark standing on a glowing pedestal inside an orbit ring, with four floating feature tiles. */
 export function LoginIllustration() {
   return (
     <div aria-hidden="true" className="relative mx-auto h-[270px] w-[340px] max-w-full">
@@ -30,22 +30,6 @@ export function LoginIllustration() {
             <stop offset="0" stopColor="#7db2ff" stopOpacity="0.9" />
             <stop offset="1" stopColor="#7db2ff" stopOpacity="0" />
           </radialGradient>
-          <linearGradient id="li-left" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#3a72e6" />
-            <stop offset="1" stopColor="#173b9a" />
-          </linearGradient>
-          <linearGradient id="li-right" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#78b4ff" />
-            <stop offset="1" stopColor="#2a62e0" />
-          </linearGradient>
-          <linearGradient id="li-arch" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#f2f7ff" stopOpacity="0.95" />
-            <stop offset="1" stopColor="#9ec5ff" stopOpacity="0.75" />
-          </linearGradient>
-          <linearGradient id="li-shine" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#fff" stopOpacity="0.55" />
-            <stop offset="0.5" stopColor="#fff" stopOpacity="0" />
-          </linearGradient>
           <filter id="li-blur" x="-20%" y="-50%" width="140%" height="200%">
             <feGaussianBlur stdDeviation="6" />
           </filter>
@@ -67,17 +51,16 @@ export function LoginIllustration() {
         <ellipse cx="170" cy="211" rx="66" ry="14" fill="#e9f2ff" />
         <ellipse cx="170" cy="211" rx="66" ry="14" stroke="#8fb9ff" strokeOpacity="0.7" strokeWidth="1.5" />
 
-        {/* the H mark, standing on the pedestal */}
-        <g transform="translate(103 76) scale(0.43)" filter="url(#li-shadow)">
-          <rect x="8" y="8" width="87" height="310" rx="43.5" fill="url(#li-left)" />
-          <rect x="226" y="8" width="87" height="310" rx="43.5" fill="url(#li-right)" />
-          <path
-            d="M67 170 C 100 110, 140 80, 165 80 C 200 80, 240 115, 267 150 L267 232 C 240 200, 200 168, 165 168 C 130 168, 100 200, 67 232 Z"
-            fill="url(#li-arch)"
-          />
-          <rect x="8" y="8" width="87" height="310" rx="43.5" fill="url(#li-shine)" />
-          <rect x="226" y="8" width="87" height="310" rx="43.5" fill="url(#li-shine)" />
-        </g>
+        {/* the brand H mark (cropped from the official logo), standing on the pedestal */}
+        <image
+          href="/brand/hi-hello-mark.png"
+          x="100"
+          y="78"
+          width="140"
+          height="135"
+          preserveAspectRatio="xMidYMax meet"
+          filter="url(#li-shadow)"
+        />
       </svg>
 
       <Tile className="left-[9%] top-[8%]" delay={0.2}>

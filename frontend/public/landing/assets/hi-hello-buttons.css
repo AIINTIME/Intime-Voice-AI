@@ -52,28 +52,8 @@ section[data-track-section="hero"] form{
   border-color:#dbe7fb;
 }
 
-/* Support / call widget (third-party, styled inline) */
-#ringg_ai_container [data-ringg="widget-root"]{
-  --widget-primary:#10408f !important;
-  --widget-text:#142b55 !important;
-  border-color:#d9e5f8 !important;
-}
-#ringg_ai_container [data-ringg="trigger-button"],
-#ringg_ai_container [data-ringg="start-chat-button"],
-#ringg_ai_container [data-ringg="start-call-button"]{
-  background:linear-gradient(135deg,#10408f 0%,#0a2557 100%) !important;
-  color:#fff !important;
-}
-#ringg_ai_container [data-ringg="trigger-button"]{
-  box-shadow:0 10px 24px -4px rgba(16,64,143,.45) !important;
-}
-#ringg_ai_container [data-ringg="header-title"]{color:#142b55 !important}
-#ringg_ai_container [data-ringg="header-logo"]{
-  background:#fff url(/assets/favicon.svg) center/62% no-repeat !important;
-  border:1px solid #d9e5f8;
-}
-#ringg_ai_container [data-ringg="header-logo-image"]{opacity:0 !important}
-#ringg_ai_container [data-ringg="legal-disclaimer"]{display:none !important}
+/* Third-party "Open call widget" button and panel (Ringg): hidden. It is compiled into the page bundle, so it can't be unmounted from here. */
+#ringg_ai_container{display:none !important}
 
 /* "Log in" button is shown (frontend only, no auth backend); "Sign up" stays hidden */
 a[data-track-item="sign_up_cta"]{display:none !important}

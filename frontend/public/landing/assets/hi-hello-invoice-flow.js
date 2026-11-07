@@ -56,6 +56,7 @@
 
   var FLOWS = [
     { label: 'Invoice and payment follow-up workflow',
+      warm: true,
       trig: { icon: 'cal', title: 'New Invoice', sub: 'from billing system', fields: [['When', 'Payment is not received'], ['After', 'Due date + 3 days']] },
       ai: { tabs: [['call', 'Call'], ['mail', 'Email'], ['sms', 'SMS']], action: 'Send payment reminder', msg: 'Hi {{customer_name}}, your invoice #{{invoice_no}} for ₹{{amount}} is due. Would you like to make the payment now?' },
       cond: { title: 'Payment Status', rows: [['if', 'payment_status', 'equals', 'Paid', 'paid'], ['Else', 'payment_status', 'equals', 'Unpaid', 'unpaid']] },
@@ -74,6 +75,7 @@
         { head: 'Nurture Lead', big: 'usersBig', title: 'Keep in Touch', sub: 'Nurture and re-engage later', kind: 'm', items: [['clock', 'Send property updates (weekly)'], ['mail', 'Share new listings & offers'], ['refresh', 'Follow up after 7 days']] }
       ] },
     { label: 'Customer support workflow',
+      sage: true,
       trig: { icon: 'headset', title: 'New Customer Support Request', sub: 'from chat / email / web form', fields: [['Channel', 'Any (Chat, Email, Web)']] },
       ai: { tabs: [['sms', 'Chat'], ['mail', 'Email'], ['call', 'Call']], action: 'Understand & Assist', msg: 'Hi {{customer_name}}, how can I help you today? I can assist with your order, account, refund, or technical issue.' },
       cond: { title: 'Issue Classification', rows: [['if', 'intent', 'equals', 'Common Issue', 'good'], ['Else', 'intent', 'equals', 'Complex Issue', 'warn']] },
@@ -83,6 +85,7 @@
         { head: 'Escalate to Human', big: 'usersBig', title: 'Create Support Ticket', sub: 'Handoff to the right team', kind: 'm', items: [['ticket', 'Create and assign a ticket (e.g., Billing / Technical / Account)'], ['users', 'Add conversation summary'], ['bellO', 'Notify the support team'], ['clock', 'Follow up until resolution']] }
       ] },
     { label: 'Admissions workflow',
+      orange: true,
       trig: { icon: 'grad', title: 'New Admission Enquiry', sub: 'from website / phone / WhatsApp', fields: [['Source', 'Any (Form, Call, Chat, WhatsApp)']] },
       ai: { tabs: [['call', 'Call'], ['mail', 'Email'], ['wa', 'WhatsApp']], action: 'Engage & Guide Applicant', msg: 'Hi {{name}}, I can help you with course details, eligibility, application process, fees and important dates.' },
       cond: { title: 'Application Status', rows: [['if', 'application_submitted', 'equals', 'Yes', 'good'], ['Else', 'application_submitted', 'equals', 'No', 'warn']] },
@@ -95,75 +98,141 @@
 
   var A = '/assets/hh-adm-';
   function sp(l, tp, s, d) { return '<span class="hh-sp" style="left:' + l + '%;top:' + tp + '%;width:' + s + 'px;height:' + s + 'px;animation-delay:' + d + 's"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 0l2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z"/></svg></span>'; }
+  var AR = '/assets/hh-adm-';
+  // "Admissions": the supplied illustration, cut into layers (assets/hh-adm-ref-*.webp) so every element moves on its own:
+  // the cap bobs, the flag waves, the tiles float, the voice pill plays, signal runs along the waves, rings radiate from
+  // the arch and the nodes on the orbit pulse. The pale background of the picture is transparent, so it blends into the page.
   var ART =
     '<div class="hh-art-scene">' +
-      '<img class="hh-base" src="' + A + 'base.png?v=5" alt="">' +
-      '<span class="hh-ring"></span><span class="hh-ring r2"></span>' +
-      '<img class="hh-e hh-cloud" src="' + A + 'cloud.png?v=5" alt="" style="left:12.172%;top:16.085%;width:24.345%;height:12.403%;--ed:1s">' +
-      '<img class="hh-e hh-flag" src="' + A + 'flag.png?v=5" alt="" style="left:47.004%;top:18.992%;width:9.551%;height:8.333%;--ed:1.1s">' +
-      '<img class="hh-e hh-plant" src="' + A + 'plant.png?v=5" alt="" style="left:4.869%;top:50.581%;width:23.783%;height:24.225%;--ed:0.5s">' +
-      '<img class="hh-e hh-win" src="' + A + 'w0.png?v=5" alt="" style="left:20.974%;top:47.868%;width:5.805%;height:8.333%;--ed:0.2s;animation-delay:0s">' +
-      '<img class="hh-e hh-win" src="' + A + 'w1.png?v=5" alt="" style="left:27.154%;top:47.868%;width:5.805%;height:8.333%;--ed:0.2s;animation-delay:1.4s">' +
-      '<img class="hh-e hh-win" src="' + A + 'w2.png?v=5" alt="" style="left:61.798%;top:47.868%;width:5.805%;height:8.333%;--ed:0.2s;animation-delay:2.6s">' +
-      '<img class="hh-e hh-win" src="' + A + 'w3.png?v=5" alt="" style="left:67.603%;top:47.868%;width:5.805%;height:7.946%;--ed:0.2s;animation-delay:0.7s">' +
-      '<img class="hh-e hh-win" src="' + A + 'w4.png?v=5" alt="" style="left:27.154%;top:58.14%;width:5.618%;height:8.527%;--ed:0.2s;animation-delay:2.0s">' +
-      '<img class="hh-e hh-win" src="' + A + 'w5.png?v=5" alt="" style="left:61.798%;top:58.14%;width:5.618%;height:8.527%;--ed:0.2s;animation-delay:3.2s">' +
-      '<img class="hh-e hh-win" src="' + A + 'w6.png?v=5" alt="" style="left:20.787%;top:58.333%;width:5.993%;height:8.721%;--ed:0.2s;animation-delay:3.8s">' +
-      '<img class="hh-e hh-card" src="' + A + 'card.png?v=5" alt="" style="left:64.794%;top:52.132%;width:26.779%;height:28.876%;--ed:0.7s">' +
-      '<div class="hh-e hh-rob" style="left:27.903%;top:52.907%;width:38.577%;height:37.597%;--ed:.1s"><img src="' + A + 'rob.png?v=5" alt=""><span class="hh-eye" style="left:42.718%;top:43.299%;width:13.592%;height:10.309%"></span><span class="hh-eye" style="left:64.078%;top:43.299%;width:13.592%;height:10.309%"></span></div>' +
-      '<img class="hh-e hh-bub" src="' + A + 'bub.png?v=5" alt="" style="left:62.36%;top:14.341%;width:26.592%;height:25.581%;--ed:0.9s">' +
-      sp(88.2, 14.7, 15, 0) + sp(61.8, 13.6, 10, 1.1) + sp(92.7, 50.8, 12, 2.1) + sp(26.2, 58, 11, .6) + sp(43.4, 15.9, 9, 1.7) +
+      '<span class="hh-rring" style="left:49.742%;top:42.323%;width:46%"></span><span class="hh-rring r2" style="left:49.742%;top:42.323%;width:46%"></span>' +
+      '<img class="hh-e hh-csbase" src="' + AR + 'ref-base.webp?v=2" alt="" style="inset:0;width:100%;height:100%;--ed:0s">' +
+      '<div class="hh-e hh-rw hh-wshine hh-wl" style="left:6.718%;top:45.571%;width:17.829%;height:19.587%;--ed:.3s;--m:url(' + AR + 'ref-waveL.webp?v=2)"><img src="' + AR + 'ref-waveL.webp?v=2" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-wshine hh-wr" style="left:69.444%;top:27.362%;width:22.287%;height:25.984%;--ed:.4s;--m:url(' + AR + 'ref-waveR.webp?v=2)"><img src="' + AR + 'ref-waveR.webp?v=2" alt=""></div>' +
+      '<i class="hh-rdot" style="left:50.129%;top:7.185%;width:1.292%;aspect-ratio:1;animation-delay:0.0s"></i>' +
+      '<i class="hh-rdot hh-hollow" style="left:31.331%;top:23.524%;width:1.421%;aspect-ratio:1;animation-delay:0.6s"></i>' +
+      '<i class="hh-rdot hh-hollow" style="left:74.548%;top:37.697%;width:1.292%;aspect-ratio:1;animation-delay:1.2s"></i>' +
+      '<i class="hh-rdot" style="left:23.773%;top:72.539%;width:1.163%;aspect-ratio:1;animation-delay:1.8s"></i>' +
+      '<i class="hh-rdot" style="left:49.742%;top:93.602%;width:1.163%;aspect-ratio:1;animation-delay:2.4s"></i>' +
+      '<div class="hh-e hh-rw hh-flagw" style="left:48.966%;top:50.689%;width:3.488%;height:3.445%;--ed:.9s;--fo:11.111%"><img src="' + AR + 'ref-flag.webp?v=2" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:43.863%;top:32.776%;width:12.145%;height:11.22%;--ed:.5s;--bd:4.4s;--bdl:.1s"><img src="' + AR + 'ref-cap.webp?v=2" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:24.354%;top:43.602%;width:15.31%;height:23.327%;--ed:.6s;--bd:5s;--bdl:.2s"><img src="' + AR + 'ref-person.webp?v=2" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:64.341%;top:14.075%;width:20.22%;height:15.354%;--ed:.8s;--bd:4.6s;--bdl:.7s"><img src="' + AR + 'ref-pill.webp?v=2" alt="">' +
+        '<i class="hh-vb" style="left:25.879%;top:45.833%;width:2.236%;height:8.333%;animation-duration:0.70s;animation-delay:-0.00s"></i>' +
+        '<i class="hh-vb" style="left:32.268%;top:43.91%;width:2.236%;height:11.538%;animation-duration:1.14s;animation-delay:-0.13s"></i>' +
+        '<i class="hh-vb" style="left:38.658%;top:38.141%;width:2.236%;height:23.718%;animation-duration:0.92s;animation-delay:-0.26s"></i>' +
+        '<i class="hh-vb" style="left:44.409%;top:43.269%;width:2.236%;height:13.462%;animation-duration:0.70s;animation-delay:-0.39s"></i>' +
+        '<i class="hh-vb" style="left:48.722%;top:38.141%;width:2.236%;height:23.077%;animation-duration:1.14s;animation-delay:-0.52s"></i>' +
+        '<i class="hh-vb" style="left:54.633%;top:28.526%;width:2.236%;height:42.949%;animation-duration:0.92s;animation-delay:-0.65s"></i>' +
+        '<i class="hh-vb" style="left:62.3%;top:38.782%;width:2.236%;height:22.436%;animation-duration:0.70s;animation-delay:-0.78s"></i>' +
+        '<i class="hh-vb" style="left:69.01%;top:44.551%;width:2.236%;height:10.897%;animation-duration:1.14s;animation-delay:-0.91s"></i>' +
+        '<i class="hh-vb" style="left:75.559%;top:45.833%;width:2.236%;height:8.333%;animation-duration:0.92s;animation-delay:-1.04s"></i>' +
+        '</div>' +
+      '<div class="hh-e hh-rw hh-tile hh-shine" style="left:57.429%;top:49.016%;width:21.77%;height:29.134%;--ed:1s;--bd:5.4s;--bdl:1.2s;--m:url(' + AR + 'ref-card.webp?v=2)"><img src="' + AR + 'ref-card.webp?v=2" alt=""></div>' +
     '</div>';
 
   var R = '/assets/hh-re-';
+  // "Real estate": the supplied illustration, cut into layers (assets/hh-re-ref-*.webp) so every element moves on its own: the
+  // tiles float, the voice bars play, the chart bars grow, the pin bobs, the text types, the tree sways, signal runs along
+  // the dotted waves, rings radiate from the house and the nodes pulse. The cream background is transparent (blends in).
+  var RR = '/assets/hh-re-';
   var ART_RE =
     '<div class="hh-art-scene">' +
-      '<img class="hh-base" src="' + R + 'base.webp?v=5" alt="">' +
-      '<span class="hh-ripple"></span><span class="hh-ripple r2"></span>' +
-      '<img class="hh-e hh-tree hh-treeL" src="' + R + 'treeL.webp?v=5" alt="" style="left:6.216%;top:48.911%;width:19.324%;height:33.237%;--ed:0.3s">' +
-      '<img class="hh-e hh-tree hh-treeR" src="' + R + 'treeR.webp?v=5" alt="" style="left:61.486%;top:54.862%;width:18.243%;height:27.141%;--ed:0.5s">' +
-      '<img class="hh-e hh-lights" src="' + R + 'lightsT.webp?v=5" alt="" style="left:30.27%;top:39.332%;width:22.703%;height:22.642%;--ed:0.2s;animation-delay:0s">' +
-      '<img class="hh-e hh-lights" src="' + R + 'lightsB.webp?v=5" alt="" style="left:28.378%;top:60.232%;width:31.757%;height:19.303%;--ed:0.2s;animation-delay:1.6s">' +
-      '<div class="hh-e hh-recard hh-shine" style="left:54.865%;top:29.028%;width:36.622%;height:21.48%;--ed:.8s;--m:url(' + R + 'card.webp?v=5)"><img src="' + R + 'card.webp?v=5" alt=""></div>' +
-      '<img class="hh-e hh-pin" src="' + R + 'pin.webp?v=5" alt="" style="left:69.324%;top:10.305%;width:14.595%;height:19.884%;--ed:1.1s">' +
-      sp(87, 12, 14, 0) + sp(62, 17, 10, 1.1) + sp(93, 41, 11, 2.1) + sp(31, 34, 9, .6) + sp(8, 52, 10, 1.7) + sp(83, 70, 9, 2.6) +
+      '<span class="hh-rring" style="left:50.576%;top:55.611%;width:46%"></span><span class="hh-rring r2" style="left:50.576%;top:55.611%;width:46%"></span>' +
+      '<img class="hh-e hh-csbase" src="' + RR + 'ref-base.webp?v=2" alt="" style="inset:0;width:100%;height:100%;--ed:0s">' +
+      '<div class="hh-e hh-rw hh-wshine hh-wl" style="left:3.009%;top:47.766%;width:31.114%;height:26.713%;--ed:.3s;--m:url(' + RR + 'ref-waveL.webp?v=2)"><img src="' + RR + 'ref-waveL.webp?v=2" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-wshine hh-wr" style="left:62.548%;top:27.011%;width:34.635%;height:27.309%;--ed:.4s;--m:url(' + RR + 'ref-waveR.webp?v=2)"><img src="' + RR + 'ref-waveR.webp?v=2" alt=""></div>' +
+      '<i class="hh-rdot" style="left:50.448%;top:13.406%;width:1.28%;aspect-ratio:1;animation-delay:0.0s"></i>' +
+      '<i class="hh-rdot hh-hollow" style="left:35.083%;top:22.145%;width:1.536%;aspect-ratio:1;animation-delay:0.5s"></i>' +
+      '<i class="hh-rdot hh-hollow" style="left:72.151%;top:46.077%;width:1.408%;aspect-ratio:1;animation-delay:0.9s"></i>' +
+      '<i class="hh-rdot" style="left:46.479%;top:85.501%;width:1.28%;aspect-ratio:1;animation-delay:1.4s"></i>' +
+      '<i class="hh-rdot" style="left:11.14%;top:48.461%;width:0.832%;aspect-ratio:1;animation-delay:1.8s"></i>' +
+      '<i class="hh-rdot" style="left:14.02%;top:56.207%;width:0.832%;aspect-ratio:1;animation-delay:2.2s"></i>' +
+      '<i class="hh-rdot" style="left:20.102%;top:60.079%;width:0.896%;aspect-ratio:1;animation-delay:2.7s"></i>' +
+      '<i class="hh-rdot" style="left:6.722%;top:70.606%;width:0.832%;aspect-ratio:1;animation-delay:3.1s"></i>' +
+      '<i class="hh-rdot" style="left:88.54%;top:28.699%;width:0.832%;aspect-ratio:1;animation-delay:3.6s"></i>' +
+      '<i class="hh-rdot" style="left:94.878%;top:37.835%;width:0.896%;aspect-ratio:1;animation-delay:4.0s"></i>' +
+      '<i class="hh-rdot" style="left:79.065%;top:45.482%;width:0.832%;aspect-ratio:1;animation-delay:4.5s"></i>' +
+      '<div class="hh-e hh-rw hh-tsway" style="left:58.963%;top:52.234%;width:8.003%;height:18.868%;--ed:.5s;--to:51.2%"><img src="' + RR + 'ref-tree.webp?v=2" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:21.895%;top:32.572%;width:12.868%;height:20.06%;--ed:.6s;--bd:5s;--bdl:.2s"><img src="' + RR + 'ref-voice.webp?v=2" alt="">' +
+        '<i class="hh-vb" style="left:27.612%;top:43.317%;width:3.98%;height:13.861%;animation-duration:0.70s;animation-delay:-0.00s"></i>' +
+        '<i class="hh-vb" style="left:37.562%;top:35.891%;width:3.98%;height:28.713%;animation-duration:1.09s;animation-delay:-0.17s"></i>' +
+        '<i class="hh-vb" style="left:47.761%;top:26.98%;width:3.98%;height:47.03%;animation-duration:0.83s;animation-delay:-0.34s"></i>' +
+        '<i class="hh-vb" style="left:57.214%;top:35.891%;width:3.98%;height:28.713%;animation-duration:1.22s;animation-delay:-0.51s"></i>' +
+        '<i class="hh-vb" style="left:67.164%;top:43.317%;width:3.98%;height:13.861%;animation-duration:0.96s;animation-delay:-0.68s"></i>' +
+        '</div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:57.17%;top:22.642%;width:21.127%;height:16.485%;--ed:.8s;--bd:4.8s;--bdl:.7s"><img src="' + RR + 'ref-card.webp?v=2" alt="">' +
+        '<i class="hh-tline" style="left:37.576%;top:33.133%;width:45.758%;height:3.614%;animation-delay:0.00s"></i>' +
+        '<i class="hh-tline" style="left:37.576%;top:48.795%;width:43.03%;height:3.012%;animation-delay:0.35s"></i>' +
+        '<i class="hh-tline" style="left:37.576%;top:63.253%;width:25.758%;height:3.012%;animation-delay:0.70s"></i>' +
+        '</div>' +
+      '<div class="hh-e hh-rw hh-rpin" style="left:59.859%;top:26.912%;width:3.905%;height:7.646%;--ed:1s"><img src="' + RR + 'ref-pin.webp?v=2" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:65.237%;top:59.384%;width:11.908%;height:18.57%;--ed:1.1s;--bd:5.4s;--bdl:1.3s"><img src="' + RR + 'ref-chart.webp?v=2" alt="">' +
+        '<i class="hh-cb" style="left:26.613%;top:54.011%;width:11.828%;height:18.182%;animation-delay:-0.00s"></i>' +
+        '<i class="hh-cb" style="left:44.086%;top:42.246%;width:11.828%;height:29.947%;animation-delay:-0.55s"></i>' +
+        '<i class="hh-cb" style="left:62.097%;top:28.877%;width:11.828%;height:43.316%;animation-delay:-1.10s"></i>' +
+        '</div>' +
     '</div>';
 
   var CS = '/assets/hh-cs-';
+  // "Customer support": the supplied illustration, cut into layers (assets/hh-cs-ref-*.webp) so every element moves on its
+  // own: laptop and tiles float, the chat bubbles type live, signal runs along the waves, a ring pulses from the headset and
+  // the nodes on the orbit pulse. The pale background of the picture is transparent, so it blends into the page.
   var ART_CS =
     '<div class="hh-art-scene">' +
-      '<img class="hh-base" src="' + CS + 'base.webp?v=6" alt="">' +
-      '<span class="hh-cring"></span><span class="hh-cring r2"></span>' +
-      '<img class="hh-e hh-keys" src="' + CS + 'keys.webp?v=6" alt="" style="left:30.827%;top:75.219%;width:51.504%;height:9.868%;--ed:.2s">' +
-      '<div class="hh-e hh-screen hh-shine" style="left:16.917%;top:29.386%;width:58.083%;height:50.219%;--ed:.2s;--m:url(' + CS + 'smask.webp?v=6)"></div>' +
-      '<img class="hh-e hh-cscard" src="' + CS + 'card.webp?v=6" alt="" style="left:7.519%;top:52.193%;width:21.429%;height:25.439%;--ed:.5s">' +
-      '<div class="hh-e hh-csrob" style="left:26.316%;top:23.465%;width:42.293%;height:44.079%;--ed:.1s"><img src="' + CS + 'rob.webp?v=6" alt=""><span class="hh-eye" style="left:43.111%;top:45.771%;width:14.667%;height:12.935%"></span><span class="hh-eye" style="left:65.333%;top:45.771%;width:14.667%;height:13.433%"></span></div>' +
-      '<div class="hh-e hh-csb1" style="left:53.008%;top:6.14%;width:26.692%;height:20.614%;--ed:.8s"><img src="' + CS + 'b1.webp?v=6" alt=""><span class="hh-dot" style="left:26.056%;top:35.106%;width:9.859%;height:14.894%;animation-delay:0.0s"></span><span class="hh-dot" style="left:45.775%;top:35.106%;width:9.155%;height:14.894%;animation-delay:0.18s"></span><span class="hh-dot" style="left:64.789%;top:35.106%;width:9.155%;height:14.894%;animation-delay:0.36s"></span></div>' +
-      '<div class="hh-e hh-csb2" style="left:71.053%;top:36.842%;width:19.925%;height:24.561%;--ed:1.1s"><img src="' + CS + 'b2.webp?v=6" alt=""><svg class="hh-chk" viewBox="0 0 44 33" style="left:31.132%;top:25.893%;width:41.509%;height:29.464%"><path pathLength="100" d="M4 17 L14 29 L40 4" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>' +
-      sp(82, 9, 14, 0) + sp(52, 8, 10, 1.1) + sp(93, 70, 11, 2.1) + sp(6, 36, 10, .6) + sp(30, 24, 9, 1.7) +
+      '<span class="hh-rring" style="left:49.225%;top:47.244%"></span><span class="hh-rring r2" style="left:49.225%;top:47.244%"></span>' +
+      '<img class="hh-e hh-csbase" src="' + CS + 'ref-base.webp?v=1" alt="" style="inset:0;width:100%;height:100%;--ed:0s">' +
+      '<div class="hh-e hh-rw hh-wshine hh-wl" style="left:2.584%;top:35.925%;width:31.266%;height:37.795%;--ed:.3s;--m:url(' + CS + 'ref-waveL.webp?v=1)"><img src="' + CS + 'ref-waveL.webp?v=1" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-wshine hh-wr" style="left:64.147%;top:19.882%;width:32.494%;height:30.61%;--ed:.4s;--m:url(' + CS + 'ref-waveR.webp?v=1)"><img src="' + CS + 'ref-waveR.webp?v=1" alt=""></div>' +
+      '<i class="hh-rdot" style="left:51.227%;top:11.811%;width:0.969%;aspect-ratio:1;animation-delay:0.0s"></i>' +
+      '<i class="hh-rdot" style="left:33.463%;top:22.047%;width:0.969%;aspect-ratio:1;animation-delay:0.6s"></i>' +
+      '<i class="hh-rdot" style="left:71.253%;top:39.173%;width:0.969%;aspect-ratio:1;animation-delay:1.2s"></i>' +
+      '<i class="hh-rdot" style="left:47.351%;top:83.268%;width:0.969%;aspect-ratio:1;animation-delay:1.8s"></i>' +
+      '<i class="hh-rdot" style="left:21.318%;top:74.213%;width:0.711%;aspect-ratio:1;animation-delay:2.4s"></i>' +
+      '<div class="hh-e hh-rw hh-sheetw hh-shine" style="left:29.522%;top:29.724%;width:45.672%;height:45.177%;--ed:.2s;--m:url(' + CS + 'ref-laptop.webp?v=1)"><img src="' + CS + 'ref-laptop.webp?v=1" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:26.55%;top:54.331%;width:12.08%;height:18.209%;--ed:.6s;--bd:5s;--bdl:.2s"><img src="' + CS + 'ref-person.webp?v=1" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:56.977%;top:19.882%;width:13.243%;height:15.157%;--ed:.8s;--bd:4.6s;--bdl:.7s"><img src="' + CS + 'ref-b1.webp?v=1" alt="">' +
+        '<i class="hh-tdot" style="left:27.024%;top:40%;width:10.244%;aspect-ratio:1;animation-delay:0.00s"></i>' +
+        '<i class="hh-tdot" style="left:45.561%;top:39.87%;width:10.244%;aspect-ratio:1;animation-delay:0.18s"></i>' +
+        '<i class="hh-tdot" style="left:64%;top:39.87%;width:10.244%;aspect-ratio:1;animation-delay:0.36s"></i>' +
+        '</div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:63.437%;top:41.732%;width:17.119%;height:18.898%;--ed:1s;--bd:5.4s;--bdl:1.2s"><img src="' + CS + 'ref-b2.webp?v=1" alt="">' +
+        '<i class="hh-tline" style="left:19.208%;top:27.24%;width:57.358%;height:4.688%;animation-delay:0.00s"></i>' +
+        '<i class="hh-tline" style="left:19.925%;top:41.406%;width:49.811%;height:4.167%;animation-delay:0.35s"></i>' +
+        '<i class="hh-tline" style="left:19.925%;top:54.479%;width:29.811%;height:4.167%;animation-delay:0.70s"></i>' +
+        '</div>' +
     '</div>';
 
   var IV = '/assets/hh-inv-';
+  // "Invoice & payment follow-up": the supplied illustration, cut into layers (assets/hh-inv-ref-*.webp) so every element
+  // moves on its own: the tiles float, the invoice sways, "Paid" pulses, the voice bars play, rings radiate from the invoice
+  // and the nodes on the orbit pulse. The cream background of the picture is transparent, so it blends into the page.
   var ART_INV =
     '<div class="hh-art-scene">' +
-      '<img class="hh-base" src="' + IV + 'base.webp?v=7" alt="">' +
-      '<span class="hh-pring"></span><span class="hh-pring r2"></span>' +
-      '<img class="hh-e hh-vplant" src="' + IV + 'plant.webp?v=7" alt="" style="left:4.111%;top:48.889%;width:15.889%;height:34.222%;--ed:0.3s;transform-origin:67.8% 69.3%">' +
-      '<img class="hh-e hh-tile hh-t-mail" src="' + IV + 'mail.webp?v=7" alt="" style="left:13.333%;top:36.444%;width:15.778%;height:16.593%;--ed:0.5s;--bd:5.2s;--bdl:0s">' +
-      '<img class="hh-e hh-tile hh-t-phone" src="' + IV + 'phone.webp?v=7" alt="" style="left:64.222%;top:12.889%;width:15.333%;height:18.963%;--ed:0.7s;--bd:4.6s;--bdl:.6s">' +
-      '<img class="hh-e hh-tile hh-t-sms" src="' + IV + 'sms.webp?v=7" alt="" style="left:75.333%;top:30.667%;width:15.556%;height:17.926%;--ed:0.9s;--bd:5.6s;--bdl:1.1s">' +
-      '<div class="hh-e hh-tile hh-calw" style="left:19.0%;top:12.889%;width:19.889%;height:22.37%;--ed:.4s;--bd:5s;--bdl:.3s"><img src="' + IV + 'cal.webp?v=7" alt=""><img class="hh-bell" src="' + IV + 'bell.webp?v=7" alt="" style="left:59.218%;top:43.709%;width:32.961%;height:42.384%"></div>' +
-      '<div class="hh-e hh-tile hh-cardw hh-shine" style="left:69.778%;top:53.481%;width:20.444%;height:21.63%;--ed:1.1s;--bd:5.4s;--bdl:1.4s;--m:url(' + IV + 'card.webp?v=7)"><img src="' + IV + 'card.webp?v=7" alt=""></div>' +
-      '<div class="hh-e hh-sheetw" style="left:37.222%;top:27.704%;width:31.889%;height:49.926%;--ed:.2s"><img src="' + IV + 'sheet.webp?v=7" alt=""><img class="hh-paid" src="' + IV + 'paid.webp?v=7" alt="" style="left:42.160%;top:77.151%;width:41.812%;height:16.617%"></div>' +
-      '<div class="hh-e hh-vrob" style="left:15.111%;top:51.556%;width:27.889%;height:32.741%;--ed:.1s"><img src="' + IV + 'rob.webp?v=7" alt=""><span class="hh-ieye" style="left:43.825%;top:42.081%;width:19.124%;height:12.217%"></span><span class="hh-ieye" style="left:67.729%;top:39.367%;width:17.530%;height:14.027%"></span><span class="hh-eq" style="left:54.980%;top:61.991%;width:1.992%;height:3.620%;animation-delay:-0.00s;animation-duration:0.70s"></span><span class="hh-eq" style="left:58.566%;top:59.729%;width:1.992%;height:7.240%;animation-delay:-0.17s;animation-duration:0.79s"></span><span class="hh-eq" style="left:62.151%;top:58.371%;width:2.390%;height:9.050%;animation-delay:-0.34s;animation-duration:0.88s"></span><span class="hh-eq" style="left:65.737%;top:55.204%;width:2.789%;height:14.027%;animation-delay:-0.51s;animation-duration:0.70s"></span><span class="hh-eq" style="left:70.120%;top:57.919%;width:2.390%;height:8.145%;animation-delay:-0.68s;animation-duration:0.79s"></span><span class="hh-eq" style="left:74.104%;top:59.729%;width:1.992%;height:4.072%;animation-delay:-0.85s;animation-duration:0.88s"></span></div>' +
-      sp(9, 12, 13, 0) + sp(47, 9, 10, 1.1) + sp(61, 24, 9, 1.6) + sp(94, 9, 12, .7) + sp(95, 56, 11, 2.1) + sp(6, 72, 10, 1.4) + sp(50, 93, 9, 2.4) +
+      '<span class="hh-rring" style="left:49.018%;top:53.8%"></span><span class="hh-rring r2" style="left:49.018%;top:53.8%"></span>' +
+      '<img class="hh-e" src="' + IV + 'ref-base.webp?v=1" alt="" style="inset:0;width:100%;height:100%;--ed:0s">' +
+      '<i class="hh-rdot" style="left:34.724%;top:7.2%;width:1.472%;aspect-ratio:1;animation-delay:0.0s"></i>' +
+      '<i class="hh-rdot" style="left:26.258%;top:50.2%;width:0.982%;aspect-ratio:1;animation-delay:0.6s"></i>' +
+      '<i class="hh-rdot" style="left:79.755%;top:81.2%;width:1.718%;aspect-ratio:1;animation-delay:1.2s"></i>' +
+      '<i class="hh-rdot" style="left:26.871%;top:94.8%;width:1.718%;aspect-ratio:1;animation-delay:1.8s"></i>' +
+      '<div class="hh-e hh-rw hh-tile hh-shine" style="left:8.344%;top:8%;width:15.215%;height:26%;--ed:.4s;--bd:5s;--bdl:.3s;--m:url(' + IV + 'ref-cal.webp?v=1)"><img src="' + IV + 'ref-cal.webp?v=1" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:2.577%;top:53.6%;width:14.11%;height:26%;--ed:.5s;--bd:5.2s;--bdl:0s"><img src="' + IV + 'ref-mail.webp?v=1" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-tile" style="left:75.828%;top:7.4%;width:13.988%;height:22%;--ed:.7s;--bd:4.6s;--bdl:.6s"><img src="' + IV + 'ref-voice.webp?v=1" alt="">' +
+        '<i class="hh-vb" style="left:33.772%;top:41.818%;width:4.386%;height:10.909%;animation-duration:0.70s;animation-delay:-0.00s"></i>' +
+        '<i class="hh-vb" style="left:42.105%;top:35.455%;width:4.386%;height:23.636%;animation-duration:1.09s;animation-delay:-0.15s"></i>' +
+        '<i class="hh-vb" style="left:50.439%;top:27.273%;width:4.386%;height:40%;animation-duration:0.83s;animation-delay:-0.30s"></i>' +
+        '<i class="hh-vb" style="left:59.211%;top:35.455%;width:4.386%;height:23.636%;animation-duration:1.22s;animation-delay:-0.45s"></i>' +
+        '<i class="hh-vb" style="left:68.86%;top:41.364%;width:4.386%;height:11.818%;animation-duration:0.96s;animation-delay:-0.60s"></i>' +
+        '</div>' +
+      '<div class="hh-e hh-rw hh-tile hh-shine" style="left:79.018%;top:46.4%;width:17.791%;height:24.8%;--ed:1.1s;--bd:5.4s;--bdl:1.4s;--m:url(' + IV + 'ref-card.webp?v=1)"><img src="' + IV + 'ref-card.webp?v=1" alt=""></div>' +
+      '<div class="hh-e hh-rw hh-sheetw" style="left:24.417%;top:15.8%;width:49.202%;height:76%;--ed:.2s"><img src="' + IV + 'ref-sheet.webp?v=1" alt="">' +
+        '<img class="hh-rpaid" src="' + IV + 'ref-paid.webp?v=1" alt="" style="left:44.14%;top:68.947%;width:34.414%;height:16.053%"></div>' +
     '</div>';
 
   var ARTS = [
-    { idx: 3, html: ART, ratio: '534/516' },   // Admissions
-    { idx: 0, html: ART_INV, ratio: '900/675' },   // Invoice & payment follow-up
-    { idx: 2, html: ART_CS, ratio: '532/456' },   // Customer support
-    { idx: 1, html: ART_RE, ratio: '740/689' }    // Real estate enquiry
+    { idx: 3, html: ART, ratio: '1548/1016', cls: 'hh-art-adm' },   // Admissions
+    { idx: 0, html: ART_INV, ratio: '815/500', cls: 'hh-art-inv' },   // Invoice & payment follow-up
+    { idx: 2, html: ART_CS, ratio: '1548/1016', cls: 'hh-art-cs' },   // Customer support
+    { idx: 1, html: ART_RE, ratio: '1562/1007', cls: 'hh-art-re' }    // Real estate enquiry
   ];
 
   var tries = 0;
@@ -173,12 +242,12 @@
     if (!col || btns.length < 1 || col.querySelector('.hh-inv')) return;
     col.classList.add('hh-invcol');
     var arts = ARTS.map(function (a) {
-      var el = document.createElement('div'); el.className = 'hh-art'; el.setAttribute('aria-hidden', 'true');
+      var el = document.createElement('div'); el.className = 'hh-art' + (a.cls ? ' ' + a.cls : ''); el.setAttribute('aria-hidden', 'true');
       el.style.aspectRatio = a.ratio; el.innerHTML = a.html;   // static, trusted markup defined above
       grid.children[0].appendChild(el); return { idx: a.idx, el: el };
     });
     var boxes = FLOWS.map(function (f) {
-      var box = document.createElement('div'); box.className = 'hh-inv'; box.setAttribute('aria-label', f.label);
+      var box = document.createElement('div'); box.className = 'hh-inv' + (f.warm ? ' hh-warm' : '') + (f.sage ? ' hh-sage' : '') + (f.orange ? ' hh-orange' : ''); box.setAttribute('aria-label', f.label);
       box.innerHTML = flow(f);        // static, trusted markup defined above
       col.appendChild(box); return box;
     });
@@ -204,6 +273,10 @@
     cur = currentIndex(); apply();
     var mo = new MutationObserver(check);
     btns.forEach(function (b) { mo.observe(b, { attributes: true, attributeFilter: ['class'] }); });
+    // "Customer support" is the first option in the row (see the stylesheet), so it is also the one selected when the page loads.
+    // Clicked after the observer above is attached, so the flow and artwork follow the selection.
+    var firstOption = null; btns.forEach(function (b) { if (/Customer support/.test(b.textContent)) firstOption = b; });
+    if (firstOption && firstOption.className.indexOf('button--primary') < 0) firstOption.click();
     if (window.IntersectionObserver) {
       new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting !== visible) { visible = e.isIntersecting; apply(); } }); }, { threshold: 0.2 }).observe(col);
     } else { visible = true; apply(); }

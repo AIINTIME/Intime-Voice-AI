@@ -1,36 +1,103 @@
 /* Replaces the footer content with the Hi & Hello footer */
 (function () {
-  var NAV = [
-    ['Platform', 'section[data-track-section="hero"]'],
-    ['Business workflows', 'section[data-track-view="workflows"]'],
-    ['Industries', 'section[data-track-view="industry_solutions"]'],
-    ['FAQ', 'section[data-track-view="faq"]']
+  // Contact details shown in the footer
+  var CONTACT = { email: 'support@intimeinc.co.in', phone: '+91 90385 72773', tel: '+919038572773' };
+
+  var SOCIAL = {
+    instagram: 'https://www.instagram.com/hiandhello.ai?srtk=MWNwMG05bzJjNDlzYQ%3D%3D&utm_source=qr',
+    facebook: 'https://www.facebook.com/profile.php?id=61596139793181'
+  };
+
+  // Link columns. Each link is [label, section selector on the landing page (or null), page path (or null)].
+  // A link with a selector scrolls to that section on the landing page; on other pages (pricing, contact sales) it opens /#section.
+  // A link with only a path opens that page. A link with neither is shown as plain text (not clickable) until its page exists.
+  var COLS = [
+    ['Platform', [
+      ['Overview', 'section[data-track-section="hero"]', '/'],
+      ['Product experience', 'section[data-track-view="use_cases"]'],
+      ['Workflows', 'section[data-track-view="workflows"]'],
+      ['Channels', 'section[data-track-view="omnichannel_banner"]'],
+      ['Industries', 'section[data-track-view="industry_solutions"]']
+    ]],
+    ['Explore', [
+      ['Pricing', null, '/pricing'],
+      ['FAQ', 'section[data-track-view="faq"]'],
+      ['Contact sales', null, '/contact-sales']
+    ]],
+    // Legal pages. An entry without a path is shown as plain text until its page exists:
+    // add the page's path as the 3rd value (e.g. ['Privacy Policy', null, '/privacy']).
+    ['Legal', [
+      ['Privacy Policy', null, '/privacy'],
+      ['Terms of Service', null, '/terms'],
+      ['Cookie Policy', null, '/cookies'],
+      ['DPDP', null, '/dpdp']
+    ]]
   ];
-  // on other pages (pricing, contact sales) the same footer is drawn into <div id="hh-site-footer">; its links then go to the landing page
-  var ABS = { 'Platform': '/', 'Business workflows': '/#workflows', 'Industries': '/#industries', 'FAQ': '/#faq' };
+
+  var ICON = {
+    send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+    mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+    phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+    up: '<path d="m18 15-6-6-6 6"/>',
+    instagram: '<rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>',
+    facebook: '<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>'
+  };
+  function svg(name, size) {
+    return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[name] + '</svg>';
+  }
+  function slug(s) { return s.toLowerCase().replace(/\s+/g, '-'); }
+  function smooth() { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'; }
+
+  function linkEl(it, abs) {
+    var sel = it[1], path = it[2];
+    if (!sel && !path) { var s = document.createElement('span'); s.className = 'hh-fsoon'; s.textContent = it[0]; return s; }
+    var a = document.createElement('a'); a.textContent = it[0];
+    if (!sel) { a.href = path; return a; }
+    if (abs) { a.href = path || '/#' + slug(it[0]); return a; }
+    a.href = '#' + slug(it[0]);
+    a.addEventListener('click', function (e) {
+      var t = document.querySelector(sel); if (!t) return; e.preventDefault();
+      if (path === '/') window.scrollTo({ top: 0, behavior: smooth() }); else t.scrollIntoView({ behavior: smooth(), block: 'start' });
+    });
+    return a;
+  }
+
+  // on other pages (pricing, contact sales) the same footer is drawn into <div id="hh-site-footer">; its section links then go to the landing page
   function build(abs) {
     var f = document.createElement('footer'); f.className = 'hh-footer'; f.setAttribute('data-hh-footer', '');
     var inner = document.createElement('div'); inner.className = 'hh-fi';
     inner.innerHTML =
-      '<div class="hh-ftop"><div>' +
-        '<a class="hh-flogo" href="/" aria-label="Hi &amp; Hello home"><img src="/brand/hi-hello-logo-light.png" alt="Hi &amp; Hello" width="158" height="50"></a>' +
-        '<p class="hh-ftag">AI That Interacts. AI That Executes.<br>An interaction platform connecting conversations, context and authorized business actions.</p>' +
-      '</div><nav class="hh-fnav" aria-label="Footer"></nav></div>' +
-      '<hr><div class="hh-fbot"><span>© 2026 INTIME IT Services Pvt. Ltd. All rights reserved. Hi &amp; Hello is a product of INTIME IT Services Pvt. Ltd.</span></div>';
-    var nav = inner.querySelector('.hh-fnav');
-    NAV.forEach(function (it) {
-      var a = document.createElement('a'); a.textContent = it[0];
-      if (/^https?:/.test(it[1])) { a.href = it[1]; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
-      else if (abs) a.href = ABS[it[0]] || '/';
-      else {
-        a.href = '#' + it[0].toLowerCase().replace(/\s+/g, '-');
-        a.addEventListener('click', function (e) {
-          var t = document.querySelector(it[1]); if (!t) return; e.preventDefault();
-          if (it[0] === 'Platform') window.scrollTo({ top: 0, behavior: 'smooth' }); else t.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-      }
-      nav.appendChild(a);
+      '<div class="hh-fmain">' +
+        '<div class="hh-fbrand">' +
+          '<a class="hh-flogo" href="/" aria-label="Hi &amp; Hello home"><img src="/brand/hi-hello-logo-light.png" alt="Hi &amp; Hello" width="158" height="50"></a>' +
+          '<p class="hh-ftag">AI That Interacts. AI That Executes.<br>An interaction platform connecting conversations, context and authorized business actions.</p>' +
+          '<div class="hh-fcontact">' +
+            '<a href="mailto:' + CONTACT.email + '">' + CONTACT.email + '</a>' +
+            '<a href="tel:' + CONTACT.tel + '">' + CONTACT.phone + '</a>' +
+          '</div>' +
+          '<div class="hh-fquick">' +
+            '<a href="/contact-sales" aria-label="Contact sales" title="Contact sales">' + svg('send', 18) + '</a>' +
+            '<a href="mailto:' + CONTACT.email + '" aria-label="Email us" title="Email us">' + svg('mail', 18) + '</a>' +
+            '<a href="tel:' + CONTACT.tel + '" aria-label="Call us" title="Call us">' + svg('phone', 18) + '</a>' +
+            '<span class="hh-fdiv" aria-hidden="true"></span>' +
+            '<a href="' + SOCIAL.instagram.replace(/&/g, '&amp;') + '" target="_blank" rel="noopener noreferrer" aria-label="Hi &amp; Hello on Instagram" title="Instagram">' + svg('instagram', 18) + '</a>' +
+            '<a href="' + SOCIAL.facebook + '" target="_blank" rel="noopener noreferrer" aria-label="Hi &amp; Hello on Facebook" title="Facebook">' + svg('facebook', 18) + '</a>' +
+          '</div>' +
+        '</div>' +
+        '<nav class="hh-fcols" aria-label="Footer"></nav>' +
+      '</div>' +
+      '<hr>' +
+      '<div class="hh-fbot"><span>© 2026 INTIME IT Services Pvt. Ltd. All rights reserved. Hi &amp; Hello is a product of INTIME IT Services Pvt. Ltd.</span>' +
+        '<button type="button" class="hh-fup">Back to top ' + svg('up', 14) + '</button></div>';
+    var nav = inner.querySelector('.hh-fcols');
+    COLS.forEach(function (col) {
+      var d = document.createElement('div'); d.className = 'hh-fcol';
+      var h = document.createElement('h3'); h.textContent = col[0]; d.appendChild(h);
+      var ul = document.createElement('ul');
+      col[1].forEach(function (it) { var li = document.createElement('li'); li.appendChild(linkEl(it, abs)); ul.appendChild(li); });
+      d.appendChild(ul); nav.appendChild(d);
     });
+    inner.querySelector('.hh-fup').addEventListener('click', function () { window.scrollTo({ top: 0, behavior: smooth() }); });
     f.appendChild(inner); return f;
   }
 

@@ -69,6 +69,7 @@ html:not(.hhv-failed) section[data-track-view="logo_strip"]{display:none !import
 .hhv-card.t3{--tx:#fff;--b0:#4a342e;--b1:#c4664a;--b2:#2a1f1c;--b3:#8c5848;--b4:#a99bff;--glow:rgba(120,70,55,.5);--dl:-5s}
 .hhv-card.t4{--b0:#e8efe9;--b1:#c9e6d6;--b2:#f5eee0;--b3:#d9dee3;--b4:#bfe0f2;--glow:rgba(140,190,170,.45);--dl:-11s}
 .hhv-card.t5{--b0:#f6ead9;--b1:#ffd5aa;--b2:#d6ecd8;--b3:#f4d9c9;--b4:#cde2f5;--glow:rgba(240,190,140,.5);--dl:-1s}
+.hhv-card.t6{--tx:#fff;--b0:#c2185b;--b1:#ff6fa5;--b2:#6a1b4d;--b3:#e8467c;--b4:#ffb3d1;--glow:rgba(225,60,120,.5);--dl:-6s}
 .hhv-card.p0{--x:0;--sc:1.04;z-index:3;cursor:default;border-color:rgba(255,255,255,.95);
   box-shadow:0 0 0 5px rgba(255,255,255,.55),0 0 0 6px var(--glow),0 28px 54px -20px var(--glow)}
 .hhv-card.p1{--x:1.06;--sc:.94;z-index:2}
