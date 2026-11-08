@@ -170,8 +170,8 @@ DEMO_VOICE_AGENTS: dict[str, str] = {
     "real-estate": "Real Estate Agent",
 }
 
-VOICE_SESSION_SECONDS = 120  # the landing popup ends the call after this
-VOICE_TOKEN_TTL_SECONDS = 180
+VOICE_SESSION_SECONDS = 180  # the landing popup ends the call after this
+VOICE_TOKEN_TTL_SECONDS = 300  # longer than the call, so a brief reconnect still works
 _VOICE_IP_LIMITS = [(6, 60 * 60)]
 _VOICE_GLOBAL_MAX_RECENT = 12  # sessions started in the last VOICE_TOKEN_TTL_SECONDS across all visitors
 

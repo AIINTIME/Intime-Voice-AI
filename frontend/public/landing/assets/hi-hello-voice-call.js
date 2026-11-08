@@ -12,7 +12,7 @@
 
   var API = '/api/public/demo-voice/';
   var LK_SRC = 'https://cdn.jsdelivr.net/npm/livekit-client@2.22.3/dist/livekit-client.umd.min.js';
-  var MAX_SECONDS = 120;
+  var MAX_SECONDS = 180;
 
   var room = null, timer = null, audioEls = [], sdkPromise = null, session = 0;
 
@@ -74,7 +74,7 @@
       '<button type="button" class="hh-vc-mute" hidden>Mute</button>' +
       '<button type="button" class="hh-vc-end" hidden>End call</button>' +
       '</div>' +
-      '<p class="hh-vc-note">Live AI demo, up to 2 minutes. Your browser will ask for microphone access.</p>' +
+      '<p class="hh-vc-note">Live AI demo, up to 3 minutes. Your browser will ask for microphone access.</p>' +
       '<button type="button" class="hh-vc-x" aria-label="Close">&times;</button></div>';
     document.body.appendChild(m);
     document.addEventListener('keydown', onKey, true);
