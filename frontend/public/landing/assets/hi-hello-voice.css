@@ -12,13 +12,19 @@ html:not(.hhv-failed) section[data-track-view="logo_strip"]{display:none !import
 
 /* ---------- top: headline (left) | divider | paragraph + buttons (right) ---------- */
 .hhv-top{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);align-items:center;gap:32px 0}
+/* Preserve the removed waveform's 44px height and 26px top margin. */
+.hhv-copy{padding-bottom:70px}
 .hhv-badge{display:inline-flex;align-items:center;gap:8px;margin:0 0 20px;padding:7px 14px;border-radius:999px;border:1px solid var(--blue-line);background:#fff;font-size:14px;font-weight:500;color:var(--ink);box-shadow:0 2px 8px rgba(65,137,245,.1)}
-.hhv-badge svg{width:16px;height:16px;color:var(--blue)}
+/* A small, swirling voice orb; transforms keep the pill's dimensions steady. */
+.hhv-badge-orb{position:relative;isolation:isolate;display:block;flex:0 0 16px;width:16px;height:16px;border-radius:50%;overflow:hidden;background:#7c94ff;box-shadow:0 0 7px rgba(65,137,245,.35);animation:hhv-orb-pulse 3s ease-in-out infinite}
+.hhv-badge-orb::before{content:"";position:absolute;inset:-35%;background:conic-gradient(from 0deg,#36d9ef,#6171ff,#ed91d6,#678bff,#36d9ef);filter:blur(2px);animation:hhv-orb-swirl 4s linear infinite}
+.hhv-badge-orb::after{content:"";position:absolute;inset:1px;border-radius:50%;background:radial-gradient(circle at 32% 25%,rgba(255,255,255,.95),transparent 46%),radial-gradient(circle at 70% 75%,rgba(157,244,255,.85),transparent 60%);box-shadow:inset 0 0 3px rgba(255,255,255,.6)}
+@keyframes hhv-orb-swirl{to{transform:rotate(360deg)}}
+@keyframes hhv-orb-pulse{0%,100%{transform:scale(.94);box-shadow:0 0 5px rgba(65,137,245,.25)}50%{transform:scale(1.06);box-shadow:0 0 9px rgba(111,101,245,.45)}}
 /* same heading style as the site's own sections: normal weight, tight tracking, 48px on desktop */
 .hhv-h{margin:0;font-size:30px;line-height:1.1;font-weight:400;letter-spacing:-.025em;color:var(--ink)}
 .hhv-accent{position:relative;display:inline-block;color:var(--blue);font-weight:600}
 .hhv-accent svg{position:absolute;left:2%;bottom:-10px;width:96%;height:12px;overflow:visible}
-.hhv-wave{width:100%;max-width:400px;height:44px;margin-top:26px}
 .hhv-side{padding-left:56px;border-left:1px solid var(--blue-line);max-width:680px}
 .hhv-p{margin:0;max-width:680px;font-size:20px;line-height:1.5;color:#4b5563}
 .hhv-br{display:none}
@@ -38,6 +44,21 @@ html:not(.hhv-failed) section[data-track-view="logo_strip"]{display:none !import
 .hhv-blue-btn:hover{filter:brightness(1.08);box-shadow:0 6px 16px rgba(37,99,235,.38)}
 
 /* ---------- carousel: three frosted cards, the middle one slightly larger ---------- */
+.hhv-agents-intro{display:flex;align-items:center;justify-content:center;gap:24px;margin:36px 0 0;font-size:clamp(16px,1.7vw,24px);line-height:1.4;font-weight:500;text-align:center;color:#0a2557}
+.hhv-agents-intro span{min-width:0;text-wrap:balance}
+.hhv-agents-intro strong{font-weight:600;color:#2563eb}
+.hhv-intro-wave{flex:0 0 clamp(44px,6.5vw,100px);width:clamp(44px,6.5vw,100px);height:40px;color:#2454ff}
+.hhv-intro-wave rect{transform-box:fill-box;transform-origin:center;animation:hhv-wave-pulse 1.5s ease-in-out infinite}
+.hhv-intro-wave rect:nth-child(2){animation-delay:-.2s}
+.hhv-intro-wave rect:nth-child(3){animation-delay:-.65s}
+.hhv-intro-wave rect:nth-child(4){animation-delay:-.35s}
+.hhv-intro-wave rect:nth-child(5){animation-delay:-1s}
+.hhv-intro-wave rect:nth-child(6){animation-delay:-.5s}
+.hhv-intro-wave rect:nth-child(7){animation-delay:-1.2s}
+.hhv-intro-wave rect:nth-child(8){animation-delay:-.8s}
+.hhv-intro-wave rect:nth-child(9){animation-delay:-.1s}
+.hhv-intro-wave:last-child rect{animation-duration:1.7s}
+@keyframes hhv-wave-pulse{0%,100%{transform:scaleY(.45)}35%{transform:scaleY(1)}65%{transform:scaleY(.65)}}
 .hhv-stage{position:relative;height:440px;margin-top:20px;overflow-x:clip;overflow-y:visible;outline:none}
 .hhv-card{--sg:0;--x:0;--sc:1;--tx:var(--ink);--glow:rgba(120,120,255,.4);--b0:#cdb8ff;--b1:#ff9bd8;--b2:#8fb2ff;--b3:#d6a8ff;--b4:#a6e0ff;
   position:absolute;left:50%;top:50%;width:31%;min-width:300px;height:360px;padding:34px 36px 0;border-radius:32px;text-align:left;overflow:hidden;isolation:isolate;
@@ -82,9 +103,9 @@ html:not(.hhv-failed) section[data-track-view="logo_strip"]{display:none !import
 .hhv-info{position:absolute;z-index:1;left:22px;right:22px;bottom:24px;min-height:98px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 16px 16px 20px;
   border-radius:26px;background:rgba(255,255,255,.68);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 22px -12px rgba(16,16,16,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .hhv-info p{margin:0;font-size:16px;line-height:1.35;color:var(--ink)}
-.hhv-play{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:50%;border:0;background:#fff;color:#0a2557;box-shadow:0 6px 16px rgba(10,37,87,.18)}
+.hhv-play{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:56px;height:56px;padding:0;border-radius:50%;border:0;background:#fff;color:#0a2557;box-shadow:0 6px 16px rgba(10,37,87,.18)}
 .hhv-play:hover{box-shadow:0 8px 20px rgba(65,137,245,.4)}
-.hhv-play svg{width:20px;height:20px;margin-left:3px}
+.hhv-play svg{display:block;flex-shrink:0;width:20px;height:20px;margin:0}
 
 /* side arrows */
 .hhv-arrow{position:absolute;top:50%;z-index:6;width:52px;height:52px;margin-top:-26px;border-radius:50%;border:1px solid #e5e7eb;background:#fff;color:#0a2557;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(16,16,16,.12);transition:transform .2s ease,box-shadow .2s ease}
@@ -109,7 +130,7 @@ html:not(.hhv-failed) section[data-track-view="logo_strip"]{display:none !import
 }
 @media (max-width:720px){
   .hhv{padding:48px 16px 48px}
-  .hhv-wave{max-width:300px}
+  .hhv-agents-intro{gap:12px;margin-top:28px}
   .hhv-card{width:84%;min-width:0;height:340px;padding:28px 26px 0}
   .hhv-card.p1{opacity:0;pointer-events:none}
   .hhv-card h3{font-size:26px}
@@ -117,4 +138,4 @@ html:not(.hhv-failed) section[data-track-view="logo_strip"]{display:none !import
   .hhv-arrow{width:44px;height:44px;margin-top:-22px}.hhv-prev{left:2px}.hhv-next{right:2px}
   .hhv-p{font-size:17px}.hhv-btn{height:44px;padding:0 20px}
 }
-@media (prefers-reduced-motion:reduce){.hhv-card{transition:none}.hhv-card::before{animation:none}}
+@media (prefers-reduced-motion:reduce){.hhv-card{transition:none}.hhv-card::before,.hhv-badge-orb,.hhv-badge-orb::before,.hhv-intro-wave rect{animation:none}}

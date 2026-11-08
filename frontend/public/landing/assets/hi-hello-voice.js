@@ -8,22 +8,21 @@
   var AGENTS = [], START = 1;
 
   var I = {
-    wave: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
     left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>',
     right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>',
     play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>'
   };
 
-  // thin waveform under the headline: tall in the middle, fading out to dots at both ends
-  function waveRow() {
-    var hs = [3, 3, 3, 4, 4, 6, 9, 14, 10, 20, 12, 26, 16, 44, 22, 34, 18, 12, 24, 14, 30, 16, 10, 20, 8, 12, 6, 5, 4, 4, 3, 3, 3], s = '';
-    var n = hs.length, w = 11;
-    hs.forEach(function (h, i) {
-      var edge = Math.min(i, n - 1 - i), o = Math.min(1, 0.25 + edge * 0.09);
-      s += '<rect x="' + (i * w) + '" y="' + (25 - h / 2) + '" width="4.5" height="' + h + '" rx="2.25" fill="#4189f5" opacity="' + o.toFixed(2) + '"/>';
-    });
-    return '<svg class="hhv-wave" viewBox="0 0 ' + (n * w) + ' 50" preserveAspectRatio="xMinYMid meet" aria-hidden="true">' + s + '</svg>';
+  // Compact audio waves frame the introduction above the agent cards.
+  function introWave() {
+    var heights = [5, 9, 18, 28, 22, 40, 21, 28, 12, 5, 3];
+    var opacities = [0.3, 0.55, 0.85, 1, 0.8, 1, 0.8, 0.65, 0.5, 0.28, 0.16];
+    return '<svg class="hhv-intro-wave" viewBox="0 0 110 44" aria-hidden="true" focusable="false">' + heights.map(function (h, i) {
+      var x = 5 + i * 10;
+      if (h <= 5) return '<circle cx="' + x + '" cy="22" r="' + (h / 2) + '" fill="currentColor" opacity="' + opacities[i] + '"/>';
+      return '<rect x="' + (x - 2.5) + '" y="' + (22 - h / 2) + '" width="5" height="' + h + '" rx="2.5" fill="currentColor" opacity="' + opacities[i] + '"/>';
+    }).join('') + '</svg>';
   }
 
   // soft flowing waves behind each card (tinted by the card's colour via CSS)
@@ -51,9 +50,8 @@
       '<div class="hhv-wrap">' +
       '<div class="hhv-top">' +
       '<div class="hhv-copy">' +
-      '<p class="hhv-badge">' + I.wave + 'Hi &amp; Hello Voice AI</p>' +
+      '<p class="hhv-badge"><span class="hhv-badge-orb" aria-hidden="true"></span>Try Our AI Agents</p>' +
       '<h2 class="hhv-h" id="hhv-title">Turn Conversations<br/>Into <span class="hhv-accent">Real Outcomes<svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path d="M2 11 C 80 2, 190 2, 298 6" fill="none" stroke="#4189f5" stroke-width="4" stroke-linecap="round"/></svg></span></h2>' +
-      waveRow() +
       '</div>' +
       '<div class="hhv-side">' +
       '<p class="hhv-p">Build and deploy human-like AI voice agents for<br class="hhv-br"/> customer support, lead generation, bookings, and more \u2014<br class="hhv-br"/> with the power of <b class="hhv-blue">Hi &amp; Hello</b>.</p>' +
@@ -63,6 +61,7 @@
       '</div>' +
       '</div>' +
 
+      '<p class="hhv-agents-intro">' + introWave() + '<span>Explore Ready-to-Use <strong>Voice Agents</strong> for Your Key Business Needs.</span>' + introWave() + '</p>' +
       '<div class="hhv-stage" tabindex="0" role="group" aria-roledescription="carousel" aria-label="Voice agents">' +
       '<button type="button" class="hhv-arrow hhv-prev" aria-label="Previous agent">' + I.left + '</button>' +
       cards +
