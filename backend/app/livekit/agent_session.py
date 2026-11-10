@@ -451,6 +451,17 @@ def build_mcp_toolsets(agent_row: AgentModel) -> list[lk_mcp.MCPToolset]:
     return toolsets
 
 
+def _mask_number(number: str | None) -> str:
+    """Last 4 digits only, for logs (phone numbers are personal data)."""
+    digits = re.sub(r"\D", "", number or "")
+    return f"****{digits[-4:]}" if digits else "(none)"
+
+
+def tool_name_for_transfer(name: str) -> str:
+    """The LLM-visible tool name for a Call Transfers entry, e.g. 'Sales team' -> 'transfer_to_sales_team'."""
+    return "transfer_to_" + re.sub(r"[^a-z0-9_]", "_", name.lower()).strip("_")
+
+
 def _make_transfer_tool(
     transfer: CallTransfer, *, session: agents.AgentSession, room: rtc.Room, call_id: uuid.UUID, caller_phone: str | None
 ) -> agents.llm.RawFunctionTool:
@@ -468,11 +479,16 @@ def _make_transfer_tool(
             # silence while it's in flight. session.say() is the one primitive already proven for
             # speaking outside the LLM's own turn (the greeting, the silence-watchdog prompts).
             session.say(transfer.talk_while_waiting_message, allow_interruptions=True)
+        logger.info(
+            "[call=%s] LIVEKIT_TRANSFER_REQUESTED name=%s method=%s destination=%s",
+            call_id, transfer.name, transfer.sip_method, _mask_number(transfer.phone_number),
+        )
         try:
             if transfer.sip_method == "invite":
                 await livekit_dispatch.dial_transfer_participant(
                     room_name=room.name, call_id=call_id, transfer=transfer, caller_phone=caller_phone
                 )
+                logger.info("[call=%s] LIVEKIT_TRANSFER_OK name=%s method=invite", call_id, transfer.name)
                 return f"Transferred the call: {transfer.name} has joined and is now on the line with the caller."
 
             result = await livekit_dispatch.cold_transfer_caller(
@@ -480,6 +496,7 @@ def _make_transfer_tool(
             )
             if result.status != lk_api.SIPTransferStatus.STS_TRANSFER_SUCCESSFUL:
                 raise RuntimeError(f"transfer status={result.status} reason={result.reason}")
+            logger.info("[call=%s] LIVEKIT_TRANSFER_OK name=%s method=refer", call_id, transfer.name)
             return f"Transferred the call: the caller is now connected directly to {transfer.name}."
         except Exception as e:
             logger.exception("LIVEKIT_TRANSFER_FAILED transfer=%s call=%s", transfer.name, call_id)
@@ -488,7 +505,7 @@ def _make_transfer_tool(
                 "Let the caller know and offer to keep helping directly."
             ) from e
 
-    tool_name = "transfer_to_" + re.sub(r"[^a-z0-9_]", "_", transfer.name.lower()).strip("_")
+    tool_name = tool_name_for_transfer(transfer.name)
     return agents.llm.function_tool(
         _call,
         raw_schema={
@@ -506,6 +523,11 @@ def build_transfer_tools(
     callable LiveKit tool — same "DB config becomes a live tool" shape as build_custom_tools."""
     raw = agent_row.call_transfers or []
     transfers = [CallTransfer.model_validate(t) for t in raw if t.get("enabled", True)]
+    # One line per call, so "the agent never tried to transfer" can be told apart from "this agent has no transfer tool at all".
+    logger.info(
+        "[agent=%s] LIVEKIT_TRANSFERS_OFFERED saved=%d enabled=%d tools=%s",
+        agent_row.id, len(raw), len(transfers), [tool_name_for_transfer(t.name) for t in transfers],
+    )
     return [
         _make_transfer_tool(t, session=session, room=room, call_id=call_id, caller_phone=caller_phone)
         for t in transfers
@@ -1075,7 +1097,10 @@ def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID, ev
     def _on_item_added(ev) -> None:
         item = ev.item
         role = getattr(item, "role", None)
-        text = item.text_content
+        # Only chat messages have text_content. The session also emits AgentHandoff (at every start) and
+        # FunctionCall / FunctionCallOutput items (whenever a tool runs); reading the attribute on those raised
+        # "failed to emit event conversation_item_added" into the logs.
+        text = getattr(item, "text_content", None)
         if role == "assistant" and text:
             _apply_content_aware_endpointing(session, text)
         if events_log is None:

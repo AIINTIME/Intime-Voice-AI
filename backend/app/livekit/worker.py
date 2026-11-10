@@ -33,7 +33,6 @@ from sqlalchemy.orm import Session
 from app.config import LIVEKIT_AGENT_NAME, settings
 from app.database import SessionLocal
 from app.livekit.agent_session import (
-    _cached_kb_search_texts,
     attach_call_diagnostics,
     build_agent,
     build_background_audio,
@@ -77,7 +76,13 @@ def prewarm(proc: agents.JobProcess) -> None:
     a separate warm-up mechanism that could drift from it."""
     proc.userdata["vad"] = silero.VAD.load()
     try:
-        _cached_kb_search_texts("__prewarm__", 1)
+        # _cached_kb_search_texts() now needs real collection ids (each collection is its own Pinecone namespace), so the
+        # old `_cached_kb_search_texts("__prewarm__", 1)` raised TypeError on every start. Without a real collection there is
+        # nothing to search, so just build the two clients a first KB search would otherwise create (no network call).
+        from app.services import embeddings, vector_store
+
+        embeddings._get_client()
+        vector_store._get_index()
     except Exception:
         logger.exception("LIVEKIT_KB_PREWARM_FAILED — first real KB search on this process will pay the cold-start cost instead")
 
