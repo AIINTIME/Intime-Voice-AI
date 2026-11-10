@@ -183,17 +183,6 @@ export function AddCallTransferModal({
             />
           </Field>
 
-          <Field label={t("agentStudio.builder.tabs.transfers.displayedCallerId", "Displayed Caller ID")}>
-            <LabeledSelect
-              value={draft.displayedCallerId}
-              onChange={(v) => patch({ displayedCallerId: v })}
-              options={[
-                { value: "agent", label: "Agent's Number" },
-                { value: "caller", label: "Original Caller's Number" },
-              ]}
-            />
-          </Field>
-
           <SliderField
             label={t("agentStudio.builder.tabs.transfers.ringDuration", "Transfer Ring Duration")}
             value={draft.ringDurationSec}
@@ -243,7 +232,9 @@ export function AddCallTransferModal({
             {t("common.cancel", "Cancel")}
           </button>
           <button
-            onClick={() => onSave(draft)}
+            // The transfer always shows the agent's own number as caller ID (the option was removed: carriers refuse a
+            // number the account doesn't own). Normalising here also fixes older transfers saved as "caller".
+            onClick={() => onSave({ ...draft, displayedCallerId: "agent" })}
             disabled={!canSave}
             className="rounded-xl bg-accent-blue-500 px-4 py-2 text-sm font-semibold text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
           >

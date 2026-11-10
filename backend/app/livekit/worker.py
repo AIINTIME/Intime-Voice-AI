@@ -231,8 +231,7 @@ def _resolve_call_setup(
             # Outbound — the Call row already exists (created before we dialed out).
             call = db.get(Call, call_id)
             agent_row = db.get(AgentModel, call.agent_id) if call and call.agent_id else None
-            # Used for Call Transfers' displayed_caller_id="caller" override
-            # (app/livekit/agent_session.py::build_transfer_tools) and for greeting the caller by
+            # Used for Call Transfers (app/livekit/agent_session.py::build_transfer_tools) and for greeting the caller by
             # name (apply_known_context_vars). A missing/deleted Contact must not fail call setup,
             # so this is resolved separately from agent_row above. Falls back to the Call row's
             # own ad_hoc_caller_name/ad_hoc_caller_phone for Bulk Call from CSV rows, which

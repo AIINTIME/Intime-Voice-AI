@@ -172,3 +172,94 @@ async def test_unanswered_transfer_raises_tool_error_and_can_retry(monkeypatch):
     assert "486 Busy Here" in str(exc.value)
     assert "answered" in await fn({})  # a failure must not block a later successful retry
     assert len(attempts) == 2
+
+
+# ---------- caller ID on the transfer leg (production: 403 Forbidden when none was presented) ----------
+
+def _from_user(req):
+    return req.sip_from_header.values.user if req.HasField("sip_from_header") else None
+
+
+def _req_with(from_number=None, **overrides):
+    from app.schemas.call_transfer import CallTransfer
+    from app.services import livekit_dispatch
+
+    cid = uuid.uuid4()
+    return livekit_dispatch.build_transfer_dial_request(
+        room_name="call-x", call_id=cid, transfer=CallTransfer.model_validate({**_transfer(), **overrides}),
+        caller_phone="+919000000001", trunk_id=None, from_number=from_number,
+    )
+
+
+def test_agent_caller_id_presents_the_agents_outbound_number():
+    assert _from_user(_req_with(from_number="+918000000002")) == "+918000000002"
+
+
+def test_agent_caller_id_unset_when_no_outbound_number_is_known():
+    assert _from_user(_req_with(from_number=None)) is None
+
+
+def test_saved_caller_option_is_ignored_the_agents_number_is_always_shown():
+    # The option was removed from Agent Studio; older transfers saved as "caller" must still present the agent's number.
+    assert _from_user(_req_with(from_number="+918000000002", displayedCallerId="caller")) == "+918000000002"
+    assert _from_user(_req_with(from_number=None, displayedCallerId="caller")) is None  # never the customer's number
+
+
+def _patch_route(monkeypatch, outbound, inbound):
+    from app.services import livekit_inbound
+
+    monkeypatch.setattr(livekit_inbound, "resolve_outbound_caller_number", lambda db, agent_id: outbound)
+    monkeypatch.setattr(livekit_inbound, "resolve_inbound_number", lambda db, agent_id: inbound)
+    monkeypatch.setattr(livekit_inbound, "resolve_outbound_trunk_id", lambda db, number: "ST_vobiz" if number else None)
+
+
+def test_transfer_dial_route_returns_outbound_number_and_trunk(monkeypatch):
+    _patch_route(monkeypatch, "+918000000002", "+918000000003")
+    assert agent_session._transfer_dial_route(None, SimpleNamespace(id=uuid.uuid4())) == ("+918000000002", "ST_vobiz")
+
+
+def test_transfer_dial_route_inbound_only_agent_uses_its_inbound_number(monkeypatch):
+    _patch_route(monkeypatch, None, "+918000000003")
+    assert agent_session._transfer_dial_route(None, SimpleNamespace(id=uuid.uuid4())) == ("+918000000003", "ST_vobiz")
+
+
+def test_transfer_dial_route_no_numbers_at_all(monkeypatch):
+    _patch_route(monkeypatch, None, None)
+    assert agent_session._transfer_dial_route(None, SimpleNamespace(id=uuid.uuid4())) == (None, None)
+
+
+def test_transfer_dial_route_logs_its_source(monkeypatch, caplog):
+    _patch_route(monkeypatch, None, "+918000000003")
+    with caplog.at_level(logging.INFO, logger="livekit_agent_session"):
+        agent_session._transfer_dial_route(None, SimpleNamespace(id=uuid.uuid4()))
+    text = " ".join(r.getMessage() for r in caplog.records)
+    assert "LIVEKIT_TRANSFER_ROUTE source=inbound from=****0003" in text and "8000000003" not in text.replace("****0003", "")
+
+
+def test_transfer_dial_route_never_raises(monkeypatch):
+    from app.services import livekit_inbound
+
+    def boom(db, agent_id):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(livekit_inbound, "resolve_outbound_caller_number", boom)
+    assert agent_session._transfer_dial_route(None, SimpleNamespace(id=uuid.uuid4())) == (None, None)
+
+
+async def test_requested_log_shows_trunk_and_masked_from_number(monkeypatch, caplog):
+    async def dial(**kw):
+        assert kw["from_number"] == "+918000000002"
+
+    fn, _ = _capture_transfer_tool(monkeypatch, dial)  # built with trunk "ST_t"; add a from number below
+    from app.schemas.call_transfer import CallTransfer
+
+    captured = {}
+    monkeypatch.setattr(agent_session.agents.llm, "function_tool", lambda f, *, raw_schema: captured.setdefault("fn", f))
+    agent_session._make_transfer_tool(
+        CallTransfer.model_validate(_transfer()), session=_Say(), room=SimpleNamespace(name="call-x"),
+        call_id=uuid.uuid4(), caller_phone="+919000000001", trunk_id="ST_t", from_number="+918000000002",
+    )
+    with caplog.at_level(logging.INFO, logger="livekit_agent_session"):
+        await captured["fn"]({})
+    text = " ".join(r.getMessage() for r in caplog.records)
+    assert "trunk=ST_t" in text and "from=****0002" in text and "8000000002" not in text

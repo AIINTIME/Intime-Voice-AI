@@ -451,17 +451,30 @@ def build_mcp_toolsets(agent_row: AgentModel) -> list[lk_mcp.MCPToolset]:
     return toolsets
 
 
-def _transfer_trunk_id(db: Session, agent_row: AgentModel) -> str | None:
-    """The outbound trunk this agent's own calls go out on (same lookup as outbound dialing), so a bridge transfer
-    leaves through the carrier that already works for this agent instead of always the default trunk. None = default
-    trunk. Never raises: a lookup problem must not stop the call, it just falls back to the default."""
+def _transfer_dial_route(db: Session, agent_row: AgentModel) -> tuple[str | None, str | None]:
+    """(from_number, trunk_id) for a bridge transfer: the caller ID and outbound trunk this agent's own calls use (same
+    lookups as outbound dialing). A transfer that presented no caller ID of its own was refused by the carrier with
+    "403 Forbidden (permission_denied)" while the call's own leg, which presents the agent's number, went through.
+    An agent with no outbound mapping (an inbound-only agent) falls back to the number behind its inbound mapping, the
+    number its customers dial, which the account owns too.
+    None for either = unknown / default. Never raises: a lookup problem must not stop the call."""
     try:
-        from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
+        from app.services.livekit_inbound import (
+            resolve_inbound_number,
+            resolve_outbound_caller_number,
+            resolve_outbound_trunk_id,
+        )
 
-        return resolve_outbound_trunk_id(db, resolve_outbound_caller_number(db, agent_row.id))
+        number = resolve_outbound_caller_number(db, agent_row.id)
+        source = "outbound"
+        if not number:
+            number = resolve_inbound_number(db, agent_row.id)
+            source = "inbound" if number else "none"
+        logger.info("[agent=%s] LIVEKIT_TRANSFER_ROUTE source=%s from=%s", agent_row.id, source, _mask_number(number))
+        return number, resolve_outbound_trunk_id(db, number)
     except Exception:
-        logger.exception("[agent=%s] LIVEKIT_TRANSFER_TRUNK_LOOKUP_FAILED — using the default trunk", agent_row.id)
-        return None
+        logger.exception("[agent=%s] LIVEKIT_TRANSFER_ROUTE_LOOKUP_FAILED — using the defaults", agent_row.id)
+        return None, None
 
 
 def _mask_number(number: str | None) -> str:
@@ -483,6 +496,7 @@ def _make_transfer_tool(
     call_id: uuid.UUID,
     caller_phone: str | None,
     trunk_id: str | None = None,
+    from_number: str | None = None,
 ) -> agents.llm.RawFunctionTool:
     """Wraps one Call Transfers-tab entry as a real LLM-callable tool. sip_method — not
     handoff_mode — drives the actual mechanism, since it names the real SIP operation
@@ -508,13 +522,15 @@ def _make_transfer_tool(
             # A bridge now waits for the human to answer (up to the ring duration), so never leave the caller in silence.
             session.say("One moment please, I'm connecting you.", allow_interruptions=True)
         logger.info(
-            "[call=%s] LIVEKIT_TRANSFER_REQUESTED name=%s method=%s destination=%s",
+            "[call=%s] LIVEKIT_TRANSFER_REQUESTED name=%s method=%s destination=%s trunk=%s from=%s",
             call_id, transfer.name, transfer.sip_method, _mask_number(transfer.phone_number),
+            trunk_id or "default", _mask_number(from_number),
         )
         try:
             if transfer.sip_method == "invite":
                 await livekit_dispatch.dial_transfer_participant(
-                    room_name=room.name, call_id=call_id, transfer=transfer, caller_phone=caller_phone, trunk_id=trunk_id
+                    room_name=room.name, call_id=call_id, transfer=transfer, caller_phone=caller_phone,
+                    trunk_id=trunk_id, from_number=from_number,
                 )
                 connected = True
                 logger.info("[call=%s] LIVEKIT_TRANSFER_OK name=%s method=invite answered=true", call_id, transfer.name)
@@ -557,6 +573,7 @@ def build_transfer_tools(
     call_id: uuid.UUID,
     caller_phone: str | None,
     trunk_id: str | None = None,
+    from_number: str | None = None,
 ) -> list[agents.llm.RawFunctionTool]:
     """Loads this agent's enabled Call Transfers (Agent.call_transfers) and wraps each as a real
     callable LiveKit tool — same "DB config becomes a live tool" shape as build_custom_tools."""
@@ -568,7 +585,9 @@ def build_transfer_tools(
         agent_row.id, len(raw), len(transfers), [tool_name_for_transfer(t.name) for t in transfers],
     )
     return [
-        _make_transfer_tool(t, session=session, room=room, call_id=call_id, caller_phone=caller_phone, trunk_id=trunk_id)
+        _make_transfer_tool(
+            t, session=session, room=room, call_id=call_id, caller_phone=caller_phone, trunk_id=trunk_id, from_number=from_number
+        )
         for t in transfers
     ]
 
@@ -651,6 +670,7 @@ def build_agent(
     # The agent's clock (it has none of its own) + the time-zone confirmation rules; the business zone is
     # the agent's existing outbound_timezone setting.
     system_prompt += clock.clock_prompt_block(agent_row.outbound_timezone)
+    transfer_from_number, transfer_trunk_id = _transfer_dial_route(db, agent_row) if agent_row.call_transfers else (None, None)
     tools: list = [
         *build_clock_tools(),
         *build_custom_tools(
@@ -666,7 +686,8 @@ def build_agent(
             room=room,
             call_id=call_id,
             caller_phone=caller_phone,
-            trunk_id=_transfer_trunk_id(db, agent_row) if agent_row.call_transfers else None,
+            trunk_id=transfer_trunk_id,
+            from_number=transfer_from_number,
         ),
     ]
     return OmniBoundAgent(

@@ -45,6 +45,27 @@ def resolve_outbound_caller_number(db: Session, agent_id: uuid.UUID | None) -> s
     )
 
 
+def resolve_inbound_number(db: Session, agent_id: uuid.UUID | None) -> str | None:
+    """The phone number behind this agent's enabled "inbound" AgentRoutingRule — the number customers dial to reach it.
+    Used as the caller ID of a call transfer for an agent that has no outbound mapping (an inbound-only agent), since a
+    carrier refuses a transfer leg that presents no registered caller ID. If the agent has several inbound numbers the
+    oldest rule wins, so the answer is stable. None if it has none."""
+    if not agent_id:
+        return None
+    return db.scalar(
+        select(PhoneNumber.number)
+        .join(AgentRoutingRule, AgentRoutingRule.phone_number_id == PhoneNumber.id)
+        .where(
+            AgentRoutingRule.agent_id == agent_id,
+            AgentRoutingRule.direction == "inbound",
+            AgentRoutingRule.enabled.is_(True),
+            PhoneNumber.enabled.is_(True),
+        )
+        .order_by(AgentRoutingRule.created_at)
+        .limit(1)
+    )
+
+
 def resolve_outbound_trunk_id(db: Session, number: str | None) -> str | None:
     """The LiveKit outbound trunk an outbound call presenting `number` as its Caller ID must dial
     through: the one configured (LIVEKIT_OUTBOUND_TRUNK_IDS) for the carrier that number was bought

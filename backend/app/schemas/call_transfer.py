@@ -30,10 +30,9 @@ class CallTransfer(CamelModel):
     extension: str = ""
     handoff_mode: Literal["cold", "warm"] = "warm"
     sip_method: Literal["invite", "refer"] = "invite"
-    # "agent" leaves the SIP From header at the trunk's own default (the AI's own caller id);
-    # "caller" overrides it to the original caller's number, so the human sees who's really
-    # calling rather than the platform's number — a real SIPNamedDest.raw override, confirmed
-    # against the installed CreateSIPParticipantRequest.sip_from_header field.
+    # Retired (2026-11-10): the transfer leg now ALWAYS presents the agent's own outbound number
+    # (app/services/livekit_dispatch.py::_sip_from_header); Agent Studio no longer shows this option. The field is kept
+    # so transfers already saved with "caller" still load; the value is ignored.
     displayed_caller_id: Literal["agent", "caller"] = "agent"
     ring_duration_sec: int = 30
     custom_sip_headers: list[SipHeader] = []

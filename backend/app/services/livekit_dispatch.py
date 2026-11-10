@@ -138,21 +138,31 @@ async def end_call(room_name: str) -> None:
     logger.info("LIVEKIT_ROOM_DELETED room=%s", room_name)
 
 
-def _sip_from_header(transfer: CallTransfer, caller_phone: str | None) -> api.SIPNamedDest | None:
-    """`displayed_caller_id: "caller"` overrides the SIP From header on the dial-out so the human
-    sees the original caller's real number, not the platform/trunk's own — a real field
-    (CreateSIPParticipantRequest.sip_from_header), confirmed by inspecting the installed
-    livekit-api package directly, not guessed. "agent" (the default) leaves it unset, so the
-    trunk's own configured caller id is used, unchanged from how place_call() already dials out."""
-    if transfer.displayed_caller_id == "caller" and caller_phone:
-        # See place_call() comment: LiveKit server requires the structured values field for
-        # sip_from_header, not raw -- confirmed by the real from-header production error.
-        return api.SIPNamedDest(values=api.SIPUri(user=caller_phone))
+def _sip_from_header(
+    transfer: CallTransfer, caller_phone: str | None, from_number: str | None = None
+) -> api.SIPNamedDest | None:
+    """The transfer leg always presents the AGENT's own outbound number (`from_number`) as caller ID, exactly like
+    place_call() does for the call itself. (Agent Studio no longer offers a choice: presenting the original caller's
+    number was refused by carriers that require an owned caller ID, and a transfer that presented nothing was refused in
+    production with "403 Forbidden (permission_denied)" while the call's own leg, which sets this header, went through.)
+    `transfer.displayed_caller_id` and `caller_phone` are kept only so already-saved transfers and callers keep working;
+    a saved "caller" value is treated as "agent". Unset only when no outbound number is known (the trunk's own default).
+
+    LiveKit requires the structured `values` field for sip_from_header, not `raw` (the real from-header production
+    error noted in place_call())."""
+    if from_number:
+        return api.SIPNamedDest(values=api.SIPUri(user=from_number))
     return None
 
 
 def build_transfer_dial_request(
-    *, room_name: str, call_id: uuid.UUID, transfer: CallTransfer, caller_phone: str | None, trunk_id: str | None = None
+    *,
+    room_name: str,
+    call_id: uuid.UUID,
+    transfer: CallTransfer,
+    caller_phone: str | None,
+    trunk_id: str | None = None,
+    from_number: str | None = None,
 ) -> api.CreateSIPParticipantRequest:
     """The exact request a warm transfer sends (split out so it can be checked without a network call).
 
@@ -168,13 +178,19 @@ def build_transfer_dial_request(
         participant_identity=f"transfer-{call_id}",
         headers={h.key: h.value for h in transfer.custom_sip_headers},
         ringing_timeout=timedelta(seconds=transfer.ring_duration_sec or 30),
-        sip_from_header=_sip_from_header(transfer, caller_phone),
+        sip_from_header=_sip_from_header(transfer, caller_phone, from_number),
         wait_until_answered=True,
     )
 
 
 async def dial_transfer_participant(
-    *, room_name: str, call_id: uuid.UUID, transfer: CallTransfer, caller_phone: str | None, trunk_id: str | None = None
+    *,
+    room_name: str,
+    call_id: uuid.UUID,
+    transfer: CallTransfer,
+    caller_phone: str | None,
+    trunk_id: str | None = None,
+    from_number: str | None = None,
 ) -> api.SIPParticipantInfo:
     """Warm transfer: dials transfer.phone_number into the already-live call room as a new SIP
     participant — the exact same create_sip_participant call place_call() already makes to
@@ -185,7 +201,8 @@ async def dial_transfer_participant(
     try:
         return await lk_api.sip.create_sip_participant(
             build_transfer_dial_request(
-                room_name=room_name, call_id=call_id, transfer=transfer, caller_phone=caller_phone, trunk_id=trunk_id
+                room_name=room_name, call_id=call_id, transfer=transfer, caller_phone=caller_phone,
+                trunk_id=trunk_id, from_number=from_number,
             )
         )
     finally:
