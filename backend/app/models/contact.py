@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ARRAY, DateTime, ForeignKey, String, func, text
+from sqlalchemy import ARRAY, JSON, DateTime, ForeignKey, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -18,6 +18,9 @@ class Contact(Base):
     phone: Mapped[str] = mapped_column(String, nullable=False, index=True)
     email: Mapped[str | None] = mapped_column(String, nullable=True)
     source: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Free-form per-person values (whatsapp number, plan, ...) an agent prompt reads as {{context.<key>}} and Tools
+    # send to n8n as callContext. Keys/values are validated by app/services/call_context.py::clean_custom_fields.
+    custom_fields: Mapped[dict] = mapped_column(JSON, server_default=text("'{}'"), nullable=False, default=dict)
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)
     dnd_status: Mapped[str] = mapped_column(String, server_default="clear", nullable=False)
     consent_status: Mapped[str] = mapped_column(String, server_default="pending", nullable=False)

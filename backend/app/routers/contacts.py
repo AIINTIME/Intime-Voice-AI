@@ -107,6 +107,8 @@ def update_contact(contact_id: uuid.UUID, payload: ContactUpdate, db: Session = 
         raise HTTPException(status_code=404, detail="Contact not found")
 
     for field, value in payload.model_dump(exclude_unset=True).items():
+        if field == "custom_fields" and value is None:
+            continue  # the column is NOT NULL; send {} to clear every custom field
         setattr(contact, field, value)
 
     db.commit()

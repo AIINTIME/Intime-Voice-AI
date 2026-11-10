@@ -69,7 +69,7 @@ class FakeDB:
 
 def _sc(agent_id, phone, minutes_ago):
     return SimpleNamespace(
-        id=uuid.uuid4(), agent_id=agent_id, phone=phone, caller_phone=phone, caller_name=None,
+        id=uuid.uuid4(), agent_id=agent_id, phone=phone, caller_phone=phone, caller_name=None, context=None,
         contact_id=None, status="pending", error=None, call_id=None,
         scheduled_at=datetime.now(timezone.utc) - timedelta(minutes=minutes_ago),
     )

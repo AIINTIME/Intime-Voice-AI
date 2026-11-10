@@ -63,15 +63,15 @@ def test_parse_csv_maps_header_variations():
     )
     rows = parse_bulk_call_csv(csv_bytes)
     assert rows == [
-        {"phone": "+919876543210", "name": "John Doe", "email": "john@x.com", "tags": ["vip", "lead"]},
-        {"phone": "9123456780", "name": "Jane", "email": None, "tags": None},
+        {"phone": "+919876543210", "name": "John Doe", "email": "john@x.com", "tags": ["vip", "lead"], "custom": {}},
+        {"phone": "9123456780", "name": "Jane", "email": None, "tags": None, "custom": {}},
     ]
 
 
 def test_parse_csv_recognizes_mobile_header_alias():
     csv_bytes = b"Mobile,Contact Name\n9876543210,Bob\n"
     rows = parse_bulk_call_csv(csv_bytes)
-    assert rows == [{"phone": "9876543210", "name": "Bob", "email": None, "tags": None}]
+    assert rows == [{"phone": "9876543210", "name": "Bob", "email": None, "tags": None, "custom": {}}]
 
 
 def test_parse_csv_handles_utf8_bom():

@@ -21,6 +21,9 @@ class Call(Base):
     # real name/phone instead of blanks when contact_id is None.
     ad_hoc_caller_name: Mapped[str | None] = mapped_column(String, nullable=True)
     ad_hoc_caller_phone: Mapped[str | None] = mapped_column(String, nullable=True)
+    # {"email": ..., "custom": {...}} for the same contact-less calls: the values behind {{context.<key>}} placeholders
+    # and the Tool `callContext` (app/services/call_context.py). None for calls with a linked Contact (read live).
+    ad_hoc_context: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # Set when this call was placed by an outbound campaign (app/services/campaign_runner.py) so campaign
     # stats, the Call Log tab and webhook payloads can filter by campaign. No ON DELETE needed beyond SET NULL.
     campaign_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("campaigns.id", ondelete="SET NULL"), nullable=True, index=True)

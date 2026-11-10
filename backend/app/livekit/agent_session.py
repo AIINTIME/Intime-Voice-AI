@@ -30,10 +30,12 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.livekit import expressive, kb_gate, provider_mapping, thinking_phrases, tts_normalizer
 from app.models.agent import Agent as AgentModel
+from app.models.call import Call as CallModel
+from app.models.contact import Contact as ContactModel
 from app.models.tool import Tool as ToolModel
 from app.schemas.call_transfer import CallTransfer
 from app.services import kb_retrieval, livekit_dispatch
-from app.services import clock
+from app.services import call_context, clock
 from app.services.prompt_context import apply_known_context_vars
 from app.services.tool_webhook import call_tool_webhook
 
@@ -350,7 +352,11 @@ def _tool_parameters_to_json_schema(parameters: list[dict] | None) -> dict:
 
 
 def _make_webhook_tool(
-    tool_row: ToolModel, *, session: agents.AgentSession, message_before_tool_runs: str | None
+    tool_row: ToolModel,
+    *,
+    session: agents.AgentSession,
+    message_before_tool_runs: str | None,
+    call_context: dict | None = None,
 ) -> agents.llm.RawFunctionTool:
     """Wraps one Tool DB row as a real LiveKit tool the LLM can call mid-call. Confirmed via
     direct construction against the installed package: a dynamically (DB-)defined tool is built by
@@ -360,6 +366,7 @@ def _make_webhook_tool(
     calls a RawFunctionTool with a single `raw_arguments` dict keyword, never per-parameter kwargs
     — confirmed by reading that source directly, not assumed."""
     headers = {h["key"]: h["value"] for h in (tool_row.headers or []) if h.get("key")}
+    method = (tool_row.http_method or "POST").upper()
 
     async def _call(raw_arguments: dict[str, object]) -> str:
         if message_before_tool_runs:
@@ -367,13 +374,19 @@ def _make_webhook_tool(
             # silence. Same session.say() primitive already proven for Call Transfers'
             # talk_while_waiting_message (_make_transfer_tool, below).
             session.say(message_before_tool_runs, allow_interruptions=True)
+        arguments = dict(raw_arguments)
+        if call_context is not None and method not in ("GET", "DELETE"):
+            # What we already know about this caller (call id, name, email, custom fields) goes to n8n with every call,
+            # so a workflow never depends on the LLM repeating a value correctly. The key is reserved: the model can't
+            # forge it. GET/DELETE have no body, so they only receive the model's own arguments.
+            arguments["callContext"] = call_context
         try:
             result = await call_tool_webhook(
                 url=tool_row.url,
                 http_method=tool_row.http_method or "POST",
                 headers=headers,
                 timeout_ms=tool_row.timeout_ms,
-                arguments=raw_arguments,
+                arguments=arguments,
             )
             result["response"].raise_for_status()
             # Truncated so a large/binary response can't blow up the LLM's context on the next turn.
@@ -395,7 +408,7 @@ def _make_webhook_tool(
 
 
 def build_custom_tools(
-    agent_row: AgentModel, db: Session, *, session: agents.AgentSession
+    agent_row: AgentModel, db: Session, *, session: agents.AgentSession, call_context: dict | None = None
 ) -> list[agents.llm.RawFunctionTool]:
     """Loads this agent's enabled Tools-tab webhook tools (app/models/tool.py rows referenced by
     agent_row.tool_configs) and wraps each as a real callable LiveKit tool. A tool_configs entry
@@ -411,8 +424,9 @@ def build_custom_tools(
     if not messages_by_id:
         return []
     rows = db.scalars(select(ToolModel).where(ToolModel.id.in_(messages_by_id.keys()))).all()
+    extra = {"call_context": call_context} if call_context is not None else {}
     return [
-        _make_webhook_tool(row, session=session, message_before_tool_runs=messages_by_id.get(str(row.id)))
+        _make_webhook_tool(row, session=session, message_before_tool_runs=messages_by_id.get(str(row.id)), **extra)
         for row in rows
     ]
 
@@ -498,6 +512,23 @@ def build_transfer_tools(
     ]
 
 
+def _load_call_context(db: Session, call_id: uuid.UUID, caller_name: str | None, caller_phone: str | None) -> dict[str, str]:
+    """{{context.<key>}} values for this call: the linked Contact's (live) or the Call row's ad-hoc data. Never raises
+    (a lookup problem must not stop a call); falls back to just the name/phone already resolved by the worker."""
+    try:
+        call = db.get(CallModel, call_id)
+        contact = db.get(ContactModel, call.contact_id) if call is not None and call.contact_id else None
+        ctx = call_context.context_for_call(contact, call)
+    except Exception:
+        logger.exception("[call=%s] LIVEKIT_CALL_CONTEXT_FAILED — continuing with name/phone only", call_id)
+        ctx = {}
+    if caller_name and "candidate_name" not in ctx:
+        ctx["candidate_name"] = call_context.sanitize_value(caller_name)
+    if caller_phone and "caller_number" not in ctx:
+        ctx["caller_number"] = call_context.sanitize_value(caller_phone)
+    return ctx
+
+
 def build_clock_tools() -> list[agents.llm.RawFunctionTool]:
     """`get_current_time(timezone)`: the real date/time in the zone the caller picked. The LLM has no clock
     and is unreliable at zone arithmetic, so it asks this tool (see app/services/clock.py)."""
@@ -552,13 +583,21 @@ def build_agent(
     # are None for inbound calls with no matched Contact. Also appends
     # UNRESOLVED_TEMPLATE_GUARDRAIL, which stops the LLM from reading raw {{...}} placeholders out
     # loud instead of skipping them naturally when no name/phone is known.
-    system_prompt = apply_known_context_vars(system_prompt, caller_name, caller_phone)
+    # Everything known about this caller before the call (email, custom fields...) -> {{context.<key>}} placeholders and
+    # the `callContext` sent to n8n by webhook Tools. Test sessions have no Call row, so this is simply empty for them.
+    call_vars = _load_call_context(db, call_id, caller_name, caller_phone)
+    system_prompt = apply_known_context_vars(system_prompt, caller_name, caller_phone, context=call_vars)
     # The agent's clock (it has none of its own) + the time-zone confirmation rules; the business zone is
     # the agent's existing outbound_timezone setting.
     system_prompt += clock.clock_prompt_block(agent_row.outbound_timezone)
     tools: list = [
         *build_clock_tools(),
-        *build_custom_tools(agent_row, db, session=session),
+        *build_custom_tools(
+            agent_row,
+            db,
+            session=session,
+            call_context=call_context.tool_call_context(call_vars, call_id=call_id, agent_id=agent_row.id),
+        ),
         *build_mcp_toolsets(agent_row),
         *build_transfer_tools(agent_row, session=session, room=room, call_id=call_id, caller_phone=caller_phone),
     ]

@@ -65,6 +65,8 @@ class CampaignContact(Base):
     phone: Mapped[str] = mapped_column(String, nullable=False)
     name: Mapped[str] = mapped_column(String, nullable=False, server_default="")
     email: Mapped[str | None] = mapped_column(String, nullable=True)  # only for CSV-sourced rows
+    # Extra CSV columns (CSV-sourced rows only) -> {{context.<key>}}; see app/services/call_context.py
+    custom_fields: Mapped[dict] = mapped_column(JSON, server_default=text("'{}'"), nullable=False, default=dict)
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)  # only for CSV-sourced rows
     status: Mapped[str] = mapped_column(String, nullable=False, server_default="pending", index=True)
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")

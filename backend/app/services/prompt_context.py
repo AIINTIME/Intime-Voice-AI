@@ -13,6 +13,7 @@ import uuid
 from sqlalchemy import select
 
 from app.database import SessionLocal
+from app.services.call_context import apply_context_placeholders, sanitize_value
 from app.models.knowledge import AgentKnowledgeBase
 from app.services import vector_store
 
@@ -49,11 +50,21 @@ PROPER_NOUN_SCRIPT_GUARDRAIL = (
 )
 
 
-def apply_known_context_vars(system_prompt: str, contact_name: str | None, contact_phone: str | None) -> str:
+def apply_known_context_vars(
+    system_prompt: str,
+    contact_name: str | None,
+    contact_phone: str | None,
+    context: dict[str, str] | None = None,
+) -> str:
+    # `context` (app/services/call_context.py) carries every value known before the call: the built-ins
+    # (candidate_name / candidate_email / caller_number) plus any custom field, each usable as {{context.<key>}}.
+    # Callers that only know a name/phone (older paths, Test Agent chat) still get those two filled.
+    merged = dict(context or {})
     if contact_name:
-        system_prompt = system_prompt.replace("{{context.candidate_name}}", contact_name)
+        merged.setdefault("candidate_name", sanitize_value(contact_name))
     if contact_phone:
-        system_prompt = system_prompt.replace("{{context.caller_number}}", contact_phone)
+        merged.setdefault("caller_number", sanitize_value(contact_phone))
+    system_prompt = apply_context_placeholders(system_prompt, merged)
     return system_prompt + UNRESOLVED_TEMPLATE_GUARDRAIL + PROPER_NOUN_SCRIPT_GUARDRAIL
 
 

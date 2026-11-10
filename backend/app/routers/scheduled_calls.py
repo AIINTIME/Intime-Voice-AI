@@ -37,10 +37,13 @@ def dial_or_queue(
     immediate: bool,
     scheduled_at: datetime | None,
     dialed_this_request: int,
+    context: dict | None = None,
 ) -> tuple[ScheduledCallResult, int]:
     """One row's worth of "reserve a slot, rate-limit, create the Call row, dial or queue, build
     the result" — shared by both schedule_calls() (Contact-based) and bulk_calls.py's
     place_bulk_calls() (CSV-row-based, contact_id=None) so the two paths can't drift out of sync.
+    `context` ({"email", "custom"}, from a CSV row; see app/services/call_context.py) is carried onto the
+    ScheduledCall / Call so {{context.<key>}} placeholders and Tool callContext work for contact-less rows.
     Returns (result, new_dialed_this_request_count)."""
     agent = db.get(Agent, agent_id) if agent_id else None
 
@@ -51,6 +54,7 @@ def dial_or_queue(
             phone=phone,
             caller_name=caller_name,
             caller_phone=phone,
+            context=context if contact_id is None else None,
             scheduled_at=scheduled_at,
             status="pending",
         )
@@ -72,6 +76,7 @@ def dial_or_queue(
             phone=phone,
             caller_name=caller_name,
             caller_phone=phone,
+            context=context if contact_id is None else None,
             scheduled_at=datetime.now(timezone.utc),
             status="pending",
         )
@@ -100,6 +105,7 @@ def dial_or_queue(
             phone=phone,
             caller_name=caller_name,
             caller_phone=phone,
+            context=context if contact_id is None else None,
             scheduled_at=datetime.now(timezone.utc),
             status="pending",
         )
@@ -129,6 +135,7 @@ def dial_or_queue(
         disposition="in_progress",
         ad_hoc_caller_name=caller_name if contact_id is None else None,
         ad_hoc_caller_phone=phone if contact_id is None else None,
+        ad_hoc_context=context if contact_id is None else None,
     )
     db.add(call)
     db.flush()

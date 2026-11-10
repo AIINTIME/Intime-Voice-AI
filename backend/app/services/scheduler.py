@@ -95,6 +95,7 @@ def _place_due_calls() -> None:
                 disposition="in_progress",
                 ad_hoc_caller_name=sc.caller_name if sc.contact_id is None else None,
                 ad_hoc_caller_phone=sc.caller_phone if sc.contact_id is None else None,
+                ad_hoc_context=sc.context if sc.contact_id is None else None,
             )
             db.add(call)
             db.flush()

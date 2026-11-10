@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.models.contact import Contact
 from app.services.bulk_call_csv import parse_bulk_call_csv
+from app.services.call_context import clean_custom_fields
 from app.services.phone_validation import validate_phone_for_country
 
 MAX_CSV_BYTES = 5 * 1024 * 1024
@@ -68,7 +69,9 @@ def build_preview(rows: list[dict], country: str, flagged_phone_digits: set[str]
         is_dnd = key in flagged_phone_digits
         if is_dnd:
             dnd_matches += 1
-        valid.append({"name": (row.get("name") or "")[:MAX_NAME_LEN], "phone": normalized, "email": row.get("email"), "tags": tags, "dnd": is_dnd})
+        # Rows parsed from a file carry "custom"; rows re-sent by the browser (CsvRow.model_dump()) carry "custom_fields".
+        custom = clean_custom_fields(row.get("custom_fields") or row.get("custom"))
+        valid.append({"name": (row.get("name") or "")[:MAX_NAME_LEN], "phone": normalized, "email": row.get("email"), "tags": tags, "custom_fields": custom, "dnd": is_dnd})
     return {"total_rows": len(rows), "rows": valid, "invalid": invalid, "duplicates": duplicates, "dnd_matches": dnd_matches, "tags": sorted(all_tags)}
 
 

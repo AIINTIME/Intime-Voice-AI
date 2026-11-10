@@ -16,6 +16,7 @@ from app.schemas.bulk_call import (
     CountryOut,
 )
 from app.services.bulk_call_csv import parse_bulk_call_csv
+from app.services.call_context import ad_hoc_context
 from app.services.call_guard import reap_stale_active_call
 from app.services.livekit_inbound import resolve_outbound_caller_number
 from app.services.phone_validation import COUNTRY_RULES, validate_phone_for_country
@@ -126,6 +127,7 @@ def place_bulk_calls(
                 phone=validation.phone,
                 caller_name=row.get("name"),
                 caller_phone=validation.phone,
+                context=ad_hoc_context(row.get("email"), row.get("custom")),
                 scheduled_at=now,
                 status="pending",
             )
@@ -159,6 +161,7 @@ def place_bulk_calls(
             immediate=True,
             scheduled_at=None,
             dialed_this_request=dialed_this_request,
+            context=ad_hoc_context(row.get("email"), row.get("custom")),
         )
         results.append(
             BulkCallRowResult(

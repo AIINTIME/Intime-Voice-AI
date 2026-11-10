@@ -33,7 +33,7 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.models.campaign import Campaign, CampaignContact
 from app.models.contact import Contact
-from app.services import campaign_csv, livekit_dispatch
+from app.services import call_context, campaign_csv, livekit_dispatch
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot, within_outbound_window
 from app.services.integration_events import emit_call_ended
 from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
@@ -225,6 +225,7 @@ def import_csv_rows(db: Session, c: Campaign, rows: list[dict], country: str) ->
                 phone=r["phone"],
                 name=r["name"] or "",
                 email=r["email"],
+                custom_fields=r["custom_fields"],
                 tags=r["tags"],
                 status="skipped" if skipped else "pending",
                 skip_reason="dnd" if skipped else None,
@@ -431,6 +432,7 @@ def dial_for_campaign(db: Session, c: Campaign, now: datetime) -> int:
             disposition="in_progress",
             ad_hoc_caller_name=cc.name if cc.contact_id is None else None,
             ad_hoc_caller_phone=cc.phone if cc.contact_id is None else None,
+            ad_hoc_context=call_context.ad_hoc_context(cc.email, cc.custom_fields) if cc.contact_id is None else None,
         )
         db.add(call)
         db.flush()

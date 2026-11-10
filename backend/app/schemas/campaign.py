@@ -29,6 +29,8 @@ class CsvRow(CamelModel):
     phone: str = Field(max_length=40)
     email: str | None = Field(default=None, max_length=200)
     tags: list[str] = []
+    # Extra CSV columns -> {{context.<key>}} for this person (cleaned again on the server, never trusted from the browser)
+    custom_fields: dict[str, str] = {}
     dnd: bool = False  # preview only: this number matches a saved Do-Not-Disturb contact (the server re-checks on create)
 
 
