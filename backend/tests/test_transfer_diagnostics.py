@@ -75,3 +75,100 @@ def test_item_handler_ignores_items_without_text_content():
     assert events == []
     handler(SimpleNamespace(item=SimpleNamespace(role="user", text_content="hi", id="x")))
     assert events and events[0]["data"] == {"role": "user", "content": "hi"}
+
+
+# ---------- bridge transfer waits for the human to answer ----------
+
+def _dial_request(trunk_id=None, **overrides):
+    from app.schemas.call_transfer import CallTransfer
+    from app.services import livekit_dispatch
+
+    transfer = CallTransfer.model_validate({**_transfer(), **overrides})
+    call_id = uuid.uuid4()
+    req = livekit_dispatch.build_transfer_dial_request(
+        room_name=f"call-{call_id}", call_id=call_id, transfer=transfer, caller_phone="+91999", trunk_id=trunk_id
+    )
+    return req, call_id
+
+
+def test_bridge_request_waits_until_answered_and_uses_given_trunk():
+    req, call_id = _dial_request(trunk_id="ST_call_trunk", ringDurationSec=25)
+    assert req.wait_until_answered is True  # without this LiveKit returns once the INVITE is sent, whoever answers
+    assert req.sip_trunk_id == "ST_call_trunk"
+    assert req.sip_call_to == "+919830012345"
+    assert req.participant_identity == f"transfer-{call_id}"
+    assert req.ringing_timeout.seconds == 25
+
+
+def test_bridge_request_falls_back_to_default_trunk(monkeypatch):
+    from app.services import livekit_dispatch
+
+    monkeypatch.setattr(livekit_dispatch.settings, "livekit_sip_trunk_id", "ST_default")
+    req, _ = _dial_request(trunk_id=None)
+    assert req.sip_trunk_id == "ST_default"
+
+
+class _Say:
+    def __init__(self):
+        self.said = []
+
+    def say(self, text, allow_interruptions=False):
+        self.said.append(text)
+
+
+def _capture_transfer_tool(monkeypatch, dial, **overrides):
+    from app.schemas.call_transfer import CallTransfer
+
+    captured = {}
+
+    def fake_function_tool(fn, *, raw_schema):
+        captured["fn"] = fn
+        return fn
+
+    monkeypatch.setattr(agent_session.agents.llm, "function_tool", fake_function_tool)
+    monkeypatch.setattr(agent_session.livekit_dispatch, "dial_transfer_participant", dial)
+    session = _Say()
+    agent_session._make_transfer_tool(
+        CallTransfer.model_validate({**_transfer(), **overrides}),
+        session=session, room=SimpleNamespace(name="call-x"), call_id=uuid.uuid4(), caller_phone="+91999", trunk_id="ST_t",
+    )
+    return captured["fn"], session
+
+
+async def test_success_connects_once_and_never_redials(monkeypatch):
+    calls = []
+
+    async def dial(**kw):
+        calls.append(kw)
+
+    fn, session = _capture_transfer_tool(monkeypatch, dial)
+    first = await fn({})
+    assert "answered" in first and len(calls) == 1 and calls[0]["trunk_id"] == "ST_t"
+    assert session.said == ["One moment please, I'm connecting you."]  # holding line while it rings
+    second = await fn({})  # the model pressed it again
+    assert "already on the call" in second and len(calls) == 1
+
+
+async def test_configured_waiting_message_replaces_default(monkeypatch):
+    async def dial(**kw):
+        return None
+
+    fn, session = _capture_transfer_tool(monkeypatch, dial, talkWhileWaiting=True, talkWhileWaitingMessage="Please hold.")
+    await fn({})
+    assert session.said == ["Please hold."]
+
+
+async def test_unanswered_transfer_raises_tool_error_and_can_retry(monkeypatch):
+    attempts = []
+
+    async def dial(**kw):
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise RuntimeError("SIP call failed: 486 Busy Here")
+
+    fn, _ = _capture_transfer_tool(monkeypatch, dial)
+    with pytest.raises(agent_session.agents.llm.ToolError) as exc:
+        await fn({})
+    assert "486 Busy Here" in str(exc.value)
+    assert "answered" in await fn({})  # a failure must not block a later successful retry
+    assert len(attempts) == 2

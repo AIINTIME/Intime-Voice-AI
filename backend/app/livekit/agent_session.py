@@ -451,6 +451,19 @@ def build_mcp_toolsets(agent_row: AgentModel) -> list[lk_mcp.MCPToolset]:
     return toolsets
 
 
+def _transfer_trunk_id(db: Session, agent_row: AgentModel) -> str | None:
+    """The outbound trunk this agent's own calls go out on (same lookup as outbound dialing), so a bridge transfer
+    leaves through the carrier that already works for this agent instead of always the default trunk. None = default
+    trunk. Never raises: a lookup problem must not stop the call, it just falls back to the default."""
+    try:
+        from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
+
+        return resolve_outbound_trunk_id(db, resolve_outbound_caller_number(db, agent_row.id))
+    except Exception:
+        logger.exception("[agent=%s] LIVEKIT_TRANSFER_TRUNK_LOOKUP_FAILED — using the default trunk", agent_row.id)
+        return None
+
+
 def _mask_number(number: str | None) -> str:
     """Last 4 digits only, for logs (phone numbers are personal data)."""
     digits = re.sub(r"\D", "", number or "")
@@ -463,7 +476,13 @@ def tool_name_for_transfer(name: str) -> str:
 
 
 def _make_transfer_tool(
-    transfer: CallTransfer, *, session: agents.AgentSession, room: rtc.Room, call_id: uuid.UUID, caller_phone: str | None
+    transfer: CallTransfer,
+    *,
+    session: agents.AgentSession,
+    room: rtc.Room,
+    call_id: uuid.UUID,
+    caller_phone: str | None,
+    trunk_id: str | None = None,
 ) -> agents.llm.RawFunctionTool:
     """Wraps one Call Transfers-tab entry as a real LLM-callable tool. sip_method — not
     handoff_mode — drives the actual mechanism, since it names the real SIP operation
@@ -473,12 +492,21 @@ def _make_transfer_tool(
     not always raise on failure — confirmed against the real response shape), is surfaced as a
     ToolError so the LLM can apologize and offer an alternative instead of the call going silent."""
 
+    connected = False  # a bridge that was answered; further presses must not dial the same person again
+
     async def _call(raw_arguments: dict[str, object]) -> str:
+        nonlocal connected
+        if connected:
+            logger.info("[call=%s] LIVEKIT_TRANSFER_ALREADY_CONNECTED name=%s", call_id, transfer.name)
+            return f"{transfer.name} is already on the call with the caller. Stay quiet unless you are spoken to."
         if transfer.talk_while_waiting and transfer.talk_while_waiting_message:
             # Not awaited — dialing out can take several seconds, and the caller shouldn't sit in
             # silence while it's in flight. session.say() is the one primitive already proven for
             # speaking outside the LLM's own turn (the greeting, the silence-watchdog prompts).
             session.say(transfer.talk_while_waiting_message, allow_interruptions=True)
+        elif transfer.sip_method == "invite":
+            # A bridge now waits for the human to answer (up to the ring duration), so never leave the caller in silence.
+            session.say("One moment please, I'm connecting you.", allow_interruptions=True)
         logger.info(
             "[call=%s] LIVEKIT_TRANSFER_REQUESTED name=%s method=%s destination=%s",
             call_id, transfer.name, transfer.sip_method, _mask_number(transfer.phone_number),
@@ -486,10 +514,14 @@ def _make_transfer_tool(
         try:
             if transfer.sip_method == "invite":
                 await livekit_dispatch.dial_transfer_participant(
-                    room_name=room.name, call_id=call_id, transfer=transfer, caller_phone=caller_phone
+                    room_name=room.name, call_id=call_id, transfer=transfer, caller_phone=caller_phone, trunk_id=trunk_id
                 )
-                logger.info("[call=%s] LIVEKIT_TRANSFER_OK name=%s method=invite", call_id, transfer.name)
-                return f"Transferred the call: {transfer.name} has joined and is now on the line with the caller."
+                connected = True
+                logger.info("[call=%s] LIVEKIT_TRANSFER_OK name=%s method=invite answered=true", call_id, transfer.name)
+                return (
+                    f"{transfer.name} answered and has joined the call, so the caller can now hear them. "
+                    "Briefly introduce them in one short sentence, then stay silent unless you are spoken to."
+                )
 
             result = await livekit_dispatch.cold_transfer_caller(
                 room_name=room.name, caller_identity=f"caller-{call_id}", transfer=transfer
@@ -499,7 +531,8 @@ def _make_transfer_tool(
             logger.info("[call=%s] LIVEKIT_TRANSFER_OK name=%s method=refer", call_id, transfer.name)
             return f"Transferred the call: the caller is now connected directly to {transfer.name}."
         except Exception as e:
-            logger.exception("LIVEKIT_TRANSFER_FAILED transfer=%s call=%s", transfer.name, call_id)
+            # str(e) of a SipCallError names the SIP status, e.g. "SIP call failed: 486 Busy Here".
+            logger.exception("LIVEKIT_TRANSFER_FAILED transfer=%s call=%s reason=%s", transfer.name, call_id, e)
             raise agents.llm.ToolError(
                 f"The transfer to {transfer.name} could not be completed ({e}). "
                 "Let the caller know and offer to keep helping directly."
@@ -517,7 +550,13 @@ def _make_transfer_tool(
 
 
 def build_transfer_tools(
-    agent_row: AgentModel, *, session: agents.AgentSession, room: rtc.Room, call_id: uuid.UUID, caller_phone: str | None
+    agent_row: AgentModel,
+    *,
+    session: agents.AgentSession,
+    room: rtc.Room,
+    call_id: uuid.UUID,
+    caller_phone: str | None,
+    trunk_id: str | None = None,
 ) -> list[agents.llm.RawFunctionTool]:
     """Loads this agent's enabled Call Transfers (Agent.call_transfers) and wraps each as a real
     callable LiveKit tool — same "DB config becomes a live tool" shape as build_custom_tools."""
@@ -529,7 +568,7 @@ def build_transfer_tools(
         agent_row.id, len(raw), len(transfers), [tool_name_for_transfer(t.name) for t in transfers],
     )
     return [
-        _make_transfer_tool(t, session=session, room=room, call_id=call_id, caller_phone=caller_phone)
+        _make_transfer_tool(t, session=session, room=room, call_id=call_id, caller_phone=caller_phone, trunk_id=trunk_id)
         for t in transfers
     ]
 
@@ -621,7 +660,14 @@ def build_agent(
             call_context=call_context.tool_call_context(call_vars, call_id=call_id, agent_id=agent_row.id),
         ),
         *build_mcp_toolsets(agent_row),
-        *build_transfer_tools(agent_row, session=session, room=room, call_id=call_id, caller_phone=caller_phone),
+        *build_transfer_tools(
+            agent_row,
+            session=session,
+            room=room,
+            call_id=call_id,
+            caller_phone=caller_phone,
+            trunk_id=_transfer_trunk_id(db, agent_row) if agent_row.call_transfers else None,
+        ),
     ]
     return OmniBoundAgent(
         instructions=system_prompt,

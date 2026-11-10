@@ -151,24 +151,41 @@ def _sip_from_header(transfer: CallTransfer, caller_phone: str | None) -> api.SI
     return None
 
 
+def build_transfer_dial_request(
+    *, room_name: str, call_id: uuid.UUID, transfer: CallTransfer, caller_phone: str | None, trunk_id: str | None = None
+) -> api.CreateSIPParticipantRequest:
+    """The exact request a warm transfer sends (split out so it can be checked without a network call).
+
+    `wait_until_answered=True` is what makes this a real transfer: without it LiveKit returns as soon as the SIP INVITE
+    is *sent* (about a second), so a busy / rejected / not-permitted / unanswered destination looked like success
+    (seen in production 2026-11-10: three "OK" transfers, nobody ever joined). With it the call below only returns once
+    the human has answered, and raises a SipCallError carrying the SIP status (e.g. 486 Busy Here) otherwise.
+    `trunk_id` should be the trunk the call itself went out on; None falls back to the default trunk."""
+    return api.CreateSIPParticipantRequest(
+        sip_trunk_id=trunk_id or settings.livekit_sip_trunk_id,
+        sip_call_to=transfer.phone_number,
+        room_name=room_name,
+        participant_identity=f"transfer-{call_id}",
+        headers={h.key: h.value for h in transfer.custom_sip_headers},
+        ringing_timeout=timedelta(seconds=transfer.ring_duration_sec or 30),
+        sip_from_header=_sip_from_header(transfer, caller_phone),
+        wait_until_answered=True,
+    )
+
+
 async def dial_transfer_participant(
-    *, room_name: str, call_id: uuid.UUID, transfer: CallTransfer, caller_phone: str | None
+    *, room_name: str, call_id: uuid.UUID, transfer: CallTransfer, caller_phone: str | None, trunk_id: str | None = None
 ) -> api.SIPParticipantInfo:
     """Warm transfer: dials transfer.phone_number into the already-live call room as a new SIP
     participant — the exact same create_sip_participant call place_call() already makes to
     originate outbound calls, just fired mid-call instead of at call start. The agent and the
-    original caller both stay in the room; the human simply joins them."""
+    original caller both stay in the room; the human simply joins them. Returns only once the human
+    has answered; raises (SipCallError with the SIP status) if they did not."""
     lk_api = build_lk_api()
     try:
         return await lk_api.sip.create_sip_participant(
-            api.CreateSIPParticipantRequest(
-                sip_trunk_id=settings.livekit_sip_trunk_id,
-                sip_call_to=transfer.phone_number,
-                room_name=room_name,
-                participant_identity=f"transfer-{call_id}",
-                headers={h.key: h.value for h in transfer.custom_sip_headers},
-                ringing_timeout=timedelta(seconds=transfer.ring_duration_sec or 30),
-                sip_from_header=_sip_from_header(transfer, caller_phone),
+            build_transfer_dial_request(
+                room_name=room_name, call_id=call_id, transfer=transfer, caller_phone=caller_phone, trunk_id=trunk_id
             )
         )
     finally:
