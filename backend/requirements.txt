@@ -32,6 +32,9 @@ python-docx==1.1.2
 pinecone==9.1.0
 websockets
 
+# Time-zone database for app/services/clock.py (zoneinfo); slim Docker images and Windows ship without one.
+tzdata==2025.2
+
 # LiveKit — the lightweight room/SIP-management client, used by app/services/livekit_dispatch.py
 # to originate a call via CreateSIPParticipant and to delete a room to hang up.
 livekit-api==1.2.1

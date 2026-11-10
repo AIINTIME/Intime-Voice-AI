@@ -12,6 +12,7 @@ already deprecated in favor of `livekit.agents.inference.TurnDetector`, confirme
 import asyncio
 import contextlib
 import functools
+import json
 import logging
 import re
 import time
@@ -32,6 +33,7 @@ from app.models.agent import Agent as AgentModel
 from app.models.tool import Tool as ToolModel
 from app.schemas.call_transfer import CallTransfer
 from app.services import kb_retrieval, livekit_dispatch
+from app.services import clock
 from app.services.prompt_context import apply_known_context_vars
 from app.services.tool_webhook import call_tool_webhook
 
@@ -496,6 +498,39 @@ def build_transfer_tools(
     ]
 
 
+def build_clock_tools() -> list[agents.llm.RawFunctionTool]:
+    """`get_current_time(timezone)`: the real date/time in the zone the caller picked. The LLM has no clock
+    and is unreliable at zone arithmetic, so it asks this tool (see app/services/clock.py)."""
+
+    async def _call(raw_arguments: dict[str, object]) -> str:
+        zone = clock.resolve_timezone(str(raw_arguments.get("timezone") or ""))
+        if zone is None:
+            raise agents.llm.ToolError(
+                "That time zone wasn't recognised. Ask the caller for their city or a zone like "
+                "'America/New_York' or 'India', then try again."
+            )
+        return json.dumps(clock.current_time_info(zone))
+
+    return [
+        agents.llm.function_tool(
+            _call,
+            raw_schema={
+                "name": "get_current_time",
+                "description": (
+                    "Get today's real date and current time in a time zone (an IANA name like America/New_York, "
+                    "or a city/zone the caller said such as 'India' or 'Eastern'). Call it before resolving "
+                    "'today', 'tomorrow' or any weekday for a booking."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {"timezone": {"type": "string", "description": "Time zone or city, e.g. America/New_York"}},
+                    "required": ["timezone"],
+                },
+            },
+        )
+    ]
+
+
 def build_agent(
     agent_row: AgentModel,
     *,
@@ -518,7 +553,11 @@ def build_agent(
     # UNRESOLVED_TEMPLATE_GUARDRAIL, which stops the LLM from reading raw {{...}} placeholders out
     # loud instead of skipping them naturally when no name/phone is known.
     system_prompt = apply_known_context_vars(system_prompt, caller_name, caller_phone)
+    # The agent's clock (it has none of its own) + the time-zone confirmation rules; the business zone is
+    # the agent's existing outbound_timezone setting.
+    system_prompt += clock.clock_prompt_block(agent_row.outbound_timezone)
     tools: list = [
+        *build_clock_tools(),
         *build_custom_tools(agent_row, db, session=session),
         *build_mcp_toolsets(agent_row),
         *build_transfer_tools(agent_row, session=session, room=room, call_id=call_id, caller_phone=caller_phone),
