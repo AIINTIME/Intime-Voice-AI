@@ -9,6 +9,10 @@ ELEVENLABS_MODEL = "eleven_flash_v2_5"
 # Eleven v3 Conversational: ElevenLabs' realtime v3 (about 165 ms median per their docs); takes audio tags like
 # [sighs]. Synthesized through their text-to-dialogue API (the installed plugin routes every eleven_v3* model there).
 ELEVENLABS_V3_MODEL = "eleven_v3_conversational"
+# Eleven v4 Turbo (released 2026-09-28): the real-time v4 (about 100 ms median per ElevenLabs' docs), built for live agents
+# through the text-to-dialogue WebSocket; 90+ languages incl. Hindi, Bengali, Tamil, Odia. The installed plugin (1.8.2)
+# predates it, so app/livekit/elevenlabs_compat.py teaches it to route eleven_v4* models to the dialogue API.
+ELEVENLABS_V4_TURBO_MODEL = "eleven_v4_turbo"
 OPENAI_TTS_MODEL = "tts-1"
 OPENAI_TTS_HD_MODEL = "tts-1-hd"
 OPENAI_MINI_TTS_MODEL = "gpt-4o-mini-tts"

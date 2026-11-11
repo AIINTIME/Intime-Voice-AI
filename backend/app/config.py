@@ -187,6 +187,26 @@ class Settings(BaseSettings):
     # LLM/TTS round-trip latency. Kept, unused, rather than removed — same established pattern
     # as every other retired field on this schema.
     caller_silence_timeout_s: float = 10.0
+    # After an answered bridge transfer the AI stays silent while the caller talks to the human, speaking only when the
+    # caller addresses it by name or the human leaves (app/livekit/bridge.py). False = the old behaviour (the AI keeps
+    # answering the caller); an emergency switch, not expected to be turned off.
+    transfer_stay_silent: bool = True
+    # While the AI is silent during a bridge, also listen to the HUMAN's audio (a second speech-recognition stream, extra
+    # cost) so the human can wake the AI by saying its name (app/livekit/human_listener.py). Needs transfer_stay_silent.
+    transfer_human_wake_enabled: bool = True
+    # How long after the AI answers someone that they can ask a quick follow-up WITHOUT saying its name again (0 = off).
+    transfer_follow_up_s: float = 8.0
+    # Inside that window a nameless sentence longer than this many words is treated as the caller talking to the human,
+    # not a quick follow-up for the AI (0 = no limit).
+    transfer_follow_up_max_words: int = 8
+    # The human can tell the AI to stop and wait ("Sahos, one second", "please be silent"): it cuts itself off, says a
+    # short "Okay." and stays hushed until told to go ahead, or for this many seconds, whichever comes first. A caller
+    # saying the AI's name still overrides the hush (app/livekit/bridge.py).
+    transfer_hush_enabled: bool = True
+    transfer_hush_s: float = 60.0
+    # When the AI's name is mentioned and it is unclear whether it is being addressed, ask "Did you need me?" (at most
+    # once per 45 s) instead of staying silent. Clear descriptions ("we built Sahos for safety") never trigger it.
+    transfer_check_in_enabled: bool = True
 
     # STT transcript text can be sensitive (caller PII) — off by default, opt-in per deployment.
     log_stt_transcripts: bool = False

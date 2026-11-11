@@ -87,6 +87,12 @@ def prewarm(proc: agents.JobProcess) -> None:
         logger.exception("LIVEKIT_KB_PREWARM_FAILED — first real KB search on this process will pay the cold-start cost instead")
 
 
+def is_bridge_human(participant) -> bool:
+    """True for the SIP participant a bridge transfer dials into the room ("transfer-<call id>", see
+    livekit_dispatch.build_transfer_dial_request): the human colleague, not the caller."""
+    return str(getattr(participant, "identity", "") or "").startswith("transfer-")
+
+
 def _call_id_from_room_name(room_name: str) -> uuid.UUID | None:
     """Outbound rooms only — app/services/livekit_dispatch.py names them "call-{call_id}".
     Inbound rooms are named "call-in-{random}" by the dispatch rule's room_prefix
@@ -397,11 +403,20 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             # watch_caller_silence's own room.disconnect() ends the call, or an end_call tool
             # deletes the room).
             call_ended = asyncio.Event()
-            ctx.room.on("participant_disconnected", lambda *_a: call_ended.set())
+            def _on_participant_left(participant=None, *_a) -> None:
+                # The human of a bridge transfer hanging up must NOT end the call: the caller is still here and the AI
+                # resumes (agent_session._make_transfer_tool). Anyone else leaving ends it.
+                if is_bridge_human(participant):
+                    return
+                call_ended.set()
+
+            ctx.room.on("participant_disconnected", _on_participant_left)
             ctx.room.on("disconnected", lambda *_a: call_ended.set())
 
             silence_watchdog = asyncio.create_task(
-                watch_caller_silence(session, ctx.room, call_id, agent_row.caller_silence_timeout_s)
+                watch_caller_silence(
+                    session, ctx.room, call_id, agent_row.caller_silence_timeout_s, bridge=getattr(agent, "bridge", None)
+                )
             )
             try:
                 await call_ended.wait()

@@ -32,7 +32,7 @@ from pathlib import Path
 
 DEFAULT_SENTENCES = Path(__file__).with_name("voice_bakeoff_sentences.json")
 _MODE_FOR_PROVIDER = {
-    "inworld-tts-2": "inworld", "cartesia-sonic": "cartesia", "soniox-tts": "soniox", "elevenlabs-v3": "elevenlabs",
+    "inworld-tts-2": "inworld", "cartesia-sonic": "cartesia", "soniox-tts": "soniox", "elevenlabs-v3": "elevenlabs", "elevenlabs-v4": "elevenlabs",
     "fish-audio-s2": "fishaudio",
 }
 # Sarvam language_code per sentence-file language, so v3 is not judged on a wrong (en-IN) code. Assamese has none.

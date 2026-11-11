@@ -59,6 +59,10 @@ export const PROVIDER_NOTES: Record<string, { title: string; body: string }> = {
     title: "ElevenLabs v3 Conversational configuration",
     body: "ElevenLabs' expressive realtime model (about 165 ms median per their docs). Understands audio tags such as [sighs] when the Expressive voice switch is on. Speed and most voice settings are ignored by this model; Indian languages are listed as supported, but check Hindi, Bangla and Odia on a real call.",
   },
+  "elevenlabs-v4": {
+    title: "ElevenLabs v4 Turbo configuration",
+    body: "ElevenLabs' newest realtime model (about 100 ms median per their docs, 90+ languages including Hindi, Bangla, Tamil and Odia). Understands audio tags such as [sighs] when the Expressive voice switch is on. Speed and most voice settings are ignored by this model. Tag support for the Turbo variant is not spelled out in their docs, so check expression and the Indian languages on a real call.",
+  },
   "inworld-tts-2": {
     title: "Inworld TTS 2 configuration",
     body: "Inworld's newest model: understands delivery descriptions, sounds like [sigh] and pauses when the Expressive voice switch is on. The temperature setting does not apply to this model. Test each language before moving a client.",

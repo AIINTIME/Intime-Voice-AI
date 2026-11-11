@@ -16,6 +16,7 @@ LIVE = {
     "inworld-tts-2": models.INWORLD_TTS2_MODEL,
     "elevenlabs": models.ELEVENLABS_MODEL,
     "elevenlabs-v3": models.ELEVENLABS_V3_MODEL,
+    "elevenlabs-v4": models.ELEVENLABS_V4_TURBO_MODEL,
     "sarvam-bulbul": models.SARVAM_MODEL,
     "sarvam-bulbul-v4": models.SARVAM_V4_MODEL,
     "soniox-tts": models.SONIOX_MODEL,

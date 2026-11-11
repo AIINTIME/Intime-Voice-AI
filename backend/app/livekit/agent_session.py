@@ -35,6 +35,18 @@ from app.models.contact import Contact as ContactModel
 from app.models.tool import Tool as ToolModel
 from app.schemas.call_transfer import CallTransfer
 from app.services import kb_retrieval, livekit_dispatch
+from app.livekit.bridge import (
+    ANSWER,
+    CHECK_IN,
+    HUSH,
+    IGNORE,
+    RESUME,
+    BridgeState,
+    decide as bridge_decide,
+    detect_command,
+    wake_words,
+)
+from app.livekit.human_listener import HumanWakeListener
 from app.services import call_context, clock
 from app.services.prompt_context import apply_known_context_vars
 from app.services.tool_webhook import call_tool_webhook
@@ -159,9 +171,20 @@ class OmniBoundAgent(agents.Agent):
     version of this file did, unconditionally) freezes that whole loop for the duration of the
     call — audio processing and barge-in detection included, not just this one turn's reply."""
 
-    def __init__(self, *, instructions: str, agent_row: AgentModel, kb_collection_ids: list[uuid.UUID], **kwargs):
+    def __init__(
+        self,
+        *,
+        instructions: str,
+        agent_row: AgentModel,
+        kb_collection_ids: list[uuid.UUID],
+        bridge: BridgeState | None = None,
+        **kwargs,
+    ):
         super().__init__(instructions=instructions, **kwargs)
         self._agent_row = agent_row
+        # Shared with the transfer tool (which activates it) and the caller-silence watchdog (which pauses while active).
+        self.bridge = bridge if bridge is not None else BridgeState()
+        self._wake_words = wake_words(getattr(agent_row, "name", None))
         self._kb_collection_ids = tuple(kb_collection_ids)
         self._thinking_counter = 0
         self._spec_task: asyncio.Future | None = None
@@ -306,6 +329,39 @@ class OmniBoundAgent(agents.Agent):
             logger.exception("[agent=%s] LIVEKIT_THINKING_PHRASE_FAILED", getattr(row, "id", "?"))
 
     async def on_user_turn_completed(self, turn_ctx: agents.llm.ChatContext, new_message: agents.llm.ChatMessage) -> None:
+        if self.bridge.active:
+            # A human is on the call with the caller. The AI hears only the caller here, so without this it answered every
+            # sentence the caller said TO the human. Stay silent unless the caller speaks TO the AI (not merely ABOUT it:
+            # "we built Sahos for safety" is a description). Raising StopResponse makes LiveKit ignore the turn (no LLM
+            # reply, no speech); it also skips the KB search and thinking phrases below.
+            heard = new_message.text_content or ""
+            action = bridge_decide(
+                heard, self._wake_words, self.bridge, kb_gate.is_filler_turn,
+                check_in_enabled=settings.transfer_check_in_enabled,
+                follow_up_max_words=settings.transfer_follow_up_max_words,
+            )
+            if action == CHECK_IN:
+                self.bridge.mark_check_in()
+                self.bridge.arm_follow_up()
+                logger.info("[agent=%s] LIVEKIT_BRIDGE_CHECK_IN source=caller", self._agent_row.id)
+                try:
+                    self.session.say("Did you need me?", allow_interruptions=True)
+                except Exception:
+                    logger.exception("[agent=%s] LIVEKIT_BRIDGE_CHECK_IN_FAILED", self._agent_row.id)
+                raise agents.llm.StopResponse()
+            if action == IGNORE:
+                logger.info("[agent=%s] LIVEKIT_BRIDGE_SUPPRESSED_REPLY chars=%d", self._agent_row.id, len(heard))
+                raise agents.llm.StopResponse()
+            self.bridge.arm_follow_up()  # a quick next question needs no name for a few seconds
+            logger.info("[agent=%s] LIVEKIT_BRIDGE_ADDRESSED", self._agent_row.id)
+            turn_ctx.add_message(
+                role="system",
+                content=(
+                    "You are on a three-way call: the caller is also talking to a human colleague. The caller has just "
+                    "spoken to you directly. Answer only what was asked, in one or two short sentences, then say nothing "
+                    "more until you are spoken to again."
+                ),
+            )
         if not self._kb_collection_ids:
             return
         query = new_message.text_content
@@ -497,6 +553,8 @@ def _make_transfer_tool(
     caller_phone: str | None,
     trunk_id: str | None = None,
     from_number: str | None = None,
+    bridge: BridgeState | None = None,
+    agent_name: str | None = None,
 ) -> agents.llm.RawFunctionTool:
     """Wraps one Call Transfers-tab entry as a real LLM-callable tool. sip_method — not
     handoff_mode — drives the actual mechanism, since it names the real SIP operation
@@ -534,9 +592,138 @@ def _make_transfer_tool(
                 )
                 connected = True
                 logger.info("[call=%s] LIVEKIT_TRANSFER_OK name=%s method=invite answered=true", call_id, transfer.name)
+                human_identity = f"transfer-{call_id}"
+                stay_silent = bridge is not None and settings.transfer_stay_silent
+                if stay_silent:
+                    # From here the AI is muted (OmniBoundAgent.on_user_turn_completed) and its idle timer paused
+                    # (watch_caller_silence) until the caller addresses it by name or the human leaves.
+                    bridge.activate(human_identity)
+                    logger.info("[call=%s] LIVEKIT_BRIDGE_ACTIVE human=%s", call_id, human_identity)
+
+                wake = wake_words(agent_name)
+
+                def _decide_for_human(text: str) -> str:
+                    return bridge_decide(
+                        text, wake, bridge, kb_gate.is_filler_turn,
+                        check_in_enabled=settings.transfer_check_in_enabled,
+                        follow_up_max_words=settings.transfer_follow_up_max_words,
+                    )
+
+                def _act_on_human(action: str, text: str) -> None:
+                    # The human spoke to the AI (or it is unclear): answer briefly, or politely check in; stay quiet otherwise.
+                    if not bridge.active:
+                        return
+                    if action == CHECK_IN:
+                        bridge.mark_check_in()
+                        bridge.arm_follow_up()
+                        logger.info("[call=%s] LIVEKIT_BRIDGE_CHECK_IN source=human", call_id)
+                        session.say("Did you need me?", allow_interruptions=True)
+                    elif action == ANSWER:
+                        bridge.arm_follow_up()
+                        quote = call_context.sanitize_value(text)  # no braces / newlines / instructions smuggled in
+                        logger.info("[call=%s] LIVEKIT_BRIDGE_HUMAN_ADDRESSED chars=%d", call_id, len(text))
+                        session.generate_reply(
+                            instructions=(
+                                f'The human colleague on this call just said to you: "{quote}". Answer them in one or two '
+                                "short sentences, speaking to both people on the call, then stay silent again until you "
+                                "are spoken to."
+                            ),
+                            allow_interruptions=True,
+                        )
+
+                hush_enabled = settings.transfer_hush_enabled
+
+                def _detect_for_human(text: str) -> str | None:
+                    return detect_command(text, wake, ai_speaking=bridge.ai_speaking, hushed=bridge.hushed())
+
+                def _on_human_command(cmd: str, text: str) -> None:
+                    """The human told the AI to stop and wait ("Sahos, one second"), or to go ahead again."""
+                    if not bridge.active:
+                        return
+                    if cmd == HUSH:
+                        if not bridge.hush():
+                            return  # already hushed: only the timer was extended; no second "Okay."
+                        logger.info("[call=%s] LIVEKIT_BRIDGE_HUSH chars=%d", call_id, len(text))
+                        try:
+                            pending = session.interrupt()  # cut the AI off now and drop any reply it had queued
+                            if pending is not None and hasattr(pending, "add_done_callback"):
+                                pending.add_done_callback(lambda f: f.cancelled() or f.exception())
+                        except Exception:
+                            logger.exception("[call=%s] LIVEKIT_BRIDGE_INTERRUPT_FAILED", call_id)
+                        session.say("Okay.", allow_interruptions=True)
+                    elif cmd == RESUME:
+                        bridge.resume()
+                        bridge.arm_follow_up()
+                        logger.info("[call=%s] LIVEKIT_BRIDGE_RESUME source=human", call_id)
+                        session.generate_reply(
+                            instructions=(
+                                "The human colleague told you to go ahead. If the caller's last question is still "
+                                "unanswered, answer it briefly in one or two short sentences; otherwise just say you are "
+                                "here. Then stay silent until you are spoken to."
+                            ),
+                            allow_interruptions=True,
+                        )
+
+                if stay_silent:
+                    try:
+                        def _on_ai_state(ev) -> None:
+                            if not bridge.active:
+                                return
+                            new_state = getattr(ev, "new_state", None)
+                            bridge.ai_speaking = new_state == "speaking"  # lets a bare "be quiet" stop it without the name
+                            # The follow-up window opens when the AI finishes speaking after an answer or a check-in.
+                            if getattr(ev, "old_state", None) == "speaking" and new_state != "speaking":
+                                bridge.on_ai_finished_speaking()
+
+                        session.on("agent_state_changed", _on_ai_state)
+                    except Exception:
+                        logger.exception("[call=%s] LIVEKIT_BRIDGE_FOLLOW_UP_HOOK_FAILED", call_id)
+
+                listener = None
+                if stay_silent and settings.transfer_human_wake_enabled and getattr(session, "stt", None) is not None:
+                    try:
+                        # The session hears only the caller's leg; listen to the human's leg too, for the wake words only.
+                        listener = HumanWakeListener(
+                            room=room, human_identity=human_identity, stt_obj=session.stt, vad=getattr(session, "vad", None),
+                            decide=_decide_for_human, on_action=_act_on_human,
+                            command=_detect_for_human if hush_enabled else None,
+                            on_command=_on_human_command if hush_enabled else None,
+                            label=f"[call={call_id}]",
+                        )
+                        listener.start()
+                    except Exception:
+                        # Never let this turn a connected transfer into a reported failure.
+                        logger.exception("[call=%s] LIVEKIT_BRIDGE_LISTEN_SETUP_FAILED", call_id)
+                        listener = None
+
+                def _on_participant_left(participant, *_args) -> None:
+                    nonlocal connected
+                    if getattr(participant, "identity", None) != human_identity:
+                        return  # the caller (or anyone else) leaving is handled by the worker as the end of the call
+                    connected = False  # the human is gone: a later transfer request may dial again
+                    if listener is not None:
+                        listener.stop()
+                    if stay_silent and bridge.active:
+                        bridge.deactivate()
+                        logger.info("[call=%s] LIVEKIT_BRIDGE_ENDED reason=human_left", call_id)
+                        try:
+                            # Never leave the caller in silence after the human hangs up.
+                            session.say("Is there anything else I can help you with?", allow_interruptions=True)
+                        except Exception:
+                            logger.exception("[call=%s] LIVEKIT_BRIDGE_RESUME_FAILED", call_id)
+
+                try:
+                    room.on("participant_disconnected", _on_participant_left)
+                    if listener is not None:
+                        room.on("disconnected", lambda *_a: listener.stop())
+                except Exception:
+                    # The human IS on the call: failing to watch for them leaving must not turn a connected transfer
+                    # into a reported failure. The only loss is the "anything else?" resume line.
+                    logger.exception("[call=%s] LIVEKIT_BRIDGE_WATCH_FAILED", call_id)
                 return (
                     f"{transfer.name} answered and has joined the call, so the caller can now hear them. "
-                    "Briefly introduce them in one short sentence, then stay silent unless you are spoken to."
+                    "Introduce them in one short sentence, then say nothing more: stay completely silent while they talk "
+                    "and speak again only if the caller addresses you by name."
                 )
 
             result = await livekit_dispatch.cold_transfer_caller(
@@ -574,6 +761,7 @@ def build_transfer_tools(
     caller_phone: str | None,
     trunk_id: str | None = None,
     from_number: str | None = None,
+    bridge: BridgeState | None = None,
 ) -> list[agents.llm.RawFunctionTool]:
     """Loads this agent's enabled Call Transfers (Agent.call_transfers) and wraps each as a real
     callable LiveKit tool — same "DB config becomes a live tool" shape as build_custom_tools."""
@@ -586,7 +774,8 @@ def build_transfer_tools(
     )
     return [
         _make_transfer_tool(
-            t, session=session, room=room, call_id=call_id, caller_phone=caller_phone, trunk_id=trunk_id, from_number=from_number
+            t, session=session, room=room, call_id=call_id, caller_phone=caller_phone, trunk_id=trunk_id,
+            from_number=from_number, bridge=bridge, agent_name=getattr(agent_row, "name", None),
         )
         for t in transfers
     ]
@@ -671,6 +860,8 @@ def build_agent(
     # the agent's existing outbound_timezone setting.
     system_prompt += clock.clock_prompt_block(agent_row.outbound_timezone)
     transfer_from_number, transfer_trunk_id = _transfer_dial_route(db, agent_row) if agent_row.call_transfers else (None, None)
+    # set by a successful bridge transfer; read by the agent's turn hook, the silence watchdog and the human listener
+    bridge = BridgeState(follow_up_s=settings.transfer_follow_up_s, hush_s=settings.transfer_hush_s)
     tools: list = [
         *build_clock_tools(),
         *build_custom_tools(
@@ -688,12 +879,14 @@ def build_agent(
             caller_phone=caller_phone,
             trunk_id=transfer_trunk_id,
             from_number=transfer_from_number,
+            bridge=bridge,
         ),
     ]
     return OmniBoundAgent(
         instructions=system_prompt,
         agent_row=agent_row,
         kb_collection_ids=kb_collection_ids,
+        bridge=bridge,
         tools=tools,
         stt=provider_mapping.build_stt(
             agent_row.stt_primary,
@@ -1385,7 +1578,11 @@ async def speak_protected_greeting(
 
 
 async def watch_caller_silence(
-    session: agents.AgentSession, room: rtc.Room, call_id: uuid.UUID, silence_timeout_s: float
+    session: agents.AgentSession,
+    room: rtc.Room,
+    call_id: uuid.UUID,
+    silence_timeout_s: float,
+    bridge: BridgeState | None = None,
 ) -> None:
     """LiveKit-engine port of the custom engine's caller-silence reprompt/hangup
     (app/routers/telephony.py's CALLER_SILENCE_TIMEOUT logic, app/services/call_session.py's
@@ -1444,6 +1641,13 @@ async def watch_caller_silence(
 
     while True:
         await asyncio.sleep(1.0)
+        if bridge is not None and bridge.active:
+            # A human is on the call with the caller: the caller is "silent" toward the AI because they are talking to
+            # the human, and this watchdog hears only the caller. It used to reprompt ("are you still there?") and then
+            # hang up the whole call. Pause entirely; the clock restarts fresh once the bridge ends.
+            listening_since = time.monotonic()
+            consecutive_silence_timeouts = 0
+            continue
         if listening_since is None:
             continue
         if time.monotonic() - listening_since <= silence_timeout_s:

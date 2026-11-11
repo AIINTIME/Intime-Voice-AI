@@ -323,7 +323,7 @@ export function EngineTab({
         onChange={(v) => onChange({ expressiveEnabled: v })}
         description={t(
           "agentStudio.builder.tabs.engine.expressiveHint",
-          "Lets the voice sound human: soft sighs, a warmer tone, pauses. Works only with Inworld TTS 2, Cartesia, Soniox, ElevenLabs v3, Fish Audio and OpenAI GPT-4o mini TTS; for any other voice this switch does nothing. Off by default."
+          "Lets the voice sound human: soft sighs, a warmer tone, pauses. Works only with Inworld TTS 2, Cartesia, Soniox, ElevenLabs v3 or v4 Turbo, Fish Audio and OpenAI GPT-4o mini TTS; for any other voice this switch does nothing. Off by default."
         )}
       />
       {agent.expressiveEnabled && <ExpressiveStatus agent={agent} onChange={onChange} />}
@@ -370,6 +370,7 @@ const TAG_VOICES: Record<string, string> = {
   "cartesia-sonic": "Cartesia",
   "soniox-tts": "Soniox",
   "elevenlabs-v3": "ElevenLabs v3",
+  "elevenlabs-v4": "ElevenLabs v4 Turbo",
   "fish-audio-s2": "Fish Audio",
 };
 
@@ -397,7 +398,7 @@ function ExpressiveStatus({
     tone = "warn";
     message = t(
       "agentStudio.builder.tabs.engine.expressiveUnsupported",
-      "The selected voice does not support expression, so this switch has no effect and nothing extra is spoken. Choose Inworld TTS 2, Cartesia, Soniox, ElevenLabs v3, Fish Audio or OpenAI GPT-4o mini TTS on the Voice & Models tab."
+      "The selected voice does not support expression, so this switch has no effect and nothing extra is spoken. Choose Inworld TTS 2, Cartesia, Soniox, ElevenLabs v3 or v4 Turbo, Fish Audio or OpenAI GPT-4o mini TTS on the Voice & Models tab."
     );
   } else if (fallback && fallback !== primary) {
     tone = "warn";

@@ -32,6 +32,7 @@ without raising" level, which is as far as verification can go without live Live
 from livekit.agents import llm as lk_llm
 from livekit.agents import stt as lk_stt
 from livekit.agents import tts as lk_tts
+from app.livekit import elevenlabs_compat
 from app.providers.tts import models
 from livekit.plugins import anthropic, cartesia, deepgram, elevenlabs, fishaudio, google, inworld, openai, sarvam, silero, soniox
 
@@ -275,6 +276,15 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
         # language normalization and most voice settings (the plugin warns), so only the model, key and
         # voice are passed. Expression comes from audio tags in the text (app/livekit/expressive.py).
         kwargs = {"model": models.ELEVENLABS_V3_MODEL, "api_key": settings.elevenlabs_api_key}
+        if voice_id:
+            kwargs["voice_id"] = voice_id
+        return elevenlabs.TTS(**kwargs)
+    if provider_id == "elevenlabs-v4":
+        # eleven_v4_turbo is ElevenLabs' real-time v4 (about 100 ms), also synthesized through the text-to-dialogue API,
+        # so the same rules as v3 apply: only the model, key and voice are passed. The pinned plugin only knows v3
+        # models, so make sure v4 is routed to that API too (no-op when the plugin already does).
+        elevenlabs_compat.ensure_v4_dialogue_routing()
+        kwargs = {"model": models.ELEVENLABS_V4_TURBO_MODEL, "api_key": settings.elevenlabs_api_key}
         if voice_id:
             kwargs["voice_id"] = voice_id
         return elevenlabs.TTS(**kwargs)

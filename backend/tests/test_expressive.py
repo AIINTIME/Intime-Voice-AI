@@ -31,7 +31,7 @@ def _row(**o):
 @pytest.mark.parametrize(
     "provider,mode",
     [("inworld-tts-2", "inworld"), ("cartesia-sonic", "cartesia"), ("soniox-tts", "soniox"),
-     ("elevenlabs-v3", "elevenlabs"), ("openai-gpt-4o-mini-tts", "openai_note")],
+     ("elevenlabs-v3", "elevenlabs"), ("elevenlabs-v4", "elevenlabs"), ("openai-gpt-4o-mini-tts", "openai_note")],
 )
 def test_supported_voices_resolve_to_their_mode(provider, mode):
     assert ex.resolve_mode(_row(tts_primary_voice=provider)) == (mode, None)

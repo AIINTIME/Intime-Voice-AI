@@ -14,8 +14,8 @@ Supported voices (verified in the installed plugins / vendor docs):
   * Cartesia `cartesia-sonic` -> LiveKit dialect "cartesia": emotion labels, speed, volume, pauses (no laughs).
   * Fish Audio `fish-audio-s2` -> LiveKit dialect "fishaudio": delivery cues like [very empathetic], [sighing], [break].
   * Soniox `soniox-tts`       -> native English bracket tags ([happy], [sighs], [pause] ...), our own helper.
-  * ElevenLabs `elevenlabs-v3` (eleven_v3_conversational) -> audio tags in square brackets ([sighs], [happy],
-    [short pause] ...), our own helper; the vocabulary is the documented core subset.
+  * ElevenLabs `elevenlabs-v3` (eleven_v3_conversational) and `elevenlabs-v4` (eleven_v4_turbo) -> audio tags in square
+    brackets ([sighs], [happy], [short pause] ...), our own helper; the vocabulary is the documented core subset.
   * OpenAI `openai-gpt-4o-mini-tts` -> no tags: a plain-English steering note (`instructions`).
 Everything else (OpenAI TTS / HD, Deepgram, Google, Sarvam, ElevenLabs, Inworld 1.5 Max) has no tag
 support here: the switch is a no-op for them, the LLM is never taught tags, and a stray tag is stripped
@@ -37,10 +37,12 @@ logger = logging.getLogger("expressive")
 _LIVEKIT_DIALECTS = {"inworld-tts-2": "inworld", "cartesia-sonic": "cartesia", "fish-audio-s2": "fishaudio"}
 SONIOX_ID = "soniox-tts"
 ELEVEN_V3_ID = "elevenlabs-v3"
+# Eleven v4 Turbo: ElevenLabs documents audio tags for the v4 family; Turbo is not named explicitly, so confirm on a call.
+ELEVEN_V4_ID = "elevenlabs-v4"
 OPENAI_NOTE_ID = "openai-gpt-4o-mini-tts"
 
 _LIVEKIT_MODES = frozenset(_LIVEKIT_DIALECTS.values())  # modes whose tags LiveKit's tables convert
-SUPPORTED_PROVIDERS = frozenset({*_LIVEKIT_DIALECTS, SONIOX_ID, ELEVEN_V3_ID, OPENAI_NOTE_ID})
+SUPPORTED_PROVIDERS = frozenset({*_LIVEKIT_DIALECTS, SONIOX_ID, ELEVEN_V3_ID, ELEVEN_V4_ID, OPENAI_NOTE_ID})
 
 DEFAULT_OPENAI_NOTE = (
     "Speak warmly and naturally, like a helpful phone counsellor. Keep a calm, friendly pace, sound "
@@ -121,7 +123,7 @@ def resolve_mode(agent_row) -> tuple[str | None, str | None]:
         return None, "fallback_differs"
     if primary == SONIOX_ID:
         return "soniox", None
-    if primary == ELEVEN_V3_ID:
+    if primary in (ELEVEN_V3_ID, ELEVEN_V4_ID):
         return "elevenlabs", None
     return _LIVEKIT_DIALECTS[primary], None
 

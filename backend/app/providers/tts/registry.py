@@ -16,6 +16,7 @@ _HAS_ADAPTER = {
     "openai-tts",
     "elevenlabs",
     "elevenlabs-v3",
+    "elevenlabs-v4",
     "openai-gpt-4o-mini-tts",
     "openai-tts-hd",
     "cartesia-sonic",
@@ -37,6 +38,7 @@ _SUPPORTS_STREAMING = {
     "openai-tts-hd",
     "elevenlabs",
     "elevenlabs-v3",
+    "elevenlabs-v4",
     "cartesia-sonic",
     "inworld-tts-1",
     "inworld-tts-2",
@@ -50,6 +52,7 @@ CATALOG: dict[str, dict] = {
     "openai-tts": {"label": "OpenAI — TTS", "configured": bool(settings.openai_api_key)},
     "elevenlabs": {"label": "ElevenLabs", "configured": bool(settings.elevenlabs_api_key)},
     "elevenlabs-v3": {"label": "ElevenLabs — v3 Conversational", "configured": bool(settings.elevenlabs_api_key)},
+    "elevenlabs-v4": {"label": "ElevenLabs — v4 Turbo", "configured": bool(settings.elevenlabs_api_key)},
     # OpenAI's newest TTS model — more natural/steerable, supports natural-language style
     # instructions (e.g. "speak like a mindfulness teacher").
     "openai-gpt-4o-mini-tts": {"label": "OpenAI — GPT-4o mini TTS", "configured": bool(settings.openai_api_key)},
@@ -91,6 +94,8 @@ def get_tts_provider(provider_id: str) -> TTSProvider:
         instance = ElevenLabsTTS(provider_id, label, settings.elevenlabs_api_key)  # type: ignore[arg-type]
     elif provider_id == "elevenlabs-v3":
         instance = ElevenLabsTTS(provider_id, label, settings.elevenlabs_api_key, models.ELEVENLABS_V3_MODEL)  # type: ignore[arg-type]
+    elif provider_id == "elevenlabs-v4":
+        instance = ElevenLabsTTS(provider_id, label, settings.elevenlabs_api_key, models.ELEVENLABS_V4_TURBO_MODEL)  # type: ignore[arg-type]
     elif provider_id == "openai-gpt-4o-mini-tts":
         instance = OpenAITTS(provider_id, label, models.OPENAI_MINI_TTS_MODEL, settings.openai_api_key)  # type: ignore[arg-type]
     elif provider_id == "openai-tts-hd":
