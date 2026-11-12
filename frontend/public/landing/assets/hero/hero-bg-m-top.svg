@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 640" fill="none">
+  <!-- Phone background, upper part (pinned to the top, scales evenly with the width). Same palette as hero-bg.svg:
+       mint glow, the big green arc coming down the right edge, the cyan glow behind the H, and a soft green swoosh lower on the right. -->
+  <defs>
+    <linearGradient id="arc" x1=".3" y1="0" x2=".7" y2="1"><stop stop-color="#a4ef97"/><stop offset=".5" stop-color="#bcf1dd"/><stop offset="1" stop-color="#d7f5ff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="green" x1=".1" y1=".8" x2="1" y2="0"><stop stop-color="#e9fff4" stop-opacity="0"/><stop offset=".5" stop-color="#d0f9e3"/><stop offset="1" stop-color="#b3efdd"/></linearGradient>
+    <radialGradient id="cyan"><stop stop-color="#a4e5ff" stop-opacity=".74"/><stop offset="1" stop-color="#bbf0ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="mint"><stop stop-color="#bbf7d8" stop-opacity=".7"/><stop offset="1" stop-color="#bbf7d8" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="400" cy="70" rx="290" ry="150" fill="url(#mint)" opacity=".65"/>
+  <ellipse cx="480" cy="265" rx="74" ry="172" fill="url(#arc)"/>
+  <ellipse cx="250" cy="420" rx="290" ry="170" fill="url(#cyan)"/>
+  <path d="M480 428C440 444 402 474 372 508 338 546 302 566 248 574 330 582 410 562 480 522Z" fill="url(#green)"/>
+</svg>

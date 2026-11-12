@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 680" width="820" height="680" fill="none">
+  <style>
+    /* Each outer group moves independently; the original pane transforms stay intact inside it. */
+    @keyframes hxPaneAssemble {
+      from { opacity:0; transform:translate(var(--entry-x),var(--entry-y)) rotate(var(--entry-rotation)) scale(.96); }
+      to { opacity:1; transform:none; }
+    }
+    @keyframes hxAssemblyShadow { from { opacity:0; } to { opacity:1; } }
+    @keyframes hxHFlow {
+      0%,100% { transform:none; }
+      35% { transform:translate(-10px,7px) rotate(-9deg) scale(1.08); }
+      70% { transform:translate(9px,-6px) rotate(8deg) scale(1.05); }
+    }
+    @keyframes hxHColorDrift {
+      0%,100% { transform:none; }
+      50% { transform:translate(var(--drift-x),var(--drift-y)) scale(var(--drift-scale)); }
+    }
+    @keyframes hxHVoice {
+      0%,100% { transform:scaleY(1); }
+      28% { transform:scaleY(.48); }
+      55% { transform:scaleY(.86); }
+      78% { transform:scaleY(.62); }
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      .hx-glass-pane { transform-box:view-box; animation:hxPaneAssemble 1.15s cubic-bezier(.2,.75,.2,1) var(--entry-delay) 1 both; }
+      .hx-pane-left { --entry-x:-48px; --entry-y:26px; --entry-rotation:-11deg; --entry-delay:.04s; transform-origin:214px 338px; }
+      .hx-pane-mint { --entry-x:22px; --entry-y:50px; --entry-rotation:9deg; --entry-delay:.18s; transform-origin:388px 329px; }
+      .hx-pane-top { --entry-x:45px; --entry-y:-30px; --entry-rotation:10deg; --entry-delay:.3s; transform-origin:436px 268px; }
+      .hx-pane-front { --entry-x:-12px; --entry-y:30px; --entry-rotation:-7deg; --entry-delay:.46s; transform-origin:322px 316px; }
+      .hx-assembly-shadow { animation:hxAssemblyShadow .9s ease .45s 1 both; }
+      /* Ambient motion starts after the glass panes have assembled. The H clip stays still. */
+      .hx-h-flow { transform-box:view-box; transform-origin:-8px 3px; animation:hxHFlow 18s ease-in-out 1.65s infinite; }
+      .hx-h-color { transform-box:fill-box; transform-origin:center; animation:hxHColorDrift var(--drift-duration) ease-in-out 1.65s infinite; }
+      .hx-h-cyan { --drift-x:19px; --drift-y:12px; --drift-scale:1.18; --drift-duration:7.8s; }
+      .hx-h-blue { --drift-x:-12px; --drift-y:-24px; --drift-scale:1.15; --drift-duration:10.4s; }
+      .hx-h-yellow { --drift-x:-22px; --drift-y:16px; --drift-scale:1.2; --drift-duration:8.8s; }
+      .hx-h-green { --drift-x:20px; --drift-y:-18px; --drift-scale:1.22; --drift-duration:11.2s; }
+      .hx-h-lime { --drift-x:-14px; --drift-y:-12px; --drift-scale:1.16; --drift-duration:9.6s; }
+      #hWave rect { transform-box:fill-box; transform-origin:center; animation:hxHVoice 1.4s ease-in-out 1.65s infinite; }
+      #hWave rect:nth-child(2) { animation-delay:1.8s; animation-duration:1.25s; }
+      #hWave rect:nth-child(3) { animation-delay:1.95s; animation-duration:1.55s; }
+      #hWave rect:nth-child(4) { animation-delay:1.72s; animation-duration:1.3s; }
+      #hWave rect:nth-child(5) { animation-delay:1.9s; animation-duration:1.6s; }
+      #hWave rect:nth-child(6) { animation-delay:1.78s; animation-duration:1.35s; }
+      #hWave rect:nth-child(7) { animation-delay:2.02s; animation-duration:1.5s; }
+      #hWave rect:nth-child(8) { animation-delay:1.85s; animation-duration:1.2s; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="backBlue" x1=".1" x2=".7" y2="1"><stop stop-color="#f2fcff" stop-opacity=".87"/><stop offset=".48" stop-color="#97dcfb" stop-opacity=".68"/><stop offset="1" stop-color="#48bbfa" stop-opacity=".62"/></linearGradient>
+    <linearGradient id="backMint" x2=".8" y2="1"><stop stop-color="#e5fcff" stop-opacity=".6"/><stop offset=".55" stop-color="#a6e9ef" stop-opacity=".5"/><stop offset="1" stop-color="#b9f7e0" stop-opacity=".7"/></linearGradient>
+    <linearGradient id="backTop" x1=".2" x2=".8" y2="1"><stop stop-color="#e2faff" stop-opacity=".84"/><stop offset=".45" stop-color="#8ad6ec" stop-opacity=".73"/><stop offset="1" stop-color="#b2f5d4" stop-opacity=".65"/></linearGradient>
+    <linearGradient id="front" x2=".85" y2="1"><stop stop-color="#ffffff" stop-opacity=".86"/><stop offset=".42" stop-color="#eefaff" stop-opacity=".7"/><stop offset="1" stop-color="#e6fff2" stop-opacity=".6"/></linearGradient>
+    <linearGradient id="rim" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset=".35" stop-color="#fff" stop-opacity=".75"/><stop offset=".65" stop-color="#fff" stop-opacity=".32"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient>
+    <linearGradient id="hBase" x2="1" y2=".25"><stop stop-color="#0074fb"/><stop offset=".42" stop-color="#00a3b2"/><stop offset=".68" stop-color="#00c04c"/><stop offset="1" stop-color="#e6ed00"/></linearGradient>
+    <radialGradient id="cyan"><stop stop-color="#00d5f7"/><stop offset="1" stop-color="#00b8e8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="blue"><stop stop-color="#0050ec"/><stop offset="1" stop-color="#0061ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="yellow"><stop stop-color="#fff600"/><stop offset=".58" stop-color="#ffe700"/><stop offset="1" stop-color="#ffe600" stop-opacity="0"/></radialGradient>
+    <radialGradient id="green"><stop stop-color="#00d53c"/><stop offset="1" stop-color="#00d53c" stop-opacity="0"/></radialGradient>
+    <radialGradient id="lime"><stop stop-color="#caff67"/><stop offset="1" stop-color="#b5ff58" stop-opacity="0"/></radialGradient>
+    <radialGradient id="white"><stop stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <filter id="blur" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="18"/></filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+    <filter id="ground" x="-50%" y="-150%" width="200%" height="400%"><feGaussianBlur stdDeviation="25"/></filter>
+    <filter id="panelShadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="2" dy="18" stdDeviation="16" flood-color="#1aaee0" flood-opacity=".12"/></filter>
+    <clipPath id="frontClip"><rect x="-200" y="-200" width="400" height="400" rx="96"/></clipPath>
+    <path id="h" d="M-82-116c-32 0-52 21-52 53V65c0 32 20 53 51 53 29 0 48-20 48-48v-9c0-20 10-30 27-30s28 10 28 30v10c0 31 20 52 51 52 34 0 54-22 54-54V-62c0-34-20-55-52-55-32 0-53 22-53 53v8c0 20-10 31-28 31s-27-11-27-31v-9c0-30-19-51-47-51Z"/>
+    <clipPath id="hClip"><use href="#h"/></clipPath>
+    <filter id="gel" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="5" result="bump"/>
+      <feSpecularLighting in="bump" surfaceScale="3" specularConstant=".48" specularExponent="30" lighting-color="#e6ffff" result="light"><fePointLight x="-130" y="-240" z="180"/></feSpecularLighting>
+      <feComposite in="light" in2="SourceAlpha" operator="in" result="shine"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shine"/></feMerge>
+    </filter>
+  </defs>
+  <!-- Soft light is shared by the translucent layers, with no hard shadow boundary. -->
+  <g class="hx-assembly-shadow">
+  <ellipse cx="354" cy="562" rx="247" ry="36" fill="#16b6ed" opacity=".2" filter="url(#ground)"/>
+  <ellipse cx="452" cy="548" rx="135" ry="32" fill="#4ce2b9" opacity=".15" filter="url(#ground)"/>
+  </g>
+  <g class="hx-glass-pane hx-pane-left">
+  <g transform="translate(214 338) rotate(-20)" filter="url(#panelShadow)">
+    <rect x="-165" y="-165" width="330" height="330" rx="80" fill="url(#backBlue)"/>
+    <rect x="-161" y="-161" width="322" height="322" rx="77" stroke="#fff" stroke-opacity=".45" stroke-width="10" filter="url(#soft)"/>
+    <rect x="-165" y="-165" width="330" height="330" rx="80" stroke="url(#rim)" stroke-width="2"/>
+  </g>
+  </g>
+  <g class="hx-glass-pane hx-pane-mint">
+  <g transform="translate(388 329) rotate(12)" filter="url(#panelShadow)">
+    <rect x="-190" y="-190" width="380" height="380" rx="86" fill="url(#backMint)"/>
+    <rect x="-185" y="-185" width="370" height="370" rx="82" stroke="#e6ffff" stroke-opacity=".48" stroke-width="12" filter="url(#soft)"/>
+    <rect x="-190" y="-190" width="380" height="380" rx="86" stroke="url(#rim)" stroke-width="2"/>
+  </g>
+  </g>
+  <g class="hx-glass-pane hx-pane-top">
+  <g transform="translate(436 268) rotate(-25)" filter="url(#panelShadow)">
+    <rect x="-205" y="-205" width="410" height="410" rx="92" fill="url(#backTop)"/>
+    <rect x="-200" y="-200" width="400" height="400" rx="88" stroke="#e6ffff" stroke-opacity=".4" stroke-width="12" filter="url(#soft)"/>
+    <rect x="-205" y="-205" width="410" height="410" rx="92" stroke="url(#rim)" stroke-width="2"/>
+  </g>
+  </g>
+  <!-- Broad blurred reflections, luminous rounded edges, and a second rim give the front pane thickness. -->
+  <g class="hx-glass-pane hx-pane-front">
+  <g transform="translate(322 316) rotate(0)" filter="url(#panelShadow)">
+    <rect x="-200" y="-197" width="400" height="400" rx="96" fill="#b5edfa" fill-opacity=".5"/>
+    <rect x="-200" y="-200" width="400" height="400" rx="96" fill="url(#front)"/>
+    <g clip-path="url(#frontClip)">
+      <ellipse cx="-73" cy="-110" rx="180" ry="95" fill="#fff" opacity=".36" filter="url(#blur)"/>
+      <ellipse cx="-118" cy="132" rx="100" ry="58" fill="#65c7ff" opacity=".4" filter="url(#blur)"/>
+      <ellipse cx="124" cy="145" rx="80" ry="76" fill="#b1ffc8" opacity=".5" filter="url(#blur)"/>
+      <rect x="-195" y="-195" width="390" height="390" rx="91" stroke="#fff" stroke-width="16" stroke-opacity=".55" filter="url(#soft)"/>
+    </g>
+    <rect x="-200" y="-200" width="400" height="400" rx="96" stroke="url(#rim)" stroke-width="3"/>
+    <rect x="-194" y="-194" width="388" height="388" rx="90" stroke="#fff" stroke-opacity=".42" stroke-width="1.5"/>
+  </g>
+  <g transform="translate(324 309) rotate(0)">
+    <use href="#h" fill="#079fd3" opacity=".12" transform="translate(2 10)" filter="url(#blur)"/>
+    <g filter="url(#gel)">
+      <g clip-path="url(#hClip)">
+        <use href="#h" fill="url(#hBase)"/>
+        <g class="hx-h-flow">
+          <ellipse class="hx-h-color hx-h-cyan" cx="-80" cy="-77" rx="85" ry="112" fill="url(#cyan)"/>
+          <ellipse class="hx-h-color hx-h-blue" cx="-85" cy="90" rx="85" ry="112" fill="url(#blue)"/>
+          <ellipse class="hx-h-color hx-h-yellow" cx="79" cy="-90" rx="69" ry="90" fill="url(#yellow)"/>
+          <ellipse class="hx-h-color hx-h-green" cx="49" cy="61" rx="69" ry="100" fill="url(#green)"/>
+          <ellipse class="hx-h-color hx-h-lime" cx="103" cy="117" rx="65" ry="47" fill="url(#lime)"/>
+        </g>
+        <ellipse cx="-89" cy="-117" rx="55" ry="25" fill="url(#white)"/><ellipse cx="65" cy="-120" rx="48" ry="24" fill="url(#white)" opacity=".5"/>
+      </g>
+    </g>
+    <!-- Centre the waveform in the H's bridge, with clearance from both cutouts. -->
+    <g clip-path="url(#hClip)">
+    <g id="hWave" fill="#fff" transform="translate(-10 3) scale(.76)">
+      <rect x="-43" y="-8" width="6" height="16" rx="3"/>
+      <rect x="-31" y="-15" width="6" height="30" rx="3"/>
+      <rect x="-19" y="-22" width="6" height="44" rx="3"/>
+      <rect x="-7" y="-31" width="6" height="62" rx="3"/>
+      <rect x="5" y="-25" width="6" height="50" rx="3"/>
+      <rect x="17" y="-19" width="6" height="38" rx="3"/>
+      <rect x="29" y="-13" width="6" height="26" rx="3"/>
+      <rect x="41" y="-7" width="6" height="14" rx="3"/>
+    </g>
+    </g>
+  </g>
+  </g>
+</svg>
