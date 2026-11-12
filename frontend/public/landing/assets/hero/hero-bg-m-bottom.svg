@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 340" fill="none">
+  <!-- Phone background, bottom-left (pinned to the bottom): the blue wave, same shape as hero-bg.svg at 75% size. -->
+  <defs>
+    <linearGradient id="blue" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#cce9ff"/><stop offset="1" stop-color="#e8f6ff"/></linearGradient>
+  </defs>
+  <path d="M0 127C79 149 95 203 158 255c50 40 115 73 208 85H0Z" fill="url(#blue)"/>
+  <path d="M0 170c85 19 130 73 195 111 52 31 104 50 172 59H0Z" fill="#e3f3ff" opacity=".65"/>
+</svg>
