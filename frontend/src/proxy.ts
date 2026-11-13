@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 const LANDING_PAGES: Record<string, string> = {
   "/": "/landing/index.html",
   "/pricing": "/landing/pricing.html",
+  "/security": "/landing/security.html",
   "/contact-sales": "/landing/contact-sales.html",
   "/privacy": "/landing/privacy.html",
   "/terms": "/landing/terms.html",
@@ -12,7 +13,7 @@ const LANDING_PAGES: Record<string, string> = {
 };
 
 /**
- * Serves the static marketing site (public/landing): the landing page at "/", plus its pricing, contact-sales and legal
+ * Serves the static marketing site (public/landing): the landing page at "/", plus its security, pricing, contact-sales and legal
  * (privacy, terms, cookies, DPDP) pages. Their HTML uses root-absolute URLs, so we rewrite those requests to the
  * landing folder instead of editing the pages. Nothing else is touched.
  */
@@ -45,6 +46,7 @@ export const config = {
   matcher: [
     "/",
     "/pricing",
+    "/security",
     "/contact-sales",
     "/privacy",
     "/terms",

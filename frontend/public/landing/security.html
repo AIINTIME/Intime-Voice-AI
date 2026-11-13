@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Security | Hi &amp; Hello</title>
+<meta name="description" content="Trust, security and governance for your AI employees. Protect data, manage access and keep your business under control.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/_next/static/immutable/media/automat_grotesk_vf_latin-s.p.2n0l7_97c-5-d.woff2" as="font" crossorigin type="font/woff2">
+<link rel="stylesheet" href="/_next/static/immutable/chunks/317yszvn3f1oy.css">
+<link rel="stylesheet" href="/assets/hi-hello-security.css?v=3">
+<script>try{document.documentElement.classList.toggle('hh-authed',!!localStorage.getItem('intime-auth-session'))}catch(e){}</script>
+</head>
+<body class="hh-security-page">
+<header class="hhs-header">
+ <div class="hhs-header-in">
+  <a class="hhs-logo" href="/" aria-label="Hi &amp; Hello home"><img src="/brand/hi-hello-logo-nav.png?v=1" alt="Hi &amp; Hello" width="148" height="40"></a>
+  <nav class="hhs-nav" id="security-navigation" aria-label="Main navigation">
+   <a href="/">Home</a>
+   <a href="/#ai-agents-platform">Product Experience</a>
+   <a href="/#workflows">Workflows</a>
+   <a href="/#channels">Channels</a>
+   <a href="/#industries">Industries</a>
+   <a href="/security" aria-current="page">Security</a>
+   <a href="/pricing">Pricing</a>
+   <a href="/contact-sales">Contact Sales</a>
+  </nav>
+  <div class="hhs-auth">
+   <a class="hhs-soft hhs-out" href="/login">Log in</a>
+   <a class="hhs-primary hhs-out" href="/signup">Sign up</a>
+   <a class="hhs-soft hhs-in" href="/logout">Log out</a>
+   <a class="hhs-primary hhs-in hhp-in" href="/dashboard">View profile</a>
+  </div>
+  <button class="hhs-menu" type="button" aria-label="Open navigation" aria-controls="security-navigation" aria-expanded="false">☰</button>
+ </div>
+</header>
+<main id="hh-security-page"></main>
+<script src="/assets/hi-hello-security.js?v=4"></script>
+<script src="/assets/hi-hello-get-started.js?v=8"></script>
+<script>
+(function(){var button=document.querySelector('.hhs-menu'),nav=document.querySelector('.hhs-nav');function close(){nav.classList.remove('is-open');button.setAttribute('aria-expanded','false');button.setAttribute('aria-label','Open navigation')}button.addEventListener('click',function(){var open=nav.classList.toggle('is-open');button.setAttribute('aria-expanded',String(open));button.setAttribute('aria-label',open?'Close navigation':'Open navigation')});document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});document.addEventListener('click',function(e){if(!e.target.closest('.hhs-header'))close()})})();
+</script>
+</body>
+</html>

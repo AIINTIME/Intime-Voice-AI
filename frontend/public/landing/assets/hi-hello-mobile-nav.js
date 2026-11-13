@@ -1,17 +1,18 @@
-/* Mobile / tablet menu: same options as the desktop navbar (Platform / Product experience / Workflows / Channels /
+/* Mobile / tablet menu: same options as the desktop navbar (Home / Product experience / Workflows / Channels /
    Industries / FAQ) instead of the original API Docs / Pricing / Case Studies / Resources items. "Log in" is kept.
    The original items are hidden (not removed) so React's own tree is left alone. */
 (function () {
   if (window.__hhMobileNav) return;
   window.__hhMobileNav = true;
   var ITEMS = [
-    ['Platform', 'section[data-track-section="hero"]'],
-    ['Product experience', 'section[data-track-view="use_cases"]'],
+    ['Home', 'section[data-track-section="hero"]'],
+    ['Product experience', '#ai-agents-platform'],
     ['Workflows', 'section[data-track-view="workflows"]'],
     ['Channels', 'section[data-track-view="omnichannel_banner"]'],
     ['Industries', 'section[data-track-view="industry_solutions"]'],
     ['FAQ', 'section[data-track-view="faq"]'],
     ['Pricing', null, '/pricing'], // not a section: opens the pricing page
+    ['Security', null, '/security'],
     ['Contact sales', null, '/contact-sales'] // opens the contact-sales page
   ];
   var LINK_CLS = 'button button--full-width button--lg button--ghost h-12 justify-start rounded-xl px-4 font-semibold focus-visible:status-focused';
@@ -45,7 +46,7 @@
     ITEMS.forEach(function (it, i) {
       var li = document.createElement('li'); li.className = 'hh-mitem';
       var a = document.createElement('a'); a.className = LINK_CLS + (i === act ? ' hh-on' : '');
-      a.textContent = it[0]; a.href = it[2] || ('#' + it[0].toLowerCase().replace(/\s+/g, '-'));
+      a.textContent = it[0]; a.href = it[2] || (i === 0 ? '/' : it[1].charAt(0) === '#' ? it[1] : '#' + it[0].toLowerCase().replace(/\s+/g, '-'));
       a.addEventListener('click', function (e) { if (!it[2]) e.preventDefault(); go(i); });
       li.appendChild(a); ul.insertBefore(li, first);
     });
