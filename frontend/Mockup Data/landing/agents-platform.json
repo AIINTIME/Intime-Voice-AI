@@ -1,0 +1,26 @@
+{
+  "popular": [
+    { "name": "AI Sales Executive", "icon": "sales", "text": "Qualify leads, pitch your offer, and book demos around the clock.", "orbTone": "sunrise" },
+    { "name": "AI Receptionist", "icon": "receptionist", "text": "Answer every call, route enquiries, and schedule appointments.", "orbTone": "forest" },
+    { "name": "AI Order Taking Executive", "icon": "order", "text": "Take orders by voice, confirm details, and sync them instantly.", "orbTone": "aurora" },
+    { "name": "AI Customer Support Executive", "icon": "support", "text": "Resolve queries, share updates, and escalate issues, 24/7.", "orbTone": "ember" },
+    { "name": "AI Collections Executive", "icon": "collections", "text": "Remind customers of dues, confirm payment dates, and follow up.", "orbTone": "garnet" },
+    { "name": "AI Admissions Counsellor", "icon": "education", "text": "Guide applicants, answer questions, and simplify the admission journey.", "orbTone": "meadow" }
+  ],
+  "industry": [
+    { "name": "Education", "icon": "education", "text": "Admissions, fee reminders, and student support on every call.", "orbTone": "sunrise" },
+    { "name": "Retail & E-commerce", "icon": "retail", "text": "Order updates, returns, and shopping support, 24/7.", "orbTone": "forest" },
+    { "name": "Banking, Finance & Insurance", "icon": "banking", "text": "Loan follow-ups, payment reminders, and policy queries by voice.", "orbTone": "aurora" },
+    { "name": "Logistics & Supply Chain", "icon": "logistics", "text": "Shipment tracking, delivery scheduling, and driver coordination.", "orbTone": "ember" },
+    { "name": "Hospitality & Travel", "icon": "hospitality", "text": "Reservations, guest requests, and booking changes at any hour.", "orbTone": "garnet" },
+    { "name": "Agriculture & Agri-services", "icon": "agriculture", "text": "Crop advisory, market prices, and input orders for farmers.", "orbTone": "meadow" }
+  ],
+  "language": [
+    { "name": "Hindi / Hinglish", "glyph": "अ", "lang": "hi", "text": "Natural conversations in Hindi and everyday Hindi-English mix.", "orbTone": "sunrise" },
+    { "name": "Bengali / Bangla", "glyph": "অ", "lang": "bn", "text": "Friendly, natural conversations with customers in Bengali.", "orbTone": "forest" },
+    { "name": "Telugu", "glyph": "అ", "lang": "te", "text": "Natural voice conversations for Telugu-speaking customers.", "orbTone": "aurora" },
+    { "name": "Arabic", "glyph": "ع", "lang": "ar", "text": "Fluent voice conversations for Arabic-speaking customers.", "orbTone": "ember" },
+    { "name": "Marathi", "glyph": "म", "lang": "mr", "text": "Friendly, natural conversations with customers in Marathi.", "orbTone": "garnet" },
+    { "name": "English", "glyph": "A", "lang": "en", "text": "Clear, natural English conversations for every customer.", "orbTone": "meadow" }
+  ]
+}

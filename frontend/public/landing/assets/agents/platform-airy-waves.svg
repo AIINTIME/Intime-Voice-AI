@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" fill="none">
+  <defs>
+    <linearGradient id="mint" x1="800" y1="80" x2="170" y2="400" gradientUnits="userSpaceOnUse"><stop stop-color="#b4eedd" stop-opacity=".3"/><stop offset="1" stop-color="#dff9f2" stop-opacity="0"/></linearGradient>
+    <linearGradient id="blue" x1="800" y1="190" x2="300" y2="400" gradientUnits="userSpaceOnUse"><stop stop-color="#b8e2ff" stop-opacity=".22"/><stop offset="1" stop-color="#e8f6ff" stop-opacity="0"/></linearGradient>
+  </defs>
+  <path d="M800 55C638 44 605 156 452 210S199 224 100 346C234 257 367 316 518 256S696 135 800 153Z" fill="url(#mint)"/>
+  <path d="M800 178C662 131 594 261 463 303S272 282 190 408C297 345 400 404 541 352S695 245 800 284Z" fill="url(#blue)"/>
+  <path d="M800 126C661 100 594 207 456 253S247 256 154 358" stroke="url(#mint)" stroke-width="1.5"/>
+</svg>

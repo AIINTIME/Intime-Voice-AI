@@ -5,6 +5,7 @@ header ul[class*="-translate-x-1/2"]:not(.hh-nav){display:none !important}
 .hh-nav a.button:hover{color:#142b55}
 .hh-nav a.button.hh-on{color:#2f6fe0}
 section[data-track-section],section[data-track-view]{scroll-margin-top:84px}
+#ai-agents-platform{scroll-margin-top:84px}
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 

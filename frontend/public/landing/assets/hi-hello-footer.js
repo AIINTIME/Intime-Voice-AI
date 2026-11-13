@@ -14,7 +14,7 @@
   var COLS = [
     ['Platform', [
       ['Overview', 'section[data-track-section="hero"]', '/'],
-      ['Product experience', 'section[data-track-view="use_cases"]'],
+      ['Product experience', '#ai-agents-platform'],
       ['Workflows', 'section[data-track-view="workflows"]'],
       ['Channels', 'section[data-track-view="omnichannel_banner"]'],
       ['Industries', 'section[data-track-view="industry_solutions"]']
