@@ -52,7 +52,17 @@ carrier other than Vobiz needs its own LiveKit outbound trunk:
 Calls whose Caller ID number was bought through a listed carrier then dial through that carrier's
 trunk. Numbers bought from Vobiz, added manually, or from a carrier with no entry keep using
 `LIVEKIT_SIP_TRUNK_ID` (a warning is logged for a bought number whose carrier has no trunk entry).
-Human call transfers always use `LIVEKIT_SIP_TRUNK_ID`.
+Human call transfers (bridge) dial through the same trunk and caller ID as the agent's own outbound
+calls, falling back to `LIVEKIT_SIP_TRUNK_ID`.
+
+**AVOXI** (`NUMBER_PROVIDER=avoxi`) works the same way. Set `AVOXI_API_TOKEN` (a bearer token for
+AVOXI's provisioning API; ask AVOXI how to get one) and `AVOXI_CONTACT_NAME` (AVOXI requires a contact
+name on every order). Create a LiveKit outbound trunk against AVOXI's outbound SIP host
+(`peer.avoxi.io`, with the authentication type chosen in AVOXI Genius), add it as
+`"avoxi":"ST_xxxxxxxx"` in `LIVEKIT_OUTBOUND_TRUNK_IDS`, and in AVOXI point each bought number's
+routing rule at your LiveKit SIP address. Some countries need documents (for example proof of
+address) before a number activates; the pop-up marks those numbers and the upload is done in the
+AVOXI account. The agent's number, not the country being called, decides which carrier a call uses.
 
 This is a **one-time** setup. After it, numbers bought through the **Buy Phone Numbers** pop-up are
 added to (and, when deleted, removed from) that LiveKit trunk's `numbers` list automatically — the
