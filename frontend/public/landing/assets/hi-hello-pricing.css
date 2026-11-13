@@ -1,4 +1,4 @@
-/* Pricing page (/pricing). Uses the site's own tokens: automatGrotesk, #101010 text, #6b7280 muted, #e5e7eb borders,
+/* Shared page chrome for the pricing, contact-sales and legal pages: header, buttons, page body. (The pricing page's own design is hi-hello-pricing-plans.css.) Uses the site's own tokens: automatGrotesk, #101010 text, #6b7280 muted, #e5e7eb borders,
    #f9fafb background, accent blue #4189f5, navy gradient buttons (same as "Log in"). */
 .hhp{--ink:#101010;--muted:#6b7280;--border:#e5e7eb;--blue:#4189f5;--blue-line:#d6e3f8;--navy:linear-gradient(135deg,#10408f 0%,#0a2557 100%);
   margin:0;background:#f9fafb;color:var(--ink);font-family:automatGrotesk,"automatGrotesk Fallback",Arial,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.5}
@@ -27,48 +27,10 @@
 html.hh-authed .hhp-out{display:none !important}
 html.hh-authed .hhp-in{display:inline-flex !important}
 
-/* ---------- hero ---------- */
+/* ---------- page body (contact sales + legal pages) ---------- */
 .hhp-main{max-width:1240px;margin:0 auto;padding:0 24px 80px}
-.hhp-hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:56px 0 8px}
-.hhp-pill{display:inline-flex;align-items:center;gap:8px;margin:0 0 22px;padding:7px 14px;border-radius:999px;border:1px solid var(--border);background:#fff;font-size:14px;font-weight:500}
-.hhp-dot{width:7px;height:7px;border-radius:50%;background:#10b981}
-.hhp-h1{margin:0;font-size:36px;line-height:1.08;font-weight:400;letter-spacing:-.03em}
-.hhp-accent{color:var(--blue)}
-.hhp-sub{max-width:600px;margin:18px 0 0;font-size:20px;line-height:1.35;color:var(--muted)}
-@media (min-width:768px){.hhp-h1{font-size:clamp(44px,5vw,60px)}}
-
-/* ---------- plan cards ---------- */
-.hhp-plans{display:grid;grid-template-columns:1fr;gap:22px;max-width:960px;margin:56px auto 0;align-items:start}
-@media (min-width:860px){.hhp-plans{grid-template-columns:1.12fr .88fr}}
-.hhp-card{position:relative;padding:34px 32px 32px;border-radius:24px;background:#fff;border:1px solid var(--border)}
-.hhp-feat{border:1.5px solid var(--blue);background:linear-gradient(180deg,#f7faff 0%,#eef4ff 100%);box-shadow:0 22px 50px -26px rgba(65,137,245,.55),0 2px 6px rgba(63,134,242,.08)}
-.hhp-badge{position:absolute;top:-14px;left:50%;transform:translateX(-50%);padding:5px 14px;border-radius:999px;background:var(--navy);color:#fff;font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 4px 10px rgba(10,37,87,.25)}
-.hhp-label{margin:0;font-size:13px;font-weight:600;letter-spacing:.1em;color:#4b5563}
-.hhp-price{display:flex;align-items:baseline;gap:6px;margin:14px 0 0}
-.hhp-price b{font-size:52px;line-height:1;font-weight:500;letter-spacing:-.03em}
-.hhp-price span{font-size:16px;color:var(--muted)}
-.hhp-note{margin:6px 0 0;font-size:14px;color:var(--muted)}
-.hhp-blurb{margin:18px 0 0;font-size:15px;line-height:1.45;color:#4b5563}
-.hhp-tag{display:inline-block;margin-top:12px;padding:4px 12px;border-radius:999px;background:#dbe8ff;color:#1d4ed8;font-size:13px;font-weight:600}
-.hhp-grp{margin:26px 0 0;padding-top:22px;border-top:1px solid rgba(65,137,245,.2)}
-.hhp-grp:first-of-type{border-top:0;padding-top:0}
-.hhp-grp h3{margin:0 0 12px;font-size:12px;font-weight:600;letter-spacing:.1em;color:var(--blue)}
-.hhp-grp ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
-.hhp-grp li{position:relative;padding-left:30px;font-size:15.5px;line-height:1.35}
-.hhp-grp li::before{content:"";position:absolute;left:2px;top:3px;width:16px;height:16px;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234189f5' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5L20 7'/%3E%3C/svg%3E")}
-.hhp-topup{margin:26px 0 0;padding:14px 16px;border-radius:14px;background:#fff;border:1px solid var(--border);text-align:center;font-size:14px;line-height:1.4;color:var(--muted)}
-.hhp-cta{display:flex;width:100%;height:52px;margin-top:16px;font-size:17px}
-.hhp-ent h3.hhp-ent-t{margin:14px 0 0;font-size:26px;line-height:1.2;font-weight:500;letter-spacing:-.02em}
-.hhp-ent p.hhp-ent-p{margin:16px 0 0;font-size:15px;line-height:1.5;color:var(--muted)}
-.hhp-ent .hhp-btn{width:100%;height:52px;margin-top:26px;font-size:17px;border:0;color:#fff;background:var(--navy);box-shadow:0 4px 12px rgba(10,37,87,.25)}
-.hhp-ent .hhp-btn:hover{filter:brightness(1.15);box-shadow:0 6px 16px rgba(10,37,87,.3)}
-
-/* ---------- footer ---------- */
-.hhp-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;max-width:1240px;margin:0 auto;padding:24px;border-top:1px solid var(--border);font-size:14px;color:var(--muted)}
-.hhp-foot p{margin:0}.hhp-foot a:hover{color:var(--ink)}
 
 @media (max-width:520px){
   .hhp-head-in{padding:10px 16px}.hhp-logo img{height:34px}.hhp-btn{height:38px;padding:0 14px;font-size:15px}
-  .hhp-main{padding:0 16px 56px}.hhp-card{padding:30px 22px 24px}.hhp-price b{font-size:44px}
-  .hhp-sub{font-size:17px}
+  .hhp-main{padding:0 16px 56px}
 }

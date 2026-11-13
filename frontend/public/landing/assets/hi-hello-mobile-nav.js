@@ -32,6 +32,7 @@
     setTimeout(function () {
       var t = document.querySelector(ITEMS[i][1]);
       if (i === 0 || !t) window.scrollTo({ top: 0, behavior: 'smooth' });
+      else if (ITEMS[i][0] === 'FAQ' && window.hhFaqEnter) window.hhFaqEnter();
       else t.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 320);
   }

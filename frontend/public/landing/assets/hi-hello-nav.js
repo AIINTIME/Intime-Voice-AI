@@ -24,7 +24,9 @@
         if (!it[1]) return; // link to another page: let the browser follow the href
         var t = document.querySelector(it[1]); if (!t) return;
         e.preventDefault();
-        if (i === 0) window.scrollTo({ top: 0, behavior: 'smooth' }); else t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (i === 0) window.scrollTo({ top: 0, behavior: 'smooth' });
+        else if (it[0] === 'FAQ' && window.hhFaqEnter) window.hhFaqEnter();
+        else t.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
       li.appendChild(a); ul.appendChild(li);
     });
@@ -80,6 +82,7 @@
         clearInterval(hashTimer);
         hashScrollTimer = setTimeout(function () {
           if (h === 'home' || h === 'platform') window.scrollTo({ top: 0 });
+          else if (h === 'faq' && window.hhFaqEnter) window.hhFaqEnter({ instant: true });
           else t.scrollIntoView({ block: h === 'contact' ? 'center' : 'start' });
         }, 400);
       }

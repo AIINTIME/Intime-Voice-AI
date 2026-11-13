@@ -84,6 +84,19 @@
 @keyframes hhFooterInkGreen{0%,100%{stop-color:#28ef8c}33%{stop-color:#36dcb0}66%{stop-color:#47ef96}}
 @media(prefers-reduced-motion:reduce){.hh-footer .hh-fcolor-blue,.hh-footer .hh-fcolor-middle,.hh-footer .hh-fcolor-green{animation:none}}
 
+/* The last word of the wordmark changes language (see GREETINGS in hi-hello-footer.js). Fonts: Noto Sans (SIL Open Font License), cut down to
+   the few letters used, so each file is a few KB. Change a word in GREETINGS and re-cut its font to match. */
+@font-face{font-family:"HH Bengali";src:url(/assets/fonts/noto-bengali-700.woff2?v=2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"HH Arabic";src:url(/assets/fonts/noto-arabic-700.woff2?v=2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"HH Devanagari";src:url(/assets/fonts/noto-devanagari-700.woff2?v=2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"HH Thai";src:url(/assets/fonts/noto-thai-700.woff2?v=2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"HH Oriya";src:url(/assets/fonts/noto-oriya-700.woff2?v=2) format("woff2");font-weight:700;font-display:swap}
+.hh-footer .hh-fw{opacity:0;transform:translateY(46px);filter:blur(10px);pointer-events:none;
+  transition:opacity .5s ease .12s,transform .85s cubic-bezier(.16,.84,.24,1) .12s,filter .6s ease .12s}
+.hh-footer .hh-fw.is-on{opacity:1;transform:none;filter:none}
+.hh-footer .hh-fw.is-out{opacity:0;transform:translateY(-46px);filter:blur(10px);transition:opacity .4s ease,transform .6s cubic-bezier(.5,0,.75,0),filter .4s ease}
+@media(prefers-reduced-motion:reduce){.hh-footer .hh-fw,.hh-footer .hh-fw.is-out{transform:none;filter:none;transition:opacity .6s ease}}
+
 @media (max-width:699px){
   .hh-footer .hh-fi{padding-top:calc(40 * var(--hh-u))}
   .hh-footer .hh-fcol-connect{grid-column:1 / -1}

@@ -235,18 +235,7 @@ section[data-track-section="hero"] form.hx-phone-form{
 .hx-call-card .hx-call-note{margin:14px 0 0;font-size:12.5px;color:#8a97ae}
 @media (max-width:420px){.hx-call-form{flex-direction:column}.hx-call-go{height:48px}}
 
-/* Match the home navbar's width and light glass treatment to the hero. Links and auth behavior are preserved. */
-body:has(section[data-track-section="hero"]) nav[data-track-section="navbar"]{
-  width:90%;max-width:1640px;padding-top:20px;padding-bottom:20px;
-  font-family:"HH Inter",Inter,Arial,sans-serif;
-}
-body:has(section[data-track-section="hero"]) nav header div.absolute.inset-0{transition:background-color .25s ease,backdrop-filter .25s ease}
-html[data-hh-top] body:has(section[data-track-section="hero"]) nav header div.absolute.inset-0{background-color:transparent !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
-body:has(section[data-track-section="hero"]) nav header a[aria-label="Hi & Hello home"] img{height:50px !important;width:auto !important}
-body:has(section[data-track-section="hero"]) .hh-nav a.button{font-size:14px;color:#101626;padding-inline:9px;letter-spacing:-.035em}
-body:has(section[data-track-section="hero"]) nav a[data-track-item="log_in_cta"]{background:#ffffff55;border:1px solid #6d88ae;color:#101626;box-shadow:none}
-body:has(section[data-track-section="hero"]) nav a[data-hh-signup],
-body:has(section[data-track-section="hero"]) nav a[data-track-item="book_a_demo_cta"]{background:linear-gradient(105deg,#0074ff,#005ecb 30%,#0db900);border-color:transparent;color:#fff;box-shadow:0 4px 10px #1373d118}
+/* The navbar's width, glass, logo and buttons for the home page live in hi-hello-navbar.css (shared with the pricing page). */
 
 @media (min-width:1800px){.hx-hero{--u:.963px}}
 @media (max-width:1299px){
@@ -336,11 +325,6 @@ body:has(section[data-track-section="hero"]) nav a[data-track-item="book_a_demo_
   .hx-benefit-icon{width:40px;height:40px}.hx-benefit-icon svg{width:23px;height:23px}
   .hx-benefit strong{display:block;width:min-content;margin:0 auto;font-size:12.5px;font-weight:500;line-height:1.2;letter-spacing:-.01em;color:#14171f;white-space:normal}
   .hx-benefit p{display:none}
-
-  /* Navbar: smaller logo, snugger to the top, and the Sign up button (hidden on phones until now) beside the menu */
-  body:has(section[data-track-section="hero"]) nav[data-track-section="navbar"]{width:calc(100% - 16px);padding-block:3px}
-  body:has(section[data-track-section="hero"]) nav header a[aria-label="Hi & Hello home"] img{height:33px !important}
-  body:has(section[data-track-section="hero"]) nav a[data-hh-signup]{display:inline-flex;height:32px;margin-right:6px;padding:0 16px;font-size:14px;font-weight:600;letter-spacing:-.02em}
 }
 @media (max-width:420px){
   .hx-sub{font-size:14.5px}
