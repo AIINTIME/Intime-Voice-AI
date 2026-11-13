@@ -106,7 +106,7 @@ def test_build_custom_tools_threads_message_from_tool_configs(monkeypatch):
 
     captured = {}
 
-    def _fake_make_webhook_tool(row, *, session, message_before_tool_runs):
+    def _fake_make_webhook_tool(row, *, session, message_before_tool_runs, **_extra):
         captured["message"] = message_before_tool_runs
         return "a-real-tool"
 

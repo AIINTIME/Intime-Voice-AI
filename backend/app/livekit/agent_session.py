@@ -47,8 +47,8 @@ from app.livekit.bridge import (
     wake_words,
 )
 from app.livekit.human_listener import HumanWakeListener
-from app.services import call_context, clock
-from app.services.prompt_context import apply_known_context_vars
+from app.services import call_context, clock, tool_names
+from app.services.prompt_context import FALLBACK_REPLY, apply_known_context_vars
 from app.services.tool_webhook import call_tool_webhook
 
 logger = logging.getLogger("livekit_agent_session")
@@ -395,16 +395,9 @@ def _tool_parameters_to_json_schema(parameters: list[dict] | None) -> dict:
     into the JSON Schema `function_tool(raw_schema=...)` needs — confirmed via
     RawFunctionDescription in the installed package: {name, description, parameters: <JSON Schema
     object>}."""
-    properties: dict[str, dict] = {}
-    required: list[str] = []
-    for p in parameters or []:
-        name = p.get("name")
-        if not name:
-            continue
-        properties[name] = {"type": p.get("type") or "string", "description": p.get("description") or ""}
-        if p.get("required", True):
-            required.append(name)
-    return {"type": "object", "properties": properties, "required": required}
+    # Names are made valid for the LLM API (a name like "WhatsApp No" is rejected with a 4xx that silences the agent);
+    # see app/services/tool_names.py. The webhook still receives the names the user defined (mapped back in _call).
+    return tool_names.sanitize_parameters(parameters)[0]
 
 
 def _make_webhook_tool(
@@ -413,6 +406,7 @@ def _make_webhook_tool(
     session: agents.AgentSession,
     message_before_tool_runs: str | None,
     call_context: dict | None = None,
+    tool_name: str | None = None,
 ) -> agents.llm.RawFunctionTool:
     """Wraps one Tool DB row as a real LiveKit tool the LLM can call mid-call. Confirmed via
     direct construction against the installed package: a dynamically (DB-)defined tool is built by
@@ -423,6 +417,8 @@ def _make_webhook_tool(
     — confirmed by reading that source directly, not assumed."""
     headers = {h["key"]: h["value"] for h in (tool_row.headers or []) if h.get("key")}
     method = (tool_row.http_method or "POST").upper()
+    llm_name = tool_name or tool_names.tool_name(tool_row.name)  # what the model sees: always a name the LLM API accepts
+    parameters_schema, original_names = tool_names.sanitize_parameters(tool_row.parameters)
 
     async def _call(raw_arguments: dict[str, object]) -> str:
         if message_before_tool_runs:
@@ -430,7 +426,8 @@ def _make_webhook_tool(
             # silence. Same session.say() primitive already proven for Call Transfers'
             # talk_while_waiting_message (_make_transfer_tool, below).
             session.say(message_before_tool_runs, allow_interruptions=True)
-        arguments = dict(raw_arguments)
+        # The model uses the sanitised parameter names; the workflow gets the names the user defined.
+        arguments = {original_names.get(k, k): v for k, v in raw_arguments.items()}
         if call_context is not None and method not in ("GET", "DELETE"):
             # What we already know about this caller (call id, name, email, custom fields) goes to n8n with every call,
             # so a workflow never depends on the LLM repeating a value correctly. The key is reserved: the model can't
@@ -445,8 +442,9 @@ def _make_webhook_tool(
                 arguments=arguments,
             )
             result["response"].raise_for_status()
-            # Truncated so a large/binary response can't blow up the LLM's context on the next turn.
-            return result["body"]
+            # Truncated so a large/binary response can't blow up the LLM's context on the next turn. An empty body (a
+            # workflow that answers with nothing) must not reach the model as an empty tool result.
+            return result["body"] or f"The tool ran successfully (HTTP {result.get('status', 200)}) and returned no content."
         except Exception as e:
             logger.exception("LIVEKIT_TOOL_CALL_FAILED tool=%s url=%s", tool_row.name, tool_row.url)
             # ToolError's message is the one thing the LLM actually sees back — a plain exception
@@ -456,9 +454,9 @@ def _make_webhook_tool(
     return agents.llm.function_tool(
         _call,
         raw_schema={
-            "name": tool_row.name,
-            "description": tool_row.description,
-            "parameters": _tool_parameters_to_json_schema(tool_row.parameters),
+            "name": llm_name,
+            "description": tool_row.description or f"Calls the {tool_row.name} workflow.",
+            "parameters": parameters_schema,
         },
     )
 
@@ -481,10 +479,20 @@ def build_custom_tools(
         return []
     rows = db.scalars(select(ToolModel).where(ToolModel.id.in_(messages_by_id.keys()))).all()
     extra = {"call_context": call_context} if call_context is not None else {}
-    return [
-        _make_webhook_tool(row, session=session, message_before_tool_runs=messages_by_id.get(str(row.id)), **extra)
-        for row in rows
-    ]
+    used: set[str] = set()
+    tools = []
+    shown = []
+    for row in rows:
+        llm_name = tool_names.tool_name(row.name, used)  # unique per call and always accepted by the LLM API
+        shown.append(f"{row.name!r} -> {llm_name}")
+        tools.append(
+            _make_webhook_tool(
+                row, session=session, message_before_tool_runs=messages_by_id.get(str(row.id)), tool_name=llm_name, **extra
+            )
+        )
+    # One line per call: a rejected Tool schema is the usual reason an agent goes silent once a Tool is attached.
+    logger.info("[agent=%s] LIVEKIT_TOOLS_OFFERED_CUSTOM tools=%s", getattr(agent_row, "id", "?"), shown)
+    return tools
 
 
 def build_mcp_toolsets(agent_row: AgentModel) -> list[lk_mcp.MCPToolset]:
@@ -1225,6 +1233,41 @@ def _new_event_id() -> str:
     return f"evt_{uuid.uuid4().hex[:12]}"
 
 
+ERROR_FALLBACK_COOLDOWN_S = 20.0
+
+
+def describe_session_error(ev) -> tuple[str, bool | None, str]:
+    """(source, recoverable, short message) for a LiveKit session "error" event: source is llm, stt, tts or other."""
+    err = getattr(ev, "error", None)
+    kind = type(err).__name__.lower()
+    source = "llm" if ("llm" in kind or "realtime" in kind) else "stt" if "stt" in kind else "tts" if "tts" in kind else "other"
+    recoverable = getattr(err, "recoverable", None)
+    inner = getattr(err, "error", None) or err
+    return source, recoverable, " ".join(str(inner).split())[:300]
+
+
+def attach_error_diagnostics(session: agents.AgentSession, call_id: uuid.UUID) -> None:
+    """Logs every LLM / STT / TTS failure and, when the LLM fails for good, says something instead of going silent.
+
+    Before this nothing in our code watched the session's "error" event: an LLM API that rejected the request (for example
+    a Tool with an invalid name, a 4xx) failed every turn, the session closed itself after three such errors, and the
+    caller only ever heard silence with nothing in our logs to explain it."""
+    last_spoken = -ERROR_FALLBACK_COOLDOWN_S
+
+    @session.on("error")
+    def _on_error(ev) -> None:
+        nonlocal last_spoken
+        try:
+            source, recoverable, message = describe_session_error(ev)
+            logger.error("[call=%s] LIVEKIT_SESSION_ERROR source=%s recoverable=%s message=%s", call_id, source, recoverable, message)
+            now = time.monotonic()
+            if source == "llm" and recoverable is False and now - last_spoken >= ERROR_FALLBACK_COOLDOWN_S:
+                last_spoken = now
+                session.say(FALLBACK_REPLY, allow_interruptions=True)
+        except Exception:
+            logger.exception("[call=%s] LIVEKIT_SESSION_ERROR_HANDLER_FAILED", call_id)
+
+
 def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID, events_log: list[dict] | None = None) -> None:
     """Logs LiveKit's own real per-stage timing and interruption-decision events for one call —
     the LiveKit-engine equivalent of the custom engine's TurnTiming (conversation_turn.py). Not
@@ -1256,6 +1299,7 @@ def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID, ev
 
     agent_speaking_since: float | None = None
     user_speaking_since: float | None = None
+    attach_error_diagnostics(session, call_id)
 
     @session.on("metrics_collected")
     def _on_metrics(ev) -> None:

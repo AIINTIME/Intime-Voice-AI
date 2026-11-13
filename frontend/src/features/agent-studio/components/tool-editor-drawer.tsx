@@ -16,6 +16,19 @@ const PARAM_TYPE_OPTIONS = [
 
 const EMPTY_TOOL: ToolInput = { name: "", description: "", httpMethod: "POST", url: "", headers: [], parameters: [], timeoutMs: 10000 };
 const NAME_MAX = 50;
+
+/** What the server saves a Tool name as (the AI model rejects spaces and most punctuation in a tool name, and the agent then
+ *  goes silent): lowercase, anything else becomes "_". Mirrors backend app/services/tool_names.py. "" when nothing is left. */
+function savedName(raw: string): string {
+  const s = raw.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/_+/g, "_").replace(/^[_-]+|[_-]+$/g, "").slice(0, NAME_MAX);
+  if (!s) return "";
+  return /^[0-9]/.test(s) ? `tool_${s}`.slice(0, NAME_MAX) : s;
+}
+
+/** Parameter names keep their case; spaces and punctuation become "_". */
+function savedParamName(raw: string): string {
+  return raw.trim().replace(/[^A-Za-z0-9_]+/g, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").slice(0, 64);
+}
 const DESC_MAX = 500;
 
 function newParameter(): ToolParameter {
@@ -292,6 +305,13 @@ export function ToolEditorDrawer({
                         {form.name.length}/{NAME_MAX}
                       </span>
                     </p>
+                    {savedName(form.name) && savedName(form.name) !== form.name.trim() && (
+                      <p className="mt-1 text-[12px] font-semibold text-accent-violet-600 dark:text-accent-violet-300">
+                        {t("agentStudio.tools.editor.savedAs", "Will be saved as")} <code>{savedName(form.name)}</code>
+                        {" — "}
+                        {t("agentStudio.tools.editor.savedAsHint", "use exactly this name in the agent prompt.")}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <Label required>{t("agentStudio.tools.editor.description", "Description")}</Label>
@@ -403,7 +423,17 @@ export function ToolEditorDrawer({
                   <TableShell heads={["Name", "Type", "Description", "Required", ""]} cols="grid-cols-[1.1fr_0.95fr_1.4fr_58px_36px]">
                     {form.parameters.map((p, i) => (
                       <div key={i} className="grid grid-cols-[1.1fr_0.95fr_1.4fr_58px_36px] items-center gap-2">
-                        <input value={p.name} onChange={(e) => setParam(i, { name: e.target.value })} placeholder="application_id" className={cn(inputCls, "py-2")} />
+                        <input
+                          value={p.name}
+                          onChange={(e) => setParam(i, { name: e.target.value })}
+                          placeholder="application_id"
+                          title={
+                            savedParamName(p.name) && savedParamName(p.name) !== p.name.trim()
+                              ? `${t("agentStudio.tools.editor.savedAs", "Will be saved as")} ${savedParamName(p.name)}`
+                              : undefined
+                          }
+                          className={cn(inputCls, "py-2")}
+                        />
                         <SelectBox value={p.type} onChange={(e) => setParam(i, { type: e.target.value as ToolParameter["type"] })} className="py-2">
                           {PARAM_TYPE_OPTIONS.map((o) => (
                             <option key={o.value} value={o.value}>

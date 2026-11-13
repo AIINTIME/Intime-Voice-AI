@@ -2,9 +2,26 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
+from pydantic import field_validator
+
 from app.schemas.base import CamelModel
+from app.services.tool_names import normalize_param_name_for_save, normalize_tool_name_for_save
 
 ToolParameterType = Literal["string", "number", "boolean"]
+
+
+def _clean_parameters(parameters):
+    """On save only (never on read, so Tools saved before this still load): make parameter names valid for the LLM API
+    ("WhatsApp No" -> "WhatsApp_No") and refuse two parameters that would end up with the same name."""
+    if parameters is None:
+        return None
+    seen: set[str] = set()
+    for p in parameters:
+        p.name = normalize_param_name_for_save(p.name)
+        if p.name in seen:
+            raise ValueError(f"Two parameters would both be called '{p.name}'. Give each parameter its own name.")
+        seen.add(p.name)
+    return parameters
 
 
 class ToolParameter(CamelModel):
@@ -30,7 +47,17 @@ class ToolBase(CamelModel):
 
 
 class ToolCreate(ToolBase):
-    pass
+    # A Tool's name is what the AI model calls it, and model APIs reject spaces and most punctuation (the agent then goes
+    # silent), so "Send WhatsApp Invite" is saved as "send_whatsapp_invite". Reads are not touched.
+    @field_validator("name")
+    @classmethod
+    def _normalize_name(cls, value: str) -> str:
+        return normalize_tool_name_for_save(value)
+
+    @field_validator("parameters")
+    @classmethod
+    def _normalize_parameters(cls, value):
+        return _clean_parameters(value)
 
 
 class ToolUpdate(CamelModel):
@@ -41,6 +68,16 @@ class ToolUpdate(CamelModel):
     headers: list[KeyValuePair] | None = None
     parameters: list[ToolParameter] | None = None
     timeout_ms: int | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _normalize_name(cls, value: str | None) -> str | None:
+        return None if value is None else normalize_tool_name_for_save(value)
+
+    @field_validator("parameters")
+    @classmethod
+    def _normalize_parameters(cls, value):
+        return _clean_parameters(value)
 
 
 class ToolOut(ToolBase):
