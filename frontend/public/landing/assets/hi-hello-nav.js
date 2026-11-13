@@ -1,4 +1,4 @@
-/* Navbar centre options: Home / Product experience / Workflows / Channels / Industries / FAQ / Pricing / Contact sales. */
+/* Navbar centre options: Home / Product experience / Workflows / Channels / Industries / FAQ / Pricing / Security / Contact sales. */
 (function () {
   var ITEMS = [
     ['Home', 'section[data-track-section="hero"]'],
@@ -8,6 +8,7 @@
     ['Industries', 'section[data-track-view="industry_solutions"]'],
     ['FAQ', 'section[data-track-view="faq"]'],
     ['Pricing', null, '/pricing'], // not a section: opens the pricing page
+    ['Security', null, '/security'],
     ['Contact sales', null, '/contact-sales'] // opens the contact-sales page
   ];
   var CLS = 'absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-2 xl:flex hh-nav';
@@ -70,7 +71,7 @@
   function followHash() {
     clearInterval(hashTimer); clearTimeout(hashScrollTimer);
     var h = (location.hash || '').replace('#', ''); if (!h) return;
-    var map = { contact: 'section[data-track-view="bottom_cta"]', platform: 'section[data-track-section="hero"]', 'ai-agents-platform': '#ai-agents-platform' };
+    var map = { security: '#security', contact: 'section[data-track-view="bottom_cta"]', platform: 'section[data-track-section="hero"]', 'ai-agents-platform': '#ai-agents-platform' };
     ITEMS.forEach(function (it) { if (it[1]) map[it[0].toLowerCase().replace(/\s+/g, '-')] = it[1]; });
     var sel = map[h]; if (!sel) return;
     var n = 0; hashTimer = setInterval(function () {

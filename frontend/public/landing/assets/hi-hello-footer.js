@@ -1,12 +1,13 @@
 /* Replaces the footer content with the Hi & Hello footer */
 (function () {
-  // Contact details shown in the footer
+  // Contact details and social profiles shown in the footer's Connect column.
+  // A profile without a link (url: null) is shown as plain text until its address is added here.
   var CONTACT = { email: 'support@intimeinc.co.in', phone: '+91 90385 72773', tel: '+919038572773' };
-
-  var SOCIAL = {
-    instagram: 'https://www.instagram.com/hiandhello.ai?srtk=MWNwMG05bzJjNDlzYQ%3D%3D&utm_source=qr',
-    facebook: 'https://www.facebook.com/profile.php?id=61596139793181'
-  };
+  var SOCIAL = [
+    { name: 'Instagram', icon: 'instagram', url: 'https://www.instagram.com/hiandhello.ai?srtk=MWNwMG05bzJjNDlzYQ%3D%3D&utm_source=qr' },
+    { name: 'Facebook', icon: 'facebook', url: 'https://www.facebook.com/profile.php?id=61596139793181' },
+    { name: 'YouTube', icon: 'youtube', url: null }
+  ];
 
   // Link columns. Each link is [label, section selector on the landing page (or null), page path (or null)].
   // A link with a selector scrolls to that section on the landing page; on other pages (pricing, contact sales) it opens /#section.
@@ -14,7 +15,7 @@
   var COLS = [
     ['Platform', [
       ['Overview', 'section[data-track-section="hero"]', '/'],
-      ['Product experience', '#ai-agents-platform'],
+      ['Product Experience', '#ai-agents-platform'],
       ['Workflows', 'section[data-track-view="workflows"]'],
       ['Channels', 'section[data-track-view="omnichannel_banner"]'],
       ['Industries', 'section[data-track-view="industry_solutions"]']
@@ -22,7 +23,8 @@
     ['Explore', [
       ['Pricing', null, '/pricing'],
       ['FAQ', 'section[data-track-view="faq"]'],
-      ['Contact sales', null, '/contact-sales']
+      ['Security', null, '/security'],
+      ['Contact Sales', null, '/contact-sales']
     ]],
     // Legal pages. An entry without a path is shown as plain text until its page exists:
     // add the page's path as the 3rd value (e.g. ['Privacy Policy', null, '/privacy']).
@@ -35,12 +37,14 @@
   ];
 
   var ICON = {
-    send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
     mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
     phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
     up: '<path d="m18 15-6-6-6 6"/>',
+    arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
     instagram: '<rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>',
-    facebook: '<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>'
+    // solid marks (drawn filled, not outlined)
+    facebook: '<path fill="currentColor" stroke="none" d="M14 8h3V4h-3c-3 0-5 2-5 5v3H6v4h3v7h4v-7h3l1-4h-4V9c0-.6.4-1 1-1Z"/>',
+    youtube: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M21.6 7.2a2.6 2.6 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.6 2.6 0 0 0 2.4 7.2C2 8.8 2 12 2 12s0 3.2.4 4.8a2.6 2.6 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.6 2.6 0 0 0 1.8-1.8c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15V9l5.2 3z"/>'
   };
   function svg(name, size) {
     return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[name] + '</svg>';
@@ -62,6 +66,95 @@
     return a;
   }
 
+  // One row of the Connect column: round icon + text. With no href the row is plain text.
+  function connectRow(icon, text, href, external) {
+    var li = document.createElement('li');
+    var el = document.createElement(href ? 'a' : 'span'); el.className = 'hh-fconn' + (href ? '' : ' hh-fsoon');
+    if (href) { el.href = href; if (external) { el.target = '_blank'; el.rel = 'noopener noreferrer'; } }
+    el.innerHTML = '<span class="hh-fico">' + svg(icon, 14) + '</span><span class="hh-ftxt"></span>';
+    el.lastChild.textContent = text; li.appendChild(el); return li;
+  }
+
+  // The product-updates form is front end only for now: it checks the address and says thanks, nothing is sent or stored yet.
+  // To connect it, post `email` to your list service where the comment below says so.
+  function wireSubscribe(form, note) {
+    var input = form.querySelector('input'), NOTE = note.textContent;
+    function say(msg, state) { note.textContent = msg; note.className = 'hh-fnote' + (state ? ' is-' + state : ''); }
+    input.addEventListener('input', function () { form.classList.remove('is-bad'); if (note.className.indexOf('is-') > -1) say(NOTE); });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var email = input.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { form.classList.add('is-bad'); say('Please enter a valid email address.', 'bad'); input.focus(); return; }
+      // (connect to your mailing list here, e.g. fetch('/your-endpoint', { method: 'POST', body: JSON.stringify({ email: email }) }))
+      input.value = ''; say('Thanks for subscribing. You will hear from us once a week.', 'ok');
+    });
+  }
+
+  // Animate SVG text positioning directly: transforms on tspans can compute without visibly moving glyphs.
+  function wireWordmarkWobble(big, motion) {
+    var svg = big.querySelector('svg'), text = svg.querySelector('text');
+    var letters = big.querySelectorAll('.hh-fletter');
+    var frame = 0, previous = 0, hovering = false, cursor = null, centers = [];
+    var strengths = Array.prototype.map.call(letters, function () { return 0; });
+    function measure() {
+      // Cache resting glyph positions in viewBox coordinates, independent of screen size.
+      centers = Array.prototype.map.call(letters, function (letter, i) {
+        var box = text.getExtentOfChar(i);
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      });
+    }
+    function reset() {
+      cancelAnimationFrame(frame); frame = 0; previous = 0;
+      strengths.fill(0);
+      letters.forEach(function (letter) { letter.removeAttribute('dy'); letter.removeAttribute('rotate'); });
+    }
+    function tick(now) {
+      if (motion.matches) { reset(); return; }
+      var dt = previous ? Math.min((now - previous) / 1000, .05) : 1 / 60;
+      previous = now;
+      var blend = 1 - Math.exp(-dt * 14), active = false;
+      letters.forEach(function (letter, i) {
+        var influence = 0;
+        if (hovering && cursor) {
+          var dx = (centers[i].x - cursor.x) / 170;
+          var dy = (centers[i].y - cursor.y) / 190;
+          var distance = dx * dx + dy * dy;
+          if (distance < 1) influence = Math.pow(1 - distance, 2);
+        }
+        strengths[i] += (influence - strengths[i]) * blend;
+        if (strengths[i] < .002 && influence === 0) {
+          strengths[i] = 0;
+          letter.removeAttribute('dy'); letter.removeAttribute('rotate');
+          return;
+        }
+        active = true;
+        var phase = now * .0052 - i * .55;
+        letter.setAttribute('dy', (Math.sin(phase) * 12 * strengths[i]).toFixed(3));
+        letter.setAttribute('rotate', (Math.sin(phase + .5) * 1.8 * strengths[i]).toFixed(3));
+      });
+      if (active) frame = requestAnimationFrame(tick);
+      else reset();
+    }
+    function follow(e) {
+      if (motion.matches || e.pointerType === 'touch') return;
+      if (!frame) measure();
+      var matrix = svg.getScreenCTM();
+      if (!matrix) return;
+      var point = svg.createSVGPoint(); point.x = e.clientX; point.y = e.clientY;
+      cursor = point.matrixTransform(matrix.inverse());
+      hovering = true;
+      if (!frame) frame = requestAnimationFrame(tick);
+    }
+    big.addEventListener('pointerenter', follow);
+    big.addEventListener('pointermove', follow);
+    function settle() { hovering = false; }
+    big.addEventListener('pointerleave', settle);
+    big.addEventListener('pointercancel', settle);
+    function syncMotion() { if (motion.matches) reset(); }
+    if (motion.addEventListener) motion.addEventListener('change', syncMotion);
+    else motion.addListener(syncMotion);
+  }
+
   // on other pages (pricing, contact sales) the same footer is drawn into <div id="hh-site-footer">; its section links then go to the landing page
   function build(abs) {
     var f = document.createElement('footer'); f.className = 'hh-footer'; f.setAttribute('data-hh-footer', '');
@@ -69,25 +162,22 @@
     inner.innerHTML =
       '<div class="hh-fmain">' +
         '<div class="hh-fbrand">' +
-          '<a class="hh-flogo" href="/" aria-label="Hi &amp; Hello home"><img src="/brand/hi-hello-logo-light.png" alt="Hi &amp; Hello" width="158" height="50"></a>' +
-          '<p class="hh-ftag">AI That Interacts. AI That Executes.<br>An interaction platform connecting conversations, context and authorized business actions.</p>' +
-          '<div class="hh-fcontact">' +
-            '<a href="mailto:' + CONTACT.email + '">' + CONTACT.email + '</a>' +
-            '<a href="tel:' + CONTACT.tel + '">' + CONTACT.phone + '</a>' +
-          '</div>' +
-          '<div class="hh-fquick">' +
-            '<a href="/contact-sales" aria-label="Contact sales" title="Contact sales">' + svg('send', 18) + '</a>' +
-            '<a href="mailto:' + CONTACT.email + '" aria-label="Email us" title="Email us">' + svg('mail', 18) + '</a>' +
-            '<a href="tel:' + CONTACT.tel + '" aria-label="Call us" title="Call us">' + svg('phone', 18) + '</a>' +
-            '<span class="hh-fdiv" aria-hidden="true"></span>' +
-            '<a href="' + SOCIAL.instagram.replace(/&/g, '&amp;') + '" target="_blank" rel="noopener noreferrer" aria-label="Hi &amp; Hello on Instagram" title="Instagram">' + svg('instagram', 18) + '</a>' +
-            '<a href="' + SOCIAL.facebook + '" target="_blank" rel="noopener noreferrer" aria-label="Hi &amp; Hello on Facebook" title="Facebook">' + svg('facebook', 18) + '</a>' +
+          '<a class="hh-flogo" href="/" aria-label="Hi &amp; Hello home"><img class="hh-flogo-wordmark" src="/brand/hi-hello-logo-footer.png" alt="Hi &amp; Hello" width="155" height="42"><img class="hh-flogo-symbol" src="/brand/hi-hello-logo-nav.png?v=1" alt="" aria-hidden="true" width="155" height="42"></a>' +
+          '<p class="hh-ftag"><strong>AI That Interacts. AI That Executes.</strong><span>An interaction platform connecting conversations, context and authorized business actions.</span></p>' +
+          '<div class="hh-fnews">' +
+            '<h3>Get product updates</h3>' +
+            '<p>Join our updates for new features, use cases and AI innovation, once a week.</p>' +
+            '<form class="hh-fform" novalidate>' +
+              '<label class="hh-fin"><span class="hh-fmail">' + svg('mail', 16) + '</span><input type="email" name="email" placeholder="Enter your email" autocomplete="email" aria-label="Email address" aria-describedby="hh-fnote"></label>' +
+              '<button type="submit">Subscribe ' + svg('arrow', 16) + '</button>' +
+            '</form>' +
+            '<p class="hh-fnote" id="hh-fnote" role="status">By subscribing, you agree to receive our weekly email updates.</p>' +
           '</div>' +
         '</div>' +
         '<nav class="hh-fcols" aria-label="Footer"></nav>' +
       '</div>' +
       '<hr>' +
-      '<div class="hh-fbot"><span>© 2026 INTIME IT Services Pvt. Ltd. All rights reserved. Hi &amp; Hello is a product of INTIME IT Services Pvt. Ltd.</span>' +
+      '<div class="hh-fbot"><span>© 2026 INTIME IT Services Pvt. Ltd. All rights reserved.</span>' +
         '<button type="button" class="hh-fup">Back to top ' + svg('up', 14) + '</button></div>';
     var nav = inner.querySelector('.hh-fcols');
     COLS.forEach(function (col) {
@@ -97,8 +187,33 @@
       col[1].forEach(function (it) { var li = document.createElement('li'); li.appendChild(linkEl(it, abs)); ul.appendChild(li); });
       d.appendChild(ul); nav.appendChild(d);
     });
+    var conn = document.createElement('div'); conn.className = 'hh-fcol hh-fcol-connect';
+    var ch = document.createElement('h3'); ch.textContent = 'Connect'; conn.appendChild(ch);
+    var cul = document.createElement('ul');
+    cul.appendChild(connectRow('mail', CONTACT.email, 'mailto:' + CONTACT.email));
+    cul.appendChild(connectRow('phone', CONTACT.phone, 'tel:' + CONTACT.tel));
+    SOCIAL.forEach(function (sc) { cul.appendChild(connectRow(sc.icon, sc.name, sc.url, true)); });
+    conn.appendChild(cul); nav.appendChild(conn);
+    wireSubscribe(inner.querySelector('.hh-fform'), inner.querySelector('.hh-fnote'));
     inner.querySelector('.hh-fup').addEventListener('click', function () { window.scrollTo({ top: 0, behavior: smooth() }); });
-    f.appendChild(inner); return f;
+    f.appendChild(inner);
+    // the big "Hi and Hello" wordmark along the bottom (decorative)
+    var big = document.createElement('div'); big.className = 'hh-fbig'; big.setAttribute('aria-hidden', 'true');
+    // Keep the original Inter typeface and fit every letter within the padded viewBox.
+    big.innerHTML = '<svg viewBox="0 0 1200 255" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="hh-footer-wordmark-colors" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1200" y2="0">' +
+        '<stop class="hh-fcolor-blue" offset="0" stop-color="#4669eb" stop-opacity=".72"/>' +
+        '<stop class="hh-fcolor-middle" offset=".5" stop-color="#bdd6e6" stop-opacity=".43"/>' +
+        '<stop class="hh-fcolor-green" offset="1" stop-color="#28ef8c" stop-opacity=".72"/>' +
+      '</linearGradient></defs>' +
+      '<g><text x="16" y="219" textLength="1148" lengthAdjust="spacingAndGlyphs" xml:space="preserve" fill="url(#hh-footer-wordmark-colors)">' +
+      'Hi and Hello'.split('').map(function (letter) { return '<tspan class="hh-fletter" y="219">' + letter + '</tspan>'; }).join('') +
+      '</text></g></svg>';
+    f.appendChild(big);
+    // The gradient stays anchored while CSS animates its colours in place.
+    var motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    wireWordmarkWobble(big, motion);
+    return f;
   }
 
   /* ---------- animated wave (replaces the tile pattern under the footer) ---------- */

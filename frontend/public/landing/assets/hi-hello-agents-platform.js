@@ -13,6 +13,13 @@
     collections: '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
     box: '<path d="m12 2 10 5v10l-10 5-10-5V7l10-5Zm0 10v10M2 7l10 5 10-5M7 4.5l10 5V14"/>',
     chat: '<path d="M21 11.5a9 9 0 0 1-9 9 11 11 0 0 1-4-.8L3 21l1.3-5a9 9 0 1 1 16.7-4.5Z"/><path d="M8 11h.01M12 11h.01M16 11h.01" stroke-width="3"/>',
+    assistant: '<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z"/><path d="m20 2 .6 1.4L22 4l-1.4.6L20 6l-.6-1.4L18 4l1.4-.6L20 2Z"/>',
+    interviewer: '<rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 11h6M9 15h3m2 3 2 2 4-4"/>',
+    safety: '<path d="M12 3 3 7v5c0 5 4 8 9 10 5-2 9-5 9-10V7l-9-4Z"/><path d="m8 12 3 3 5-6"/>',
+    healthcare: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/><path d="M12 9v6m-3-3h6"/>',
+    realestate: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10Z"/><path d="M9 21v-8h6v8"/>',
+    cars: '<path d="m5 7 2-4h10l2 4 2 3v8H3v-8l2-3Zm0 0h14M3 12h18M6 18v3m12-3v3M6 15h1m10 0h1"/>',
+    government: '<path d="m2 9 10-6 10 6H2Zm2 12h16M6 9v9m6-9v9m6-9v9M3 18h18"/>',
     // "By Industry" cards: one icon per industry, named by the "icon" field in agents-platform.json
     education: '<path d="M21.42 10.92a1 1 0 0 0-.02-1.84l-8.57-3.9a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
     retail: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
@@ -72,11 +79,12 @@
     { key: 'language', label: 'By Language', icon: 'language' }
   ];
   // The six agent colour sets (.hha-orbtone-* in the CSS: the orb, plus the card's tint, waveform and play button).
-  // The first card of every tab uses the first set, the second card the second set, and so on.
+  // Each agent retains its assigned palette when the catalog is reordered.
   var ORBS = ['sunrise', 'forest', 'aurora', 'ember', 'garnet', 'meadow'];
   var catalog = { popular: [], industry: [], language: [] };
-  // Start with Sales in the middle, Admissions on its left and Receptionist on its right.
-  var section = null, tab = 0, active = 0, failed = false;
+  // Desktop shows entries 1, 2 and 3 left to right; phones start with entry 1.
+  function firstActive() { return window.matchMedia('(min-width:901px)').matches ? 1 : 0; }
+  var section = null, tab = 0, active = firstActive(), failed = false;
   function live() { return '<span class="hha-live"><span aria-hidden="true"></span>Live</span>'; }
   function build() {
     var sec = document.createElement('section');
@@ -233,7 +241,7 @@
   function chooseTab(index, focus) {
     var next = (index + categories.length) % categories.length;
     if (next !== tab) {
-      tab = next; active = 0;
+      tab = next; active = firstActive();
       if (reduceMotion()) render();
       else {
         var panel = section.querySelector('.hha-cards');

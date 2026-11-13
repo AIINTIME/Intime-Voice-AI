@@ -12,6 +12,7 @@
     ['Industries', 'section[data-track-view="industry_solutions"]'],
     ['FAQ', 'section[data-track-view="faq"]'],
     ['Pricing', null, '/pricing'], // not a section: opens the pricing page
+    ['Security', null, '/security'],
     ['Contact sales', null, '/contact-sales'] // opens the contact-sales page
   ];
   var LINK_CLS = 'button button--full-width button--lg button--ghost h-12 justify-start rounded-xl px-4 font-semibold focus-visible:status-focused';
