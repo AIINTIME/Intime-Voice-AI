@@ -1,34 +1,19 @@
-/* Navbar centre options: Home / Product experience / Workflows / Channels / Industries / FAQ / Pricing / Security / Contact sales. */
+/* Home section navigation, using the same map as mobile and standalone pages. */
 (function () {
-  var ITEMS = [
-    ['Home', 'section[data-track-section="hero"]'],
-    ['Product experience', '#ai-agents-platform'],
-    ['Workflows', 'section[data-track-view="workflows"]'],
-    ['Channels', 'section[data-track-view="omnichannel_banner"]'],
-    ['Industries', 'section[data-track-view="industry_solutions"]'],
-    ['FAQ', 'section[data-track-view="faq"]'],
-    ['Pricing', null, '/pricing'], // not a section: opens the pricing page
-    ['Security', null, '/security'],
-    ['Contact sales', null, '/contact-sales'] // opens the contact-sales page
-  ];
+  var NAV=window.hhNavigation;if(!NAV)return;
+  var ITEMS=NAV.items.map(function(item){return [item.label,item.selector,item.href,item.hash];});
   var CLS = 'absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-2 xl:flex hh-nav';
   function mount() {
     var old = document.querySelector('header ul[class*="-translate-x-1/2"]:not(.hh-nav)');
     if (!old || document.querySelector('header ul.hh-nav')) return !!old;
     var ul = document.createElement('ul'); ul.className = CLS;
-    ITEMS.forEach(function (it, i) {
-      var li = document.createElement('li'), a = document.createElement('a');
-      a.className = 'button button--lg button--ghost rounded-full'; a.textContent = it[0];
-      a.href = it[2] || (i === 0 ? '/' : it[1].charAt(0) === '#' ? it[1] : '#' + it[0].toLowerCase().replace(/\s+/g, '-')); a.setAttribute('data-hh-i', i);
-      a.addEventListener('click', function (e) {
-        if (!it[1]) return; // link to another page: let the browser follow the href
-        var t = document.querySelector(it[1]); if (!t) return;
+    NAV.desktop(ul,true,function(e,item,i){
+        if (!item.selector) return;
+        var t = document.querySelector(item.selector); if (!t) return;
         e.preventDefault();
         if (i === 0) window.scrollTo({ top: 0, behavior: 'smooth' });
-        else if (it[0] === 'FAQ' && window.hhFaqEnter) window.hhFaqEnter();
+        else if (item.label === 'FAQ' && window.hhFaqEnter) window.hhFaqEnter();
         else t.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-      li.appendChild(a); ul.appendChild(li);
     });
     old.parentNode.insertBefore(ul, old);
     mirror(old, ul);
@@ -43,6 +28,7 @@
       ul.style.opacity = o;
       ul.style.visibility = o < 0.05 ? 'hidden' : 'visible';
       ul.style.pointerEvents = o < 0.5 ? 'none' : '';
+      if(o < 0.05)NAV.close(false);
     }
     sync();
     new MutationObserver(sync).observe(old, { attributes: true, attributeFilter: ['style'] });
@@ -54,7 +40,8 @@
       es.forEach(function (e) { vis[e.target.getAttribute('data-hh-k')] = e.isIntersecting ? e.intersectionRatio : 0; });
       var best = -1, bv = 0;
       Object.keys(vis).forEach(function (k) { if (vis[k] > bv) { bv = vis[k]; best = +k; } });
-      links.forEach(function (a, i) { a.classList.toggle('hh-on', i === best); });
+      NAV.mark(ul,best);
+      document.querySelectorAll('ul.hh-mnav').forEach(function(menu){NAV.mark(menu,best);});
     }, { rootMargin: '-80px 0px -35% 0px', threshold: [0, .1, .25, .5] });
     var seen = {};
     function attach() {
@@ -73,8 +60,9 @@
   function followHash() {
     clearInterval(hashTimer); clearTimeout(hashScrollTimer);
     var h = (location.hash || '').replace('#', ''); if (!h) return;
-    var map = { security: '#security', contact: 'section[data-track-view="bottom_cta"]', platform: 'section[data-track-section="hero"]', 'ai-agents-platform': '#ai-agents-platform' };
-    ITEMS.forEach(function (it) { if (it[1]) map[it[0].toLowerCase().replace(/\s+/g, '-')] = it[1]; });
+    if (h === 'security') { location.replace('/security'); return; }
+    var map = { contact: 'section[data-track-view="bottom_cta"]', platform: 'section[data-track-section="hero"]', workflows:'#integrations-workflows',channels:'#omnichannel-workspace' };
+    ITEMS.forEach(function (it) { if (it[1]) {map[it[3]]=it[1];map[it[0].toLowerCase().replace(/\s+/g, '-')]=it[1];} });
     var sel = map[h]; if (!sel) return;
     var n = 0; hashTimer = setInterval(function () {
       var t = document.querySelector(sel);

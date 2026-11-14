@@ -1,4 +1,4 @@
-/* Navbar behaviour for the pricing page: the same as the home page's React navbar (which can't run on a static page).
+/* Navbar behaviour for standalone marketing pages: the same as the home page's React navbar (which can't run on a static page).
    - at the very top the bar is clear; after the page scrolls 80px it shrinks into a centred pill (back out below 40px), with the same
      spring (stiffness 420, damping 38, mass .6) the home page uses; the centre links fade out as it shrinks
    - once the page content has scrolled out of view (the footer) the bar slides away
@@ -10,6 +10,14 @@
   nav.__hhBar = true;
   var root = nav.querySelector('[data-hh-pill-root]'), glass = nav.querySelector('[data-hh-glass]'), center = nav.querySelector('[data-hh-center]');
   var toggle = nav.querySelector('[data-hh-toggle]'), panel = nav.querySelector('[data-hh-panel]'), overlay = nav.querySelector('[data-hh-overlay]');
+  var NAV=window.hhNavigation;
+  if(NAV){
+    if(center)NAV.desktop(center,false);
+    var mobileList=panel&&panel.querySelector('ul');if(mobileList)NAV.mobile(mobileList,false);
+    var pageIndex=NAV.items.findIndex(function(item){return item.href===window.location.pathname.replace(/\/$/,'');});
+    if(center)NAV.mark(center,pageIndex);if(mobileList)NAV.mark(mobileList,pageIndex);
+    if(pageIndex>=0)nav.querySelectorAll('a[data-hh-i="'+pageIndex+'"]').forEach(function(a){a.setAttribute('aria-current','page');});
+  }
   var html = document.documentElement;
   var reduce = false; try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
 
@@ -48,6 +56,7 @@
   function setPill(on) {
     if (on === pill) return; pill = on;
     glass.className = BASE + ' ' + (on ? ON : OFF);
+    if(on&&NAV)NAV.close(false);
     if (center) { // the centre links: fade out quickly, fade back in after a short delay (as the home page does)
       center.style.transition = on ? 'opacity .1s ease-out, visibility 0s linear .1s' : 'opacity .18s ease-out .08s, visibility 0s linear .08s';
       center.style.opacity = on ? '0' : '1'; center.style.visibility = on ? 'hidden' : 'visible'; center.style.pointerEvents = on ? 'none' : '';
@@ -60,7 +69,7 @@
   /* ---- slide away once the page content is out of view (only the footer left), unless the menu is open or a link has keyboard focus ---- */
   var gone = false, focusRing = false, open = false;
   function slide() { var hide = gone && !open && !focusRing; go('y', hide ? -100 : 0); root.classList.toggle('pointer-events-none', hide); }
-  var stage = document.querySelector('.hhpp-stage');
+  var stage = document.querySelector('.hhpp-stage') || document.querySelector('main');
   if (stage && window.IntersectionObserver) new IntersectionObserver(function (es) { gone = !es[0].isIntersecting; slide(); }, { rootMargin: '-' + (nav.offsetHeight / 2) + 'px 0px 0px 0px' }).observe(stage);
   var header = nav.querySelector('header');
   header.addEventListener('focusin', function (e) { try { focusRing = e.target.matches(':focus-visible'); } catch (x) { focusRing = false; } slide(); });

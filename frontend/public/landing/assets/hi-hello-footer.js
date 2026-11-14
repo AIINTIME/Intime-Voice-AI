@@ -9,22 +9,27 @@
     { name: 'YouTube', icon: 'youtube', url: null }
   ];
 
-  // Link columns. Each link is [label, section selector on the landing page (or null), page path (or null)].
-  // A link with a selector scrolls to that section on the landing page; on other pages (pricing, contact sales) it opens /#section.
+  // Link columns. Each link is [label, section selector on the landing page (or null), page path (or null), section hash (optional)].
+  // Platform and Explore list the navbar's options (hi-hello-navigation.js), in the same order and with the same labels.
+  // A link with a selector scrolls to that section on the landing page; on other pages (pricing, contact sales) it opens /#hash.
   // A link with only a path opens that page. A link with neither is shown as plain text (not clickable) until its page exists.
   var COLS = [
     ['Platform', [
-      ['Overview', 'section[data-track-section="hero"]', '/'],
-      ['Product Experience', '#ai-agents-platform'],
-      ['Workflows', 'section[data-track-view="workflows"]'],
-      ['Channels', 'section[data-track-view="omnichannel_banner"]'],
-      ['Industries', 'section[data-track-view="industry_solutions"]']
+      ['Home', 'section[data-track-section="hero"]', '/', 'home'],
+      ['Product experience', '#ai-agents-platform', null, 'ai-agents-platform'],
+      ['Execution', '#how-hi-hello-works', null, 'how-hi-hello-works'],
+      ['Omnichannel', '#omnichannel-workspace', null, 'omnichannel-workspace'],
+      ['Integrations', '#integrations-workflows', null, 'integrations-workflows'],
+      ['AI Agent Studio', '#ai-agent-studio-preview', null, 'ai-agent-studio-preview'],
+      ['Campaigns, Simulation & Analytics', '#campaigns-simulation-analytics', null, 'campaigns-simulation-analytics']
     ]],
     ['Explore', [
+      ['Implementation & Support', '#implementation-support', null, 'implementation-support'],
+      ['Security & Governance', '#security-governance', null, 'security-governance'],
+      ['FAQ', 'section[data-track-view="faq"]', null, 'faq'],
       ['Pricing', null, '/pricing'],
-      ['FAQ', 'section[data-track-view="faq"]'],
       ['Security', null, '/security'],
-      ['Contact Sales', null, '/contact-sales']
+      ['Contact sales', null, '/contact-sales']
     ]],
     // Legal pages. An entry without a path is shown as plain text until its page exists:
     // add the page's path as the 3rd value (e.g. ['Privacy Policy', null, '/privacy']).
@@ -71,8 +76,8 @@
     if (!sel && !path) { var s = document.createElement('span'); s.className = 'hh-fsoon'; s.textContent = it[0]; return s; }
     var a = document.createElement('a'); a.textContent = it[0];
     if (!sel) { a.href = path; return a; }
-    if (abs) { a.href = path || '/#' + slug(it[0]); return a; }
-    a.href = '#' + slug(it[0]);
+    if (abs) { a.href = path || '/#' + (it[3] || slug(it[0])); return a; }
+    a.href = '#' + (it[3] || slug(it[0]));
     a.addEventListener('click', function (e) {
       var t = document.querySelector(sel); if (!t) return; e.preventDefault();
       if (path === '/') window.scrollTo({ top: 0, behavior: smooth() });
@@ -184,6 +189,7 @@
   function wireGreetings(big, motion) {
     var NS = 'http://www.w3.org/2000/svg', svg = big.querySelector('svg'), text = svg.querySelector('text'), grad = svg.querySelector('linearGradient');
     var HELLO_AT = 7, LINE_Y = 219, BASE_SIZE = 240; // 'Hi and Hello': the H of Hello is the 8th character
+    var GREETING_Y = LINE_Y - 32; // Leave room for script descenders above the footer's clipped edge.
     var groups = [], current = 0, timer = 0, visible = false, started = false, tween = 0;
     function mk(name, attrs) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
 
@@ -207,9 +213,9 @@
       // The letters of these scripts overlap a little where they join (the top bar of Devanagari and Bengali), which would show as brighter
       // seams under the see-through gradient. So the word is drawn as a flat white mask, and the gradient is painted through it.
       GREETINGS.slice(1).forEach(function (gr, n) {
-        var t = mk('text', { x: xWord, y: LINE_Y, fill: '#fff', lang: gr.lang });
+        var t = mk('text', { x: xWord, y: GREETING_Y, fill: '#fff', lang: gr.lang });
         t.style.fontFamily = '"' + gr.font + '","HH Inter",sans-serif'; t.style.letterSpacing = '0'; t.style.fontSize = (BASE_SIZE * gr.size) + 'px';
-        var u = mk('tspan', { 'class': 'hh-fletter hh-fwunit', y: LINE_Y }); u.textContent = gr.word; t.appendChild(u);
+        var u = mk('tspan', { 'class': 'hh-fletter hh-fwunit', y: GREETING_Y }); u.textContent = gr.word; t.appendChild(u);
         var g = mk('g', { 'class': 'hh-fw' }); g.appendChild(t); svg.appendChild(g);
         var w = t.getBBox().width;
         if (w > slot) { t.style.fontSize = (BASE_SIZE * gr.size * slot / w) + 'px'; w = t.getBBox().width; }
