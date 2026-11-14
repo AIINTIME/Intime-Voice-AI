@@ -3,13 +3,13 @@
  * Same pipeline as Agent Studio > Test Agent > Voice: POST /api/public/demo-voice/{slug}/token returns a LiveKit
  * {url, token} for a room the production worker is dispatched into; the browser joins it with the microphone. The
  * agent is chosen by the slug on a fixed server-side list, never by the visitor. livekit-client is loaded from a CDN
- * on the first start only. The session ends itself after MAX_SECONDS.
+ * on the first start only. There is no time limit: the call runs until the visitor ends it (or closes the tab).
  *
  * start() returns { end(), mute(on), pause(on) } and reports through the handlers (all optional):
  *   status(text)    progress messages ("Connecting…", "Connected. Say hello!")
  *   live()          the call is up (microphone on)
- *   tick(sec, max)  once a second while the call is live and not paused
- *   ended(text)     the call is over (hung up, time up, or the agent left); never called after end()
+ *   tick(sec, max)  once a second while the call is live and not paused (max is 0: no limit)
+ *   ended(text)     the call is over (hung up or the agent left); never called after end()
  *   error(text)     it could not start (agent unavailable, limit reached, microphone refused); ended() is not also called
  */
 (function () {
@@ -18,7 +18,6 @@
 
   var API = '/api/public/demo-voice/';
   var LK_SRC = 'https://cdn.jsdelivr.net/npm/livekit-client@2.22.3/dist/livekit-client.umd.min.js';
-  var MAX_SECONDS = 180;
   var sdkPromise = null;
 
   function loadSdk() {
@@ -77,11 +76,10 @@
             return room.localParticipant.setMicrophoneEnabled(!muted && !paused);
           }).then(function () {
             if (done) return;
-            call('live'); call('tick', 0, MAX_SECONDS);
+            call('live'); call('tick', 0, 0);
             timer = setInterval(function () {
               if (paused) return;
-              sec++; call('tick', sec, MAX_SECONDS);
-              if (sec >= MAX_SECONDS) finish('Demo time is up. Thanks for trying it!');
+              sec++; call('tick', sec, 0);
             }, 1000);
           });
         });
@@ -105,5 +103,5 @@
     };
   }
 
-  window.hhVoice = { start: start, MAX_SECONDS: MAX_SECONDS };
+  window.hhVoice = { start: start };
 })();

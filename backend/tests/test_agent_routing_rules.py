@@ -183,7 +183,7 @@ async def test_trigger_outbound_call_blocks_agent_with_no_outbound_rule(monkeypa
     from app.routers import outbound
     from app.schemas.telephony import PlaceCallRequest
 
-    monkeypatch.setattr(outbound, "_resolve_outbound_caller_number", lambda agent_id: None)
+    monkeypatch.setattr(outbound, "_resolve_outbound_caller_number", lambda agent_id, to=None: None)
     reserve_mock = MagicMock()
     monkeypatch.setattr(outbound, "_reserve_and_create_call", reserve_mock)
 

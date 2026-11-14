@@ -234,6 +234,12 @@ class Settings(BaseSettings):
     # still shows artifacts. See providers/tts/openai_tts.py and elevenlabs_tts.py.
     tts_output_sample_rate: int = 16000
 
+    # The agent behind the landing hero's "Talk with Ola" and "Get a Call from Ola" buttons (app/routers/public_demo.py):
+    # an agent id or its exact Agent Studio name (AGENT_FOR_HERO_PAGE). The hero's country list is the countries of the numbers
+    # mapped as outbound to this agent. Stand-in for the Admin page's choice until that page exists. When unset, the older
+    # demo_agent_id / demo_agent_name below are used.
+    agent_for_hero_page: str | None = None
+
     # Landing-page "Try an agent" demo call (app/routers/public_demo.py). Optional: the agent that
     # places the call. When unset, the agent named demo_agent_name below is looked up instead.
     demo_agent_id: str | None = None

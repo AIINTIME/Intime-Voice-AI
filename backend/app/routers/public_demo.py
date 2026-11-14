@@ -29,8 +29,8 @@ from app.routers.outbound import trigger_outbound_call
 from app.schemas.agent_version import TestCallTokenResponse
 from app.schemas.base import CamelModel
 from app.schemas.telephony import PlaceCallRequest
-from app.services.dial_codes import DIAL_CODES
-from app.services.number_providers import NumberProviderError, get_enabled_providers
+from app.services.dial_codes import COUNTRY_NAMES, DIAL_CODES, country_of_number
+from app.services.livekit_inbound import outbound_numbers_for_agent
 
 logger = logging.getLogger("public_demo")
 
@@ -64,32 +64,34 @@ class DemoCountryOut(CamelModel):
 
 
 _E164 = re.compile(r"^\+[1-9]\d{6,14}$")
-_COUNTRY_CACHE_SECONDS = 10 * 60
+_COUNTRY_CACHE_SECONDS = 60
 _country_cache: tuple[float, list[tuple[str, str]]] | None = None
 
 
+def _hero_agent_numbers() -> list[str]:
+    """Enabled numbers mapped as outbound to the hero agent (AGENT_FOR_HERO_PAGE): the numbers a demo call can really come from."""
+    agent_id = _resolve_demo_agent_id()
+    if agent_id is None:
+        return []
+    db = SessionLocal()
+    try:
+        return outbound_numbers_for_agent(db, agent_id)
+    finally:
+        db.close()
+
+
 async def supported_countries(now: float | None = None) -> list[tuple[str, str]]:
-    """(ISO, name) of every country an enabled, configured carrier (Vobiz, Twilio, AVOXI, ...) sells numbers in — the
-    countries the landing page's phone box offers. Cached for a few minutes; a carrier that fails is skipped; if none
-    answers, India (the launch market) is offered so the box never ends up empty."""
+    """(ISO, name) of the countries the landing hero's phone box offers: the UNIQUE countries of the numbers mapped as outbound
+    to the hero agent, so a visitor can only pick a country the agent can really call from. Numbers that are owned but not
+    mapped to that agent do not count. Cached for a minute (a newly mapped number shows up quickly); with no mapped number
+    India (the launch market) is offered so the box never ends up empty."""
     global _country_cache
     now = time.time() if now is None else now
     if _country_cache and now - _country_cache[0] < _COUNTRY_CACHE_SECONDS:
         return _country_cache[1]
-    try:
-        providers = [p for p in get_enabled_providers() if not p.missing_config()]
-    except NumberProviderError:
-        providers = []
-    results = await asyncio.gather(*(p.list_countries() for p in providers), return_exceptions=True)
-    found: dict[str, str] = {}
-    for provider, res in zip(providers, results):
-        if isinstance(res, BaseException):
-            logger.warning("Demo countries: %s failed: %r", provider.key, res)
-            continue
-        for c in res:
-            if c.code in DIAL_CODES:
-                found.setdefault(c.code, c.name)
-    countries = sorted(found.items(), key=lambda kv: kv[1]) if found else [("IN", "India")]
+    numbers = await asyncio.to_thread(_hero_agent_numbers)
+    isos = {iso for iso in (country_of_number(n) for n in numbers) if iso}
+    countries = sorted(((iso, COUNTRY_NAMES.get(iso, iso)) for iso in isos), key=lambda kv: kv[1]) or [("IN", "India")]
     _country_cache = (now, countries)
     return countries
 
@@ -159,9 +161,25 @@ def _client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _active_agent_by_id_or_name(db, value: str) -> Agent | None:
+    """An agent that is not deleted, found by id (UUID) or by exact name."""
+    try:
+        agent = db.get(Agent, uuid.UUID(value))
+    except ValueError:
+        agent = db.scalars(select(Agent).where(Agent.name == value, Agent.deleted_at.is_(None))).first()
+    return agent if agent is not None and agent.deleted_at is None else None
+
+
 def _resolve_demo_agent_id() -> uuid.UUID | None:
+    """The agent behind the hero's "Talk with Ola" and "Get a Call from Ola": AGENT_FOR_HERO_PAGE (agent id or exact name), else the
+    older DEMO_AGENT_ID, else DEMO_AGENT_NAME / the names the Hi&Hello sales agent is known by in Agent Studio."""
     db = SessionLocal()
     try:
+        if settings.agent_for_hero_page and settings.agent_for_hero_page.strip():
+            agent = _active_agent_by_id_or_name(db, settings.agent_for_hero_page.strip())
+            if agent is not None:
+                return agent.id
+            logger.error("AGENT_FOR_HERO_PAGE=%r matches no agent; falling back to DEMO_AGENT_*", settings.agent_for_hero_page)
         if settings.demo_agent_id:
             try:
                 agent = db.get(Agent, uuid.UUID(settings.demo_agent_id))
@@ -181,7 +199,7 @@ def _resolve_demo_agent_id() -> uuid.UUID | None:
 
 @router.get("/demo-countries", response_model=list[DemoCountryOut])
 async def list_demo_countries():
-    """Countries the landing page's phone box offers: where our carriers support numbers."""
+    """Countries the landing hero's phone box offers: the unique countries of the numbers mapped to the hero agent."""
     return [DemoCountryOut(iso=iso, name=name) for iso, name in await supported_countries()]
 
 
@@ -198,7 +216,7 @@ async def place_demo_call(payload: DemoCallRequest, request: Request):
 
     agent_id = await asyncio.to_thread(_resolve_demo_agent_id)
     if agent_id is None:
-        logger.error("Demo call requested but demo agent %r was not found", settings.demo_agent_name)
+        logger.error("Demo call requested but the hero agent (AGENT_FOR_HERO_PAGE / DEMO_AGENT_*) was not found")
         raise HTTPException(status_code=503, detail="The demo agent is not available right now.")
 
     try:
@@ -234,29 +252,14 @@ DEMO_VOICE_AGENTS: dict[str, str] = {
     "real-estate": "Real Estate Agent",
 }
 
-# The hero's "Talk with Ola" button: the same agent that makes the "Get a Call from Ola" calls (DEMO_AGENT_ID / DEMO_AGENT_NAME,
-# i.e. the LIVE-Hi&HelloSales agent), here as a browser voice session.
+# The hero's "Talk with Ola" button: the same agent that makes the "Get a Call from Ola" calls (AGENT_FOR_HERO_PAGE, else the older
+# DEMO_AGENT_ID / DEMO_AGENT_NAME, i.e. the LIVE-Hi&HelloSales agent), here as a browser voice session.
 OLA_SLUG = "ola"
 
-VOICE_SESSION_SECONDS = 180  # the landing popup ends the call after this
-VOICE_TOKEN_TTL_SECONDS = 300  # longer than the call, so a brief reconnect still works
-_VOICE_IP_LIMITS = [(6, 60 * 60)]
-_VOICE_GLOBAL_MAX_RECENT = 12  # sessions started in the last VOICE_TOKEN_TTL_SECONDS across all visitors
-
-
-def check_voice_limits(ip: str, now: float | None = None) -> str | None:
-    """User-facing rejection message if this visitor/site is over its demo-voice allowance, else
-    records the session and returns None."""
-    now = time.time() if now is None else now
-    with _hits_lock:
-        if _rate_limited(f"voice-ip:{ip}", _VOICE_IP_LIMITS, now):
-            return "You've reached the demo limit for now. Please try again later."
-        recent = _hits.get("voice-all", [])
-        if sum(1 for t in recent if now - t < VOICE_TOKEN_TTL_SECONDS) >= _VOICE_GLOBAL_MAX_RECENT:
-            return "Our demo agents are busy right now. Please try again in a minute."
-        _record(f"voice-ip:{ip}", now)
-        _record("voice-all", now)
-    return None
+# The browser voice demos (Talk with Ola and every carousel "Try Live") have NO visitor limits: no per-IP or global rate limit and no
+# call-length cap (removed on request). Only "Get a Call from Ola" (POST /demo-call, a real phone call) keeps its per-number and
+# per-IP limits above. A room still closes 30 s after the visitor leaves (empty_timeout), so closing the tab ends the session.
+VOICE_TOKEN_TTL_SECONDS = 3600  # long enough for a long call to reconnect
 
 
 # Landing-page "Try Our Ready-to-Use Live Voice Agents" carousel (Popular / By Industry / By Language): card slug -> the agent's
@@ -327,10 +330,6 @@ async def create_demo_voice_token(slug: str, request: Request):
             slug, settings.demo_agent_name if slug == OLA_SLUG else DEMO_VOICE_AGENTS[slug],
         )
         raise HTTPException(status_code=503, detail="This demo agent isn't available right now.")
-
-    rejection = check_voice_limits(_client_ip(request))
-    if rejection:
-        raise HTTPException(status_code=429, detail=rejection)
 
     try:
         return await build_test_call_token(agent_id, empty_timeout=30, ttl_seconds=VOICE_TOKEN_TTL_SECONDS)

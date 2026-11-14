@@ -21,28 +21,49 @@ from sqlalchemy.orm import Session
 from app.config import LIVEKIT_AGENT_NAME, settings
 from app.models.agent_routing_rule import AgentRoutingRule
 from app.models.phone_number import PhoneNumber
+from app.services.dial_codes import dial_code_of
 from app.services.livekit_dispatch import build_lk_api
 
 logger = logging.getLogger("livekit_inbound")
 
 
-def resolve_outbound_caller_number(db: Session, agent_id: uuid.UUID | None) -> str | None:
+def outbound_numbers_for_agent(db: Session, agent_id: uuid.UUID | None) -> list[str]:
+    """Every enabled number mapped as "outbound" to this agent, oldest rule first (a stable order)."""
+    if not agent_id:
+        return []
+    return list(
+        db.scalars(
+            select(PhoneNumber.number)
+            .join(AgentRoutingRule, AgentRoutingRule.phone_number_id == PhoneNumber.id)
+            .where(
+                AgentRoutingRule.agent_id == agent_id,
+                AgentRoutingRule.direction == "outbound",
+                AgentRoutingRule.enabled.is_(True),
+                PhoneNumber.enabled.is_(True),
+            )
+            .order_by(AgentRoutingRule.created_at, PhoneNumber.number)
+        )
+    )
+
+
+def resolve_outbound_caller_number(db: Session, agent_id: uuid.UUID | None, to_number: str | None = None) -> str | None:
     """The real Caller ID an outbound call should present — the phone number behind this agent's
     enabled "outbound" AgentRoutingRule, if any (see app/services/livekit_dispatch.py::place_call's
     `from_number` param). Returns None (trunk's own default caller id) if the agent has no such
-    rule."""
-    if not agent_id:
+    rule.
+
+    An agent can have several outbound numbers (e.g. an Indian Vobiz one and a US Twilio one). When the destination is
+    known (`to_number`), the number whose country calling code matches it is used; with no match, or no destination, the
+    oldest mapped number is used, so the choice is always the same for the same inputs."""
+    numbers = outbound_numbers_for_agent(db, agent_id)
+    if not numbers:
         return None
-    return db.scalar(
-        select(PhoneNumber.number)
-        .join(AgentRoutingRule, AgentRoutingRule.phone_number_id == PhoneNumber.id)
-        .where(
-            AgentRoutingRule.agent_id == agent_id,
-            AgentRoutingRule.direction == "outbound",
-            AgentRoutingRule.enabled.is_(True),
-            PhoneNumber.enabled.is_(True),
-        )
-    )
+    wanted = dial_code_of(to_number)
+    if wanted:
+        for number in numbers:
+            if dial_code_of(number) == wanted:
+                return number
+    return numbers[0]
 
 
 def resolve_inbound_number(db: Session, agent_id: uuid.UUID | None) -> str | None:

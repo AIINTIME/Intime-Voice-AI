@@ -49,62 +49,72 @@ def test_voice_slug_whitelist_and_names():
     assert pd.DEMO_VOICE_AGENTS["order-tracking"] == "Order Tracking Agent"
 
 
-def test_voice_limits_per_ip_and_global():
+def test_browser_voice_demos_have_no_visitor_limits(monkeypatch):
+    """Talk with Ola and the carousel cards are not rate limited (only the real phone call is)."""
+    import uuid
+
+    from app.schemas.agent_version import TestCallTokenResponse
+
+    started = []
+
+    async def fake_token(agent_id, **kw):
+        started.append(kw)
+        return TestCallTokenResponse(url="wss://x", token="t", room_name="r")
+
+    monkeypatch.setattr(pd, "_resolve_voice_agent_id", lambda slug: uuid.uuid4())
+    monkeypatch.setattr(pd, "build_test_call_token", fake_token)
     pd._hits.clear()
-    t = 3_000_000.0
-    for i in range(6):
-        assert pd.check_voice_limits("5.5.5.5", t + i) is None
-    assert pd.check_voice_limits("5.5.5.5", t + 10) is not None  # 7th from the same IP
-    pd._hits.clear()
-    for i in range(12):
-        assert pd.check_voice_limits(f"10.0.0.{i}", t + i) is None
-    assert pd.check_voice_limits("10.0.0.99", t + 20) is not None  # global cap
-    assert pd.check_voice_limits("10.0.0.99", t + 400) is None  # window passed
+    for _ in range(40):  # far more than the old 6 per hour per IP / 12 recent in total
+        asyncio.run(pd.create_demo_voice_token("ola", request=None))
+        asyncio.run(pd.create_demo_voice_token("popular-sales", request=None))
+    assert len(started) == 80
+    assert not hasattr(pd, "check_voice_limits")
+    # the real phone call keeps its limits
+    assert pd.check_and_record("+919876543210", "1.1.1.1", 5_000_000.0) is None
+    assert pd.check_and_record("+919876543210", "1.1.1.1", 5_000_060.0) is not None
 
 
 # ---------- supported countries / international numbers / the "ola" voice slug ----------
 
 import asyncio  # noqa: E402
 
-from app.services.number_providers.base import Country  # noqa: E402
+def _hero_numbers(monkeypatch, numbers):
+    monkeypatch.setattr(pd, "_hero_agent_numbers", lambda: list(numbers))
+    monkeypatch.setattr(pd, "_country_cache", None)
 
 
-def _fake_provider(key, countries=(), missing=(), fail=False):
-    class P:
-        def missing_config(self):
-            return list(missing)
-
-        async def list_countries(self):
-            if fail:
-                raise RuntimeError("down")
-            return [Country(code=c, name=n) for c, n in countries]
-
-    P.key = key
-    return P()
-
-
-def test_countries_are_the_union_of_configured_providers_and_cached(monkeypatch):
-    calls = []
-    providers = [
-        _fake_provider("vobiz", [("IN", "India")]),
-        _fake_provider("twilio", [("US", "United States"), ("IN", "India"), ("GB", "United Kingdom")]),
-        _fake_provider("avoxi", [("FR", "France")], missing=["AVOXI_API_TOKEN"]),
-        _fake_provider("broken", fail=True),
+def test_countries_are_the_unique_countries_of_the_hero_agents_numbers(monkeypatch):
+    # one Indian Vobiz number, three Twilio numbers (two in the US, one in the UK): each country once, sorted by name
+    _hero_numbers(monkeypatch, ["+919876543210", "+14155550100", "+12125550101", "+442071838750"])
+    assert asyncio.run(pd.supported_countries(now=100.0)) == [
+        ("IN", "India"), ("GB", "United Kingdom"), ("US", "United States"),
     ]
-    monkeypatch.setattr(pd, "get_enabled_providers", lambda: calls.append(1) or providers)
-    monkeypatch.setattr(pd, "_country_cache", None)
-    res = asyncio.run(pd.supported_countries(now=100.0))
-    assert res == [("IN", "India"), ("GB", "United Kingdom"), ("US", "United States")]
-    asyncio.run(pd.supported_countries(now=200.0))  # inside the cache window: no second lookup
-    assert len(calls) == 1
-    asyncio.run(pd.supported_countries(now=100.0 + pd._COUNTRY_CACHE_SECONDS + 1))
-    assert len(calls) == 2
 
 
-def test_countries_fall_back_to_india_when_no_provider_answers(monkeypatch):
-    monkeypatch.setattr(pd, "get_enabled_providers", lambda: [_fake_provider("twilio", fail=True)])
-    monkeypatch.setattr(pd, "_country_cache", None)
+def test_countries_follow_the_mapped_numbers_and_refresh_after_a_minute(monkeypatch):
+    _hero_numbers(monkeypatch, ["+919876543210"])
+    assert asyncio.run(pd.supported_countries(now=100.0)) == [("IN", "India")]
+    monkeypatch.setattr(pd, "_hero_agent_numbers", lambda: ["+919876543210", "+971501234567"])  # a new number is mapped
+    assert asyncio.run(pd.supported_countries(now=130.0)) == [("IN", "India")]  # still inside the 60 s cache
+    assert asyncio.run(pd.supported_countries(now=100.0 + pd._COUNTRY_CACHE_SECONDS + 1)) == [
+        ("IN", "India"), ("AE", "United Arab Emirates"),
+    ]
+
+
+def test_countries_fall_back_to_india_when_the_hero_agent_has_no_number(monkeypatch):
+    _hero_numbers(monkeypatch, [])
     assert asyncio.run(pd.supported_countries(now=1.0)) == [("IN", "India")]
+
+
+@pytest.mark.parametrize(
+    "number,iso",
+    [("+919876543210", "IN"), ("+14155550100", "US"), ("+442071838750", "GB"), ("+971501234567", "AE"),
+     ("+77012345678", "RU"), ("+61412345678", "AU"), ("919876543210", "IN"), ("abc", None), (None, None), ("", None)],
+)
+def test_country_of_number(number, iso):
+    from app.services.dial_codes import country_of_number
+
+    assert country_of_number(number) == iso
 
 
 @pytest.mark.parametrize(

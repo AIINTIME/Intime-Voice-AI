@@ -42,10 +42,10 @@ def _mark_call_failed(call_id: uuid.UUID, error: str) -> None:
         db.close()
 
 
-def _resolve_outbound_caller_number(agent_id: uuid.UUID | None) -> str | None:
+def _resolve_outbound_caller_number(agent_id: uuid.UUID | None, to_number: str | None = None) -> str | None:
     db = SessionLocal()
     try:
-        return resolve_outbound_caller_number(db, agent_id)
+        return resolve_outbound_caller_number(db, agent_id, to_number)
     finally:
         db.close()
 
@@ -127,7 +127,7 @@ async def trigger_outbound_call(payload: PlaceCallRequest):
     # creating a Call row, so a doomed request never occupies either. Agent-less calls (no
     # agent_id at all) are unaffected; this only blocks a *named* agent with no assigned number.
     if agent_id is not None:
-        from_number = await asyncio.to_thread(_resolve_outbound_caller_number, agent_id)
+        from_number = await asyncio.to_thread(_resolve_outbound_caller_number, agent_id, payload.to)
         if from_number is None:
             raise HTTPException(
                 status_code=400,

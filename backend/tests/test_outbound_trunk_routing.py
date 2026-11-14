@@ -83,7 +83,7 @@ async def test_trigger_outbound_call_passes_the_carriers_trunk(monkeypatch):
     from app.routers import outbound
     from app.schemas.telephony import PlaceCallRequest
 
-    monkeypatch.setattr(outbound, "_resolve_outbound_caller_number", lambda agent_id: "+14155550100")
+    monkeypatch.setattr(outbound, "_resolve_outbound_caller_number", lambda agent_id, to=None: "+14155550100")
     monkeypatch.setattr(outbound, "_check_outbound_window", lambda agent_id: (True, None))
     monkeypatch.setattr(outbound, "_reserve_and_create_call", lambda agent_id: uuid.uuid4())
     monkeypatch.setattr(outbound, "_resolve_outbound_trunk_id", lambda number: "ST_twilio" if number == "+14155550100" else None)
@@ -185,11 +185,11 @@ def _fake_provider(warning=None):
 
 @pytest.mark.asyncio
 async def test_purchase_registers_the_number_on_livekit_and_merges_warnings(monkeypatch):
-    monkeypatch.setattr(pn, "_active_provider", lambda: _fake_provider(warning="Bought, but adding it to your Twilio SIP trunk failed."))
+    monkeypatch.setattr(pn, "get_provider", lambda key: _fake_provider(warning="Bought, but adding it to your Twilio SIP trunk failed."))
     register = AsyncMock(return_value="Couldn't add it to the LiveKit outbound trunk automatically.")
     monkeypatch.setattr(pn, "register_outbound_number", register)
 
-    result = await pn.purchase_phone_number(PurchaseRequest(number="+14155550100"), db=_purchase_db())
+    result = await pn.purchase_phone_number(PurchaseRequest(number="+14155550100", provider="twilio"), db=_purchase_db())
 
     register.assert_awaited_once_with("twilio", "+14155550100")
     assert result.number.number == "+14155550100"  # still saved despite the warnings
@@ -198,9 +198,9 @@ async def test_purchase_registers_the_number_on_livekit_and_merges_warnings(monk
 
 @pytest.mark.asyncio
 async def test_purchase_has_no_warning_when_everything_worked(monkeypatch):
-    monkeypatch.setattr(pn, "_active_provider", lambda: _fake_provider())
+    monkeypatch.setattr(pn, "get_provider", lambda key: _fake_provider())
     monkeypatch.setattr(pn, "register_outbound_number", AsyncMock(return_value=None))
-    result = await pn.purchase_phone_number(PurchaseRequest(number="+14155550100"), db=_purchase_db())
+    result = await pn.purchase_phone_number(PurchaseRequest(number="+14155550100", provider="twilio"), db=_purchase_db())
     assert result.warning is None
 
 

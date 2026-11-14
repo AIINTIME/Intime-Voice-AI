@@ -3,7 +3,7 @@
  * Same pipeline as Agent Studio > Test Agent > Voice: POST /api/public/demo-voice/{slug}/token returns a
  * LiveKit {url, token} for a room the production worker is dispatched into; the browser joins it with
  * the microphone. The agent is chosen by the card's slug (a fixed server-side list), never by the visitor.
- * livekit-client is loaded from a CDN on the first click only. The call ends itself after MAX_SECONDS.
+ * livekit-client is loaded from a CDN on the first click only. No time limit: the call runs until the visitor ends it.
  */
 (function () {
   'use strict';
@@ -12,7 +12,6 @@
 
   var API = '/api/public/demo-voice/';
   var LK_SRC = 'https://cdn.jsdelivr.net/npm/livekit-client@2.22.3/dist/livekit-client.umd.min.js';
-  var MAX_SECONDS = 180;
 
   var room = null, timer = null, audioEls = [], sdkPromise = null, session = 0;
 
@@ -74,7 +73,7 @@
       '<button type="button" class="hh-vc-mute" hidden>Mute</button>' +
       '<button type="button" class="hh-vc-end" hidden>End call</button>' +
       '</div>' +
-      '<p class="hh-vc-note">Live AI demo, up to 3 minutes. Your browser will ask for microphone access.</p>' +
+      '<p class="hh-vc-note">Live AI demo. Your browser will ask for microphone access.</p>' +
       '<button type="button" class="hh-vc-x" aria-label="Close">&times;</button></div>';
     document.body.appendChild(m);
     document.addEventListener('keydown', onKey, true);
@@ -157,10 +156,9 @@
           }).then(function () {
             if (mine !== session) return;
             var sec = 0, tm = ui().querySelector('.hh-vc-time');
-            tm.textContent = '0:00 / ' + fmt(MAX_SECONDS);
+            tm.textContent = '0:00';
             timer = setInterval(function () {
-              sec++; tm.textContent = fmt(sec) + ' / ' + fmt(MAX_SECONDS);
-              if (sec >= MAX_SECONDS) endCall('Demo time is up. Thanks for trying it!');
+              sec++; tm.textContent = fmt(sec);
             }, 1000);
           });
         });

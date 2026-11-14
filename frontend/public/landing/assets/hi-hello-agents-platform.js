@@ -513,7 +513,7 @@
     var handlers = {
       status: function (text) { announce(agent.name + ': ' + text); },
       live: function () { call.live = true; syncCall(); },
-      tick: function (s, max) { setClock(fmtClock(s) + ' / ' + fmtClock(max)); },
+      tick: function (s, max) { setClock(max ? fmtClock(s) + ' / ' + fmtClock(max) : fmtClock(s)); }, // max 0 = a live call, which has no limit
       ended: function (text) { if (call.ctl === mine) { announce(text); closeCall(); } },
       error: function (text) { if (call.ctl === mine) { announce(text); closeCall(); notice(text); } }
     };
