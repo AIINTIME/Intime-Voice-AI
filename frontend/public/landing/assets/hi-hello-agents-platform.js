@@ -463,6 +463,35 @@
     };
   }
 
+  // A card whose agent exists on the server (it has a "slug" in agents-platform.json) starts a REAL browser voice session with that
+  // agent (hi-hello-voice-session.js, the same pipeline as Agent Studio > Test Agent). Cards without a slug keep the pretend preview.
+  // Same shape as previewSession: reports to `h`, returns { end(message), pause(on), mute(on) }.
+  function liveSession(slug, h) {
+    var v = window.hhVoice.start(slug, {
+      status: h.status, live: h.live, tick: h.tick, ended: h.ended,
+      error: function (text) { (h.error || h.ended)(text); }
+    });
+    return {
+      end: function (text) { v.end(); h.ended(text || 'Call ended.'); },
+      pause: function (on) { v.pause(on); },
+      mute: function (on) { v.mute(on); }
+    };
+  }
+  // Errors (agent not available, limit reached, microphone refused) must be seen, not just announced to screen readers.
+  function notice(text) {
+    var old = document.getElementById('hha-notice'); if (old) old.remove();
+    var m = document.createElement('div');
+    m.id = 'hha-notice'; m.className = 'hh-io-backdrop'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = '<div class="hh-io-card"><h2>Live demo</h2><p></p><button type="button" class="hh-io-btn">Got it</button></div>';
+    m.querySelector('p').textContent = text;
+    function close() { m.remove(); document.removeEventListener('keydown', onKey, true); }
+    function onKey(ev) { if (ev.key === 'Escape') close(); }
+    m.addEventListener('click', function (ev) { if (ev.target === m || ev.target.classList.contains('hh-io-btn')) close(); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(m);
+    m.querySelector('.hh-io-btn').focus();
+  }
+
   function closeCall() {
     var e = callEls(); if (!e) return;
     call.ctl = null; call.open = false; call.live = call.muted = call.paused = false;
@@ -481,17 +510,19 @@
     if (!call.open) { call.open = true; e.root.hidden = false; layoutCall(e); animateCall(e, 1); }
     // Keep the visitor's scroll position, even when the orb is outside the viewport.
     syncCall(); setDemo(true);
-    var mine = call.ctl = previewSession({
+    var handlers = {
       status: function (text) { announce(agent.name + ': ' + text); },
       live: function () { call.live = true; syncCall(); },
       tick: function (s, max) { setClock(fmtClock(s) + ' / ' + fmtClock(max)); },
-      ended: function (text) { if (call.ctl === mine) { announce(text); closeCall(); } }
-    });
+      ended: function (text) { if (call.ctl === mine) { announce(text); closeCall(); } },
+      error: function (text) { if (call.ctl === mine) { announce(text); closeCall(); notice(text); } }
+    };
+    var mine = call.ctl = (agent.slug && window.hhVoice ? liveSession(agent.slug, handlers) : previewSession(handlers));
   }
   function callAction(action) {
     if (action === 'end') { if (call.ctl) call.ctl.end('Call ended.'); else closeCall(); return; }
     if (!call.live || !call.ctl) return;
-    if (action === 'mute') call.muted = !call.muted;
+    if (action === 'mute') { call.muted = !call.muted; if (call.ctl.mute) call.ctl.mute(call.muted); }
     else { call.paused = !call.paused; call.ctl.pause(call.paused); }
     syncCall();
   }

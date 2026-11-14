@@ -41,7 +41,9 @@ def test_rate_limit_per_ip():
 
 
 def test_voice_slug_whitelist_and_names():
-    assert set(pd.DEMO_VOICE_AGENTS) == {
+    # The older voice carousel's six slugs, plus the 19 landing-carousel card slugs (checked in the test below).
+    legacy = {s for s in pd.DEMO_VOICE_AGENTS if not s.startswith(("popular-", "industry-", "language-"))}
+    assert legacy == {
         "citizen-helpline", "sahosh", "hotel-receptionist", "admissions", "order-tracking", "real-estate",
     }
     assert pd.DEMO_VOICE_AGENTS["order-tracking"] == "Order Tracking Agent"
@@ -58,3 +60,96 @@ def test_voice_limits_per_ip_and_global():
         assert pd.check_voice_limits(f"10.0.0.{i}", t + i) is None
     assert pd.check_voice_limits("10.0.0.99", t + 20) is not None  # global cap
     assert pd.check_voice_limits("10.0.0.99", t + 400) is None  # window passed
+
+
+# ---------- supported countries / international numbers / the "ola" voice slug ----------
+
+import asyncio  # noqa: E402
+
+from app.services.number_providers.base import Country  # noqa: E402
+
+
+def _fake_provider(key, countries=(), missing=(), fail=False):
+    class P:
+        def missing_config(self):
+            return list(missing)
+
+        async def list_countries(self):
+            if fail:
+                raise RuntimeError("down")
+            return [Country(code=c, name=n) for c, n in countries]
+
+    P.key = key
+    return P()
+
+
+def test_countries_are_the_union_of_configured_providers_and_cached(monkeypatch):
+    calls = []
+    providers = [
+        _fake_provider("vobiz", [("IN", "India")]),
+        _fake_provider("twilio", [("US", "United States"), ("IN", "India"), ("GB", "United Kingdom")]),
+        _fake_provider("avoxi", [("FR", "France")], missing=["AVOXI_API_TOKEN"]),
+        _fake_provider("broken", fail=True),
+    ]
+    monkeypatch.setattr(pd, "get_enabled_providers", lambda: calls.append(1) or providers)
+    monkeypatch.setattr(pd, "_country_cache", None)
+    res = asyncio.run(pd.supported_countries(now=100.0))
+    assert res == [("IN", "India"), ("GB", "United Kingdom"), ("US", "United States")]
+    asyncio.run(pd.supported_countries(now=200.0))  # inside the cache window: no second lookup
+    assert len(calls) == 1
+    asyncio.run(pd.supported_countries(now=100.0 + pd._COUNTRY_CACHE_SECONDS + 1))
+    assert len(calls) == 2
+
+
+def test_countries_fall_back_to_india_when_no_provider_answers(monkeypatch):
+    monkeypatch.setattr(pd, "get_enabled_providers", lambda: [_fake_provider("twilio", fail=True)])
+    monkeypatch.setattr(pd, "_country_cache", None)
+    assert asyncio.run(pd.supported_countries(now=1.0)) == [("IN", "India")]
+
+
+@pytest.mark.parametrize(
+    "raw,supported,expected",
+    [
+        ("98765 43210", {"IN"}, "+919876543210"),
+        ("+14155550100", {"IN", "US"}, "+14155550100"),
+        ("0014155550100", {"US"}, "+14155550100"),
+        ("+44 20 7183 8750", {"IN", "GB"}, "+442071838750"),
+        ("+14155550100", {"IN"}, None),  # country not supported
+        ("9876543210", {"US"}, None),  # India not supported
+        ("+1415", {"US"}, None),  # too short
+        ("hello", {"IN"}, None),
+    ],
+)
+def test_demo_numbers_must_belong_to_a_supported_country(raw, supported, expected):
+    assert pd.normalize_demo_number(raw, supported) == expected
+
+
+def test_ola_voice_slug_uses_the_demo_agent_and_other_slugs_stay_fixed(monkeypatch):
+    import uuid
+
+    demo_id = uuid.uuid4()
+    monkeypatch.setattr(pd, "_resolve_demo_agent_id", lambda: demo_id)
+    assert pd._resolve_voice_agent_id(pd.OLA_SLUG) == demo_id
+    with pytest.raises(pd.HTTPException) as e:
+        asyncio.run(pd.create_demo_voice_token("not-a-real-slug", request=None))
+    assert e.value.status_code == 404
+
+
+def test_every_carousel_card_slug_is_a_known_demo_agent():
+    """The landing carousel (frontend/Mockup Data/landing/agents-platform.json) must only use slugs the server allows,
+    and every allowed card slug must be used by a card, so a renamed card can never silently lose its agent."""
+    import json
+    import pathlib
+
+    path = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "Mockup Data" / "landing" / "agents-platform.json"
+    if not path.exists():
+        pytest.skip("frontend data not present")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    slugs = [c["slug"] for tab in data.values() for c in tab if c.get("slug")]
+    assert len(slugs) == 19 and len(set(slugs)) == 19
+    for slug in slugs:
+        assert slug in pd.DEMO_VOICE_AGENTS, slug
+    card_prefixes = ("popular-", "industry-", "language-")
+    assert {s for s in pd.DEMO_VOICE_AGENTS if s.startswith(card_prefixes)} == set(slugs)
+    assert pd.DEMO_VOICE_AGENTS["language-nepali"] == pd.DEMO_VOICE_AGENTS["language-odia"] == "Agriculture & Citizen Services Advisor"
+    assert pd.DEMO_VOICE_AGENTS["industry-cars"] == "T4-AUT-01-Car Showroom & Service Advisor"

@@ -1,26 +1,27 @@
 {
   "popular": [
-    {"name": "Personal AI Assistant", "icon": "assistant", "text": "Manage reminders, organise tasks, and help with everyday enquiries.", "orbTone": "meadow"},
-    {"name": "AI Interviewer", "icon": "interviewer", "text": "Ask interview questions, capture responses, and support candidate screening.", "orbTone": "ember"},
-    {"name": "AI Order Taking Executive", "icon": "order", "text": "Take orders by voice, confirm details, and sync them instantly.", "orbTone": "aurora"},
-    {"name": "AI Sales Executive", "icon": "sales", "text": "Qualify leads, pitch your offer, and book demos around the clock.", "orbTone": "sunrise"},
-    {"name": "Women's Safety & Assistance Agent", "icon": "safety", "text": "Help users find safety information, trusted contacts, and assistance.", "orbTone": "garnet"},
-    {"name": "AI Receptionist", "icon": "receptionist", "text": "Answer every call, route enquiries, and schedule appointments.", "orbTone": "forest"}
+    {"name": "Personal AI Assistant", "slug": "popular-personal-assistant", "icon": "assistant", "text": "Manage reminders, organise tasks, and help with everyday enquiries.", "orbTone": "meadow"},
+    {"name": "AI Interviewer", "slug": "popular-interviewer", "icon": "interviewer", "text": "Ask interview questions, capture responses, and support candidate screening.", "orbTone": "ember"},
+    {"name": "AI Order Taking Executive", "slug": "popular-order-taking", "icon": "order", "text": "Take orders by voice, confirm details, and sync them instantly.", "orbTone": "aurora"},
+    {"name": "AI Sales Executive", "slug": "popular-sales", "icon": "sales", "text": "Qualify leads, pitch your offer, and book demos around the clock.", "orbTone": "sunrise"},
+    {"name": "Women's Safety & Assistance Agent", "slug": "popular-womens-safety", "icon": "safety", "text": "Help users find safety information, trusted contacts, and assistance.", "orbTone": "garnet"},
+    {"name": "AI Receptionist", "slug": "popular-receptionist", "icon": "receptionist", "text": "Answer every call, route enquiries, and schedule appointments.", "orbTone": "forest"}
   ],
   "industry": [
-    {"name": "Healthcare", "icon": "healthcare", "text": "Help patients with appointments, general enquiries, and follow-ups.", "orbTone": "sunrise"},
-    {"name": "Hospitality & Travel", "icon": "hospitality", "text": "Reservations, guest requests, and booking changes at any hour.", "orbTone": "garnet"},
-    {"name": "Real Estate", "icon": "realestate", "text": "Qualify property enquiries, share listing details, and book site visits.", "orbTone": "forest"},
-    {"name": "Cars", "icon": "cars", "text": "Answer vehicle enquiries, arrange test drives, and schedule service visits.", "orbTone": "ember"},
-    {"name": "Government & Public Services", "icon": "government", "text": "Answer public-service enquiries and guide people through applications.", "orbTone": "meadow"},
-    {"name": "Banking, Finance & Insurance", "icon": "banking", "text": "Loan follow-ups, payment reminders, and policy queries by voice.", "orbTone": "aurora"}
+    {"name": "Healthcare", "slug": "industry-healthcare", "icon": "healthcare", "text": "Help patients with appointments, general enquiries, and follow-ups.", "orbTone": "sunrise"},
+    {"name": "Hospitality & Travel", "slug": "industry-hospitality", "icon": "hospitality", "text": "Reservations, guest requests, and booking changes at any hour.", "orbTone": "garnet"},
+    {"name": "Real Estate", "slug": "industry-real-estate", "icon": "realestate", "text": "Qualify property enquiries, share listing details, and book site visits.", "orbTone": "forest"},
+    {"name": "Cars", "slug": "industry-cars", "icon": "cars", "text": "Answer vehicle enquiries, arrange test drives, and schedule service visits.", "orbTone": "ember"},
+    {"name": "Government & Public Services", "slug": "industry-government", "icon": "government", "text": "Answer public-service enquiries and guide people through applications.", "orbTone": "meadow"},
+    {"name": "Banking, Finance & Insurance", "slug": "industry-banking", "icon": "banking", "text": "Loan follow-ups, payment reminders, and policy queries by voice.", "orbTone": "aurora"},
+    {"name": "Agriculture & Agri-services", "slug": "industry-agriculture", "icon": "agriculture", "text": "Explain farming guidance, crop information, and government schemes.", "orbTone": "forest"}
   ],
   "language": [
-    {"name": "Bengali / Bangla", "glyph": "অ", "lang": "bn", "text": "Friendly, natural conversations with customers in Bengali.", "orbTone": "forest"},
-    {"name": "Arabic", "glyph": "ع", "lang": "ar", "text": "Fluent voice conversations for Arabic-speaking customers.", "orbTone": "ember"},
-    {"name": "Bhojpuri", "glyph": "भ", "lang": "bho", "text": "Friendly, natural voice conversations for Bhojpuri-speaking customers.", "orbTone": "sunrise"},
-    {"name": "Thai", "glyph": "ท", "lang": "th", "text": "Natural voice conversations for Thai-speaking customers.", "orbTone": "aurora"},
-    {"name": "Odia", "glyph": "ଅ", "lang": "or", "text": "Friendly, natural voice conversations for Odia-speaking customers.", "orbTone": "garnet"},
-    {"name": "Nepali", "glyph": "न", "lang": "ne", "text": "Clear, natural voice conversations for Nepali-speaking customers.", "orbTone": "meadow"}
+    {"name": "Bengali / Bangla", "slug": "language-bengali", "glyph": "অ", "lang": "bn", "text": "Friendly, natural conversations with customers in Bengali.", "orbTone": "forest"},
+    {"name": "Arabic", "slug": "language-arabic", "glyph": "ع", "lang": "ar", "text": "Fluent voice conversations for Arabic-speaking customers.", "orbTone": "ember"},
+    {"name": "Bhojpuri", "slug": "language-bhojpuri", "glyph": "भ", "lang": "bho", "text": "Friendly, natural voice conversations for Bhojpuri-speaking customers.", "orbTone": "sunrise"},
+    {"name": "Thai", "slug": "language-thai", "glyph": "ท", "lang": "th", "text": "Natural voice conversations for Thai-speaking customers.", "orbTone": "aurora"},
+    {"name": "Odia", "slug": "language-odia", "glyph": "ଅ", "lang": "or", "text": "Friendly, natural voice conversations for Odia-speaking customers.", "orbTone": "garnet"},
+    {"name": "Nepali", "slug": "language-nepali", "glyph": "न", "lang": "ne", "text": "Clear, natural voice conversations for Nepali-speaking customers.", "orbTone": "meadow"}
   ]
 }

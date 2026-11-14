@@ -1,21 +1,18 @@
-/* Hero "Talk with Ola" box: India-only demo calls.
+/* Hero "Get a Call from Ola" box.
  *
  * The box is part of the compiled landing bundle (it was built for another product's demo agent
  * and an OTP flow our backend doesn't have). This script runs BEFORE that bundle's own submit
  * handler (capture phase on document) and replaces its behaviour:
- *   - Indian number  -> POST /api/public/demo-call; the Hi&HelloSales Agent calls the visitor.
- *   - any other country -> popup "Only Indian numbers are allowed as of now. International numbers
- *     are coming soon." and nothing is sent.
- * When international (Twilio) numbers go live, delete this file (and its <script> tag in index.html)
- * or widen ALLOWED_COUNTRIES / the backend check in app/routers/public_demo.py.
+ *   - a number in a supported country -> POST /api/public/demo-call; the demo agent (LIVE-Hi&HelloSales) calls the visitor.
+ *   - a country outside the list -> popup and nothing is sent.
+ * "Supported" = the countries the server reports on /api/public/demo-countries (loaded by hi-hello-hero.js into
+ * window.__hhDemoCountries); the server re-checks every number, so this script only decides how to build it.
  */
 (function () {
   'use strict';
 
   var API = '/api/public/demo-call';
-  var ALLOWED_COUNTRIES = ['IN'];
-  var DIAL = { IN: '91' };
-  var NOT_ALLOWED = 'Only Indian numbers are allowed as of now. International numbers are coming soon.';
+  var NOT_ALLOWED = 'We can\u2019t call numbers in that country yet. Please pick a country from the list.';
   var busy = false;
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -58,6 +55,18 @@
     return '';
   }
 
+  // The calling code shown next to the number ("+1"); the hero box and the call dialog both have one. India if none is found.
+  function dialCode(form) {
+    var el = form.querySelector('.hx-phone-code, .hx-call-cc');
+    var d = digits(el ? el.textContent : '');
+    return d || '91';
+  }
+  // True unless the list of supported countries has loaded and this country is not in it.
+  function countrySupported(iso) {
+    var list = window.__hhDemoCountries;
+    return !iso || iso === 'OTHER' ? !iso : !list || list.indexOf(iso) !== -1;
+  }
+
   function analyse(form) {
     var input = form.querySelector('input.PhoneInputInput, input[type="tel"]');
     var raw = input ? input.value.trim() : '';
@@ -66,17 +75,22 @@
     var hasPlus = raw.charAt(0) === '+';
 
     if (hasPlus) {
-      // International format typed or pasted: the dial code is authoritative.
-      return d.indexOf('91') === 0 && ALLOWED_COUNTRIES.indexOf('IN') !== -1
-        ? { ok: true, number: '+' + d, raw: raw } : { ok: false, raw: raw, reason: 'country' };
+      // International format typed or pasted: the dial code is authoritative; the server checks it against the supported countries.
+      return d.length >= 7 ? { ok: true, number: '+' + d, raw: raw } : { ok: false, raw: raw, reason: 'invalid' };
     }
-    if (country && ALLOWED_COUNTRIES.indexOf(country) === -1) return { ok: false, raw: raw, reason: 'country' };
+    if (country && !countrySupported(country)) return { ok: false, raw: raw, reason: 'country' };
     if (!d) return { ok: false, raw: raw, reason: 'empty' };
-    // National format (default country is India). Drop a leading trunk 0 or a pasted 91.
+    var dial = dialCode(form);
     d = d.replace(/^0+/, '');
-    if (d.length === 12 && d.indexOf('91') === 0) d = d.slice(2);
-    if (!/^[6-9]\d{9}$/.test(d)) return { ok: false, raw: raw, reason: 'invalid' };
-    return { ok: true, number: '+91' + d, raw: raw };
+    if (dial === '91') {
+      // National Indian format. Drop a leading trunk 0 or a pasted 91.
+      if (d.length === 12 && d.indexOf('91') === 0) d = d.slice(2);
+      if (!/^[6-9]\d{9}$/.test(d)) return { ok: false, raw: raw, reason: 'invalid' };
+      return { ok: true, number: '+91' + d, raw: raw };
+    }
+    if (d.indexOf(dial) === 0 && d.length > dial.length + 5) d = d.slice(dial.length); // a pasted number that already carries the code
+    if (d.length < 6 || d.length > 12) return { ok: false, raw: raw, reason: 'invalid' };
+    return { ok: true, number: '+' + dial + d, raw: raw };
   }
 
   /* ---------- submit ---------- */
@@ -97,9 +111,9 @@
 
     var r = analyse(form);
     if (!r.ok) {
-      if (r.reason === 'country') showModal('India only for now', NOT_ALLOWED);
+      if (r.reason === 'country') showModal('Country not supported yet', NOT_ALLOWED);
       else if (r.reason === 'empty') showModal('Enter your number', 'Please enter your phone number to receive the demo call.');
-      else showModal('Invalid number', 'Please enter a valid 10-digit Indian mobile number.');
+      else showModal('Invalid number', 'Please enter a valid mobile number for the selected country.');
       return;
     }
 
@@ -110,7 +124,7 @@
       })
       .then(function (out) {
         if (out.ok) showModal('Calling you now', (out.body && out.body.message) || 'Please pick up your phone.');
-        else if (out.status === 400) showModal('India only for now', NOT_ALLOWED);
+        else if (out.status === 400) showModal('Country not supported yet', NOT_ALLOWED);
         else showModal('Could not place the call', (out.body && out.body.detail) || 'Please try again in a moment.');
       })
       .catch(function () { showModal('Could not place the call', 'Please check your connection and try again.'); })

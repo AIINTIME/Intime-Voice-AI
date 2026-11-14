@@ -1,4 +1,5 @@
-/* Frontend-only Ola preview. The phone callback and existing live-agent demos keep their own handlers. */
+/* "Talk with Ola": the hero animation plus a real browser voice session (hi-hello-voice-session.js, slug "ola").
+   The phone callback ("Get a Call from Ola", hi-hello-india-only.js) and the carousel demos keep their own handlers. */
 (function () {
   'use strict';
   if (window.__hhOlaPreview) return;
@@ -183,7 +184,11 @@
       var button = e.target.closest('[data-ola-action]'); if (!button) return;
       var action = button.getAttribute('data-ola-action');
       if (action === 'end') end(m);
-      else if (m.state === 'active') { if (action === 'mute') m.muted = !m.muted; else m.paused = !m.paused; sync(m); }
+      else if (m.state === 'active') {
+        if (action === 'mute') m.muted = !m.muted; else m.paused = !m.paused;
+        if (m.voice) { if (action === 'mute') m.voice.mute(m.muted); else m.voice.pause(m.paused); }
+        sync(m);
+      }
     }
     ui.addEventListener('click', onControl); dock.addEventListener('click', onControl);   // the corner bar works exactly like the hero controls
     if (window.IntersectionObserver) {
@@ -320,7 +325,7 @@
     pause.querySelector('.hx-ola-control-icon').innerHTML = icon(m.paused ? 'resume' : 'pause');
     pause.querySelector('.hx-ola-control-label').textContent = m.paused ? 'Resume' : 'Pause';
     mute.disabled = pause.disabled = m.state !== 'active';
-    m.ui.querySelector('.hx-ola-status').textContent = m.state === 'merging' ? 'Restoring H…' : m.state === 'separating' ? 'Opening Ola preview…' : m.paused ? 'Preview paused' : m.muted ? 'Preview muted' : 'Interactive preview';
+    m.ui.querySelector('.hx-ola-status').textContent = m.state === 'merging' ? 'Restoring H…' : m.state === 'separating' ? 'Opening Ola preview…' : m.paused ? 'Call paused' : m.muted ? 'Microphone muted' : (m.voiceText || 'Connecting…');
     // Keep the corner call bar in step with the same state.
     var dm = m.dock.querySelector('[data-ola-action="mute"]'), dp = m.dock.querySelector('[data-ola-action="pause"]');
     dm.setAttribute('aria-pressed', String(m.muted)); dm.setAttribute('aria-label', m.muted ? 'Unmute' : 'Mute'); dm.innerHTML = icon(m.muted ? 'unmute' : 'mute');
@@ -358,9 +363,28 @@
     m.visual.removeAttribute('aria-hidden'); m.visual.classList.add('hx-ola-active', 'hx-ola-shifted'); m.ui.hidden = false;
     trigger.disabled = true; trigger.setAttribute('aria-expanded', 'true'); trigger.setAttribute('aria-controls', m.ui.id); trigger.querySelector('span').textContent = 'End preview';
     layout(m); sync(m); animate(m, 1);
+    startVoice(m, trigger);
+  }
+  // "Talk with Ola" is a real browser voice session with the LIVE-Hi&HelloSales agent (slug "ola" on the server), the same pipeline
+  // as Agent Studio > Test Agent > Voice. The animation above is just its face: mute / pause / end drive the live call.
+  function showNote(trigger, text) {
+    var copy = trigger && trigger.closest && trigger.closest('.hx-copy'); if (!copy) return;
+    var note = copy.querySelector('.hx-ola-error');
+    if (!note) { note = document.createElement('p'); note.className = 'hx-ola-error'; note.setAttribute('role', 'status'); copy.appendChild(note); }
+    note.textContent = text;
+  }
+  function startVoice(m, trigger) {
+    m.voiceText = 'Connecting…';
+    if (!window.hhVoice) { showNote(trigger, 'The voice demo is unavailable right now. Please try again later.'); end(m); return; }
+    var mine = m.voice = window.hhVoice.start('ola', {
+      status: function (text) { if (m.voice === mine) { m.voiceText = text; sync(m); } },
+      ended: function () { if (m.voice === mine) { m.voice = null; end(m); } },
+      error: function (text) { if (m.voice === mine) { m.voice = null; showNote(trigger, text); end(m); } }
+    });
   }
   function end(m) {
     if (!m || m.state === 'idle' || m.state === 'merging') return;
+    if (m.voice) { var v = m.voice; m.voice = null; v.end(); }
     m.state = 'merging'; if (m.trigger) m.trigger.disabled = true;
     m.visual.classList.remove('hx-ola-shifted'); // slide back to the resting spot while the H is restored
     sync(m); animate(m, 0);
@@ -397,7 +421,7 @@
     cancelAnimationFrame(resizeFrame);
     resizeFrame = requestAnimationFrame(function () { if (model && model.visual.isConnected && model.state !== 'idle') { layout(model); paint(model, model.progress); } });
   }, { passive: true });
-  // Warm the already-public SVG; no voice session, SDK, microphone or call request is created.
+  // Warm the already-public SVG only; the voice session (SDK, microphone, token request) starts on the click.
   function prime() {
     if (document.querySelector('section[data-track-section="hero"] .hx-visual img')) { source().catch(function () {}); return; }
     var observer = new MutationObserver(function () {
