@@ -41,7 +41,15 @@ class CountryOut(CamelModel):
     name: str
 
 
+class ProviderErrorOut(CamelModel):
+    provider: str
+    label: str
+    message: str
+
+
 class AvailableNumberOut(CamelModel):
+    provider: str  # carrier key to buy from
+    provider_label: str
     number: str
     country: str
     region: str | None
@@ -53,8 +61,17 @@ class AvailableNumberOut(CamelModel):
     needs_verification: bool
 
 
+class AvailableNumbersResponse(CamelModel):
+    """Numbers from every configured carrier, plus the carriers that failed (so one outage
+    doesn't hide the rest)."""
+
+    numbers: list[AvailableNumberOut]
+    errors: list[ProviderErrorOut]
+
+
 class PurchaseRequest(CamelModel):
     number: str  # E.164
+    provider: str  # carrier key the number was listed under
     label: str | None = None
 
 

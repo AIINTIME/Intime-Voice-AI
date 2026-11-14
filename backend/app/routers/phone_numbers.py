@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 import uuid
@@ -11,8 +12,10 @@ from app.models.agent_routing_rule import AgentRoutingRule
 from app.models.phone_number import PhoneNumber
 from app.schemas.phone_number import (
     AvailableNumberOut,
+    AvailableNumbersResponse,
     CountryOut,
     NumberProviderOut,
+    ProviderErrorOut,
     PhoneNumberCreate,
     PhoneNumberListResponse,
     PhoneNumberOut,
@@ -21,7 +24,7 @@ from app.schemas.phone_number import (
     PurchaseResponse,
 )
 from app.services.livekit_inbound import register_outbound_number, unregister_outbound_number
-from app.services.number_providers import NumberProvider, NumberProviderError, get_active_provider
+from app.services.number_providers import NumberProvider, NumberProviderError, get_enabled_providers, get_provider
 from app.services.number_providers.base import ProviderNotConfigured
 
 logger = logging.getLogger("phone_numbers")
@@ -63,11 +66,15 @@ def create_phone_number(payload: PhoneNumberCreate, db: Session = Depends(get_db
     return _to_out(phone)
 
 
-def _active_provider() -> NumberProvider:
+def _enabled_providers() -> list[NumberProvider]:
     try:
-        return get_active_provider()
+        return get_enabled_providers()
     except NumberProviderError as e:
         raise HTTPException(status_code=400, detail=e.message) from e
+
+
+def _configured_providers() -> list[NumberProvider]:
+    return [p for p in _enabled_providers() if not p.missing_config()]
 
 
 def _provider_error(e: NumberProviderError) -> HTTPException:
@@ -76,55 +83,90 @@ def _provider_error(e: NumberProviderError) -> HTTPException:
     return HTTPException(status_code=400 if isinstance(e, ProviderNotConfigured) else 502, detail=e.message)
 
 
-@router.get("/provider", response_model=NumberProviderOut)
-def get_number_provider():
-    """Which carrier "Buy Phone Numbers" is currently wired to (chosen by the admin), and whether
-    its credentials are set — so the pop-up can say what's missing instead of just failing."""
-    provider = _active_provider()
-    missing = provider.missing_config()
-    return NumberProviderOut(key=provider.key, label=provider.label, configured=not missing, missing=missing)
+def _failure_message(e: Exception) -> str:
+    return e.message if isinstance(e, NumberProviderError) else "The carrier didn't respond. Try again."
+
+
+@router.get("/providers", response_model=list[NumberProviderOut])
+def list_number_providers():
+    """Every carrier "Buy Phone Numbers" can use (NUMBER_PROVIDER: all, a list, or one), and whether
+    each one's credentials are set — so the pop-up can say what's missing instead of just failing."""
+    return [
+        NumberProviderOut(key=p.key, label=p.label, configured=not (missing := p.missing_config()), missing=missing)
+        for p in _enabled_providers()
+    ]
 
 
 @router.get("/available-countries", response_model=list[CountryOut])
 async def list_available_countries():
-    provider = _active_provider()
-    try:
-        return [CountryOut(code=c.code, name=c.name) for c in await provider.list_countries()]
-    except NumberProviderError as e:
-        raise _provider_error(e) from e
+    """Countries where any configured carrier sells numbers (one carrier failing doesn't hide the rest)."""
+    providers = _configured_providers()
+    if not providers:
+        raise HTTPException(status_code=400, detail="No number provider is configured — set its credentials in the backend .env.")
+    results = await asyncio.gather(*(p.list_countries() for p in providers), return_exceptions=True)
+    countries: dict[str, str] = {}
+    failures: list[Exception] = []
+    for provider, res in zip(providers, results):
+        if isinstance(res, BaseException):
+            logger.warning("NUMBER_COUNTRIES_FAILED provider=%s error=%r", provider.key, res)
+            failures.append(res)  # type: ignore[arg-type]
+            continue
+        for c in res:
+            countries.setdefault(c.code, c.name)
+    if not countries and failures:
+        first = failures[0]
+        raise _provider_error(first) if isinstance(first, NumberProviderError) else HTTPException(
+            status_code=502, detail=_failure_message(first)
+        )
+    return [CountryOut(code=code, name=name) for code, name in sorted(countries.items(), key=lambda kv: kv[1])]
 
 
-@router.get("/available", response_model=list[AvailableNumberOut])
+@router.get("/available", response_model=AvailableNumbersResponse)
 async def search_available_numbers(
     country: str = Query(min_length=2, max_length=2, description="ISO country code, e.g. IN or US"),
     search: str | None = Query(default=None, max_length=20, description="Digits the number should contain"),
     limit: int = Query(default=20, ge=1, le=50),
 ):
-    """Numbers the active carrier has for sale, minus any this account already has."""
-    provider = _active_provider()
-    try:
-        found = await provider.search(country.upper(), search.strip() if search else None, limit)
-    except NumberProviderError as e:
-        raise _provider_error(e) from e
-    return [
-        AvailableNumberOut(
-            number=n.number,
-            country=n.country,
-            region=n.region,
-            locality=n.locality,
-            number_type=n.number_type,
-            monthly_fee=n.monthly_fee,
-            setup_fee=n.setup_fee,
-            currency=n.currency,
-            needs_verification=n.needs_verification,
+    """Numbers every configured carrier has for sale in this country, minus any this account already has.
+    A carrier that fails is reported in `errors` while the others' numbers are still returned."""
+    providers = _configured_providers()
+    if not providers:
+        raise HTTPException(status_code=400, detail="No number provider is configured — set its credentials in the backend .env.")
+    query = search.strip() if search else None
+    results = await asyncio.gather(*(p.search(country.upper(), query, limit) for p in providers), return_exceptions=True)
+
+    numbers: list[AvailableNumberOut] = []
+    errors: list[ProviderErrorOut] = []
+    for provider, res in zip(providers, results):
+        if isinstance(res, BaseException):
+            logger.warning("NUMBER_SEARCH_FAILED provider=%s country=%s error=%r", provider.key, country, res)
+            errors.append(ProviderErrorOut(provider=provider.key, label=provider.label, message=_failure_message(res)))
+            continue
+        numbers.extend(
+            AvailableNumberOut(
+                provider=provider.key,
+                provider_label=provider.label,
+                number=n.number,
+                country=n.country,
+                region=n.region,
+                locality=n.locality,
+                number_type=n.number_type,
+                monthly_fee=n.monthly_fee,
+                setup_fee=n.setup_fee,
+                currency=n.currency,
+                needs_verification=n.needs_verification,
+            )
+            for n in res
         )
-        for n in found
-    ]
+    if errors and not numbers and len(errors) == len(providers):
+        raise HTTPException(status_code=502, detail=errors[0].message)
+    numbers.sort(key=lambda n: (n.monthly_fee is None, n.monthly_fee or 0.0))
+    return AvailableNumbersResponse(numbers=numbers, errors=errors)
 
 
 @router.post("/purchase", response_model=PurchaseResponse, status_code=201)
 async def purchase_phone_number(payload: PurchaseRequest, db: Session = Depends(get_db)):
-    """Buys the number from the active carrier (this spends real money) and adds it to this
+    """Buys the number from the carrier the user picked (this spends real money) and adds it to this
     account's Phone Numbers — from there, mapping it to an agent works exactly like any other
     number. Checks for a duplicate BEFORE buying so a repeat click can never charge twice."""
     number = payload.number.strip()
@@ -133,7 +175,10 @@ async def purchase_phone_number(payload: PurchaseRequest, db: Session = Depends(
     if db.scalar(select(PhoneNumber).where(PhoneNumber.number == number)):
         raise HTTPException(status_code=409, detail="This phone number is already added")
 
-    provider = _active_provider()
+    try:
+        provider = get_provider(payload.provider)
+    except NumberProviderError as e:
+        raise HTTPException(status_code=422, detail=e.message) from e
     try:
         result = await provider.purchase(number)
     except NumberProviderError as e:

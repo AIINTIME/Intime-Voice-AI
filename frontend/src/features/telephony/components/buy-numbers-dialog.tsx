@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Globe, Loader2, PhoneCall, Plus, Search, ShieldAlert } from "lucide-react";
 import {
-  getNumberProvider,
   listAvailableCountries,
+  listNumberProviders,
   purchasePhoneNumber,
   searchAvailableNumbers,
   type AvailableNumber,
   type CountryOption,
   type NumberProviderInfo,
+  type ProviderError,
   type PurchaseResult,
 } from "@/features/telephony/api/phone-numbers";
 import {
@@ -43,7 +44,9 @@ export function BuyNumbersDialog(props: { open: boolean; onClose: () => void; on
 
 function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () => void; onPurchased: (result: PurchaseResult) => void }) {
   const t = useT();
-  const [provider, setProvider] = useState<NumberProviderInfo | null>(null);
+  const [providers, setProviders] = useState<NumberProviderInfo[] | null>(null);
+  const [filter, setFilter] = useState<string>("all");
+  const [providerErrors, setProviderErrors] = useState<ProviderError[]>([]);
   const [countries, setCountries] = useState<CountryOption[]>([]);
   const [country, setCountry] = useState("");
   const [query, setQuery] = useState("");
@@ -54,16 +57,17 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
   const [buying, setBuying] = useState<string | null>(null);
   const [buyError, setBuyError] = useState<string | null>(null);
   const searchSeq = useRef(0);
+  const anyConfigured = !!providers?.some((p) => p.configured);
 
   // Which carrier is behind this pop-up, and (if it's usable) the countries it sells numbers in.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const info = await getNumberProvider();
+        const info = await listNumberProviders();
         if (cancelled) return;
-        setProvider(info);
-        if (!info.configured) return;
+        setProviders(info);
+        if (!info.some((p) => p.configured)) return;
         const list = await listAvailableCountries();
         if (cancelled) return;
         setCountries(list);
@@ -82,14 +86,17 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
 
   // Re-search whenever the country or the typed digits change (debounced while typing).
   useEffect(() => {
-    if (!country || !provider?.configured) return undefined;
+    if (!country || !anyConfigured) return undefined;
     const seq = ++searchSeq.current;
     const timer = setTimeout(() => {
       setNumbers(null);
       setSearchError(null);
+      setProviderErrors([]);
       searchAvailableNumbers(country, query)
         .then((res) => {
-          if (seq === searchSeq.current) setNumbers(res);
+          if (seq !== searchSeq.current) return;
+          setNumbers(res.numbers);
+          setProviderErrors(res.errors);
         })
         .catch((e) => {
           if (seq !== searchSeq.current) return;
@@ -99,13 +106,13 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` omitted for the same reason as above
-  }, [country, query, provider]);
+  }, [country, query, anyConfigured]);
 
-  async function handleBuy(number: string) {
+  async function handleBuy(number: string, provider: string) {
     setBuying(number);
     setBuyError(null);
     try {
-      const result = await purchasePhoneNumber(number);
+      const result = await purchasePhoneNumber(number, provider);
       onPurchased(result);
       onClose();
     } catch (e) {
@@ -116,6 +123,9 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
     }
   }
 
+  const configuredProviders = (providers ?? []).filter((p) => p.configured);
+  const notConfigured = (providers ?? []).filter((p) => !p.configured);
+  const visibleNumbers = numbers?.filter((n) => filter === "all" || n.provider === filter) ?? null;
   const perMonth = t("telephony.buy.perMonth", "/mo");
   const onPurchase = t("telephony.buy.priceOnPurchase", "Price on purchase");
 
@@ -127,8 +137,8 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
       width="max-w-[720px]"
       title={t("telephony.buy.title", "Buy Phone Numbers")}
       subtitle={
-        provider
-          ? `${t("telephony.buy.subtitle", "Numbers available from")} ${provider.label}`
+        providers
+          ? `${t("telephony.buy.subtitle", "Numbers available from")} ${(configuredProviders.length ? configuredProviders : providers).map((p) => p.label).join(", ")}`
           : t("telephony.buy.subtitleLoading", "Loading available numbers…")
       }
       footer={
@@ -139,13 +149,18 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
     >
       {setupError && <ErrorNote>{setupError}</ErrorNote>}
 
-      {provider && !provider.configured && (
-        <ErrorNote>
-          {`${provider.label} ${t("telephony.buy.notConfigured", "isn't set up yet. Ask your admin to add")} ${provider.missing.join(", ")}.`}
-        </ErrorNote>
-      )}
+      {providers &&
+        notConfigured.map((p) => (
+          <ErrorNote key={p.key}>
+            {`${p.label} ${t("telephony.buy.notConfigured", "isn't set up yet. Ask your admin to add")} ${p.missing.join(", ")}.`}
+          </ErrorNote>
+        ))}
 
-      {provider?.configured && (
+      {providerErrors.map((e) => (
+        <ErrorNote key={e.provider}>{`${e.label}: ${e.message}`}</ErrorNote>
+      ))}
+
+      {anyConfigured && (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[220px_1fr]">
             <SelectField icon={Globe} value={country} onChange={setCountry}>
@@ -168,6 +183,27 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
             </IconField>
           </div>
 
+          {configuredProviders.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("telephony.buy.carrier", "Carrier")}>
+              {[{ key: "all", label: t("telephony.buy.allCarriers", "All carriers") }, ...configuredProviders].map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => setFilter(p.key)}
+                  aria-pressed={filter === p.key}
+                  className={cn(
+                    "h-8 rounded-full border px-3 text-[12.5px] font-semibold transition-colors",
+                    filter === p.key
+                      ? "border-accent-violet-500 bg-accent-violet-500/15 text-accent-violet-500"
+                      : "border-white/80 bg-white/55 text-ink-muted hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:text-ink-dark-muted"
+                  )}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           {buyError && <ErrorNote>{buyError}</ErrorNote>}
 
           <ul className="scrollbar-thin -mx-1 flex max-h-[380px] min-h-[160px] list-none flex-col gap-2 overflow-y-auto px-1 py-1">
@@ -181,18 +217,19 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
                 <ErrorNote>{searchError}</ErrorNote>
               </li>
             )}
-            {numbers?.length === 0 && !searchError && (
+            {visibleNumbers?.length === 0 && !searchError && (
               <li className="py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
                 {t("telephony.buy.noNumbers", "No numbers available for this search.")}
               </li>
             )}
-            {numbers?.map((n) => {
-              const isConfirming = confirming === n.number;
-              const isBuying = buying === n.number;
+            {visibleNumbers?.map((n) => {
+              const rowKey = `${n.provider}:${n.number}`;
+              const isConfirming = confirming === rowKey;
+              const isBuying = buying === rowKey;
               const where = [n.locality, n.region].filter(Boolean).join(", ");
               return (
                 <li
-                  key={n.number}
+                  key={rowKey}
                   className={cn(
                     "flex flex-wrap items-center gap-3.5 rounded-2xl border p-3 transition-colors",
                     isConfirming
@@ -202,7 +239,12 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
                 >
                   <FlagTile number={n.number} size={40} />
                   <div className="min-w-0 flex-1 basis-[200px]">
-                    <p className="font-mono text-[14.5px] font-bold text-ink dark:text-ink-dark">{n.number}</p>
+                    <p className="flex flex-wrap items-center gap-2 font-mono text-[14.5px] font-bold text-ink dark:text-ink-dark">
+                      {n.number}
+                      <span className="rounded-full border border-accent-violet-500/25 bg-accent-violet-500/10 px-2 py-0.5 font-sans text-[11px] font-semibold text-accent-violet-500">
+                        {n.providerLabel}
+                      </span>
+                    </p>
                     <p className="truncate text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
                       {[where, n.numberType].filter(Boolean).join(" · ") || n.country}
                     </p>
@@ -224,12 +266,12 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
                     <div className="flex w-full flex-wrap items-center justify-end gap-2.5 border-t border-accent-violet-500/15 pt-2.5">
                       <span className="mr-auto flex items-center gap-1.5 text-[12.5px] text-ink dark:text-ink-dark">
                         <AlertTriangle size={14} className="text-status-warning" />
-                        {t("telephony.buy.confirmCharge", "This buys the number and charges your account.")}
+                        {`${t("telephony.buy.confirmCharge", "This buys the number and charges your account.")} (${n.providerLabel})`}
                       </span>
                       <button type="button" onClick={() => setConfirming(null)} disabled={isBuying} className={cn(glassButtonCls, "h-10")}>
                         {t("common.cancel", "Cancel")}
                       </button>
-                      <button type="button" onClick={() => handleBuy(n.number)} disabled={isBuying} className={cn(primaryButtonCls, "h-10")}>
+                      <button type="button" onClick={() => handleBuy(n.number, n.provider)} disabled={isBuying} className={cn(primaryButtonCls, "h-10")}>
                         {isBuying && <Loader2 size={15} className="animate-spin" />}
                         {t("telephony.buy.confirmBuy", "Confirm & Buy")}
                       </button>
@@ -239,7 +281,7 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
                       type="button"
                       onClick={() => {
                         setBuyError(null);
-                        setConfirming(n.number);
+                        setConfirming(rowKey);
                       }}
                       disabled={buying !== null}
                       className={cn(primaryButtonCls, "h-10 px-4")}

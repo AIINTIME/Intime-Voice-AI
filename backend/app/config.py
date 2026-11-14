@@ -110,10 +110,11 @@ class Settings(BaseSettings):
     integrations_encryption_key: str | None = None
 
     # --- "Buy Phone Numbers" (app/services/number_providers/) ---
-    # Which carrier the Telephony page's "Buy Phone Numbers" pop-up searches and buys from: a key
-    # of number_providers.PROVIDERS ("vobiz" | "twilio" | "avoxi"). This env value stands in for the Admin
-    # page's provider choice until that page exists — it is the one thing that page should write.
-    number_provider: str = "vobiz"
+    # Which carriers the Telephony page's "Buy Phone Numbers" pop-up searches and buys from: "all"
+    # (default), a comma list ("vobiz,twilio"), or one key of number_providers.PROVIDERS
+    # ("vobiz" | "twilio" | "avoxi"). Carriers without credentials are shown as "not set up" and skipped.
+    # This env value stands in for the Admin page's choice until that page exists.
+    number_provider: str = "all"
     vobiz_auth_id: str | None = None
     vobiz_auth_token: str | None = None
     # Optional: a bought Vobiz number is attached to this trunk group so its calls reach LiveKit.

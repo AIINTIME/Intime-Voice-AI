@@ -39,7 +39,9 @@ In deployment, migrations run automatically — `alembic upgrade head` executes 
 
 ## International outbound setup
 
-"Buy Phone Numbers" (Telephony → Phone Numbers) buys from the carrier named by `NUMBER_PROVIDER`.
+"Buy Phone Numbers" (Telephony → Phone Numbers) lists numbers from every carrier named by `NUMBER_PROVIDER`:
+`all` (default; carriers without credentials are shown as "not set up" and skipped), a comma list such as
+`vobiz,twilio`, or a single key. Each number shows its carrier and is bought from that carrier.
 Inbound works once the carrier's SIP trunk points at your LiveKit SIP address. **Outbound** needs one
 more thing: a number can only be presented as Caller ID over the carrier that owns it, so each
 carrier other than Vobiz needs its own LiveKit outbound trunk:

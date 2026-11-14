@@ -35,7 +35,7 @@ export function deletePhoneNumber(id: string) {
   return apiRequest<void>(`/api/phone-numbers/${id}`, { method: "DELETE" });
 }
 
-// ---- "Buy Phone Numbers": whichever carrier the admin has chosen is behind these endpoints ----
+// ---- "Buy Phone Numbers": every enabled carrier (NUMBER_PROVIDER) is behind these endpoints ----
 
 export interface NumberProviderInfo {
   key: string;
@@ -51,6 +51,9 @@ export interface CountryOption {
 }
 
 export interface AvailableNumber {
+  /** Carrier key to buy from, and its display name. */
+  provider: string;
+  providerLabel: string;
   number: string;
   country: string;
   region: string | null;
@@ -69,8 +72,20 @@ export interface PurchaseResult {
   warning: string | null;
 }
 
-export function getNumberProvider() {
-  return apiRequest<NumberProviderInfo>("/api/phone-numbers/provider");
+export interface ProviderError {
+  provider: string;
+  label: string;
+  message: string;
+}
+
+export interface AvailableNumbersResult {
+  numbers: AvailableNumber[];
+  /** Carriers that failed this search; the other carriers' numbers are still in `numbers`. */
+  errors: ProviderError[];
+}
+
+export function listNumberProviders() {
+  return apiRequest<NumberProviderInfo[]>("/api/phone-numbers/providers");
 }
 
 export function listAvailableCountries() {
@@ -80,10 +95,10 @@ export function listAvailableCountries() {
 export function searchAvailableNumbers(country: string, search: string) {
   const query = new URLSearchParams({ country, limit: "30" });
   if (search.trim()) query.set("search", search.trim());
-  return apiRequest<AvailableNumber[]>(`/api/phone-numbers/available?${query.toString()}`);
+  return apiRequest<AvailableNumbersResult>(`/api/phone-numbers/available?${query.toString()}`);
 }
 
-/** Buys the number from the active carrier — this spends real money. */
-export function purchasePhoneNumber(number: string) {
-  return apiRequest<PurchaseResult>("/api/phone-numbers/purchase", { method: "POST", body: JSON.stringify({ number }) });
+/** Buys the number from the carrier it was listed under — this spends real money. */
+export function purchasePhoneNumber(number: string, provider: string) {
+  return apiRequest<PurchaseResult>("/api/phone-numbers/purchase", { method: "POST", body: JSON.stringify({ number, provider }) });
 }
