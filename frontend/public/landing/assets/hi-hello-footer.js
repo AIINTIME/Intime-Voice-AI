@@ -61,6 +61,8 @@
     mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
     phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
     up: '<path d="m18 15-6-6-6 6"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    install: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
     arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
     instagram: '<rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>',
     // solid marks (drawn filled, not outlined)
@@ -265,6 +267,45 @@
     })();
   }
 
+  // "Install app": the app (a PWA) lives on its own host, and a web app can only be installed from the host it belongs to, so this
+  // button can't install anything itself. It explains and sends the visitor to /install on the app host, which does the real install.
+  function openInstall(opener) {
+    if (document.getElementById('hh-imodal')) return;
+    var href = (window.hhApp || function (p) { return p; })('/install');
+    var root = document.createElement('div'); root.id = 'hh-imodal'; root.className = 'hh-imodal';
+    root.innerHTML =
+      '<div class="hh-imodal-backdrop" data-close></div>' +
+      '<div class="hh-imodal-card" role="dialog" aria-modal="true" aria-labelledby="hh-imodal-title">' +
+        '<button type="button" class="hh-imodal-x" data-close aria-label="Close">' + svg('close', 18) + '</button>' +
+        '<h2 id="hh-imodal-title">Install the Hi &amp; Hello app</h2>' +
+        '<p>Use Hi &amp; Hello in its own window, straight from your desktop or home screen. The app lives at <strong>app.hiandhello.ai</strong>, so the install happens there.</p>' +
+        '<ul>' +
+          '<li><strong>Computer:</strong> Chrome and Edge show an Install button.</li>' +
+          '<li><strong>Android:</strong> Chrome offers Install app or Add to Home screen.</li>' +
+          '<li><strong>iPhone and iPad:</strong> open it in Safari, tap Share, then Add to Home Screen.</li>' +
+        '</ul>' +
+        '<div class="hh-imodal-actions"><a class="hh-imodal-go" href="' + href + '">Continue to the app</a><button type="button" class="hh-imodal-no" data-close>Not now</button></div>' +
+      '</div>';
+    function close() {
+      document.removeEventListener('keydown', onKey, true); root.remove();
+      document.documentElement.classList.remove('hh-imodal-open');
+      if (opener && opener.focus) opener.focus();
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+      if (e.key !== 'Tab') return;
+      var f = root.querySelectorAll('a[href],button'); if (!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+    root.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) close(); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(root);
+    document.documentElement.classList.add('hh-imodal-open');
+    root.querySelector('.hh-imodal-go').focus();
+  }
+
   // on other pages (pricing, contact sales) the same footer is drawn into <div id="hh-site-footer">; its section links then go to the landing page
   function build(abs) {
     var f = document.createElement('footer'); f.className = 'hh-footer'; f.setAttribute('data-hh-footer', '');
@@ -288,7 +329,8 @@
       '</div>' +
       '<hr>' +
       '<div class="hh-fbot"><span>© 2026 INTIME IT Services Pvt. Ltd. All rights reserved.</span>' +
-        '<button type="button" class="hh-fup">Back to top ' + svg('up', 14) + '</button></div>';
+        '<span class="hh-fbot-r"><button type="button" class="hh-finstall" aria-haspopup="dialog">' + svg('install', 14) + ' Install app</button>' +
+        '<button type="button" class="hh-fup">Back to top ' + svg('up', 14) + '</button></span></div>';
     var nav = inner.querySelector('.hh-fcols');
     COLS.forEach(function (col) {
       var d = document.createElement('div'); d.className = 'hh-fcol';
@@ -306,6 +348,7 @@
     conn.appendChild(cul); nav.appendChild(conn);
     wireSubscribe(inner.querySelector('.hh-fform'), inner.querySelector('.hh-fnote'));
     inner.querySelector('.hh-fup').addEventListener('click', function () { window.scrollTo({ top: 0, behavior: smooth() }); });
+    inner.querySelector('.hh-finstall').addEventListener('click', function (e) { openInstall(e.currentTarget); });
     f.appendChild(inner);
     // the big "Hi and Hello" wordmark along the bottom (decorative)
     var big = document.createElement('div'); big.className = 'hh-fbig'; big.setAttribute('aria-hidden', 'true');

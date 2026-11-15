@@ -25,6 +25,14 @@ NEXT_PUBLIC_APP_URL=http://app.hiandhello.localhost:3000
 - Plain `http://localhost:3000` still works in split mode and shows both, so you can compare.
 - Google Tag Manager does not load on localhost (or any IP). To test it, run `localStorage.setItem('hh_gtm','1')` in the console on a website page and reload. It never loads on a host that starts with `app.`.
 
+## The installable app (PWA)
+
+Only the product is installable; the website is not. The manifest (`/manifest.webmanifest`), service worker (`/sw.js`) and `offline.html` exist on the app host only: the proxy 404s them on the website host, and the website's pages never link or register them. A browser installs a web app from the host it belongs to, so the website footer's **Install app** button cannot install anything itself. It opens a dialog that explains the install and links to `https://app.hiandhello.ai/install`, where the real install prompt (or, on iPhone, Safari and Firefox, the steps that browser has) is shown.
+
+The service worker is deliberately minimal and changes nothing about how the app works. It caches nothing but `offline.html`, and its only job is to show that page instead of the browser's error page when an app page is opened with no network. Pages, scripts and API calls always go straight to the network.
+
+To check it locally, use the split hosts above and open `http://app.hiandhello.localhost:3000/install` in Chrome or Edge (`*.localhost` counts as a secure context, so the install prompt works without https). The icons are in `public/pwa/`.
+
 ## How a sign-in is shared between the hosts
 
 The app keeps the login in `localStorage`, which each host has separately. When the hosts are split, signing in also sets a small `hh_auth_hint` cookie on the parent domain (`.hiandhello.ai`). It holds the role only, never a token. The website reads it to show "Get Started" instead of "Log in", and logging out clears it. The logout link carries `?return=<page>` so you land back on the page you came from.
