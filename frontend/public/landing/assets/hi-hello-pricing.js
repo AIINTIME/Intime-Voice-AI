@@ -11,7 +11,7 @@
       '<h2 class="hhpp-name">' + esc(p.name) + '</h2>' +
       '<p class="hhpp-desc">' + lines(p.blurb) + '</p>' +
       '<ul class="hhpp-list">' + p.features.map(function (f) { return '<li>' + lines(f) + '</li>'; }).join('') + '</ul>' +
-      '<a class="hhpp-cta" href="' + esc(p.ctaHref) + '">' + esc(p.cta) + '</a></article>';
+      '<a class="hhpp-cta" href="' + esc((window.hhApp || function (x) { return x; })(p.ctaHref)) + '">' + esc(p.cta) + '</a></article>';
   }
 
   function render(D) {
@@ -26,6 +26,6 @@
     .catch(function () { $('plans').innerHTML = '<p class="hhpp-msg">Pricing is unavailable right now. Please try again shortly.</p>'; });
 
   // signed-in visitors see "Get Started" instead of Sign up / Log in (same saved login the app uses)
-  function auth() { var on = false; try { on = !!localStorage.getItem('intime-auth-session'); } catch (e) {} document.documentElement.classList.toggle('hh-authed', on); }
+  function auth() { var on = false; try { on = window.hhAuth ? window.hhAuth().authed : !!localStorage.getItem('intime-auth-session'); } catch (e) {} document.documentElement.classList.toggle('hh-authed', on); }
   auth(); window.addEventListener('storage', auth); window.addEventListener('pageshow', auth);
 })();

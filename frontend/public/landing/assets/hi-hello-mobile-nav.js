@@ -41,7 +41,7 @@
     NAV.mark(ul,act);
     // signed-in visitors also get "Log out" (the original "Log in" item is hidden for them); CSS shows it only when signed in
     var out = document.createElement('li'); out.className = 'hh-mitem hh-mlogout';
-    var oa = document.createElement('a'); oa.className = LINK_CLS; oa.textContent = 'Log out'; oa.href = '/logout';
+    var oa = document.createElement('a'); oa.className = LINK_CLS; oa.textContent = 'Log out'; oa.href = (window.hhApp || function (p) { return p; })('/logout');
     out.appendChild(oa); ul.appendChild(out);
     ul.classList.add('hh-mnav');
   }

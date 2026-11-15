@@ -98,7 +98,7 @@
       '<div class="hha-actions"><a class="hha-button hha-primary" href="/contact-sales">' + icon('support') + '<span class="hha-cta-copy"><span>Want to try such employees for your organization?</span><strong>Talk to an Expert ' + icon('arrow') + '</strong></span></a></div></div>' +
       '<div class="hha-portrait-stage"><div class="hha-portrait">' +
       idleOrbitHtml() + fxHtml() + '<div class="hha-hero-stage" aria-hidden="true"></div>' + callHtml() + '</div></div></div>' +
-      '<p class="hha-agents-intro">' + wave(true) + '<span>Try Our Ready-to-Use <strong>Live Voice Agents</strong> for Your Buisness</span>' + wave(true) + '</p>' +
+      '<p class="hha-agents-intro">' + wave(true) + '<span>Try Our Ready-to-Use <strong>Live Voice Agents</strong> for Your Business</span>' + wave(true) + '</p>' +
       '<div class="hha-category-line"><div class="hha-tabs" role="tablist" aria-label="Agent categories"><span class="hha-tab-pill" aria-hidden="true"></span>' + categories.map(function (c, i) {
         return '<button type="button" role="tab" id="hha-tab-' + c.key + '" aria-controls="hha-panel" aria-selected="' + (i === 0) + '" tabindex="' + (i === 0 ? '0' : '-1') + '" data-hha-tab="' + i + '">' + (i === 0 ? voiceIcon() : icon(c.icon)) + '<span>' + c.label + '</span></button>';
       }).join('') + '</div></div>' +

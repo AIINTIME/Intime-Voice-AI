@@ -1,0 +1,14 @@
+/* FAQ block at the foot of the pricing and security pages: native <details>, so the answers are in the HTML for crawlers and work without JS. */
+.hhfq{max-width:880px;margin:72px auto 88px;padding:0 24px;font-family:automatGrotesk,"automatGrotesk Fallback",Arial,sans-serif;color:#101010}
+.hhfq h2{margin:0 0 28px;text-align:center;font-size:clamp(28px,3.4vw,40px);line-height:1.1;font-weight:400;letter-spacing:-.03em}
+.hhfq-item{margin:0 0 12px;background:#fff;border:1px solid #e5e7eb;border-radius:18px;box-shadow:0 10px 30px -22px rgba(16,64,143,.35);transition:border-color .18s ease}
+.hhfq-item[open]{border-color:#bcd3f5}
+.hhfq-item summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 22px;font-size:17px;line-height:1.35;font-weight:600;color:#101010}
+.hhfq-item summary::-webkit-details-marker{display:none}
+.hhfq-item summary::after{content:"";flex:0 0 14px;height:14px;background:linear-gradient(#1d55e6,#1d55e6) center/100% 2px no-repeat,linear-gradient(#1d55e6,#1d55e6) center/2px 100% no-repeat;transition:transform .18s ease}
+.hhfq-item[open] summary::after{background:linear-gradient(#1d55e6,#1d55e6) center/100% 2px no-repeat}
+.hhfq-item summary:focus-visible{outline:2px solid #7aa7ff;outline-offset:2px;border-radius:18px}
+.hhfq-a{padding:0 22px 20px}
+.hhfq-a p{margin:0;font-size:16px;line-height:1.65;color:#374151}
+.hhfq-a a{color:#1d55e6;text-decoration:underline;text-decoration-color:rgba(29,85,230,.35);text-underline-offset:3px}
+@media (max-width:600px){.hhfq{margin:48px auto 64px;padding:0 16px}.hhfq-item summary{padding:16px 18px;font-size:16px}.hhfq-a{padding:0 18px 18px}}

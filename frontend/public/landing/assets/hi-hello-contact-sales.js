@@ -88,6 +88,6 @@
     .then(function (d) { D = d; render(); })
     .catch(function () { $('form-area').innerHTML = '<p class="hcs-sub">The form is unavailable right now. Please try again shortly.</p>'; });
 
-  function auth() { var on = false; try { on = !!localStorage.getItem('intime-auth-session'); } catch (e) {} document.documentElement.classList.toggle('hh-authed', on); }
+  function auth() { var on = false; try { on = window.hhAuth ? window.hhAuth().authed : !!localStorage.getItem('intime-auth-session'); } catch (e) {} document.documentElement.classList.toggle('hh-authed', on); }
   auth(); window.addEventListener('storage', auth); window.addEventListener('pageshow', auth);
 })();

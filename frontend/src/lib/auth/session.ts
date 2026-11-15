@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "@/lib/api/base-url";
+import { COOKIE_DOMAIN, SPLIT_HOSTS } from "@/lib/hosts";
 import type { AuthResponse, StoredSession } from "@/lib/auth/types";
 
 /**
@@ -43,12 +44,28 @@ export function sessionFromResponse(res: Pick<AuthResponse, "accessToken" | "ref
   };
 }
 
+/**
+ * The public website (another host) can't read this host's localStorage, so when the two are split we also leave a small
+ * "signed in" hint cookie on their shared parent domain. It carries the role only, never a token, and is used just to show
+ * "Get Started" instead of "Log in" on the website. Cleared with the session.
+ */
+const HINT_COOKIE = "hh_auth_hint";
+function setHint(role: string | null) {
+  if (!SPLIT_HOSTS || typeof document === "undefined") return;
+  const base = `${HINT_COOKIE}=`;
+  const attrs = `; path=/${COOKIE_DOMAIN ? `; domain=${COOKIE_DOMAIN}` : ""}; SameSite=Lax${window.location.protocol === "https:" ? "; Secure" : ""}`;
+  document.cookie = role === null
+    ? `${base}; max-age=0${attrs}`
+    : `${base}${encodeURIComponent(JSON.stringify({ role }))}; max-age=2592000${attrs}`;
+}
+
 export function saveSession(session: StoredSession) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
   } catch {
     /* storage blocked (private mode) — the session then lasts until the page closes only */
   }
+  setHint(session.role ?? null);
   emit();
 }
 
@@ -58,6 +75,7 @@ export function clearSession() {
   } catch {
     /* ignore */
   }
+  setHint(null);
   emit();
 }
 

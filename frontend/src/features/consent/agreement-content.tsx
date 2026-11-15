@@ -1,3 +1,4 @@
+import { siteHref } from "@/lib/hosts";
 import type { ReactNode } from "react";
 
 /**
@@ -13,7 +14,7 @@ const linkCls =
 
 function PolicyLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={linkCls}>
+    <a href={siteHref(href)} target="_blank" rel="noopener noreferrer" className={linkCls}>
       {children}
     </a>
   );

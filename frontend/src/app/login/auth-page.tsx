@@ -1,5 +1,6 @@
 "use client";
 
+import { siteHref } from "@/lib/hosts";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -112,7 +113,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
       <div className="relative z-10 grid w-full max-w-[920px] overflow-hidden rounded-[36px] border border-white/90 bg-white/45 shadow-[0_30px_80px_-20px_rgba(37,99,235,0.35),0_8px_24px_rgba(37,99,235,0.08),inset_0_1px_0_#fff] backdrop-blur-2xl md:grid-cols-[45%_55%]">
         {/* close: back to the landing page */}
         <Link
-          href="/"
+          href={siteHref("/")}
           aria-label="Close and go back to the home page"
           title="Back to home"
           className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white bg-white/80 text-slate-500 shadow-[0_4px_14px_rgba(37,99,235,0.12),inset_0_1px_0_#fff] transition hover:bg-white hover:text-[#0b1739] focus-visible:outline-2 focus-visible:outline-[#2563eb]"
@@ -122,7 +123,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
 
         {/* brand panel */}
         <section className="relative hidden flex-col bg-gradient-to-b from-[#e6efff]/80 to-[#d6e5ff]/55 px-[50px] pb-8 pt-[42px] md:flex">
-          <Link href="/" aria-label="Hi & Hello home" className="relative block h-12 w-[170px] shrink-0">
+          <Link href={siteHref("/")} aria-label="Hi & Hello home" className="relative block h-12 w-[170px] shrink-0">
             <Image src="/brand/hi-hello-logo.png" alt="Hi & Hello" fill sizes="170px" className="object-contain object-left" priority />
           </Link>
 
@@ -145,7 +146,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
 
         {/* form panel */}
         <section className="flex flex-col justify-center bg-white/55 px-7 py-10 sm:px-[46px] md:py-[50px]">
-          <Link href="/" aria-label="Hi & Hello home" className="relative mb-6 block h-11 w-[150px] md:hidden">
+          <Link href={siteHref("/")} aria-label="Hi & Hello home" className="relative mb-6 block h-11 w-[150px] md:hidden">
             <Image src="/brand/hi-hello-logo.png" alt="Hi & Hello" fill sizes="150px" className="object-contain object-left" priority />
           </Link>
 

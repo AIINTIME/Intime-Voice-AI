@@ -2,6 +2,8 @@
 
 VoiceOps is a Next.js dashboard for managing AI voice-agent operations: call handling, agent building, evaluations, integrations, and campaign/support tooling for a voice AI platform.
 
+> **Website and app on two hosts:** see [HOSTS.md](HOSTS.md) for how `hiandhello.ai` and `app.hiandhello.ai` are split, how to check it locally, and how to deploy it.
+
 ## Tech Stack
 
 - **Framework:** Next.js 16 (App Router), React 19, TypeScript

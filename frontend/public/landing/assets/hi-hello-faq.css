@@ -1,4 +1,7 @@
 /* Reference FAQ: airy blue glass surfaces and a bounded sticky left column. */
+/* The FAQ backdrop is sized with 100vw, which includes the scrollbar, so on browsers with a classic scrollbar it overshoots the page
+   by a few px and caused a sideways scroll. "clip" (unlike "hidden") keeps position:sticky working and creates no scroll container. */
+[data-page-content]{overflow-x:clip}
 section[data-track-view="faq"].hh-faq-new{
  --faq-gutter:max(calc(5vw + 20px),calc((100vw - 1600px)/2));
  --faq-section-gap:96px;

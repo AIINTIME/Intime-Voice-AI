@@ -1,0 +1,28 @@
+# Hi & Hello
+
+> Hi & Hello is an AI interaction and execution OS. It lets businesses deploy multilingual AI agents for voice calls, WhatsApp and web chat that hold natural conversations, connect to business systems and take authorized actions. Product of Intime IT Services Private Limited, India. Website: https://hiandhello.ai
+
+## Product
+- [Home](https://hiandhello.ai/): what Hi & Hello does: voice, WhatsApp and web agents, unified customer context, integrations, agent studio, campaigns, simulation and analytics.
+- [Pricing](https://hiandhello.ai/pricing): plans for pilots, business, enterprise and custom deployments.
+- [Security & Governance](https://hiandhello.ai/security): data protection, access permissions, AI governance and auditability.
+
+## Use cases
+- [All use cases](https://hiandhello.ai/use-cases)
+- [Collections and payment reminders](https://hiandhello.ai/use-cases/collections): AI voice agent for EMI, invoice and payment reminder calls with WhatsApp follow-up and human escalation.
+- [Appointment booking](https://hiandhello.ai/use-cases/appointment-booking): AI voice agent that books, reschedules and confirms appointments.
+- [Order status](https://hiandhello.ai/use-cases/order-status): AI agent that answers "where is my order?" by phone and WhatsApp.
+
+## Company and legal
+- [About Hi & Hello](https://hiandhello.ai/about): who builds Hi & Hello (Intime IT Services Private Limited, Kolkata) and what it does.
+- [Contact sales](https://hiandhello.ai/contact-sales): talk to the Hi & Hello team. Support: support@intimeinc.co.in
+- [Privacy Policy](https://hiandhello.ai/privacy)
+- [Terms of Service](https://hiandhello.ai/terms)
+- [Cookie Policy](https://hiandhello.ai/cookies)
+- [DPDP Act, 2023](https://hiandhello.ai/dpdp)
+- [Refund & Cancellation Policy](https://hiandhello.ai/refund-policy)
+- [CERT-In Alignment](https://hiandhello.ai/cert-in)
+
+## Social
+- [Instagram](https://www.instagram.com/hiandhello.ai)
+- [Facebook](https://www.facebook.com/profile.php?id=61596139793181)
