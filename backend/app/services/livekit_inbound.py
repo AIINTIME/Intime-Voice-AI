@@ -164,6 +164,28 @@ def inbound_number_forms(number: str) -> list[str]:
     return list(dict.fromkeys(forms))
 
 
+async def _remove_stale_inbound_for_number(lk_api, number: str) -> None:
+    """Deletes inbound trunks that already carry this number (and the dispatch rules using them) before a fresh one is made.
+    An earlier attempt may have created them in LiveKit without our database ever recording their ids (the request failed
+    after LiveKit was set up); a second trunk for the same number would conflict with, or be shadowed by, the stale one.
+    Best-effort: a failure here is logged and provisioning carries on."""
+    try:
+        forms = set(inbound_number_forms(number))
+        trunks = await lk_api.sip.list_sip_inbound_trunk(api.ListSIPInboundTrunkRequest())
+        stale = [t.sip_trunk_id for t in trunks.items if forms & set(t.numbers)]
+        if not stale:
+            return
+        rules = await lk_api.sip.list_sip_dispatch_rule(api.ListSIPDispatchRuleRequest())
+        for r in rules.items:
+            if set(r.trunk_ids) & set(stale):
+                await lk_api.sip.delete_sip_dispatch_rule(api.DeleteSIPDispatchRuleRequest(sip_dispatch_rule_id=r.sip_dispatch_rule_id))
+        for trunk_id in stale:
+            await lk_api.sip.delete_sip_trunk(api.DeleteSIPTrunkRequest(sip_trunk_id=trunk_id))
+        logger.warning("LIVEKIT_INBOUND_STALE_REMOVED number=%s trunks=%s", number, stale)
+    except Exception:
+        logger.exception("LIVEKIT_INBOUND_STALE_CHECK_FAILED number=%s", number)
+
+
 async def provision_inbound_number(*, number: str, routing_rule_id: uuid.UUID, label: str | None) -> tuple[str, str]:
     """Creates a real SIP inbound trunk for `number`, then a dispatch rule that auto-dispatches
     our worker into a fresh room per call, with this AgentRoutingRule's own id embedded as job
@@ -176,6 +198,7 @@ async def provision_inbound_number(*, number: str, routing_rule_id: uuid.UUID, l
     """
     lk_api = build_lk_api()
     try:
+        await _remove_stale_inbound_for_number(lk_api, number)
         trunk = await lk_api.sip.create_sip_inbound_trunk(
             api.CreateSIPInboundTrunkRequest(
                 trunk=api.SIPInboundTrunkInfo(

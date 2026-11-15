@@ -18,6 +18,9 @@ import { ProfileCard } from "./profile-card";
  * Where Admin and User accounts land after signing in, until the app is opened to their role (see lib/auth/roles.ts):
  * their profile details, the pricing, and a way to reach the sales team.
  */
+/** The "Talk to our team" button follows the Enterprise plan's call to action in pricing.json. */
+const contactPlan = pricing.plans.find((p) => p.id === "enterprise") ?? pricing.plans[pricing.plans.length - 1];
+
 export default function ComingSoonPage() {
   const router = useRouter();
   const { status, user, logout } = useAuth();
@@ -80,10 +83,10 @@ export default function ComingSoonPage() {
               Tell us about your use case and call volume and we&apos;ll connect you with the right person or plan.
             </p>
             <a
-              href={pricing.plan.ctaHref}
+              href={contactPlan.ctaHref}
               className="mt-7 inline-flex h-[52px] items-center justify-center gap-2.5 rounded-full bg-gradient-to-br from-[#10408f] to-[#0a2557] px-9 text-[16px] font-bold text-white shadow-[0_10px_24px_rgba(10,37,87,0.3)] transition hover:brightness-110"
             >
-              {pricing.enterprise.cta}
+              {contactPlan.cta}
               <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />
             </a>
           </section>

@@ -71,21 +71,33 @@ async def _reprovision(db: Session, rule: AgentRoutingRule, phone: PhoneNumber) 
     real live inbound rule (enabled, direction="inbound", its number is enabled) — provisions
     fresh ones. "outbound" rules never provision anything; there's nothing to create, they just
     make place_call() use this number as the Caller ID the moment the row exists and is enabled."""
-    if rule.livekit_inbound_trunk_id or rule.livekit_dispatch_rule_id:
-        await deprovision_inbound_number(
-            trunk_id=rule.livekit_inbound_trunk_id, dispatch_rule_id=rule.livekit_dispatch_rule_id
-        )
+    old_trunk, old_rule = rule.livekit_inbound_trunk_id, rule.livekit_dispatch_rule_id
+    wants_inbound = rule.direction == "inbound" and rule.enabled and phone.enabled
+    number, label, rule_id = phone.number, phone.label, rule.id
+    # End the open database transaction BEFORE the slow LiveKit calls: a connection left idle in a transaction can be closed by
+    # the database pooler, and the final write of the new ids then fails after LiveKit was already set up (an "Internal Server
+    # Error" with the row saved but never linked to its LiveKit line).
+    db.commit()
+
+    if old_trunk or old_rule:
+        await deprovision_inbound_number(trunk_id=old_trunk, dispatch_rule_id=old_rule)
         rule.livekit_inbound_trunk_id = None
         rule.livekit_dispatch_rule_id = None
 
-    if rule.direction == "inbound" and rule.enabled and phone.enabled:
-        trunk_id, dispatch_rule_id = await provision_inbound_number(
-            number=phone.number, routing_rule_id=rule.id, label=phone.label
-        )
-        rule.livekit_inbound_trunk_id = trunk_id
-        rule.livekit_dispatch_rule_id = dispatch_rule_id
+    new_trunk = new_dispatch = None
+    if wants_inbound:
+        new_trunk, new_dispatch = await provision_inbound_number(number=number, routing_rule_id=rule_id, label=label)
+        rule.livekit_inbound_trunk_id = new_trunk
+        rule.livekit_dispatch_rule_id = new_dispatch
 
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        # The ids could not be saved: remove the LiveKit line we just made so it is not left behind unlinked.
+        db.rollback()
+        if new_trunk or new_dispatch:
+            await deprovision_inbound_number(trunk_id=new_trunk, dispatch_rule_id=new_dispatch)
+        raise
     db.refresh(rule)
 
 

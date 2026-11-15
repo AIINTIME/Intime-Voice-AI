@@ -308,3 +308,18 @@ def test_scheduler_leaves_pending_when_agent_has_no_outbound_rule(monkeypatch):
 
     place_call_mock.assert_not_called()
     db.rollback.assert_called()
+
+
+@pytest.mark.asyncio
+async def test_reprovision_removes_the_new_livekit_line_if_saving_its_ids_fails(monkeypatch):
+    rule = _rule(direction="inbound", enabled=True)
+    phone = _phone(enabled=True)
+    db = MagicMock()
+    db.commit.side_effect = [None, RuntimeError("connection closed")]  # first commit ends the transaction, second saves ids
+    monkeypatch.setattr(arr, "provision_inbound_number", AsyncMock(return_value=("trunk-9", "dispatch-9")))
+    deprov = AsyncMock()
+    monkeypatch.setattr(arr, "deprovision_inbound_number", deprov)
+
+    with pytest.raises(RuntimeError):
+        await arr._reprovision(db, rule, phone)
+    deprov.assert_awaited_once_with(trunk_id="trunk-9", dispatch_rule_id="dispatch-9")
