@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+ <defs>
+  <linearGradient id="blue" x1="113" y1="75" x2="370" y2="309" gradientUnits="userSpaceOnUse"><stop stop-color="#5cd6ff"/><stop offset=".48" stop-color="#1689ed"/><stop offset="1" stop-color="#0755c9"/></linearGradient>
+  <linearGradient id="glass" x1="356" y1="187" x2="563" y2="335" gradientUnits="userSpaceOnUse"><stop stop-color="#c4edff" stop-opacity=".94"/><stop offset=".5" stop-color="#7bbff8" stop-opacity=".82"/><stop offset="1" stop-color="#edfaff" stop-opacity=".98"/></linearGradient>
+  <linearGradient id="edge" x1="130" y1="62" x2="422" y2="304" gradientUnits="userSpaceOnUse"><stop stop-color="#b2f6ff"/><stop offset=".5" stop-color="#53baff"/><stop offset="1" stop-color="#c3f4ff"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#4daaff" stop-opacity=".3"/><stop offset="1" stop-color="#8fceff" stop-opacity="0"/></radialGradient>
+  <filter id="shadow" x="-30%" y="-30%" width="170%" height="190%"><feDropShadow dx="0" dy="20" stdDeviation="17" flood-color="#1472d2" flood-opacity=".22"/></filter>
+ </defs>
+ <ellipse cx="315" cy="277" rx="287" ry="106" fill="url(#glow)"/>
+ <path d="M0 290C117 191 203 223 315 274s189 75 325-17v143H0Z" fill="#d9efff" fill-opacity=".5"/>
+ <path d="M0 332c156-76 226-35 338-5s191 0 302-50" stroke="#b4dfff" stroke-width="1.5"/>
+ <g filter="url(#shadow)">
+  <path d="M157 65h199c43 0 70 28 70 70v104c0 42-27 66-70 66H199l-47 40-1-40c-42-1-66-26-66-66V135c0-42 29-70 72-70Z" fill="url(#blue)" stroke="url(#edge)" stroke-width="3"/>
+  <path d="M158 77h198c35 0 58 23 58 58" stroke="#c4f2ff" stroke-opacity=".5" stroke-width="2"/>
+  <g stroke="#f0fdff" stroke-width="9" stroke-linecap="round">
+   <path d="M178 175v20m27-45v70m27-95v120m27-147v174m27-150v124m27-96v68m27-46v24"/>
+  </g>
+ </g>
+ <g filter="url(#shadow)">
+  <path d="M416 201h100c36 0 57 22 57 57v44c0 30-14 48-41 53l-1 29-36-27h-79c-36 0-57-22-57-55v-44c0-35 21-57 57-57Z" fill="url(#glass)" stroke="#deF6ff" stroke-width="2.5"/>
+  <path d="M416 211h98c28 0 46 16 47 42" stroke="#fff" stroke-opacity=".6" stroke-width="1.5"/>
+  <g fill="#f4fcff"><circle cx="415" cy="280" r="12"/><circle cx="465" cy="280" r="12"/><circle cx="515" cy="280" r="12"/></g>
+ </g>
+</svg>

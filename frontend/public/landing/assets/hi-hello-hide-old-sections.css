@@ -1,0 +1,20 @@
+/* Old landing sections: removed.
+   Same approach as hi-hello-hide-testimonials.css: the page's own markup is owned by its compiled (React) code, so these are
+   switched off here instead of being deleted from the HTML. "Turn Conversations Into Real Outcomes" (hi-hello-voice.js) is no
+   longer loaded, so it is not built at all. */
+
+/* "MORE THAN A VOICE AGENT" - Your customers speak. Your systems hold the answers. */
+section[data-track-view="use_cases"]{display:none !important}
+
+/* "Any workflow. Any tool. One canvas." */
+section[data-track-view="workflows"]{display:none !important}
+
+/* "OMNICHANNEL CUSTOMER ENGAGEMENT" - Meet customers where they already are (heading + channel card).
+   Only the channel section itself: its wrapper also holds the privacy banner and the bottom "Contact us" CTA, which stay. */
+section[data-track-view="omnichannel_banner"],.hh-omni-intro{display:none !important}
+
+/* Section call-to-action buttons: removed.
+   "Explore Workflows" (how it works), "Explore Omnichannel" (workspace), "Explore Integrations" (orchestration),
+   "Explore Agent Studio" (studio) and "See It in Action" (campaigns / simulation / analytics).
+   Hidden here instead of deleted from the section scripts, because hi-hello-growth.js wires up its button by selector. */
+.hhw-cta,.hhu-cta,.hho-cta,.hhs-cta,.hhq-cta{display:none !important}

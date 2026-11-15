@@ -1,20 +1,10 @@
-/* Mobile / tablet menu: same options as the desktop navbar (Home / Product experience / Workflows / Channels /
-   Industries / FAQ) instead of the original API Docs / Pricing / Case Studies / Resources items. "Log in" is kept.
+/* Mobile / tablet menu: the same ordered section map as the desktop navbar. "Log in" is kept.
    The original items are hidden (not removed) so React's own tree is left alone. */
 (function () {
   if (window.__hhMobileNav) return;
+  var NAV=window.hhNavigation;if(!NAV)return;
   window.__hhMobileNav = true;
-  var ITEMS = [
-    ['Home', 'section[data-track-section="hero"]'],
-    ['Product experience', '#ai-agents-platform'],
-    ['Workflows', 'section[data-track-view="workflows"]'],
-    ['Channels', 'section[data-track-view="omnichannel_banner"]'],
-    ['Industries', 'section[data-track-view="industry_solutions"]'],
-    ['FAQ', 'section[data-track-view="faq"]'],
-    ['Pricing', null, '/pricing'], // not a section: opens the pricing page
-    ['Security', null, '/security'],
-    ['Contact sales', null, '/contact-sales'] // opens the contact-sales page
-  ];
+  var ITEMS=NAV.items;
   var LINK_CLS = 'button button--full-width button--lg button--ghost h-12 justify-start rounded-xl px-4 font-semibold focus-visible:status-focused';
 
   function activeIndex() {
@@ -26,12 +16,13 @@
     if (b && b.getAttribute('aria-expanded') !== 'false') b.click();
   }
   function go(i) {
-    if (ITEMS[i][2]) { window.location.assign(ITEMS[i][2]); return; }
+    if (ITEMS[i].href) { window.location.assign(ITEMS[i].href); return; }
     closeMenu();
     // wait for the menu to collapse (and scroll lock to release) before scrolling
     setTimeout(function () {
-      var t = document.querySelector(ITEMS[i][1]);
+      var t = document.querySelector(ITEMS[i].selector);
       if (i === 0 || !t) window.scrollTo({ top: 0, behavior: 'smooth' });
+      else if (ITEMS[i].label === 'FAQ' && window.hhFaqEnter) window.hhFaqEnter();
       else t.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 320);
   }
@@ -43,13 +34,11 @@
       if (li.querySelector('a[data-track-item="log_in_cta"]')) return;
       li.classList.add('hh-mhide');
     });
-    ITEMS.forEach(function (it, i) {
-      var li = document.createElement('li'); li.className = 'hh-mitem';
-      var a = document.createElement('a'); a.className = LINK_CLS + (i === act ? ' hh-on' : '');
-      a.textContent = it[0]; a.href = it[2] || (i === 0 ? '/' : it[1].charAt(0) === '#' ? it[1] : '#' + it[0].toLowerCase().replace(/\s+/g, '-'));
-      a.addEventListener('click', function (e) { if (!it[2]) e.preventDefault(); go(i); });
-      li.appendChild(a); ul.insertBefore(li, first);
+    NAV.mobile(ul,true,function(e,it,i){
+      if(it.href)return;
+      e.preventDefault();go(i);
     });
+    NAV.mark(ul,act);
     // signed-in visitors also get "Log out" (the original "Log in" item is hidden for them); CSS shows it only when signed in
     var out = document.createElement('li'); out.className = 'hh-mitem hh-mlogout';
     var oa = document.createElement('a'); oa.className = LINK_CLS; oa.textContent = 'Log out'; oa.href = '/logout';

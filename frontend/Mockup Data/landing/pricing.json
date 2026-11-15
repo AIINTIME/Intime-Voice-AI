@@ -1,55 +1,68 @@
 {
   "hero": {
-    "pill": "Prices exclusive of GST",
-    "title": "One platform.",
-    "titleAccent": "Zero missed leads.",
-    "sub": "Built for Indian SMBs. Your lead fills the form, Hi & Hello calls them within 30 seconds. Zero delays."
+    "title": "Pricing Plans",
+    "sub": "Choose a plan that fits your needs today, and scale as you grow."
   },
-  "plan": {
-    "badge": "India only",
-    "label": "AI CALLING",
-    "price": "₹4–6",
-    "unit": "/min",
-    "priceNote": "(depending upon the volume)",
-    "blurb": "Setup and number rental extra as per usage and complexity",
-    "tag": "Indian numbers only",
-    "groups": [
-      {
-        "title": "CALLING ENGINE",
-        "items": [
-          "Natural, human-like AI voice",
-          "Bulk calling — dial your whole list at once",
-          "Speaks Hindi, English & regional languages",
-          "24/7 automated outbound calling"
-        ]
-      },
-      {
-        "title": "QUALIFY & CONNECT",
-        "items": [
-          "Asks your qualifying questions on every call",
-          "Detects real purchase intent",
-          "Live handoff to your team when lead is hot",
-          "Books meetings on the spot"
-        ]
-      },
-      {
-        "title": "FOLLOW-UP & RECORDS",
-        "items": [
-          "WhatsApp follow-up after each call",
-          "Every call recorded & transcribed",
-          "Auto call notes + lead status updates",
-          "Reactivate old lead databases"
-        ]
-      }
-    ],
-    "topup": "Top up minutes anytime · billed at ₹4–6/min depending on volume",
-    "cta": "Contact sales",
-    "ctaHref": "/contact-sales"
-  },
-  "enterprise": {
-    "label": "ENTERPRISE",
-    "title": "Custom pricing for high call volume",
-    "text": "Dedicated numbers · Volume rates below ₹4/min · Priority routing · Dedicated support · SLA guarantee",
-    "cta": "Contact sales"
-  }
+  "plans": [
+    {
+      "id": "pilot",
+      "name": "Pilot",
+      "blurb": "Get started and experience\nHi & Hello in action.",
+      "features": [
+        "Up to 1–2 AI Employees",
+        "Voice & chat\n(inbound or outbound)",
+        "Single language\n(more on request)",
+        "Basic workflows & reports",
+        "Email support"
+      ],
+      "cta": "Start a Pilot",
+      "ctaHref": "/signup"
+    },
+    {
+      "id": "business",
+      "name": "Business",
+      "featured": true,
+      "badge": "Most Popular",
+      "blurb": "Run AI employees across\nteams and customer journeys.",
+      "features": [
+        "Multiple AI Employees & use cases",
+        "Multilingual\n(Indian, regional & global)",
+        "Campaigns & follow-ups",
+        "WhatsApp automation",
+        "CRM integration & data sync",
+        "Simulation, training & evaluation",
+        "Analytics & conversation intelligence"
+      ],
+      "cta": "Get Started",
+      "ctaHref": "/dashboard"
+    },
+    {
+      "id": "enterprise",
+      "name": "Enterprise",
+      "blurb": "A fully tailored, secure and\nintegrated solution.",
+      "features": [
+        "Everything in Business, plus –",
+        "Advanced workflows & automation",
+        "Deeper CRM & enterprise\nintegrations (SAP, ERP, Helpdesk, etc.)",
+        "Governance, security & data controls",
+        "Dedicated support & SLA"
+      ],
+      "cta": "Talk to Our Team",
+      "ctaHref": "/contact-sales"
+    },
+    {
+      "id": "custom",
+      "name": "Custom",
+      "blurb": "Built around your\nunique requirements.",
+      "features": [
+        "Tailored features & use cases",
+        "Custom integrations & channels",
+        "Industry or process-specific\nAI employees",
+        "Flexible deployment & controls",
+        "Dedicated success partnership"
+      ],
+      "cta": "Design a Custom Plan",
+      "ctaHref": "/contact-sales"
+    }
+  ]
 }

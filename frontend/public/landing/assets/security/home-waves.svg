@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="none" fill="none">
+ <defs>
+  <radialGradient id="glow"><stop stop-color="#8bd5ff" stop-opacity=".7"/><stop offset="1" stop-color="#e9f6ff" stop-opacity="0"/></radialGradient>
+  <linearGradient id="wave" x1="0" y1="0" x2="1600" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#8ad0ff" stop-opacity=".35"/><stop offset=".45" stop-color="#e8f7ff"/><stop offset="1" stop-color="#b5e4ff" stop-opacity=".55"/></linearGradient>
+  <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#fff" fill-opacity=".8"/></pattern>
+ </defs>
+ <ellipse cx="1110" cy="290" rx="740" ry="360" fill="url(#glow)"/>
+ <path d="M480 158c180 26 194 251 486 222s441-136 634-63v178c-218-134-389 17-668-13S615 296 480 158Z" fill="url(#wave)" opacity=".44"/>
+ <path d="M390 302c201-91 335 89 605 64s412-84 605-45v100c-194-64-419 95-684 17S598 265 390 302Z" fill="url(#dots)"/>
+ <path d="M0 811c289 66 358-5 585 23s343 86 533 40 332-23 482-3v29H0v-89Z" fill="url(#wave)"/>
+ <path d="M0 838c267 55 374-9 621 35s376 22 562-5 272 3 417 13M0 849c281 54 379-8 623 33s374 19 561-8 271 2 416 11M0 855c285 55 388-1 629 36s370 12 556-10 270 2 415 11" stroke="#a1d8ff" stroke-opacity=".65"/>
+ <path d="M600 211c170 116 140 188 419 188s383 118 581-39M560 206c210 140 181 214 459 214s383 103 581-40M551 222c213 146 194 211 468 211s379 99 581-38" stroke="#fff" stroke-opacity=".65"/>
+</svg>

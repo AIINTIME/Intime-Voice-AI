@@ -9,22 +9,27 @@
     { name: 'YouTube', icon: 'youtube', url: null }
   ];
 
-  // Link columns. Each link is [label, section selector on the landing page (or null), page path (or null)].
-  // A link with a selector scrolls to that section on the landing page; on other pages (pricing, contact sales) it opens /#section.
+  // Link columns. Each link is [label, section selector on the landing page (or null), page path (or null), section hash (optional)].
+  // Platform and Explore list the navbar's options (hi-hello-navigation.js), in the same order and with the same labels.
+  // A link with a selector scrolls to that section on the landing page; on other pages (pricing, contact sales) it opens /#hash.
   // A link with only a path opens that page. A link with neither is shown as plain text (not clickable) until its page exists.
   var COLS = [
     ['Platform', [
-      ['Overview', 'section[data-track-section="hero"]', '/'],
-      ['Product Experience', '#ai-agents-platform'],
-      ['Workflows', 'section[data-track-view="workflows"]'],
-      ['Channels', 'section[data-track-view="omnichannel_banner"]'],
-      ['Industries', 'section[data-track-view="industry_solutions"]']
+      ['Home', 'section[data-track-section="hero"]', '/', 'home'],
+      ['Product experience', '#ai-agents-platform', null, 'ai-agents-platform'],
+      ['Execution', '#how-hi-hello-works', null, 'how-hi-hello-works'],
+      ['Omnichannel', '#omnichannel-workspace', null, 'omnichannel-workspace'],
+      ['Integrations', '#integrations-workflows', null, 'integrations-workflows'],
+      ['AI Agent Studio', '#ai-agent-studio-preview', null, 'ai-agent-studio-preview'],
+      ['Campaigns, Simulation & Analytics', '#campaigns-simulation-analytics', null, 'campaigns-simulation-analytics']
     ]],
     ['Explore', [
+      ['Implementation & Support', '#implementation-support', null, 'implementation-support'],
+      ['Security & Governance', '#security-governance', null, 'security-governance'],
+      ['FAQ', 'section[data-track-view="faq"]', null, 'faq'],
       ['Pricing', null, '/pricing'],
-      ['FAQ', 'section[data-track-view="faq"]'],
       ['Security', null, '/security'],
-      ['Contact Sales', null, '/contact-sales']
+      ['Contact sales', null, '/contact-sales']
     ]],
     // Legal pages. An entry without a path is shown as plain text until its page exists:
     // add the page's path as the 3rd value (e.g. ['Privacy Policy', null, '/privacy']).
@@ -35,6 +40,20 @@
       ['DPDP', null, '/dpdp']
     ]]
   ];
+
+  // The big wordmark reads "Hi and Hello"; the last word turns into each of these in turn, then back to "Hello".
+  // lang: language tag (picks the right letter shapes) | font: family loaded in hi-hello-footer.css (the page font has no glyphs for these scripts)
+  // size: evens out how tall each script looks next to the Latin capitals (1 = same font size)
+  var GREETINGS = [
+    { word: 'Hello', lang: 'en' },
+    { word: 'নমস্কার', lang: 'bn', font: 'HH Bengali', size: 1 },     // Bengali / Bangla
+    { word: 'مرحبا', lang: 'ar', font: 'HH Arabic', size: 1 },        // Arabic
+    { word: 'प्रणाम', lang: 'bho', font: 'HH Devanagari', size: 1 },   // Bhojpuri
+    { word: 'สวัสดี', lang: 'th', font: 'HH Thai', size: 1 },          // Thai
+    { word: 'ନମସ୍କାର', lang: 'or', font: 'HH Oriya', size: 1 },        // Odia
+    { word: 'नमस्ते', lang: 'ne', font: 'HH Devanagari', size: 1 }     // Nepali
+  ];
+  var GREETING_EVERY = 2800; // ms each word stays
 
   var ICON = {
     mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
@@ -57,11 +76,13 @@
     if (!sel && !path) { var s = document.createElement('span'); s.className = 'hh-fsoon'; s.textContent = it[0]; return s; }
     var a = document.createElement('a'); a.textContent = it[0];
     if (!sel) { a.href = path; return a; }
-    if (abs) { a.href = path || '/#' + slug(it[0]); return a; }
-    a.href = '#' + slug(it[0]);
+    if (abs) { a.href = path || '/#' + (it[3] || slug(it[0])); return a; }
+    a.href = '#' + (it[3] || slug(it[0]));
     a.addEventListener('click', function (e) {
       var t = document.querySelector(sel); if (!t) return; e.preventDefault();
-      if (path === '/') window.scrollTo({ top: 0, behavior: smooth() }); else t.scrollIntoView({ behavior: smooth(), block: 'start' });
+      if (path === '/') window.scrollTo({ top: 0, behavior: smooth() });
+      else if (it[0] === 'FAQ' && window.hhFaqEnter) window.hhFaqEnter();
+      else t.scrollIntoView({ behavior: smooth(), block: 'start' });
     });
     return a;
   }
@@ -93,13 +114,19 @@
   // Animate SVG text positioning directly: transforms on tspans can compute without visibly moving glyphs.
   function wireWordmarkWobble(big, motion) {
     var svg = big.querySelector('svg'), text = svg.querySelector('text');
-    var letters = big.querySelectorAll('.hh-fletter');
     var frame = 0, previous = 0, hovering = false, cursor = null, centers = [];
-    var strengths = Array.prototype.map.call(letters, function () { return 0; });
+    var letters = [], strengths = [];
+    function refresh() {
+      letters = Array.prototype.slice.call(big.querySelectorAll('.hh-fletter'));
+      strengths = letters.map(function () { return 0; });
+    }
+    refresh();
     function measure() {
       // Cache resting glyph positions in viewBox coordinates, independent of screen size.
-      centers = Array.prototype.map.call(letters, function (letter, i) {
-        var box = text.getExtentOfChar(i);
+      if (letters.length !== big.querySelectorAll('.hh-fletter').length) refresh(); // the greeting words have been added
+      centers = letters.map(function (letter) {
+        // a whole greeting word moves as one piece; the English letters move one by one
+        var box = letter.classList.contains('hh-fwunit') ? letter.hhBox : letter.getExtentOfChar(0);
         return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       });
     }
@@ -130,7 +157,8 @@
         active = true;
         var phase = now * .0052 - i * .55;
         letter.setAttribute('dy', (Math.sin(phase) * 12 * strengths[i]).toFixed(3));
-        letter.setAttribute('rotate', (Math.sin(phase + .5) * 1.8 * strengths[i]).toFixed(3));
+        // (turning single letters would pull joined scripts such as Arabic apart, so the greeting words only bob up and down)
+        if (!letter.classList.contains('hh-fwunit')) letter.setAttribute('rotate', (Math.sin(phase + .5) * 1.8 * strengths[i]).toFixed(3));
       });
       if (active) frame = requestAnimationFrame(tick);
       else reset();
@@ -147,12 +175,93 @@
     }
     big.addEventListener('pointerenter', follow);
     big.addEventListener('pointermove', follow);
+    big.hhRefreshLetters = refresh;
     function settle() { hovering = false; }
     big.addEventListener('pointerleave', settle);
     big.addEventListener('pointercancel', settle);
     function syncMotion() { if (motion.matches) reset(); }
     if (motion.addEventListener) motion.addEventListener('change', syncMotion);
     else motion.addListener(syncMotion);
+  }
+
+  // The last word of the wordmark changes language every few seconds: it slides up and fades out while the next one rises in.
+  // "Hello" is lifted into its own group (at exactly the place it had), and each other language is one more group beside it.
+  function wireGreetings(big, motion) {
+    var NS = 'http://www.w3.org/2000/svg', svg = big.querySelector('svg'), text = svg.querySelector('text'), grad = svg.querySelector('linearGradient');
+    var HELLO_AT = 7, LINE_Y = 219, BASE_SIZE = 240; // 'Hi and Hello': the H of Hello is the 8th character
+    var GREETING_Y = LINE_Y - 32; // Leave room for script descenders above the footer's clipped edge.
+    var groups = [], current = 0, timer = 0, visible = false, started = false, tween = 0;
+    function mk(name, attrs) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+    function setup() {
+      if (started) return; started = true;
+      var letters = Array.prototype.slice.call(text.querySelectorAll('.hh-fletter'));
+      if (letters.length !== 'Hi and Hello'.length) return;
+      var xStart = text.getStartPositionOfChar(0).x, xWord = text.getStartPositionOfChar(HELLO_AT).x, xEnd = text.getEndPositionOfChar(letters.length - 1).x;
+      var slot = xEnd - xWord; if (!(slot > 40)) return;
+      var tail = (parseFloat(grad.getAttribute('x2')) || 1200) - xEnd; // how far the colour runs on past the last letter
+
+      // "Hello": same letters, same place, in a group of its own
+      var helloText = mk('text', { x: xWord, y: LINE_Y, textLength: slot, lengthAdjust: 'spacingAndGlyphs', fill: text.getAttribute('fill') });
+      helloText.setAttribute('xml:space', 'preserve');
+      letters.slice(HELLO_AT).forEach(function (l) { helloText.appendChild(l); });
+      text.setAttribute('textLength', xWord - xStart);
+      var helloG = mk('g', { 'class': 'hh-fw is-on' }); helloG.appendChild(helloText); svg.appendChild(helloG);
+      groups.push({ g: helloG, end: xEnd });
+
+      // the other languages: one piece of text each, left edge where "Hello" starts, shrunk only if it would be wider than "Hello" was.
+      // The letters of these scripts overlap a little where they join (the top bar of Devanagari and Bengali), which would show as brighter
+      // seams under the see-through gradient. So the word is drawn as a flat white mask, and the gradient is painted through it.
+      GREETINGS.slice(1).forEach(function (gr, n) {
+        var t = mk('text', { x: xWord, y: GREETING_Y, fill: '#fff', lang: gr.lang });
+        t.style.fontFamily = '"' + gr.font + '","HH Inter",sans-serif'; t.style.letterSpacing = '0'; t.style.fontSize = (BASE_SIZE * gr.size) + 'px';
+        var u = mk('tspan', { 'class': 'hh-fletter hh-fwunit', y: GREETING_Y }); u.textContent = gr.word; t.appendChild(u);
+        var g = mk('g', { 'class': 'hh-fw' }); g.appendChild(t); svg.appendChild(g);
+        var w = t.getBBox().width;
+        if (w > slot) { t.style.fontSize = (BASE_SIZE * gr.size * slot / w) + 'px'; w = t.getBBox().width; }
+        var b = t.getBBox(); u.hhBox = { x: b.x, y: b.y, width: b.width, height: b.height };
+        var id = 'hh-footer-word-' + n, X = -100, Y = -250, WD = 1400, HT = 800;
+        var mask = mk('mask', { id: id, maskUnits: 'userSpaceOnUse', x: X, y: Y, width: WD, height: HT });
+        mask.appendChild(t); g.appendChild(mask);
+        g.appendChild(mk('rect', { x: X, y: Y, width: WD, height: HT, fill: text.getAttribute('fill'), mask: 'url(#' + id + ')' }));
+        groups.push({ g: g, end: xWord + w });
+      });
+      groups.forEach(function (o) { o.end += tail; });
+      if (big.hhRefreshLetters) big.hhRefreshLetters();
+      if (visible) schedule();
+    }
+
+    function fitGradient(to) {
+      var from = parseFloat(grad.getAttribute('x2')); cancelAnimationFrame(tween);
+      if (motion.matches || !isFinite(from)) { grad.setAttribute('x2', to); return; }
+      var t0 = performance.now();
+      (function step(now) {
+        var k = Math.min(1, (now - t0) / 800), e = 1 - Math.pow(1 - k, 3);
+        grad.setAttribute('x2', (from + (to - from) * e).toFixed(2));
+        if (k < 1) tween = requestAnimationFrame(step);
+      })(t0);
+    }
+    function show(i) {
+      if (i === current || !groups[i]) return;
+      var out = groups[current].g, into = groups[i];
+      out.classList.remove('is-on'); out.classList.add('is-out');
+      into.g.classList.add('is-on'); fitGradient(into.end);
+      setTimeout(function () { // park the old word below, ready for its next turn (no animation for that jump)
+        out.style.transition = 'none'; out.classList.remove('is-out'); void out.getBoundingClientRect(); out.style.transition = '';
+      }, 1000);
+      current = i;
+    }
+    function schedule() { clearTimeout(timer); if (visible && groups.length) timer = setTimeout(function () { show((current + 1) % groups.length); schedule(); }, GREETING_EVERY); }
+
+    if (window.IntersectionObserver) new IntersectionObserver(function (es) { visible = es[0].isIntersecting; if (visible) schedule(); else clearTimeout(timer); }).observe(big);
+    else visible = true;
+    // wait until the footer is on the page and the fonts are in: the letter positions are measured from the real glyphs
+    var fonts = GREETINGS.filter(function (g) { return g.font; }).map(function (g) { return document.fonts.load('700 100px "' + g.font + '"', g.word); });
+    var tries = 0;
+    (function ready() {
+      if (!big.isConnected || !(svg.getBoundingClientRect().width > 0)) { if (++tries < 200) setTimeout(ready, 100); return; }
+      Promise.all([document.fonts.ready].concat(fonts)).then(setup, setup);
+    })();
   }
 
   // on other pages (pricing, contact sales) the same footer is drawn into <div id="hh-site-footer">; its section links then go to the landing page
@@ -213,6 +322,7 @@
     // The gradient stays anchored while CSS animates its colours in place.
     var motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     wireWordmarkWobble(big, motion);
+    wireGreetings(big, motion);
     return f;
   }
 
