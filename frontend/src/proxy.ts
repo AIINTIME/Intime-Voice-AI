@@ -14,6 +14,8 @@ import { LANDING_PAGES, LANDING_PATH_BY_FILE } from "@/lib/landing-pages";
  * folder instead of editing the pages. The page HTML itself comes from the /landing-html route, which fills in host-specific links.
  */
 const NOINDEX = "noindex, nofollow";
+/** Only the product is installable (PWA): the website host has no manifest, service worker or offline page. */
+const APP_ONLY_FILES = new Set(["/manifest.webmanifest", "/sw.js", "/offline.html"]);
 
 function withNoIndex(res: NextResponse) {
   res.headers.set("X-Robots-Tag", NOINDEX);
@@ -39,6 +41,8 @@ export function proxy(req: NextRequest) {
       return NextResponse.redirect(`${origin}${clean}`, 308);
     }
   }
+
+  if (kind === "marketing" && APP_ONLY_FILES.has(pathname)) return new NextResponse("Not found", { status: 404 });
 
   if (kind === "marketing" && isAppPath(pathname)) {
     return NextResponse.redirect(`${APP_URL}${pathname}${search}`, 308);

@@ -55,6 +55,7 @@ export const APP_PATH_PREFIXES = [
   "/signup",
   "/logout",
   "/coming-soon",
+  "/install",
   "/dashboard",
   "/integrations",
   "/calls",

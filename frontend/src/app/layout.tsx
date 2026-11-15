@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AppProviders } from "@/providers";
@@ -23,7 +23,12 @@ export const metadata: Metadata = {
   applicationName: SITE_NAME,
   robots: { index: false, follow: false },
   openGraph: { siteName: SITE_NAME, type: "website", locale: "en_IN", images: ["/og-image.png"] },
+  // Installed-app (PWA) details for the product. The manifest itself comes from app/manifest.ts.
+  icons: { apple: "/pwa/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "default" },
 };
+
+export const viewport: Viewport = { themeColor: "#10408f" };
 
 export default function RootLayout({
   children,
