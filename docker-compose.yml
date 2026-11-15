@@ -57,7 +57,10 @@ services:
         # baked into the build (2026-11-03) so every visitor's browser called its OWN localhost and every
         # page showed no data. nginx serves the API under /api on the site's own domain, so this default
         # is correct; set FRONTEND_API_URL only if the API ever moves to a different host.
-        NEXT_PUBLIC_API_URL: ${FRONTEND_API_URL:-https://hiandhello.si}
+        NEXT_PUBLIC_API_URL: ${FRONTEND_API_URL:-https://app.hiandhello.ai}
+        # Two hosts, one app: the public website and the product (login and everything behind it). Both must be set for the split to switch on.
+        NEXT_PUBLIC_SITE_URL: ${FRONTEND_SITE_URL:-https://hiandhello.ai}
+        NEXT_PUBLIC_APP_URL: ${FRONTEND_APP_URL:-https://app.hiandhello.ai}
     image: intime_voice_ai_fimg
     container_name: intime_voice_ai_fcontainer
     restart: unless-stopped

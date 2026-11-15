@@ -99,7 +99,7 @@ section[data-track-view="use_cases"] button[data-track-item="playback"]{display:
 
 /* ---- phones / tablets: match the desktop layout ---- */
 @media (max-width:1023.98px){
-  /* original ringg phone-chat mockups inside each step ("Ringg Recovery", "Hospital support" ...) are not part of the desktop design */
+  /* original hh phone-chat mockups inside each step ("Hi & Hello Recovery", "Hospital support" ...) are not part of the desktop design */
   section[data-track-view="use_cases"] .accordion__body-inner > :not(p){display:none !important}
   /* show the same step illustration that desktop shows beside the steps, below them */
   section[data-track-view="use_cases"] [class*="min-h-[670px]"]{display:block !important;position:relative;width:100%;min-height:0 !important;height:auto !important;aspect-ratio:1000/900;margin-top:28px;border-radius:24px;overflow:hidden}

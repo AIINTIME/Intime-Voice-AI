@@ -4,13 +4,10 @@ import { NextResponse, type NextRequest } from "next/server";
 
 /**
  * Stand-in for the /_next/image optimizer for the static landing page in
- * public/landing (rewritten from /_next/image?url=...). Serves the original
- * file from the local copy when we have one; otherwise redirects to the
- * original URL.
+ * public/landing (rewritten from /_next/image?url=/assets/...). Serves the
+ * original file from the landing folder.
  */
 const LANDING_DIR = path.join(process.cwd(), "public", "landing");
-const LOCAL_DIR = path.join(LANDING_DIR, "_local");
-const REMOTE_ASSET_HOST = "assets.ringg.ai";
 
 const TYPES: Record<string, string> = {
   ".webp": "image/webp",
@@ -32,13 +29,8 @@ export async function GET(req: NextRequest) {
   if (!src) return new NextResponse("missing url", { status: 400 });
 
   let local: string | null = null;
-  let remote: string | null = null;
 
-  if (/^https?:\/\//i.test(src)) {
-    const u = new URL(src);
-    if (u.hostname === REMOTE_ASSET_HOST) local = resolveInside(LOCAL_DIR, u.pathname);
-    remote = src;
-  } else if (src.startsWith("/") && !src.startsWith("//")) {
+  if (src.startsWith("/") && !src.startsWith("//")) {
     // Root-absolute path inside the landing site (the /assets/* rewrite target).
     local = resolveInside(LANDING_DIR, src);
   }
@@ -56,6 +48,5 @@ export async function GET(req: NextRequest) {
       /* fall through */
     }
   }
-  if (remote) return NextResponse.redirect(remote, 307);
   return new NextResponse("not found", { status: 404 });
 }

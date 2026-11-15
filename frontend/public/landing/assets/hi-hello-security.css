@@ -26,6 +26,7 @@
 #hh-security-page h1{margin-top:20px;font-size:clamp(36px,4vw,61px);font-weight:760;letter-spacing:-.045em;line-height:1.08}
 .hhs-title-line{display:block;white-space:nowrap}
 #hh-security-page .hh-security-lead{margin-top:22px;max-width:440px;font-size:clamp(17px,1.5vw,22px);line-height:1.4;color:#edf5ff}
+#hh-security-page .hh-security-cert{margin-top:14px;max-width:440px;font-size:14px;line-height:1.5;color:#b9cde6}
 .hh-security-hero-visual{position:relative;width:112%;min-width:0;margin-inline:-6%;pointer-events:none;user-select:none}
 .hh-security-hero-art{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 28px #00cfff55)}
 .hhs-trust-strip{display:grid;grid-template-columns:1.1fr repeat(3,1fr);align-items:center;gap:24px;padding:19px 35px;border:1px solid #9cceffb3;border-radius:22px;background:linear-gradient(110deg,#b9dcff55,#1d7fd866);box-shadow:inset 0 3px 14px #d6efff33,0 12px 28px #0003;backdrop-filter:blur(14px)}
@@ -114,6 +115,7 @@
  .hh-security-badge{font-size:10px;padding:7px 10px;gap:6px}.hh-security-badge svg{width:16px;height:16px}
  #hh-security-page h1{font-size:clamp(30px,6vw,44px)}
  #hh-security-page .hh-security-lead{font-size:17px;margin:18px auto 0}
+ #hh-security-page .hh-security-cert{margin:12px auto 0}
  .hh-security-hero-visual{width:100%;margin:12px 0 20px}
  .hhs-trust-strip{grid-template-columns:1fr 1fr;gap:16px;padding:20px;border-radius:18px}
  #hh-security-page .hhs-trust-strip p{font-size:14px;border:0;padding:0}

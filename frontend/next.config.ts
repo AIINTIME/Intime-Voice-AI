@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 
+// Local split-host check (see README "Two hosts"): hiandhello.localhost and app.hiandhello.localhost both resolve to this machine.
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["hiandhello.localhost", "app.hiandhello.localhost", "*.localhost"],
   output: "standalone",
   // Pin the workspace root to this package. Without this, Next/Turbopack can
   // infer the wrong root when multiple lockfiles are present anywhere up the

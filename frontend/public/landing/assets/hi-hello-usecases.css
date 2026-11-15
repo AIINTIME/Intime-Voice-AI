@@ -1,0 +1,12 @@
+/* Use-case pages (/use-cases/*). Reuses the legal-page shell (.hhl-*); this adds numbered steps, FAQ spacing and the CTA row. */
+.hhl-card ul{list-style:disc}
+.hhu-steps{margin:0 0 16px;padding:0 0 0 22px;display:grid;gap:12px;list-style:decimal}
+.hhu-steps li{padding-left:4px;font-size:16px;line-height:1.65;color:#374151}
+.hhu-steps li::marker{color:var(--blue);font-weight:600}
+.hhl-card h3{margin:22px 0 6px;font-size:16px;font-weight:600;color:var(--ink)}
+.hhl-card h2 a{color:inherit;text-decoration:none}
+.hhl-card h2 a:hover{text-decoration:underline}
+.hhu-cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+.hhl-card a.hhu-btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 22px;border-radius:999px;border:1px solid var(--border);background:#fff;color:var(--ink);font-size:15px;font-weight:600;text-decoration:none}
+.hhl-card a.hhu-btn:hover{border-color:#b8c7e6}
+.hhl-card a.hhu-btn-primary{background:linear-gradient(105deg,#0074ff,#005ecb 30%,#0db900);border-color:transparent;color:#fff}

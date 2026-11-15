@@ -14,7 +14,7 @@ html[data-hh-top] :is(body:has(section[data-track-section="hero"]),body.hhpp,bod
 :is(body:has(section[data-track-section="hero"]),body.hhpp,body.hh-shared-nav) .hh-nav a.button{font-size:16px;color:#101626;padding-inline:9px;letter-spacing:-.035em}
 :is(body:has(section[data-track-section="hero"]),body.hhpp,body.hh-shared-nav) nav a[data-track-item="log_in_cta"]{background:#ffffff55;border:1px solid #6d88ae;color:#101626;box-shadow:none}
 :is(body:has(section[data-track-section="hero"]),body.hhpp,body.hh-shared-nav) nav a[data-hh-signup],
-:is(body:has(section[data-track-section="hero"]),body.hhpp,body.hh-shared-nav) nav a[data-track-item="book_a_demo_cta"]{background:linear-gradient(105deg,#0074ff,#005ecb 30%,#0db900);border-color:transparent;color:#fff;box-shadow:0 4px 10px #1373d118}
+:is(body:has(section[data-track-section="hero"]),body.hhpp,body.hh-shared-nav) nav a[data-track-item="get_started_cta"]{background:linear-gradient(105deg,#0074ff,#005ecb 30%,#0db900);border-color:transparent;color:#fff;box-shadow:0 4px 10px #1373d118}
 
 /* phones and small tablets: smaller logo, snugger to the top, and the Sign up button beside the menu */
 @media (max-width:900px){

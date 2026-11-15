@@ -1,12 +1,10 @@
 /* Replaces the footer content with the Hi & Hello footer */
 (function () {
   // Contact details and social profiles shown in the footer's Connect column.
-  // A profile without a link (url: null) is shown as plain text until its address is added here.
   var CONTACT = { email: 'support@intimeinc.co.in', phone: '+91 90385 72773', tel: '+919038572773' };
   var SOCIAL = [
-    { name: 'Instagram', icon: 'instagram', url: 'https://www.instagram.com/hiandhello.ai?srtk=MWNwMG05bzJjNDlzYQ%3D%3D&utm_source=qr' },
-    { name: 'Facebook', icon: 'facebook', url: 'https://www.facebook.com/profile.php?id=61596139793181' },
-    { name: 'YouTube', icon: 'youtube', url: null }
+    { name: 'Instagram', icon: 'instagram', url: 'https://www.instagram.com/hiandhello.ai' },
+    { name: 'Facebook', icon: 'facebook', url: 'https://www.facebook.com/profile.php?id=61596139793181' }
   ];
 
   // Link columns. Each link is [label, section selector on the landing page (or null), page path (or null), section hash (optional)].
@@ -27,6 +25,8 @@
       ['Implementation & Support', '#implementation-support', null, 'implementation-support'],
       ['Security & Governance', '#security-governance', null, 'security-governance'],
       ['FAQ', 'section[data-track-view="faq"]', null, 'faq'],
+      ['About', null, '/about'],
+      ['Use cases', null, '/use-cases'],
       ['Pricing', null, '/pricing'],
       ['Security', null, '/security'],
       ['Contact sales', null, '/contact-sales']
@@ -37,6 +37,8 @@
       ['Privacy Policy', null, '/privacy'],
       ['Terms of Service', null, '/terms'],
       ['Cookie Policy', null, '/cookies'],
+      ['Refund & Cancellation', null, '/refund-policy'],
+      ['CERT-In', null, '/cert-in'],
       ['DPDP', null, '/dpdp']
     ]]
   ];
@@ -63,7 +65,6 @@
     instagram: '<rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>',
     // solid marks (drawn filled, not outlined)
     facebook: '<path fill="currentColor" stroke="none" d="M14 8h3V4h-3c-3 0-5 2-5 5v3H6v4h3v7h4v-7h3l1-4h-4V9c0-.6.4-1 1-1Z"/>',
-    youtube: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M21.6 7.2a2.6 2.6 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.6 2.6 0 0 0 2.4 7.2C2 8.8 2 12 2 12s0 3.2.4 4.8a2.6 2.6 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.6 2.6 0 0 0 1.8-1.8c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15V9l5.2 3z"/>'
   };
   function svg(name, size) {
     return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[name] + '</svg>';
