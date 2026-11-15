@@ -267,6 +267,7 @@ def _resolve_call_setup(
                 # Inbound — no pre-existing Call row; resolve which agent answers from the
                 # dispatch rule's job metadata and create the Call row now.
                 routing_rule_id = _routing_rule_id_from_job_metadata(ctx.job.metadata)
+                logger.info("LIVEKIT_INBOUND_JOB_RECEIVED room=%s routing_rule_id=%s", ctx.room.name, routing_rule_id)
                 if routing_rule_id is None:
                     logger.warning(
                         "LIVEKIT_JOB_UNRECOGNIZED_ROOM room=%s — not one of our calls, skipping", ctx.room.name

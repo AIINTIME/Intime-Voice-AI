@@ -66,10 +66,10 @@ function RoutingRuleForm({
           await updateAgentRoutingRule(editingRule.id, { agentId, phoneNumberId, direction, enabled });
         }
       } else if (direction === "both") {
-        // Outbound first (nothing to provision), then inbound, so a "number already has an
-        // inbound agent" refusal leaves no half-saved pair behind.
-        await createAgentRoutingRule({ agentId, phoneNumberId, direction: "outbound", enabled });
+        // Inbound first: it is the one that can be refused (the number already has an inbound agent, or the
+        // LiveKit line can't be set up), so a refusal leaves no half-saved outbound rule behind.
         await createAgentRoutingRule({ agentId, phoneNumberId, direction: "inbound", enabled });
+        await createAgentRoutingRule({ agentId, phoneNumberId, direction: "outbound", enabled });
       } else {
         await createAgentRoutingRule({ agentId, phoneNumberId, direction, enabled });
       }

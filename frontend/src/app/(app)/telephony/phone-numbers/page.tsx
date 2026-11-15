@@ -53,22 +53,26 @@ export default function PhoneNumbersPage() {
   const [editingRule, setEditingRule] = useState<AgentRoutingRuleRecord | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   function reload() {
-    Promise.all([listPhoneNumbers(), listAgentRoutingRules(), listAgents({ pageSize: 100 })])
+    return Promise.all([listPhoneNumbers(), listAgentRoutingRules(), listAgents({ pageSize: 100 })])
       .then(([nums, rls, agentsRes]) => {
         setNumbers(nums);
         setRules(rls);
         setAgents(agentsRes.agents);
+        setLoadError(null);
       })
       .catch(() => {
-        setNumbers([]);
-        setRules([]);
-        setAgents([]);
+        // Keep what is already on screen: wiping it would make real mappings look deleted.
+        setLoadError("Couldn't load the latest phone numbers and mappings. What you see may be out of date — refresh the page.");
       })
       .finally(() => setLoading(false));
   }
 
-  useEffect(reload, []);
+  useEffect(() => {
+    void reload();
+  }, []);
 
   /** The agent a number is "assigned to": its enabled inbound handler, else any mapped agent. */
   const assignedAgent = (numberId: string) => {
@@ -107,12 +111,13 @@ export default function PhoneNumbersPage() {
   }
 
   async function handleDeleteRule(rule: AgentRoutingRuleRecord) {
-    setRules((prev) => prev.filter((r) => r.id !== rule.id));
     try {
       await deleteAgentRoutingRule(rule.id);
+      setLoadError(null);
     } catch {
-      reload();
+      setLoadError("Couldn't delete that mapping — it is still saved. Please try again.");
     }
+    await reload(); // always show what the server really holds
   }
 
   return (
@@ -121,6 +126,12 @@ export default function PhoneNumbersPage() {
         title={t("telephony.phoneNumbers.pageTitle", "Phone Numbers & Agent Mapping")}
         subtitle={t("telephony.phoneNumbers.pageSubtitle", "Manage inbound phone numbers and map them to the right agents with routing rules.")}
       />
+
+      {loadError && (
+        <div role="alert" className="mx-4 mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-[13px] text-red-700">
+          {loadError}
+        </div>
+      )}
 
       {loading ? (
         <div className="glass-card m-4 flex min-h-0 flex-1 items-center justify-center">

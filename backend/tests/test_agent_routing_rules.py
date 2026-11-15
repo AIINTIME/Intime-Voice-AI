@@ -133,39 +133,107 @@ async def test_reprovision_skips_provisioning_when_number_itself_disabled(monkey
     provision_mock.assert_not_awaited()
 
 
+def _create_db(phone, same=None):
+    """db for create_rule: agent + phone exist; the first db.scalar() (same agent/number/direction) is `same`, later ones the agent name."""
+    db = MagicMock()
+    db.get.side_effect = lambda model, id_: phone if model.__name__ == "PhoneNumber" else object()
+    db.scalar.side_effect = [same, "Other Agent"]
+    return db
+
+
 @pytest.mark.asyncio
-async def test_create_rule_rejects_conflicting_enabled_inbound_rule(monkeypatch):
+async def test_create_rule_rejects_inbound_when_another_agent_has_it_and_names_that_agent(monkeypatch):
     from fastapi import HTTPException
 
     from app.schemas.agent_routing_rule import AgentRoutingRuleCreate
 
-    agent_id, phone_id = uuid.uuid4(), uuid.uuid4()
-    db = MagicMock()
-    db.get.side_effect = lambda model, id_: object() if True else None  # agent + phone both "exist"
-    monkeypatch.setattr(arr, "_conflicting_inbound_rule", lambda *a, **kw: True)
+    phone = _phone()
+    db = _create_db(phone, same=None)
+    monkeypatch.setattr(arr, "_existing_inbound_rule", lambda *a, **kw: _rule(agent_id=uuid.uuid4()))
 
-    payload = AgentRoutingRuleCreate(agent_id=agent_id, phone_number_id=phone_id, direction="inbound", enabled=True)
-
+    payload = AgentRoutingRuleCreate(agent_id=uuid.uuid4(), phone_number_id=phone.id, direction="inbound", enabled=True)
     with pytest.raises(HTTPException) as exc:
         await arr.create_rule(payload, db)
     assert exc.value.status_code == 409
+    assert "Other Agent" in exc.value.detail
+
+
+@pytest.mark.asyncio
+async def test_create_rule_same_agent_repeat_returns_existing_rule_without_duplicate(monkeypatch):
+    from app.schemas.agent_routing_rule import AgentRoutingRuleCreate
+
+    phone = _phone()
+    agent_id = uuid.uuid4()
+    existing = _rule(agent_id=agent_id, phone_number_id=phone.id, livekit_inbound_trunk_id="t", livekit_dispatch_rule_id="d")
+    db = _create_db(phone, same=existing)
+    monkeypatch.setattr(arr, "_to_out", lambda db_, rule: rule)
+
+    payload = AgentRoutingRuleCreate(agent_id=agent_id, phone_number_id=phone.id, direction="inbound", enabled=True)
+    assert await arr.create_rule(payload, db) is existing
+    db.add.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_create_rule_same_agent_unprovisioned_row_gets_provisioned(monkeypatch):
+    from app.schemas.agent_routing_rule import AgentRoutingRuleCreate
+
+    phone = _phone()
+    agent_id = uuid.uuid4()
+    existing = _rule(agent_id=agent_id, phone_number_id=phone.id)  # saved earlier, never reached LiveKit
+    db = _create_db(phone, same=existing)
+    reprov = AsyncMock()
+    monkeypatch.setattr(arr, "_reprovision", reprov)
+    monkeypatch.setattr(arr, "_to_out", lambda db_, rule: rule)
+
+    payload = AgentRoutingRuleCreate(agent_id=agent_id, phone_number_id=phone.id, direction="inbound", enabled=True)
+    await arr.create_rule(payload, db)
+    reprov.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_create_rule_provisioning_failure_leaves_no_row_behind(monkeypatch):
+    from fastapi import HTTPException
+
+    from app.schemas.agent_routing_rule import AgentRoutingRuleCreate
+
+    phone = _phone()
+    db = _create_db(phone, same=None)
+    monkeypatch.setattr(arr, "_existing_inbound_rule", lambda *a, **kw: None)
+    monkeypatch.setattr(arr, "_reprovision", AsyncMock(side_effect=RuntimeError("livekit down")))
+
+    payload = AgentRoutingRuleCreate(agent_id=uuid.uuid4(), phone_number_id=phone.id, direction="inbound", enabled=True)
+    with pytest.raises(HTTPException) as exc:
+        await arr.create_rule(payload, db)
+    assert exc.value.status_code == 502 and "livekit down" in exc.value.detail
+    db.delete.assert_called_once()  # the just-created row is removed again
 
 
 @pytest.mark.asyncio
 async def test_create_rule_allows_conflict_free_outbound_rule_sharing_a_number(monkeypatch):
     from app.schemas.agent_routing_rule import AgentRoutingRuleCreate
 
-    agent_id, phone_id = uuid.uuid4(), uuid.uuid4()
-    phone = _phone(id=phone_id)
-    db = MagicMock()
-    db.get.side_effect = lambda model, id_: phone if model.__name__ == "PhoneNumber" else object()
-    monkeypatch.setattr(arr, "_conflicting_inbound_rule", lambda *a, **kw: (_ for _ in ()).throw(AssertionError("must not check conflict for outbound")))
+    phone = _phone()
+    db = _create_db(phone, same=None)
+    monkeypatch.setattr(arr, "_existing_inbound_rule", lambda *a, **kw: (_ for _ in ()).throw(AssertionError("must not check conflict for outbound")))
     monkeypatch.setattr(arr, "_reprovision", AsyncMock())
-    monkeypatch.setattr(arr, "_to_out", lambda db, rule: rule)
+    monkeypatch.setattr(arr, "_to_out", lambda db_, rule: rule)
 
-    payload = AgentRoutingRuleCreate(agent_id=agent_id, phone_number_id=phone_id, direction="outbound", enabled=True)
-    result = await arr.create_rule(payload, db)
-    assert result is not None
+    payload = AgentRoutingRuleCreate(agent_id=uuid.uuid4(), phone_number_id=phone.id, direction="outbound", enabled=True)
+    assert await arr.create_rule(payload, db) is not None
+    db.add.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_delete_rule_removes_the_row_even_if_livekit_cleanup_fails(monkeypatch):
+    rule = _rule(livekit_inbound_trunk_id="t", livekit_dispatch_rule_id="d")
+    db = MagicMock()
+    db.get.return_value = rule
+    monkeypatch.setattr(arr, "deprovision_inbound_number", AsyncMock(side_effect=RuntimeError("no credentials")))
+
+    await arr.delete_rule(rule.id, db)
+
+    db.delete.assert_called_once_with(rule)
+    db.commit.assert_called()
 
 
 def test_resolve_outbound_caller_number_none_without_agent_id():

@@ -1,3 +1,4 @@
+import logging
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -15,6 +16,8 @@ from app.schemas.agent_routing_rule import (
     AgentRoutingRuleUpdate,
 )
 from app.services.livekit_inbound import deprovision_inbound_number, provision_inbound_number
+
+logger = logging.getLogger("agent_routing_rules")
 
 router = APIRouter(prefix="/api/agent-routing-rules", tags=["agent-routing-rules"])
 
@@ -36,7 +39,7 @@ def _to_out(db: Session, rule: AgentRoutingRule) -> AgentRoutingRuleOut:
     )
 
 
-def _conflicting_inbound_rule(db: Session, phone_number_id: uuid.UUID, exclude_rule_id: uuid.UUID | None) -> bool:
+def _existing_inbound_rule(db: Session, phone_number_id: uuid.UUID, exclude_rule_id: uuid.UUID | None = None):
     """A real technical constraint, not just data hygiene: a phone number's LiveKit dispatch rule
     can only auto-dispatch to one agent, so at most one ENABLED "inbound" rule may exist per
     number at a time. Disabled rules don't count — they have no live LiveKit resources anyway."""
@@ -47,7 +50,20 @@ def _conflicting_inbound_rule(db: Session, phone_number_id: uuid.UUID, exclude_r
     )
     if exclude_rule_id:
         stmt = stmt.where(AgentRoutingRule.id != exclude_rule_id)
-    return db.scalar(stmt) is not None
+    return db.scalar(stmt)
+
+
+def _conflicting_inbound_rule(db: Session, phone_number_id: uuid.UUID, exclude_rule_id: uuid.UUID | None) -> bool:
+    return _existing_inbound_rule(db, phone_number_id, exclude_rule_id) is not None
+
+
+def _conflict_message(db: Session, existing) -> str:
+    name = db.scalar(select(Agent.name).where(Agent.id == existing.agent_id)) if existing is not None else None
+    return f"Inbound calls for this number already go to {name or 'another agent'}. Delete or disable that mapping first."
+
+
+def _is_provisioned(rule) -> bool:
+    return bool(rule.livekit_inbound_trunk_id and rule.livekit_dispatch_rule_id)
 
 
 async def _reprovision(db: Session, rule: AgentRoutingRule, phone: PhoneNumber) -> None:
@@ -86,11 +102,26 @@ async def create_rule(payload: AgentRoutingRuleCreate, db: Session = Depends(get
     phone = db.get(PhoneNumber, payload.phone_number_id)
     if not phone:
         raise HTTPException(status_code=404, detail="Phone number not found")
-    if payload.direction == "inbound" and payload.enabled and _conflicting_inbound_rule(db, payload.phone_number_id, None):
-        raise HTTPException(
-            status_code=409,
-            detail="Another agent already handles inbound calls for this number — disable that rule first.",
+
+    if payload.enabled:
+        # The same agent + number + direction is already mapped and enabled: reuse it instead of adding a duplicate row.
+        same = db.scalar(
+            select(AgentRoutingRule).where(
+                AgentRoutingRule.agent_id == payload.agent_id,
+                AgentRoutingRule.phone_number_id == payload.phone_number_id,
+                AgentRoutingRule.direction == payload.direction,
+                AgentRoutingRule.enabled.is_(True),
+            )
         )
+        if same is not None:
+            if payload.direction == "inbound" and not _is_provisioned(same):
+                await _provision_or_502(db, same, phone)  # an earlier attempt saved the row but never reached LiveKit
+            return _to_out(db, same)
+
+    if payload.direction == "inbound" and payload.enabled:
+        existing = _existing_inbound_rule(db, payload.phone_number_id, None)
+        if existing is not None:
+            raise HTTPException(status_code=409, detail=_conflict_message(db, existing))
 
     rule = AgentRoutingRule(
         agent_id=payload.agent_id,
@@ -102,8 +133,25 @@ async def create_rule(payload: AgentRoutingRuleCreate, db: Session = Depends(get
     db.commit()
     db.refresh(rule)
 
-    await _reprovision(db, rule, phone)
+    try:
+        await _reprovision(db, rule, phone)
+    except Exception as e:
+        # Never leave an enabled inbound row that has no LiveKit line behind: it would block every retry with a 409.
+        logger.exception("ROUTING_RULE_PROVISION_FAILED rule=%s", rule.id)
+        db.rollback()
+        db.delete(rule)
+        db.commit()
+        raise HTTPException(status_code=502, detail=f"Couldn't set up the inbound line in LiveKit: {e}") from e
     return _to_out(db, rule)
+
+
+async def _provision_or_502(db: Session, rule: AgentRoutingRule, phone: PhoneNumber) -> None:
+    try:
+        await _reprovision(db, rule, phone)
+    except Exception as e:
+        logger.exception("ROUTING_RULE_PROVISION_FAILED rule=%s", rule.id)
+        db.rollback()
+        raise HTTPException(status_code=502, detail=f"Couldn't set up the inbound line in LiveKit: {e}") from e
 
 
 @router.patch("/{rule_id}", response_model=AgentRoutingRuleOut)
@@ -119,21 +167,31 @@ async def update_rule(rule_id: uuid.UUID, payload: AgentRoutingRuleUpdate, db: S
         raise HTTPException(status_code=404, detail="Phone number not found")
 
     needs_reprovision = bool({"phone_number_id", "direction", "enabled"} & updates.keys())
+    previous = {field: getattr(rule, field) for field in updates}
     for field, value in updates.items():
         setattr(rule, field, value)
 
     phone = db.get(PhoneNumber, rule.phone_number_id)
-    if rule.direction == "inbound" and rule.enabled and _conflicting_inbound_rule(db, rule.phone_number_id, rule.id):
-        raise HTTPException(
-            status_code=409,
-            detail="Another agent already handles inbound calls for this number — disable that rule first.",
-        )
+    if rule.direction == "inbound" and rule.enabled:
+        existing = _existing_inbound_rule(db, rule.phone_number_id, rule.id)
+        if existing is not None:
+            detail = _conflict_message(db, existing)
+            db.rollback()
+            raise HTTPException(status_code=409, detail=detail)
 
     db.commit()
     db.refresh(rule)
 
     if needs_reprovision:
-        await _reprovision(db, rule, phone)
+        try:
+            await _reprovision(db, rule, phone)
+        except Exception as e:
+            logger.exception("ROUTING_RULE_PROVISION_FAILED rule=%s", rule.id)
+            db.rollback()
+            for field, value in previous.items():  # put the rule back the way it was
+                setattr(rule, field, value)
+            db.commit()
+            raise HTTPException(status_code=502, detail=f"Couldn't set up the inbound line in LiveKit: {e}") from e
     return _to_out(db, rule)
 
 
@@ -144,9 +202,13 @@ async def delete_rule(rule_id: uuid.UUID, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Routing rule not found")
 
     if rule.livekit_inbound_trunk_id or rule.livekit_dispatch_rule_id:
-        await deprovision_inbound_number(
-            trunk_id=rule.livekit_inbound_trunk_id, dispatch_rule_id=rule.livekit_dispatch_rule_id
-        )
+        try:
+            await deprovision_inbound_number(
+                trunk_id=rule.livekit_inbound_trunk_id, dispatch_rule_id=rule.livekit_dispatch_rule_id
+            )
+        except Exception:
+            # LiveKit being unreachable must never keep the mapping alive in our database.
+            logger.exception("ROUTING_RULE_DEPROVISION_FAILED rule=%s", rule.id)
 
     db.delete(rule)
     db.commit()

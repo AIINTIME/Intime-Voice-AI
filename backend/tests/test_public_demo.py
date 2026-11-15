@@ -161,5 +161,27 @@ def test_every_carousel_card_slug_is_a_known_demo_agent():
         assert slug in pd.DEMO_VOICE_AGENTS, slug
     card_prefixes = ("popular-", "industry-", "language-")
     assert {s for s in pd.DEMO_VOICE_AGENTS if s.startswith(card_prefixes)} == set(slugs)
-    assert pd.DEMO_VOICE_AGENTS["language-nepali"] == pd.DEMO_VOICE_AGENTS["language-odia"] == "Agriculture & Citizen Services Advisor"
+    assert pd.DEMO_VOICE_AGENTS["language-odia"] == "Agriculture & Citizen Services Advisor"
+    assert pd.DEMO_VOICE_AGENTS["language-nepali"] == "Tourism & Travel Assistant"
+    assert pd.DEMO_VOICE_AGENTS["popular-womens-safety"] == "Sahosh"
     assert pd.DEMO_VOICE_AGENTS["industry-cars"] == "T4-AUT-01-Car Showroom & Service Advisor"
+
+
+class _A:
+    def __init__(self, name):
+        self.name = name
+
+
+@pytest.mark.parametrize(
+    "stored",
+    ["Agriculture & Citizen Services Advisor", "Agriculture  &  Citizen Services Advisor", "Agriculture & Citizen Services Advisor ",
+     "agriculture & citizen services advisor", "Agriculture\u00a0& Citizen Services Advisor", "Agriculture &amp; Citizen Services Advisor"],
+)
+def test_agent_names_match_despite_invisible_differences(stored):
+    other = _A("Something Else")
+    assert pd.match_agent_name(["Agriculture & Citizen Services Advisor"], [other, _A(stored)]).name == stored
+
+
+def test_curly_apostrophe_and_no_match():
+    assert pd.match_agent_name(["Women's Safety"], [_A("Women\u2019s Safety")]) is not None
+    assert pd.match_agent_name(["Sahosh"], [_A("Sahosh Two")]) is None

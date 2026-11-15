@@ -149,6 +149,21 @@ async def unregister_outbound_number(provider: str | None, number: str) -> None:
     await _update_outbound_trunk_numbers(provider, number, add=False)
 
 
+def inbound_number_forms(number: str) -> list[str]:
+    """Every way a carrier may present the dialled number, so the LiveKit inbound trunk matches whichever arrives:
+    "+918064269926", "918064269926" (no plus) and the national form "08064269926" / "8064269926"."""
+    from app.services.dial_codes import dial_code_of
+
+    plus = "+" + (number or "").lstrip("+")
+    digits = plus[1:]
+    forms = [plus, digits]
+    code = dial_code_of(plus)
+    if code and digits.startswith(code) and len(digits) > len(code):
+        national = digits[len(code):]
+        forms += [national, "0" + national]
+    return list(dict.fromkeys(forms))
+
+
 async def provision_inbound_number(*, number: str, routing_rule_id: uuid.UUID, label: str | None) -> tuple[str, str]:
     """Creates a real SIP inbound trunk for `number`, then a dispatch rule that auto-dispatches
     our worker into a fresh room per call, with this AgentRoutingRule's own id embedded as job
@@ -165,29 +180,39 @@ async def provision_inbound_number(*, number: str, routing_rule_id: uuid.UUID, l
             api.CreateSIPInboundTrunkRequest(
                 trunk=api.SIPInboundTrunkInfo(
                     name=label or f"omnibound-inbound-{number}",
-                    numbers=[number],
+                    numbers=inbound_number_forms(number),
                 )
             )
         )
-        logger.info("LIVEKIT_INBOUND_TRUNK_CREATED number=%s trunk_id=%s", number, trunk.sip_trunk_id)
-
-        rule = await lk_api.sip.create_sip_dispatch_rule(
-            api.CreateSIPDispatchRuleRequest(
-                rule=api.SIPDispatchRule(
-                    dispatch_rule_individual=api.SIPDispatchRuleIndividual(room_prefix="call-in-")
-                ),
-                trunk_ids=[trunk.sip_trunk_id],
-                name=label or f"omnibound-inbound-rule-{number}",
-                room_config=api.RoomConfiguration(
-                    agents=[
-                        api.RoomAgentDispatch(
-                            agent_name=LIVEKIT_AGENT_NAME,
-                            metadata=json.dumps({"routing_rule_id": str(routing_rule_id)}),
-                        )
-                    ]
-                ),
-            )
+        logger.info(
+            "LIVEKIT_INBOUND_TRUNK_CREATED number=%s forms=%s trunk_id=%s",
+            number, inbound_number_forms(number), trunk.sip_trunk_id,
         )
+
+        try:
+            rule = await lk_api.sip.create_sip_dispatch_rule(
+                api.CreateSIPDispatchRuleRequest(
+                    rule=api.SIPDispatchRule(
+                        dispatch_rule_individual=api.SIPDispatchRuleIndividual(room_prefix="call-in-")
+                    ),
+                    trunk_ids=[trunk.sip_trunk_id],
+                    name=label or f"omnibound-inbound-rule-{number}",
+                    room_config=api.RoomConfiguration(
+                        agents=[
+                            api.RoomAgentDispatch(
+                                agent_name=LIVEKIT_AGENT_NAME,
+                                metadata=json.dumps({"routing_rule_id": str(routing_rule_id)}),
+                            )
+                        ]
+                    ),
+                )
+            )
+        except Exception:
+            try:  # a trunk with no dispatch rule can never route a call; do not leave it behind
+                await lk_api.sip.delete_sip_trunk(api.DeleteSIPTrunkRequest(sip_trunk_id=trunk.sip_trunk_id))
+            except Exception:
+                logger.exception("LIVEKIT_INBOUND_TRUNK_CLEANUP_FAILED trunk_id=%s", trunk.sip_trunk_id)
+            raise
         logger.info(
             "LIVEKIT_INBOUND_DISPATCH_RULE_CREATED number=%s rule_id=%s", number, rule.sip_dispatch_rule_id
         )

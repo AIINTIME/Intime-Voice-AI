@@ -270,7 +270,7 @@ DEMO_VOICE_AGENTS.update({
     "popular-interviewer": "AI Interviewer",
     "popular-order-taking": "AI Order Taking Executive",
     "popular-sales": "AI Sales Executive",
-    "popular-womens-safety": "Women's Safety & Assistance Agent",
+    "popular-womens-safety": "Sahosh",
     "popular-receptionist": "AI Receptionist",
     # By Industry
     "industry-healthcare": "Patient Care Coordinator",
@@ -286,14 +286,29 @@ DEMO_VOICE_AGENTS.update({
     "language-bhojpuri": "Local Commerce Executive",
     "language-thai": "Hotel & Guest Relations Executive",
     "language-odia": "Agriculture & Citizen Services Advisor",
-    "language-nepali": "Agriculture & Citizen Services Advisor",
+    "language-nepali": "Tourism & Travel Assistant",
 })
 
 # Extra spellings of an agent name that are also accepted (agent names are typed by hand in Agent Studio).
 _NAME_ALIASES: dict[str, list[str]] = {
     "admissions": ["Admission Advisior", "Admissions Agent"],
-    "popular-womens-safety": ["Women’s Safety & Assistance Agent"],  # curly apostrophe
 }
+
+
+def normalize_agent_name(name: str) -> str:
+    """Names typed by hand differ in invisible ways: case, doubled / trailing / non-breaking spaces, curly quotes, "&amp;"."""
+    s = (name or "").replace(" ", " ").replace("’", "'").replace("‘", "'").replace("&amp;", "&")
+    return re.sub(r"\s+", " ", s).strip().casefold()
+
+
+def match_agent_name(wanted: list[str], agents) -> "Agent | None":
+    """The agent whose name equals one of `wanted` (exact first, then ignoring the invisible differences above)."""
+    agents = list(agents)
+    for a in agents:
+        if a.name in wanted:
+            return a
+    keys = {normalize_agent_name(w) for w in wanted}
+    return next((a for a in agents if normalize_agent_name(a.name) in keys), None)
 
 
 def _resolve_voice_agent_id(slug: str) -> uuid.UUID | None:
@@ -310,9 +325,13 @@ def _resolve_voice_agent_id(slug: str) -> uuid.UUID | None:
                 agent = None
             if agent is not None and agent.deleted_at is None and agent.status == "active":
                 return agent.id
-        agent = db.scalars(
-            select(Agent).where(Agent.name.in_(names), Agent.deleted_at.is_(None), Agent.status == "active")
-        ).first()
+        active = list(db.scalars(select(Agent).where(Agent.deleted_at.is_(None), Agent.status == "active")))
+        agent = match_agent_name(names, active)
+        if agent is None:
+            import difflib
+
+            close = difflib.get_close_matches(names[0], [a.name for a in active], n=5, cutoff=0.4)
+            logger.error("Voice demo %r: no active agent named %r. Closest active names: %r", slug, names, close)
         return agent.id if agent else None
     finally:
         db.close()
