@@ -66,6 +66,12 @@ class NumberProvider(ABC):
     @abstractmethod
     async def purchase(self, number: str) -> PurchaseResult: ...
 
+    async def attach_inbound(self, number: str) -> str | None:
+        """Makes sure the carrier sends calls for `number` to LiveKit (used when the number is mapped for inbound
+        calls, so numbers bought earlier or added by hand work too). Safe to repeat. Returns a short warning for the
+        user when it could not be confirmed, else None. Carriers with nothing to do keep this default."""
+        return None
+
     def require_config(self) -> None:
         missing = self.missing_config()
         if missing:

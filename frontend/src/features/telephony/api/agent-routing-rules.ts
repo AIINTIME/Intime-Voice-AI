@@ -13,6 +13,8 @@ export interface AgentRoutingRuleRecord {
   /** True once this rule has real LiveKit inbound resources behind it — only ever true for
    *  direction "inbound"; an "outbound" rule works the moment it's saved, nothing to provision. */
   provisioned: boolean;
+  /** Set on the response to a save when the rule is saved but a carrier/LiveKit follow-up step could not be confirmed. */
+  warning?: string | null;
   createdAt: string;
   updatedAt: string;
 }

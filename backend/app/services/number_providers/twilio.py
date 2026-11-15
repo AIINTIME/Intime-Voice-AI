@@ -112,6 +112,35 @@ class TwilioProvider(NumberProvider):
                     )
         return results[:limit]
 
+    async def attach_inbound(self, number: str) -> str | None:
+        """Twilio: the number must be on the Elastic SIP Trunk (TWILIO_SIP_TRUNK_SID) whose origination URI is LiveKit.
+        Already on it -> nothing to do; otherwise add it now."""
+        if not (settings.twilio_account_sid and settings.twilio_auth_token):
+            return None
+        if not settings.twilio_sip_trunk_sid:
+            return f"TWILIO_SIP_TRUNK_SID isn't set on the server, so inbound calls to {number} won't reach LiveKit."
+        trunk = f"{TRUNKING}/{settings.twilio_sip_trunk_sid}/PhoneNumbers"
+        try:
+            async with httpx.AsyncClient(timeout=TIMEOUT, auth=self._auth()) as client:
+                r = await client.get(trunk, params={"PageSize": 1000})
+                if r.status_code < 400 and any(p.get("phone_number") == number for p in r.json().get("phone_numbers", [])):
+                    return None  # already on the trunk
+                found = await client.get(
+                    f"{API}/Accounts/{settings.twilio_account_sid}/IncomingPhoneNumbers.json", params={"PhoneNumber": number}
+                )
+                if found.status_code >= 400:
+                    return error_message(found, f"Couldn't look up {number} in your Twilio account")
+                sids = [p.get("sid") for p in found.json().get("incoming_phone_numbers", []) if p.get("sid")]
+                if not sids:
+                    return f"{number} isn't in your Twilio account, so it can't be added to the SIP trunk."
+                a = await client.post(trunk, data={"PhoneNumberSid": sids[0]})
+                if a.status_code >= 400:
+                    return error_message(a, f"Couldn't add {number} to your Twilio SIP trunk")
+                logger.info("TWILIO_NUMBER_ATTACHED number=%s sid=%s", number, sids[0])
+                return None
+        except (httpx.HTTPError, ValueError) as e:
+            return f"Couldn't check or add {number} on Twilio: {e}"
+
     async def purchase(self, number: str) -> PurchaseResult:
         self.require_config()
         async with httpx.AsyncClient(timeout=TIMEOUT, auth=self._auth()) as client:

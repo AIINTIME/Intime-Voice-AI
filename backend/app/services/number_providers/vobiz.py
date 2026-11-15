@@ -79,6 +79,37 @@ class VobizProvider(NumberProvider):
             )
         return results[:limit]
 
+    async def attach_inbound(self, number: str) -> str | None:
+        """Vobiz: the number must be attached to the inbound trunk group (VOBIZ_TRUNK_GROUP_ID) whose destination is
+        LiveKit. Already attached -> nothing to do; otherwise attach it now."""
+        if not (settings.vobiz_auth_id and settings.vobiz_auth_token):
+            return None
+        try:
+            async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+                r = await client.get(f"{BASE_URL}/Account/{settings.vobiz_auth_id}/numbers", headers=self._headers())
+                if r.status_code < 400:
+                    body = r.json()
+                    items = body if isinstance(body, list) else (body.get("items") or body.get("data") or [])
+                    for it in items:
+                        if (it.get("e164") or it.get("phone_number") or it.get("number")) == number and it.get("trunk_group_id"):
+                            return None  # already attached to a Vobiz trunk group
+                if not settings.vobiz_trunk_group_id:
+                    return (
+                        f"{number} isn't attached to a Vobiz trunk, and VOBIZ_TRUNK_GROUP_ID isn't set on the server, "
+                        "so inbound calls won't reach LiveKit. Set it, or attach the number to your inbound trunk in Vobiz."
+                    )
+                a = await client.post(
+                    f"{BASE_URL}/Account/{settings.vobiz_auth_id}/numbers/{quote(number, safe='')}/assign",
+                    json={"trunk_group_id": settings.vobiz_trunk_group_id},
+                    headers=self._headers(),
+                )
+                if a.status_code >= 400:
+                    return error_message(a, f"Couldn't attach {number} to your Vobiz trunk")
+                logger.info("VOBIZ_NUMBER_ATTACHED number=%s", number)
+                return None
+        except (httpx.HTTPError, ValueError) as e:
+            return f"Couldn't check or attach {number} on Vobiz: {e}"
+
     async def purchase(self, number: str) -> PurchaseResult:
         self.require_config()
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:

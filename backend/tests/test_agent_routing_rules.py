@@ -166,6 +166,7 @@ async def test_create_rule_same_agent_repeat_returns_existing_rule_without_dupli
     agent_id = uuid.uuid4()
     existing = _rule(agent_id=agent_id, phone_number_id=phone.id, livekit_inbound_trunk_id="t", livekit_dispatch_rule_id="d")
     db = _create_db(phone, same=existing)
+    monkeypatch.setattr(arr, "_carrier_ready", AsyncMock(return_value=None))
     monkeypatch.setattr(arr, "_to_out", lambda db_, rule: rule)
 
     payload = AgentRoutingRuleCreate(agent_id=agent_id, phone_number_id=phone.id, direction="inbound", enabled=True)
@@ -181,6 +182,7 @@ async def test_create_rule_same_agent_unprovisioned_row_gets_provisioned(monkeyp
     agent_id = uuid.uuid4()
     existing = _rule(agent_id=agent_id, phone_number_id=phone.id)  # saved earlier, never reached LiveKit
     db = _create_db(phone, same=existing)
+    monkeypatch.setattr(arr, "_carrier_ready", AsyncMock(return_value=None))
     reprov = AsyncMock()
     monkeypatch.setattr(arr, "_reprovision", reprov)
     monkeypatch.setattr(arr, "_to_out", lambda db_, rule: rule)
@@ -214,6 +216,7 @@ async def test_create_rule_allows_conflict_free_outbound_rule_sharing_a_number(m
 
     phone = _phone()
     db = _create_db(phone, same=None)
+    monkeypatch.setattr(arr, "_carrier_ready", AsyncMock(return_value=None))
     monkeypatch.setattr(arr, "_existing_inbound_rule", lambda *a, **kw: (_ for _ in ()).throw(AssertionError("must not check conflict for outbound")))
     monkeypatch.setattr(arr, "_reprovision", AsyncMock())
     monkeypatch.setattr(arr, "_to_out", lambda db_, rule: rule)
@@ -323,3 +326,68 @@ async def test_reprovision_removes_the_new_livekit_line_if_saving_its_ids_fails(
     with pytest.raises(RuntimeError):
         await arr._reprovision(db, rule, phone)
     deprov.assert_awaited_once_with(trunk_id="trunk-9", dispatch_rule_id="dispatch-9")
+
+
+
+# ---------- carrier step after a mapping is saved ----------
+
+
+def _carrier_phone(provider="vobiz", enabled=True):
+    return _phone(provider=provider, enabled=enabled, number="+918064269926")
+
+
+@pytest.mark.asyncio
+async def test_carrier_ready_inbound_attaches_the_number_at_its_carrier(monkeypatch):
+    provider = MagicMock()
+    provider.attach_inbound = AsyncMock(return_value=None)
+    get = MagicMock(return_value=provider)
+    monkeypatch.setattr(arr, "get_provider", get)
+
+    assert await arr._carrier_ready(_rule(direction="inbound"), _carrier_phone("twilio")) is None
+    get.assert_called_once_with("twilio")
+    provider.attach_inbound.assert_awaited_once_with("+918064269926")
+
+
+@pytest.mark.asyncio
+async def test_carrier_ready_outbound_registers_the_number_on_the_livekit_outbound_trunk(monkeypatch):
+    register = AsyncMock(return_value=None)
+    monkeypatch.setattr(arr, "register_outbound_number", register)
+
+    assert await arr._carrier_ready(_rule(direction="outbound"), _carrier_phone("vobiz")) is None
+    register.assert_awaited_once_with("vobiz", "+918064269926")
+
+
+@pytest.mark.asyncio
+async def test_carrier_ready_skips_manual_numbers_and_disabled_rules(monkeypatch):
+    monkeypatch.setattr(arr, "get_provider", MagicMock(side_effect=AssertionError("must not be called")))
+    monkeypatch.setattr(arr, "register_outbound_number", AsyncMock(side_effect=AssertionError("must not be called")))
+
+    assert await arr._carrier_ready(_rule(direction="inbound"), _carrier_phone(provider=None)) is None
+    assert await arr._carrier_ready(_rule(direction="inbound", enabled=False), _carrier_phone()) is None
+    assert await arr._carrier_ready(_rule(direction="outbound"), _carrier_phone(enabled=False)) is None
+
+
+@pytest.mark.asyncio
+async def test_carrier_ready_failure_becomes_a_warning_not_an_error(monkeypatch):
+    provider = MagicMock()
+    provider.attach_inbound = AsyncMock(side_effect=RuntimeError("boom"))
+    monkeypatch.setattr(arr, "get_provider", MagicMock(return_value=provider))
+
+    warning = await arr._carrier_ready(_rule(direction="inbound"), _carrier_phone())
+    assert warning and "boom" in warning
+
+
+@pytest.mark.asyncio
+async def test_create_rule_returns_the_carrier_warning(monkeypatch):
+    from app.schemas.agent_routing_rule import AgentRoutingRuleCreate
+
+    phone = _phone()
+    db = _create_db(phone, same=None)
+    monkeypatch.setattr(arr, "_existing_inbound_rule", lambda *a, **kw: None)
+    monkeypatch.setattr(arr, "_reprovision", AsyncMock())
+    monkeypatch.setattr(arr, "_carrier_ready", AsyncMock(return_value="attach it in Vobiz"))
+    monkeypatch.setattr(arr, "_to_out", lambda db_, rule: rule)
+
+    payload = AgentRoutingRuleCreate(agent_id=uuid.uuid4(), phone_number_id=phone.id, direction="inbound", enabled=True)
+    out = await arr.create_rule(payload, db)
+    assert out.warning == "attach it in Vobiz"

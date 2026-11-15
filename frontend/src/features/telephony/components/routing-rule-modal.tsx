@@ -57,23 +57,32 @@ function RoutingRuleForm({
     setSaving(true);
     setError(null);
     try {
+      const warnings: string[] = [];
+      const note = (rule: AgentRoutingRuleRecord) => {
+        if (rule.warning) warnings.push(rule.warning);
+      };
       if (editingRule) {
         if (direction === "both") {
           // Keep this rule as inbound and add the matching outbound one.
-          await updateAgentRoutingRule(editingRule.id, { agentId, phoneNumberId, direction: "inbound", enabled });
-          await createAgentRoutingRule({ agentId, phoneNumberId, direction: "outbound", enabled });
+          note(await updateAgentRoutingRule(editingRule.id, { agentId, phoneNumberId, direction: "inbound", enabled }));
+          note(await createAgentRoutingRule({ agentId, phoneNumberId, direction: "outbound", enabled }));
         } else {
-          await updateAgentRoutingRule(editingRule.id, { agentId, phoneNumberId, direction, enabled });
+          note(await updateAgentRoutingRule(editingRule.id, { agentId, phoneNumberId, direction, enabled }));
         }
       } else if (direction === "both") {
         // Inbound first: it is the one that can be refused (the number already has an inbound agent, or the
         // LiveKit line can't be set up), so a refusal leaves no half-saved outbound rule behind.
-        await createAgentRoutingRule({ agentId, phoneNumberId, direction: "inbound", enabled });
-        await createAgentRoutingRule({ agentId, phoneNumberId, direction: "outbound", enabled });
+        note(await createAgentRoutingRule({ agentId, phoneNumberId, direction: "inbound", enabled }));
+        note(await createAgentRoutingRule({ agentId, phoneNumberId, direction: "outbound", enabled }));
       } else {
-        await createAgentRoutingRule({ agentId, phoneNumberId, direction, enabled });
+        note(await createAgentRoutingRule({ agentId, phoneNumberId, direction, enabled }));
       }
       onSaved();
+      if (warnings.length > 0) {
+        // Saved, but the carrier/LiveKit step could not be confirmed: keep the dialog open so the message is read.
+        setError(`Saved, but: ${Array.from(new Set(warnings)).join(" ")}`);
+        return;
+      }
       onClose();
     } catch (e) {
       setError(extractErrorDetail(e) ?? t("telephony.agentMapping.saveError", "Couldn't save this rule."));

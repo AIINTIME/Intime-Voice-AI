@@ -15,7 +15,8 @@ from app.schemas.agent_routing_rule import (
     AgentRoutingRuleOut,
     AgentRoutingRuleUpdate,
 )
-from app.services.livekit_inbound import deprovision_inbound_number, provision_inbound_number
+from app.services.livekit_inbound import deprovision_inbound_number, provision_inbound_number, register_outbound_number
+from app.services.number_providers import NumberProviderError, get_provider
 
 logger = logging.getLogger("agent_routing_rules")
 
@@ -60,6 +61,30 @@ def _conflicting_inbound_rule(db: Session, phone_number_id: uuid.UUID, exclude_r
 def _conflict_message(db: Session, existing) -> str:
     name = db.scalar(select(Agent.name).where(Agent.id == existing.agent_id)) if existing is not None else None
     return f"Inbound calls for this number already go to {name or 'another agent'}. Delete or disable that mapping first."
+
+
+async def _carrier_ready(rule: AgentRoutingRule, phone: PhoneNumber) -> str | None:
+    """After a mapping is saved, make the carrier side ready too, so a number bought earlier or added by hand works
+    like one bought in the app: inbound -> the carrier sends the number's calls to LiveKit (attach to its trunk);
+    outbound -> the number is on the carrier's LiveKit outbound trunk. Safe to repeat. Never fails the save: returns
+    a warning for the user, or None. Numbers with no carrier recorded (added by hand) are skipped."""
+    if not (rule.enabled and phone.enabled and phone.provider):
+        return None
+    try:
+        if rule.direction == "inbound":
+            return await get_provider(phone.provider).attach_inbound(phone.number)
+        return await register_outbound_number(phone.provider, phone.number)
+    except NumberProviderError as e:
+        return e.message
+    except Exception as e:
+        logger.exception("ROUTING_RULE_CARRIER_STEP_FAILED rule=%s", rule.id)
+        return f"Saved, but couldn't finish the carrier setup for {phone.number}: {e}"
+
+
+def _with_warning(out, warning: str | None):
+    if warning:
+        out.warning = warning
+    return out
 
 
 def _is_provisioned(rule) -> bool:
@@ -128,7 +153,7 @@ async def create_rule(payload: AgentRoutingRuleCreate, db: Session = Depends(get
         if same is not None:
             if payload.direction == "inbound" and not _is_provisioned(same):
                 await _provision_or_502(db, same, phone)  # an earlier attempt saved the row but never reached LiveKit
-            return _to_out(db, same)
+            return _with_warning(_to_out(db, same), await _carrier_ready(same, phone))
 
     if payload.direction == "inbound" and payload.enabled:
         existing = _existing_inbound_rule(db, payload.phone_number_id, None)
@@ -154,7 +179,7 @@ async def create_rule(payload: AgentRoutingRuleCreate, db: Session = Depends(get
         db.delete(rule)
         db.commit()
         raise HTTPException(status_code=502, detail=f"Couldn't set up the inbound line in LiveKit: {e}") from e
-    return _to_out(db, rule)
+    return _with_warning(_to_out(db, rule), await _carrier_ready(rule, phone))
 
 
 async def _provision_or_502(db: Session, rule: AgentRoutingRule, phone: PhoneNumber) -> None:
@@ -204,7 +229,7 @@ async def update_rule(rule_id: uuid.UUID, payload: AgentRoutingRuleUpdate, db: S
                 setattr(rule, field, value)
             db.commit()
             raise HTTPException(status_code=502, detail=f"Couldn't set up the inbound line in LiveKit: {e}") from e
-    return _to_out(db, rule)
+    return _with_warning(_to_out(db, rule), await _carrier_ready(rule, phone) if needs_reprovision else None)
 
 
 @router.delete("/{rule_id}", status_code=204)

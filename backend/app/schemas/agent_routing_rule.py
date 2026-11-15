@@ -33,6 +33,9 @@ class AgentRoutingRuleOut(CamelModel):
     # direction="inbound"; an "outbound" rule has nothing to provision, so is never "provisioned"
     # in this sense (it just works the moment it's saved).
     provisioned: bool
+    # Set on the response to a save when the rule is saved but a follow-up step (attaching the number to the carrier's
+    # trunk, adding it to LiveKit's outbound trunk) could not be confirmed. Never stored.
+    warning: str | None = None
     created_at: datetime
     updated_at: datetime
 
