@@ -125,7 +125,7 @@ jobs:
             # files present in the archive — it never deletes files that were removed or renamed
             # in git — so without this, stale files from old commits (e.g. pre-refactor source
             # under old paths) pile up on disk and get mixed into the build alongside the current
-            # commit's files, confusing module resolution during `next build`.
+            # commit's files, confusing module resolution during next build.
             find . -mindepth 1 -delete
 
             tar -xzf /tmp/intime-voice-ai-release.tar.gz
