@@ -15,6 +15,7 @@ const PAGES = {
   "/use-cases/collections": "use-case-collections",
   "/use-cases/appointment-booking": "use-case-appointment-booking",
   "/use-cases/order-status": "use-case-order-status",
+  "/ai-agent-studio": "ai-agent-studio",
 } as const;
 
 export const LANDING_PAGES: Record<string, string> = PAGES;
@@ -40,6 +41,7 @@ export const LANDING_LASTMOD = {
   "/use-cases/collections": "2026-11-15",
   "/use-cases/appointment-booking": "2026-11-15",
   "/use-cases/order-status": "2026-11-15",
+  "/ai-agent-studio": "2026-11-16",
 } as const satisfies Record<keyof typeof PAGES, string>;
 
 /** Reverse map: file name -> clean URL. */

@@ -18,7 +18,7 @@
   var ctaLabel = 'Get Started';
 
   // Is someone logged in? The app (same origin) keeps its login under this key in localStorage.
-  // <html class="hh-authed"> makes the CSS show "Get Started" and hide "Log in" / "Sign up".
+  // <html class="hh-authed"> makes the CSS show "Get Started" and hide "Log in" / "Request Demo".
   function syncAuthState() {
     var authed = false;
     ctaLabel = 'Get Started';
@@ -40,7 +40,7 @@
     if (!el || el.tagName !== 'A' && el.tagName !== 'BUTTON') return null;
     var item = el.getAttribute('data-track-item');
     if (item === 'log_in_cta') return LOGIN;
-    if (item === 'sign_up_nav' || item === 'sign_up_cta') return SIGNUP; // navbar clone / footer "Sign up"
+    if (item === 'sign_up_cta') return SIGNUP; // the "Get started now" section's "Sign up"
     if (item === 'get_started_cta') return DASHBOARD; // navbar CTA, labelled in hi-hello-buttons.css
     if ((el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase() === 'get started') return DASHBOARD;
     return null;
@@ -66,23 +66,25 @@
     }
   }
 
-  // Navbar "Sign up": a clone of the "Get Started" button, placed between it and "Log in" (desktop, like Log in).
+  // Navbar "Request Demo" (it replaced "Sign up"): a clone of the "Get Started" button, placed between it and "Log in" (desktop, like
+  // Log in). It opens the contact page, which is part of the website, so the link stays relative.
   // Injected after hydration so React's own tree is untouched; re-added if React re-renders the navbar.
-  function addSignUp() {
+  var REQUEST_DEMO = '/contact-sales';
+  function addRequestDemo() {
     var login = document.querySelector('header a[data-track-item="log_in_cta"]');
     var gs = document.querySelector('header a[data-track-item="get_started_cta"]');
     if (!login || !gs) return;
     var slot = login.parentElement; // the "hidden xl:block" wrapper around Log in
     if (!slot || !slot.parentElement) return;
-    if (slot.parentElement.querySelector('a[data-hh-signup]')) return;
+    if (slot.parentElement.querySelector('a[data-hh-request-demo]')) return;
     var a = gs.cloneNode(false);
     a.removeAttribute('aria-label');
     a.removeAttribute('data-hh-cta-label');
     a.removeAttribute('target');
-    a.setAttribute('href', SIGNUP);
-    a.setAttribute('data-track-item', 'sign_up_nav');
-    a.setAttribute('data-hh-signup', '');
-    a.textContent = 'Sign up';
+    a.setAttribute('href', REQUEST_DEMO);
+    a.setAttribute('data-track-item', 'request_demo_nav');
+    a.setAttribute('data-hh-request-demo', '');
+    a.textContent = 'Request Demo';
     slot.parentElement.insertBefore(a, slot);
   }
 
@@ -107,16 +109,16 @@
   function schedule() {
     if (pending) return;
     pending = true;
-    requestAnimationFrame(function () { pending = false; fixLinks(); addSignUp(); addLogOut(); });
+    requestAnimationFrame(function () { pending = false; fixLinks(); addRequestDemo(); addLogOut(); });
   }
-  fixLinks(); addSignUp(); addLogOut();
-  // "Log out" and "Sign up" are also in the page's HTML. If the page's own code redraws the navbar and drops them, put them back
+  fixLinks(); addRequestDemo(); addLogOut();
+  // "Log out" and "Request Demo" are also in the page's HTML. If the page's own code redraws the navbar and drops them, put them back
   // straight away (this observer's callback runs before the next paint), so a visitor never sees a button vanish and return.
   new MutationObserver(function () {
     if (!document.querySelector('a[data-hh-logout]')) addLogOut();
-    if (!document.querySelector('a[data-hh-signup]')) addSignUp();
+    if (!document.querySelector('a[data-hh-request-demo]')) addRequestDemo();
   }).observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener('DOMContentLoaded', function () { fixLinks(); addSignUp(); addLogOut(); });
+  document.addEventListener('DOMContentLoaded', function () { fixLinks(); addRequestDemo(); addLogOut(); });
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
 
   document.addEventListener('click', function (e) {
