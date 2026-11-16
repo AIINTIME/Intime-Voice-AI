@@ -9,6 +9,7 @@ import {
   listCountries,
   validateBulkCallCsv,
   placeBulkCalls,
+  SAMPLE_BULK_CALL_CSV,
   type CountryOption,
   type BulkCallRowValidation,
   type BulkCallRowResult,
@@ -174,7 +175,15 @@ export function BulkCallFromCsvModal({ open, onClose }: { open: boolean; onClose
             )}
           </label>
 
-          {error && <p className="text-xs text-status-danger">{error}</p>}
+          <a
+            href={`data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE_BULK_CALL_CSV)}`}
+            download="bulk-call-sample.csv"
+            className="text-xs font-medium text-accent-blue-600 underline dark:text-accent-blue-300"
+          >
+            {t("calls.bulkCallModal.downloadSample", "Download a sample CSV")}
+          </a>
+
+          {error && <p role="alert" className="text-xs text-status-danger">{error}</p>}
         </div>
       )}
 
@@ -218,7 +227,8 @@ export function BulkCallFromCsvModal({ open, onClose }: { open: boolean; onClose
                   .filter((r) => !r.valid)
                   .map((r) => (
                     <tr key={r.rowIndex} className="border-t border-ink/10 dark:border-white/10">
-                      <td className="px-3 py-2 text-ink dark:text-ink-dark">{r.rowIndex + 1}</td>
+                      {/* +2: row 1 of the spreadsheet is the header line, so the first data row is row 2 */}
+                      <td className="px-3 py-2 text-ink dark:text-ink-dark">{r.rowIndex + 2}</td>
                       <td className="px-3 py-2 text-ink dark:text-ink-dark">{r.phone}</td>
                       <td className="px-3 py-2 text-status-danger-text dark:text-status-danger">{r.error}</td>
                     </tr>

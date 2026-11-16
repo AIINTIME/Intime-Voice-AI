@@ -25,14 +25,32 @@ export interface BulkCallValidationResponse {
   results: BulkCallRowValidation[];
 }
 
+/** Turns a failed response body into the human message (FastAPI sends {detail: string | {message} | [{msg}]}). */
+function errorMessageFromBody(body: string): string {
+  try {
+    const parsed = JSON.parse(body);
+    if (typeof parsed.detail === "string") return parsed.detail;
+    if (parsed.detail?.message) return parsed.detail.message;
+    if (Array.isArray(parsed.detail)) {
+      return parsed.detail.map((d: { msg?: string }) => d.msg).filter(Boolean).join("; ") || body;
+    }
+  } catch {
+    // not JSON: fall through to the raw text
+  }
+  return body;
+}
+
 export async function validateBulkCallCsv(file: File, country: string): Promise<BulkCallValidationResponse> {
   const formData = new FormData();
   formData.append("file", file);
   formData.append("country", country);
   const res = await fetch(`${API_BASE_URL}/api/outbound/bulk-validate`, { method: "POST", body: formData });
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) throw new Error(errorMessageFromBody(await res.text()));
   return res.json();
 }
+
+/** A tiny example file the user can download, so the column names are right the first time. */
+export const SAMPLE_BULK_CALL_CSV = "phone,name,email,tags\n9876543210,Asha Rao,asha@example.com,vip\n9123456780,Ben Thomas,,lead\n";
 
 export interface BulkCallRowResult {
   rowIndex: number;
