@@ -11,11 +11,11 @@ import { createScenario, type RegressionScenarioRecord } from "@/features/agent-
 import { Spinner } from "@/components/ui/loader";
 
 const inputClass =
-  "w-full rounded-[14px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2.5 text-[14px] text-ink shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] outline-none transition-[border-color,box-shadow,background-color] placeholder:text-ink-muted/70 focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:placeholder:text-ink-dark-muted dark:focus:bg-white/10";
+  "w-full rounded-[14px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2.5 text-[14px] text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] outline-none transition-[border-color,box-shadow,background-color] placeholder:text-ink-muted/70 focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:placeholder:text-ink-dark-muted dark:focus:bg-white/10";
 
 function FieldLabel({ children, required }: { children: React.ReactNode; required?: boolean }) {
   return (
-    <label className="mb-1.5 block text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
+    <label className="mb-1.5 block text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted">
       {children}
       {required && <span className="ml-1 text-status-danger-text dark:text-status-danger">*</span>}
     </label>
@@ -184,7 +184,7 @@ export function NewScenarioModal({
         >
           {/* header */}
           <div className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-4 dark:border-white/10">
-            <span className="glass-tile flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl shadow-[0_10px_24px_rgba(37,99,235,0.18),inset_0_1px_0_#fff] dark:shadow-none">
+            <span className="glass-tile flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff] dark:shadow-none">
               <ClipboardList size={24} />
             </span>
             <div className="min-w-0 flex-1">
@@ -199,7 +199,7 @@ export function NewScenarioModal({
               type="button"
               onClick={close}
               aria-label={t("common.close", "Close")}
-              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
             >
               <X size={20} />
             </button>
@@ -237,7 +237,7 @@ export function NewScenarioModal({
               </p>
             )}
             {selectedCall && turns.length > 0 && (
-              <div className="scrollbar-thin flex max-h-48 flex-col gap-1.5 overflow-y-auto rounded-2xl border border-white bg-white/60 p-2 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+              <div className="scrollbar-thin flex max-h-48 flex-col gap-1.5 overflow-y-auto rounded-2xl border border-white bg-white/60 p-2 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
                 <p className="px-1 text-xs text-ink-muted dark:text-ink-dark-muted">
                   {t("agentStudio.newScenarioModal.clickCallerTurn", "Click a caller line to use it as this scenario's question")}
                 </p>
@@ -298,7 +298,7 @@ export function NewScenarioModal({
               <button
                 type="button"
                 onClick={close}
-                className="h-11 rounded-[14px] px-5 text-[13.5px] font-semibold text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                className="h-11 rounded-[14px] px-5 text-[13.5px] font-semibold text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
               >
                 {t("common.cancel", "Cancel")}
               </button>
@@ -306,7 +306,7 @@ export function NewScenarioModal({
                 type="button"
                 onClick={handleSave}
                 disabled={!canSave || saving}
-                className="flex h-11 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-6 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
+                className="flex h-11 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-6 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
               >
                 {saving && <Spinner size={15} className="!border-white/30 !border-t-white" />}
                 {saving ? t("common.saving", "Saving...") : t("agentStudio.newScenarioModal.create", "Create Scenario")}

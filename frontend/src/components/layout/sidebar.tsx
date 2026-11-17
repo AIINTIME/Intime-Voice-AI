@@ -66,12 +66,21 @@ export function Sidebar() {
       >
         {!collapsed && (
           <div className="relative h-12 w-[166px] shrink-0">
+            {/* The green Hi & Hello logo, as on the website. It comes in two versions: dark lettering for the light theme, light lettering for the dark one. */}
             <Image
-              src="/brand/hi-hello-logo.png"
+              src="/brand/hi-hello-logo-nav.png"
               alt="Hi & Hello"
               fill
               sizes="166px"
-              className="object-contain object-left"
+              className="object-contain object-left dark:hidden"
+              priority
+            />
+            <Image
+              src="/brand/hi-hello-logo-footer.png"
+              alt="Hi & Hello"
+              fill
+              sizes="166px"
+              className="hidden object-contain object-left dark:block"
               priority
             />
           </div>

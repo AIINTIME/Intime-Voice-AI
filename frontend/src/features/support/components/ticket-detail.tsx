@@ -234,7 +234,7 @@ export function TicketDetailView({
               onClick={() => setTab(k)}
               className={cn(
                 "-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors",
-                tab === k ? "border-[#334155] text-ink dark:border-white dark:text-ink-dark" : "border-transparent text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+                tab === k ? "border-[#32443b] text-ink dark:border-white dark:text-ink-dark" : "border-transparent text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
               )}
             >
               {k === "conversation"

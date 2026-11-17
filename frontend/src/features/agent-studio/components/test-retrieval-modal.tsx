@@ -90,7 +90,7 @@ export function TestRetrievalModal({
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && runQuery()}
             placeholder={t("agentStudio.knowledgeBase.detail.queryPlaceholder", "e.g. What is the application fee this year?")}
-            className="w-full py-2.5 pl-8 pr-3 text-sm text-ink outline-none placeholder:text-ink-muted focus:ring-2 focus:ring-accent-violet-500/40 dark:text-ink-dark dark:placeholder:text-ink-dark-muted rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+            className="w-full py-2.5 pl-8 pr-3 text-sm text-ink outline-none placeholder:text-ink-muted focus:ring-2 focus:ring-accent-violet-500/40 dark:text-ink-dark dark:placeholder:text-ink-dark-muted rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
             autoFocus
           />
         </div>
@@ -112,7 +112,7 @@ export function TestRetrievalModal({
 
         {!querying && results.length > 0 && (
           <div className="flex flex-col gap-3">
-            <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
+            <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted">
               {t("agentStudio.knowledgeBase.detail.retrievedResults", "Retrieved Results")}
             </p>
             {results.map((r, i) => (

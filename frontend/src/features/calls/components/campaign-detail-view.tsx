@@ -78,7 +78,7 @@ const toneTile = {
   danger: "bg-[#ef4444]/10 text-[#dc2626] dark:text-[#fca5a5]",
   warning: "bg-[#f59e0b]/[0.14] text-[#d97706] dark:text-[#fcd34d]",
   info: "bg-accent-blue-500/10 text-accent-blue-600 dark:text-accent-blue-300",
-  neutral: "bg-ink/[0.07] text-[#4b5d7c] dark:bg-white/10 dark:text-ink-dark-muted",
+  neutral: "bg-ink/[0.07] text-[#496256] dark:bg-white/10 dark:text-ink-dark-muted",
 } as const;
 
 function initials(name: string) {
@@ -192,7 +192,7 @@ export function CampaignDetailView({
           type="button"
           onClick={onBack}
           aria-label={t("common.back", "Back")}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
         >
           <ArrowLeft size={20} />
         </button>
@@ -326,7 +326,7 @@ export function CampaignDetailView({
                   <ProgressRow icon={CheckCircle2} iconCls="bg-status-success text-white" barCls="bg-status-success" label={t("calls.campaignDetail.reached", "Reached")} count={k.completed} total={k.total} />
                   <ProgressRow icon={XCircle} iconCls="bg-[#ef4444] text-white" barCls="bg-[#ef4444]" label={t("calls.campaignDetail.notReached", "Not reached")} count={k.failed} total={k.total} />
                   <ProgressRow icon={PhoneCall} iconCls="bg-accent-blue-500 text-white" barCls="bg-accent-blue-500" label={t("calls.campaignDetail.calling", "Calling now")} count={k.dialing} total={k.total} />
-                  <ProgressRow icon={CircleDashed} iconCls="bg-[#8294b5] text-white" barCls="bg-[#8294b5]" label={t("calls.campaignDetail.waiting", "Waiting")} count={k.pending} total={k.total} />
+                  <ProgressRow icon={CircleDashed} iconCls="bg-[#779b8a] text-white" barCls="bg-[#779b8a]" label={t("calls.campaignDetail.waiting", "Waiting")} count={k.pending} total={k.total} />
                   <ProgressRow icon={ShieldOff} iconCls="bg-[#f59e0b] text-white" barCls="bg-[#f59e0b]" label={t("calls.campaignDetail.skipped", "Skipped")} count={k.skipped} total={k.total} last />
                 </div>
               </section>
@@ -341,7 +341,7 @@ export function CampaignDetailView({
                     <button
                       type="button"
                       onClick={() => setTab("Call Log")}
-                      className="flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border border-white bg-white/80 px-3 text-[13px] font-semibold text-accent-blue-600 shadow-[0_4px_10px_rgba(37,99,235,0.08)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-accent-blue-300"
+                      className="flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border border-white bg-white/80 px-3 text-[13px] font-semibold text-accent-blue-600 shadow-[0_4px_10px_rgba(41,123,85,0.08)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-accent-blue-300"
                     >
                       {t("calls.campaignDetail.viewAll", "View All")} <ArrowRight size={14} />
                     </button>
@@ -378,7 +378,7 @@ export function CampaignDetailView({
 
         {tab === "Call Log" && (
           <div className={cn(panelCls, "overflow-hidden")}>
-            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)] items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted">
+            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)] items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#345746] dark:border-white/10 dark:text-ink-dark-muted">
               <span>{t("calls.campaignDetail.contact", "Contact")}</span>
               <span>{t("calls.campaignDetail.when", "Time")}</span>
               <span>{t("calls.campaignDetail.duration", "Duration")}</span>
@@ -456,7 +456,7 @@ function ContactsTab({ campaignId, refreshKey }: { campaignId: string; refreshKe
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <label className="glass-pill flex h-11 min-w-[240px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+        <label className="glass-pill flex h-11 min-w-[240px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
           <Search size={16} />
           <input
             value={search}
@@ -491,7 +491,7 @@ function ContactsTab({ campaignId, refreshKey }: { campaignId: string; refreshKe
       )}
 
       <div className={cn(panelCls, "overflow-hidden")}>
-        <div className="grid items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted" style={{ gridTemplateColumns: cols }}>
+        <div className="grid items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#345746] dark:border-white/10 dark:text-ink-dark-muted" style={{ gridTemplateColumns: cols }}>
           <span>{t("calls.campaignDetail.name", "Name")}</span>
           <span>{t("calls.campaignDetail.phone", "Phone")}</span>
           <span>{t("calls.campaignDetail.status", "Status")}</span>

@@ -17,8 +17,8 @@ const MIN_PASSWORD_LENGTH = 8;
 
 const inputCls =
   "w-full rounded-[14px] border border-transparent bg-white/80 py-[13px] pl-12 pr-4 text-[15px] text-[#0f1f45] " +
-  "placeholder:text-slate-400 shadow-[0_1px_2px_rgba(37,99,235,0.06),inset_0_1px_0_#fff] outline-none transition " +
-  "focus:border-[#7aa7f5] focus:bg-white focus:ring-4 focus:ring-[#2563eb]/10";
+  "placeholder:text-slate-400 shadow-[0_1px_2px_rgba(30,100,65,0.06),inset_0_1px_0_#fff] outline-none transition " +
+  "focus:border-[#7cbf9a] focus:bg-white focus:ring-4 focus:ring-[#1f8a55]/10";
 
 function Field({ label, htmlFor, aside, children }: { label: string; htmlFor: string; aside?: ReactNode; children: ReactNode }) {
   return (
@@ -101,8 +101,8 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden px-4 py-10 font-sans">
-      <div className="aurora" aria-hidden="true">
+    <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[linear-gradient(135deg,#f6fbf8_0%,#e9f4ee_35%,#d9ebe1_65%,#f1f8f4_100%)] px-4 py-10 font-sans dark:bg-[linear-gradient(135deg,#08130d_0%,#0c2016_40%,#12301f_70%,#08130d_100%)]">
+      <div className="aurora aurora-green" aria-hidden="true">
         <i />
         <i />
         <i />
@@ -110,28 +110,28 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
       </div>
       <LoginBackdrop />
 
-      <div className="relative z-10 grid w-full max-w-[920px] overflow-hidden rounded-[36px] border border-white/90 bg-white/45 shadow-[0_30px_80px_-20px_rgba(37,99,235,0.35),0_8px_24px_rgba(37,99,235,0.08),inset_0_1px_0_#fff] backdrop-blur-2xl md:grid-cols-[45%_55%]">
+      <div className="relative z-10 grid w-full max-w-[920px] overflow-hidden rounded-[36px] border border-white/90 bg-white/45 shadow-[0_30px_80px_-24px_rgba(30,100,65,0.26),0_8px_24px_rgba(30,100,65,0.06),inset_0_1px_0_#fff] backdrop-blur-2xl md:grid-cols-[45%_55%]">
         {/* close: back to the landing page */}
         <Link
           href={siteHref("/")}
           aria-label="Close and go back to the home page"
           title="Back to home"
-          className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white bg-white/80 text-slate-500 shadow-[0_4px_14px_rgba(37,99,235,0.12),inset_0_1px_0_#fff] transition hover:bg-white hover:text-[#0b1739] focus-visible:outline-2 focus-visible:outline-[#2563eb]"
+          className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white bg-white/80 text-slate-500 shadow-[0_4px_14px_rgba(30,100,65,0.12),inset_0_1px_0_#fff] transition hover:bg-white hover:text-[#0b1739] focus-visible:outline-2 focus-visible:outline-[#1f8a55]"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </Link>
 
         {/* brand panel */}
-        <section className="relative hidden flex-col bg-gradient-to-b from-[#e6efff]/80 to-[#d6e5ff]/55 px-[50px] pb-8 pt-[42px] md:flex">
+        <section className="relative hidden flex-col bg-gradient-to-b from-[#f1f8f4]/80 to-[#e1efe7]/55 px-[50px] pb-8 pt-[42px] md:flex">
           <Link href={siteHref("/")} aria-label="Hi & Hello home" className="relative block h-12 w-[170px] shrink-0">
-            <Image src="/brand/hi-hello-logo.png" alt="Hi & Hello" fill sizes="170px" className="object-contain object-left" priority />
+            <Image src="/brand/hi-hello-logo-nav.png" alt="Hi & Hello" fill sizes="170px" className="object-contain object-left" priority />
           </Link>
 
           <div className="mt-9">
             <h2 className="text-[34px] font-extrabold leading-[1.1] tracking-tight text-[#0b1739]">
               Your AI-Powered
               <br />
-              <span className="text-[#1d55e6]">Interaction OS</span>
+              <span className="text-[#1c7a4b]">Interaction OS</span>
             </h2>
             <p className="mt-4 max-w-[300px] text-[15px] leading-relaxed text-slate-500">
               Build voice agents that answer, qualify and book — handling every call, any time of day.
@@ -147,7 +147,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
         {/* form panel */}
         <section className="flex flex-col justify-center bg-white/55 px-7 py-10 sm:px-[46px] md:py-[50px]">
           <Link href={siteHref("/")} aria-label="Hi & Hello home" className="relative mb-6 block h-11 w-[150px] md:hidden">
-            <Image src="/brand/hi-hello-logo.png" alt="Hi & Hello" fill sizes="150px" className="object-contain object-left" priority />
+            <Image src="/brand/hi-hello-logo-nav.png" alt="Hi & Hello" fill sizes="150px" className="object-contain object-left" priority />
           </Link>
 
           <h1 className="text-[34px] font-extrabold leading-tight tracking-tight text-[#0b1739]">
@@ -194,7 +194,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
               htmlFor="password"
               aside={
                 !signup && (
-                  <button type="button" className="text-[13px] font-bold text-[#1646c9] transition hover:text-[#0f33a0]">
+                  <button type="button" className="text-[13px] font-bold text-[#1b6f45] transition hover:text-[#14573a]">
                     Forgot password?
                   </button>
                 )
@@ -223,7 +223,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
 
             {!signup && (
               <label className="flex cursor-pointer items-center gap-2.5 text-[14px] text-[#1b2a4e]">
-                <input type="checkbox" name="remember" className="h-[18px] w-[18px] rounded-[5px] border-slate-300 accent-[#2563eb]" />
+                <input type="checkbox" name="remember" className="h-[18px] w-[18px] rounded-[5px] border-slate-300 accent-[#25905a]" />
                 Keep me signed in
               </label>
             )}
@@ -237,7 +237,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
             <button
               type="submit"
               disabled={submitting || !ready}
-              className="flex h-[54px] w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-br from-[#10408f] to-[#0a2557] text-[16px] font-bold text-white shadow-[0_10px_24px_rgba(10,37,87,0.3)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
+              className="flex h-[54px] w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-br from-[#1d7a4e] to-[#125a38] text-[16px] font-bold text-white shadow-[0_10px_24px_rgba(18,90,56,0.26)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
             >
               {submitting ? (signup ? "Creating account…" : "Logging in…") : signup ? "Create account" : "Log in"}
               {!submitting && <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />}
@@ -249,7 +249,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
             <button
               type="button"
               onClick={switchMode}
-              className="font-bold text-[#1646c9] transition hover:text-[#0f33a0]"
+              className="font-bold text-[#1b6f45] transition hover:text-[#14573a]"
             >
               {signup ? "Log in" : "Sign up"}
             </button>

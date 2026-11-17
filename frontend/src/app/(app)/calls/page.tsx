@@ -449,7 +449,7 @@ export default function CallsPage() {
 
         {/* ---- filters ---- */}
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <label className="glass-pill flex h-11 min-w-[260px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+          <label className="glass-pill flex h-11 min-w-[260px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
             <Search size={16} />
             <input
               value={search}
@@ -571,7 +571,7 @@ export default function CallsPage() {
           ) : (
             <>
               <div
-                className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[13px] font-bold text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted"
+                className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[13px] font-bold text-[#345746] dark:border-white/10 dark:text-ink-dark-muted"
                 style={{ gridTemplateColumns: gridCols }}
               >
                 <input
@@ -723,7 +723,7 @@ export default function CallsPage() {
                               onClick={() => setSelected(c)}
                               aria-label={t("calls.page.playRecording", "Play recording")}
                               title={t("calls.page.playRecording", "Play recording")}
-                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-accent-violet-500/25 bg-white/80 text-accent-violet-600 shadow-[0_4px_10px_rgba(37,99,235,0.1)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-accent-violet-300"
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-accent-violet-500/25 bg-white/80 text-accent-violet-600 shadow-[0_4px_10px_rgba(41,123,85,0.1)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-accent-violet-300"
                             >
                               <Play size={14} className="ml-0.5" fill="currentColor" />
                             </button>
@@ -749,7 +749,7 @@ export default function CallsPage() {
                               type="button"
                               onClick={toggle}
                               aria-label={t("calls.page.rowActions", "Row actions")}
-                              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
                             >
                               <EllipsisVertical size={17} />
                             </button>

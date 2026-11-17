@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
 
 export const headerButtonCls =
-  "flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-white bg-white/70 px-3.5 text-[13px] font-semibold text-ink shadow-[0_4px_12px_rgba(37,99,235,0.07)] transition-all duration-200 ease-soft hover:-translate-y-px hover:bg-white disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark dark:shadow-none dark:hover:bg-white/10";
+  "flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-white bg-white/70 px-3.5 text-[13px] font-semibold text-ink shadow-[0_4px_12px_rgba(41,123,85,0.07)] transition-all duration-200 ease-soft hover:-translate-y-px hover:bg-white disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark dark:shadow-none dark:hover:bg-white/10";
 
 export const headerPrimaryButtonCls =
-  "flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-white/35 bg-gradient-accent px-4 text-[13px] font-semibold text-white shadow-[0_10px_22px_rgba(37,99,235,0.34),inset_0_1px_0_rgba(255,255,255,0.4)] transition-all duration-200 ease-soft [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105 active:translate-y-0 active:scale-[0.98]";
+  "flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-white/35 bg-gradient-accent px-4 text-[13px] font-semibold text-white shadow-[0_10px_22px_rgba(41,123,85,0.34),inset_0_1px_0_rgba(255,255,255,0.4)] transition-all duration-200 ease-soft [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 active:translate-y-0 active:scale-[0.98]";
 
 const panelCls =
   "absolute z-30 rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95";
@@ -180,7 +180,7 @@ export function StatCard({
     red: { tile: "bg-[#ef4444]/10 text-[#dc2626] dark:text-[#fca5a5]", bars: "text-[#ef4444]" },
     violet: { tile: "bg-accent-violet-500/10 text-accent-violet-600 dark:text-accent-violet-300", bars: "text-accent-violet-500" },
     amber: { tile: "bg-[#f59e0b]/[0.14] text-[#d97706] dark:text-[#fcd34d]", bars: "text-[#f59e0b]" },
-    slate: { tile: "bg-ink/[0.07] text-[#4b5d7c] dark:bg-white/10 dark:text-ink-dark-muted", bars: "text-[#64748b]" },
+    slate: { tile: "bg-ink/[0.07] text-[#496256] dark:bg-white/10 dark:text-ink-dark-muted", bars: "text-[#62786d]" },
   }[tone];
 
   return (

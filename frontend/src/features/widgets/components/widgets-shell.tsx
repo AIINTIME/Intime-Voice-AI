@@ -36,7 +36,7 @@ export function WidgetsSubTabs() {
                   )
                 : cn(
                     "border border-white/60 bg-white/70 text-ink shadow-sm hover:bg-white/90",
-                    "dark:border-white/10 dark:bg-[#161925]/80 dark:text-ink-dark-muted dark:hover:border-white/20 dark:hover:bg-[#1D2130]/80 dark:hover:text-ink-dark"
+                    "dark:border-white/10 dark:bg-[#141b18]/80 dark:text-ink-dark-muted dark:hover:border-white/20 dark:hover:bg-[#1A241F]/80 dark:hover:text-ink-dark"
                   )
             )}
           >

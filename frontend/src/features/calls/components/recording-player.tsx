@@ -32,9 +32,9 @@ export function RecordingPlayer({ url }: { url: string }) {
       barGap: 2,
       barRadius: 2,
       cursorWidth: 1,
-      waveColor: "rgba(100, 116, 139, 0.35)",
-      progressColor: "#3b82f6",
-      cursorColor: "#3b82f6",
+      waveColor: "rgba(98, 120, 109, 0.35)",
+      progressColor: "#2c9764",
+      cursorColor: "#2c9764",
       normalize: true,
     });
     waveRef.current = wave;

@@ -61,7 +61,7 @@ export function CategorySelect({
           "flex h-9 items-center gap-2 rounded-[10px] border py-0 pl-1.5 pr-2.5 text-[13px] font-semibold leading-none transition-all duration-200",
           current
             ? tintStyles[current.tint].chip
-            : "glass-pill !border-white/80 text-[#34507c] hover:bg-white dark:text-ink-dark-muted"
+            : "glass-pill !border-white/80 text-[#345746] hover:bg-white dark:text-ink-dark-muted"
         )}
       >
         <span

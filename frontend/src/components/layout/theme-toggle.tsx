@@ -24,7 +24,7 @@ export function ThemeToggle() {
       {/* sliding thumb sits under whichever icon is active */}
       <span
         className={cn(
-          "absolute left-1 top-1 h-8 w-8 rounded-full bg-gradient-accent shadow-[0_6px_14px_rgba(37,99,235,0.35)] transition-transform duration-300 ease-soft",
+          "absolute left-1 top-1 h-8 w-8 rounded-full bg-gradient-accent shadow-[0_6px_14px_rgba(41,123,85,0.35)] transition-transform duration-300 ease-soft",
           isDark ? "translate-x-8" : "translate-x-0"
         )}
       />

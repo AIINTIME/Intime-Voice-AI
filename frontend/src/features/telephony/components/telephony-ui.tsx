@@ -68,7 +68,7 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
       onClick={() => onChange(!checked)}
       className={cn(
         "relative h-7 w-[52px] shrink-0 overflow-hidden rounded-full border transition-colors duration-200 disabled:opacity-60",
-        checked ? "border-transparent bg-gradient-accent shadow-[0_6px_16px_rgba(37,99,235,0.3)]" : "border-accent-violet-500/20 bg-ink/10 dark:bg-white/15"
+        checked ? "border-transparent bg-gradient-accent shadow-[0_6px_16px_rgba(41,123,85,0.3)]" : "border-accent-violet-500/20 bg-ink/10 dark:bg-white/15"
       )}
     >
       <span
@@ -84,13 +84,13 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
 /* ---------- buttons ---------- */
 
 export const glassButtonCls =
-  "flex h-11 items-center justify-center gap-2 rounded-[14px] border border-white bg-white/80 px-4 text-[13.5px] font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(37,99,235,0.08)] transition-colors hover:bg-white disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-accent-violet-300 dark:shadow-none dark:hover:bg-white/10";
+  "flex h-11 items-center justify-center gap-2 rounded-[14px] border border-white bg-white/80 px-4 text-[13.5px] font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.08)] transition-colors hover:bg-white disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-accent-violet-300 dark:shadow-none dark:hover:bg-white/10";
 
 export const dangerIconButtonCls =
   "flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-[#ef4444]/55 bg-[#ef4444]/10 text-[#dc2626] transition-all duration-200 hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white hover:shadow-[0_10px_22px_rgba(239,68,68,0.32)] dark:border-[#f87171]/45 dark:text-[#fca5a5] dark:hover:text-white";
 
 export const primaryButtonCls =
-  "flex h-11 items-center justify-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105 active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50";
+  "flex h-11 items-center justify-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50";
 
 export const rowIconButtonCls =
   "flex h-9 w-9 items-center justify-center rounded-[11px] border transition-colors";
@@ -104,7 +104,7 @@ export function IconField({ icon: Icon, className, children }: { icon: React.Ele
   return (
     <div
       className={cn(
-        "flex h-12 items-center overflow-hidden rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus-within:border-accent-violet-500 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus-within:bg-white/10",
+        "flex h-12 items-center overflow-hidden rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus-within:border-accent-violet-500 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus-within:bg-white/10",
         className
       )}
     >
@@ -194,7 +194,7 @@ export function GlassSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="glass-pill flex h-11 w-full items-center justify-between gap-3 rounded-[14px] px-3.5 text-[13.5px] font-medium text-ink transition-shadow focus-visible:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark"
+        className="glass-pill flex h-11 w-full items-center justify-between gap-3 rounded-[14px] px-3.5 text-[13.5px] font-medium text-ink transition-shadow focus-visible:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark"
       >
         <span className="truncate">{current?.label}</span>
         <ChevronDown size={16} className={cn("shrink-0 text-ink-muted transition-transform duration-200 dark:text-ink-dark-muted", open && "rotate-180")} />
@@ -281,7 +281,7 @@ export function GlassDialog({
           )}
         >
           <div className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-4 dark:border-white/10">
-            <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(145deg,#4f9bff,#2563eb)] text-white shadow-[0_12px_24px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]">
+            <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(145deg,#2caf6f,#297b55)] text-white shadow-[0_12px_24px_rgba(41,123,85,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]">
               <Icon size={24} />
             </span>
             <div className="min-w-0 flex-1">
@@ -292,7 +292,7 @@ export function GlassDialog({
               type="button"
               onClick={onClose}
               aria-label={t("common.close", "Close")}
-              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
             >
               <X size={20} />
             </button>

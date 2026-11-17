@@ -34,8 +34,8 @@ export function DevelopersSubTabs() {
               className={cn(
                 "flex h-12 min-w-[190px] flex-1 items-center justify-center gap-3 rounded-[14px] border px-6 text-[14px] transition-all duration-200 ease-soft",
                 active
-                  ? "border-white/35 bg-gradient-accent font-semibold text-white shadow-[0_10px_22px_rgba(37,99,235,0.32)]"
-                  : "border-white bg-white/70 font-semibold text-ink shadow-[0_4px_12px_rgba(37,99,235,0.07)] hover:-translate-y-px hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark-muted dark:shadow-none dark:hover:bg-white/10 dark:hover:text-ink-dark"
+                  ? "border-white/35 bg-gradient-accent font-semibold text-white shadow-[0_10px_22px_rgba(41,123,85,0.32)]"
+                  : "border-white bg-white/70 font-semibold text-ink shadow-[0_4px_12px_rgba(41,123,85,0.07)] hover:-translate-y-px hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark-muted dark:shadow-none dark:hover:bg-white/10 dark:hover:text-ink-dark"
               )}
             >
               <Icon size={20} />
@@ -124,7 +124,7 @@ export function CyanButton({
       disabled={disabled}
       title={title}
       className={cn(
-        "flex items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 py-2.5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all duration-200 ease-soft [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105 active:translate-y-0 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50",
+        "flex items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 py-2.5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all duration-200 ease-soft [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 active:translate-y-0 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
     >
@@ -171,7 +171,7 @@ export function CodeBlock({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 rounded-[12px] border border-white bg-white/70 px-3.5 py-2.5 shadow-[0_2px_8px_rgba(37,99,235,0.06)] dark:border-white/10 dark:bg-white/[0.05] dark:shadow-none",
+        "flex items-center gap-2 rounded-[12px] border border-white bg-white/70 px-3.5 py-2.5 shadow-[0_2px_8px_rgba(41,123,85,0.06)] dark:border-white/10 dark:bg-white/[0.05] dark:shadow-none",
         className
       )}
     >
@@ -183,7 +183,7 @@ export function CodeBlock({
         <button
           type="button"
           onClick={onToggleReveal}
-          className="shrink-0 rounded-md p-1 text-[#34507c] transition-colors hover:bg-accent-violet-500/10 dark:text-ink-dark-muted dark:hover:bg-white/10"
+          className="shrink-0 rounded-md p-1 text-[#345746] transition-colors hover:bg-accent-violet-500/10 dark:text-ink-dark-muted dark:hover:bg-white/10"
           aria-label={revealLabel}
           title={revealLabel}
         >
@@ -193,7 +193,7 @@ export function CodeBlock({
       <button
         type="button"
         onClick={handleCopy}
-        className="shrink-0 rounded-md p-1 text-[#34507c] transition-colors hover:bg-accent-violet-500/10 dark:text-ink-dark-muted dark:hover:bg-white/10"
+        className="shrink-0 rounded-md p-1 text-[#345746] transition-colors hover:bg-accent-violet-500/10 dark:text-ink-dark-muted dark:hover:bg-white/10"
         aria-label={copyLabel}
         title={copyLabel}
       >

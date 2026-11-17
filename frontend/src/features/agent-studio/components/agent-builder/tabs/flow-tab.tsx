@@ -137,7 +137,7 @@ export function FlowTab({
       </div>
 
       {/* Canvas controls — pinned to a corner, not part of document flow */}
-      <div className="absolute bottom-4 right-4 flex items-center gap-1 rounded-xl border border-white/10 bg-[#161B2E]/90 p-1 shadow-2xl backdrop-blur">
+      <div className="absolute bottom-4 right-4 flex items-center gap-1 rounded-xl border border-white/10 bg-[#141E19]/90 p-1 shadow-2xl backdrop-blur">
         <button
           onClick={() => setZoom((z) => Math.max(0.4, z - 0.15))}
           className="rounded-lg p-2 text-ink-dark-muted hover:bg-white/10 hover:text-ink-dark"
@@ -166,7 +166,7 @@ export function FlowTab({
         </button>
       </div>
 
-      <div className="absolute left-4 top-4 rounded-lg border border-white/10 bg-[#161B2E]/90 px-3 py-1.5 text-[11px] text-ink-dark-muted backdrop-blur">
+      <div className="absolute left-4 top-4 rounded-lg border border-white/10 bg-[#141E19]/90 px-3 py-1.5 text-[11px] text-ink-dark-muted backdrop-blur">
         {mode === "template"
           ? t("agentStudio.builder.tabs.flow.hintTemplate", "Editing a reusable flow skeleton — drag to pan · scroll to zoom")
           : t("agentStudio.builder.tabs.flow.hintAgent", "Drag to pan · scroll to zoom — bounded canvas, not a scrolling document")}

@@ -192,7 +192,7 @@ export default function ContactsPage() {
       <div className="flex min-h-0 flex-1 gap-4 p-4">
         <section className="glass-card flex min-h-0 min-w-0 flex-1 flex-col gap-4 p-4">
           <div className="flex shrink-0 flex-wrap items-center gap-3">
-            <label className="glass-pill flex h-11 min-w-[240px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+            <label className="glass-pill flex h-11 min-w-[240px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
               <Search size={16} />
               <input
                 value={search}
@@ -250,7 +250,7 @@ export default function ContactsPage() {
             ) : (
               <>
                 <div
-                  className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted"
+                  className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#345746] dark:border-white/10 dark:text-ink-dark-muted"
                   style={{ gridTemplateColumns: cols }}
                 >
                   <input
@@ -364,7 +364,7 @@ export default function ContactsPage() {
                           className={cn(
                             "flex h-9 min-w-9 items-center justify-center rounded-[11px] px-2 text-[13.5px] font-semibold transition-colors",
                             n === currentPage
-                              ? "border-white/35 bg-gradient-accent text-white shadow-[0_8px_18px_rgba(37,99,235,0.3)]"
+                              ? "border-white/35 bg-gradient-accent text-white shadow-[0_8px_18px_rgba(41,123,85,0.3)]"
                               : "text-ink-muted hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
                           )}
                         >
@@ -403,9 +403,9 @@ export default function ContactsPage() {
                 className={cn(
                   "flex h-[22px] w-[22px] items-center justify-center rounded-full text-[11.5px] font-semibold transition-colors",
                   active
-                    ? "bg-gradient-accent text-white shadow-[0_4px_10px_rgba(37,99,235,0.35)]"
+                    ? "bg-gradient-accent text-white shadow-[0_4px_10px_rgba(41,123,85,0.35)]"
                     : enabled
-                      ? "text-[#34507c] hover:bg-accent-violet-500/10 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                      ? "text-[#345746] hover:bg-accent-violet-500/10 dark:text-ink-dark-muted dark:hover:bg-white/10"
                       : "text-ink-muted/40 dark:text-ink-dark-muted/30"
                 )}
               >

@@ -30,12 +30,12 @@ export function EvaluationsSubTabs() {
               "flex flex-1 items-center justify-center rounded-xl px-3 py-2.5 text-center text-sm font-medium backdrop-blur-md transition-all duration-200 ease-soft",
               active
                 ? cn(
-                    "border border-[#0F2A6B] bg-[#0F2A6B] text-white shadow-md hover:brightness-110",
-                    "dark:border-[#1B3A85] dark:bg-[#1B3A85] dark:text-white dark:shadow-none dark:hover:brightness-110"
+                    "border border-[#143526] bg-[#143526] text-white shadow-md hover:brightness-110",
+                    "dark:border-[#1E4634] dark:bg-[#1E4634] dark:text-white dark:shadow-none dark:hover:brightness-110"
                   )
                 : cn(
                     "border border-white/60 bg-white/70 text-ink shadow-sm hover:bg-white/90",
-                    "dark:border-white/10 dark:bg-[#161925]/80 dark:text-ink-dark-muted dark:hover:border-white/20 dark:hover:bg-[#1D2130]/80 dark:hover:text-ink-dark"
+                    "dark:border-white/10 dark:bg-[#141b18]/80 dark:text-ink-dark-muted dark:hover:border-white/20 dark:hover:bg-[#1A241F]/80 dark:hover:text-ink-dark"
                   )
             )}
           >
@@ -118,7 +118,7 @@ export function NavyButton({
       disabled={disabled}
       title={title}
       className={cn(
-        "flex items-center gap-2 rounded-xl bg-[#0F2A6B] px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110 active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 dark:shadow-none",
+        "flex items-center gap-2 rounded-xl bg-[#143526] px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110 active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 dark:shadow-none",
         className
       )}
     >

@@ -17,7 +17,7 @@ export function SettingsTable({
   return (
     <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
       <table className="w-full table-fixed border-collapse text-sm">
-        <thead className="sticky top-0 z-10 bg-white/90 backdrop-blur dark:bg-[#161B2E]/95">
+        <thead className="sticky top-0 z-10 bg-white/90 backdrop-blur dark:bg-[#141E19]/95">
           <tr className="text-left text-xs text-ink-muted dark:text-ink-dark-muted">
             {columns.map((col) => (
               <th

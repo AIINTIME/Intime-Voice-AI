@@ -95,7 +95,7 @@ export default function AuditLogsPage() {
           <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
             <table className="w-full table-fixed border-collapse text-sm">
               <thead>
-                <tr className="text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted [&>th]:bg-[#F1F2F5] [&>th]:px-4 [&>th]:py-3 dark:[&>th]:bg-[#0E0F15]">
+                <tr className="text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted [&>th]:bg-[#F0F3F2] [&>th]:px-4 [&>th]:py-3 dark:[&>th]:bg-[#0E0F15]">
                   <th className="w-[16%]">{t("evaluations.auditLogs.columns.time", "Time (IST)")}</th>
                   <th className="w-[10%]">{t("evaluations.auditLogs.columns.source", "Source")}</th>
                   <th className="w-[22%]">{t("evaluations.auditLogs.columns.who", "Key / client")}</th>

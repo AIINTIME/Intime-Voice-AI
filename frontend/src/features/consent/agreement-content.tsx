@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
  */
 
 const linkCls =
-  "font-semibold text-[#1646c9] underline decoration-[#1646c9]/30 underline-offset-2 transition hover:decoration-[#1646c9]";
+  "font-semibold text-[#215e42] underline decoration-[#215e42]/30 underline-offset-2 transition hover:decoration-[#215e42]";
 
 function PolicyLink({ href, children }: { href: string; children: ReactNode }) {
   return (
@@ -124,12 +124,12 @@ export function AgreementClauses() {
         <li key={s.title} className="flex gap-4">
           <span
             aria-hidden="true"
-            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4189f5] to-[#10408f] text-[13px] font-bold text-white shadow-[0_6px_14px_rgba(10,37,87,0.22)]"
+            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2f9d68] to-[#1b4d35] text-[13px] font-bold text-white shadow-[0_6px_14px_rgba(16,45,31,0.22)]"
           >
             {i + 1}
           </span>
           <div className="min-w-0">
-            <h3 className="text-[15.5px] font-bold leading-snug text-[#0b1739]">
+            <h3 className="text-[15.5px] font-bold leading-snug text-[#0c1c15]">
               <span className="sr-only">{i + 1}. </span>
               {s.title}
             </h3>
@@ -143,9 +143,9 @@ export function AgreementClauses() {
 
 export function AgreementDeclaration() {
   return (
-    <div className="rounded-2xl border border-[#d6e3f8] bg-[#eef4ff]/80 p-5">
-      <h3 className="text-[12.5px] font-bold uppercase tracking-[0.1em] text-[#1646c9]">Authorised representative declaration</h3>
-      <p className="mt-2 text-[14.5px] leading-relaxed text-[#1b2a4e]">
+    <div className="rounded-2xl border border-[#cfe8dc] bg-[#e8f7f0]/80 p-5">
+      <h3 className="text-[12.5px] font-bold uppercase tracking-[0.1em] text-[#215e42]">Authorised representative declaration</h3>
+      <p className="mt-2 text-[14.5px] leading-relaxed text-[#1a3026]">
         I confirm that I am authorised to provide this consent on behalf of the Subscriber. I have read, understood and
         accepted the above terms and agree to the applicable <PolicyLink href="/terms">Terms of Service</PolicyLink> and{" "}
         <PolicyLink href="/privacy">Privacy Policy</PolicyLink>.

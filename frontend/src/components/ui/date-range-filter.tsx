@@ -122,7 +122,7 @@ export function DateRangeFilter({
           "absolute top-full z-20 mt-2 w-64 rounded-xl border p-2",
           glass
             ? "rounded-[14px] border-white bg-white/[0.97] shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95"
-            : "border-ink/10 bg-white shadow-2xl dark:border-white/10 dark:bg-[#161B2E]",
+            : "border-ink/10 bg-white shadow-2xl dark:border-white/10 dark:bg-[#141E19]",
           align === "right" ? "right-0" : "left-0"
         )}
       >

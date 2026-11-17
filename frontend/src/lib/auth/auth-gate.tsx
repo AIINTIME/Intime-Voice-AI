@@ -40,7 +40,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={reload}
-          className="rounded-full bg-gradient-to-br from-[#10408f] to-[#0a2557] px-5 py-2 text-sm font-semibold text-white shadow-[0_4px_12px_rgba(10,37,87,0.25)] transition hover:brightness-110"
+          className="rounded-full bg-gradient-to-br from-[#1b4d35] to-[#102d1f] px-5 py-2 text-sm font-semibold text-white shadow-[0_4px_12px_rgba(16,45,31,0.25)] transition hover:brightness-110"
         >
           Try again
         </button>
