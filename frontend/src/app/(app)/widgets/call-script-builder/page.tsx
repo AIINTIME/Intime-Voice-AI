@@ -353,7 +353,7 @@ export default function CallScriptBuilderPage() {
                     <MoreVertical size={15} />
                   </button>
                   {openMenuId === s.id && (
-                    <div className="absolute right-3 top-10 z-20 w-48 rounded-xl border border-ink/10 bg-white p-1 shadow-2xl dark:border-white/10 dark:bg-[#161B2E]">
+                    <div className="absolute right-3 top-10 z-20 w-48 rounded-xl border border-ink/10 bg-white p-1 shadow-2xl dark:border-white/10 dark:bg-[#141E19]">
                       <button
                         onClick={() => openEditor(s)}
                         className="block w-full rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"

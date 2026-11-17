@@ -38,14 +38,14 @@ export function AccountMenu() {
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-accent text-[15px] font-bold text-white shadow-[0_6px_14px_rgba(37,99,235,0.35),0_0_0_3px_rgba(255,255,255,0.8)] dark:shadow-[0_6px_14px_rgba(0,0,0,0.4),0_0_0_3px_rgba(255,255,255,0.12)]">
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-accent text-[15px] font-bold text-white shadow-[0_6px_14px_rgba(41,123,85,0.35),0_0_0_3px_rgba(255,255,255,0.8)] dark:shadow-[0_6px_14px_rgba(0,0,0,0.4),0_0_0_3px_rgba(255,255,255,0.12)]">
           {initials(user.name)}
         </span>
         <span className="hidden flex-col text-left leading-tight xl:flex">
           <strong className="max-w-[160px] truncate text-[13.5px] text-ink dark:text-ink-dark">{user.name}</strong>
           <small className="max-w-[160px] truncate text-[11.5px] text-ink-muted dark:text-ink-dark-muted">{user.roleLabel}</small>
         </span>
-        <ChevronDown size={15} className="hidden text-[#34507c] xl:block dark:text-ink-dark-muted" />
+        <ChevronDown size={15} className="hidden text-[#345746] xl:block dark:text-ink-dark-muted" />
       </button>
 
       {open && (

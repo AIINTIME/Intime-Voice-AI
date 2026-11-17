@@ -146,7 +146,7 @@ function RoutingRuleForm({
                 className={cn(
                   "flex h-12 items-center justify-center gap-1.5 rounded-[14px] border px-1 text-[12.5px] font-semibold transition-all",
                   direction === dir
-                    ? "border-white/35 bg-gradient-accent text-white shadow-[0_10px_22px_rgba(37,99,235,0.32)]"
+                    ? "border-white/35 bg-gradient-accent text-white shadow-[0_10px_22px_rgba(41,123,85,0.32)]"
                     : "border-white bg-white/70 text-ink hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark-muted dark:hover:bg-white/10"
                 )}
               >

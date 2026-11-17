@@ -94,7 +94,7 @@ function TranscriptMessage({ turn, t }: { turn: TranscriptTurn; t: (k: string, d
         "max-w-[88%] rounded-2xl border border-l-4 px-4 py-2.5 text-sm shadow-sm",
         isAgent
           ? "mr-auto rounded-tl-sm border-emerald-200 border-l-emerald-500 bg-emerald-50 dark:border-emerald-500/25 dark:border-l-emerald-400 dark:bg-emerald-500/10"
-          : "ml-auto rounded-tr-sm border-blue-200 border-l-blue-500 bg-blue-50 dark:border-blue-500/25 dark:border-l-blue-400 dark:bg-blue-500/10"
+          : "ml-auto rounded-tr-sm border-slate-200 border-l-slate-500 bg-slate-50 dark:border-slate-500/25 dark:border-l-slate-400 dark:bg-slate-500/10"
       )}
     >
       <div className="mb-1 flex items-center gap-2">
@@ -102,7 +102,7 @@ function TranscriptMessage({ turn, t }: { turn: TranscriptTurn; t: (k: string, d
         <span
           className={cn(
             "text-[10px] font-semibold uppercase tracking-wide",
-            isAgent ? "text-emerald-700 dark:text-emerald-300" : "text-blue-700 dark:text-blue-300"
+            isAgent ? "text-emerald-700 dark:text-emerald-300" : "text-slate-700 dark:text-slate-300"
           )}
         >
           {isAgent ? t("calls.detailDrawer.roleAgent", "Agent") : t("calls.detailDrawer.roleUser", "User")}

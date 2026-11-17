@@ -34,7 +34,7 @@ export function TopBar({
     <header className="glass-header fade-in relative z-30 shrink-0 px-[22px] py-[18px]">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-[260px] flex-1 items-center gap-4">
-          <span className="glass-tile flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl shadow-[0_10px_24px_rgba(37,99,235,0.18),inset_0_1px_0_#fff] dark:shadow-none">
+          <span className="glass-tile flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff] dark:shadow-none">
             {icon ?? renderSectionIcon(pathname)}
           </span>
           <div className="min-w-0">

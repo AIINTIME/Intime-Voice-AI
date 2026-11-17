@@ -18,7 +18,7 @@
   var ctaLabel = 'Get Started';
 
   // Is someone logged in? The app (same origin) keeps its login under this key in localStorage.
-  // <html class="hh-authed"> makes the CSS show "Get Started" and hide "Log in" / "Request Demo".
+  // <html class="hh-authed"> makes the CSS show "Get Started" and hide "Log in" / "Contact Sales".
   function syncAuthState() {
     var authed = false;
     ctaLabel = 'Get Started';
@@ -66,7 +66,7 @@
     }
   }
 
-  // Navbar "Request Demo" (it replaced "Sign up"): a clone of the "Get Started" button, placed between it and "Log in" (desktop, like
+  // Navbar "Contact Sales" (it replaced "Request Demo", which replaced "Sign up"): a clone of the "Get Started" button, placed between it and "Log in" (desktop, like
   // Log in). It opens the contact page, which is part of the website, so the link stays relative.
   // Injected after hydration so React's own tree is untouched; re-added if React re-renders the navbar.
   var REQUEST_DEMO = '/contact-sales';
@@ -84,7 +84,7 @@
     a.setAttribute('href', REQUEST_DEMO);
     a.setAttribute('data-track-item', 'request_demo_nav');
     a.setAttribute('data-hh-request-demo', '');
-    a.textContent = 'Request Demo';
+    a.textContent = 'Contact Sales';
     slot.parentElement.insertBefore(a, slot);
   }
 
@@ -112,7 +112,7 @@
     requestAnimationFrame(function () { pending = false; fixLinks(); addRequestDemo(); addLogOut(); });
   }
   fixLinks(); addRequestDemo(); addLogOut();
-  // "Log out" and "Request Demo" are also in the page's HTML. If the page's own code redraws the navbar and drops them, put them back
+  // "Log out" and "Contact Sales" are also in the page's HTML. If the page's own code redraws the navbar and drops them, put them back
   // straight away (this observer's callback runs before the next paint), so a visitor never sees a button vanish and return.
   new MutationObserver(function () {
     if (!document.querySelector('a[data-hh-logout]')) addLogOut();

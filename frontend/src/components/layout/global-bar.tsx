@@ -17,9 +17,9 @@ const NOTIFICATIONS_SINCE_KEY = "intime-notifications-since";
 const POLL_INTERVAL_MS = 30_000;
 
 const pillBtn =
-  "glass-pill flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-[14px] px-3.5 text-[13px] text-[#34507c] transition-shadow hover:shadow-neu-raised dark:text-ink-dark-muted";
+  "glass-pill flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-[14px] px-3.5 text-[13px] text-[#345746] transition-shadow hover:shadow-neu-raised dark:text-ink-dark-muted";
 const iconBtn =
-  "relative flex h-10 w-10 items-center justify-center rounded-[14px] text-[#34507c] transition-all hover:bg-white/65 active:scale-95 dark:text-ink-dark-muted dark:hover:bg-white/10";
+  "relative flex h-10 w-10 items-center justify-center rounded-[14px] text-[#345746] transition-all hover:bg-white/65 active:scale-95 dark:text-ink-dark-muted dark:hover:bg-white/10";
 
 function LanguageMenu() {
   const { locale, setLocale } = useLanguage();
@@ -142,7 +142,7 @@ function GlobalSearch() {
 
   return (
     <div ref={boxRef} className="relative max-w-[480px] flex-1">
-      <label className="glass-pill flex h-10 items-center gap-2.5 rounded-[14px] px-3 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+      <label className="glass-pill flex h-10 items-center gap-2.5 rounded-[14px] px-3 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
         <Search size={17} />
         <input
           ref={searchRef}
@@ -282,7 +282,7 @@ function NotificationMenu() {
       >
         <Bell size={19} />
         {unread > 0 && (
-          <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full border-2 border-white bg-status-danger px-0.5 text-[9px] font-bold leading-none text-white dark:border-[#0b1530]">
+          <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full border-2 border-white bg-status-danger px-0.5 text-[9px] font-bold leading-none text-white dark:border-[#0b1913]">
             {unread > 9 ? "9+" : unread}
           </span>
         )}

@@ -68,14 +68,14 @@ const channelText: Record<CampaignTargetChannel, string> = {
 const stageStyles: Record<CampaignTargetStage, { icon: typeof Phone; column: string; head: string; iconCls: string; pill: string }> = {
   Backlog: {
     icon: ClipboardList,
-    column: "bg-[linear-gradient(180deg,rgba(100,116,139,0.12),rgba(255,255,255,0.55))] border-[#64748b]/20 dark:bg-white/[0.03]",
-    head: "bg-[#64748b]/[0.12]",
-    iconCls: "text-[#64748b]",
-    pill: "bg-[#64748b]/[0.12] text-[#475569] dark:text-ink-dark-muted",
+    column: "bg-[linear-gradient(180deg,rgba(98,120,109,0.12),rgba(255,255,255,0.55))] border-[#62786d]/20 dark:bg-white/[0.03]",
+    head: "bg-[#62786d]/[0.12]",
+    iconCls: "text-[#62786d]",
+    pill: "bg-[#62786d]/[0.12] text-[#46584f] dark:text-ink-dark-muted",
   },
   "In Progress": {
     icon: Loader,
-    column: "bg-[linear-gradient(180deg,rgba(37,99,235,0.12),rgba(255,255,255,0.55))] border-accent-blue-500/20 dark:bg-white/[0.03]",
+    column: "bg-[linear-gradient(180deg,rgba(41,123,85,0.12),rgba(255,255,255,0.55))] border-accent-blue-500/20 dark:bg-white/[0.03]",
     head: "bg-accent-blue-500/[0.14]",
     iconCls: "text-accent-blue-600 dark:text-accent-blue-300",
     pill: "bg-accent-blue-500/[0.12] text-accent-blue-700 dark:text-accent-blue-300",
@@ -181,7 +181,7 @@ export function CampaignKanban() {
             toggle();
           }}
           aria-label={t("campaigns.kanban.ticketOptions", "Ticket options")}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[#34507c] transition-colors hover:bg-accent-violet-500/10 dark:text-ink-dark-muted dark:hover:bg-white/10"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-accent-violet-500/10 dark:text-ink-dark-muted dark:hover:bg-white/10"
         >
           <EllipsisVertical size={16} />
         </button>
@@ -227,7 +227,7 @@ export function CampaignKanban() {
       className={cn(
         "flex h-10 items-center gap-2 rounded-xl border px-4 text-[13.5px] transition-all duration-200 ease-soft",
         view === mode
-          ? "border-white bg-white font-semibold text-accent-blue-700 shadow-[0_6px_16px_rgba(37,99,235,0.14)] dark:border-white/20 dark:bg-white/15 dark:text-accent-blue-300"
+          ? "border-white bg-white font-semibold text-accent-blue-700 shadow-[0_6px_16px_rgba(41,123,85,0.14)] dark:border-white/20 dark:bg-white/15 dark:text-accent-blue-300"
           : "border-transparent font-medium text-ink-muted hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
       )}
     >
@@ -251,7 +251,7 @@ export function CampaignKanban() {
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         {/* ---- toolbar ---- */}
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <label className="glass-pill flex h-11 min-w-[260px] max-w-[480px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+          <label className="glass-pill flex h-11 min-w-[260px] max-w-[480px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
             <Search size={16} />
             <input
               value={search}
@@ -356,7 +356,7 @@ export function CampaignKanban() {
                           type="button"
                           onClick={toggle}
                           aria-label={t("campaigns.kanban.columnOptions", "Column options")}
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[#34507c] transition-colors hover:bg-white/60 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/60 dark:text-ink-dark-muted dark:hover:bg-white/10"
                         >
                           <EllipsisVertical size={16} />
                         </button>
@@ -390,7 +390,7 @@ export function CampaignKanban() {
                             setDragOverStage(null);
                           }}
                           className={cn(
-                            "cursor-grab rounded-[16px] border border-white bg-white/85 p-4 shadow-[0_6px_16px_rgba(37,99,235,0.08)] transition-[transform,box-shadow,opacity] duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(37,99,235,0.14)] active:cursor-grabbing dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none",
+                            "cursor-grab rounded-[16px] border border-white bg-white/85 p-4 shadow-[0_6px_16px_rgba(41,123,85,0.08)] transition-[transform,box-shadow,opacity] duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(41,123,85,0.14)] active:cursor-grabbing dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none",
                             draggingId === target.id && "opacity-40"
                           )}
                         >
@@ -434,7 +434,7 @@ export function CampaignKanban() {
         {/* ---- list ---- */}
         {view === "list" && (
           <section className="glass-card flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="grid shrink-0 grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_44px] items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted">
+            <div className="grid shrink-0 grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_44px] items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#345746] dark:border-white/10 dark:text-ink-dark-muted">
               <span>{t("campaigns.kanban.form.title", "Title")}</span>
               <span>{t("campaigns.kanban.form.stage", "Stage")}</span>
               <span>{t("campaigns.kanban.form.priority", "Priority")}</span>

@@ -52,7 +52,7 @@ export function MappingTable({
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col gap-4", className)}>
       <div className="flex flex-wrap items-center gap-3">
-        <label className="glass-pill flex h-11 min-w-[220px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+        <label className="glass-pill flex h-11 min-w-[220px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
           <Search size={16} />
           <input
             value={search}
@@ -96,7 +96,7 @@ export function MappingTable({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px] border border-white bg-white/45 dark:border-white/10 dark:bg-white/[0.03]">
-        <div className={cn("grid items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted", cols)}>
+        <div className={cn("grid items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#345746] dark:border-white/10 dark:text-ink-dark-muted", cols)}>
           <span>{t("telephony.agentMapping.agent", "Agent")}</span>
           <span>{t("telephony.mapping.callDirection", "Call Direction / Policy")}</span>
           <span>{t("telephony.agentMapping.number", "Phone Number")}</span>

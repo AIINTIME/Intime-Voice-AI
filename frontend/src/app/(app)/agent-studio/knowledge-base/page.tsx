@@ -46,7 +46,7 @@ function RowMenu({ label, deleteLabel, onDelete }: { label: string; deleteLabel:
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-8 w-8 items-center justify-center rounded-[10px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+        className="flex h-8 w-8 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
       >
         <EllipsisVertical size={17} />
       </button>
@@ -126,14 +126,14 @@ export default function KnowledgeBasePage() {
             <button
               type="button"
               onClick={() => setNewOpen(true)}
-              className="flex h-11 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105"
+              className="flex h-11 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105"
             >
               <Plus size={16} /> {t("agentStudio.knowledgeBase.newCollection", "New Collection")}
             </button>
           </div>
 
           <div className="flex gap-2.5">
-            <label className="glass-pill flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[14px] px-3 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+            <label className="glass-pill flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[14px] px-3 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
               <Search size={16} className="shrink-0" />
               <input
                 value={search}
@@ -194,7 +194,7 @@ export default function KnowledgeBasePage() {
                     className={cn(
                       "flex cursor-pointer items-center gap-3.5 rounded-2xl border p-3 transition-all duration-200",
                       selected
-                        ? "border-accent-violet-500/45 bg-[linear-gradient(90deg,rgba(37,99,235,0.14),rgba(14,165,255,0.06))] shadow-[0_6px_18px_rgba(37,99,235,0.12)]"
+                        ? "border-accent-violet-500/45 bg-[linear-gradient(90deg,rgba(41,123,85,0.14),rgba(45,180,110,0.06))] shadow-[0_6px_18px_rgba(41,123,85,0.12)]"
                         : "border-white/80 bg-white/55 hover:-translate-y-px hover:bg-white/80 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
                     )}
                   >
@@ -323,13 +323,13 @@ function CollectionDetail({
       return next;
     });
 
-  const checkboxCls = "h-[18px] w-[18px] cursor-pointer rounded-md accent-[#2563eb]";
+  const checkboxCls = "h-[18px] w-[18px] cursor-pointer rounded-md accent-[#297b55]";
 
   return (
     <>
       {/* collection header */}
       <header className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-5 dark:border-white/10">
-        <span className="glass-tile flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-[20px] shadow-[0_10px_24px_rgba(37,99,235,0.18),inset_0_1px_0_#fff] dark:shadow-none">
+        <span className="glass-tile flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-[20px] shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff] dark:shadow-none">
           <Database size={32} />
         </span>
         <div className="min-w-0 flex-1">
@@ -388,7 +388,7 @@ function CollectionDetail({
               : "border-accent-violet-500/35 bg-white/40 hover:border-accent-violet-500 hover:bg-accent-violet-500/[0.06] dark:border-accent-violet-400/30 dark:bg-white/[0.03]"
           )}
         >
-          <UploadCloud size={30} strokeWidth={1.7} className="text-[#34507c] dark:text-ink-dark-muted" />
+          <UploadCloud size={30} strokeWidth={1.7} className="text-[#345746] dark:text-ink-dark-muted" />
           <p className="text-[15px] font-semibold text-ink dark:text-ink-dark">
             {t("agentStudio.knowledgeBase.detail.dropHere", "Drop files here or")}{" "}
             <span className="text-accent-violet-600 dark:text-accent-violet-300">{t("agentStudio.knowledgeBase.detail.browse", "browse")}</span>
@@ -417,7 +417,7 @@ function CollectionDetail({
 
         {/* documents table */}
         <div className="flex min-h-[300px] flex-1 flex-col overflow-hidden rounded-[18px] border border-white bg-white/55 dark:border-white/10 dark:bg-white/[0.03]">
-          <div className="grid shrink-0 grid-cols-[44px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_44px] items-center gap-2 bg-accent-violet-500/[0.07] px-4 py-3.5 text-[12px] font-bold uppercase tracking-[0.06em] text-[#34507c] dark:bg-white/[0.06] dark:text-ink-dark-muted">
+          <div className="grid shrink-0 grid-cols-[44px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_44px] items-center gap-2 bg-accent-violet-500/[0.07] px-4 py-3.5 text-[12px] font-bold uppercase tracking-[0.06em] text-[#345746] dark:bg-white/[0.06] dark:text-ink-dark-muted">
             <input type="checkbox" className={checkboxCls} checked={allSelected} onChange={toggleAll} disabled={docs.length === 0} aria-label="Select all documents" />
             <span>{t("agentStudio.knowledgeBase.detail.columns.filename", "Filename")}</span>
             <span>{t("agentStudio.knowledgeBase.detail.columns.size", "Size")}</span>
@@ -429,8 +429,8 @@ function CollectionDetail({
           {docs.length === 0 && uploading.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-8 text-center">
               <span className="relative mb-1">
-                <FileText size={56} strokeWidth={1.4} className="text-[#34507c]/70 dark:text-ink-dark-muted" />
-                <span className="absolute -bottom-1 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-accent text-white shadow-[0_4px_10px_rgba(37,99,235,0.4)]">
+                <FileText size={56} strokeWidth={1.4} className="text-[#345746]/70 dark:text-ink-dark-muted" />
+                <span className="absolute -bottom-1 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-accent text-white shadow-[0_4px_10px_rgba(41,123,85,0.4)]">
                   <Plus size={14} strokeWidth={3} />
                 </span>
               </span>
@@ -443,7 +443,7 @@ function CollectionDetail({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="mt-3 flex h-12 items-center gap-2.5 rounded-2xl border border-white/35 bg-gradient-accent px-7 text-[14.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105"
+                className="mt-3 flex h-12 items-center gap-2.5 rounded-2xl border border-white/35 bg-gradient-accent px-7 text-[14.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105"
               >
                 <Upload size={17} /> {t("agentStudio.knowledgeBase.detail.upload", "Upload documents")}
               </button>

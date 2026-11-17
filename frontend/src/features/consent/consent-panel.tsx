@@ -39,11 +39,11 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
 
   const glass = variant === "glass";
   const muted = glass ? "text-slate-400" : "text-ink-muted dark:text-ink-dark-muted";
-  const strong = glass ? "text-[#0b1739]" : "text-ink dark:text-ink-dark";
+  const strong = glass ? "text-[#0c1c15]" : "text-ink dark:text-ink-dark";
   const soft = glass ? "text-slate-500" : "text-ink-muted dark:text-ink-dark-muted";
 
   const secondaryBtn = glass
-    ? "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white bg-white/80 px-5 text-[14.5px] font-bold text-[#0b1739] shadow-[0_4px_14px_rgba(37,99,235,0.12),inset_0_1px_0_#fff] transition hover:bg-white"
+    ? "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white bg-white/80 px-5 text-[14.5px] font-bold text-[#0c1c15] shadow-[0_4px_14px_rgba(41,123,85,0.12),inset_0_1px_0_#fff] transition hover:bg-white"
     : "inline-flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark";
   const dangerBtn = glass
     ? "inline-flex h-11 items-center justify-center rounded-full border border-red-200 bg-white/80 px-5 text-[14.5px] font-bold text-red-600 transition hover:bg-red-50"
@@ -161,7 +161,7 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
   return glass ? (
     <section
       aria-labelledby="consent-panel-title"
-      className="rounded-[28px] border border-white/90 bg-white/65 p-6 shadow-[0_24px_60px_-28px_rgba(37,99,235,0.4),inset_0_1px_0_#fff] backdrop-blur-2xl sm:p-8"
+      className="rounded-[28px] border border-white/90 bg-white/65 p-6 shadow-[0_24px_60px_-28px_rgba(41,123,85,0.4),inset_0_1px_0_#fff] backdrop-blur-2xl sm:p-8"
     >
       {body}
     </section>

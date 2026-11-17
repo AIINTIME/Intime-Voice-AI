@@ -169,7 +169,7 @@ export function ExtractionsTab({
             "agentStudio.builder.tabs.extractions.analysisPromptPlaceholder",
             "Describe how the analyst should read the call and fill the schema…"
           )}
-          className="scrollbar-thin w-full resize-y px-3.5 py-2.5 font-mono text-xs leading-relaxed text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+          className="scrollbar-thin w-full resize-y px-3.5 py-2.5 font-mono text-xs leading-relaxed text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
         />
       </Field>
 
@@ -192,7 +192,7 @@ export function ExtractionsTab({
             {t("agentStudio.builder.tabs.extractions.generate", "Generate")}
           </button>
         </div>
-        <div className="scrollbar-thin max-h-40 overflow-y-auto px-3 py-2 text-xs leading-relaxed text-ink dark:text-ink-dark rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+        <div className="scrollbar-thin max-h-40 overflow-y-auto px-3 py-2 text-xs leading-relaxed text-ink dark:text-ink-dark rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
           {agent.agentPromptSummary ?? (
             <span className="text-ink-muted dark:text-ink-dark-muted">
               {t(
@@ -226,7 +226,7 @@ export function ExtractionsTab({
                 value={field.name}
                 onChange={(e) => update({ name: e.target.value })}
                 placeholder="counselling_date"
-                className="px-3.5 py-2.5 font-mono text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+                className="px-3.5 py-2.5 font-mono text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
               />
             </Field>
 
@@ -265,7 +265,7 @@ export function ExtractionsTab({
                         onChange={(e) =>
                           update({ enumValues: field.enumValues.map((v, j) => (j === vi ? e.target.value : v)) })
                         }
-                        className="flex-1 px-2.5 py-1.5 text-xs text-ink outline-none dark:text-ink-dark rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+                        className="flex-1 px-2.5 py-1.5 text-xs text-ink outline-none dark:text-ink-dark rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
                       />
                       <button
                         type="button"
@@ -300,7 +300,7 @@ export function ExtractionsTab({
         )}
       />
 
-      <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+      <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
         <p className="mb-2 text-sm font-semibold text-ink dark:text-ink-dark">
           {t("agentStudio.builder.tabs.extractions.guidelines", "Configuration Guidelines")}
         </p>

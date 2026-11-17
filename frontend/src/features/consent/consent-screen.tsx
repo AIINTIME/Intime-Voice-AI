@@ -10,14 +10,14 @@ import { AgreementClauses, AgreementDeclaration, AgreementIntro } from "./agreem
 
 // Same look as the sign-in form's inputs, without the icon gutter.
 const inputCls =
-  "w-full rounded-[14px] border border-[#d6e3f8] bg-white/80 px-4 py-[11px] text-[15px] text-[#0f1f45] " +
-  "placeholder:text-slate-400 shadow-[0_1px_2px_rgba(37,99,235,0.06),inset_0_1px_0_#fff] outline-none transition " +
-  "focus:border-[#7aa7f5] focus:bg-white focus:ring-4 focus:ring-[#2563eb]/10";
+  "w-full rounded-[14px] border border-[#cfe8dc] bg-white/80 px-4 py-[11px] text-[15px] text-[#10251b] " +
+  "placeholder:text-slate-400 shadow-[0_1px_2px_rgba(41,123,85,0.06),inset_0_1px_0_#fff] outline-none transition " +
+  "focus:border-[#3cbc7f] focus:bg-white focus:ring-4 focus:ring-[#297b55]/10";
 
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1.5 block text-[13.5px] font-bold text-[#0f1f45]">
+      <label htmlFor={htmlFor} className="mb-1.5 block text-[13.5px] font-bold text-[#10251b]">
         {label}
       </label>
       {children}
@@ -90,7 +90,7 @@ export function ConsentScreen() {
         aria-modal="true"
         aria-labelledby="consent-title"
         aria-describedby="consent-lead"
-        className="relative z-10 flex w-full max-w-[880px] flex-col rounded-[32px] lg:max-w-[1140px] border border-white/90 bg-white/70 shadow-[0_30px_80px_-20px_rgba(37,99,235,0.35),0_8px_24px_rgba(37,99,235,0.08),inset_0_1px_0_#fff] outline-none backdrop-blur-2xl sm:max-lg:[@media(min-height:700px)]:max-h-[calc(100dvh-6rem)]"
+        className="relative z-10 flex w-full max-w-[880px] flex-col rounded-[32px] lg:max-w-[1140px] border border-white/90 bg-white/70 shadow-[0_30px_80px_-20px_rgba(41,123,85,0.35),0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff] outline-none backdrop-blur-2xl sm:max-lg:[@media(min-height:700px)]:max-h-[calc(100dvh-6rem)]"
       >
         {/* header */}
         <div className="shrink-0 px-6 pt-6 sm:px-10 sm:pt-8">
@@ -98,14 +98,14 @@ export function ConsentScreen() {
             <div className="relative h-11 w-[160px]">
               <Image src="/brand/hi-hello-logo.png" alt="Hi & Hello" fill sizes="160px" className="object-contain object-left" priority />
             </div>
-            <p className="inline-flex items-center gap-2 rounded-full border border-white bg-white/80 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#1646c9] shadow-[0_4px_14px_rgba(37,99,235,0.1)]">
+            <p className="inline-flex items-center gap-2 rounded-full border border-white bg-white/80 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#215e42] shadow-[0_4px_14px_rgba(41,123,85,0.1)]">
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
               Required to continue
             </p>
           </div>
 
-          <h1 id="consent-title" className="mt-5 text-[26px] font-extrabold leading-[1.15] tracking-tight text-[#0b1739] sm:text-[32px]">
-            Corporate / Business <span className="text-[#1d55e6]">User Consent &amp; Declaration</span>
+          <h1 id="consent-title" className="mt-5 text-[26px] font-extrabold leading-[1.15] tracking-tight text-[#0c1c15] sm:text-[32px]">
+            Corporate / Business <span className="text-[#27704e]">User Consent &amp; Declaration</span>
           </h1>
           <p id="consent-lead" className="mt-2 max-w-[640px] text-[15px] leading-relaxed text-slate-500 [@media(max-height:800px)]:hidden">
             Please read and accept this agreement to start using Hi &amp; Hello. You can withdraw it at any time from your
@@ -126,7 +126,7 @@ export function ConsentScreen() {
               tabIndex={0}
               role="region"
               aria-label="Agreement text"
-              className="min-h-0 max-h-[40vh] flex-1 space-y-5 lg:max-h-none overflow-y-auto border-y border-[#d6e3f8]/80 bg-white/45 px-6 py-6 text-[14.5px] leading-relaxed text-slate-600 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563eb]/40 sm:px-10 sm:max-lg:[@media(min-height:700px)]:max-h-none lg:absolute lg:inset-0 lg:max-h-none lg:flex-none lg:rounded-bl-[31px] lg:border-b-0 lg:pl-10 lg:pr-8"
+              className="min-h-0 max-h-[40vh] flex-1 space-y-5 lg:max-h-none overflow-y-auto border-y border-[#cfe8dc]/80 bg-white/45 px-6 py-6 text-[14.5px] leading-relaxed text-slate-600 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#297b55]/40 sm:px-10 sm:max-lg:[@media(min-height:700px)]:max-h-none lg:absolute lg:inset-0 lg:max-h-none lg:flex-none lg:rounded-bl-[31px] lg:border-b-0 lg:pl-10 lg:pr-8"
             >
               <AgreementIntro />
               <AgreementClauses />
@@ -134,7 +134,7 @@ export function ConsentScreen() {
             </div>
             {!atEnd && (
               <div className="pointer-events-none absolute inset-x-0 bottom-px flex h-16 items-end justify-center bg-gradient-to-t from-white/95 to-transparent pb-2 lg:rounded-bl-[31px]">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[12.5px] font-semibold text-[#1646c9] shadow-[0_4px_14px_rgba(37,99,235,0.18)]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[12.5px] font-semibold text-[#215e42] shadow-[0_4px_14px_rgba(41,123,85,0.18)]">
                   <ChevronDown className="h-3.5 w-3.5 animate-bounce" aria-hidden="true" />
                   Scroll to read all 8 clauses
                 </span>
@@ -146,9 +146,9 @@ export function ConsentScreen() {
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="shrink-0 px-6 pb-6 pt-4 sm:px-10 sm:pb-7 lg:flex lg:flex-col lg:justify-center lg:rounded-br-[31px] lg:border-l lg:border-t lg:border-[#d6e3f8]/80 lg:bg-white/40 lg:px-8 lg:py-5"
+            className="shrink-0 px-6 pb-6 pt-4 sm:px-10 sm:pb-7 lg:flex lg:flex-col lg:justify-center lg:rounded-br-[31px] lg:border-l lg:border-t lg:border-[#cfe8dc]/80 lg:bg-white/40 lg:px-8 lg:py-5"
           >
-            <h2 className="mb-3 hidden text-[12.5px] font-bold uppercase tracking-[0.1em] text-[#1646c9] lg:block">
+            <h2 className="mb-3 hidden text-[12.5px] font-bold uppercase tracking-[0.1em] text-[#215e42] lg:block">
               Authorised representative sign-off
             </h2>
 
@@ -180,22 +180,22 @@ export function ConsentScreen() {
             </div>
 
             <p className="mt-3 text-[13.5px] text-slate-500">
-              Signing as <strong className="font-semibold text-[#0f1f45]">{user.email}</strong> · {today}
+              Signing as <strong className="font-semibold text-[#10251b]">{user.email}</strong> · {today}
             </p>
 
             <label
               className={`mt-3 flex cursor-pointer items-start gap-3.5 rounded-2xl border p-3.5 transition ${
-                agree ? "border-[#7aa7f5] bg-[#eef4ff]" : "border-[#d6e3f8] bg-white/70 hover:border-[#a9c4f5]"
+                agree ? "border-[#3cbc7f] bg-[#e8f7f0]" : "border-[#cfe8dc] bg-white/70 hover:border-[#83d3ae]"
               }`}
             >
               <input
                 type="checkbox"
                 checked={agree}
                 onChange={(e) => setAgree(e.target.checked)}
-                className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded-[6px] border-slate-300 accent-[#2563eb]"
+                className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded-[6px] border-slate-300 accent-[#297b55]"
               />
               <span>
-                <span className="block text-[15.5px] font-bold text-[#0b1739]">I agree and give consent on behalf of the organisation</span>
+                <span className="block text-[15.5px] font-bold text-[#0c1c15]">I agree and give consent on behalf of the organisation</span>
                 <span className="mt-0.5 block text-[13.5px] text-slate-500 [@media(max-height:800px)]:hidden">
                   I’m authorised to do this for the organisation named above, and I’ve read the agreement.
                 </span>
@@ -213,7 +213,7 @@ export function ConsentScreen() {
                 type="button"
                 onClick={logout}
                 disabled={submitting}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-[14.5px] font-semibold text-slate-500 transition hover:text-[#0b1739] disabled:opacity-60"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-[14.5px] font-semibold text-slate-500 transition hover:text-[#0c1c15] disabled:opacity-60"
               >
                 <LogOut className="h-[17px] w-[17px]" aria-hidden="true" />
                 Decline &amp; sign out
@@ -223,7 +223,7 @@ export function ConsentScreen() {
                   type="submit"
                   disabled={!canSubmit}
                   aria-describedby="consent-hint"
-                  className="flex h-[52px] items-center justify-center gap-2.5 rounded-full bg-gradient-to-br from-[#10408f] to-[#0a2557] px-10 text-[16px] font-bold text-white shadow-[0_10px_24px_rgba(10,37,87,0.3)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none disabled:hover:brightness-100"
+                  className="flex h-[52px] items-center justify-center gap-2.5 rounded-full bg-gradient-to-br from-[#1b4d35] to-[#102d1f] px-10 text-[16px] font-bold text-white shadow-[0_10px_24px_rgba(16,45,31,0.3)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none disabled:hover:brightness-100"
                 >
                   {submitting ? "Saving…" : "Agree & continue"}
                   {!submitting && <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />}

@@ -44,7 +44,7 @@ function sampleArgument(p: ToolParameter): unknown {
 // ---- building blocks ---------------------------------------------------------------------------
 
 const inputCls =
-  "w-full rounded-[12px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2 text-[13.5px] text-ink shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] outline-none transition-[border-color,box-shadow,background-color] placeholder:text-ink-muted/70 focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:placeholder:text-ink-dark-muted dark:focus:bg-white/10";
+  "w-full rounded-[12px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2 text-[13.5px] text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] outline-none transition-[border-color,box-shadow,background-color] placeholder:text-ink-muted/70 focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:placeholder:text-ink-dark-muted dark:focus:bg-white/10";
 
 const selectCls = cn(inputCls, "cursor-pointer appearance-none pr-9");
 
@@ -77,7 +77,7 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className={cn("flex flex-col rounded-[18px] border border-white bg-white/55 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none", grow && "flex-1")}>
+    <section className={cn("flex flex-col rounded-[18px] border border-white bg-white/55 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none", grow && "flex-1")}>
       <header className="flex items-center gap-3 border-b border-accent-violet-500/10 px-3.5 py-2.5 dark:border-white/10">
         <span className="glass-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px]">
           <Icon size={18} />
@@ -154,7 +154,7 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: 
 function TableShell({ heads, cols, children }: { heads: string[]; cols: string; children: React.ReactNode }) {
   return (
     <div className="overflow-hidden rounded-[14px] border border-white bg-white/50 dark:border-white/10 dark:bg-white/[0.03]">
-      <div className={cn("grid items-center gap-2 bg-accent-violet-500/[0.07] px-3 py-2.5 text-[12.5px] font-bold text-[#34507c] dark:bg-white/[0.06] dark:text-ink-dark-muted", cols)}>
+      <div className={cn("grid items-center gap-2 bg-accent-violet-500/[0.07] px-3 py-2.5 text-[12.5px] font-bold text-[#345746] dark:bg-white/[0.06] dark:text-ink-dark-muted", cols)}>
         {heads.map((h, i) => (
           <span key={`${h}-${i}`}>{h}</span>
         ))}
@@ -258,7 +258,7 @@ export function ToolEditorDrawer({
         >
           {/* header */}
           <div className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-3 dark:border-white/10">
-            <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(145deg,#4f9bff,#2563eb)] text-white shadow-[0_12px_24px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]">
+            <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(145deg,#2caf6f,#297b55)] text-white shadow-[0_12px_24px_rgba(41,123,85,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]">
               <Wrench size={24} />
             </span>
             <div className="min-w-0 flex-1">
@@ -275,7 +275,7 @@ export function ToolEditorDrawer({
               type="button"
               onClick={onClose}
               aria-label={t("common.close", "Close")}
-              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
             >
               <X size={20} />
             </button>
@@ -486,7 +486,7 @@ export function ToolEditorDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                className="h-10 rounded-[13px] border border-white bg-white/80 px-6 text-[13.5px] font-semibold text-ink shadow-[0_4px_12px_rgba(37,99,235,0.08)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:hover:bg-white/10"
+                className="h-10 rounded-[13px] border border-white bg-white/80 px-6 text-[13.5px] font-semibold text-ink shadow-[0_4px_12px_rgba(41,123,85,0.08)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:hover:bg-white/10"
               >
                 {t("common.cancel", "Cancel")}
               </button>
@@ -494,7 +494,7 @@ export function ToolEditorDrawer({
                 type="button"
                 onClick={handleSave}
                 disabled={saving}
-                className="flex h-10 items-center gap-2 rounded-[13px] border border-white/35 bg-gradient-accent px-6 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105 disabled:opacity-50"
+                className="flex h-10 items-center gap-2 rounded-[13px] border border-white/35 bg-gradient-accent px-6 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:opacity-50"
               >
                 {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                 {saving

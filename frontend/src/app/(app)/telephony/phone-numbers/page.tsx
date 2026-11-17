@@ -149,7 +149,7 @@ export default function PhoneNumbersPage() {
             </div>
 
             <div className="flex items-center gap-2.5">
-              <label className="glass-pill flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+              <label className="glass-pill flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
                 <Search size={16} />
                 <input
                   value={search}
@@ -247,7 +247,7 @@ export default function PhoneNumbersPage() {
                       className={cn(
                         "flex w-full items-center gap-3.5 rounded-2xl border p-3 text-left transition-all duration-200",
                         isSelected
-                          ? "border-accent-violet-500/45 bg-[linear-gradient(90deg,rgba(37,99,235,0.14),rgba(14,165,255,0.06))] shadow-[0_6px_18px_rgba(37,99,235,0.12)]"
+                          ? "border-accent-violet-500/45 bg-[linear-gradient(90deg,rgba(41,123,85,0.14),rgba(45,180,110,0.06))] shadow-[0_6px_18px_rgba(41,123,85,0.12)]"
                           : "border-white/80 bg-white/55 hover:-translate-y-px hover:bg-white/80 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
                       )}
                     >
@@ -323,7 +323,7 @@ export default function PhoneNumbersPage() {
                     type="button"
                     role="tab"
                     aria-selected="true"
-                    className="flex h-10 items-center rounded-xl border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_10px_22px_rgba(37,99,235,0.32)]"
+                    className="flex h-10 items-center rounded-xl border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_10px_22px_rgba(41,123,85,0.32)]"
                   >
                     {t("telephony.phoneNumbers.tabMapping", "Agent Mapping")}
                   </button>

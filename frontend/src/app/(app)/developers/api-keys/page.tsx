@@ -125,7 +125,7 @@ export default function ApiKeysPage() {
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         {/* ---- filters ---- */}
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <label className="glass-pill flex h-11 min-w-[260px] max-w-[560px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+          <label className="glass-pill flex h-11 min-w-[260px] max-w-[560px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
             <Search size={16} />
             <input
               value={search}
@@ -159,7 +159,7 @@ export default function ApiKeysPage() {
          <div className="scrollbar-thin flex min-h-0 flex-1 overflow-x-auto">
           <div className="flex min-h-0 min-w-[1080px] flex-1 flex-col">
           <div
-            className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted"
+            className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#345746] dark:border-white/10 dark:text-ink-dark-muted"
             style={{ gridTemplateColumns: COLS }}
           >
             <span>{t("developers.apiKeys.table.name", "Name")}</span>
@@ -242,7 +242,7 @@ export default function ApiKeysPage() {
                           type="button"
                           onClick={toggle}
                           aria-label={t("developers.apiKeys.rowActions", "Key actions")}
-                          className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-white bg-white/70 text-[#34507c] shadow-[0_2px_8px_rgba(37,99,235,0.06)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark-muted dark:shadow-none dark:hover:bg-white/10"
+                          className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-white bg-white/70 text-[#345746] shadow-[0_2px_8px_rgba(41,123,85,0.06)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark-muted dark:shadow-none dark:hover:bg-white/10"
                         >
                           <EllipsisVertical size={17} />
                         </button>

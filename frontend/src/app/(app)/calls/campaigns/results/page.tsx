@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const TEMPS: LeadTemperature[] = ["hot", "warm", "cold"];
-const barTone: Record<string, string> = { hot: "bg-[#ef4444]", warm: "bg-[#f59e0b]", cold: "bg-[#38bdf8]" };
+const barTone: Record<string, string> = { hot: "bg-[#ef4444]", warm: "bg-[#f59e0b]", cold: "bg-[#3ec87f]" };
 
 function hourLabel(h: number) {
   const suffix = h >= 12 ? "pm" : "am";

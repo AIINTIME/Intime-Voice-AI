@@ -101,7 +101,7 @@ export default function MCPsPage() {
       />
 
       <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-white/60 px-[22px] py-3.5 dark:border-white/[0.07]">
-        <label className="glass-pill flex h-11 w-full max-w-[360px] items-center gap-2.5 rounded-2xl px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+        <label className="glass-pill flex h-11 w-full max-w-[360px] items-center gap-2.5 rounded-2xl px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
           <Search size={17} />
           <input
             value={query}
@@ -120,7 +120,7 @@ export default function MCPsPage() {
               className={cn(
                 "flex h-11 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13.5px] transition-all duration-200 hover:-translate-y-px",
                 filter === c.key
-                  ? "border-accent-violet-500 bg-accent-violet-500/10 font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(37,99,235,0.16)] dark:text-accent-violet-300"
+                  ? "border-accent-violet-500 bg-accent-violet-500/10 font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.16)] dark:text-accent-violet-300"
                   : "border-accent-violet-500/20 bg-white/60 text-ink hover:border-accent-violet-500/50 dark:border-white/10 dark:bg-white/5 dark:text-ink-dark-muted"
               )}
             >
@@ -256,7 +256,7 @@ function MCPCard({
 
         <span className="hidden h-9 w-px bg-accent-violet-500/20 sm:block dark:bg-white/10" aria-hidden="true" />
 
-        <span className="flex min-w-[78px] items-center gap-2 text-[14px] text-[#34507c] dark:text-ink-dark-muted">
+        <span className="flex min-w-[78px] items-center gap-2 text-[14px] text-[#345746] dark:text-ink-dark-muted">
           <Wrench size={18} />
           {toolCount} {toolCount === 1 ? t("agentStudio.mcps.tool", "tool") : t("agentStudio.mcps.tools", "tools")}
         </span>
@@ -276,7 +276,7 @@ function MCPCard({
 
         <span
           aria-hidden="true"
-          className="flex h-11 w-11 items-center justify-center rounded-[13px] border border-white bg-white/70 text-[#34507c] shadow-[0_4px_12px_rgba(37,99,235,0.08)] dark:border-white/10 dark:bg-white/5 dark:text-ink-dark-muted dark:shadow-none"
+          className="flex h-11 w-11 items-center justify-center rounded-[13px] border border-white bg-white/70 text-[#345746] shadow-[0_4px_12px_rgba(41,123,85,0.08)] dark:border-white/10 dark:bg-white/5 dark:text-ink-dark-muted dark:shadow-none"
         >
           <ChevronDown size={20} className={cn("transition-transform duration-300 ease-soft", expanded && "rotate-180")} />
         </span>
@@ -299,7 +299,7 @@ function MCPCard({
         <div className="min-h-0 overflow-hidden">
           <div className="mx-4 mb-4 rounded-2xl border border-white bg-white/45 p-3.5 dark:border-white/10 dark:bg-white/[0.03]">
           <p className="mb-3 flex items-center gap-2.5 px-1 text-[14px] font-medium text-ink dark:text-ink-dark">
-            <Network size={20} className="text-[#34507c] dark:text-ink-dark-muted" />
+            <Network size={20} className="text-[#345746] dark:text-ink-dark-muted" />
             {t("agentStudio.mcps.exposedTools", "Exposed Tools")} ({toolCount})
           </p>
           <div className="flex flex-col gap-2">
@@ -308,7 +308,7 @@ function MCPCard({
                 key={tool.name}
                 style={{ transitionDelay: expanded ? `${90 + i * 60}ms` : "0ms" }}
                 className={cn(
-                  "grid grid-cols-[minmax(160px,0.8fr)_1.6fr_auto] items-center gap-4 rounded-[14px] border border-white bg-white/70 px-4 py-3 shadow-[0_4px_12px_rgba(37,99,235,0.05)] transition-[opacity,transform] duration-300 ease-soft dark:border-white/10 dark:bg-white/[0.05] dark:shadow-none",
+                  "grid grid-cols-[minmax(160px,0.8fr)_1.6fr_auto] items-center gap-4 rounded-[14px] border border-white bg-white/70 px-4 py-3 shadow-[0_4px_12px_rgba(41,123,85,0.05)] transition-[opacity,transform] duration-300 ease-soft dark:border-white/10 dark:bg-white/[0.05] dark:shadow-none",
                   expanded ? "translate-y-0 opacity-100" : "-translate-y-1.5 opacity-0"
                 )}
               >
@@ -348,7 +348,7 @@ function IconField({ icon: Icon, trailing, className, children }: { icon: React.
   return (
     <div
       className={cn(
-        "flex h-12 items-center overflow-hidden rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus-within:border-accent-violet-500 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus-within:bg-white/10",
+        "flex h-12 items-center overflow-hidden rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus-within:border-accent-violet-500 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus-within:bg-white/10",
         className
       )}
     >
@@ -411,7 +411,7 @@ function AddMCPModal({ open, onClose }: { open: boolean; onClose: () => void }) 
           className="relative flex max-h-[92vh] w-full max-w-[520px] flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95"
         >
           <div className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-4 dark:border-white/10">
-            <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(145deg,#4f9bff,#2563eb)] text-white shadow-[0_12px_24px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]">
+            <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(145deg,#2caf6f,#297b55)] text-white shadow-[0_12px_24px_rgba(41,123,85,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]">
               <Plug size={24} />
             </span>
             <div className="min-w-0 flex-1">
@@ -426,7 +426,7 @@ function AddMCPModal({ open, onClose }: { open: boolean; onClose: () => void }) 
               type="button"
               onClick={onClose}
               aria-label={t("common.close", "Close")}
-              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
             >
               <X size={20} />
             </button>
@@ -516,7 +516,7 @@ function AddMCPModal({ open, onClose }: { open: boolean; onClose: () => void }) 
             <button
               type="button"
               onClick={onClose}
-              className="h-11 rounded-[14px] border border-white bg-white/80 px-6 text-[13.5px] font-semibold text-ink shadow-[0_4px_12px_rgba(37,99,235,0.08)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:hover:bg-white/10"
+              className="h-11 rounded-[14px] border border-white bg-white/80 px-6 text-[13.5px] font-semibold text-ink shadow-[0_4px_12px_rgba(41,123,85,0.08)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:hover:bg-white/10"
             >
               {t("common.cancel", "Cancel")}
             </button>
@@ -524,7 +524,7 @@ function AddMCPModal({ open, onClose }: { open: boolean; onClose: () => void }) 
               type="button"
               onClick={onClose}
               disabled={!canConnect}
-              className="flex h-11 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-6 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
+              className="flex h-11 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-6 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
             >
               <Plug size={16} /> {t("agentStudio.mcps.addModal.connect", "Connect")}
             </button>

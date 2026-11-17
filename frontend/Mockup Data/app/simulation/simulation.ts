@@ -57,7 +57,7 @@ export const personas: Persona[] = [
     tags: [{ label: "Sales", tone: "blue" }, { label: "Real Estate", tone: "indigo" }],
     initials: "RB",
     image: "/personas/real-estate-buyer.jpg",
-    hue: "#c7d7f5",
+    hue: "#bbdece",
     icon: "House",
     scenario: { title: "Interested Property Buyer", detail: "Mid-income, exploring 2-3 BHK options" },
     agent: "Realty Advisor",
@@ -83,7 +83,7 @@ export const personas: Persona[] = [
     tags: [{ label: "HR", tone: "blue" }, { label: "Interview", tone: "indigo" }],
     initials: "JC",
     image: "/personas/job-candidate.jpg",
-    hue: "#d6dde9",
+    hue: "#d4dfda",
     icon: "Briefcase",
     scenario: { title: "Software Engineer Interview", detail: "3 years experience, backend focus" },
     agent: "AI Interviewer",
@@ -96,7 +96,7 @@ export const personas: Persona[] = [
     tags: [{ label: "Support", tone: "blue" }, { label: "Service", tone: "indigo" }],
     initials: "CU",
     image: "/personas/customer-support.jpg",
-    hue: "#cfe6ee",
+    hue: "#d6e6dd",
     icon: "Headset",
     scenario: { title: "Delayed Order Complaint", detail: "Frustrated customer, order delayed 6 days" },
     agent: "Support Assistant",
@@ -148,7 +148,7 @@ export const personas: Persona[] = [
     tags: [{ label: "Finance", tone: "blue" }, { label: "Collections", tone: "indigo" }],
     initials: "CC",
     image: "/personas/collection-case.jpg",
-    hue: "#d3d9e6",
+    hue: "#d0dbd6",
     icon: "Banknote",
     scenario: { title: "Overdue Payment Follow-up", detail: "₹4,500 overdue by 12 days, wants extension" },
     agent: "Collections Agent",
@@ -158,9 +158,9 @@ export const personas: Persona[] = [
 
 const m = (id: number, from: "agent" | "user", text: string, time: string): Message => ({ id, from, text, time });
 
-const metricColors = ["#2563eb", "#8b5cf6", "#14b8a6", "#22c55e", "#ef4444"];
+const metricColors = ["#297b55", "#8b5cf6", "#14b8a6", "#22c55e", "#ef4444"];
 const metricLabels = ["Intent Recognition", "Response Relevance", "Conversation Flow", "Information Accuracy", "Goal Achievement"];
-const breakdownColors = ["#2563eb", "#3b82f6", "#6366f1", "#f59e0b", "#8b5cf6", "#14b8a6"];
+const breakdownColors = ["#297b55", "#2c9764", "#6366f1", "#f59e0b", "#8b5cf6", "#14b8a6"];
 const breakdownLabels = [
   "Greeting & Introduction",
   "Need Discovery",

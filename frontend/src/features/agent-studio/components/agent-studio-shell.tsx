@@ -31,8 +31,8 @@ export function AgentStudioSubTabs() {
             className={cn(
               "flex h-10 items-center justify-center whitespace-nowrap rounded-xl border px-4 text-[13.5px] transition-all duration-200 ease-soft",
               active
-                ? "border-white/35 bg-gradient-accent font-semibold text-white shadow-[0_10px_22px_rgba(37,99,235,0.32)]"
-                : "border-white bg-white/70 font-medium text-ink shadow-[0_4px_12px_rgba(37,99,235,0.07)] hover:-translate-y-px hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark-muted dark:shadow-none dark:hover:bg-white/10 dark:hover:text-ink-dark"
+                ? "border-white/35 bg-gradient-accent font-semibold text-white shadow-[0_10px_22px_rgba(41,123,85,0.32)]"
+                : "border-white bg-white/70 font-medium text-ink shadow-[0_4px_12px_rgba(41,123,85,0.07)] hover:-translate-y-px hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark-muted dark:shadow-none dark:hover:bg-white/10 dark:hover:text-ink-dark"
             )}
           >
             {t(tab.key, tab.label)}
@@ -126,7 +126,7 @@ export function BlueButton({
       className={cn(
         "flex items-center gap-2 rounded-[14px] border px-4 py-2.5 text-[13.5px] font-semibold transition-all duration-200 ease-soft hover:-translate-y-px active:translate-y-0 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:translate-y-0",
         variant === "solid"
-          ? "border-white/35 bg-gradient-accent text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:brightness-105 dark:shadow-[0_12px_26px_rgba(37,99,235,0.3),inset_0_1px_0_rgba(255,255,255,0.3)]"
+          ? "border-white/35 bg-gradient-accent text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:brightness-105 dark:shadow-[0_12px_26px_rgba(41,123,85,0.3),inset_0_1px_0_rgba(255,255,255,0.3)]"
           : variant === "danger"
             ? "border-[#ef4444]/55 bg-white/70 text-[#dc2626] backdrop-blur-md hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white hover:shadow-[0_12px_26px_rgba(239,68,68,0.34),inset_0_1px_0_rgba(255,255,255,0.6),inset_0_-1px_0_rgba(255,255,255,0.15)] hover:[text-shadow:0_1px_1px_rgba(120,20,20,0.25)] dark:border-[#f87171]/45 dark:bg-white/5 dark:text-[#fca5a5] dark:hover:text-white"
             : "border-accent-violet-500/55 bg-white/70 text-accent-violet-600 hover:bg-white dark:border-accent-violet-400/45 dark:bg-white/5 dark:text-accent-violet-300 dark:hover:bg-white/10",
@@ -158,7 +158,7 @@ export function TealButton({
       disabled={disabled}
       title={title}
       className={cn(
-        "flex items-center gap-2 bg-accent-violet-50 px-4 py-2 text-sm font-medium text-accent-violet-700 shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-95 active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 dark:border dark:border-accent-violet-400/20 dark:bg-accent-violet-500/[0.12] dark:text-accent-violet-300 dark:shadow-none dark:hover:bg-accent-violet-500/[0.18] rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none",
+        "flex items-center gap-2 bg-accent-violet-50 px-4 py-2 text-sm font-medium text-accent-violet-700 shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-95 active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 dark:border dark:border-accent-violet-400/20 dark:bg-accent-violet-500/[0.12] dark:text-accent-violet-300 dark:shadow-none dark:hover:bg-accent-violet-500/[0.18] rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none",
         className
       )}
     >

@@ -38,7 +38,7 @@ function campaignInitials(name: string) {
 }
 
 const iconBtnCls =
-  "flex h-9 w-9 items-center justify-center rounded-[11px] border border-accent-violet-500/25 bg-white/80 text-accent-violet-600 shadow-[0_4px_10px_rgba(37,99,235,0.08)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-accent-violet-300";
+  "flex h-9 w-9 items-center justify-center rounded-[11px] border border-accent-violet-500/25 bg-white/80 text-accent-violet-600 shadow-[0_4px_10px_rgba(41,123,85,0.08)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-accent-violet-300";
 
 export default function CampaignsPage() {
   const t = useT();
@@ -205,7 +205,7 @@ export default function CampaignsPage() {
 
         {/* ---- filters ---- */}
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <label className="glass-pill flex h-11 min-w-[260px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+          <label className="glass-pill flex h-11 min-w-[260px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
             <Search size={16} />
             <input
               value={search}
@@ -236,7 +236,7 @@ export default function CampaignsPage() {
         {/* ---- table ---- */}
         <section className="glass-card flex min-h-0 flex-1 flex-col overflow-hidden">
           <div
-            className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted"
+            className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#345746] dark:border-white/10 dark:text-ink-dark-muted"
             style={{ gridTemplateColumns: COLS }}
           >
             <span>{t("calls.campaigns.columns.name", "Name")}</span>
@@ -372,7 +372,7 @@ export default function CampaignsPage() {
                   aria-current={n === current ? "page" : undefined}
                   className={cn(
                     "flex h-10 min-w-10 items-center justify-center rounded-[12px] px-3 text-[13.5px] font-bold transition-colors",
-                    n === current ? "border border-white/35 bg-gradient-accent text-white shadow-[0_8px_18px_rgba(37,99,235,0.3)]" : "glass-pill text-ink dark:text-ink-dark"
+                    n === current ? "border border-white/35 bg-gradient-accent text-white shadow-[0_8px_18px_rgba(41,123,85,0.3)]" : "glass-pill text-ink dark:text-ink-dark"
                   )}
                 >
                   {n}

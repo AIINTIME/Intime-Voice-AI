@@ -77,7 +77,7 @@ export function SlateButton({
       disabled={disabled}
       title={title}
       className={cn(
-        "flex items-center gap-2 rounded-xl bg-[#334155] px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110 active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 dark:shadow-none",
+        "flex items-center gap-2 rounded-xl bg-[#32443b] px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110 active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 dark:shadow-none",
         className
       )}
     >
@@ -88,7 +88,7 @@ export function SlateButton({
 
 export function CategoryChip({ children }: { children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center rounded-full bg-[#64748B]/10 px-2 py-0.5 text-[11px] font-medium text-[#475569] dark:bg-white/10 dark:text-ink-dark-muted">
+    <span className="inline-flex items-center rounded-full bg-[#62786D]/10 px-2 py-0.5 text-[11px] font-medium text-[#46584f] dark:bg-white/10 dark:text-ink-dark-muted">
       {children}
     </span>
   );

@@ -67,7 +67,7 @@ export default function ToolsPage() {
       />
 
       <ToolbarRow className="!border-white/60 !px-[22px] !py-3.5">
-        <label className="glass-pill flex h-11 w-full max-w-[360px] items-center gap-2.5 rounded-2xl px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+        <label className="glass-pill flex h-11 w-full max-w-[360px] items-center gap-2.5 rounded-2xl px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
           <Search size={17} />
           <input
             value={search}
@@ -128,8 +128,8 @@ function EmptyTools({ onCreate }: { onCreate: () => void }) {
       <span className="pointer-events-none absolute left-[18%] top-[56%] h-2.5 w-2.5 rounded-full bg-accent-violet-400/30" />
       <span className="pointer-events-none absolute right-[18%] top-[58%] h-3 w-3 rounded-full bg-accent-blue-400/25" />
 
-      <div className="relative mb-7 flex h-[150px] w-[150px] items-center justify-center rounded-full border border-white/70 bg-white/40 shadow-[0_8px_32px_rgba(37,99,235,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
-        <span className="glass-tile flex h-[84px] overflow-hidden w-[84px] items-center justify-center rounded-[26px] shadow-[0_18px_40px_rgba(37,99,235,0.22),inset_0_1px_0_#fff]">
+      <div className="relative mb-7 flex h-[150px] w-[150px] items-center justify-center rounded-full border border-white/70 bg-white/40 shadow-[0_8px_32px_rgba(41,123,85,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+        <span className="glass-tile flex h-[84px] overflow-hidden w-[84px] items-center justify-center rounded-[26px] shadow-[0_18px_40px_rgba(41,123,85,0.22),inset_0_1px_0_#fff]">
           <TighteningWrench size={52} />
         </span>
         <Sparkle size={18} fill="currentColor" className="star-twinkle absolute -left-1 top-5 text-accent-violet-400" />
@@ -186,7 +186,7 @@ function ToolCard({ tool, onEdit, onDelete }: { tool: ToolRecord; onEdit: () => 
           {menuOpen && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-              <div className="absolute right-0 top-9 z-20 w-36 overflow-hidden rounded-[14px] border border-white bg-white/90 p-1 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#161B2E]">
+              <div className="absolute right-0 top-9 z-20 w-36 overflow-hidden rounded-[14px] border border-white bg-white/90 p-1 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#141E19]">
                 <button
                   onClick={() => {
                     setMenuOpen(false);

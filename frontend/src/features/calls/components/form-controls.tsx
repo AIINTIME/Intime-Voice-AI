@@ -124,7 +124,7 @@ export function MultiSelectPopover({
         )}
         <ChevronDown size={13} />
       </summary>
-      <div className="scrollbar-thin absolute left-0 top-full z-20 mt-2 max-h-64 w-64 overflow-y-auto rounded-xl border border-ink/10 bg-white p-2 shadow-2xl dark:border-white/10 dark:bg-[#161925]/95 dark:shadow-[0_16px_48px_rgba(0,0,0,0.6)] dark:backdrop-blur-2xl">
+      <div className="scrollbar-thin absolute left-0 top-full z-20 mt-2 max-h-64 w-64 overflow-y-auto rounded-xl border border-ink/10 bg-white p-2 shadow-2xl dark:border-white/10 dark:bg-[#141b18]/95 dark:shadow-[0_16px_48px_rgba(0,0,0,0.6)] dark:backdrop-blur-2xl">
         <div className="flex items-center justify-between px-1 pb-1.5">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
             {label}

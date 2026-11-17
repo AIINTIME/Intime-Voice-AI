@@ -1,4 +1,4 @@
-/* Navbar CTA buttons. Signed out: light-blue "Request Demo" + navy "Log in". Signed in (html.hh-authed, set by
+/* Navbar CTA buttons. Signed out: light-blue "Contact Sales" + navy "Log in". Signed in (html.hh-authed, set by
    hi-hello-get-started.js from the saved login): only the navy "Get Started", which opens the app. */
 a[data-track-item="get_started_cta"]{
   display:none !important; /* hidden until we know the visitor is logged in */
@@ -19,7 +19,7 @@ html.hh-authed li:has(> a[data-track-item="log_in_cta"]){display:none !important
 a[data-track-item="get_started_cta"]{font-size:0 !important;gap:0 !important;justify-content:center !important}
 a[data-track-item="get_started_cta"]::after{content:"Get Started";font-size:var(--text-base,1rem);line-height:var(--text-base--line-height,1.5)}
 a[data-track-item="get_started_cta"][data-hh-cta-label]::after{content:attr(data-hh-cta-label)}
-/* Navbar "Request Demo" (was "Sign up"): same look as "Get Started" (see hi-hello-get-started.js); desktop only, like "Log in" */
+/* Navbar "Contact Sales" (was "Request Demo", before that "Sign up"): same look as "Get Started" (see hi-hello-get-started.js); desktop only, like "Log in" */
 a[data-hh-request-demo]{
   display:none;
   background:#d3e3ff;
@@ -30,7 +30,7 @@ a[data-hh-request-demo]{
 }
 a[data-hh-request-demo]:hover{background:#c2d8ff;border-color:#8aaae6}
 @media (min-width:1280px){a[data-hh-request-demo]{display:inline-flex}}
-/* Navbar "Log out": same soft look as "Request Demo", but shown only when signed in (hi-hello-get-started.js adds it). Hidden on phones,
+/* Navbar "Log out": same soft look as "Contact Sales", but shown only when signed in (hi-hello-get-started.js adds it). Hidden on phones,
    where the navbar is full: there it is an item in the mobile menu instead (hi-hello-mobile-nav.js). */
 a[data-hh-logout]{
   display:none !important;

@@ -4,7 +4,7 @@ import { CalendarDays, MessageCircleMore, Phone } from "lucide-react";
 function Tile({ className, delay, children }: { className: string; delay: number; children: ReactNode }) {
   return (
     <span
-      className={`login-float absolute flex h-[54px] w-[54px] items-center justify-center rounded-[18px] border border-white bg-white/80 text-[#2563eb] shadow-[0_10px_24px_rgba(37,99,235,0.18),inset_0_1px_0_#fff] backdrop-blur-md ${className}`}
+      className={`login-float absolute flex h-[54px] w-[54px] items-center justify-center rounded-[18px] border border-white bg-white/80 text-[#2a8a5a] shadow-[0_10px_24px_rgba(30,100,65,0.14),inset_0_1px_0_#fff] backdrop-blur-md ${className}`}
       style={{ animationDelay: `${delay}s` }}
     >
       {children}
@@ -19,41 +19,41 @@ export function LoginIllustration() {
       <svg viewBox="0 0 340 270" className="absolute inset-0 h-full w-full overflow-visible" fill="none">
         <defs>
           <linearGradient id="li-ped-base" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#dbe9ff" />
-            <stop offset="1" stopColor="#8db6f7" />
+            <stop offset="0" stopColor="#e3f2e9" />
+            <stop offset="1" stopColor="#a9d3bb" />
           </linearGradient>
           <linearGradient id="li-ped-top" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#ffffff" />
-            <stop offset="1" stopColor="#bcd5fb" />
+            <stop offset="1" stopColor="#cfe6d8" />
           </linearGradient>
           <radialGradient id="li-glow" cx="0.5" cy="0.5" r="0.5">
-            <stop offset="0" stopColor="#7db2ff" stopOpacity="0.9" />
-            <stop offset="1" stopColor="#7db2ff" stopOpacity="0" />
+            <stop offset="0" stopColor="#9fd4b6" stopOpacity="0.75" />
+            <stop offset="1" stopColor="#9fd4b6" stopOpacity="0" />
           </radialGradient>
           <filter id="li-blur" x="-20%" y="-50%" width="140%" height="200%">
             <feGaussianBlur stdDeviation="6" />
           </filter>
           <filter id="li-shadow" x="-30%" y="-30%" width="160%" height="170%">
-            <feDropShadow dx="0" dy="10" stdDeviation="9" floodColor="#1d4ed8" floodOpacity="0.35" />
+            <feDropShadow dx="0" dy="10" stdDeviation="9" floodColor="#1d5c3d" floodOpacity="0.28" />
           </filter>
         </defs>
 
         {/* orbit ring */}
         <ellipse cx="170" cy="150" rx="166" ry="62" transform="rotate(-4 170 150)" stroke="#ffffff" strokeOpacity="0.95" strokeWidth="2" />
-        <ellipse cx="170" cy="150" rx="166" ry="62" transform="rotate(-4 170 150)" stroke="#9cc3ff" strokeOpacity="0.45" strokeWidth="5" filter="url(#li-blur)" />
+        <ellipse cx="170" cy="150" rx="166" ry="62" transform="rotate(-4 170 150)" stroke="#a9d3bb" strokeOpacity="0.45" strokeWidth="5" filter="url(#li-blur)" />
 
         {/* pedestal */}
         <ellipse cx="170" cy="236" rx="132" ry="30" fill="url(#li-glow)" />
         <ellipse cx="170" cy="226" rx="112" ry="27" fill="url(#li-ped-base)" />
         <ellipse cx="170" cy="216" rx="112" ry="27" fill="url(#li-ped-top)" />
         <ellipse cx="170" cy="216" rx="112" ry="27" stroke="#ffffff" strokeOpacity="0.9" strokeWidth="1.5" />
-        <ellipse cx="170" cy="213" rx="84" ry="19" fill="#a9ccff" fillOpacity="0.55" />
-        <ellipse cx="170" cy="211" rx="66" ry="14" fill="#e9f2ff" />
-        <ellipse cx="170" cy="211" rx="66" ry="14" stroke="#8fb9ff" strokeOpacity="0.7" strokeWidth="1.5" />
+        <ellipse cx="170" cy="213" rx="84" ry="19" fill="#bcdcca" fillOpacity="0.55" />
+        <ellipse cx="170" cy="211" rx="66" ry="14" fill="#eef7f1" />
+        <ellipse cx="170" cy="211" rx="66" ry="14" stroke="#9fcdb3" strokeOpacity="0.7" strokeWidth="1.5" />
 
         {/* the brand H mark (cropped from the official logo), standing on the pedestal */}
         <image
-          href="/brand/hi-hello-mark.png"
+          href="/brand/hi-hello-mark-green.png"
           x="100"
           y="78"
           width="140"

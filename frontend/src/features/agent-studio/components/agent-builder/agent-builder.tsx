@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, EllipsisVertical, PhoneIncoming, PhoneOutgoing, Pencil, Play, Rocket, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, EllipsisVertical, ChevronsLeft, ChevronsRight, PhoneIncoming, PhoneOutgoing, Pencil, Play, Rocket, RotateCcw, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   createAgent,
@@ -22,7 +22,7 @@ import { AgentStatusDropdown } from "@/features/agent-studio/components/badges";
 import { BlueButton } from "@/features/agent-studio/components/agent-studio-shell";
 import { CategoryBadge, CategorySelect } from "@/features/agent-studio/components/category-picker";
 import { findCategory, tintStyles } from "@mock/agent-studio/categories";
-import { useSaveStateReporter } from "@/features/agent-studio/components/agents-workspace/agents-context";
+import { useAgentListToggle, useSaveStateReporter } from "@/features/agent-studio/components/agents-workspace/agents-context";
 import { BotOffCircleIcon } from "@/components/ui/bot-off-icon";
 import { useT } from "@/lib/i18n/language-provider";
 import { CreateVersionModal } from "./create-version-modal";
@@ -74,6 +74,7 @@ export function AgentBuilder({
 }) {
   const t = useT();
   const router = useRouter();
+  const agentList = useAgentListToggle();
   const isCreate = mode === "create";
   const [agent, setAgent] = useState<Agent>(initialAgent);
   // Last state the server confirmed. In create mode this starts as the pristine draft, so an
@@ -247,19 +248,40 @@ export function AgentBuilder({
   return (
     <div className="glass-card flex min-h-0 flex-1 flex-col">
       {/* Builder header */}
-      <div className="flex shrink-0 flex-wrap items-start gap-4 px-[22px] pb-3.5 pt-5">
+      {/* 18px on top, like the All Agents header beside it, so the "+" button and this row start on the same line. */}
+      <div className="flex shrink-0 flex-wrap items-start gap-x-3 gap-y-4 px-[22px] pb-4 pt-[18px]">
+        {/* Hides or shows the All Agents list: a plain blue double arrow, pointing the way the list will move. */}
+        {agentList && (
+          <button
+            type="button"
+            onClick={() => agentList.setCollapsed(!agentList.collapsed)}
+            aria-controls="agents-list-panel"
+            aria-expanded={!agentList.collapsed}
+            aria-label={agentList.collapsed ? t("agentStudio.builder.showAgentList", "Show agents list") : t("agentStudio.builder.hideAgentList", "Hide agents list")}
+            title={agentList.collapsed ? t("agentStudio.builder.showAgentList", "Show agents list") : t("agentStudio.builder.hideAgentList", "Hide agents list")}
+            className={cn(
+              // Just an arrow: no box, fill or shadow. The click area stays as tall as the agent icon so the header lines up as before.
+              "flex h-[60px] w-8 shrink-0 items-center justify-center self-center rounded-lg text-accent-violet-500 transition-[color,transform] duration-200 hover:text-accent-violet-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-violet-500/60 dark:text-accent-violet-300 dark:hover:text-accent-violet-200",
+              agentList.collapsed ? "hover:translate-x-0.5" : "hover:-translate-x-0.5"
+            )}
+          >
+            {agentList.collapsed ? <ChevronsRight size={28} strokeWidth={2.4} /> : <ChevronsLeft size={28} strokeWidth={2.4} />}
+          </button>
+        )}
         <span
           className={cn(
-            "flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-[18px] text-white transition-all duration-300",
+            "flex h-[60px] w-[60px] shrink-0 items-center justify-center self-center rounded-[18px] text-white transition-all duration-300",
             category
               ? tintStyles[category.tint].solid
-              : "bg-[linear-gradient(145deg,#4f9bff,#2563eb)] shadow-[0_12px_24px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]"
+              : "bg-[linear-gradient(145deg,#2caf6f,#297b55)] shadow-[0_12px_24px_rgba(41,123,85,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]"
           )}
         >
           {category ? <category.icon size={28} /> : <TypeIcon size={28} />}
         </span>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        {/* basis-4: the name column keeps a small minimum, so the action buttons wrap below it instead of squeezing the name to nothing.
+            The arrow, the icon and this column are all centred on the same line, so the left part sits exactly in the middle of this one. */}
+        <div className="flex min-w-0 grow basis-4 flex-col gap-1.5 self-center">
           {/* Name + edit/done */}
           <div className="flex min-h-9 flex-wrap items-center gap-2.5">
             {nameEditing ? (
@@ -273,7 +295,7 @@ export function AgentBuilder({
                 }}
                 placeholder={t("agentStudio.builder.untitledAgent", "Untitled Agent")}
                 style={{ width: `${Math.max(agent.name.length, 14) + 2}ch` }}
-                className="-ml-[11px] h-9 min-w-0 max-w-full rounded-[10px] border border-accent-violet-500/40 bg-white/80 px-2.5 py-0 font-display text-[20px] leading-none font-bold tracking-[-0.02em] text-ink outline-none placeholder:font-semibold placeholder:text-ink-muted/60 focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:bg-white/10 dark:text-ink-dark"
+                className="-ml-[11px] h-9 min-w-0 max-w-full rounded-[10px] border border-accent-violet-500/40 bg-white/80 px-2.5 py-0 font-display text-[20px] leading-none font-bold tracking-[-0.02em] text-ink outline-none placeholder:font-semibold placeholder:text-ink-muted/60 focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:bg-white/10 dark:text-ink-dark"
               />
             ) : (
               <h2 className="min-w-0 max-w-full truncate font-display text-[21px] font-bold leading-9 tracking-[-0.02em] text-ink dark:text-ink-dark">
@@ -430,15 +452,8 @@ export function AgentBuilder({
         ))}
       </div>
 
-      {/* Inner content region — the only scroll region while inside the builder (Basic Settings manages its own internal scrolling instead) */}
-      <div
-        className={cn(
-          "builder-scope",
-          activeTab === "Basic Settings"
-            ? "min-h-0 flex-1 overflow-hidden"
-            : "scrollbar-thin min-h-0 flex-1 overflow-y-auto"
-        )}
-      >
+      {/* Inner content region — the scroll region for every tab, Basic Settings included (its prompt box keeps its own scrollbar for very long prompts) */}
+      <div className="builder-scope scrollbar-thin min-h-0 flex-1 overflow-y-auto">
         {activeTab === "Basic Settings" && <BasicSettingsTab agent={agent} onChange={patchAgent} />}
         {activeTab === "Voice & Models" && <VoiceModelsTab agent={agent} onChange={patchAgent} />}
         {activeTab === "Tools" &&
@@ -511,7 +526,7 @@ function VersionSelector({
     <div className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex h-[42px] items-center gap-2.5 rounded-[14px] border border-white bg-white/90 px-4 text-[14px] font-bold leading-none text-ink shadow-[0_4px_12px_rgba(37,99,235,0.08),inset_0_1px_0_#fff] transition-all hover:bg-white hover:shadow-[0_8px_20px_rgba(37,99,235,0.14)] dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark dark:shadow-none dark:hover:bg-white/10"
+        className="flex h-[42px] items-center gap-2.5 rounded-[14px] border border-white bg-white/90 px-4 text-[14px] font-bold leading-none text-ink shadow-[0_4px_12px_rgba(41,123,85,0.08),inset_0_1px_0_#fff] transition-all hover:bg-white hover:shadow-[0_8px_20px_rgba(41,123,85,0.14)] dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark dark:shadow-none dark:hover:bg-white/10"
       >
         <span>{selectedLabel}</span>
         {selectedIsLive && (
@@ -522,7 +537,7 @@ function VersionSelector({
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full z-20 mt-1.5 w-64 overflow-hidden rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#161B2E]">
+          <div className="absolute right-0 top-full z-20 mt-1.5 w-64 overflow-hidden rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#141E19]">
             <button
               onClick={() => {
                 onSelect("draft");
@@ -589,7 +604,7 @@ function MoreMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-[42px] w-9 items-center justify-center rounded-[12px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+        className="flex h-[42px] w-9 items-center justify-center rounded-[12px] text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
       >
         <EllipsisVertical size={18} />
       </button>

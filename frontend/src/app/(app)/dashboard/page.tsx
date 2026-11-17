@@ -65,8 +65,8 @@ const LANGUAGE_CODES: Record<string, string> = {
   Gujarati: "gu", Punjabi: "pa", Odia: "or", Assamese: "as", Urdu: "ur", Arabic: "ar", Spanish: "es", French: "fr", German: "de",
 };
 
-const LANGUAGE_COLORS = ["#2563eb", "#22c55e", "#8b5cf6", "#f59e0b", "#ef4444", "#6366f1"];
-const LANGUAGE_NEUTRAL_COLOR = "#94a3b8";
+const LANGUAGE_COLORS = ["#2f9a6a", "#22c55e", "#8b5cf6", "#f59e0b", "#ef4444", "#14b8a6"];
+const LANGUAGE_NEUTRAL_COLOR = "#8fa79c";
 
 function localizedLanguageName(name: string, locale: string): string {
   const code = LANGUAGE_CODES[name];
@@ -259,8 +259,8 @@ function buildRealCallsOutcomes(
     return { day: monthDay, weekday: d.toLocaleDateString(locale, { weekday: "short" }) };
   });
   const series = [
-    { key: "total", label: t("dashboard.chart.total", "Total Calls"), color: "#2563eb", values: trend.map((p) => p.totalCalls) },
-    { key: "connected", label: t("dashboard.chart.connected", "Connected Calls"), color: "#16a34a", values: trend.map((p) => p.connectedCalls) },
+    { key: "total", label: t("dashboard.chart.total", "Total Calls"), color: "#1f9a72", values: trend.map((p) => p.totalCalls) },
+    { key: "connected", label: t("dashboard.chart.connected", "Connected Calls"), color: "#8cc63f", values: trend.map((p) => p.connectedCalls) },
     { key: "qualified", label: t("dashboard.chart.qualified", "Qualified Leads"), color: "#8b5cf6", values: trend.map((p) => p.qualifiedLeads) },
   ];
   const { yMax, yTicks } = niceScale(Math.max(1, ...series.flatMap((s) => s.values)));
@@ -381,7 +381,7 @@ function CallsChart({ data, ariaLabel }: { data: CallsOutcomes; ariaLabel: strin
           </defs>
           {yTicks.map((tick) => (
             <g key={tick}>
-              <line x1={m.l} x2={W - m.r} y1={y(tick)} y2={y(tick)} stroke="rgba(110,122,190,0.22)" strokeDasharray={tick === 0 ? "0" : "3 5"} />
+              <line x1={m.l} x2={W - m.r} y1={y(tick)} y2={y(tick)} stroke="rgba(86,137,115,0.22)" strokeDasharray={tick === 0 ? "0" : "3 5"} />
               <text x={m.l - 10} y={y(tick) + 4} textAnchor="end" className="axis-text">
                 {formatAxisTick(tick)}
               </text>
@@ -400,7 +400,7 @@ function CallsChart({ data, ariaLabel }: { data: CallsOutcomes; ariaLabel: strin
                 </text>
               )
           )}
-          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={m.t} y2={m.t + ih} stroke="rgba(59,108,245,0.45)" strokeDasharray="3 3" />}
+          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={m.t} y2={m.t + ih} stroke="rgba(40,134,91,0.45)" strokeDasharray="3 3" />}
           <g className="series-wipe">
             {visible.map((s) => {
               const pts: Point[] = s.values.map((v, i) => [x(i), y(v)]);
@@ -615,7 +615,7 @@ const SEVERITY_I18N = { High: "dashboard.alerts.high", Medium: "dashboard.alerts
 const MODAL_BADGE_CLS = {
   red: "bg-red-500/15 text-red-600 dark:text-red-300",
   orange: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-  blue: "bg-blue-500/15 text-blue-700 dark:text-blue-300",
+  blue: "bg-accent-violet-500/15 text-accent-violet-700 dark:text-accent-violet-300",
 } as const;
 
 /** Alert copy comes from the backend as a `code` + `params`; the page translates by code and only

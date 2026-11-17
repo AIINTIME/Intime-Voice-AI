@@ -14,13 +14,13 @@ import { useT } from "@/lib/i18n/language-provider";
  *  this richer data is actually captured server-side (2026-10-01). */
 
 const EVENT_COLORS: Record<string, string> = {
-  stt_metrics: "#60a5fa",
+  stt_metrics: "#33b877",
   eou_metrics: "#f59e0b",
   llm_metrics: "#a78bfa",
   tts_metrics: "#34d399",
   overlapping_speech: "#f87171",
   agent_false_interruption: "#ef4444",
-  conversation_item: "#38bdf8",
+  conversation_item: "#3ec87f",
 };
 
 function fmtTime(sec: number) {
@@ -77,8 +77,8 @@ export function CallTimeline({
       barGap: 2,
       barRadius: 2,
       cursorWidth: 0,
-      waveColor: "rgba(100, 116, 139, 0.35)",
-      progressColor: "#3b82f6",
+      waveColor: "rgba(98, 120, 109, 0.35)",
+      progressColor: "#2c9764",
       normalize: true,
     });
     waveRef.current = wave;
@@ -167,7 +167,7 @@ export function CallTimeline({
                 "absolute top-1 bottom-1 w-[3px] rounded-full opacity-80 hover:opacity-100",
                 selected?.id === e.id && "ring-2 ring-accent-blue-500"
               )}
-              style={{ left: `${pct(e.start)}%`, backgroundColor: EVENT_COLORS[e.type] ?? "#94a3b8" }}
+              style={{ left: `${pct(e.start)}%`, backgroundColor: EVENT_COLORS[e.type] ?? "#8fa79c" }}
               title={e.type}
             />
           ))}
@@ -195,7 +195,7 @@ export function CallTimeline({
                 "absolute top-1 bottom-1 w-[3px] rounded-full opacity-80 hover:opacity-100",
                 selected?.id === e.id && "ring-2 ring-accent-blue-500"
               )}
-              style={{ left: `${pct(e.start)}%`, backgroundColor: EVENT_COLORS[e.type] ?? "#94a3b8" }}
+              style={{ left: `${pct(e.start)}%`, backgroundColor: EVENT_COLORS[e.type] ?? "#8fa79c" }}
               title={e.type}
             />
           ))}

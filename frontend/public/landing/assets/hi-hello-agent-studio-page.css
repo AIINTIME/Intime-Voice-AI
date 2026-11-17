@@ -25,22 +25,43 @@ body.hhas{margin:0;background:linear-gradient(180deg,#f8fbff 0%,#f3f9ff 38%,#f8f
 .hhas-motion [data-reveal]{opacity:0;transform:translateY(22px);transition:opacity .7s ease var(--d,0s),transform .85s cubic-bezier(.2,.7,.2,1) var(--d,0s)}
 .hhas-motion [data-reveal].is-in{opacity:1;transform:none}
 
-/* ---------- hero ---------- */
-.hhas-hero{position:relative;isolation:isolate;padding:clamp(24px,3.6vw,52px) 0 clamp(18px,3vw,40px)}
-.hhas-hero::before{content:"";position:absolute;z-index:-1;inset:-90px 0 0;pointer-events:none;
-  background:radial-gradient(52% 70% at 88% 18%,#c4f3e2aa,transparent 70%),radial-gradient(40% 55% at 62% 45%,#d7ecffaa,transparent 72%)}
-.hhas-hero-grid{display:grid;grid-template-columns:minmax(0,.47fr) minmax(0,.53fr);align-items:center;gap:clamp(12px,1.5vw,24px)}
-.hhas-pill{display:inline-flex;align-items:center;gap:10px;height:38px;padding:0 16px;border-radius:999px;background:#e1f7ea;font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--ink)}
-.hhas-pill svg.ic{width:20px;height:20px;color:#0ab13a}
-.hhas-h1{margin-top:clamp(16px,1.8vw,26px);font-size:clamp(32px,3.55vw,55px);font-weight:650;line-height:1.08;letter-spacing:-.03em}
-@media(min-width:901px){.hhas-h1 .hhas-l{white-space:nowrap}}
-.hhas-lead{margin-top:clamp(14px,1.6vw,24px);max-width:27em;color:#3e4a58;font-size:clamp(16px,1.4vw,20px);line-height:1.5}
+/* AI Agent Studio hero: reference proportions, deep glass and cyan rim lighting. */
+.hhas-hero{--hu:min(1vw,17.1px);position:relative;display:flex;align-items:center;isolation:isolate;overflow:hidden;height:min(610px,calc(105px + 27vw));padding:0;border-radius:0 0 min(3vw,51px) min(3vw,51px);background:radial-gradient(ellipse 42% 18% at 39% -7%,#087affd9,transparent 76%),radial-gradient(ellipse 30% 34% at 106% -5%,#00c8d6c4,transparent 76%),radial-gradient(ellipse 28% 35% at 1% 70%,#00387255,transparent 82%),linear-gradient(110deg,#00162c,#001124 58%,#002d38);box-shadow:0 1px 0 #06304b}
+.hhas-hero::before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:radial-gradient(ellipse 30% 10% at 46% 0,#007aff36,transparent 75%)}
+.hhas-hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,.493fr) minmax(0,.507fr);align-items:center;gap:0;width:min(88%,1505px);max-width:none;height:calc(26.5*var(--hu));min-height:0;margin-inline:auto;transform:translateY(-3%)}
+.hhas-hero-copy{position:relative;align-self:stretch;min-width:0;padding:calc(1.43*var(--hu)) calc(3.1*var(--hu)) 0 0}
+.hhas-hero-copy::after{content:"";position:absolute;right:0;top:0;bottom:0;width:1px;background:linear-gradient(#0488b599,#06b8e1b3,#0488b599)}
+.hhas-hero .hhas-pill{display:inline-flex;align-items:center;gap:clamp(8px,calc(.72*var(--hu)),14px);height:clamp(38px,calc(3.83*var(--hu)),78px);padding:0 clamp(14px,calc(1.8*var(--hu)),38px);border:1px solid #1cbe9566;border-radius:999px;background:linear-gradient(110deg,#07648f,#014331 74%,#078348);box-shadow:inset 0 3px 15px #36c7ff38,inset 0 -2px 10px #17cf8140,0 4px 15px #0004;color:#fff;font-family:Arial,sans-serif;font-size:clamp(14px,calc(1.45*var(--hu)),30px);font-weight:700;letter-spacing:-.035em}
+.hhas-hero .hhas-pill svg.ic{width:clamp(20px,calc(2*var(--hu)),42px);height:clamp(20px,calc(2*var(--hu)),42px);color:#80f11d;filter:drop-shadow(0 0 3px #40de2040)}
+.hhas-hero .hhas-h1{margin-top:calc(1.8*var(--hu));color:#fff;font-family:Arial,sans-serif;font-size:clamp(30px,calc(4.18*var(--hu)),102px);font-weight:700;line-height:1.16;letter-spacing:-.035em;text-shadow:0 2px 3px #0004}
+.hhas-hero .hhas-h1 .hhas-l{white-space:nowrap}
+.hhas-hero .hhas-h1 em{display:inline-block;transform:scaleX(1.15);transform-origin:left center;margin-left:.18em;margin-right:.88em;background:linear-gradient(95deg,#02baf2,#03c9d9 37%,#19e580 73%,#b0f338);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none}
+.hhas-period{color:#fff}
+.hhas-hero .hhas-lead{margin:calc(1.3*var(--hu)) 0 0 calc(.6*var(--hu));max-width:21.3em;color:#f1f3fa;font-family:Arial,sans-serif;font-size:clamp(16px,calc(1.67*var(--hu)),40px);font-weight:400;line-height:1.43;letter-spacing:.005em;text-shadow:0 1px 2px #0005}
+.hhas-hero .hhas-art{position:relative;container-type:inline-size;width:104%;max-width:none;margin:0 0 0 3%;aspect-ratio:900/540;align-self:center;transform:translateY(6%)}
+.hhas-dark-art{display:block;width:100%;height:auto;overflow:visible}
+.hhas-hero-waves{position:absolute;z-index:0;left:0;bottom:0;display:block;width:100%;height:18%;pointer-events:none}
+@media(max-width:1050px) and (min-width:901px){.hhas-hero-grid{width:90%}.hhas-hero-copy{padding-right:calc(2.2*var(--hu))}.hhas-hero .hhas-h1{font-size:calc(4.2*var(--hu))}.hhas-hero .hhas-lead{font-size:calc(1.7*var(--hu))}}
+@media(max-width:900px){.hhas-hero{height:auto;min-height:0;padding:34px 0 84px;border-radius:0 0 28px 28px}.hhas-hero-grid{width:90%;height:auto;grid-template-columns:minmax(0,1fr);gap:25px;transform:none}.hhas-hero-copy{display:flex;flex-direction:column;align-items:center;min-height:0;padding:0;text-align:center}.hhas-hero-copy::after{display:none}.hhas-hero .hhas-pill{height:43px;font-size:16px;gap:10px;padding-inline:18px}.hhas-hero .hhas-pill svg.ic{width:25px;height:25px}.hhas-hero .hhas-h1{margin-top:25px;font-size:clamp(30px,5.8vw,51px)}.hhas-hero .hhas-lead{margin:23px 0 0;max-width:560px;font-size:19px}.hhas-hero .hhas-art{width:100%;max-width:520px;margin:0 auto;transform:none}.hhas-hero-waves{height:150px}}
+@media(max-width:560px){.hhas-hero{padding:32px 0 76px;border-radius:0 0 23px 23px}.hhas-hero-grid{width:92%;gap:23px}.hhas-hero .hhas-pill{height:38px;padding-inline:15px;font-size:14px}.hhas-hero .hhas-pill svg.ic{width:22px;height:22px}.hhas-hero .hhas-h1{font-size:clamp(26px,7.3vw,40px);margin-top:22px}.hhas-hero .hhas-lead{font-size:16px;line-height:1.55;margin-top:20px;max-width:370px}.hhas-hero .hhas-art{width:100%;margin:0}.hhas-glass-label{padding-inline:2.6cqw;gap:2.5cqw;font-size:clamp(10px,3.25cqw,18px)}.hhas-hero-waves{height:125px}}
 
-.hhas-art{position:relative;width:112%;max-width:none;margin-left:-6%;aspect-ratio:900/520;align-self:center}
-.hhas-reference-art{display:block;width:100%;height:auto;overflow:visible}
-.hhas-reference-art>g:last-child{font-family:automatGrotesk,"automatGrotesk Fallback",Arial,sans-serif;font-weight:500}
-.hhas-reference-art use{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-@media(max-width:900px){.hhas-art{width:100%;max-width:660px;margin:0 auto}}
+/* The AI workforce: a central robot connected to four agent specialties. */
+.hhas-hero .hhas-workforce-art{position:relative;container-type:inline-size;width:104%;margin:0 0 0 3%;aspect-ratio:900/590;align-self:center;transform:none}
+.hhas-agent-links{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+.hhas-workforce-robot{position:absolute;z-index:1;display:block;left:27%;top:12%;width:49%;height:auto;filter:drop-shadow(0 8px 16px #00233133);pointer-events:none}
+.hhas-agent-card{position:absolute;z-index:2;display:flex;align-items:center;gap:3cqw;width:26%;height:18%;padding:0 2.8cqw;border:1px solid #91edff5c;border-radius:3cqw;background:linear-gradient(135deg,#1e8cb56b,#06334bd9 40%,#003347d9);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 0 2px 5px #a8f5ff40,inset 0 -2px 8px #0bdec940,0 8px 20px #00111a26;color:#fff;font-family:Arial,sans-serif;font-size:clamp(11px,3.2cqw,31px);font-weight:600;line-height:1.2;letter-spacing:-.025em;white-space:nowrap}
+.hhas-agent-card:after{content:"";position:absolute;inset:1px;border-radius:inherit;background:linear-gradient(120deg,#ffffff10,transparent 45%,#04f0d30c);pointer-events:none}
+.hhas-agent-card svg.ic{display:block;flex:none;width:6.5cqw;height:6.5cqw;max-width:none;max-height:none;stroke-width:1.6;filter:drop-shadow(0 0 3px currentColor)}
+.hhas-agent-support{left:6%;top:11.2%}
+.hhas-agent-support svg.ic{color:#10c8ff}
+.hhas-agent-sales{left:74%;top:11.2%;border-color:#68f6bf70;background:linear-gradient(135deg,#147b536e,#073b3cd9 45%,#084352df);box-shadow:inset 0 2px 5px #bbffb14d,inset 0 -2px 8px #38ffb84a,0 8px 20px #00111a26}
+.hhas-agent-sales svg.ic{color:#b4f91b}
+.hhas-agent-voice{left:1%;top:54%;border-color:#b7b4fc73;background:linear-gradient(120deg,#635caa80,#133149dc 52%,#0d4259e3);box-shadow:inset 0 2px 5px #d7c3ff4d,inset 0 -2px 8px #65c6ff40,0 8px 20px #00111a26}
+.hhas-agent-voice svg.ic{color:#c597ff}
+.hhas-agent-workflow{left:77%;top:54%;width:29%;border-color:#d7cd5c66;background:linear-gradient(120deg,#77602b6b,#173f39e0 47%,#0a4653dc);box-shadow:inset 0 2px 5px #ffe0944d,inset 0 -2px 8px #4ce6b340,0 8px 20px #00111a26}
+.hhas-agent-workflow svg.ic{color:#ffdb2c}
+@media(max-width:900px){.hhas-hero .hhas-workforce-art{width:100%;max-width:650px;margin:0 auto;transform:none}}
+@media(max-width:560px){.hhas-hero .hhas-workforce-art{width:96%;margin:0 4% 0 0}.hhas-agent-card{font-size:clamp(10px,3.2cqw,17px);gap:2.4cqw;padding-inline:2.5cqw}.hhas-agent-card svg.ic{width:6cqw;height:6cqw}}
 
 /* ---------- the journey ---------- */
 .hhas-band{display:grid;grid-template-columns:minmax(262px,.27fr) minmax(0,1fr);align-items:center;gap:clamp(20px,2.4vw,36px);padding:clamp(18px,2.2vw,30px) clamp(18px,2.4vw,34px);border-radius:28px;background:#ffffffb3;border:1px solid var(--line);box-shadow:0 16px 40px -22px #1e5aaa40}
@@ -339,7 +360,7 @@ textarea.hhas-in{resize:none;min-height:5.3em}
 .hhas-cta-band{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:clamp(22px,3vw,40px) clamp(22px,4.4vw,70px);border-radius:30px;background:linear-gradient(100deg,#e3f7ec,#f0fbf6 52%,#e2f6ec);border:1px solid #d1eddc}
 .hhas-cta-band h2{font-size:clamp(26px,2.9vw,42px);font-weight:700;line-height:1.1;letter-spacing:-.03em}
 .hhas-cta-band p{margin-top:10px;color:var(--muted);font-size:clamp(15px,1.25vw,18px)}
-.hhas-btn{display:inline-flex;align-items:center;justify-content:center;gap:11px;flex:none;min-height:52px;padding:13px 28px;border-radius:999px;background:linear-gradient(105deg,#006aff,#00bcb7 55%,#00c900);box-shadow:0 8px 16px #00a9b92e;color:#fff;font-size:clamp(15px,1.2vw,18px);font-weight:550;line-height:1.2;letter-spacing:-.03em;white-space:nowrap;transition:transform .2s,filter .2s}
+.hhas a.hhas-btn{display:inline-flex;align-items:center;justify-content:center;gap:11px;flex:none;min-height:52px;padding:13px 28px;border-radius:999px;background:linear-gradient(105deg,#006aff,#00bcb7 55%,#00c900);box-shadow:0 8px 16px #00a9b92e;color:#fff;font-size:clamp(15px,1.2vw,18px);font-weight:550;line-height:1.2;letter-spacing:-.03em;white-space:nowrap;transition:transform .2s,filter .2s}
 .hhas-btn svg.ic{width:22px;height:22px;transition:transform .2s}
 .hhas-btn:hover{transform:translateY(-2px);filter:brightness(1.06)}
 .hhas-btn:hover svg.ic{transform:translateX(4px)}
