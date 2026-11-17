@@ -31,6 +31,7 @@ SCOPES: dict[str, dict] = {
     "read:agents": {"label": "Read Agents", "description": "List agents and their status (never prompts or provider settings).", "available": True},
     "write:agents": {"label": "Write Agents", "description": "Change an agent's status (draft / active / paused).", "available": True},
     "read:compliance": {"label": "Read Compliance", "description": "List calls that carry QA breach tags.", "available": True},
+    "write:calls": {"label": "Place Calls", "description": "Start one outbound call to one number with a chosen agent.", "available": True},
     "write:campaigns": {"label": "Write Campaigns", "description": "Not available yet — there is no campaign module.", "available": False},
 }
 
@@ -85,6 +86,28 @@ def write_audit(
         logger.exception("AUDIT_WRITE_FAILED action=%s", action)
 
 
+def _authorise(request: Request, db: Session, raw: str, scope: str) -> ApiKey:
+    """The key `raw` must exist, be unrevoked and include `scope` (401 unknown/revoked, 403 missing scope). Audits the
+    request (and a scope refusal) and keeps `last_used_at` current."""
+    key = find_active_key(db, raw)
+    if key is None:
+        raise HTTPException(status_code=401, detail="Invalid or revoked API key.", headers={"WWW-Authenticate": "Bearer"})
+
+    ip = request.client.host if request.client else None
+    action = f"{request.method} {request.url.path}"
+    if scope not in (key.scopes or []):
+        write_audit(db, actor_type="api_key", actor_id=str(key.id), label=key.name, action=action, status="denied", detail=f"missing scope {scope}", ip=ip)
+        db.commit()
+        raise HTTPException(status_code=403, detail=f"This API key doesn't have the '{scope}' scope.")
+
+    now = datetime.now(timezone.utc)
+    if key.last_used_at is None or now - key.last_used_at >= LAST_USED_THROTTLE:
+        key.last_used_at = now
+    write_audit(db, actor_type="api_key", actor_id=str(key.id), label=key.name, action=action, ip=ip)
+    db.commit()
+    return key
+
+
 def require_scope(scope: str):
     """FastAPI dependency: the request must carry a valid, unrevoked key that includes `scope`.
     401 = no/unknown/revoked key; 403 = a real key that lacks this scope. Every authorised request (and
@@ -101,23 +124,36 @@ def require_scope(scope: str):
             raise HTTPException(
                 status_code=401, detail="Missing API key. Send it as 'Authorization: Bearer <key>'.", headers={"WWW-Authenticate": "Bearer"}
             )
-        key = find_active_key(db, raw)
-        if key is None:
-            raise HTTPException(status_code=401, detail="Invalid or revoked API key.", headers={"WWW-Authenticate": "Bearer"})
-
-        ip = request.client.host if request.client else None
-        action = f"{request.method} {request.url.path}"
-        if scope not in (key.scopes or []):
-            write_audit(db, actor_type="api_key", actor_id=str(key.id), label=key.name, action=action, status="denied", detail=f"missing scope {scope}", ip=ip)
-            db.commit()
-            raise HTTPException(status_code=403, detail=f"This API key doesn't have the '{scope}' scope.")
-
-        now = datetime.now(timezone.utc)
-        if key.last_used_at is None or now - key.last_used_at >= LAST_USED_THROTTLE:
-            key.last_used_at = now
-        write_audit(db, actor_type="api_key", actor_id=str(key.id), label=key.name, action=action, ip=ip)
-        db.commit()
-        return key
+        return _authorise(request, db, raw, scope)
 
     dependency.required_scope = scope  # lets a test prove every /api/v1 route is guarded, and by which scope
     return dependency
+
+
+CALL_SCOPE = "write:calls"
+
+
+def require_call_access(
+    request: Request,
+    db: Session = Depends(get_db),
+    authorization: str | None = Header(default=None),
+    x_api_key: str | None = Header(default=None),
+) -> None:
+    """For the older internal call route: allow EITHER an API key with `write:calls` OR a logged-in user's access token.
+    Anything else is 401. (A key is recognised by its `vops_live_` prefix; every other bearer token is checked as a login
+    token.)"""
+    raw = extract_key(authorization, x_api_key)
+    if not raw:
+        raise HTTPException(
+            status_code=401,
+            detail="Not authenticated. Send 'Authorization: Bearer <login token or API key with write:calls>'.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if raw.startswith(KEY_PREFIX):
+        _authorise(request, db, raw, CALL_SCOPE)
+        return
+    from fastapi.security import HTTPAuthorizationCredentials
+
+    from app.services import auth  # imported here so this module never depends on the login module at import time
+
+    auth.get_current_user(HTTPAuthorizationCredentials(scheme="Bearer", credentials=raw), db)  # raises 401 if not valid

@@ -110,6 +110,22 @@ def get_call(db: Session, call_id: uuid.UUID, *, include_transcript: bool = True
     return out
 
 
+def get_queued_call(db: Session, scheduled_call_id: uuid.UUID) -> dict | None:
+    """A call that was queued (no free slot / outside calling hours) has no Call row until it is dialled. This lets the
+    `scheduledCallId` from POST /api/v1/calls be looked up: once it has been dialled, `callId` points at the real call."""
+    s = db.get(ScheduledCall, scheduled_call_id)
+    if s is None:
+        return None
+    return {
+        "id": str(s.id),
+        "disposition": "queued" if s.status == "pending" else s.status,  # pending | placed | failed | cancelled
+        "scheduledCallStatus": s.status,
+        "callId": str(s.call_id) if s.call_id else None,
+        "scheduledAt": _iso(s.scheduled_at),
+        "error": s.error,
+    }
+
+
 # -------------------------------------------------------------------------------------- contacts
 
 

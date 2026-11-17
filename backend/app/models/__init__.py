@@ -10,6 +10,7 @@ from app.models.evaluator import Evaluator
 from app.models.integration import Integration
 from app.models.integration_delivery import IntegrationDelivery
 from app.models.api_key import ApiAuditLog, ApiKey
+from app.models.api_idempotency import ApiIdempotencyKey
 from app.models.developer_setting import DeveloperSetting
 from app.models.mcp_connection import McpConnection
 from app.models.campaign import Campaign, CampaignContact
@@ -30,6 +31,7 @@ __all__ = [
     "McpConnection",
     "ApiAuditLog",
     "ApiKey",
+    "ApiIdempotencyKey",
     "DeveloperSetting",
     "Contact",
     "ContactAuditLog",

@@ -68,7 +68,7 @@ def test_extract_key_accepts_bearer_and_x_api_key_only():
 
 def test_unavailable_scopes_are_not_grantable():
     assert "write:campaigns" in ak.SCOPES and "write:campaigns" not in ak.available_scopes()
-    assert {"read:calls", "read:contacts", "read:agents", "write:agents", "read:compliance"} <= set(ak.available_scopes())
+    assert {"read:calls", "read:contacts", "read:agents", "write:agents", "read:compliance", "write:calls"} <= set(ak.available_scopes())
 
 
 # =============================================================================== enforcement
@@ -134,6 +134,7 @@ def test_every_public_route_is_guarded_by_the_right_scope():
     expected = {
         ("GET", "/api/v1/calls"): "read:calls",
         ("GET", "/api/v1/calls/{call_id}"): "read:calls",
+        ("POST", "/api/v1/calls"): "write:calls",
         ("GET", "/api/v1/contacts"): "read:contacts",
         ("GET", "/api/v1/contacts/{contact_id}"): "read:contacts",
         ("GET", "/api/v1/agents"): "read:agents",

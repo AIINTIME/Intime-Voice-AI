@@ -3,13 +3,14 @@ import logging
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.database import SessionLocal
 from app.models.agent import Agent
 from app.models.call import Call
 from app.schemas.telephony import PlaceCallRequest, PlaceCallResponse
 from app.services import livekit_dispatch
+from app.services.api_keys import require_call_access
 from app.services.integration_events import emit_call_ended
 from app.services.call_guard import (
     describe_outbound_window,
@@ -114,9 +115,12 @@ def _reserve_and_create_call(agent_id: uuid.UUID | None) -> uuid.UUID:
         db.close()
 
 
-@router.post("/call", response_model=PlaceCallResponse)
+@router.post("/call", response_model=PlaceCallResponse, dependencies=[Depends(require_call_access)])
 async def trigger_outbound_call(payload: PlaceCallRequest):
-    """Places a real outbound call via LiveKit's SIP dispatch (app/services/livekit_dispatch.py —
+    """Locked (2026-11-17): needs a logged-in user's token or an API key with `write:calls`; it used to be open to anyone.
+    New integrations should use POST /api/v1/calls instead (queueing, Idempotency-Key, dryRun).
+
+    Places a real outbound call via LiveKit's SIP dispatch (app/services/livekit_dispatch.py —
     the platform's only calling engine). Creates the Call row first so its id can be embedded in
     the LiveKit room name (`call-{call_id}`, see livekit_dispatch.py), which is how the dispatched
     worker job later recovers which Agent (if any) is attached to this specific call."""
