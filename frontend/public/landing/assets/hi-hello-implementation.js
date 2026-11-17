@@ -22,7 +22,7 @@
   function build(){
     section=document.createElement('section');section.id='implementation-support';section.className='hhj';
     section.setAttribute('aria-labelledby','hhj-title');section.setAttribute('data-track-view','implementation_support');
-    section.innerHTML='<div class="hhj-wrap"><div class="hhj-heading-row"><div class="hhj-intro"><p class="hhj-eyebrow">Implementation &amp; Support</p>'+
+    section.innerHTML='<div class="hhj-wrap"><div class="hhj-heading-row"><div class="hhj-intro"><p class="hhj-eyebrow">'+icon('headset')+'<span>Implementation &amp; Support</span></p>'+
       '<h2 id="hhj-title">From Implementation to Impact.<br>Supported at <em>Every Stage.</em></h2><p class="hhj-lead">We design around your business, data and processes — then<br class="hhj-desktop-break"> build, deploy, support and continuously improve your AI operations.</p>'+
       '<p class="hhj-experience">'+icon('layers')+'<span>14+ Years in Enterprise Software</span></p></div>'+
       '<div class="hhj-expertise"><h3>Enterprise Expertise, <em>Applied to AI.</em></h3><ul aria-label="Enterprise expertise">'+[
