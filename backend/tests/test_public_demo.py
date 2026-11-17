@@ -165,6 +165,7 @@ def test_every_carousel_card_slug_is_a_known_demo_agent():
     assert pd.DEMO_VOICE_AGENTS["language-nepali"] == "Tourism & Travel Assistant"
     assert pd.DEMO_VOICE_AGENTS["popular-womens-safety"] == "Sahosh"
     assert pd.DEMO_VOICE_AGENTS["industry-cars"] == "T4-AUT-01-Car Showroom & Service Advisor"
+    assert pd.DEMO_VOICE_AGENTS["industry-real-estate"] == "Real Estate Agent"
 
 
 class _A:

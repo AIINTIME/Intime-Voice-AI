@@ -275,7 +275,7 @@ DEMO_VOICE_AGENTS.update({
     # By Industry
     "industry-healthcare": "Patient Care Coordinator",
     "industry-hospitality": "Reservations & Guest Experience Agent",
-    "industry-real-estate": "Property Sales Advisor",
+    "industry-real-estate": "Real Estate Agent",
     "industry-cars": "T4-AUT-01-Car Showroom & Service Advisor",
     "industry-government": "Citizen Services Assistant",
     "industry-banking": "Customer Service & Repayment Advisor",
