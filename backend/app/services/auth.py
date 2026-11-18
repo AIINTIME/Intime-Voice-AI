@@ -25,7 +25,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -224,10 +224,10 @@ def get_user_by_email(db: Session, email: str) -> User | None:
     return db.scalar(select(User).where(User.email == normalize_email(email)))
 
 
-def _default_role_for_new_user(db: Session) -> str:
-    # Every new account (sign-up form or first Google login) is an Admin. The one exception is the very first
-    # account on a fresh install, which becomes the Super Admin so that someone can run the platform.
-    return ROLE_SUPER_ADMIN if (db.scalar(select(func.count()).select_from(User)) or 0) == 0 else ROLE_ADMIN
+def _default_role_for_new_user() -> str:
+    # Every new account (sign-up form or first Google login) is a plain User. Admin accounts (the tenant dashboard)
+    # and Super Admins are set by hand for now: scripts/create_user.py, or an update on users.role.
+    return ROLE_USER
 
 
 def create_password_user(db: Session, *, email: str, name: str, password: str, role: str | None = None) -> User:
@@ -241,7 +241,7 @@ def create_password_user(db: Session, *, email: str, name: str, password: str, r
         raise AuthError(f"Unknown role '{role}'.")
     if get_user_by_email(db, email) is not None:
         raise AuthError("An account with this email already exists.")
-    user = User(email=email, name=name.strip(), password_hash=hash_password(password), role=role or _default_role_for_new_user(db))
+    user = User(email=email, name=name.strip(), password_hash=hash_password(password), role=role or _default_role_for_new_user())
     db.add(user)
     db.flush()
     return user
@@ -312,7 +312,7 @@ def resolve_user_for_identity(
             name=(name or email.split("@")[0]).strip(),
             avatar_url=avatar_url,
             password_hash=None,
-            role=_default_role_for_new_user(db),
+            role=_default_role_for_new_user(),
             email_verified_at=utcnow(),
         )
         db.add(user)

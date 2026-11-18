@@ -71,19 +71,23 @@ def test_password_hash_roundtrip_and_salting():
 
 # ---------- register / login / roles ----------
 
-def test_first_user_is_super_admin_then_new_accounts_are_admins(client):
+def test_every_new_sign_up_is_a_user_even_the_first(client):
     first = _register(client, "a@x.com").json()
     second = _register(client, "b@x.com").json()
-    third = _register(client, "c@x.com").json()
-    assert first["user"]["role"] == "super_admin" and first["user"]["roleLabel"] == "Super Admin"
-    assert second["user"]["role"] == "admin" and second["user"]["roleLabel"] == "Admin"
-    assert third["user"]["role"] == "admin"
+    assert first["user"]["role"] == "user" and first["user"]["roleLabel"] == "User"
+    assert second["user"]["role"] == "user" and second["user"]["roleLabel"] == "User"
 
 
-def test_google_created_accounts_are_admins_too(db):
-    svc.create_password_user(db, email="owner@x.com", name="Owner", password="correct horse")  # first = super admin
+def test_google_created_accounts_are_users_too(db):
+    svc.create_password_user(db, email="owner@x.com", name="Owner", password="correct horse")
     g = svc.resolve_user_for_identity(db, provider="google", subject="g-new", email="new@x.com", email_verified=True)
-    assert g.role == "admin"
+    assert g.role == "user"
+
+
+def test_admin_and_super_admin_are_only_set_explicitly(db):
+    admin = svc.create_password_user(db, email="admin@x.com", name="Admin", password="correct horse", role="admin")
+    boss = svc.create_password_user(db, email="boss@x.com", name="Boss", password="correct horse", role="super_admin")
+    assert admin.role == "admin" and boss.role == "super_admin"
 
 
 def test_email_is_case_insensitive_and_unique(client):

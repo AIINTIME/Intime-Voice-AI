@@ -1,7 +1,7 @@
 """Login API: register, log in, refresh, log out, and the logged-in user's own profile.
 
-New accounts are Admins; only the Super Admin gets the app UI right now (the frontend shows everyone else a
-"coming soon" page). Nothing on the API restricts by role yet — `get_current_user` and `require_roles`
+New accounts are Users; only Admin accounts (the tenant dashboard) get the app UI right now, and the frontend shows
+everyone else a "coming soon" page. The Super Admin dashboard is not built yet. Nothing on the API restricts by role yet — `get_current_user` and `require_roles`
 (app/services/auth.py) are what to put on routes when that changes."""
 
 import uuid

@@ -68,6 +68,7 @@ export const APP_PATH_PREFIXES = [
   "/second-brain",
   "/campaigns",
   "/developers",
+  "/super-admin",
 ] as const;
 
 export function isAppPath(pathname: string) {

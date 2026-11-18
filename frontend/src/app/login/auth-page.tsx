@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, Lock, Mail, User, X } from "lucide-react";
 import { authErrorMessage } from "@/lib/auth/api";
 import { useAuth } from "@/lib/auth/auth-context";
-import { COMING_SOON_PATH, canUseApp } from "@/lib/auth/roles";
+import { homePathFor } from "@/lib/auth/roles";
 import { LoginBackdrop } from "./login-backdrop";
 import { LoginIllustration } from "./login-illustration";
 
@@ -62,7 +62,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
 
   // Already signed in (e.g. clicked "Log in" on the landing page again): straight to the app.
   useEffect(() => {
-    if (status === "authenticated") router.replace(canUseApp(user) ? destination() : COMING_SOON_PATH);
+    if (status === "authenticated") router.replace(homePathFor(user, destination()));
   }, [status, user, router]);
 
   const signup = mode === "signup";
@@ -93,7 +93,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
     setSubmitting(true);
     try {
       const me = signup ? await register(name.trim(), email.trim(), password) : await login(email.trim(), password);
-      router.replace(canUseApp(me) ? destination() : COMING_SOON_PATH);
+      router.replace(homePathFor(me, destination()));
     } catch (err) {
       setError(authErrorMessage(err));
       setSubmitting(false);

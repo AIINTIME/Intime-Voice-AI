@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, LogOut, Settings } from "lucide-react";
 import { initials, useAuth } from "@/lib/auth/auth-context";
+import { canUseApp } from "@/lib/auth/roles";
 
 /** The avatar + name button in the top bar, with a menu to open Settings or log out. Shows the signed-in user. */
 export function AccountMenu() {
@@ -57,17 +58,20 @@ export function AccountMenu() {
             <p className="truncate text-[13.5px] font-semibold text-ink">{user.name}</p>
             <p className="truncate text-[12px] text-ink-muted">{user.email}</p>
           </div>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              router.push("/settings");
-            }}
-            className="mt-1 flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
-          >
-            <Settings size={15} /> Settings
-          </button>
+          {/* Settings belongs to the tenant app; the Super Admin dashboard has none yet */}
+          {canUseApp(user) && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                router.push("/settings");
+              }}
+              className="mt-1 flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
+            >
+              <Settings size={15} /> Settings
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

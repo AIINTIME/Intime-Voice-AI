@@ -17,6 +17,7 @@ from app.config import settings  # noqa: E402
 from app.database import get_db  # noqa: E402
 from app.models.user import AuthIdentity, RefreshToken, User, UserConsent  # noqa: E402
 from app.routers import auth as auth_router  # noqa: E402
+from app.services.auth import create_password_user  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -58,11 +59,14 @@ def _h(session):
 
 
 @pytest.fixture()
-def people(client):
-    boss = _register(client, "boss@example.com", "Boss")      # the first account is the super admin
-    ann = _register(client, "ann@example.com", "Ann")         # later sign-ups are Admins
+def people(client, db):
+    # Sign-ups are always Users now, so the super admin is created directly (like scripts/create_user.py does).
+    create_password_user(db, email="boss@example.com", name="Boss", password="correct horse", role="super_admin")
+    db.commit()
+    boss = client.post("/api/auth/login", json={"email": "boss@example.com", "password": "correct horse"}).json()
+    ann = _register(client, "ann@example.com", "Ann")         # sign-ups are Users
     bob = _register(client, "bob@example.com", "Bob")
-    assert boss["user"]["role"] == "super_admin" and ann["user"]["role"] == "admin"
+    assert boss["user"]["role"] == "super_admin" and ann["user"]["role"] == "user"
     return boss, ann, bob
 
 
@@ -77,7 +81,7 @@ def test_me_and_login_carry_the_switch(client, people):
     assert client.post("/api/auth/login", json={"email": "ann@example.com", "password": "correct horse"}).json()["user"]["subscribed"] is False
 
 
-def test_super_admin_can_switch_an_admin_on_and_off(client, people):
+def test_super_admin_can_switch_an_account_on_and_off(client, people):
     boss, ann, _ = people
     r = client.patch(f"/api/auth/users/{ann['user']['id']}/subscription", json={"subscribed": True}, headers=_h(boss))
     assert r.status_code == 200 and r.json()["subscribed"] is True and r.json()["email"] == "ann@example.com"
@@ -99,14 +103,14 @@ def test_switching_one_account_leaves_the_others_alone(client, people):
 def test_only_a_super_admin_can_switch_or_list(client, people):
     boss, ann, bob = people
     target = f"/api/auth/users/{bob['user']['id']}/subscription"
-    assert client.patch(target, json={"subscribed": True}, headers=_h(ann)).status_code == 403   # an Admin can't
+    assert client.patch(target, json={"subscribed": True}, headers=_h(ann)).status_code == 403   # a User can't
     assert client.patch(target, json={"subscribed": True}).status_code == 401                    # nor can a stranger
     assert client.get("/api/auth/users", headers=_h(ann)).status_code == 403
     assert client.get("/api/auth/users").status_code == 401
     assert client.get("/api/auth/me", headers=_h(bob)).json()["subscribed"] is False             # and nothing changed
 
 
-def test_an_admin_cannot_switch_themselves_on(client, people):
+def test_an_account_cannot_switch_itself_on(client, people):
     _, ann, _ = people
     assert client.patch(f"/api/auth/users/{ann['user']['id']}/subscription", json={"subscribed": True}, headers=_h(ann)).status_code == 403
     assert client.get("/api/auth/me", headers=_h(ann)).json()["subscribed"] is False
@@ -128,10 +132,11 @@ def test_list_shows_every_account_with_its_switch(client, people):
     boss, ann, bob = people
     client.patch(f"/api/auth/users/{bob['user']['id']}/subscription", json={"subscribed": True}, headers=_h(boss))
     rows = client.get("/api/auth/users", headers=_h(boss)).json()
-    assert [r["email"] for r in rows] == ["boss@example.com", "ann@example.com", "bob@example.com"]
+    assert sorted(r["email"] for r in rows) == ["ann@example.com", "bob@example.com", "boss@example.com"]
     assert {r["email"]: r["subscribed"] for r in rows} == {"boss@example.com": False, "ann@example.com": False, "bob@example.com": True}
-    assert rows[0]["roleLabel"] == "Super Admin" and set(rows[0]) >= {"id", "name", "role", "isActive", "lastLoginAt", "createdAt"}
-    assert "passwordHash" not in rows[0] and "password_hash" not in rows[0]       # never leaks credentials
+    boss_row = next(r for r in rows if r["email"] == "boss@example.com")
+    assert boss_row["roleLabel"] == "Super Admin" and set(boss_row) >= {"id", "name", "role", "isActive", "lastLoginAt", "createdAt"}
+    assert "passwordHash" not in boss_row and "password_hash" not in boss_row     # never leaks credentials
 
 
 def test_switch_must_be_a_real_boolean(client, people):

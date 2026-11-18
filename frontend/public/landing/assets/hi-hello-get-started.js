@@ -25,8 +25,8 @@
     try {
       // this origin's saved login, or the shared "signed in" hint cookie when the app is on another host (see hi-hello-hosts.js)
       var a = window.hhAuth ? window.hhAuth() : null;
-      if (a) { authed = a.authed; if (a.role && a.role !== 'super_admin') ctaLabel = 'View profile'; }
-      else { var raw = window.localStorage.getItem('intime-auth-session'); authed = !!raw; var session = raw && JSON.parse(raw); if (session && session.role && session.role !== 'super_admin') ctaLabel = 'View profile'; }
+      if (a) { authed = a.authed; if (a.role && a.role !== 'admin' && a.role !== 'super_admin') ctaLabel = 'View profile'; }
+      else { var raw = window.localStorage.getItem('intime-auth-session'); authed = !!raw; var session = raw && JSON.parse(raw); if (session && session.role && session.role !== 'admin' && session.role !== 'super_admin') ctaLabel = 'View profile'; }
     } catch (e) {}
     document.documentElement.classList.toggle('hh-authed', authed);
     fixLinks();

@@ -9,13 +9,13 @@ import { PageLoader } from "@/components/ui/loader";
 import { ConsentGate } from "@/features/consent/consent-gate";
 import { ConsentPanel } from "@/features/consent/consent-panel";
 import { useAuth } from "@/lib/auth/auth-context";
-import { canUseApp } from "@/lib/auth/roles";
+import { COMING_SOON_PATH, homePathFor } from "@/lib/auth/roles";
 import { LoginBackdrop } from "../login/login-backdrop";
 import { PricingPanel } from "./pricing-panel";
 import { ProfileCard } from "./profile-card";
 
 /**
- * Where Admin and User accounts land after signing in, until the app is opened to their role (see lib/auth/roles.ts):
+ * Where User accounts land after signing in, until the app is opened to their role (see lib/auth/roles.ts):
  * their profile details, the pricing, and a way to reach the sales team.
  */
 /** The "Talk to our team" button follows the Enterprise plan's call to action in pricing.json. */
@@ -27,10 +27,10 @@ export default function ComingSoonPage() {
 
   useEffect(() => {
     if (status === "unauthenticated") router.replace("/login");
-    else if (status === "authenticated" && canUseApp(user)) router.replace("/dashboard");
+    else if (status === "authenticated" && homePathFor(user) !== COMING_SOON_PATH) router.replace(homePathFor(user));
   }, [status, user, router]);
 
-  if (status !== "authenticated" || !user || canUseApp(user)) {
+  if (status !== "authenticated" || !user || homePathFor(user) !== COMING_SOON_PATH) {
     return (
       <div className="flex h-screen w-screen items-center justify-center">
         <PageLoader />
