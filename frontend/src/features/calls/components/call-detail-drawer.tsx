@@ -26,13 +26,13 @@ interface TranscriptTurn {
 
 function TraceChip({ icon: Icon, label, value }: { icon: typeof Cpu; label: string; value: string }) {
   return (
-    <div className="flex items-center gap-2 rounded-xl bg-accent-teal-50 px-3 py-2 dark:bg-accent-teal-500/10">
-      <Icon size={14} className="text-accent-teal-600 dark:text-accent-teal-400" />
+    <div className="flex items-center gap-2 rounded-xl bg-accent-teal-50 px-3 py-2">
+      <Icon size={14} className="text-accent-teal-600" />
       <div>
-        <p className="text-[10px] font-medium uppercase tracking-wide text-accent-teal-700 dark:text-accent-teal-300">
+        <p className="text-[10px] font-medium uppercase tracking-wide text-accent-teal-700">
           {label}
         </p>
-        <p className="text-xs font-semibold text-ink dark:text-ink-dark">{value}</p>
+        <p className="text-xs font-semibold text-ink">{value}</p>
       </div>
     </div>
   );
@@ -93,48 +93,48 @@ function TranscriptMessage({ turn, t }: { turn: TranscriptTurn; t: (k: string, d
       className={cn(
         "max-w-[88%] rounded-2xl border border-l-4 px-4 py-2.5 text-sm shadow-sm",
         isAgent
-          ? "mr-auto rounded-tl-sm border-emerald-200 border-l-emerald-500 bg-emerald-50 dark:border-emerald-500/25 dark:border-l-emerald-400 dark:bg-emerald-500/10"
-          : "ml-auto rounded-tr-sm border-slate-200 border-l-slate-500 bg-slate-50 dark:border-slate-500/25 dark:border-l-slate-400 dark:bg-slate-500/10"
+          ? "mr-auto rounded-tl-sm border-emerald-200 border-l-emerald-500 bg-emerald-50"
+          : "ml-auto rounded-tr-sm border-slate-200 border-l-slate-500 bg-slate-50"
       )}
     >
       <div className="mb-1 flex items-center gap-2">
-        <span className="text-[10px] font-mono text-ink-muted dark:text-ink-dark-muted">{time}</span>
+        <span className="text-[10px] font-mono text-ink-muted">{time}</span>
         <span
           className={cn(
             "text-[10px] font-semibold uppercase tracking-wide",
-            isAgent ? "text-emerald-700 dark:text-emerald-300" : "text-slate-700 dark:text-slate-300"
+            isAgent ? "text-emerald-700" : "text-slate-700"
           )}
         >
           {isAgent ? t("calls.detailDrawer.roleAgent", "Agent") : t("calls.detailDrawer.roleUser", "User")}
         </span>
         {turn.interrupted && (
-          <span className="rounded-full bg-status-warning-bg px-2 py-0.5 text-[10px] font-medium text-status-warning-text dark:bg-status-warning/15 dark:text-status-warning">
+          <span className="rounded-full bg-status-warning-bg px-2 py-0.5 text-[10px] font-medium text-status-warning-text">
             {t("calls.detailDrawer.interrupted", "Interrupted")}
           </span>
         )}
         {turn.degraded && (
-          <span className="rounded-full bg-status-danger-bg px-2 py-0.5 text-[10px] font-medium text-status-danger-text dark:bg-status-danger/15 dark:text-status-danger">
+          <span className="rounded-full bg-status-danger-bg px-2 py-0.5 text-[10px] font-medium text-status-danger-text">
             {t("calls.detailDrawer.degraded", "Fallback reply")}
           </span>
         )}
       </div>
-      <p className="text-ink dark:text-ink-dark">{turn.content ?? ""}</p>
+      <p className="text-ink">{turn.content ?? ""}</p>
 
       {hasMetrics && (
         <div className="mt-2">
           <button
             onClick={() => setShowMetrics((s) => !s)}
-            className="flex items-center gap-1 text-[11px] font-medium text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+            className="flex items-center gap-1 text-[11px] font-medium text-ink-muted hover:text-ink"
           >
             <ChevronDown size={12} className={cn("transition-transform", showMetrics && "rotate-180")} />
             {t("calls.detailDrawer.showMetrics", "Show metrics")}
           </button>
           {showMetrics && (
-            <div className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg bg-ink/5 p-2.5 text-[11px] text-ink-muted dark:bg-white/5 dark:text-ink-dark-muted">
+            <div className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg bg-ink/5 p-2.5 text-[11px] text-ink-muted">
               {Object.entries(turn.timing ?? {}).map(([key, value]) => (
                 <div key={key} className="flex justify-between gap-2">
                   <span>{humanizeFieldName(key.replace(/Ms$/, ""))}</span>
-                  <span className="font-mono text-ink dark:text-ink-dark">{value === null || value === undefined ? "—" : `${value} ms`}</span>
+                  <span className="font-mono text-ink">{value === null || value === undefined ? "—" : `${value} ms`}</span>
                 </div>
               ))}
             </div>
@@ -204,14 +204,14 @@ export function CallDetailDrawer({
             href={call.recordingUrl}
             download
             title={t("calls.detailDrawer.downloadRecording", "Download recording")}
-            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
           >
             <Download size={18} />
           </a>
         ) : undefined
       }
     >
-      <div className="sticky top-0 z-10 flex gap-1 border-b border-ink/10 bg-white px-6 pt-3 dark:border-white/10 dark:bg-[#0D111C]">
+      <div className="sticky top-0 z-10 flex gap-1 border-b border-ink/10 bg-white px-6 pt-3">
         {([
           { key: "conversation", label: t("calls.detailDrawer.tabConversation", "Conversation"), icon: FileText },
           { key: "analysis", label: t("calls.detailDrawer.tabAnalysis", "Analysis"), icon: ClipboardList },
@@ -223,8 +223,8 @@ export function CallDetailDrawer({
             className={cn(
               "flex items-center gap-1.5 rounded-t-lg px-3 py-2 text-sm font-medium transition-colors",
               tab === tabDef.key
-                ? "border-b-2 border-accent-blue-500 text-ink dark:text-ink-dark"
-                : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+                ? "border-b-2 border-accent-blue-500 text-ink"
+                : "text-ink-muted hover:text-ink"
             )}
           >
             <tabDef.icon size={14} />
@@ -237,7 +237,7 @@ export function CallDetailDrawer({
         <div className="flex flex-col gap-4 p-6">
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 {t("calls.detailDrawer.recording", "Recording")}
               </h3>
               {call.hasRecording && call.recordingUrl && (
@@ -245,7 +245,7 @@ export function CallDetailDrawer({
                   href={call.recordingUrl}
                   download
                   title={t("calls.detailDrawer.downloadRecording", "Download recording")}
-                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
                 >
                   <Download size={13} /> {t("common.download", "Download")}
                 </a>
@@ -263,20 +263,20 @@ export function CallDetailDrawer({
                 <RecordingPlayer key={call.recordingUrl} url={call.recordingUrl} />
               )
             ) : (
-              <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.noRecording", "No recording captured for this call.")}</p>
+              <p className="text-sm text-ink-muted">{t("calls.detailDrawer.noRecording", "No recording captured for this call.")}</p>
             )}
           </div>
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 <FileText size={13} /> {t("calls.detailDrawer.transcript", "Transcript")} {transcript.length > 0 && `(${transcript.length})`}
               </h3>
               {transcript.length > 0 && (
                 <button
                   onClick={() => downloadTranscript(call, transcript)}
                   title={t("calls.detailDrawer.downloadTranscript", "Download transcript")}
-                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
                 >
                   <Download size={13} /> {t("common.download", "Download")}
                 </button>
@@ -289,7 +289,7 @@ export function CallDetailDrawer({
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.noTranscript", "No transcript available.")}</p>
+              <p className="text-sm text-ink-muted">{t("calls.detailDrawer.noTranscript", "No transcript available.")}</p>
             )}
           </div>
         </div>
@@ -298,28 +298,28 @@ export function CallDetailDrawer({
       {tab === "analysis" && (
         <div className="flex flex-col gap-4 p-6">
           <div>
-            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">
               {t("calls.detailDrawer.postCallAnalysis", "Post-Call Analysis")}
             </h3>
-            <p className="mb-3 text-xs text-ink-muted dark:text-ink-dark-muted">
+            <p className="mb-3 text-xs text-ink-muted">
               {t(
                 "calls.detailDrawer.postCallAnalysisHint",
                 "Only the fields declared on the agent's Post-Call Analysis tab are captured here, even if the conversation covered other things."
               )}
             </p>
             {extractedEntries.length === 0 ? (
-              <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+              <p className="text-sm text-ink-muted">
                 {t(
                   "calls.detailDrawer.noAnalysis",
                   "No analysis fields configured for this agent, or extraction hasn't run for this call yet."
                 )}
               </p>
             ) : (
-              <div className="flex flex-col divide-y divide-ink/5 rounded-xl bg-base shadow-neu-pressed dark:divide-white/5 dark:bg-base-dark dark:shadow-neu-pressed-dark">
+              <div className="flex flex-col divide-y divide-ink/5 rounded-xl bg-base shadow-neu-pressed">
                 {extractedEntries.map(([key, value]) => (
                   <div key={key} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                    <span className="text-ink-muted dark:text-ink-dark-muted">{humanizeFieldName(key)}</span>
-                    <span className="font-medium text-ink dark:text-ink-dark">{fmtExtractedValue(value)}</span>
+                    <span className="text-ink-muted">{humanizeFieldName(key)}</span>
+                    <span className="font-medium text-ink">{fmtExtractedValue(value)}</span>
                   </div>
                 ))}
               </div>
@@ -328,17 +328,17 @@ export function CallDetailDrawer({
 
           {call.evaluationResult && (
             <div>
-              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 {t("calls.detailDrawer.evaluation", "Evaluation")} — {call.evaluationResult.evaluatorName}
               </h3>
-              <p className="mb-3 text-xs text-ink-muted dark:text-ink-dark-muted">
+              <p className="mb-3 text-xs text-ink-muted">
                 {call.evaluationResult.passCount} {t("agentStudio.regressionTests.history.pass", "pass")} ·{" "}
                 {call.evaluationResult.failCount} {t("agentStudio.regressionTests.history.fail", "fail")}
               </p>
               <div className="flex flex-col gap-3">
                 {call.evaluationResult.criteria.map((c) => (
-                  <div key={c.criterionId} className="flex flex-col gap-1 rounded-xl bg-base p-3 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
-                    <div className="flex items-center gap-2 text-sm font-medium text-ink dark:text-ink-dark">
+                  <div key={c.criterionId} className="flex flex-col gap-1 rounded-xl bg-base p-3 shadow-neu-pressed">
+                    <div className="flex items-center gap-2 text-sm font-medium text-ink">
                       {c.passed ? (
                         <CheckCircle2 size={14} className="text-status-success" />
                       ) : (
@@ -346,7 +346,7 @@ export function CallDetailDrawer({
                       )}
                       {c.name}
                     </div>
-                    <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{c.reason}</p>
+                    <p className="text-xs text-ink-muted">{c.reason}</p>
                   </div>
                 ))}
               </div>
@@ -359,32 +359,32 @@ export function CallDetailDrawer({
         <div className="flex flex-col gap-6 p-6">
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
-              <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.direction", "Direction")}</p>
-              <p className="font-medium capitalize text-ink dark:text-ink-dark">{call.direction}</p>
+              <p className="text-[11px] text-ink-muted">{t("calls.detailDrawer.direction", "Direction")}</p>
+              <p className="font-medium capitalize text-ink">{call.direction}</p>
             </div>
             <div>
-              <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.duration", "Duration")}</p>
-              <p className="font-medium text-ink dark:text-ink-dark">
+              <p className="text-[11px] text-ink-muted">{t("calls.detailDrawer.duration", "Duration")}</p>
+              <p className="font-medium text-ink">
                 {call.disposition === "no_answer" ? "—" : fmtDuration(call.durationSec ?? 0)}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.disposition", "Disposition")}</p>
+              <p className="text-[11px] text-ink-muted">{t("calls.detailDrawer.disposition", "Disposition")}</p>
               <StatusPill status={statusFor(call.disposition)}>{call.disposition}</StatusPill>
             </div>
             <div>
-              <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.agentPrompt", "Agent")}</p>
-              <p className="font-medium text-ink dark:text-ink-dark">{call.agentName ?? "—"}</p>
+              <p className="text-[11px] text-ink-muted">{t("calls.detailDrawer.agentPrompt", "Agent")}</p>
+              <p className="font-medium text-ink">{call.agentName ?? "—"}</p>
             </div>
           </div>
 
           {call.leadTemperature && (
             <div>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">Lead rating</h3>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">Lead rating</h3>
               <div className="flex flex-wrap items-center gap-2">
                 <StatusPill status={leadTemperatureTone[call.leadTemperature]}>{leadTemperatureLabel[call.leadTemperature]}</StatusPill>
-                <span className="text-[12.5px] text-ink dark:text-ink-dark">{call.leadReason ?? ""}</span>
-                <span className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{call.leadSource === "manual" ? "Set by a person" : "Set by AI"}</span>
+                <span className="text-[12.5px] text-ink">{call.leadReason ?? ""}</span>
+                <span className="text-[11px] text-ink-muted">{call.leadSource === "manual" ? "Set by a person" : "Set by AI"}</span>
                 {call.leadConverted && <StatusPill status="success">Converted</StatusPill>}
               </div>
             </div>
@@ -392,7 +392,7 @@ export function CallDetailDrawer({
 
           {(call.sttProvider || call.llmProvider || call.ttsProvider) && (
             <div>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 {t("calls.detailDrawer.fallbackChainTrace", "Provider Trace")}
               </h3>
               <div className="grid grid-cols-3 gap-2">
@@ -405,13 +405,13 @@ export function CallDetailDrawer({
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 {t("calls.detailDrawer.breachTags", "Breach Tags")}
               </h3>
               {call.disposition !== "scheduled" && (
                 <button
                   onClick={() => setEditingBreach((e) => !e)}
-                  className="text-[11px] font-medium text-accent-blue-600 hover:underline dark:text-accent-blue-400"
+                  className="text-[11px] font-medium text-accent-blue-600 hover:underline"
                 >
                   {editingBreach ? t("calls.detailDrawer.done", "Done") : t("calls.detailDrawer.editQa", "Edit (QA)")}
                 </button>
@@ -421,7 +421,7 @@ export function CallDetailDrawer({
             {!editingBreach && (
               <div className="flex flex-wrap gap-1.5">
                 {tags.length === 0 ? (
-                  <span className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("calls.detailDrawer.none", "—")}</span>
+                  <span className="text-sm text-ink-muted">{t("calls.detailDrawer.none", "—")}</span>
                 ) : (
                   tags.map((tag) => <BreachChip key={tag} type={tag as BreachType} />)
                 )}
@@ -429,7 +429,7 @@ export function CallDetailDrawer({
             )}
 
             {editingBreach && (
-              <div className="flex flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+              <div className="flex flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed">
                 <div className="flex flex-wrap gap-1.5">
                   {breachTypes.map((breachType) => {
                     const active = tags.includes(breachType);
@@ -441,7 +441,7 @@ export function CallDetailDrawer({
                           "inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition-colors",
                           active
                             ? "bg-accent-blue-500 text-white"
-                            : "bg-ink/5 text-ink-muted hover:bg-ink/10 dark:bg-white/10 dark:text-ink-dark-muted"
+                            : "bg-ink/5 text-ink-muted hover:bg-ink/10"
                         )}
                       >
                         {active ? <XIcon size={10} /> : <Plus size={10} />}
@@ -455,12 +455,12 @@ export function CallDetailDrawer({
                   onChange={(e) => setReason(e.target.value)}
                   placeholder={t("calls.detailDrawer.reasonPlaceholder", "Reason for tag change (required for audit trail)...")}
                   rows={2}
-                  className="resize-none rounded-lg bg-white px-3 py-2 text-xs text-ink outline-none placeholder:text-ink-muted dark:bg-white/5 dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
+                  className="resize-none rounded-lg bg-white px-3 py-2 text-xs text-ink outline-none placeholder:text-ink-muted"
                 />
                 <button
                   disabled={!reason.trim() || saving}
                   onClick={saveTagChange}
-                  className="self-end rounded-lg bg-gradient-accent px-3 py-1.5 text-xs font-semibold text-white shadow-neu-raised-sm disabled:cursor-not-allowed disabled:opacity-40 dark:shadow-none"
+                  className="self-end rounded-lg bg-gradient-accent px-3 py-1.5 text-xs font-semibold text-white shadow-neu-raised-sm disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {saving ? t("common.saving", "Saving…") : t("calls.detailDrawer.saveTagChange", "Save Tag Change")}
                 </button>

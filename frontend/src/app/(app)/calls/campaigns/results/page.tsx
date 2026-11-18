@@ -46,13 +46,13 @@ function Funnel({ r }: { r: CampaignResults }) {
     <div className="space-y-2">
       {r.funnel.map((s) => (
         <div key={s.key} className="grid grid-cols-[130px_1fr_90px] items-center gap-3 text-[12.5px]">
-          <span className="text-ink-muted dark:text-ink-dark-muted">{s.label}</span>
-          <div className="h-5 overflow-hidden rounded-full bg-ink/[0.06] dark:bg-white/10">
+          <span className="text-ink-muted">{s.label}</span>
+          <div className="h-5 overflow-hidden rounded-full bg-ink/[0.06]">
             <div className="h-full rounded-full bg-accent-violet-500" style={{ width: `${Math.max(s.count ? 2 : 0, (s.count / max) * 100)}%` }} />
           </div>
-          <span className="text-right font-medium tabular-nums text-ink dark:text-ink-dark">
+          <span className="text-right font-medium tabular-nums text-ink">
             {s.count}
-            {s.pctOfPrevious !== null && <span className="ml-1 text-[11px] font-normal text-ink-muted dark:text-ink-dark-muted">({s.pctOfPrevious}%)</span>}
+            {s.pctOfPrevious !== null && <span className="ml-1 text-[11px] font-normal text-ink-muted">({s.pctOfPrevious}%)</span>}
           </span>
         </div>
       ))}
@@ -62,7 +62,7 @@ function Funnel({ r }: { r: CampaignResults }) {
 
 function TemperatureSplit({ r }: { r: CampaignResults }) {
   const total = r.hot + r.warm + r.cold;
-  if (!total) return <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">No answered call has been rated yet.</p>;
+  if (!total) return <p className="text-[12.5px] text-ink-muted">No answered call has been rated yet.</p>;
   return (
     <div>
       <div className="flex h-6 overflow-hidden rounded-full">
@@ -73,9 +73,9 @@ function TemperatureSplit({ r }: { r: CampaignResults }) {
       </div>
       <div className="mt-2 flex flex-wrap gap-4 text-[12.5px]">
         {TEMPS.map((k) => (
-          <span key={k} className="inline-flex items-center gap-1.5 text-ink dark:text-ink-dark" title={leadTemperatureHelp[k]}>
+          <span key={k} className="inline-flex items-center gap-1.5 text-ink" title={leadTemperatureHelp[k]}>
             <span className={cn("h-2.5 w-2.5 rounded-full", barTone[k])} />
-            {leadTemperatureLabel[k]} <b className="tabular-nums">{r[k]}</b> <span className="text-ink-muted dark:text-ink-dark-muted">({Math.round((r[k] / total) * 100)}%)</span>
+            {leadTemperatureLabel[k]} <b className="tabular-nums">{r[k]}</b> <span className="text-ink-muted">({Math.round((r[k] / total) * 100)}%)</span>
           </span>
         ))}
       </div>
@@ -84,7 +84,7 @@ function TemperatureSplit({ r }: { r: CampaignResults }) {
 }
 
 function Buckets({ data, label }: { data: TimeBucket[]; label: (b: number) => string }) {
-  if (!data.length) return <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">No calls yet.</p>;
+  if (!data.length) return <p className="text-[12.5px] text-ink-muted">No calls yet.</p>;
   const max = Math.max(1, ...data.map((d) => d.dialed));
   const best = data.filter((d) => d.dialed >= 3).sort((a, b) => b.answerRatePct - a.answerRatePct)[0];
   return (
@@ -92,14 +92,14 @@ function Buckets({ data, label }: { data: TimeBucket[]; label: (b: number) => st
       <div className="flex h-28 items-end gap-1.5">
         {data.map((d) => (
           <div key={d.bucket} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${label(d.bucket)}: ${d.dialed} calls, ${d.answered} answered (${d.answerRatePct}%), ${d.hot} hot`}>
-            <div className="flex w-full flex-col justify-end overflow-hidden rounded-t-md bg-ink/[0.06] dark:bg-white/10" style={{ height: `${(d.dialed / max) * 100}%`, minHeight: 4 }}>
+            <div className="flex w-full flex-col justify-end overflow-hidden rounded-t-md bg-ink/[0.06]" style={{ height: `${(d.dialed / max) * 100}%`, minHeight: 4 }}>
               <div className="bg-accent-violet-500" style={{ height: `${d.dialed ? (d.answered / d.dialed) * 100 : 0}%` }} />
             </div>
-            <span className="text-[10.5px] text-ink-muted dark:text-ink-dark-muted">{label(d.bucket)}</span>
+            <span className="text-[10.5px] text-ink-muted">{label(d.bucket)}</span>
           </div>
         ))}
       </div>
-      <p className="mt-2 text-[12px] text-ink-muted dark:text-ink-dark-muted">
+      <p className="mt-2 text-[12px] text-ink-muted">
         Grey = calls placed, purple = answered.{best ? ` Best answer rate: ${label(best.bucket)} (${best.answerRatePct}%, ${best.dialed} calls).` : " Too few calls to name a best time yet."}
       </p>
     </div>
@@ -171,7 +171,7 @@ export default function CampaignResultsPage() {
       />
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {(error || notice) && (
-          <p role="alert" className="shrink-0 rounded-[12px] border border-accent-violet-500/25 bg-accent-violet-500/10 px-4 py-3 text-[13px] text-ink dark:text-ink-dark">
+          <p role="alert" className="shrink-0 rounded-[12px] border border-accent-violet-500/25 bg-accent-violet-500/10 px-4 py-3 text-[13px] text-ink">
             {error ?? notice}
           </p>
         )}
@@ -179,19 +179,19 @@ export default function CampaignResultsPage() {
         {items === null && !error ? (
           <PageLoader label={t("common.loading", "Loading…")} />
         ) : !items?.length ? (
-          <section className="glass-card p-8 text-center text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+          <section className="glass-card p-8 text-center text-[13.5px] text-ink-muted">
             {t("calls.results.empty", "No campaign has placed calls yet. Start an Outbound Campaign and its results will appear here.")}
           </section>
         ) : (
           <>
             {/* ---- compare all campaigns ---- */}
             <section className="glass-card overflow-x-auto p-4">
-              <h2 className="mb-1 text-[15px] font-semibold text-ink dark:text-ink-dark">{t("calls.results.compare", "Compare campaigns")}</h2>
-              <p className="mb-3 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+              <h2 className="mb-1 text-[15px] font-semibold text-ink">{t("calls.results.compare", "Compare campaigns")}</h2>
+              <p className="mb-3 text-[12.5px] text-ink-muted">
                 {`A campaign is only ranked once at least ${minAnswered} calls were answered. Fewer than that is too little to compare fairly.`}
               </p>
               <table className="w-full min-w-[720px] text-left text-[13px]">
-                <thead className="text-[11.5px] uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+                <thead className="text-[11.5px] uppercase tracking-wide text-ink-muted">
                   <tr>
                     <th className="py-2 pr-3">Campaign</th>
                     <th className="px-3">Status</th>
@@ -208,22 +208,22 @@ export default function CampaignResultsPage() {
                     <tr
                       key={i.campaignId}
                       onClick={() => setSelectedId(i.campaignId)}
-                      className={cn("cursor-pointer border-t border-ink/10 hover:bg-accent-violet-500/5 dark:border-white/10", selected?.campaignId === i.campaignId && "bg-accent-violet-500/10")}
+                      className={cn("cursor-pointer border-t border-ink/10 hover:bg-accent-violet-500/5", selected?.campaignId === i.campaignId && "bg-accent-violet-500/10")}
                     >
-                      <td className="py-2.5 pr-3 font-medium text-ink dark:text-ink-dark">
+                      <td className="py-2.5 pr-3 font-medium text-ink">
                         {i.name}
-                        <span className="block text-[11.5px] font-normal text-ink-muted dark:text-ink-dark-muted">{i.agentName ?? "—"}</span>
+                        <span className="block text-[11.5px] font-normal text-ink-muted">{i.agentName ?? "—"}</span>
                       </td>
                       <td className="px-3">
                         <StatusPill status={campaignStatusTone[i.status as CampaignStatus] ?? "neutral"}>{campaignStatusLabel[i.status as CampaignStatus] ?? i.status}</StatusPill>
                       </td>
                       <td className="px-3 text-right tabular-nums">{i.dialed}</td>
-                      <td className="px-3 text-right tabular-nums">{i.answered} <span className="text-ink-muted dark:text-ink-dark-muted">({i.answerRatePct}%)</span></td>
-                      <td className="px-3 text-right tabular-nums">{i.hot} <span className="text-ink-muted dark:text-ink-dark-muted">({i.hotRatePct}%)</span></td>
-                      <td className="px-3 text-right tabular-nums">{i.hot + i.warm} <span className="text-ink-muted dark:text-ink-dark-muted">({i.warmOrHotRatePct}%)</span></td>
+                      <td className="px-3 text-right tabular-nums">{i.answered} <span className="text-ink-muted">({i.answerRatePct}%)</span></td>
+                      <td className="px-3 text-right tabular-nums">{i.hot} <span className="text-ink-muted">({i.hotRatePct}%)</span></td>
+                      <td className="px-3 text-right tabular-nums">{i.hot + i.warm} <span className="text-ink-muted">({i.warmOrHotRatePct}%)</span></td>
                       <td className="px-3 text-right tabular-nums">{i.converted}</td>
                       <td className="pl-3 text-[12.5px]">
-                        {i.campaignId === best ? <span className="font-semibold text-status-success-text dark:text-status-success">Most effective</span> : i.enoughData ? "Ranked" : <span className="text-ink-muted dark:text-ink-dark-muted">Too few answered calls</span>}
+                        {i.campaignId === best ? <span className="font-semibold text-status-success-text">Most effective</span> : i.enoughData ? "Ranked" : <span className="text-ink-muted">Too few answered calls</span>}
                       </td>
                     </tr>
                   ))}
@@ -242,19 +242,19 @@ export default function CampaignResultsPage() {
 
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                   <section className="glass-card p-4">
-                    <h2 className="mb-3 text-[15px] font-semibold text-ink dark:text-ink-dark">{selected.name}: from list to lead</h2>
+                    <h2 className="mb-3 text-[15px] font-semibold text-ink">{selected.name}: from list to lead</h2>
                     <Funnel r={selected} />
-                    <p className="mt-3 text-[12px] text-ink-muted dark:text-ink-dark-muted">
+                    <p className="mt-3 text-[12px] text-ink-muted">
                       Average answered call: {fmtDuration(selected.avgCallSeconds)}. “Converted” is marked by you (or your CRM) when a lead really buys or books; a call alone cannot prove that.
                     </p>
                   </section>
                   <section className="glass-card space-y-4 p-4">
                     <div>
-                      <h2 className="mb-3 text-[15px] font-semibold text-ink dark:text-ink-dark">Hot, warm and cold</h2>
+                      <h2 className="mb-3 text-[15px] font-semibold text-ink">Hot, warm and cold</h2>
                       <TemperatureSplit r={selected} />
                     </div>
                     {selected.unscored > 0 && (
-                      <div className="rounded-[12px] border border-[#f59e0b]/30 bg-[#f59e0b]/10 p-3 text-[12.5px] text-ink dark:text-ink-dark">
+                      <div className="rounded-[12px] border border-[#f59e0b]/30 bg-[#f59e0b]/10 p-3 text-[12.5px] text-ink">
                         {selected.unscored} answered call{selected.unscored === 1 ? " has" : "s have"} no rating yet (made before rating existed, or nobody spoke).
                         <button type="button" disabled={busy} onClick={() => scoreNow(selected)} className={cn(primaryButtonCls, "ml-3 h-8 px-3 text-[12px]")}>
                           <Sparkles size={13} /> Rate them now
@@ -266,23 +266,23 @@ export default function CampaignResultsPage() {
 
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                   <section className="glass-card p-4">
-                    <h2 className="mb-3 text-[15px] font-semibold text-ink dark:text-ink-dark">Best time of day ({selected.timezone})</h2>
+                    <h2 className="mb-3 text-[15px] font-semibold text-ink">Best time of day ({selected.timezone})</h2>
                     <Buckets data={selected.byHour} label={hourLabel} />
                   </section>
                   <section className="glass-card p-4">
-                    <h2 className="mb-3 text-[15px] font-semibold text-ink dark:text-ink-dark">Best day of the week</h2>
+                    <h2 className="mb-3 text-[15px] font-semibold text-ink">Best day of the week</h2>
                     <Buckets data={selected.byWeekday} label={(b) => WEEKDAYS[b - 1] ?? String(b)} />
                   </section>
                 </div>
 
                 <section className="glass-card overflow-x-auto p-4">
-                  <h2 className="mb-1 text-[15px] font-semibold text-ink dark:text-ink-dark">Leads to follow up</h2>
-                  <p className="mb-3 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">Hot first. The rating is the AI&apos;s judgement from the conversation: change it if you know better, and tick Converted once they buy or book.</p>
+                  <h2 className="mb-1 text-[15px] font-semibold text-ink">Leads to follow up</h2>
+                  <p className="mb-3 text-[12.5px] text-ink-muted">Hot first. The rating is the AI&apos;s judgement from the conversation: change it if you know better, and tick Converted once they buy or book.</p>
                   {selected.leads.length === 0 ? (
-                    <p className="text-[13px] text-ink-muted dark:text-ink-dark-muted">No hot or warm leads yet.</p>
+                    <p className="text-[13px] text-ink-muted">No hot or warm leads yet.</p>
                   ) : (
                     <table className="w-full min-w-[760px] text-left text-[13px]">
-                      <thead className="text-[11.5px] uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+                      <thead className="text-[11.5px] uppercase tracking-wide text-ink-muted">
                         <tr>
                           <th className="py-2 pr-3">Lead</th>
                           <th className="px-3">Rating</th>
@@ -293,10 +293,10 @@ export default function CampaignResultsPage() {
                       </thead>
                       <tbody>
                         {selected.leads.map((l) => (
-                          <tr key={l.callId} className="border-t border-ink/10 align-top dark:border-white/10">
-                            <td className="py-2.5 pr-3 font-medium text-ink dark:text-ink-dark">
+                          <tr key={l.callId} className="border-t border-ink/10 align-top">
+                            <td className="py-2.5 pr-3 font-medium text-ink">
                               {l.name || "Unknown"}
-                              <span className="block text-[11.5px] font-normal text-ink-muted dark:text-ink-dark-muted">{l.phone ?? "—"}</span>
+                              <span className="block text-[11.5px] font-normal text-ink-muted">{l.phone ?? "—"}</span>
                             </td>
                             <td className="px-3">
                               <div className="flex items-center gap-2">
@@ -309,10 +309,10 @@ export default function CampaignResultsPage() {
                                   options={TEMPS.map((k) => ({ value: k, label: leadTemperatureLabel[k] }))}
                                 />
                               </div>
-                              <span className="mt-1 block text-[11px] text-ink-muted dark:text-ink-dark-muted">{l.source === "manual" ? "Set by a person" : "Set by AI"}</span>
+                              <span className="mt-1 block text-[11px] text-ink-muted">{l.source === "manual" ? "Set by a person" : "Set by AI"}</span>
                             </td>
-                            <td className="px-3 text-ink dark:text-ink-dark">{l.reason ?? "—"}</td>
-                            <td className="px-3 whitespace-nowrap text-ink-muted dark:text-ink-dark-muted">{fmtDateTime(l.calledAt)}</td>
+                            <td className="px-3 text-ink">{l.reason ?? "—"}</td>
+                            <td className="px-3 whitespace-nowrap text-ink-muted">{fmtDateTime(l.calledAt)}</td>
                             <td className="pl-3 text-center">
                               <input type="checkbox" aria-label="Converted" checked={l.converted} disabled={busy} onChange={(e) => convert(l, e.target.checked)} className="h-4 w-4 accent-[#16a34a]" />
                             </td>
@@ -324,8 +324,8 @@ export default function CampaignResultsPage() {
                 </section>
 
                 <section className="glass-card p-4">
-                  <h2 className="mb-1 text-[15px] font-semibold text-ink dark:text-ink-dark">What counts as hot, warm or cold in this campaign</h2>
-                  <p className="mb-2 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                  <h2 className="mb-1 text-[15px] font-semibold text-ink">What counts as hot, warm or cold in this campaign</h2>
+                  <p className="mb-2 text-[12.5px] text-ink-muted">
                     Optional. Write your own rules in plain words, for example “Hot only if they agree to visit the campus.” Leave empty to use the standard rules. It applies to calls rated from now on.
                   </p>
                   <textarea
@@ -334,7 +334,7 @@ export default function CampaignResultsPage() {
                     maxLength={2000}
                     rows={3}
                     placeholder="Standard rules are used when this is empty."
-                    className="w-full rounded-[12px] border border-ink/15 bg-white/70 p-3 text-[13px] text-ink outline-none focus:border-accent-violet-500 dark:border-white/15 dark:bg-white/5 dark:text-ink-dark"
+                    className="w-full rounded-[12px] border border-ink/15 bg-white/70 p-3 text-[13px] text-ink outline-none focus:border-accent-violet-500"
                   />
                   <button
                     type="button"

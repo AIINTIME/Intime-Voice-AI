@@ -101,7 +101,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[linear-gradient(135deg,#f6fbf8_0%,#e9f4ee_35%,#d9ebe1_65%,#f1f8f4_100%)] px-4 py-10 font-sans dark:bg-[linear-gradient(135deg,#08130d_0%,#0c2016_40%,#12301f_70%,#08130d_100%)]">
+    <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[linear-gradient(135deg,#f6fbf8_0%,#e9f4ee_35%,#d9ebe1_65%,#f1f8f4_100%)] px-4 py-10 font-sans">
       <div className="aurora aurora-green" aria-hidden="true">
         <i />
         <i />

@@ -35,8 +35,8 @@ function fmtDateTime(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-const label = "mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted";
-const sectionTitle = "mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted";
+const label = "mb-1.5 block text-xs font-medium text-ink-muted";
+const sectionTitle = "mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted";
 
 function AttachmentChip({ a }: { a: TicketAttachment }) {
   return (
@@ -44,12 +44,12 @@ function AttachmentChip({ a }: { a: TicketAttachment }) {
       href={attachmentUrl(a.id)}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-ink/5 px-2.5 py-1.5 text-xs text-ink transition-colors hover:bg-ink/10 dark:bg-white/10 dark:text-ink-dark dark:hover:bg-white/15"
+      className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-ink/5 px-2.5 py-1.5 text-xs text-ink transition-colors hover:bg-ink/10"
       title={a.filename}
     >
       <Download size={12} className="shrink-0" />
       <span className="truncate">{a.filename}</span>
-      <span className="shrink-0 text-ink-muted dark:text-ink-dark-muted">{formatBytes(a.sizeBytes)}</span>
+      <span className="shrink-0 text-ink-muted">{formatBytes(a.sizeBytes)}</span>
     </a>
   );
 }
@@ -153,7 +153,7 @@ export function TicketDetailView({
   return (
     <div className="flex flex-col gap-5 px-6 py-5">
       {error && (
-        <p role="alert" className="rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-3 py-2 text-sm text-status-danger-text dark:text-status-danger">
+        <p role="alert" className="rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-3 py-2 text-sm text-status-danger-text">
           {error}
         </p>
       )}
@@ -162,7 +162,7 @@ export function TicketDetailView({
         <p className={sectionTitle}>
           #{ticket.number} · {t("campaigns.customerSupport.drawer.description", "Description")}
         </p>
-        <p className="whitespace-pre-wrap rounded-xl bg-base p-3 text-sm text-ink shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark">
+        <p className="whitespace-pre-wrap rounded-xl bg-base p-3 text-sm text-ink shadow-neu-pressed">
           {ticket.description || t("campaigns.customerSupport.drawer.noDescription", "No description.")}
         </p>
         {ticket.attachments.length > 0 && (
@@ -178,15 +178,15 @@ export function TicketDetailView({
         <div className="flex flex-col gap-2">
           <p className={sectionTitle}>{t("campaigns.customerSupport.drawer.related", "Related")}</p>
           {ticket.relatedCallId && (
-            <Link href={`/calls?call=${ticket.relatedCallId}`} className="flex items-center justify-between rounded-xl border border-ink/10 bg-white/70 px-3 py-2.5 text-sm transition-all hover:border-accent-blue-300 dark:border-white/10 dark:bg-white/[0.02]">
-              <span className="text-ink dark:text-ink-dark">{t("campaigns.customerSupport.drawer.linkedCall", "Linked call")}</span>
-              <span className="text-xs font-medium text-accent-blue-600 dark:text-accent-blue-400">{t("campaigns.customerSupport.drawer.viewInCallHistory", "View in Call History ↗")}</span>
+            <Link href={`/calls?call=${ticket.relatedCallId}`} className="flex items-center justify-between rounded-xl border border-ink/10 bg-white/70 px-3 py-2.5 text-sm transition-all hover:border-accent-blue-300">
+              <span className="text-ink">{t("campaigns.customerSupport.drawer.linkedCall", "Linked call")}</span>
+              <span className="text-xs font-medium text-accent-blue-600">{t("campaigns.customerSupport.drawer.viewInCallHistory", "View in Call History ↗")}</span>
             </Link>
           )}
           {ticket.relatedAgentId && (
-            <Link href={`/agent-studio/agents/${ticket.relatedAgentId}`} className="flex items-center justify-between rounded-xl border border-ink/10 bg-white/70 px-3 py-2.5 text-sm transition-all hover:border-accent-blue-300 dark:border-white/10 dark:bg-white/[0.02]">
-              <span className="text-ink dark:text-ink-dark">{t("campaigns.customerSupport.drawer.linkedAgent", "Linked agent")}</span>
-              <span className="text-xs font-medium text-accent-blue-600 dark:text-accent-blue-400">{t("campaigns.customerSupport.drawer.viewInAgentStudio", "View in Agent Studio ↗")}</span>
+            <Link href={`/agent-studio/agents/${ticket.relatedAgentId}`} className="flex items-center justify-between rounded-xl border border-ink/10 bg-white/70 px-3 py-2.5 text-sm transition-all hover:border-accent-blue-300">
+              <span className="text-ink">{t("campaigns.customerSupport.drawer.linkedAgent", "Linked agent")}</span>
+              <span className="text-xs font-medium text-accent-blue-600">{t("campaigns.customerSupport.drawer.viewInAgentStudio", "View in Agent Studio ↗")}</span>
             </Link>
           )}
         </div>
@@ -215,7 +215,7 @@ export function TicketDetailView({
             onChange={(e) => setAssignDraft(e.target.value)}
             onBlur={commitAssignee}
             onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-            className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+            className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
           />
           <datalist id="support-assignees">
             {assignees.map((a) => (
@@ -226,7 +226,7 @@ export function TicketDetailView({
       </div>
 
       <div>
-        <div className="mb-3 flex gap-1 border-b border-ink/10 dark:border-white/10">
+        <div className="mb-3 flex gap-1 border-b border-ink/10">
           {(["conversation", "activity"] as const).map((k) => (
             <button
               key={k}
@@ -234,7 +234,7 @@ export function TicketDetailView({
               onClick={() => setTab(k)}
               className={cn(
                 "-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors",
-                tab === k ? "border-[#32443b] text-ink dark:border-white dark:text-ink-dark" : "border-transparent text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+                tab === k ? "border-[#32443b] text-ink" : "border-transparent text-ink-muted hover:text-ink"
               )}
             >
               {k === "conversation"
@@ -251,22 +251,22 @@ export function TicketDetailView({
                 <div
                   key={c.id}
                   className={cn(
-                    "rounded-xl border p-3 text-sm dark:border-white/10",
-                    c.isInternalNote ? "border-[#f59e0b]/30 bg-[#f59e0b]/[0.07]" : "border-ink/10 bg-white/70 dark:bg-white/[0.02]"
+                    "rounded-xl border p-3 text-sm",
+                    c.isInternalNote ? "border-[#f59e0b]/30 bg-[#f59e0b]/[0.07]" : "border-ink/10 bg-white/70"
                   )}
                 >
                   <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="font-medium text-ink dark:text-ink-dark">{c.author}</span>
+                    <span className="font-medium text-ink">{c.author}</span>
                     <div className="flex items-center gap-2">
                       <StatusPill status={c.isInternalNote ? "warning" : "info"} className="text-[10px]">
                         {c.isInternalNote ? t("campaigns.customerSupport.drawer.internalNote", "Internal note") : t("campaigns.customerSupport.drawer.reply", "Reply")}
                       </StatusPill>
-                      <span className="text-[11px] text-ink-muted dark:text-ink-dark-muted" title={fmtDateTime(c.createdAt)}>
+                      <span className="text-[11px] text-ink-muted" title={fmtDateTime(c.createdAt)}>
                         {fmtRelative(c.createdAt)}
                       </span>
                     </div>
                   </div>
-                  <p className="whitespace-pre-wrap text-ink-muted dark:text-ink-dark-muted">{c.body}</p>
+                  <p className="whitespace-pre-wrap text-ink-muted">{c.body}</p>
                   {c.attachments.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-2">
                       {c.attachments.map((a) => (
@@ -276,27 +276,27 @@ export function TicketDetailView({
                   )}
                 </div>
               ))}
-              {ticket.comments.length === 0 && <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.drawer.noComments", "No messages yet.")}</p>}
+              {ticket.comments.length === 0 && <p className="text-sm text-ink-muted">{t("campaigns.customerSupport.drawer.noComments", "No messages yet.")}</p>}
             </div>
 
-            <div className="mt-3 flex flex-col gap-2 rounded-xl border border-ink/10 bg-white/70 p-3 dark:border-white/10 dark:bg-white/[0.02]">
+            <div className="mt-3 flex flex-col gap-2 rounded-xl border border-ink/10 bg-white/70 p-3">
               <textarea
                 value={draft}
                 maxLength={10000}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={isNote ? t("campaigns.customerSupport.drawer.notePlaceholder", "Internal note — only your team sees this…") : t("campaigns.customerSupport.drawer.replyPlaceholder", "Write a reply…")}
                 rows={3}
-                className="w-full resize-none rounded-lg bg-base px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
+                className="w-full resize-none rounded-lg bg-base px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted"
               />
               <AttachmentPicker files={files} onChange={setFiles} usedBytes={usedBytes} compact />
               <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex rounded-lg bg-ink/5 p-0.5 text-xs dark:bg-white/10">
+                <div className="inline-flex rounded-lg bg-ink/5 p-0.5 text-xs">
                   {[false, true].map((note) => (
                     <button
                       key={String(note)}
                       type="button"
                       onClick={() => setIsNote(note)}
-                      className={cn("rounded-md px-3 py-1 font-medium transition-colors", isNote === note ? "bg-white text-ink shadow-sm dark:bg-white/20 dark:text-ink-dark" : "text-ink-muted dark:text-ink-dark-muted")}
+                      className={cn("rounded-md px-3 py-1 font-medium transition-colors", isNote === note ? "bg-white text-ink shadow-sm" : "text-ink-muted")}
                     >
                       {note ? t("campaigns.customerSupport.drawer.internalNote", "Internal note") : t("campaigns.customerSupport.drawer.reply", "Reply")}
                     </button>
@@ -313,10 +313,10 @@ export function TicketDetailView({
           <ol className="flex flex-col gap-2.5">
             {ticket.events.map((e) => (
               <li key={e.id} className="flex items-start justify-between gap-3 text-sm">
-                <span className="text-ink dark:text-ink-dark">
-                  <strong className="font-medium">{e.actor}</strong> <span className="text-ink-muted dark:text-ink-dark-muted">{eventText(e)}</span>
+                <span className="text-ink">
+                  <strong className="font-medium">{e.actor}</strong> <span className="text-ink-muted">{eventText(e)}</span>
                 </span>
-                <span className="shrink-0 text-[11px] text-ink-muted dark:text-ink-dark-muted" title={fmtDateTime(e.createdAt)}>
+                <span className="shrink-0 text-[11px] text-ink-muted" title={fmtDateTime(e.createdAt)}>
                   {fmtRelative(e.createdAt)}
                 </span>
               </li>

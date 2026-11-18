@@ -88,7 +88,7 @@ export function McpServersSection({
                 <input
                   value={server.name}
                   onChange={(e) => update({ name: e.target.value })}
-                  className="px-3.5 py-2.5 text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+                  className="px-3.5 py-2.5 text-sm text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
                 />
               </Field>
               <NumberField
@@ -106,13 +106,13 @@ export function McpServersSection({
                   value={server.url}
                   onChange={(e) => update({ url: e.target.value })}
                   placeholder="https://example.com/mcp/api/v1/sse"
-                  className="flex-1 px-3.5 py-2.5 font-mono text-xs text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+                  className="flex-1 px-3.5 py-2.5 font-mono text-xs text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
                 />
                 <button
                   type="button"
                   onClick={() => testServer(index, server)}
                   disabled={!server.url || testing === index}
-                  className="flex items-center gap-1.5 rounded-lg bg-accent-violet-50 px-3 py-2 text-xs font-medium text-accent-violet-700 hover:brightness-95 disabled:opacity-50 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
+                  className="flex items-center gap-1.5 rounded-lg bg-accent-violet-50 px-3 py-2 text-xs font-medium text-accent-violet-700 hover:brightness-95 disabled:opacity-50"
                 >
                   {testing === index ? (
                     <Loader2 size={12} className="animate-spin" />
@@ -125,7 +125,7 @@ export function McpServersSection({
                 </button>
               </div>
               {testResults[index] === "fail" && (
-                <p className="mt-1 text-xs text-status-danger-text dark:text-status-danger">
+                <p className="mt-1 text-xs text-status-danger-text">
                   {t("agentStudio.builder.tabs.tools.testFailed", "Couldn't reach that URL from the browser. It may still work server-side.")}
                 </p>
               )}
@@ -153,7 +153,7 @@ export function McpServersSection({
               />
             </Field>
 
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-muted dark:text-ink-dark-muted">
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-muted">
               <input
                 type="checkbox"
                 checked={server.enabled}

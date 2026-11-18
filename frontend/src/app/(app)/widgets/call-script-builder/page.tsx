@@ -161,7 +161,7 @@ export default function CallScriptBuilderPage() {
         <ToolbarRow>
           <button
             onClick={closeEditor}
-            className="flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+            className="flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink"
           >
             <ArrowLeft size={15} /> {t("widgets.callScriptBuilder.backToList", "Back to Call Script Builder")}
           </button>
@@ -169,7 +169,7 @@ export default function CallScriptBuilderPage() {
             {editing && (
               <button
                 onClick={() => exportToPromptBuilder(editing)}
-                className="flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink active:shadow-neu-pressed dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark"
+                className="flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink active:shadow-neu-pressed"
               >
                 <Send size={14} /> {t("widgets.callScriptBuilder.exportToPromptBuilder", "Export to Prompt Builder")}
               </button>
@@ -182,23 +182,23 @@ export default function CallScriptBuilderPage() {
 
         <ContentRegion className="px-6 py-5">
           {exportNotice && (
-            <div className="mb-4 rounded-xl bg-accent-orange-50 px-4 py-3 text-sm text-accent-orange-700 dark:bg-accent-orange-500/10 dark:text-accent-orange-300">
+            <div className="mb-4 rounded-xl bg-accent-orange-50 px-4 py-3 text-sm text-accent-orange-700">
               {exportNotice}
             </div>
           )}
 
           <div className="mb-5 grid grid-cols-3 gap-4">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.callScriptBuilder.name", "Name")}</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("widgets.callScriptBuilder.name", "Name")}</label>
               <input
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
                 placeholder={t("widgets.callScriptBuilder.namePlaceholder", "e.g. HIT Admissions — Warm Opener")}
-                className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
+                className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.callScriptBuilder.category", "Category")}</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("widgets.callScriptBuilder.category", "Category")}</label>
               <ToolbarSelect
                 value={draftCategory}
                 onChange={(v) => setDraftCategory(v as ScriptCategory)}
@@ -207,7 +207,7 @@ export default function CallScriptBuilderPage() {
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.callScriptBuilder.client", "Client")}</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("widgets.callScriptBuilder.client", "Client")}</label>
               <ToolbarSelect
                 value={draftClient}
                 onChange={(v) => setDraftClient(v as Client)}
@@ -217,7 +217,7 @@ export default function CallScriptBuilderPage() {
             </div>
           </div>
 
-          <p className="mb-3 text-xs text-ink-muted dark:text-ink-dark-muted">
+          <p className="mb-3 text-xs text-ink-muted">
             {t("widgets.callScriptBuilder.turnsHint", "Structured turn-by-turn blocks — for a stakeholder reviewing what the agent will actually say, not a prompt engineer. Add or remove blocks freely.")}
           </p>
 
@@ -225,16 +225,16 @@ export default function CallScriptBuilderPage() {
             {draftTurns.map((turn, i) => (
               <div
                 key={turn.id}
-                className="rounded-2xl border border-ink/10 bg-white p-4 dark:border-white/10 dark:bg-white/[0.02]"
+                className="rounded-2xl border border-ink/10 bg-white p-4"
               >
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-accent-orange-600 dark:text-accent-orange-400">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-accent-orange-600">
                     {t("widgets.callScriptBuilder.turn", "Turn")} {i + 1}
                   </span>
                   <button
                     onClick={() => removeTurn(turn.id)}
                     disabled={draftTurns.length === 1}
-                    className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text disabled:cursor-not-allowed disabled:opacity-30 dark:text-ink-dark-muted dark:hover:bg-status-danger/15 dark:hover:text-status-danger"
+                    className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text disabled:cursor-not-allowed disabled:opacity-30"
                     title={t("widgets.callScriptBuilder.removeBlock", "Remove block")}
                   >
                     <Trash2 size={14} />
@@ -242,33 +242,33 @@ export default function CallScriptBuilderPage() {
                 </div>
                 <div className="grid grid-cols-1 gap-3">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.callScriptBuilder.agentSays", "Agent says")}</label>
+                    <label className="mb-1 block text-xs font-medium text-ink-muted">{t("widgets.callScriptBuilder.agentSays", "Agent says")}</label>
                     <textarea
                       value={turn.agentLine}
                       onChange={(e) => updateTurn(turn.id, "agentLine", e.target.value)}
                       rows={2}
                       placeholder={t("widgets.callScriptBuilder.agentSaysPlaceholder", "What the agent says at this point in the call…")}
-                      className="w-full resize-none rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
+                      className="w-full resize-none rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.callScriptBuilder.callerMightSay", "Caller might say")}</label>
+                    <label className="mb-1 block text-xs font-medium text-ink-muted">{t("widgets.callScriptBuilder.callerMightSay", "Caller might say")}</label>
                     <textarea
                       value={turn.expectedCallerResponse}
                       onChange={(e) => updateTurn(turn.id, "expectedCallerResponse", e.target.value)}
                       rows={2}
                       placeholder={t("widgets.callScriptBuilder.callerMightSayPlaceholder", "How the caller is likely to respond…")}
-                      className="w-full resize-none rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
+                      className="w-full resize-none rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.callScriptBuilder.agentResponds", "Agent responds")}</label>
+                    <label className="mb-1 block text-xs font-medium text-ink-muted">{t("widgets.callScriptBuilder.agentResponds", "Agent responds")}</label>
                     <textarea
                       value={turn.agentFollowup}
                       onChange={(e) => updateTurn(turn.id, "agentFollowup", e.target.value)}
                       rows={2}
                       placeholder={t("widgets.callScriptBuilder.agentRespondsPlaceholder", "How the agent follows up…")}
-                      className="w-full resize-none rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
+                      className="w-full resize-none rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
                     />
                   </div>
                 </div>
@@ -276,7 +276,7 @@ export default function CallScriptBuilderPage() {
             ))}
             <button
               onClick={addTurn}
-              className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-ink/20 py-3 text-sm font-medium text-ink-muted transition-colors hover:border-accent-orange-400 hover:text-accent-orange-600 dark:border-white/15 dark:text-ink-dark-muted dark:hover:text-accent-orange-400"
+              className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-ink/20 py-3 text-sm font-medium text-ink-muted transition-colors hover:border-accent-orange-400 hover:text-accent-orange-600"
             >
               <Plus size={14} /> {t("widgets.callScriptBuilder.addBlock", "Add Block")}
             </button>
@@ -320,7 +320,7 @@ export default function CallScriptBuilderPage() {
             <col className="w-[6%]" />
           </colgroup>
           <thead>
-            <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
+            <tr className="border-b border-ink/10 text-left text-xs text-ink-muted">
               <th className="px-3 py-3 font-medium">{t("widgets.callScriptBuilder.table.name", "Name")}</th>
               <th className="px-3 py-3 font-medium">{t("widgets.callScriptBuilder.table.category", "Category")}</th>
               <th className="px-3 py-3 font-medium">{t("widgets.callScriptBuilder.table.client", "Client")}</th>
@@ -334,35 +334,35 @@ export default function CallScriptBuilderPage() {
               <tr
                 key={s.id}
                 onClick={() => openEditor(s)}
-                className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-accent-orange-50/40 dark:border-white/10 dark:hover:bg-white/5"
+                className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-accent-orange-50/40"
               >
-                <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={s.name}>
+                <td className="truncate px-3 py-2.5 font-medium text-ink" title={s.name}>
                   {s.name}
                 </td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{t(categoryLabelMeta[s.category].key, categoryLabelMeta[s.category].fallback)}</td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{s.client}</td>
+                <td className="truncate px-3 py-2.5 text-ink-muted">{t(categoryLabelMeta[s.category].key, categoryLabelMeta[s.category].fallback)}</td>
+                <td className="truncate px-3 py-2.5 text-ink-muted">{s.client}</td>
                 <td className="px-3 py-2.5">
                   <StatusPill status={statusPillStatus[s.status]}>{t(statusLabelMeta[s.status].key, statusLabelMeta[s.status].fallback)}</StatusPill>
                 </td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{fmtRelative(s.updatedAt)}</td>
+                <td className="truncate px-3 py-2.5 text-ink-muted">{fmtRelative(s.updatedAt)}</td>
                 <td className="relative px-3 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
                   <button
                     onClick={() => setOpenMenuId(openMenuId === s.id ? null : s.id)}
-                    className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+                    className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
                   >
                     <MoreVertical size={15} />
                   </button>
                   {openMenuId === s.id && (
-                    <div className="absolute right-3 top-10 z-20 w-48 rounded-xl border border-ink/10 bg-white p-1 shadow-2xl dark:border-white/10 dark:bg-[#141E19]">
+                    <div className="absolute right-3 top-10 z-20 w-48 rounded-xl border border-ink/10 bg-white p-1 shadow-2xl">
                       <button
                         onClick={() => openEditor(s)}
-                        className="block w-full rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
+                        className="block w-full rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-ink/5"
                       >
                         {t("common.edit", "Edit")}
                       </button>
                       <button
                         onClick={() => exportToPromptBuilder(s)}
-                        className="block w-full rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
+                        className="block w-full rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-ink/5"
                       >
                         {t("widgets.callScriptBuilder.exportToPromptBuilder", "Export to Prompt Builder")}
                       </button>
@@ -373,7 +373,7 @@ export default function CallScriptBuilderPage() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+                <td colSpan={6} className="px-3 py-10 text-center text-sm text-ink-muted">
                   {t("widgets.callScriptBuilder.noResults", "No scripts match this filter.")}
                 </td>
               </tr>

@@ -115,7 +115,7 @@ export function KnowledgeTab({
       <div className="tools-grid">
         <div className="flex min-w-0 flex-col gap-5">
           {collections.length === 0 && (
-            <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+            <p className="text-xs text-ink-muted">
               {t(
                 "agentStudio.builder.tabs.knowledge.noCollections",
                 "No knowledge collections yet — create one on the Knowledge Base page."
@@ -206,7 +206,7 @@ export function KnowledgeTab({
                   step={0.1}
                 />
 
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-muted dark:text-ink-dark-muted">
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-muted">
                   <input
                     type="checkbox"
                     checked={tool.enabled}
@@ -221,47 +221,47 @@ export function KnowledgeTab({
         </div>
 
         <div className="flex min-w-0 flex-col gap-2">
-          <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted">
+          <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
             {t("agentStudio.builder.tabs.knowledge.testRetrieval", "Test Retrieval — sanity-check grounding without leaving the builder")}
           </label>
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
-              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted dark:text-ink-dark-muted" />
+              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && runQuery()}
                 placeholder={t("agentStudio.builder.tabs.knowledge.queryPlaceholder", "e.g. What is the application fee?")}
-                className="w-full py-2.5 pl-8 pr-3 text-sm text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+                className="w-full py-2.5 pl-8 pr-3 text-sm text-ink outline-none placeholder:text-ink-muted rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
               />
             </div>
             <button
               onClick={runQuery}
               disabled={querying || attached.length === 0}
-              className="flex items-center gap-1.5 rounded-xl bg-accent-violet-50 px-4 py-2 text-sm font-medium text-accent-violet-700 hover:brightness-95 disabled:opacity-50 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
+              className="flex items-center gap-1.5 rounded-xl bg-accent-violet-50 px-4 py-2 text-sm font-medium text-accent-violet-700 hover:brightness-95 disabled:opacity-50"
             >
               {querying && <Loader2 size={13} className="animate-spin" />}
               {t("agentStudio.builder.tabs.knowledge.query", "Query")}
             </button>
           </div>
           {attached.length === 0 && (
-            <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+            <p className="text-xs text-ink-muted">
               {t("agentStudio.builder.tabs.knowledge.attachFirst", "Add a knowledge base tool above to test retrieval.")}
             </p>
           )}
-          {error && <p className="text-xs text-status-danger-text dark:text-status-danger">{error}</p>}
+          {error && <p className="text-xs text-status-danger-text">{error}</p>}
 
           {results.length > 0 && (
             <div className="flex flex-col gap-2">
               {results.map((r) => (
-                <div key={r.id} className="p-3 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+                <div key={r.id} className="p-3 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
                   <div className="mb-1 flex items-center justify-between">
-                    <span className="text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted">{r.source}</span>
-                    <span className="rounded-full bg-accent-violet-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-accent-violet-700 dark:bg-accent-violet-500/15 dark:text-accent-violet-300">
+                    <span className="text-[11px] font-medium text-ink-muted">{r.source}</span>
+                    <span className="rounded-full bg-accent-violet-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-accent-violet-700">
                       {r.score.toFixed(2)}
                     </span>
                   </div>
-                  <p className="text-sm text-ink dark:text-ink-dark">{r.text}</p>
+                  <p className="text-sm text-ink">{r.text}</p>
                 </div>
               ))}
             </div>

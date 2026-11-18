@@ -44,7 +44,7 @@ function sampleArgument(p: ToolParameter): unknown {
 // ---- building blocks ---------------------------------------------------------------------------
 
 const inputCls =
-  "w-full rounded-[12px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2 text-[13.5px] text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] outline-none transition-[border-color,box-shadow,background-color] placeholder:text-ink-muted/70 focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:placeholder:text-ink-dark-muted dark:focus:bg-white/10";
+  "w-full rounded-[12px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2 text-[13.5px] text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] outline-none transition-[border-color,box-shadow,background-color] placeholder:text-ink-muted/70 focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]";
 
 const selectCls = cn(inputCls, "cursor-pointer appearance-none pr-9");
 
@@ -55,7 +55,7 @@ function SelectBox({ className, children, ...props }: React.SelectHTMLAttributes
       <select {...props} className={cn(selectCls, className)}>
         {children}
       </select>
-      <ChevronDown size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted dark:text-ink-dark-muted" />
+      <ChevronDown size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted" />
     </div>
   );
 }
@@ -77,14 +77,14 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className={cn("flex flex-col rounded-[18px] border border-white bg-white/55 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none", grow && "flex-1")}>
-      <header className="flex items-center gap-3 border-b border-accent-violet-500/10 px-3.5 py-2.5 dark:border-white/10">
+    <section className={cn("flex flex-col rounded-[18px] border border-white bg-white/55 shadow-[0_6px_16px_rgba(41,123,85,0.07)]", grow && "flex-1")}>
+      <header className="flex items-center gap-3 border-b border-accent-violet-500/10 px-3.5 py-2.5">
         <span className="glass-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px]">
           <Icon size={18} />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-[15px] font-bold tracking-[-0.01em] text-ink dark:text-ink-dark">{title}</h3>
-          <p className="text-[12.5px] leading-snug text-ink-muted dark:text-ink-dark-muted">{hint}</p>
+          <h3 className="text-[15px] font-bold tracking-[-0.01em] text-ink">{title}</h3>
+          <p className="text-[12.5px] leading-snug text-ink-muted">{hint}</p>
         </div>
         {action}
       </header>
@@ -95,9 +95,9 @@ function SectionCard({
 
 function Label({ children, required }: { children: React.ReactNode; required?: boolean }) {
   return (
-    <label className="mb-1 block text-[13px] font-semibold text-ink dark:text-ink-dark">
+    <label className="mb-1 block text-[13px] font-semibold text-ink">
       {children}
-      {required && <span className="ml-1 text-status-danger-text dark:text-status-danger">*</span>}
+      {required && <span className="ml-1 text-status-danger-text">*</span>}
     </label>
   );
 }
@@ -107,7 +107,7 @@ function OutlineAddButton({ onClick, children }: { onClick: () => void; children
     <button
       type="button"
       onClick={onClick}
-      className="flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border border-accent-violet-500/45 bg-white/70 px-3 text-[12.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white dark:border-accent-violet-400/40 dark:bg-white/5 dark:text-accent-violet-300 dark:hover:bg-white/10"
+      className="flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border border-accent-violet-500/45 bg-white/70 px-3 text-[12.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white"
     >
       <Plus size={14} /> {children}
     </button>
@@ -121,7 +121,7 @@ function RemoveButton({ onClick, label }: { onClick: () => void; label: string }
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[#ef4444]/25 bg-[#ef4444]/10 text-[#dc2626] transition-colors hover:bg-[#ef4444]/20 dark:text-[#fca5a5]"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[#ef4444]/25 bg-[#ef4444]/10 text-[#dc2626] transition-colors hover:bg-[#ef4444]/20"
     >
       <Trash2 size={15} />
     </button>
@@ -138,7 +138,7 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: 
       onClick={() => onChange(!checked)}
       className={cn(
         "relative h-6 w-[46px] shrink-0 overflow-hidden rounded-full border transition-colors duration-200",
-        checked ? "border-transparent bg-gradient-accent" : "border-accent-violet-500/20 bg-ink/10 dark:bg-white/15"
+        checked ? "border-transparent bg-gradient-accent" : "border-accent-violet-500/20 bg-ink/10"
       )}
     >
       <span
@@ -153,8 +153,8 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: 
 
 function TableShell({ heads, cols, children }: { heads: string[]; cols: string; children: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-[14px] border border-white bg-white/50 dark:border-white/10 dark:bg-white/[0.03]">
-      <div className={cn("grid items-center gap-2 bg-accent-violet-500/[0.07] px-3 py-2.5 text-[12.5px] font-bold text-[#345746] dark:bg-white/[0.06] dark:text-ink-dark-muted", cols)}>
+    <div className="overflow-hidden rounded-[14px] border border-white bg-white/50">
+      <div className={cn("grid items-center gap-2 bg-accent-violet-500/[0.07] px-3 py-2.5 text-[12.5px] font-bold text-[#345746]", cols)}>
         {heads.map((h, i) => (
           <span key={`${h}-${i}`}>{h}</span>
         ))}
@@ -254,18 +254,18 @@ export function ToolEditorDrawer({
         <div
           role="dialog"
           aria-modal="true"
-          className="relative flex max-h-[92vh] w-full max-w-[1180px] flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95"
+          className="relative flex max-h-[92vh] w-full max-w-[1180px] flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl"
         >
           {/* header */}
-          <div className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-3 dark:border-white/10">
+          <div className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-3">
             <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(145deg,#2caf6f,#297b55)] text-white shadow-[0_12px_24px_rgba(41,123,85,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]">
               <Wrench size={24} />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="truncate font-display text-[22px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">
+              <h2 className="truncate font-display text-[22px] font-bold tracking-[-0.02em] text-ink">
                 {isEdit ? tool!.name : t("agentStudio.tools.editor.createTitle", "Create New Tool")}
               </h2>
-              <p className="text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+              <p className="text-[13.5px] text-ink-muted">
                 {isEdit
                   ? t("agentStudio.tools.editor.editSubtitle", "Update how your agents call this external API or service.")
                   : t("agentStudio.tools.editor.createSubtitle", "Create a new tool to let your agents call external APIs or services.")}
@@ -275,7 +275,7 @@ export function ToolEditorDrawer({
               type="button"
               onClick={onClose}
               aria-label={t("common.close", "Close")}
-              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70"
             >
               <X size={20} />
             </button>
@@ -299,14 +299,14 @@ export function ToolEditorDrawer({
                       placeholder="check_application_status"
                       className={inputCls}
                     />
-                    <p className="mt-1 flex justify-between gap-2 text-[12px] text-ink-muted dark:text-ink-dark-muted">
+                    <p className="mt-1 flex justify-between gap-2 text-[12px] text-ink-muted">
                       <span>{t("agentStudio.tools.editor.nameHint", "Use lowercase letters, numbers and underscores.")}</span>
                       <span className="shrink-0">
                         {form.name.length}/{NAME_MAX}
                       </span>
                     </p>
                     {savedName(form.name) && savedName(form.name) !== form.name.trim() && (
-                      <p className="mt-1 text-[12px] font-semibold text-accent-violet-600 dark:text-accent-violet-300">
+                      <p className="mt-1 text-[12px] font-semibold text-accent-violet-600">
                         {t("agentStudio.tools.editor.savedAs", "Will be saved as")} <code>{savedName(form.name)}</code>
                         {" — "}
                         {t("agentStudio.tools.editor.savedAsHint", "use exactly this name in the agent prompt.")}
@@ -323,7 +323,7 @@ export function ToolEditorDrawer({
                       placeholder={t("agentStudio.tools.editor.descriptionPlaceholder", "Describe what this tool does and when the agent should call it…")}
                       className={cn(inputCls, "scrollbar-thin min-h-[110px] resize-y leading-relaxed")}
                     />
-                    <p className="mt-1 text-right text-[12px] text-ink-muted dark:text-ink-dark-muted">
+                    <p className="mt-1 text-right text-[12px] text-ink-muted">
                       {form.description.length}/{DESC_MAX}
                     </p>
                   </div>
@@ -342,7 +342,7 @@ export function ToolEditorDrawer({
                 }
               >
                 {form.headers.length === 0 ? (
-                  <p className="flex flex-1 items-center justify-center rounded-[14px] border border-dashed border-accent-violet-500/25 bg-white/40 px-4 py-5 text-center text-[13px] text-ink-muted dark:border-white/15 dark:bg-white/[0.03] dark:text-ink-dark-muted">
+                  <p className="flex flex-1 items-center justify-center rounded-[14px] border border-dashed border-accent-violet-500/25 bg-white/40 px-4 py-5 text-center text-[13px] text-ink-muted">
                     {t("agentStudio.tools.editor.noHeaders", "No headers configured")}
                   </p>
                 ) : (
@@ -399,7 +399,7 @@ export function ToolEditorDrawer({
                     onChange={(e) => update({ timeoutMs: Number(e.target.value) })}
                     className={inputCls}
                   />
-                  <p className="mt-1 text-[12px] text-ink-muted dark:text-ink-dark-muted">
+                  <p className="mt-1 text-[12px] text-ink-muted">
                     {t("agentStudio.tools.editor.timeoutHint", "Maximum time to wait for a response from the API.")}
                   </p>
                 </div>
@@ -416,7 +416,7 @@ export function ToolEditorDrawer({
                 }
               >
                 {form.parameters.length === 0 ? (
-                  <p className="flex flex-1 items-center justify-center rounded-[14px] border border-dashed border-accent-violet-500/25 bg-white/40 px-4 py-5 text-center text-[13px] text-ink-muted dark:border-white/15 dark:bg-white/[0.03] dark:text-ink-dark-muted">
+                  <p className="flex flex-1 items-center justify-center rounded-[14px] border border-dashed border-accent-violet-500/25 bg-white/40 px-4 py-5 text-center text-[13px] text-ink-muted">
                     {t("agentStudio.tools.editor.noParameters", "No parameters — the agent will call this tool with no arguments.")}
                   </p>
                 ) : (
@@ -460,7 +460,7 @@ export function ToolEditorDrawer({
                       type="button"
                       onClick={handleTest}
                       disabled={testing || !form.url}
-                      className="flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border border-accent-violet-500/45 bg-white/70 px-3 text-[12.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white disabled:opacity-50 dark:border-accent-violet-400/40 dark:bg-white/5 dark:text-accent-violet-300"
+                      className="flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border border-accent-violet-500/45 bg-white/70 px-3 text-[12.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white disabled:opacity-50"
                     >
                       {testing ? <Loader2 size={14} className="animate-spin" /> : <PlayCircle size={14} />}
                       {testing ? t("agentStudio.tools.editor.testing", "Testing…") : t("agentStudio.tools.editor.test", "Run test")}
@@ -470,7 +470,7 @@ export function ToolEditorDrawer({
                   {testResult ? (
                     <pre className="scrollbar-thin max-h-56 overflow-auto rounded-[12px] bg-[#0F1220] px-4 py-3 font-mono text-xs text-accent-violet-300">{testResult}</pre>
                   ) : (
-                    <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                    <p className="text-[12.5px] text-ink-muted">
                       {t("agentStudio.tools.editor.testEmpty", "The response will appear here.")}
                     </p>
                   )}
@@ -480,13 +480,13 @@ export function ToolEditorDrawer({
           </div>
 
           {/* footer */}
-          <div className="flex shrink-0 items-center gap-3 border-t border-accent-violet-500/10 px-6 py-3 dark:border-white/10">
-            {error && <p className="min-w-0 flex-1 text-[13px] text-status-danger-text dark:text-status-danger">{error}</p>}
+          <div className="flex shrink-0 items-center gap-3 border-t border-accent-violet-500/10 px-6 py-3">
+            {error && <p className="min-w-0 flex-1 text-[13px] text-status-danger-text">{error}</p>}
             <div className="ml-auto flex items-center gap-3">
               <button
                 type="button"
                 onClick={onClose}
-                className="h-10 rounded-[13px] border border-white bg-white/80 px-6 text-[13.5px] font-semibold text-ink shadow-[0_4px_12px_rgba(41,123,85,0.08)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:hover:bg-white/10"
+                className="h-10 rounded-[13px] border border-white bg-white/80 px-6 text-[13.5px] font-semibold text-ink shadow-[0_4px_12px_rgba(41,123,85,0.08)] transition-colors hover:bg-white"
               >
                 {t("common.cancel", "Cancel")}
               </button>

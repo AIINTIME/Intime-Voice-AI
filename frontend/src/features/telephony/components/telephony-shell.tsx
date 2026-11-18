@@ -18,7 +18,7 @@ export function ToolbarRow({ className, children }: { className?: string; childr
   return (
     <div
       className={cn(
-        "flex shrink-0 flex-wrap items-center gap-3 border-b border-white/60 bg-white/25 px-6 py-3 dark:border-white/[0.07] dark:bg-white/[0.02]",
+        "flex shrink-0 flex-wrap items-center gap-3 border-b border-white/60 bg-white/25 px-6 py-3",
         className
       )}
     >

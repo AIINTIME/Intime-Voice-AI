@@ -33,8 +33,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (status === "unavailable") {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-3 px-6 text-center">
-        <p className="text-base font-semibold text-ink dark:text-ink-dark">Can&apos;t reach the server</p>
-        <p className="max-w-sm text-sm text-ink-muted dark:text-ink-dark-muted">
+        <p className="text-base font-semibold text-ink">Can&apos;t reach the server</p>
+        <p className="max-w-sm text-sm text-ink-muted">
           Your session is still saved. Check your connection and try again.
         </p>
         <button

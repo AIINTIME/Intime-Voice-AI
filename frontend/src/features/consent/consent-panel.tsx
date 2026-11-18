@@ -38,16 +38,16 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
   if (!user || !consent?.enabled || !consent.accepted) return null;
 
   const glass = variant === "glass";
-  const muted = glass ? "text-slate-400" : "text-ink-muted dark:text-ink-dark-muted";
-  const strong = glass ? "text-[#0c1c15]" : "text-ink dark:text-ink-dark";
-  const soft = glass ? "text-slate-500" : "text-ink-muted dark:text-ink-dark-muted";
+  const muted = glass ? "text-slate-400" : "text-ink-muted";
+  const strong = glass ? "text-[#0c1c15]" : "text-ink";
+  const soft = glass ? "text-slate-500" : "text-ink-muted";
 
   const secondaryBtn = glass
     ? "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white bg-white/80 px-5 text-[14.5px] font-bold text-[#0c1c15] shadow-[0_4px_14px_rgba(41,123,85,0.12),inset_0_1px_0_#fff] transition hover:bg-white"
-    : "inline-flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark";
+    : "inline-flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink";
   const dangerBtn = glass
     ? "inline-flex h-11 items-center justify-center rounded-full border border-red-200 bg-white/80 px-5 text-[14.5px] font-bold text-red-600 transition hover:bg-red-50"
-    : "inline-flex items-center rounded-xl px-4 py-2 text-sm font-medium text-red-600 ring-1 ring-red-200 transition hover:bg-red-50 dark:text-red-300 dark:ring-red-400/30 dark:hover:bg-red-500/10";
+    : "inline-flex items-center rounded-xl px-4 py-2 text-sm font-medium text-red-600 ring-1 ring-red-200 transition hover:bg-red-50";
 
   async function withdraw() {
     setBusy(true);
@@ -67,7 +67,7 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
         <h2 id="consent-panel-title" className={`text-[18px] font-bold tracking-tight ${strong}`}>
           Agreement &amp; consent
         </h2>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[12px] font-bold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[12px] font-bold text-emerald-700 ring-1 ring-emerald-200">
           <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
           Accepted
         </span>
@@ -127,7 +127,7 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
               type="button"
               onClick={() => setWithdrawOpen(false)}
               disabled={busy}
-              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink disabled:opacity-60 dark:text-ink-dark-muted dark:hover:text-ink-dark"
+              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink disabled:opacity-60"
             >
               Cancel
             </button>
@@ -142,14 +142,14 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
           </>
         }
       >
-        <div className="space-y-3 text-[14.5px] leading-relaxed text-ink-muted dark:text-ink-dark-muted">
+        <div className="space-y-3 text-[14.5px] leading-relaxed text-ink-muted">
           <p>
             Without your consent you can’t use Hi &amp; Hello. The agreement will be shown again the next time you sign in, and
             you’ll need to accept it again to continue.
           </p>
           <p>We keep a record that you withdrew your consent. To ask for your data to be exported or deleted, email support@intimeinc.co.in.</p>
           {error && (
-            <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[13.5px] text-red-600 dark:bg-red-500/10 dark:text-red-300">
+            <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[13.5px] text-red-600">
               {error}
             </p>
           )}
@@ -166,7 +166,7 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
       {body}
     </section>
   ) : (
-    <section aria-labelledby="consent-panel-title" className="mt-8 max-w-2xl border-t border-black/5 pt-6 dark:border-white/10">
+    <section aria-labelledby="consent-panel-title" className="mt-8 max-w-2xl border-t border-black/5 pt-6">
       {body}
     </section>
   );

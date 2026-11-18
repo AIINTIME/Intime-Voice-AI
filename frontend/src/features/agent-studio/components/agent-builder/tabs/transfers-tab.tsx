@@ -52,9 +52,9 @@ export function TransfersTab({
 
       {/* Nothing configured yet: the empty state folds away while the new-transfer form opens, and returns if it is cancelled. */}
       <Expandable open={callTransfers.length === 0 && !creating}>
-        <div className="mt-5 flex flex-col items-center justify-center gap-3 rounded-[18px] border border-white bg-white/50 px-6 py-12 text-center shadow-[inset_0_2px_8px_rgba(41,123,85,0.05)] dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none">
-          <PhoneForwarded className="text-ink-muted dark:text-ink-dark-muted" size={26} />
-          <p className="max-w-sm text-sm text-ink-muted dark:text-ink-dark-muted">
+        <div className="mt-5 flex flex-col items-center justify-center gap-3 rounded-[18px] border border-white bg-white/50 px-6 py-12 text-center shadow-[inset_0_2px_8px_rgba(41,123,85,0.05)]">
+          <PhoneForwarded className="text-ink-muted" size={26} />
+          <p className="max-w-sm text-sm text-ink-muted">
             {t(
               "agentStudio.builder.tabs.transfers.callEmpty",
               "No call transfers configured. Add one to let this agent escalate a live call to a human."
@@ -93,7 +93,7 @@ export function TransfersTab({
         <button
           type="button"
           onClick={openNew}
-          className="mt-3 flex h-[46px] w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-dashed border-accent-violet-500/35 bg-white/40 text-[13.5px] font-semibold text-accent-violet-600 transition-colors hover:border-accent-violet-500 hover:bg-accent-violet-500/10 dark:border-accent-violet-400/35 dark:bg-white/[0.03] dark:text-accent-violet-300"
+          className="mt-3 flex h-[46px] w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-dashed border-accent-violet-500/35 bg-white/40 text-[13.5px] font-semibold text-accent-violet-600 transition-colors hover:border-accent-violet-500 hover:bg-accent-violet-500/10"
         >
           <Plus size={15} /> {t("agentStudio.builder.tabs.transfers.addTransfer", "Add Transfer")}
         </button>
@@ -103,7 +103,7 @@ export function TransfersTab({
       <div ref={newCardRef}>
         <Expandable open={creating}>
           <div className="pt-5">
-            <div className="rounded-2xl border border-accent-violet-500/25 bg-white/70 dark:border-white/10 dark:bg-white/[0.04]">
+            <div className="rounded-2xl border border-accent-violet-500/25 bg-white/70">
               <TransferForm showHeading onCancel={() => setOpenForm(null)} onSave={save} />
             </div>
           </div>
@@ -141,20 +141,20 @@ function TransferRow({
     <div
       ref={cardRef}
       className={cn(
-        "rounded-2xl border bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] transition-colors duration-300 dark:bg-white/[0.04] dark:shadow-none",
-        editing ? "border-accent-violet-500/30 dark:border-white/20" : "border-white dark:border-white/10"
+        "rounded-2xl border bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] transition-colors duration-300",
+        editing ? "border-accent-violet-500/30" : "border-white"
       )}
     >
       <div className="flex items-start justify-between gap-3 p-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-sm font-medium text-ink dark:text-ink-dark">{transfer.name}</span>
-            <span className="text-xs text-ink-muted dark:text-ink-dark-muted">{subtitle}</span>
-            <span className="rounded-full bg-accent-violet-50 px-2 py-0.5 text-[10px] font-semibold text-accent-violet-700 dark:bg-accent-violet-500/15 dark:text-accent-violet-300">
+            <span className="font-mono text-sm font-medium text-ink">{transfer.name}</span>
+            <span className="text-xs text-ink-muted">{subtitle}</span>
+            <span className="rounded-full bg-accent-violet-50 px-2 py-0.5 text-[10px] font-semibold text-accent-violet-700">
               {badge}
             </span>
           </div>
-          {transfer.description && <p className="mt-1 text-xs text-ink-muted dark:text-ink-dark-muted">{transfer.description}</p>}
+          {transfer.description && <p className="mt-1 text-xs text-ink-muted">{transfer.description}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <button
@@ -167,8 +167,8 @@ function TransferRow({
               if (!editing) requestAnimationFrame(() => cardRef.current && keepCardInView(cardRef.current));
             }}
             className={cn(
-              "rounded-lg p-1.5 hover:bg-ink/5 hover:text-ink dark:hover:bg-white/5",
-              editing ? "bg-accent-violet-500/10 text-accent-violet-600 dark:text-accent-violet-300" : "text-ink-muted dark:text-ink-dark-muted"
+              "rounded-lg p-1.5 hover:bg-ink/5 hover:text-ink",
+              editing ? "bg-accent-violet-500/10 text-accent-violet-600" : "text-ink-muted"
             )}
           >
             <Pencil size={13} />
@@ -178,14 +178,14 @@ function TransferRow({
             aria-label={t("agentStudio.builder.tabs.transfers.deleteTransfer", "Delete transfer")}
             title={t("agentStudio.builder.tabs.transfers.deleteTransfer", "Delete transfer")}
             onClick={onDelete}
-            className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/10"
+            className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text"
           >
             <Trash2 size={13} />
           </button>
         </div>
       </div>
       <Expandable open={editing}>
-        <div className="border-t border-ink/5 dark:border-white/5">
+        <div className="border-t border-ink/5">
           <TransferForm initial={transfer} onCancel={onCancel} onSave={onSave} />
         </div>
       </Expandable>

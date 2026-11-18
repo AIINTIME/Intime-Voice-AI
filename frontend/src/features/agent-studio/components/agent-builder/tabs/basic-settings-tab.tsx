@@ -141,10 +141,10 @@ export function BasicSettingsTab({
     <div className="bs-split flex min-h-full flex-col gap-3 p-4 pb-10">
       {/* Heading row: the title and its description. */}
       <div className="flex shrink-0 items-center gap-4">
-        <h3 className="whitespace-nowrap text-[20px] font-bold tracking-[-0.015em] text-accent-violet-600 dark:text-accent-violet-300">
+        <h3 className="whitespace-nowrap text-[20px] font-bold tracking-[-0.015em] text-accent-violet-600">
           {t("agentStudio.builder.tabs.basicSettings.sectionTitle", "Basic Settings")}
         </h3>
-        <p className="min-w-0 truncate text-[13px] text-[#3d564a] dark:text-ink-dark-muted">
+        <p className="min-w-0 truncate text-[13px] text-[#3d564a]">
           {t(
             "agentStudio.builder.tabs.basicSettings.description",
             "Configure the fundamental settings for your agent including name, status, and main prompt."
@@ -154,7 +154,7 @@ export function BasicSettingsTab({
 
       {/* Tool bar: Primary Language, the Main Prompt label with its formatting tools, and the character count, with dividers between them.
           One row when the panel is wide (see .bs-sep and .bs-tools in globals.css), wrapping onto more rows when it is not. */}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-white bg-white/60 px-5 py-2.5 shadow-[0_6px_16px_rgba(41,123,85,0.06)] dark:border-white/10 dark:bg-white/5 dark:shadow-none">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-white bg-white/60 px-5 py-2.5 shadow-[0_6px_16px_rgba(41,123,85,0.06)]">
         <label
           className="flex items-center gap-3"
           title={t(
@@ -162,7 +162,7 @@ export function BasicSettingsTab({
             "The language this agent primarily speaks. Used to filter dashboard reporting by language."
           )}
         >
-          <span className="whitespace-nowrap text-[13px] font-bold text-ink dark:text-ink-dark">
+          <span className="whitespace-nowrap text-[13px] font-bold text-ink">
             {t("agentStudio.builder.tabs.basicSettings.primaryLanguage", "Primary Language")}
           </span>
           <span className="block w-[9.5rem]">
@@ -178,13 +178,13 @@ export function BasicSettingsTab({
               ariaLabel={t("agentStudio.builder.tabs.basicSettings.primaryLanguage", "Primary Language")}
               tone="graphite"
               maxPanelHeight={220}
-              className="rounded-xl border border-accent-violet-500/25 bg-white/70 py-1.5 pl-3 pr-2.5 text-[13px] leading-5 text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] aria-expanded:border-accent-violet-500 aria-expanded:bg-white dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none"
+              className="rounded-xl border border-accent-violet-500/25 bg-white/70 py-1.5 pl-3 pr-2.5 text-[13px] leading-5 text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] aria-expanded:border-accent-violet-500 aria-expanded:bg-white"
             />
           </span>
         </label>
         <span className="bs-sep" aria-hidden="true" />
 
-        <label htmlFor="bs-main-prompt" className="whitespace-nowrap text-[13px] font-bold uppercase tracking-[0.02em] text-ink dark:text-ink-dark">
+        <label htmlFor="bs-main-prompt" className="whitespace-nowrap text-[13px] font-bold uppercase tracking-[0.02em] text-ink">
           {t("agentStudio.builder.tabs.basicSettings.mainPrompt", "Main Prompt")}
         </label>
         <span className="bs-sep" aria-hidden="true" />
@@ -198,7 +198,7 @@ export function BasicSettingsTab({
               aria-label={title}
               onMouseDown={(e) => e.preventDefault()} // keep the textarea selection alive
               onClick={() => applyMarkdown(action)}
-              className="bs-tool flex h-[30px] items-center justify-center rounded-lg text-[#345746] transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-500 dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+              className="bs-tool flex h-[30px] items-center justify-center rounded-lg text-[#345746] transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-500"
             >
               <Icon size={17} />
             </button>
@@ -206,7 +206,7 @@ export function BasicSettingsTab({
         </div>
         <div className="ml-auto flex items-center gap-4">
           <span className="bs-sep" aria-hidden="true" />
-          <span className="whitespace-nowrap text-[13px] font-semibold text-[#577567] dark:text-ink-dark-muted">
+          <span className="whitespace-nowrap text-[13px] font-semibold text-[#577567]">
             {prompt.length} {t("agentStudio.builder.tabs.basicSettings.chars", "chars")}
           </span>
         </div>
@@ -223,7 +223,7 @@ export function BasicSettingsTab({
             "agentStudio.builder.tabs.basicSettings.mainPromptPlaceholder",
             "Describe the agent's role, goals, and constraints…"
           )}
-          className="scrollbar-thin min-h-0 w-full flex-1 resize-none rounded-[14px] border border-white bg-white/70 px-[18px] py-4 font-mono text-[13px] leading-[1.7] text-ink shadow-[inset_0_2px_6px_rgba(41,123,85,0.06)] outline-none transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:focus:bg-white/10"
+          className="scrollbar-thin min-h-0 w-full flex-1 resize-none rounded-[14px] border border-white bg-white/70 px-[18px] py-4 font-mono text-[13px] leading-[1.7] text-ink shadow-[inset_0_2px_6px_rgba(41,123,85,0.06)] outline-none transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
         />
         {/* Back to the start of the prompt. It sits in the bottom-right corner of the box, clear of the scrollbar, and fades in once the prompt is scrolled. */}
         <button

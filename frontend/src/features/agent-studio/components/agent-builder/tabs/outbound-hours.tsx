@@ -81,7 +81,7 @@ export function OutboundHoursSection({
       {/* The schedule glides open when the restriction is switched on. Its spacing sits inside, so a closed schedule takes no room. */}
       <Expandable open={agent.restrictOutboundWindow}>
         <div className="pt-5">
-          <div className="cols-2 gap-x-8 gap-y-5 rounded-2xl border border-white bg-white/60 p-4 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+          <div className="cols-2 gap-x-8 gap-y-5 rounded-2xl border border-white bg-white/60 p-4 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
             <div className="flex min-w-0 flex-col gap-4">
               <Field
                 label={
@@ -97,7 +97,7 @@ export function OutboundHoursSection({
                   options={TIMEZONES}
                 />
               </Field>
-              <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+              <p className="text-xs text-ink-muted">
                 {t(
                   "agentStudio.builder.tabs.outboundHours.crossMidnight",
                   "Cross-midnight windows (e.g. 22:00 – 02:00) are not supported — split into two entries across consecutive days if needed."
@@ -105,14 +105,14 @@ export function OutboundHoursSection({
               </p>
             </div>
             <div className="flex min-w-0 flex-col gap-2">
-              <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted">
+              <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
                 {t("agentStudio.builder.tabs.outboundHours.openHours", "Open Hours Per Day")}
               </p>
               {DAYS.map(({ key, label }) => {
                 const entry = hours.find((h) => h.day === key) ?? { day: key, enabled: false, start: "09:00", end: "18:00" };
                 return (
                   <div key={key} className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-2">
-                    <label className="flex w-32 cursor-pointer items-center gap-2 text-sm text-ink dark:text-ink-dark">
+                    <label className="flex w-32 cursor-pointer items-center gap-2 text-sm text-ink">
                       <input
                         type="checkbox"
                         checked={entry.enabled}
@@ -126,9 +126,9 @@ export function OutboundHoursSection({
                       value={entry.start}
                       disabled={!entry.enabled}
                       onChange={(e) => updateDay(key, { start: e.target.value })}
-                      className="px-3 py-1.5 font-mono text-xs text-ink outline-none disabled:opacity-40 dark:text-ink-dark rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+                      className="px-3 py-1.5 font-mono text-xs text-ink outline-none disabled:opacity-40 rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
                     />
-                    <span className="text-xs text-ink-muted dark:text-ink-dark-muted">
+                    <span className="text-xs text-ink-muted">
                       {t("agentStudio.builder.tabs.outboundHours.to", "to")}
                     </span>
                     <input
@@ -136,7 +136,7 @@ export function OutboundHoursSection({
                       value={entry.end}
                       disabled={!entry.enabled}
                       onChange={(e) => updateDay(key, { end: e.target.value })}
-                      className="px-3 py-1.5 font-mono text-xs text-ink outline-none disabled:opacity-40 dark:text-ink-dark rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+                      className="px-3 py-1.5 font-mono text-xs text-ink outline-none disabled:opacity-40 rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
                     />
                   </div>
                 );

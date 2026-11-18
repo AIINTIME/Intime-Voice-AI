@@ -49,7 +49,7 @@ export function ToolbarRow({
   return (
     <div
       className={cn(
-        "flex shrink-0 flex-wrap items-center gap-3 border-b border-white/60 bg-white/25 px-6 py-3 dark:border-white/[0.07] dark:bg-white/[0.02]",
+        "flex shrink-0 flex-wrap items-center gap-3 border-b border-white/60 bg-white/25 px-6 py-3",
         className
       )}
     >
@@ -107,7 +107,7 @@ export function FuchsiaButton({
 
 export function TypeBadge({ children }: { children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center rounded-full bg-accent-violet-50 px-2 py-0.5 text-[11px] font-medium text-accent-violet-700 dark:bg-accent-violet-500/15 dark:text-accent-violet-300">
+    <span className="inline-flex items-center rounded-full bg-accent-violet-50 px-2 py-0.5 text-[11px] font-medium text-accent-violet-700">
       {children}
     </span>
   );
@@ -125,7 +125,7 @@ export function UsedByChip({
     <button
       onClick={onClick}
       disabled={!onClick || count === 0}
-      className="inline-flex items-center rounded-full bg-ink/5 px-2 py-0.5 text-[11px] font-medium text-ink-muted transition-colors enabled:hover:bg-accent-violet-50 enabled:hover:text-accent-violet-700 disabled:cursor-default dark:bg-white/5 dark:text-ink-dark-muted dark:enabled:hover:bg-accent-violet-500/15 dark:enabled:hover:text-accent-violet-300"
+      className="inline-flex items-center rounded-full bg-ink/5 px-2 py-0.5 text-[11px] font-medium text-ink-muted transition-colors enabled:hover:bg-accent-violet-50 enabled:hover:text-accent-violet-700 disabled:cursor-default"
     >
       {count} {count === 1 ? t("secondBrain.shell.agentSingular", "agent") : t("secondBrain.shell.agentPlural", "agents")}
     </button>

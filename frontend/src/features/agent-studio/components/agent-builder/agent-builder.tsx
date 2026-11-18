@@ -261,7 +261,7 @@ export function AgentBuilder({
             title={agentList.collapsed ? t("agentStudio.builder.showAgentList", "Show agents list") : t("agentStudio.builder.hideAgentList", "Hide agents list")}
             className={cn(
               // Just an arrow: no box, fill or shadow. The click area stays as tall as the agent icon so the header lines up as before.
-              "flex h-[60px] w-8 shrink-0 items-center justify-center self-center rounded-lg text-accent-violet-500 transition-[color,transform] duration-200 hover:text-accent-violet-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-violet-500/60 dark:text-accent-violet-300 dark:hover:text-accent-violet-200",
+              "flex h-[60px] w-8 shrink-0 items-center justify-center self-center rounded-lg text-accent-violet-500 transition-[color,transform] duration-200 hover:text-accent-violet-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-violet-500/60",
               agentList.collapsed ? "hover:translate-x-0.5" : "hover:-translate-x-0.5"
             )}
           >
@@ -295,10 +295,10 @@ export function AgentBuilder({
                 }}
                 placeholder={t("agentStudio.builder.untitledAgent", "Untitled Agent")}
                 style={{ width: `${Math.max(agent.name.length, 14) + 2}ch` }}
-                className="-ml-[11px] h-9 min-w-0 max-w-full rounded-[10px] border border-accent-violet-500/40 bg-white/80 px-2.5 py-0 font-display text-[20px] leading-none font-bold tracking-[-0.02em] text-ink outline-none placeholder:font-semibold placeholder:text-ink-muted/60 focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:bg-white/10 dark:text-ink-dark"
+                className="-ml-[11px] h-9 min-w-0 max-w-full rounded-[10px] border border-accent-violet-500/40 bg-white/80 px-2.5 py-0 font-display text-[20px] leading-none font-bold tracking-[-0.02em] text-ink outline-none placeholder:font-semibold placeholder:text-ink-muted/60 focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
               />
             ) : (
-              <h2 className="min-w-0 max-w-full truncate font-display text-[21px] font-bold leading-9 tracking-[-0.02em] text-ink dark:text-ink-dark">
+              <h2 className="min-w-0 max-w-full truncate font-display text-[21px] font-bold leading-9 tracking-[-0.02em] text-ink">
                 {agent.name || t("agentStudio.builder.untitledAgent", "Untitled Agent")}
               </h2>
             )}
@@ -410,12 +410,12 @@ export function AgentBuilder({
       </div>
 
       {selectedVersionSummary && (
-        <div className="flex items-start justify-between gap-4 border-y border-white/70 bg-accent-violet-50/70 px-[22px] py-2.5 dark:border-white/10 dark:bg-accent-violet-500/10">
+        <div className="flex items-start justify-between gap-4 border-y border-white/70 bg-accent-violet-50/70 px-[22px] py-2.5">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-ink dark:text-ink-dark">
+            <p className="text-xs font-semibold text-ink">
               v{selectedVersionSummary.versionNumber} {t("agentStudio.builder.versionNotesLabel", "Notes")}
             </p>
-            <p className="truncate text-xs text-ink-muted dark:text-ink-dark-muted">
+            <p className="truncate text-xs text-ink-muted">
               {selectedVersionSummary.notes || t("agentStudio.builder.versionNoNotes", "No notes for this version.")}
             </p>
           </div>
@@ -435,7 +435,7 @@ export function AgentBuilder({
       )}
 
       {/* Internal tab bar — underline tabs */}
-      <div className="scrollbar-none flex shrink-0 items-stretch gap-[22px] overflow-x-auto border-b border-accent-violet-500/15 px-[22px] dark:border-white/10">
+      <div className="scrollbar-none flex shrink-0 items-stretch gap-[22px] overflow-x-auto border-b border-accent-violet-500/15 px-[22px]">
         {internalTabs.map((tab) => (
           <button
             key={tab}
@@ -443,8 +443,8 @@ export function AgentBuilder({
             className={cn(
               "relative -mb-px shrink-0 whitespace-nowrap border-b-2 pb-[13px] pt-2.5 text-[13.5px] transition-colors",
               activeTab === tab
-                ? "border-accent-violet-500 font-semibold text-accent-violet-500 dark:border-accent-violet-300 dark:text-accent-violet-300"
-                : "border-transparent text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+                ? "border-accent-violet-500 font-semibold text-accent-violet-500"
+                : "border-transparent text-ink-muted hover:text-ink"
             )}
           >
             {t(internalTabKeys[tab], tab)}
@@ -500,8 +500,8 @@ export function AgentBuilder({
 function SaveFirstNotice({ message }: { message: string }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-      <Pencil className="text-ink-muted dark:text-ink-dark-muted" size={26} />
-      <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{message}</p>
+      <Pencil className="text-ink-muted" size={26} />
+      <p className="text-sm text-ink-muted">{message}</p>
     </div>
   );
 }
@@ -526,7 +526,7 @@ function VersionSelector({
     <div className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex h-[42px] items-center gap-2.5 rounded-[14px] border border-white bg-white/90 px-4 text-[14px] font-bold leading-none text-ink shadow-[0_4px_12px_rgba(41,123,85,0.08),inset_0_1px_0_#fff] transition-all hover:bg-white hover:shadow-[0_8px_20px_rgba(41,123,85,0.14)] dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark dark:shadow-none dark:hover:bg-white/10"
+        className="flex h-[42px] items-center gap-2.5 rounded-[14px] border border-white bg-white/90 px-4 text-[14px] font-bold leading-none text-ink shadow-[0_4px_12px_rgba(41,123,85,0.08),inset_0_1px_0_#fff] transition-all hover:bg-white hover:shadow-[0_8px_20px_rgba(41,123,85,0.14)]"
       >
         <span>{selectedLabel}</span>
         {selectedIsLive && (
@@ -537,19 +537,19 @@ function VersionSelector({
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full z-20 mt-1.5 w-64 overflow-hidden rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#141E19]">
+          <div className="absolute right-0 top-full z-20 mt-1.5 w-64 overflow-hidden rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl">
             <button
               onClick={() => {
                 onSelect("draft");
                 setOpen(false);
               }}
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-ink hover:bg-ink/5"
             >
-              {selected === "draft" && <Check size={13} className="text-accent-violet-600 dark:text-accent-violet-300" />}
+              {selected === "draft" && <Check size={13} className="text-accent-violet-600" />}
               <span className="font-mono">{t("agentStudio.builder.draftLabel", "Draft")}</span>
             </button>
             {versions.length === 0 && (
-              <p className="px-3 py-2 text-xs text-ink-muted dark:text-ink-dark-muted">
+              <p className="px-3 py-2 text-xs text-ink-muted">
                 {t("agentStudio.builder.noVersionsYet", "No versions published yet")}
               </p>
             )}
@@ -560,10 +560,10 @@ function VersionSelector({
                   onSelect(v.versionNumber);
                   setOpen(false);
                 }}
-                className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-ink hover:bg-ink/5 dark:text-ink-dark dark:hover:bg-white/5"
+                className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-ink hover:bg-ink/5"
               >
                 <span className="flex items-center gap-2 font-mono">
-                  {selected === v.versionNumber && <Check size={13} className="text-accent-violet-600 dark:text-accent-violet-300" />}
+                  {selected === v.versionNumber && <Check size={13} className="text-accent-violet-600" />}
                   v{v.versionNumber}
                   {v.isLive && (
                     <span className="rounded-full bg-accent-violet-500 px-1.5 py-0.5 text-[9px] font-semibold text-white">{t("agentStudio.builder.liveBadge", "LIVE")}</span>
@@ -604,7 +604,7 @@ function MoreMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-[42px] w-9 items-center justify-center rounded-[12px] text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+        className="flex h-[42px] w-9 items-center justify-center rounded-[12px] text-[#345746] transition-colors hover:bg-white/70"
       >
         <EllipsisVertical size={18} />
       </button>
@@ -613,7 +613,7 @@ function MoreMenu({
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <ul
             role="menu"
-            className="absolute right-0 top-full z-20 mt-1.5 min-w-[170px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95"
+            className="absolute right-0 top-full z-20 mt-1.5 min-w-[170px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl"
           >
             <li role="none">
               <button
@@ -623,7 +623,7 @@ function MoreMenu({
                   setOpen(false);
                   onEdit();
                 }}
-                className={cn(itemCls, "text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600 dark:text-ink-dark dark:hover:bg-white/10")}
+                className={cn(itemCls, "text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600")}
               >
                 <Pencil size={14} />
                 {editLabel}
@@ -638,7 +638,7 @@ function MoreMenu({
                     setOpen(false);
                     onDelete();
                   }}
-                  className={cn(itemCls, "text-status-danger-text hover:bg-status-danger-bg dark:text-status-danger dark:hover:bg-status-danger/15")}
+                  className={cn(itemCls, "text-status-danger-text hover:bg-status-danger-bg")}
                 >
                   <Trash2 size={14} />
                   {deleteLabel}

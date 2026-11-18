@@ -50,7 +50,7 @@ export function FlagTile({ number, size = 48 }: { number: string; size?: number 
       className="glass-tile flex shrink-0 items-center justify-center rounded-full"
       style={{ width: size, height: size, fontSize: size * 0.5 }}
     >
-      {flag ? <span aria-hidden="true">{flag}</span> : <Phone size={size * 0.42} className="text-accent-violet-600 dark:text-accent-violet-300" />}
+      {flag ? <span aria-hidden="true">{flag}</span> : <Phone size={size * 0.42} className="text-accent-violet-600" />}
     </span>
   );
 }
@@ -68,7 +68,7 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
       onClick={() => onChange(!checked)}
       className={cn(
         "relative h-7 w-[52px] shrink-0 overflow-hidden rounded-full border transition-colors duration-200 disabled:opacity-60",
-        checked ? "border-transparent bg-gradient-accent shadow-[0_6px_16px_rgba(41,123,85,0.3)]" : "border-accent-violet-500/20 bg-ink/10 dark:bg-white/15"
+        checked ? "border-transparent bg-gradient-accent shadow-[0_6px_16px_rgba(41,123,85,0.3)]" : "border-accent-violet-500/20 bg-ink/10"
       )}
     >
       <span
@@ -84,10 +84,10 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
 /* ---------- buttons ---------- */
 
 export const glassButtonCls =
-  "flex h-11 items-center justify-center gap-2 rounded-[14px] border border-white bg-white/80 px-4 text-[13.5px] font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.08)] transition-colors hover:bg-white disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-accent-violet-300 dark:shadow-none dark:hover:bg-white/10";
+  "flex h-11 items-center justify-center gap-2 rounded-[14px] border border-white bg-white/80 px-4 text-[13.5px] font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.08)] transition-colors hover:bg-white disabled:opacity-50";
 
 export const dangerIconButtonCls =
-  "flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-[#ef4444]/55 bg-[#ef4444]/10 text-[#dc2626] transition-all duration-200 hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white hover:shadow-[0_10px_22px_rgba(239,68,68,0.32)] dark:border-[#f87171]/45 dark:text-[#fca5a5] dark:hover:text-white";
+  "flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-[#ef4444]/55 bg-[#ef4444]/10 text-[#dc2626] transition-all duration-200 hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white hover:shadow-[0_10px_22px_rgba(239,68,68,0.32)]";
 
 export const primaryButtonCls =
   "flex h-11 items-center justify-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50";
@@ -98,17 +98,17 @@ export const rowIconButtonCls =
 /* ---------- form fields ---------- */
 
 export const fieldBase =
-  "min-w-0 flex-1 bg-transparent px-3 text-[14px] text-ink outline-none placeholder:text-ink-muted/70 dark:text-ink-dark dark:placeholder:text-ink-dark-muted";
+  "min-w-0 flex-1 bg-transparent px-3 text-[14px] text-ink outline-none placeholder:text-ink-muted/70";
 
 export function IconField({ icon: Icon, className, children }: { icon: React.ElementType; className?: string; children: React.ReactNode }) {
   return (
     <div
       className={cn(
-        "flex h-12 items-center overflow-hidden rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus-within:border-accent-violet-500 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus-within:bg-white/10",
+        "flex h-12 items-center overflow-hidden rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus-within:border-accent-violet-500 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]",
         className
       )}
     >
-      <span className="flex h-full w-12 shrink-0 items-center justify-center border-r border-accent-violet-500/10 bg-accent-violet-500/[0.06] text-accent-violet-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-accent-violet-300">
+      <span className="flex h-full w-12 shrink-0 items-center justify-center border-r border-accent-violet-500/10 bg-accent-violet-500/[0.06] text-accent-violet-600">
         <Icon size={18} />
       </span>
       {children}
@@ -119,12 +119,12 @@ export function IconField({ icon: Icon, className, children }: { icon: React.Ele
 export function FormField({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="mb-1.5 block text-[14px] font-semibold text-ink dark:text-ink-dark">
+      <label className="mb-1.5 block text-[14px] font-semibold text-ink">
         {label}
-        {required && <span className="ml-1 text-status-danger-text dark:text-status-danger">*</span>}
+        {required && <span className="ml-1 text-status-danger-text">*</span>}
       </label>
       {children}
-      {hint && <p className="mt-1.5 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">{hint}</p>}
+      {hint && <p className="mt-1.5 text-[12.5px] text-ink-muted">{hint}</p>}
     </div>
   );
 }
@@ -148,7 +148,7 @@ export function SelectField({
           {children}
         </select>
       </IconField>
-      <ChevronDown size={16} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-muted dark:text-ink-dark-muted" />
+      <ChevronDown size={16} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-muted" />
     </div>
   );
 }
@@ -194,10 +194,10 @@ export function GlassSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="glass-pill flex h-11 w-full items-center justify-between gap-3 rounded-[14px] px-3.5 text-[13.5px] font-medium text-ink transition-shadow focus-visible:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark"
+        className="glass-pill flex h-11 w-full items-center justify-between gap-3 rounded-[14px] px-3.5 text-[13.5px] font-medium text-ink transition-shadow focus-visible:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
       >
         <span className="truncate">{current?.label}</span>
-        <ChevronDown size={16} className={cn("shrink-0 text-ink-muted transition-transform duration-200 dark:text-ink-dark-muted", open && "rotate-180")} />
+        <ChevronDown size={16} className={cn("shrink-0 text-ink-muted transition-transform duration-200", open && "rotate-180")} />
       </button>
       {open && (
         <>
@@ -205,7 +205,7 @@ export function GlassSelect({
           <ul
             role="listbox"
             className={cn(
-              "absolute left-0 z-20 min-w-full rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95",
+              "absolute left-0 z-20 min-w-full rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl",
               up ? "bottom-full mb-1.5" : "top-full mt-1.5"
             )}
           >
@@ -220,8 +220,8 @@ export function GlassSelect({
                   className={cn(
                     "flex w-full items-center justify-between gap-3 whitespace-nowrap rounded-[9px] px-2.5 py-2 text-left text-[13px] transition-colors",
                     o.value === value
-                      ? "bg-accent-violet-500/10 font-semibold text-accent-violet-600 dark:bg-white/10 dark:text-accent-violet-300"
-                      : "text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600 dark:text-ink-dark dark:hover:bg-white/10"
+                      ? "bg-accent-violet-500/10 font-semibold text-accent-violet-600"
+                      : "text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
                   )}
                 >
                   {o.label}
@@ -276,29 +276,29 @@ export function GlassDialog({
           role="dialog"
           aria-modal="true"
           className={cn(
-            "relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95",
+            "relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl",
             width
           )}
         >
-          <div className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-4 dark:border-white/10">
+          <div className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-4">
             <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(145deg,#2caf6f,#297b55)] text-white shadow-[0_12px_24px_rgba(41,123,85,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]">
               <Icon size={24} />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="font-display text-[21px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">{title}</h2>
-              {subtitle && <p className="text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{subtitle}</p>}
+              <h2 className="font-display text-[21px] font-bold tracking-[-0.02em] text-ink">{title}</h2>
+              {subtitle && <p className="text-[13.5px] text-ink-muted">{subtitle}</p>}
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label={t("common.close", "Close")}
-              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70"
             >
               <X size={20} />
             </button>
           </div>
           {children && <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">{children}</div>}
-          {footer && <div className="flex shrink-0 items-center justify-end gap-3 border-t border-accent-violet-500/10 px-6 py-4 dark:border-white/10">{footer}</div>}
+          {footer && <div className="flex shrink-0 items-center justify-end gap-3 border-t border-accent-violet-500/10 px-6 py-4">{footer}</div>}
         </div>
       </div>
     </Portal>

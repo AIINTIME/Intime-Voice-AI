@@ -238,9 +238,9 @@ export default function CustomerSupportPage() {
       </ToolbarRow>
 
       {notice && (
-        <div role="status" className="flex shrink-0 items-center justify-between gap-3 border-b border-ink/10 bg-accent-blue-500/10 px-6 py-2 text-sm text-ink dark:border-white/10 dark:text-ink-dark">
+        <div role="status" className="flex shrink-0 items-center justify-between gap-3 border-b border-ink/10 bg-accent-blue-500/10 px-6 py-2 text-sm text-ink">
           <span>{notice}</span>
-          <button type="button" onClick={() => setNotice(null)} className="text-xs font-semibold text-accent-blue-600 hover:underline dark:text-accent-blue-400">
+          <button type="button" onClick={() => setNotice(null)} className="text-xs font-semibold text-accent-blue-600 hover:underline">
             {t("common.dismiss", "Dismiss")}
           </button>
         </div>
@@ -248,7 +248,7 @@ export default function CustomerSupportPage() {
 
       <ContentRegion className="px-6 py-4">
         {loadError && (
-          <p role="alert" className="mb-3 rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-sm text-status-danger-text dark:text-status-danger">
+          <p role="alert" className="mb-3 rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-sm text-status-danger-text">
             {loadError}
           </p>
         )}
@@ -267,7 +267,7 @@ export default function CustomerSupportPage() {
               <col className="w-[13%]" />
             </colgroup>
             <thead>
-              <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
+              <tr className="border-b border-ink/10 text-left text-xs text-ink-muted">
                 <th className="px-3 py-3 font-medium">{t("campaigns.customerSupport.table.subject", "Subject")}</th>
                 <th className="px-3 py-3 font-medium">{t("campaigns.customerSupport.table.client", "Client")}</th>
                 <th className="px-3 py-3 font-medium">{t("campaigns.customerSupport.table.category", "Category")}</th>
@@ -285,30 +285,30 @@ export default function CustomerSupportPage() {
                   <tr
                     key={row.id}
                     onClick={() => openTicket(row.id, row.updatedAt)}
-                    className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-ink/[0.03] dark:border-white/10 dark:hover:bg-white/5"
+                    className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-ink/[0.03]"
                   >
-                    <td className="px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={row.subject}>
+                    <td className="px-3 py-2.5 font-medium text-ink" title={row.subject}>
                       <div className="flex items-center gap-2">
                         {unread && <span aria-label={t("campaigns.customerSupport.table.updated", "Updated")} className="h-2 w-2 shrink-0 rounded-full bg-accent-blue-500" />}
                         <span className="truncate">
-                          <span className="mr-1.5 text-xs font-normal text-ink-muted dark:text-ink-dark-muted">#{row.number}</span>
+                          <span className="mr-1.5 text-xs font-normal text-ink-muted">#{row.number}</span>
                           {row.subject}
                         </span>
                         {row.commentCount > 0 && (
-                          <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-ink-muted dark:text-ink-dark-muted">
+                          <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-ink-muted">
                             <MessageSquare size={11} />
                             {row.commentCount}
                           </span>
                         )}
                         {row.attachmentCount > 0 && (
-                          <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-ink-muted dark:text-ink-dark-muted">
+                          <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-ink-muted">
                             <Paperclip size={11} />
                             {row.attachmentCount}
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{row.client ?? "—"}</td>
+                    <td className="truncate px-3 py-2.5 text-ink-muted">{row.client ?? "—"}</td>
                     <td className="px-3 py-2.5">
                       <CategoryChip>{categoryLabel[row.category]}</CategoryChip>
                     </td>
@@ -318,27 +318,27 @@ export default function CustomerSupportPage() {
                     <td className="px-3 py-2.5">
                       <StatusPill status={statusTone[row.status]}>{statusLabel[row.status]}</StatusPill>
                     </td>
-                    <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{row.assignedTo ?? "—"}</td>
+                    <td className="truncate px-3 py-2.5 text-ink-muted">{row.assignedTo ?? "—"}</td>
                     <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                       {row.relatedCallId ? (
-                        <Link href={`/calls?call=${row.relatedCallId}`} className="truncate text-xs font-medium text-accent-blue-600 hover:underline dark:text-accent-blue-400">
+                        <Link href={`/calls?call=${row.relatedCallId}`} className="truncate text-xs font-medium text-accent-blue-600 hover:underline">
                           {t("campaigns.customerSupport.table.callLink", "Call ↗")}
                         </Link>
                       ) : row.relatedAgentId ? (
-                        <Link href={`/agent-studio/agents/${row.relatedAgentId}`} className="truncate text-xs font-medium text-accent-blue-600 hover:underline dark:text-accent-blue-400">
+                        <Link href={`/agent-studio/agents/${row.relatedAgentId}`} className="truncate text-xs font-medium text-accent-blue-600 hover:underline">
                           {t("campaigns.customerSupport.table.agentLink", "Agent ↗")}
                         </Link>
                       ) : (
-                        <span className="text-ink-muted dark:text-ink-dark-muted">—</span>
+                        <span className="text-ink-muted">—</span>
                       )}
                     </td>
-                    <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{fmtRelative(row.updatedAt)}</td>
+                    <td className="truncate px-3 py-2.5 text-ink-muted">{fmtRelative(row.updatedAt)}</td>
                   </tr>
                 );
               })}
               {tickets.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+                  <td colSpan={8} className="px-3 py-10 text-center text-sm text-ink-muted">
                     {filtersActive
                       ? t("campaigns.customerSupport.table.empty", "No tickets match this filter.")
                       : t("campaigns.customerSupport.table.emptyAll", "No tickets yet. Click New Ticket to log the first one.")}
@@ -358,7 +358,7 @@ export default function CustomerSupportPage() {
         width="w-[560px]"
       >
         {detailError && (
-          <p role="alert" className="m-6 rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-3 py-2 text-sm text-status-danger-text dark:text-status-danger">
+          <p role="alert" className="m-6 rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-3 py-2 text-sm text-status-danger-text">
             {detailError}
           </p>
         )}

@@ -34,8 +34,8 @@ export function BillingUsageTab() {
       <div className="grid shrink-0 grid-cols-3 gap-4">
         {strip.map((s) => (
           <GlassCard key={s.labelKey} className="p-5">
-            <p className="text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t(s.labelKey, s.label)}</p>
-            <p className="mt-1 font-display text-2xl font-bold text-ink dark:text-ink-dark">{s.value}</p>
+            <p className="text-xs font-medium text-ink-muted">{t(s.labelKey, s.label)}</p>
+            <p className="mt-1 font-display text-2xl font-bold text-ink">{s.value}</p>
           </GlassCard>
         ))}
       </div>
@@ -88,7 +88,7 @@ export function BillingUsageTab() {
               <SettingsTableCell align="right">
                 <a
                   href={inv.pdfUrl}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-deepblue-600 hover:underline dark:text-accent-deepblue-400"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-deepblue-600 hover:underline"
                 >
                   <Download size={13} /> {t("settings.billingUsage.download", "Download")}
                 </a>

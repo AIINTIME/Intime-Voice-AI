@@ -65,24 +65,24 @@ export function ContactDetailDrawer({
       <div className="flex flex-col gap-6 p-6">
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
-            <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.contactDrawer.source", "Source")}</p>
-            <p className="font-medium text-ink dark:text-ink-dark">{contact.source ?? "—"}</p>
+            <p className="text-[11px] text-ink-muted">{t("calls.contactDrawer.source", "Source")}</p>
+            <p className="font-medium text-ink">{contact.source ?? "—"}</p>
           </div>
           <div>
-            <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.contactDrawer.email", "Email")}</p>
-            <p className="font-medium text-ink dark:text-ink-dark">{contact.email ?? "—"}</p>
+            <p className="text-[11px] text-ink-muted">{t("calls.contactDrawer.email", "Email")}</p>
+            <p className="font-medium text-ink">{contact.email ?? "—"}</p>
           </div>
           <div>
-            <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.contactDrawer.dndStatus", "DND Status")}</p>
+            <p className="text-[11px] text-ink-muted">{t("calls.contactDrawer.dndStatus", "DND Status")}</p>
             <StatusPill status={contact.dndStatus === "clear" ? "success" : "danger"}>
               {contact.dndStatus === "clear" ? t("calls.contactDrawer.clear", "Clear") : t("calls.contactDrawer.flagged", "Flagged")}
             </StatusPill>
           </div>
           <div>
-            <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.contactDrawer.tags", "Tags")}</p>
+            <p className="text-[11px] text-ink-muted">{t("calls.contactDrawer.tags", "Tags")}</p>
             <div className="flex flex-wrap gap-1">
               {contact.tags.map((tag) => (
-                <span key={tag} className="rounded-full bg-ink/5 px-2 py-0.5 text-[11px] text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted">
+                <span key={tag} className="rounded-full bg-ink/5 px-2 py-0.5 text-[11px] text-ink-muted">
                   {tag}
                 </span>
               ))}
@@ -92,10 +92,10 @@ export function ContactDetailDrawer({
 
         {/* DPDP consent record */}
         <div>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
             {t("calls.contactDrawer.dpdpConsentRecord", "DPDP Consent Record")}
           </h3>
-          <div className="flex items-center justify-between rounded-xl bg-base px-4 py-3 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+          <div className="flex items-center justify-between rounded-xl bg-base px-4 py-3 shadow-neu-pressed">
             <div className="flex items-center gap-2">
               {contact.consentStatus === "captured" ? (
                 <ShieldCheck size={18} className="text-status-success" />
@@ -103,13 +103,13 @@ export function ContactDetailDrawer({
                 <ShieldX size={18} className="text-status-warning" />
               )}
               <div>
-                <p className="text-sm font-medium text-ink dark:text-ink-dark">
+                <p className="text-sm font-medium text-ink">
                   {contact.consentStatus === "captured"
                     ? t("calls.contactDrawer.consentCaptured", "Consent Captured")
                     : t("calls.contactDrawer.consentPending", "Consent Pending")}
                 </p>
                 {contact.consentCapturedAt && (
-                  <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+                  <p className="text-xs text-ink-muted">
                     {fmtDate(contact.consentCapturedAt)}
                   </p>
                 )}
@@ -121,8 +121,8 @@ export function ContactDetailDrawer({
           </div>
 
           {confirmingErasure && (
-            <div className="mt-2 flex flex-col gap-2 rounded-xl bg-status-danger-bg p-4 text-sm dark:bg-status-danger/10">
-              <p className="text-status-danger-text dark:text-status-danger">
+            <div className="mt-2 flex flex-col gap-2 rounded-xl bg-status-danger-bg p-4 text-sm">
+              <p className="text-status-danger-text">
                 {t(
                   "calls.contactDrawer.erasureWarning",
                   "This submits a DPDP erasure request. All recordings, transcripts, and call history for {name} will be permanently deleted per retention policy. This cannot be undone."
@@ -142,13 +142,13 @@ export function ContactDetailDrawer({
 
         {/* Call history timeline */}
         <div>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
             {t("calls.contactDrawer.callHistory", "Call History")}
           </h3>
           {history.length === 0 ? (
-            <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("calls.contactDrawer.noCallsOnRecord", "No calls on record.")}</p>
+            <p className="text-sm text-ink-muted">{t("calls.contactDrawer.noCallsOnRecord", "No calls on record.")}</p>
           ) : (
-            <div className="flex flex-col divide-y divide-ink/5 rounded-xl bg-base shadow-neu-pressed dark:divide-white/5 dark:bg-base-dark dark:shadow-neu-pressed-dark">
+            <div className="flex flex-col divide-y divide-ink/5 rounded-xl bg-base shadow-neu-pressed">
               {history.map((c) => (
                 <div key={c.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                   {c.direction === "inbound" ? (
@@ -156,7 +156,7 @@ export function ContactDetailDrawer({
                   ) : (
                     <PhoneOutgoing size={13} className="shrink-0 text-accent-blue-500" />
                   )}
-                  <span className="flex-1 text-ink-muted dark:text-ink-dark-muted">
+                  <span className="flex-1 text-ink-muted">
                     {fmtDate(c.startedAt)} · {c.disposition === "no_answer" ? "—" : fmtDuration(c.durationSec ?? 0)}
                   </span>
                   <StatusPill status={dispositionStatus[c.disposition as keyof typeof dispositionStatus] ?? "neutral"}>

@@ -21,8 +21,6 @@
       "savedFilters": "Saved Default Filters",
       "savedFiltersHint": "Set as the default view when opening a given page.",
       "newFilterPlaceholder": "Name a saved filter…",
-      "theme": "Theme",
-      "themeHint": "Applies immediately across the platform.",
       "language": "Language",
       "languageHint": "Applies immediately across the entire platform.",
       "dateFormat": "Date Format",

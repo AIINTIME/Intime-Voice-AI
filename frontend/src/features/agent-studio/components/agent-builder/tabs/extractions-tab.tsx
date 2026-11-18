@@ -128,9 +128,9 @@ export function ExtractionsTab({
         )}
       </SectionHint>
 
-      <div className="flex items-start gap-2 rounded-xl bg-accent-blue-50 px-4 py-3 dark:bg-accent-blue-500/10">
-        <Info size={15} className="mt-0.5 shrink-0 text-accent-blue-600 dark:text-accent-blue-300" />
-        <p className="text-xs leading-relaxed text-accent-blue-700 dark:text-accent-blue-200">
+      <div className="flex items-start gap-2 rounded-xl bg-accent-blue-50 px-4 py-3">
+        <Info size={15} className="mt-0.5 shrink-0 text-accent-blue-600" />
+        <p className="text-xs leading-relaxed text-accent-blue-700">
           {t(
             "agentStudio.builder.tabs.extractions.note",
             "Post-call analysis uses the LLM to extract structured information from the call transcript. Configure the fields and instructions below to customise what gets captured, and the results land on each Call record."
@@ -149,14 +149,14 @@ export function ExtractionsTab({
           <button
             type="button"
             onClick={() => onChange({ analysisSystemPrompt: DEFAULT_ANALYSIS_PROMPT })}
-            className="rounded-lg bg-accent-violet-50 px-2.5 py-1 text-[11px] font-medium text-accent-violet-700 hover:brightness-95 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
+            className="rounded-lg bg-accent-violet-50 px-2.5 py-1 text-[11px] font-medium text-accent-violet-700 hover:brightness-95"
           >
             {t("agentStudio.builder.tabs.extractions.loadDefault", "Load Default")}
           </button>
           <button
             type="button"
             onClick={() => onChange({ analysisSystemPrompt: "" })}
-            className="rounded-lg bg-ink/5 px-2.5 py-1 text-[11px] font-medium text-ink-muted hover:bg-ink/10 dark:bg-white/10 dark:text-ink-dark-muted"
+            className="rounded-lg bg-ink/5 px-2.5 py-1 text-[11px] font-medium text-ink-muted hover:bg-ink/10"
           >
             {t("agentStudio.builder.tabs.extractions.clear", "Clear")}
           </button>
@@ -169,7 +169,7 @@ export function ExtractionsTab({
             "agentStudio.builder.tabs.extractions.analysisPromptPlaceholder",
             "Describe how the analyst should read the call and fill the schema…"
           )}
-          className="scrollbar-thin w-full resize-y px-3.5 py-2.5 font-mono text-xs leading-relaxed text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+          className="scrollbar-thin w-full resize-y px-3.5 py-2.5 font-mono text-xs leading-relaxed text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
         />
       </Field>
 
@@ -185,16 +185,16 @@ export function ExtractionsTab({
             type="button"
             onClick={generateSummary}
             disabled={generating || !agent.systemPrompt}
-            className="flex items-center gap-1.5 rounded-lg bg-accent-violet-50 px-2.5 py-1 text-[11px] font-medium text-accent-violet-700 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
+            className="flex items-center gap-1.5 rounded-lg bg-accent-violet-50 px-2.5 py-1 text-[11px] font-medium text-accent-violet-700 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
             title={!agent.systemPrompt ? t("agentStudio.builder.tabs.extractions.needPrompt", "Write a main prompt first") : undefined}
           >
             {generating ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
             {t("agentStudio.builder.tabs.extractions.generate", "Generate")}
           </button>
         </div>
-        <div className="scrollbar-thin max-h-40 overflow-y-auto px-3 py-2 text-xs leading-relaxed text-ink dark:text-ink-dark rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+        <div className="scrollbar-thin max-h-40 overflow-y-auto px-3 py-2 text-xs leading-relaxed text-ink rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
           {agent.agentPromptSummary ?? (
-            <span className="text-ink-muted dark:text-ink-dark-muted">
+            <span className="text-ink-muted">
               {t(
                 "agentStudio.builder.tabs.extractions.noSummary",
                 "No summary generated yet — analysis runs with no extra context about this agent until you generate one."
@@ -202,7 +202,7 @@ export function ExtractionsTab({
             </span>
           )}
         </div>
-        {generateError && <p className="mt-1 text-xs text-status-danger-text dark:text-status-danger">{generateError}</p>}
+        {generateError && <p className="mt-1 text-xs text-status-danger-text">{generateError}</p>}
       </Field>
 
       <SectionHeading>{t("agentStudio.builder.tabs.extractions.analysisFields", "Analysis Fields")}</SectionHeading>
@@ -226,7 +226,7 @@ export function ExtractionsTab({
                 value={field.name}
                 onChange={(e) => update({ name: e.target.value })}
                 placeholder="counselling_date"
-                className="px-3.5 py-2.5 font-mono text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+                className="px-3.5 py-2.5 font-mono text-sm text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
               />
             </Field>
 
@@ -265,12 +265,12 @@ export function ExtractionsTab({
                         onChange={(e) =>
                           update({ enumValues: field.enumValues.map((v, j) => (j === vi ? e.target.value : v)) })
                         }
-                        className="flex-1 px-2.5 py-1.5 text-xs text-ink outline-none dark:text-ink-dark rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+                        className="flex-1 px-2.5 py-1.5 text-xs text-ink outline-none rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
                       />
                       <button
                         type="button"
                         onClick={() => update({ enumValues: field.enumValues.filter((_, j) => j !== vi) })}
-                        className="rounded-lg px-2 py-1 text-[11px] text-ink-muted hover:text-status-danger-text dark:text-ink-dark-muted"
+                        className="rounded-lg px-2 py-1 text-[11px] text-ink-muted hover:text-status-danger-text"
                       >
                         {t("common.remove", "Remove")}
                       </button>
@@ -279,7 +279,7 @@ export function ExtractionsTab({
                   <button
                     type="button"
                     onClick={() => update({ enumValues: [...field.enumValues, ""] })}
-                    className="self-start text-xs font-medium text-accent-violet-600 hover:underline dark:text-accent-violet-300"
+                    className="self-start text-xs font-medium text-accent-violet-600 hover:underline"
                   >
                     + {t("agentStudio.builder.tabs.extractions.addEnumValue", "Add Enum Value")}
                   </button>
@@ -287,7 +287,7 @@ export function ExtractionsTab({
               </Field>
             )}
 
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-muted dark:text-ink-dark-muted">
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-muted">
               <input
                 type="checkbox"
                 checked={field.required}
@@ -300,16 +300,16 @@ export function ExtractionsTab({
         )}
       />
 
-      <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
-        <p className="mb-2 text-sm font-semibold text-ink dark:text-ink-dark">
+      <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
+        <p className="mb-2 text-sm font-semibold text-ink">
           {t("agentStudio.builder.tabs.extractions.guidelines", "Configuration Guidelines")}
         </p>
         {GUIDELINES.map((group) => (
           <div key={group.title} className="mb-3 last:mb-0">
-            <p className="mb-1 text-xs font-semibold text-ink dark:text-ink-dark">{group.title}</p>
+            <p className="mb-1 text-xs font-semibold text-ink">{group.title}</p>
             <ul className="flex flex-col gap-0.5">
               {group.items.map((item) => (
-                <li key={item} className="flex gap-1.5 text-xs text-ink-muted dark:text-ink-dark-muted">
+                <li key={item} className="flex gap-1.5 text-xs text-ink-muted">
                   <span className="text-accent-violet-500">•</span>
                   {item}
                 </li>

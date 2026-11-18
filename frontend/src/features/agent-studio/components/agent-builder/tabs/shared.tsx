@@ -18,11 +18,11 @@ export function Field({
 }) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted">
+      <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
         {label}
       </label>
       {children}
-      {hint && <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">{hint}</p>}
+      {hint && <p className="text-[12.5px] text-ink-muted">{hint}</p>}
     </div>
   );
 }
@@ -40,7 +40,7 @@ export function Select({
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="px-3.5 py-2.5 text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+      className="px-3.5 py-2.5 text-sm text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
     >
       {options.map((o) => (
         <option key={o} value={o}>
@@ -83,7 +83,7 @@ export function ProviderSelect({
       ariaLabel={ariaLabel}
       tone="graphite"
       maxPanelHeight={220}
-      className="rounded-[14px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2.5 text-sm leading-5 text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] aria-expanded:border-accent-violet-500 aria-expanded:bg-white dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none"
+      className="rounded-[14px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2.5 text-sm leading-5 text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] aria-expanded:border-accent-violet-500 aria-expanded:bg-white"
     />
   );
 }
@@ -119,7 +119,7 @@ export function VoiceSelect({
       ariaLabel={ariaLabel}
       tone="graphite"
       maxPanelHeight={220}
-      className="rounded-[14px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2.5 text-sm leading-5 text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] aria-expanded:border-accent-violet-500 aria-expanded:bg-white dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none"
+      className="rounded-[14px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2.5 text-sm leading-5 text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] aria-expanded:border-accent-violet-500 aria-expanded:bg-white"
     />
   );
 }
@@ -144,10 +144,10 @@ export function SliderField({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted">
+        <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
           {label}
         </label>
-        <span className="rounded-lg bg-accent-violet-500/10 px-2 py-0.5 text-xs font-bold text-accent-violet-600 dark:bg-accent-violet-500/20 dark:text-accent-violet-300">
+        <span className="rounded-lg bg-accent-violet-500/10 px-2 py-0.5 text-xs font-bold text-accent-violet-600">
           {value}
           {unit}
         </span>
@@ -159,7 +159,7 @@ export function SliderField({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-ink/10 accent-accent-violet-500 dark:bg-white/10"
+        className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-ink/10 accent-accent-violet-500"
       />
     </div>
   );
@@ -177,10 +177,10 @@ export function Toggle({
   description?: string;
 }) {
   return (
-    <label className="flex cursor-pointer items-start justify-between gap-4 p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+    <label className="flex cursor-pointer items-start justify-between gap-4 p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
       <div>
-        <p className="text-sm font-medium text-ink dark:text-ink-dark">{label}</p>
-        {description && <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{description}</p>}
+        <p className="text-sm font-medium text-ink">{label}</p>
+        {description && <p className="text-xs text-ink-muted">{description}</p>}
       </div>
       <input
         type="checkbox"
@@ -229,13 +229,13 @@ export function SectionHeading({
   hint?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-accent-violet-500/15 pb-2 dark:border-white/10">
+    <div className="flex items-center justify-between gap-4 border-b border-accent-violet-500/15 pb-2">
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
-        <div className="flex items-center gap-2 whitespace-nowrap text-accent-violet-600 dark:text-accent-violet-300">
+        <div className="flex items-center gap-2 whitespace-nowrap text-accent-violet-600">
           {Icon && <Icon size={16} />}
           <h3 className="text-[17px] font-bold tracking-[-0.01em]">{children}</h3>
         </div>
-        {hint && <p className="min-w-0 text-[13px] text-[#3d564a] dark:text-ink-dark-muted">{hint}</p>}
+        {hint && <p className="min-w-0 text-[13px] text-[#3d564a]">{hint}</p>}
       </div>
       {action}
     </div>
@@ -244,7 +244,7 @@ export function SectionHeading({
 
 /** Short explanatory paragraph under a heading. Most new sections lead with one. */
 export function SectionHint({ children }: { children: React.ReactNode }) {
-  return <p className="-mt-2 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">{children}</p>;
+  return <p className="-mt-2 text-[12.5px] text-ink-muted">{children}</p>;
 }
 
 /** Nearest ancestor that scrolls vertically (the builder's tab area). */
@@ -383,7 +383,7 @@ export function Collapsible({
         ref={cardRef}
         data-collapsible=""
         data-open={open}
-        className="rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none"
+        className="rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]"
       >
         <button
           type="button"
@@ -394,11 +394,11 @@ export function Collapsible({
             setOpen((o) => !o);
             if (!open && cardRef.current) keepCardInView(cardRef.current); // opening: bring the whole card into view
           }}
-          className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted"
+          className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-bold uppercase tracking-[0.06em] text-[#345746]"
         >
           <span className="flex items-baseline gap-2">
             {label}
-            {tag && <span className="font-semibold normal-case tracking-normal text-[#648977] dark:text-ink-dark-muted">({tag})</span>}
+            {tag && <span className="font-semibold normal-case tracking-normal text-[#648977]">({tag})</span>}
           </span>
           <ChevronDown size={14} className={cn("transition-transform duration-300 ease-out motion-reduce:transition-none", open && "rotate-180")} />
         </button>
@@ -412,7 +412,7 @@ export function Collapsible({
           <div className="min-h-0 overflow-hidden">
             {built && (
               // inert while closed: nothing in the hidden panel can be tabbed to or read out.
-              <div inert={!open} className="flex flex-col gap-4 border-t border-ink/5 px-4 py-4 dark:border-white/5">
+              <div inert={!open} className="flex flex-col gap-4 border-t border-ink/5 px-4 py-4">
                 {children}
               </div>
             )}
@@ -426,9 +426,9 @@ export function Collapsible({
 /** Vendor blurb shown inside an Advanced Configuration panel, describing the selected model. */
 export function ModelNote({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg bg-ink/[0.03] px-3 py-2 dark:bg-white/[0.03]">
-      <p className="text-xs font-semibold text-ink dark:text-ink-dark">{title}</p>
-      <p className="mt-0.5 text-xs leading-relaxed text-ink-muted dark:text-ink-dark-muted">{children}</p>
+    <div className="rounded-lg bg-ink/[0.03] px-3 py-2">
+      <p className="text-xs font-semibold text-ink">{title}</p>
+      <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">{children}</p>
     </div>
   );
 }
@@ -462,7 +462,7 @@ export function NumberField({
         step={step}
         placeholder={placeholder}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="px-3.5 py-2.5 text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+        className="px-3.5 py-2.5 text-sm text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
       />
     </Field>
   );
@@ -493,7 +493,7 @@ export function TextAreaField({
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         className={cn(
-          "scrollbar-thin resize-y px-3.5 py-2.5 text-sm leading-relaxed text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10",
+          "scrollbar-thin resize-y px-3.5 py-2.5 text-sm leading-relaxed text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]",
           mono && "font-mono"
         )}
       />
@@ -521,7 +521,7 @@ export function LabeledSelect<T extends string>({
       value={value}
       onChange={(e) => onChange(e.target.value as T)}
       disabled={disabled}
-      className="px-3.5 py-2.5 text-sm text-ink outline-none disabled:cursor-not-allowed disabled:opacity-40 dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+      className="px-3.5 py-2.5 text-sm text-ink outline-none disabled:cursor-not-allowed disabled:opacity-40 rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
     >
       {placeholder && (
         <option value="" disabled>
@@ -554,8 +554,8 @@ export function RadioGroup<T extends string>({
           className={cn(
             "flex cursor-pointer items-start gap-3 rounded-xl p-3 transition-colors",
             value === o.value
-              ? "bg-accent-violet-50 dark:bg-accent-violet-500/15"
-              : "rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none"
+              ? "bg-accent-violet-50"
+              : "rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]"
           )}
         >
           <input
@@ -565,8 +565,8 @@ export function RadioGroup<T extends string>({
             className="mt-0.5 h-4 w-4 shrink-0 accent-accent-violet-500"
           />
           <div>
-            <p className="text-sm font-medium text-ink dark:text-ink-dark">{o.label}</p>
-            {o.description && <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{o.description}</p>}
+            <p className="text-sm font-medium text-ink">{o.label}</p>
+            {o.description && <p className="text-xs text-ink-muted">{o.description}</p>}
           </div>
         </label>
       ))}
@@ -618,24 +618,24 @@ export function MultiSelect({
         aria-haspopup="listbox"
         aria-expanded={shown}
         onClick={() => (mounted ? close() : openList())}
-        className="flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-accent-violet-500/25 bg-white/70 px-3.5 py-2 text-left text-sm text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] outline-none transition-[border-color,box-shadow,background-color] hover:bg-white focus-visible:border-accent-violet-500 focus-visible:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:hover:bg-white/10"
+        className="flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-accent-violet-500/25 bg-white/70 px-3.5 py-2 text-left text-sm text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] outline-none transition-[border-color,box-shadow,background-color] hover:bg-white focus-visible:border-accent-violet-500 focus-visible:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
       >
         {selected.length === 0 ? (
-          <span className="truncate text-ink-muted dark:text-ink-dark-muted">{placeholder}</span>
+          <span className="truncate text-ink-muted">{placeholder}</span>
         ) : (
           <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
             {selected.slice(0, 2).map((value) => (
               <span
                 key={value}
-                className="max-w-[60%] truncate rounded-full bg-accent-violet-50 px-2.5 py-0.5 text-xs font-medium text-accent-violet-700 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
+                className="max-w-[60%] truncate rounded-full bg-accent-violet-50 px-2.5 py-0.5 text-xs font-medium text-accent-violet-700"
               >
                 {labelOf(value)}
               </span>
             ))}
-            {selected.length > 2 && <span className="shrink-0 text-xs font-medium text-ink-muted dark:text-ink-dark-muted">+{selected.length - 2}</span>}
+            {selected.length > 2 && <span className="shrink-0 text-xs font-medium text-ink-muted">+{selected.length - 2}</span>}
           </span>
         )}
-        <ChevronDown size={16} className={cn("shrink-0 text-ink-muted transition-transform duration-200 dark:text-ink-dark-muted", shown && "rotate-180")} />
+        <ChevronDown size={16} className={cn("shrink-0 text-ink-muted transition-transform duration-200", shown && "rotate-180")} />
       </button>
 
       {mounted && (
@@ -653,16 +653,16 @@ export function MultiSelect({
               }
             }}
             placeholder={searchPlaceholder}
-            className="mb-1 shrink-0 rounded-[10px] border border-accent-violet-500/20 bg-white/70 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted focus:border-accent-violet-500 dark:border-white/10 dark:bg-white/5 dark:text-ink-dark"
+            className="mb-1 shrink-0 rounded-[10px] border border-accent-violet-500/20 bg-white/70 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted focus:border-accent-violet-500"
           />
           <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
             {visible.length === 0 ? (
-              <p className="px-2 py-2 text-xs text-ink-muted dark:text-ink-dark-muted">No matches.</p>
+              <p className="px-2 py-2 text-xs text-ink-muted">No matches.</p>
             ) : (
               visible.map((o) => (
                 <label
                   key={o.value}
-                  className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink transition-colors hover:bg-accent-violet-500/10 dark:text-ink-dark dark:hover:bg-white/10"
+                  className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-ink transition-colors hover:bg-accent-violet-500/10"
                 >
                   <input
                     type="checkbox"
@@ -677,7 +677,7 @@ export function MultiSelect({
           </div>
         </DropdownPanel>
       )}
-      <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{selected.length} selected</p>
+      <p className="text-xs text-ink-muted">{selected.length} selected</p>
     </Field>
   );
 }
@@ -711,19 +711,19 @@ export function KeyValueRows({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted">
+        <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
           {label}
         </label>
         <button
           type="button"
           onClick={() => onChange([...rows, { key: "", value: "" }])}
-          className="flex items-center gap-1 text-xs font-medium text-accent-violet-600 hover:underline dark:text-accent-violet-300"
+          className="flex items-center gap-1 text-xs font-medium text-accent-violet-600 hover:underline"
         >
           <Plus size={12} /> {addLabel}
         </button>
       </div>
       {rows.length === 0 ? (
-        <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{emptyLabel}</p>
+        <p className="text-xs text-ink-muted">{emptyLabel}</p>
       ) : (
         <div ref={listRef} className={cn("flex flex-col gap-2", maxRowsClassName && cn("scrollbar-thin -m-1 overflow-y-auto p-1", maxRowsClassName))}>
         {rows.map((row, i) => (
@@ -732,18 +732,18 @@ export function KeyValueRows({
               value={row.key}
               placeholder="Name"
               onChange={(e) => onChange(rows.map((r, j) => (j === i ? { ...r, key: e.target.value } : r)))}
-              className="min-h-11 min-w-0 px-3.5 py-2.5 font-mono text-sm text-ink outline-none dark:text-ink-dark rounded-xl border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+              className="min-h-11 min-w-0 px-3.5 py-2.5 font-mono text-sm text-ink outline-none rounded-xl border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
             />
             <input
               value={row.value}
               placeholder="Value"
               onChange={(e) => onChange(rows.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)))}
-              className="min-h-11 min-w-0 px-3.5 py-2.5 font-mono text-sm text-ink outline-none dark:text-ink-dark rounded-xl border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+              className="min-h-11 min-w-0 px-3.5 py-2.5 font-mono text-sm text-ink outline-none rounded-xl border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
             />
             <button
               type="button"
               onClick={() => onChange(rows.filter((_, j) => j !== i))}
-              className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/10"
+              className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text"
             >
               <Trash2 size={13} />
             </button>
@@ -786,22 +786,22 @@ export function RepeatableList<T>({
   return (
     <div className="flex flex-col gap-3">
       {items.length === 0 && (emptyTitle || emptyBody) ? (
-        <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center rounded-[18px] border border-white bg-white/50 shadow-[inset_0_2px_8px_rgba(41,123,85,0.05)] dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none">
-          {EmptyIcon && <EmptyIcon className="text-ink-muted dark:text-ink-dark-muted" size={24} />}
-          {emptyTitle && <p className="text-sm font-medium text-ink dark:text-ink-dark">{emptyTitle}</p>}
-          {emptyBody && <p className="max-w-sm text-xs text-ink-muted dark:text-ink-dark-muted">{emptyBody}</p>}
+        <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center rounded-[18px] border border-white bg-white/50 shadow-[inset_0_2px_8px_rgba(41,123,85,0.05)]">
+          {EmptyIcon && <EmptyIcon className="text-ink-muted" size={24} />}
+          {emptyTitle && <p className="text-sm font-medium text-ink">{emptyTitle}</p>}
+          {emptyBody && <p className="max-w-sm text-xs text-ink-muted">{emptyBody}</p>}
         </div>
       ) : (
         items.map((item, index) => (
-          <div key={index} className="flex flex-col gap-3 p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+          <div key={index} className="flex flex-col gap-3 p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted">
+              <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
                 {itemTitle ? itemTitle(item, index) : `Item ${index + 1}`}
               </p>
               <button
                 type="button"
                 onClick={() => onChange(items.filter((_, i) => i !== index))}
-                className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/10"
+                className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text"
               >
                 <Trash2 size={13} />
               </button>
@@ -814,7 +814,7 @@ export function RepeatableList<T>({
       <button
         type="button"
         onClick={() => onChange([...items, makeNew()])}
-        className="flex h-[46px] items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-dashed border-accent-violet-500/35 bg-white/40 text-[13.5px] font-semibold text-accent-violet-600 transition-colors hover:border-accent-violet-500 hover:bg-accent-violet-500/10 dark:border-accent-violet-400/35 dark:bg-white/[0.03] dark:text-accent-violet-300"
+        className="flex h-[46px] items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-dashed border-accent-violet-500/35 bg-white/40 text-[13.5px] font-semibold text-accent-violet-600 transition-colors hover:border-accent-violet-500 hover:bg-accent-violet-500/10"
       >
         <Plus size={14} /> {addLabel}
       </button>

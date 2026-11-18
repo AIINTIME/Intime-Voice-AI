@@ -38,7 +38,7 @@ function campaignInitials(name: string) {
 }
 
 const iconBtnCls =
-  "flex h-9 w-9 items-center justify-center rounded-[11px] border border-accent-violet-500/25 bg-white/80 text-accent-violet-600 shadow-[0_4px_10px_rgba(41,123,85,0.08)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-accent-violet-300";
+  "flex h-9 w-9 items-center justify-center rounded-[11px] border border-accent-violet-500/25 bg-white/80 text-accent-violet-600 shadow-[0_4px_10px_rgba(41,123,85,0.08)] transition-colors hover:bg-white";
 
 export default function CampaignsPage() {
   const t = useT();
@@ -190,7 +190,7 @@ export default function CampaignsPage() {
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         {(notice || loadError) && (
-          <p role="alert" className="shrink-0 rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-[13px] text-status-danger-text dark:text-status-danger">
+          <p role="alert" className="shrink-0 rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-[13px] text-status-danger-text">
             {notice ?? loadError}
           </p>
         )}
@@ -205,14 +205,14 @@ export default function CampaignsPage() {
 
         {/* ---- filters ---- */}
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <label className="glass-pill flex h-11 min-w-[260px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
+          <label className="glass-pill flex h-11 min-w-[260px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
             <Search size={16} />
             <input
               value={search}
               onChange={(e) => resetPageThen(setSearch)(e.target.value)}
               placeholder={t("calls.campaigns.searchPlaceholder", "Search campaigns by name...")}
               autoComplete="off"
-              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
+              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
             />
           </label>
           <GlassSelect
@@ -236,7 +236,7 @@ export default function CampaignsPage() {
         {/* ---- table ---- */}
         <section className="glass-card flex min-h-0 flex-1 flex-col overflow-hidden">
           <div
-            className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#345746] dark:border-white/10 dark:text-ink-dark-muted"
+            className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#345746]"
             style={{ gridTemplateColumns: COLS }}
           >
             <span>{t("calls.campaigns.columns.name", "Name")}</span>
@@ -254,8 +254,8 @@ export default function CampaignsPage() {
               <PageLoader label={t("common.loading", "Loading…")} />
             ) : rows.length === 0 ? (
               <div className="flex h-full min-h-[180px] flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-                <Megaphone className="text-ink-muted dark:text-ink-dark-muted" size={28} />
-                <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+                <Megaphone className="text-ink-muted" size={28} />
+                <p className="text-sm text-ink-muted">
                   {(all ?? []).length === 0
                     ? t("calls.campaigns.noneYet", "No campaigns yet. Click Create Campaign to set up your first one.")
                     : t("calls.campaigns.noMatches", "No campaigns match these filters.")}
@@ -276,16 +276,16 @@ export default function CampaignsPage() {
                         open();
                       }
                     }}
-                    className="grid cursor-pointer items-center gap-3 border-b border-accent-violet-500/[0.07] px-5 py-3.5 transition-colors last:border-b-0 hover:bg-white/55 dark:border-white/[0.06] dark:hover:bg-white/[0.04]"
+                    className="grid cursor-pointer items-center gap-3 border-b border-accent-violet-500/[0.07] px-5 py-3.5 transition-colors last:border-b-0 hover:bg-white/55"
                     style={{ gridTemplateColumns: COLS }}
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] text-[14px] font-bold", avatarTone(c.name))}>{campaignInitials(c.name)}</span>
                       <div className="min-w-0">
-                        <p className="truncate text-[14px] font-bold text-ink dark:text-ink-dark" title={c.name}>
+                        <p className="truncate text-[14px] font-bold text-ink" title={c.name}>
                           {c.name}
                         </p>
-                        <p className="truncate text-[12.5px] text-ink-muted dark:text-ink-dark-muted" title={c.agentName ?? ""}>
+                        <p className="truncate text-[12.5px] text-ink-muted" title={c.agentName ?? ""}>
                           {c.agentName ?? "—"}
                         </p>
                       </div>
@@ -294,25 +294,25 @@ export default function CampaignsPage() {
                     <div className="flex flex-col items-start gap-0.5">
                       <StatusPill status={campaignStatusTone[c.status]}>{campaignStatusLabel[c.status]}</StatusPill>
                       {c.status === "running" && !c.windowOpenNow && (
-                        <span className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{t("calls.campaigns.waitingWindow", "Waiting for calling hours")}</span>
+                        <span className="text-[11px] text-ink-muted">{t("calls.campaigns.waitingWindow", "Waiting for calling hours")}</span>
                       )}
                     </div>
 
-                    <span className="truncate text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{c.client ?? t("calls.campaigns.allClientsShort", "All")}</span>
-                    <span className="text-[13.5px] font-semibold text-ink dark:text-ink-dark">{c.counters.total.toLocaleString()}</span>
+                    <span className="truncate text-[13.5px] text-ink-muted">{c.client ?? t("calls.campaigns.allClientsShort", "All")}</span>
+                    <span className="text-[13.5px] font-semibold text-ink">{c.counters.total.toLocaleString()}</span>
 
                     <div className="flex items-center gap-2.5">
-                      <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-ink/10 dark:bg-white/10">
+                      <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-ink/10">
                         <div className="h-full rounded-full bg-gradient-accent" style={{ width: `${c.counters.progressPct}%` }} />
                       </div>
-                      <span className="w-9 shrink-0 text-right text-[12.5px] text-ink-muted dark:text-ink-dark-muted">{c.counters.progressPct}%</span>
+                      <span className="w-9 shrink-0 text-right text-[12.5px] text-ink-muted">{c.counters.progressPct}%</span>
                     </div>
 
-                    <span className={cn("text-[13.5px] font-semibold", c.counters.connectRatePct > 0 ? "text-status-success-text dark:text-status-success" : "text-ink-muted dark:text-ink-dark-muted")}>
+                    <span className={cn("text-[13.5px] font-semibold", c.counters.connectRatePct > 0 ? "text-status-success-text" : "text-ink-muted")}>
                       {c.counters.connectRatePct}%
                     </span>
 
-                    <span className="truncate text-[13.5px] text-ink-muted dark:text-ink-dark-muted" title={`${c.windowStart}–${c.windowEnd} ${c.timezone}`}>
+                    <span className="truncate text-[13.5px] text-ink-muted" title={`${c.windowStart}–${c.windowEnd} ${c.timezone}`}>
                       {c.windowStart}–{c.windowEnd}
                     </span>
 
@@ -336,7 +336,7 @@ export default function CampaignsPage() {
                           onClick={() => remove(c)}
                           aria-label={t("calls.campaigns.actions.delete", "Delete")}
                           title={t("calls.campaigns.actions.delete", "Delete")}
-                          className={cn(iconBtnCls, "border-[#ef4444]/30 text-[#dc2626] dark:text-[#fca5a5]")}
+                          className={cn(iconBtnCls, "border-[#ef4444]/30 text-[#dc2626]")}
                         >
                           <Trash2 size={15} />
                         </button>
@@ -348,8 +348,8 @@ export default function CampaignsPage() {
             )}
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-accent-violet-500/10 px-5 py-3 text-[13px] dark:border-white/10">
-            <p className="text-ink-muted dark:text-ink-dark-muted">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-accent-violet-500/10 px-5 py-3 text-[13px]">
+            <p className="text-ink-muted">
               {filtered.length === 0
                 ? t("calls.campaigns.showingNone", "Showing 0 campaigns")
                 : `${t("calls.campaigns.showing", "Showing")} ${start + 1}–${start + rows.length} ${t("calls.campaigns.of", "of")} ${filtered.length} ${t("calls.campaigns.campaignsLower", "campaigns")}`}
@@ -360,7 +360,7 @@ export default function CampaignsPage() {
                 onClick={() => setPage(current - 1)}
                 disabled={current <= 1}
                 aria-label={t("common.previous", "Previous page")}
-                className="glass-pill flex h-10 w-10 items-center justify-center rounded-[12px] text-ink transition-opacity disabled:opacity-40 dark:text-ink-dark"
+                className="glass-pill flex h-10 w-10 items-center justify-center rounded-[12px] text-ink transition-opacity disabled:opacity-40"
               >
                 <ChevronLeft size={16} />
               </button>
@@ -372,7 +372,7 @@ export default function CampaignsPage() {
                   aria-current={n === current ? "page" : undefined}
                   className={cn(
                     "flex h-10 min-w-10 items-center justify-center rounded-[12px] px-3 text-[13.5px] font-bold transition-colors",
-                    n === current ? "border border-white/35 bg-gradient-accent text-white shadow-[0_8px_18px_rgba(41,123,85,0.3)]" : "glass-pill text-ink dark:text-ink-dark"
+                    n === current ? "border border-white/35 bg-gradient-accent text-white shadow-[0_8px_18px_rgba(41,123,85,0.3)]" : "glass-pill text-ink"
                   )}
                 >
                   {n}
@@ -383,7 +383,7 @@ export default function CampaignsPage() {
                 onClick={() => setPage(current + 1)}
                 disabled={current >= pageCount}
                 aria-label={t("common.next", "Next page")}
-                className="glass-pill flex h-10 w-10 items-center justify-center rounded-[12px] text-ink transition-opacity disabled:opacity-40 dark:text-ink-dark"
+                className="glass-pill flex h-10 w-10 items-center justify-center rounded-[12px] text-ink transition-opacity disabled:opacity-40"
               >
                 <ChevronRight size={16} />
               </button>

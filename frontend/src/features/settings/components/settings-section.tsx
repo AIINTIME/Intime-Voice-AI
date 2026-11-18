@@ -24,11 +24,11 @@ export function SettingsSection({
     <GlassCard className={cn("flex min-h-0 flex-col p-0", className)}>
       <div className="flex shrink-0 items-start justify-between gap-4 px-6 pt-5">
         <div>
-          <h3 className="font-display text-base font-bold text-ink dark:text-ink-dark">
+          <h3 className="font-display text-base font-bold text-ink">
             {title}
           </h3>
           {description && (
-            <p className="mt-0.5 text-xs text-ink-muted dark:text-ink-dark-muted">
+            <p className="mt-0.5 text-xs text-ink-muted">
               {description}
             </p>
           )}
@@ -57,7 +57,7 @@ export function SaveButton({
   return (
     <button
       onClick={onClick}
-      className="rounded-xl bg-gradient-settings px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft active:shadow-neu-pressed dark:shadow-none"
+      className="rounded-xl bg-gradient-settings px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft active:shadow-neu-pressed"
     >
       {saved ? resolvedSavedLabel : resolvedLabel}
     </button>

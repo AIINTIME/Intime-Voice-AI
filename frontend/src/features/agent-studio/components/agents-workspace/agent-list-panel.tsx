@@ -37,7 +37,7 @@ function RowMenu({ agent, onStatus, onDelete }: { agent: AgentRecord; onStatus: 
   }, [open]);
 
   const itemCls =
-    "flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600 dark:text-ink-dark dark:hover:bg-white/10";
+    "flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600";
 
   return (
     <div className="relative shrink-0" ref={ref}>
@@ -47,14 +47,14 @@ function RowMenu({ agent, onStatus, onDelete }: { agent: AgentRecord; onStatus: 
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-[30px] w-[30px] items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+        className="flex h-[30px] w-[30px] items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70"
       >
         <EllipsisVertical size={16} />
       </button>
       {open && (
         <ul
           role="menu"
-          className="absolute right-0 top-full z-30 mt-1.5 min-w-[170px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95"
+          className="absolute right-0 top-full z-30 mt-1.5 min-w-[170px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl"
         >
           {(Object.keys(STATUS_LABELS) as AgentStatus[])
             .filter((s) => s !== agent.status)
@@ -77,7 +77,7 @@ function RowMenu({ agent, onStatus, onDelete }: { agent: AgentRecord; onStatus: 
             <button
               type="button"
               role="menuitem"
-              className={cn(itemCls, "text-status-danger-text hover:!bg-status-danger-bg hover:!text-status-danger-text dark:text-status-danger")}
+              className={cn(itemCls, "text-status-danger-text hover:!bg-status-danger-bg hover:!text-status-danger-text")}
               onClick={() => {
                 setOpen(false);
                 onDelete();
@@ -155,7 +155,7 @@ export function AgentListPanel() {
       {/* Fixed width, so the contents slide out of view instead of re-wrapping while the panel narrows. */}
       <div className="flex min-h-0 w-[318px] flex-1 flex-col gap-3 max-lg:w-[270px]">
         <div className="flex items-center justify-between px-1">
-          <h2 className="text-[17px] font-bold tracking-[-0.015em] text-ink dark:text-ink-dark">
+          <h2 className="text-[17px] font-bold tracking-[-0.015em] text-ink">
             {t("agentStudio.agents.list.panelTitle", "All Agents")}
           </h2>
           <Link
@@ -168,14 +168,14 @@ export function AgentListPanel() {
           </Link>
         </div>
 
-        <label className="glass-pill flex h-[42px] items-center gap-2.5 rounded-2xl px-3 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
+        <label className="glass-pill flex h-[42px] items-center gap-2.5 rounded-2xl px-3 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
           <Search size={15} />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("agentStudio.agents.list.searchAgents", "Search agents...")}
-            className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
+            className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
           />
         </label>
 
@@ -188,8 +188,8 @@ export function AgentListPanel() {
               className={cn(
                 "flex-none whitespace-nowrap rounded-full border px-[9px] py-[5px] text-xs transition-all duration-200 hover:-translate-y-px",
                 filter === f.key
-                  ? "border-accent-violet-500 bg-accent-violet-500/10 font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.16)] dark:text-accent-violet-300"
-                  : "border-accent-violet-500/25 bg-white/60 text-[#345746] hover:border-accent-violet-500 dark:border-white/10 dark:bg-white/5 dark:text-ink-dark-muted"
+                  ? "border-accent-violet-500 bg-accent-violet-500/10 font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.16)]"
+                  : "border-accent-violet-500/25 bg-white/60 text-[#345746] hover:border-accent-violet-500"
               )}
             >
               {f.label} ({counts[f.key]})
@@ -202,7 +202,7 @@ export function AgentListPanel() {
             value={client}
             onChange={(e) => setClient(e.target.value)}
             aria-label={t("agentStudio.agents.list.allClients", "All Clients")}
-            className="glass-pill h-9 w-full appearance-none rounded-xl px-3 pr-8 text-xs font-medium text-[#345746] outline-none dark:text-ink-dark"
+            className="glass-pill h-9 w-full appearance-none rounded-xl px-3 pr-8 text-xs font-medium text-[#345746] outline-none"
           >
             <option value="all">{t("agentStudio.agents.list.allClients", "All Clients")}</option>
             {clients.map((c) => (
@@ -223,12 +223,12 @@ export function AgentListPanel() {
             </li>
           )}
           {!loading && error && (
-            <li className="px-3 py-8 text-center text-sm text-status-danger-text dark:text-status-danger">
+            <li className="px-3 py-8 text-center text-sm text-status-danger-text">
               {t("agentStudio.agents.list.loadError", "Failed to load agents.")}
             </li>
           )}
           {!loading && !error && visible.length === 0 && (
-            <li className="px-3 py-8 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+            <li className="px-3 py-8 text-center text-sm text-ink-muted">
               {t("agentStudio.agents.list.emptyState", "No agents match these filters.")}
             </li>
           )}
@@ -242,8 +242,8 @@ export function AgentListPanel() {
                   className={cn(
                     "relative flex items-center gap-1.5 rounded-[14px] border py-[9px] pl-2.5 pr-1 transition-all duration-200",
                     selected
-                      ? cn("border-white/85 dark:border-white/10", category ? tintStyles[category.tint].row : "bg-white/60 shadow-[0_6px_18px_rgba(41,123,85,0.1)] dark:bg-white/10")
-                      : "border-transparent hover:bg-white/55 dark:hover:bg-white/5"
+                      ? cn("border-white/85", category ? tintStyles[category.tint].row : "bg-white/60 shadow-[0_6px_18px_rgba(41,123,85,0.1)]")
+                      : "border-transparent hover:bg-white/55"
                   )}
                 >
                   {selected && (
@@ -252,19 +252,19 @@ export function AgentListPanel() {
                   <Link href={`/agent-studio/agents/${a.id}`} aria-current={selected ? "true" : undefined} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
                     <span
                       className={cn(
-                        "flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] border border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-white/10",
+                        "flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] border border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]",
                         category
                           ? tintStyles[category.tint].soft
-                          : "bg-ink/[0.06] text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted"
+                          : "bg-ink/[0.06] text-ink-muted"
                       )}
                     >
                       <TypeIcon size={20} />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <strong className="truncate text-[13.5px] text-ink dark:text-ink-dark">
+                      <strong className="truncate text-[13.5px] text-ink">
                         {a.name || t("agentStudio.agents.list.card.untitled", "Untitled Agent")}
                       </strong>
-                      <small className="truncate text-[11.5px] text-ink-muted dark:text-ink-dark-muted">
+                      <small className="truncate text-[11.5px] text-ink-muted">
                         {[a.client, a.industry].filter(Boolean).join(" · ") || t("agentStudio.agents.list.card.noIndustry", "No industry set")}
                       </small>
                     </span>

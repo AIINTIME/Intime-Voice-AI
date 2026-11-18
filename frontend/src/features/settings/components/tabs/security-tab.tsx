@@ -41,13 +41,13 @@ export function SecurityTab() {
               <SettingsTableCell muted>{s.lastActive}</SettingsTableCell>
               <SettingsTableCell align="right">
                 {s.isCurrent ? (
-                  <span className="text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
+                  <span className="text-xs font-medium text-ink-muted">
                     {t("settings.security.thisDevice", "this device")}
                   </span>
                 ) : (
                   <button
                     onClick={() => revoke(s.id)}
-                    className="text-xs font-medium text-status-danger-text hover:underline dark:text-status-danger"
+                    className="text-xs font-medium text-status-danger-text hover:underline"
                   >
                     {t("settings.security.revoke", "Revoke")}
                   </button>

@@ -128,7 +128,7 @@ export function TtsTab({
           <button
             type="button"
             onClick={() => setComparing((c) => !c)}
-            className="rounded-lg bg-accent-violet-50 px-2.5 py-1 text-[11px] font-medium text-accent-violet-700 hover:brightness-95 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
+            className="rounded-lg bg-accent-violet-50 px-2.5 py-1 text-[11px] font-medium text-accent-violet-700 hover:brightness-95"
           >
             {comparing
               ? t("agentStudio.builder.tabs.tts.hideCompare", "Hide comparison")
@@ -144,12 +144,12 @@ export function TtsTab({
       {comparing && (
         <div className="flex flex-col gap-2">
           {providers.map((p) => (
-            <div key={p.id} className="flex items-center justify-between px-4 py-2.5 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
-              <span className="text-sm text-ink dark:text-ink-dark">{p.label}</span>
+            <div key={p.id} className="flex items-center justify-between px-4 py-2.5 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
+              <span className="text-sm text-ink">{p.label}</span>
               <button
                 onClick={() => play(p.id)}
                 disabled={!p.configured || playingId === p.id}
-                className="flex items-center gap-1.5 rounded-lg bg-accent-violet-50 px-3 py-1.5 text-xs font-medium text-accent-violet-700 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
+                className="flex items-center gap-1.5 rounded-lg bg-accent-violet-50 px-3 py-1.5 text-xs font-medium text-accent-violet-700 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {playingId === p.id ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
                 {playingId === p.id
@@ -160,7 +160,7 @@ export function TtsTab({
               </button>
             </div>
           ))}
-          {error && <p className="text-xs text-status-danger-text dark:text-status-danger">{error}</p>}
+          {error && <p className="text-xs text-status-danger-text">{error}</p>}
         </div>
       )}
 
@@ -186,7 +186,7 @@ export function TtsTab({
                   onClick={() => agent.ttsPrimaryVoice && play(agent.ttsPrimaryVoice, agent.ttsPrimaryVoiceId)}
                   disabled={!agent.ttsPrimaryVoice || playingId === agent.ttsPrimaryVoice}
                   aria-label={t("agentStudio.builder.tabs.tts.playSample", "Play sample")}
-                  className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-accent-violet-500/30 bg-accent-violet-50 text-accent-violet-700 transition-[transform,filter,background-color] hover:brightness-95 active:scale-95 disabled:opacity-40 dark:border-white/15 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
+                  className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-accent-violet-500/30 bg-accent-violet-50 text-accent-violet-700 transition-[transform,filter,background-color] hover:brightness-95 active:scale-95 disabled:opacity-40"
                   title={t("agentStudio.builder.tabs.tts.playSample", "Play sample")}
                 >
                   {playingId === agent.ttsPrimaryVoice ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} className="translate-x-px" />}
@@ -272,7 +272,7 @@ export function TtsTab({
                   onClick={() => agent.ttsFallbackVoice && play(agent.ttsFallbackVoice, agent.ttsFallbackVoiceId)}
                   disabled={!agent.ttsFallbackVoice || playingId === agent.ttsFallbackVoice}
                   aria-label={t("agentStudio.builder.tabs.tts.playSample", "Play sample")}
-                  className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-accent-violet-500/30 bg-accent-violet-50 text-accent-violet-700 transition-[transform,filter,background-color] hover:brightness-95 active:scale-95 disabled:opacity-40 dark:border-white/15 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
+                  className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-accent-violet-500/30 bg-accent-violet-50 text-accent-violet-700 transition-[transform,filter,background-color] hover:brightness-95 active:scale-95 disabled:opacity-40"
                   title={t("agentStudio.builder.tabs.tts.playSample", "Play sample")}
                 >
                   {playingId === agent.ttsFallbackVoice ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} className="translate-x-px" />}

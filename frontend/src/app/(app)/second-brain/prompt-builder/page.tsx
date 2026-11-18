@@ -63,7 +63,7 @@ const typeLook: Record<PromptComponentType, { icon: React.ElementType; tint: Cat
 };
 
 const fieldCls =
-  "w-full rounded-[14px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2.5 text-[14px] text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] outline-none transition-[border-color,box-shadow,background-color] placeholder:text-ink-muted/70 focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:placeholder:text-ink-dark-muted dark:focus:bg-white/10";
+  "w-full rounded-[14px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2.5 text-[14px] text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] outline-none transition-[border-color,box-shadow,background-color] placeholder:text-ink-muted/70 focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]";
 
 function TypeChip({ type, label }: { type: PromptComponentType; label: string }) {
   return (
@@ -73,7 +73,7 @@ function TypeChip({ type, label }: { type: PromptComponentType; label: string })
 
 function ScopeChip({ label, global }: { label: string; global: boolean }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-violet-500/15 bg-white/60 px-2.5 py-0.5 text-[11.5px] font-medium text-ink-muted dark:border-white/10 dark:bg-white/[0.05] dark:text-ink-dark-muted">
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-violet-500/15 bg-white/60 px-2.5 py-0.5 text-[11.5px] font-medium text-ink-muted">
       <span className={cn("h-1.5 w-1.5 rounded-full", global ? "bg-ink-muted/60" : "bg-accent-violet-500")} />
       {label}
     </span>
@@ -91,14 +91,14 @@ function Menu({ label, items }: { label: string; items: { label: string; icon: R
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+        className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70"
       >
         <EllipsisVertical size={17} />
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <ul role="menu" className="absolute right-0 top-full z-20 mt-1.5 min-w-[170px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95">
+          <ul role="menu" className="absolute right-0 top-full z-20 mt-1.5 min-w-[170px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl">
             {items.map((it) => (
               <li key={it.label} role="none">
                 <button
@@ -111,8 +111,8 @@ function Menu({ label, items }: { label: string; items: { label: string; icon: R
                   className={cn(
                     "flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] transition-colors",
                     it.danger
-                      ? "text-status-danger-text hover:bg-status-danger-bg dark:text-status-danger dark:hover:bg-status-danger/15"
-                      : "text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600 dark:text-ink-dark dark:hover:bg-white/10"
+                      ? "text-status-danger-text hover:bg-status-danger-bg"
+                      : "text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
                   )}
                 >
                   <it.icon size={14} /> {it.label}
@@ -342,7 +342,7 @@ export default function PromptBuilderPage() {
                   setPage(1);
                 }}
                 aria-label="Type filter"
-                className="glass-pill h-11 w-full cursor-pointer appearance-none rounded-[14px] pl-3.5 pr-9 text-[13.5px] font-medium text-ink outline-none dark:text-ink-dark"
+                className="glass-pill h-11 w-full cursor-pointer appearance-none rounded-[14px] pl-3.5 pr-9 text-[13.5px] font-medium text-ink outline-none"
               >
                 <option value="all">{t("secondBrain.promptBuilder.allTypes", "All types")}</option>
                 {typeOptions.map((o) => (
@@ -361,7 +361,7 @@ export default function PromptBuilderPage() {
                   setPage(1);
                 }}
                 aria-label="Scope filter"
-                className="glass-pill h-11 w-full cursor-pointer appearance-none rounded-[14px] pl-3.5 pr-9 text-[13.5px] font-medium text-ink outline-none dark:text-ink-dark"
+                className="glass-pill h-11 w-full cursor-pointer appearance-none rounded-[14px] pl-3.5 pr-9 text-[13.5px] font-medium text-ink outline-none"
               >
                 <option value="all">{t("secondBrain.promptBuilder.allScopes", "All scopes")}</option>
                 <option value="global">{t("secondBrain.promptBuilder.global", "Global")}</option>
@@ -382,7 +382,7 @@ export default function PromptBuilderPage() {
             </button>
           </div>
 
-          <label className="glass-pill flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
+          <label className="glass-pill flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
             <Search size={16} />
             <input
               value={search}
@@ -391,13 +391,13 @@ export default function PromptBuilderPage() {
                 setPage(1);
               }}
               placeholder={t("secondBrain.promptBuilder.searchPlaceholder", "Search components...")}
-              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
+              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
             />
           </label>
 
           <ul className="scrollbar-thin -mx-1 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto px-1 py-1">
             {pageItems.length === 0 && (
-              <li className="px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+              <li className="px-3 py-10 text-center text-sm text-ink-muted">
                 {t("secondBrain.promptBuilder.noResults", "No components match this filter.")}
               </li>
             )}
@@ -421,21 +421,21 @@ export default function PromptBuilderPage() {
                       "flex cursor-pointer items-center gap-3.5 rounded-2xl border p-3 transition-all duration-200",
                       selected
                         ? "border-accent-violet-500/45 bg-[linear-gradient(90deg,rgba(41,123,85,0.14),rgba(45,180,110,0.06))] shadow-[0_6px_18px_rgba(41,123,85,0.12)]"
-                        : "border-white/80 bg-white/55 hover:-translate-y-px hover:bg-white/80 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+                        : "border-white/80 bg-white/55 hover:-translate-y-px hover:bg-white/80"
                     )}
                   >
-                    <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] border border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-white/10", tintStyles[look.tint].soft)}>
+                    <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] border border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]", tintStyles[look.tint].soft)}>
                       <look.icon size={22} />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14.5px] font-bold text-ink dark:text-ink-dark" title={c.name}>
+                      <p className="truncate text-[14.5px] font-bold text-ink" title={c.name}>
                         {c.name}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         <TypeChip type={c.type} label={t(typeLabelMeta[c.type].key, typeLabelMeta[c.type].fallback)} />
                         <ScopeChip label={c.clientLabel ?? t("secondBrain.promptBuilder.global", "Global")} global={!c.clientId} />
                       </div>
-                      <p className="mt-1 text-[12px] text-ink-muted dark:text-ink-dark-muted">
+                      <p className="mt-1 text-[12px] text-ink-muted">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -464,14 +464,14 @@ export default function PromptBuilderPage() {
             })}
           </ul>
 
-          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-accent-violet-500/10 pt-3 dark:border-white/10">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-accent-violet-500/10 pt-3">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setPage(Math.max(1, currentPage - 1))}
                 disabled={currentPage === 1}
                 aria-label="Previous page"
-                className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70 disabled:opacity-40 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70 disabled:opacity-40"
               >
                 <ChevronLeft size={17} />
               </button>
@@ -485,7 +485,7 @@ export default function PromptBuilderPage() {
                     "h-9 min-w-9 rounded-[10px] px-2 text-[13.5px] font-semibold transition-all",
                     n === currentPage
                       ? "bg-gradient-accent text-white shadow-[0_8px_18px_rgba(41,123,85,0.32)]"
-                      : "text-ink hover:bg-white/70 dark:text-ink-dark hover:dark:bg-white/10"
+                      : "text-ink hover:bg-white/70"
                   )}
                 >
                   {n}
@@ -496,12 +496,12 @@ export default function PromptBuilderPage() {
                 onClick={() => setPage(Math.min(pageCount, currentPage + 1))}
                 disabled={currentPage === pageCount}
                 aria-label="Next page"
-                className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70 disabled:opacity-40 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70 disabled:opacity-40"
               >
                 <ChevronRight size={17} />
               </button>
             </div>
-            <span className="text-[13px] text-ink-muted dark:text-ink-dark-muted">
+            <span className="text-[13px] text-ink-muted">
               {filtered.length} {filtered.length === 1 ? t("secondBrain.promptBuilder.component", "component") : t("secondBrain.promptBuilder.components", "components")}
             </span>
           </div>
@@ -512,18 +512,18 @@ export default function PromptBuilderPage() {
           {selectedId ? (
             <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
               <header className="flex flex-wrap items-center gap-4">
-                <span className={cn("flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[18px] border border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-white/10", tintStyles[typeLook[draftType].tint].soft)}>
+                <span className={cn("flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[18px] border border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]", tintStyles[typeLook[draftType].tint].soft)}>
                   <HeaderTypeIcon size={28} />
                 </span>
                 <div className="min-w-0 flex-1 basis-[240px]">
-                  <h2 className="truncate font-display text-[22px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">
+                  <h2 className="truncate font-display text-[22px] font-bold tracking-[-0.02em] text-ink">
                     {draftName || t("secondBrain.promptBuilder.newComponent", "New Component")}
                   </h2>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <TypeChip type={draftType} label={t(typeLabelMeta[draftType].key, typeLabelMeta[draftType].fallback)} />
                     <ScopeChip label={scopeLabel(draftScope === "global" ? null : draftScope)} global={draftScope === "global"} />
                   </div>
-                  <p className="mt-1.5 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                  <p className="mt-1.5 text-[12.5px] text-ink-muted">
                     {editing
                       ? `${t("secondBrain.promptBuilder.usedByPrefix", "Used by")} ${editing.usedByAgentIds.length} ${editing.usedByAgentIds.length === 1 ? "agent" : "agents"} • ${t("secondBrain.promptBuilder.lastEdited", "Last edited")} ${fmtRelative(editing.updatedAt)}`
                       : t("secondBrain.promptBuilder.unsaved", "Not saved yet")}
@@ -542,7 +542,7 @@ export default function PromptBuilderPage() {
                   <button
                     type="button"
                     onClick={() => testRef.current?.focus()}
-                    className="flex h-11 items-center gap-2.5 rounded-[14px] border border-white bg-white/80 px-5 text-[13.5px] font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.08)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-accent-violet-300 dark:shadow-none dark:hover:bg-white/10"
+                    className="flex h-11 items-center gap-2.5 rounded-[14px] border border-white bg-white/80 px-5 text-[13.5px] font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.08)] transition-colors hover:bg-white"
                   >
                     <Play size={16} /> {t("secondBrain.promptBuilder.test", "Test")}
                   </button>
@@ -559,18 +559,18 @@ export default function PromptBuilderPage() {
 
               {/* facts */}
               <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                <div className="flex items-center gap-3 rounded-2xl border border-white bg-white/55 p-3.5 dark:border-white/10 dark:bg-white/[0.04]">
+                <div className="flex items-center gap-3 rounded-2xl border border-white bg-white/55 p-3.5">
                   <span className="glass-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
                     <Globe size={17} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[12px] text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.promptBuilder.scope", "Scope")}</p>
+                    <p className="text-[12px] text-ink-muted">{t("secondBrain.promptBuilder.scope", "Scope")}</p>
                     <div className="relative">
                       <select
                         value={draftScope}
                         onChange={(e) => setDraftScope(e.target.value)}
                         aria-label="Scope"
-                        className="w-full cursor-pointer appearance-none bg-transparent pr-5 text-[14px] font-semibold text-ink outline-none dark:text-ink-dark"
+                        className="w-full cursor-pointer appearance-none bg-transparent pr-5 text-[14px] font-semibold text-ink outline-none"
                       >
                         <option value="global">{t("secondBrain.promptBuilder.global", "Global")}</option>
                         {clientScopeOptions.map((o) => (
@@ -588,13 +588,13 @@ export default function PromptBuilderPage() {
                   { icon: CalendarClock, label: t("secondBrain.promptBuilder.lastEdited", "Last Edited"), value: editing ? fmtRelative(editing.updatedAt) : "—" },
                   { icon: User, label: t("secondBrain.promptBuilder.createdBy", "Created By"), value: editing?.createdBy ?? "Mainak Chaudhuri" },
                 ].map((f) => (
-                  <div key={f.label} className="flex items-center gap-3 rounded-2xl border border-white bg-white/55 p-3.5 dark:border-white/10 dark:bg-white/[0.04]">
+                  <div key={f.label} className="flex items-center gap-3 rounded-2xl border border-white bg-white/55 p-3.5">
                     <span className="glass-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
                       <f.icon size={17} />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-[12px] text-ink-muted dark:text-ink-dark-muted">{f.label}</p>
-                      <p className="truncate text-[14px] font-semibold text-ink dark:text-ink-dark">{f.value}</p>
+                      <p className="text-[12px] text-ink-muted">{f.label}</p>
+                      <p className="truncate text-[14px] font-semibold text-ink">{f.value}</p>
                     </div>
                   </div>
                 ))}
@@ -602,7 +602,7 @@ export default function PromptBuilderPage() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1.6fr_1fr]">
                 <div>
-                  <label className="mb-1.5 block text-[13.5px] font-semibold text-ink dark:text-ink-dark">{t("secondBrain.promptBuilder.componentName", "Component Name")}</label>
+                  <label className="mb-1.5 block text-[13.5px] font-semibold text-ink">{t("secondBrain.promptBuilder.componentName", "Component Name")}</label>
                   <input
                     value={draftName}
                     onChange={(e) => setDraftName(e.target.value)}
@@ -612,9 +612,9 @@ export default function PromptBuilderPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[13.5px] font-semibold text-ink dark:text-ink-dark">{t("secondBrain.promptBuilder.componentType", "Component Type")}</label>
+                  <label className="mb-1.5 block text-[13.5px] font-semibold text-ink">{t("secondBrain.promptBuilder.componentType", "Component Type")}</label>
                   <div className="relative">
-                    <HeaderTypeIcon size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-accent-violet-600 dark:text-accent-violet-300" />
+                    <HeaderTypeIcon size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-accent-violet-600" />
                     <select
                       value={draftType}
                       onChange={(e) => setDraftType(e.target.value as PromptComponentType)}
@@ -632,8 +632,8 @@ export default function PromptBuilderPage() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-[13.5px] font-semibold text-ink dark:text-ink-dark">{t("secondBrain.promptBuilder.promptContent", "Prompt Content")}</label>
-                <div className="overflow-hidden rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow] focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5">
+                <label className="mb-1.5 block text-[13.5px] font-semibold text-ink">{t("secondBrain.promptBuilder.promptContent", "Prompt Content")}</label>
+                <div className="overflow-hidden rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow] focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
                   <textarea
                     ref={contentRef}
                     value={draftContent}
@@ -641,9 +641,9 @@ export default function PromptBuilderPage() {
                     maxLength={CONTENT_MAX}
                     rows={7}
                     placeholder={t("secondBrain.promptBuilder.contentPlaceholder", "Write the reusable instruction block…")}
-                    className="scrollbar-thin block min-h-[150px] w-full resize-y bg-transparent px-4 py-3 text-[14px] leading-relaxed text-ink outline-none placeholder:text-ink-muted/70 dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
+                    className="scrollbar-thin block min-h-[150px] w-full resize-y bg-transparent px-4 py-3 text-[14px] leading-relaxed text-ink outline-none placeholder:text-ink-muted/70"
                   />
-                  <div className="flex items-center gap-1 border-t border-accent-violet-500/10 px-2.5 py-1.5 dark:border-white/10">
+                  <div className="flex items-center gap-1 border-t border-accent-violet-500/10 px-2.5 py-1.5">
                     {toolbar.map((b) => (
                       <button
                         key={b.label}
@@ -652,12 +652,12 @@ export default function PromptBuilderPage() {
                         aria-label={b.label}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => applyFormat(b.kind)}
-                        className="flex h-8 w-9 items-center justify-center rounded-lg text-[#345746] transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-500 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                        className="flex h-8 w-9 items-center justify-center rounded-lg text-[#345746] transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-500"
                       >
                         <b.icon size={16} />
                       </button>
                     ))}
-                    <span className="ml-auto pr-2 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                    <span className="ml-auto pr-2 text-[12.5px] text-ink-muted">
                       {draftContent.length}/{CONTENT_MAX}
                     </span>
                   </div>
@@ -665,14 +665,14 @@ export default function PromptBuilderPage() {
               </div>
 
               {/* test panel */}
-              <div className="rounded-[18px] border border-accent-violet-500/15 bg-accent-violet-500/[0.05] p-4 dark:border-white/10 dark:bg-white/[0.03]">
+              <div className="rounded-[18px] border border-accent-violet-500/15 bg-accent-violet-500/[0.05] p-4">
                 <div className="flex items-center gap-3">
                   <span className="glass-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px]">
                     <FlaskConical size={18} />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[14.5px] font-bold text-ink dark:text-ink-dark">{t("secondBrain.promptBuilder.testComponent", "Test This Component")}</p>
-                    <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                    <p className="text-[14.5px] font-bold text-ink">{t("secondBrain.promptBuilder.testComponent", "Test This Component")}</p>
+                    <p className="text-[12.5px] text-ink-muted">
                       {t("secondBrain.promptBuilder.testComponentHint", "Send a sample turn through just this block — not a full agent conversation.")}
                     </p>
                   </div>
@@ -697,7 +697,7 @@ export default function PromptBuilderPage() {
                   </button>
                 </div>
                 {testOutput && (
-                  <div className="mt-3 whitespace-pre-wrap rounded-xl border border-white bg-white/70 p-3 text-[13px] leading-relaxed text-ink dark:border-white/10 dark:bg-white/[0.05] dark:text-ink-dark">
+                  <div className="mt-3 whitespace-pre-wrap rounded-xl border border-white bg-white/70 p-3 text-[13px] leading-relaxed text-ink">
                     {testOutput}
                   </div>
                 )}
@@ -708,7 +708,7 @@ export default function PromptBuilderPage() {
               <span className="glass-tile flex h-16 w-16 items-center justify-center rounded-[20px]">
                 <Sparkles size={28} />
               </span>
-              <p className="text-[15px] font-semibold text-ink dark:text-ink-dark">{t("secondBrain.promptBuilder.noneSelected", "No component selected")}</p>
+              <p className="text-[15px] font-semibold text-ink">{t("secondBrain.promptBuilder.noneSelected", "No component selected")}</p>
               <button
                 type="button"
                 onClick={() => startNew()}
@@ -726,10 +726,10 @@ export default function PromptBuilderPage() {
         {usedByTarget && (
           <div className="flex flex-col gap-2 px-6 py-5">
             {usedByAgentNames(usedByTarget.usedByAgentIds).length === 0 ? (
-              <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.promptBuilder.noAgentsAttached", "Not yet attached to any agent.")}</p>
+              <p className="text-sm text-ink-muted">{t("secondBrain.promptBuilder.noAgentsAttached", "Not yet attached to any agent.")}</p>
             ) : (
               usedByAgentNames(usedByTarget.usedByAgentIds).map((name) => (
-                <div key={name} className="rounded-xl border border-white bg-white/60 px-3 py-2.5 text-sm text-ink dark:border-white/10 dark:bg-white/[0.04] dark:text-ink-dark">
+                <div key={name} className="rounded-xl border border-white bg-white/60 px-3 py-2.5 text-sm text-ink">
                   {name}
                 </div>
               ))
@@ -788,7 +788,7 @@ function PushToAgentModal({
       }
     >
       {confirmedAgent ? (
-        <p className="text-sm text-ink dark:text-ink-dark">
+        <p className="text-sm text-ink">
           {t("secondBrain.promptBuilder.addedToPrefix", "Added to")} <span className="font-semibold">{confirmedAgent}</span> {t("secondBrain.promptBuilder.addedToSuffix", "draft — this still needs to pass regression before it's live.")}
         </p>
       ) : (
@@ -806,13 +806,13 @@ function PushToAgentModal({
               <button
                 key={a.id}
                 onClick={() => onPush(a.id, a.name)}
-                className="flex items-center justify-between rounded-[10px] px-3 py-2.5 text-left text-sm text-ink transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-600 dark:text-ink-dark dark:hover:bg-white/5"
+                className="flex items-center justify-between rounded-[10px] px-3 py-2.5 text-left text-sm text-ink transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
               >
                 {a.name}
               </button>
             ))}
             {filteredAgents.length === 0 && (
-              <p className="px-3 py-4 text-center text-sm text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.promptBuilder.noAgentsMatch", "No agents match.")}</p>
+              <p className="px-3 py-4 text-center text-sm text-ink-muted">{t("secondBrain.promptBuilder.noAgentsMatch", "No agents match.")}</p>
             )}
           </div>
         </div>

@@ -80,10 +80,10 @@ export function BackgroundAudioTab({
       </SectionHint>
 
       <div>
-        <p className="text-sm font-semibold text-ink dark:text-ink-dark">
+        <p className="text-sm font-semibold text-ink">
           {t("agentStudio.builder.tabs.backgroundAudio.configurations", "Audio Configurations")}
         </p>
-        <p className="mb-3 text-xs text-ink-muted dark:text-ink-dark-muted">
+        <p className="mb-3 text-xs text-ink-muted">
           {t(
             "agentStudio.builder.tabs.backgroundAudio.configurationsHint",
             "Add background audio configurations with their respective volume and probability settings."
@@ -108,7 +108,7 @@ export function BackgroundAudioTab({
           renderItem={(config, update, index) => (
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted">
+                <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
                   {t("agentStudio.builder.tabs.backgroundAudio.audioType", "Audio Type")}
                 </label>
                 <LabeledSelect
@@ -123,7 +123,7 @@ export function BackgroundAudioTab({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted">
+                <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
                   {t("agentStudio.builder.tabs.backgroundAudio.audioClip", "Audio Clip")}
                 </label>
                 <LabeledSelect
@@ -134,7 +134,7 @@ export function BackgroundAudioTab({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted">
+                <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
                   {t("agentStudio.builder.tabs.backgroundAudio.volume", "Volume")}
                 </label>
                 <input
@@ -144,12 +144,12 @@ export function BackgroundAudioTab({
                   step={0.1}
                   value={config.volume}
                   onChange={(e) => update({ volume: Number(e.target.value) })}
-                  className="px-3.5 py-2.5 text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+                  className="px-3.5 py-2.5 text-sm text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
                 />
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted">
+                <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
                   {t("agentStudio.builder.tabs.backgroundAudio.probability", "Probability")}
                 </label>
                 <input
@@ -159,12 +159,12 @@ export function BackgroundAudioTab({
                   step={0.1}
                   value={config.probability}
                   onChange={(e) => update({ probability: Number(e.target.value) })}
-                  className="px-3.5 py-2.5 text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+                  className="px-3.5 py-2.5 text-sm text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
                 />
               </div>
 
               <div className="col-span-2 flex items-center justify-between">
-                <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+                <p className="text-xs text-ink-muted">
                   {t(
                     "agentStudio.builder.tabs.backgroundAudio.probabilityHint",
                     "Chance this clip is picked for a given call, when more than one config shares the same Audio Type (0–1)."
@@ -174,7 +174,7 @@ export function BackgroundAudioTab({
                   type="button"
                   onClick={() => togglePreview(index, config)}
                   disabled={!config.audioClip}
-                  className="flex items-center gap-1.5 rounded-lg bg-accent-violet-50 px-3 py-1.5 text-xs font-medium text-accent-violet-700 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-accent-violet-500/15 dark:text-accent-violet-300"
+                  className="flex items-center gap-1.5 rounded-lg bg-accent-violet-50 px-3 py-1.5 text-xs font-medium text-accent-violet-700 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {playingIndex === index ? <Pause size={12} /> : <Play size={12} />}
                   {playingIndex === index

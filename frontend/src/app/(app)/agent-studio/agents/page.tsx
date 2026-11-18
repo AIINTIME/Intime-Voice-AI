@@ -29,8 +29,8 @@ export default function AgentsIndexPage() {
 
   return (
     <div className="glass-card flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-center">
-      <Bot className="text-ink-muted dark:text-ink-dark-muted" size={30} />
-      <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+      <Bot className="text-ink-muted" size={30} />
+      <p className="text-sm text-ink-muted">
         {t("agentStudio.agents.list.emptyState", "No agents match these filters.")}
       </p>
       <Link

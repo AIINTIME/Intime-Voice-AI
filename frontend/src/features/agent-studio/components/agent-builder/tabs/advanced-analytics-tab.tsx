@@ -68,12 +68,12 @@ export function AdvancedAnalyticsTab({
       />
 
       {enabled && (
-        <div className="flex flex-col gap-4 p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+        <div className="flex flex-col gap-4 p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
           <div>
-            <p className="text-sm font-semibold text-ink dark:text-ink-dark">
+            <p className="text-sm font-semibold text-ink">
               {t("agentStudio.builder.tabs.advancedAnalytics.qualityAnalysis", "Quality Analysis")}
             </p>
-            <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+            <p className="text-xs text-ink-muted">
               {t(
                 "agentStudio.builder.tabs.advancedAnalytics.qualityAnalysisHint",
                 "Evaluator-based quality scoring. For structured per-call fields, use Post-Call Analysis instead."
@@ -89,7 +89,7 @@ export function AdvancedAnalyticsTab({
             )}
           >
             {evaluators.length === 0 ? (
-              <div className="px-3 py-2 text-sm text-ink-muted dark:text-ink-dark-muted rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+              <div className="px-3 py-2 text-sm text-ink-muted rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
                 {t(
                   "agentStudio.builder.tabs.advancedAnalytics.noEvaluators",
                   "No evaluators configured — create one on the Evaluations page."
@@ -99,7 +99,7 @@ export function AdvancedAnalyticsTab({
               <select
                 value={agent.defaultEvaluatorId ?? ""}
                 onChange={(e) => onChange({ defaultEvaluatorId: e.target.value || null })}
-                className="px-3.5 py-2.5 text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+                className="px-3.5 py-2.5 text-sm text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
               >
                 <option value="">{t("agentStudio.builder.tabs.advancedAnalytics.noEvaluatorSelected", "— None —")}</option>
                 {evaluators.map((ev) => (
@@ -153,46 +153,46 @@ export function AdvancedAnalyticsTab({
       {loading ? (
         <PageLoader size="md" label={t("common.loading", "Loading…")} />
       ) : !data || data.totalCalls === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-2 py-10 text-center rounded-[18px] border border-white bg-white/50 shadow-[inset_0_2px_8px_rgba(41,123,85,0.05)] dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none">
-          <PhoneCall className="text-ink-muted dark:text-ink-dark-muted" size={24} />
-          <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+        <div className="flex flex-col items-center justify-center gap-2 py-10 text-center rounded-[18px] border border-white bg-white/50 shadow-[inset_0_2px_8px_rgba(41,123,85,0.05)]">
+          <PhoneCall className="text-ink-muted" size={24} />
+          <p className="text-sm text-ink-muted">
             {t("agentStudio.builder.tabs.advancedAnalytics.noCalls", "No calls yet for this agent — analytics will populate once real calls start coming in.")}
           </p>
         </div>
       ) : (
         <>
           <div className="grid grid-cols-3 gap-3">
-            <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
-              <p className="text-[11px] uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.builder.tabs.advancedAnalytics.totalCalls", "Total Calls")}</p>
-              <p className="mt-1 font-display text-2xl font-bold text-ink dark:text-ink-dark">{data.totalCalls}</p>
+            <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
+              <p className="text-[11px] uppercase tracking-wide text-ink-muted">{t("agentStudio.builder.tabs.advancedAnalytics.totalCalls", "Total Calls")}</p>
+              <p className="mt-1 font-display text-2xl font-bold text-ink">{data.totalCalls}</p>
             </div>
-            <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
-              <p className="text-[11px] uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.builder.tabs.advancedAnalytics.answeredCalls", "Answered")}</p>
-              <p className="mt-1 font-display text-2xl font-bold text-ink dark:text-ink-dark">{data.answeredCalls}</p>
+            <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
+              <p className="text-[11px] uppercase tracking-wide text-ink-muted">{t("agentStudio.builder.tabs.advancedAnalytics.answeredCalls", "Answered")}</p>
+              <p className="mt-1 font-display text-2xl font-bold text-ink">{data.answeredCalls}</p>
             </div>
-            <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
-              <p className="text-[11px] uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{t("agentStudio.builder.tabs.advancedAnalytics.avgDuration", "Avg Duration")}</p>
-              <p className="mt-1 font-display text-2xl font-bold text-ink dark:text-ink-dark">
+            <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
+              <p className="text-[11px] uppercase tracking-wide text-ink-muted">{t("agentStudio.builder.tabs.advancedAnalytics.avgDuration", "Avg Duration")}</p>
+              <p className="mt-1 font-display text-2xl font-bold text-ink">
                 {data.avgDurationSec != null ? fmtDuration(data.avgDurationSec) : "—"}
               </p>
             </div>
           </div>
 
           {data.lastCallAt && (
-            <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+            <p className="text-xs text-ink-muted">
               {t("agentStudio.builder.tabs.advancedAnalytics.lastCall", "Last call")}: {fmtDate(data.lastCallAt)}
             </p>
           )}
 
           <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted">
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
               {t("agentStudio.builder.tabs.advancedAnalytics.dispositionBreakdown", "Disposition Breakdown")}
             </p>
-            <div className="flex flex-col divide-y divide-ink/5 dark:divide-white/5 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+            <div className="flex flex-col divide-y divide-ink/5 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
               {Object.entries(data.dispositionBreakdown).map(([disposition, count]) => (
                 <div key={disposition} className="flex items-center justify-between px-4 py-2.5 text-sm">
-                  <span className="text-ink dark:text-ink-dark">{disposition}</span>
-                  <span className="font-mono text-ink-muted dark:text-ink-dark-muted">{count}</span>
+                  <span className="text-ink">{disposition}</span>
+                  <span className="font-mono text-ink-muted">{count}</span>
                 </div>
               ))}
             </div>

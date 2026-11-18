@@ -16,7 +16,7 @@ export interface RelatedOption {
 }
 
 const fieldCls =
-  "w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted";
+  "w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted";
 
 /** The New Ticket form (Vobiz-style: subject, priority, description, attachments, plus our client/category/link
  *  fields). The parent mounts it only while open, so every opening starts with a clean form. */
@@ -110,7 +110,7 @@ export function NewTicketModal({
           <button
             onClick={onClose}
             disabled={saving}
-            className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm disabled:opacity-50 dark:bg-base-dark dark:text-ink-dark-muted"
+            className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm disabled:opacity-50"
           >
             {t("common.cancel", "Cancel")}
           </button>
@@ -122,7 +122,7 @@ export function NewTicketModal({
     >
       <div className="flex flex-col gap-4">
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.table.subject", "Subject")}</label>
+          <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("campaigns.customerSupport.table.subject", "Subject")}</label>
           <input
             value={subject}
             maxLength={200}
@@ -134,15 +134,15 @@ export function NewTicketModal({
 
         <div className="grid grid-cols-3 gap-3">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.table.priority", "Priority")}</label>
+            <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("campaigns.customerSupport.table.priority", "Priority")}</label>
             <ToolbarSelect value={priority} onChange={(v) => setPriority(v as TicketPriority)} options={priorityOptions} className="w-full" />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.table.category", "Category")}</label>
+            <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("campaigns.customerSupport.table.category", "Category")}</label>
             <ToolbarSelect value={category} onChange={(v) => setCategory(v as TicketCategory)} options={categoryOptions} className="w-full" />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.table.client", "Client")}</label>
+            <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("campaigns.customerSupport.table.client", "Client")}</label>
             <ToolbarSelect
               value={client}
               onChange={setClient}
@@ -156,7 +156,7 @@ export function NewTicketModal({
         )}
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.drawer.description", "Describe your issue")}</label>
+          <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("campaigns.customerSupport.drawer.description", "Describe your issue")}</label>
           <textarea
             value={description}
             maxLength={10000}
@@ -168,7 +168,7 @@ export function NewTicketModal({
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.modal.reportedBy", "Reported By")}</label>
+          <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("campaigns.customerSupport.modal.reportedBy", "Reported By")}</label>
           <input
             value={reportedBy}
             maxLength={200}
@@ -179,7 +179,7 @@ export function NewTicketModal({
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("campaigns.customerSupport.modal.linkOptional", "Link to a Call or Agent (optional)")}</label>
+          <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("campaigns.customerSupport.modal.linkOptional", "Link to a Call or Agent (optional)")}</label>
           <div className="flex gap-2">
             <ToolbarSelect
               value={relatedType}
@@ -203,14 +203,14 @@ export function NewTicketModal({
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
+          <label className="mb-1.5 block text-xs font-medium text-ink-muted">
             {t("campaigns.customerSupport.attach.label", "Attachments")} <span className="opacity-70">({t("campaigns.customerSupport.attach.optional", "optional, max 20MB total")})</span>
           </label>
           <AttachmentPicker files={files} onChange={setFiles} />
         </div>
 
         {error && (
-          <p role="alert" className="rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-3 py-2 text-sm text-status-danger-text dark:text-status-danger">
+          <p role="alert" className="rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-3 py-2 text-sm text-status-danger-text">
             {error}
           </p>
         )}

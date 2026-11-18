@@ -27,7 +27,7 @@ export function ToolsCombinedTab({
           <McpServersSection agent={agent} onChange={onChange} />
         </section>
       </div>
-      <section className="flex min-w-0 flex-col gap-5 border-t border-ink/10 pt-6 dark:border-white/10" aria-label="Knowledge base tools">
+      <section className="flex min-w-0 flex-col gap-5 border-t border-ink/10 pt-6" aria-label="Knowledge base tools">
         <KnowledgeTab agentId={agentId} agent={agent} onChange={onChange} />
       </section>
     </div>

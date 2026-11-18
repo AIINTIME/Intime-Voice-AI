@@ -22,7 +22,7 @@ export function NumberField({
 }) {
   return (
     <div>
-      <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{label}</label>
+      <label className="mb-1.5 block text-xs font-medium text-ink-muted">{label}</label>
       <div className="relative">
         <input
           type="number"
@@ -37,10 +37,10 @@ export function NumberField({
             if (max !== undefined && v > max) v = max;
             onChange(v);
           }}
-          className="w-full rounded-xl bg-base px-3 py-2 pr-14 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+          className="w-full rounded-xl bg-base px-3 py-2 pr-14 text-sm text-ink shadow-neu-pressed outline-none"
         />
         {unit && (
-          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-ink-muted dark:text-ink-dark-muted">
+          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-ink-muted">
             {unit}
           </span>
         )}
@@ -60,11 +60,11 @@ export function OutputStat({
 }) {
   return (
     <div>
-      <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{label}</p>
+      <p className="text-xs text-ink-muted">{label}</p>
       <p
         className={cn(
-          "mt-1 font-display font-bold text-ink dark:text-ink-dark",
-          emphasis ? "text-3xl text-accent-orange-600 dark:text-accent-orange-400" : "text-2xl"
+          "mt-1 font-display font-bold text-ink",
+          emphasis ? "text-3xl text-accent-orange-600" : "text-2xl"
         )}
       >
         {value}
@@ -75,7 +75,7 @@ export function OutputStat({
 
 export function OutputCard({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-full flex-col justify-center gap-5 rounded-2xl border border-ink/10 bg-white p-5 dark:border-white/10 dark:bg-white/[0.02]">
+    <div className="flex h-full flex-col justify-center gap-5 rounded-2xl border border-ink/10 bg-white p-5">
       {children}
     </div>
   );

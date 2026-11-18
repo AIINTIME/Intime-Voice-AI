@@ -21,8 +21,6 @@
       "savedFilters": "Filtros predeterminados guardados",
       "savedFiltersHint": "Se establece como la vista predeterminada al abrir una página.",
       "newFilterPlaceholder": "Nombra un filtro guardado…",
-      "theme": "Tema",
-      "themeHint": "Se aplica de inmediato en toda la plataforma.",
       "language": "Idioma",
       "languageHint": "Se aplica de inmediato en toda la plataforma.",
       "dateFormat": "Formato de fecha",

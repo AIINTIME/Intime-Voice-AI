@@ -82,10 +82,10 @@ export function ProfileTab() {
       bodyClassName="overflow-y-auto scrollbar-thin"
     >
       <div className="flex items-center gap-4">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-settings text-lg font-semibold text-white shadow-neu-raised-sm dark:shadow-none">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-settings text-lg font-semibold text-white shadow-neu-raised-sm">
           {initials(name || user.name)}
         </div>
-        <button className="rounded-xl bg-base px-4 py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark">
+        <button className="rounded-xl bg-base px-4 py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink">
           {t("settings.profile.uploadAvatar", "Upload avatar")}
         </button>
       </div>
@@ -116,14 +116,14 @@ export function ProfileTab() {
         {user.hasPassword && (
           <button
             onClick={() => setPwOpen(true)}
-            className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark"
+            className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink"
           >
             {t("settings.profile.changePassword", "Change password")}
           </button>
         )}
       </div>
       {saveError && (
-        <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-300">
+        <p role="alert" className="mt-3 text-sm text-red-600">
           {saveError}
         </p>
       )}
@@ -139,7 +139,7 @@ export function ProfileTab() {
           <>
             <button
               onClick={closePw}
-              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink"
             >
               {t("common.cancel", "Cancel")}
             </button>
@@ -158,7 +158,7 @@ export function ProfileTab() {
             <TextInput type="password" value={confirmPw} onChange={setConfirmPw} />
           </FormField>
           {pwError && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-300">
+            <p role="alert" className="text-sm text-red-600">
               {pwError}
             </p>
           )}

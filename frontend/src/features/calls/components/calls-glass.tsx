@@ -6,13 +6,13 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
 
 export const headerButtonCls =
-  "flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-white bg-white/70 px-3.5 text-[13px] font-semibold text-ink shadow-[0_4px_12px_rgba(41,123,85,0.07)] transition-all duration-200 ease-soft hover:-translate-y-px hover:bg-white disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark dark:shadow-none dark:hover:bg-white/10";
+  "flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-white bg-white/70 px-3.5 text-[13px] font-semibold text-ink shadow-[0_4px_12px_rgba(41,123,85,0.07)] transition-all duration-200 ease-soft hover:-translate-y-px hover:bg-white disabled:opacity-50";
 
 export const headerPrimaryButtonCls =
   "flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-white/35 bg-gradient-accent px-4 text-[13px] font-semibold text-white shadow-[0_10px_22px_rgba(41,123,85,0.34),inset_0_1px_0_rgba(255,255,255,0.4)] transition-all duration-200 ease-soft [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 active:translate-y-0 active:scale-[0.98]";
 
 const panelCls =
-  "absolute z-30 rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95";
+  "absolute z-30 rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl";
 
 /** A button that opens a small glass panel; click outside or Escape closes it. */
 export function PopoverMenu({
@@ -58,8 +58,8 @@ export function MenuItem({ onClick, children, active }: { onClick: () => void; c
       className={cn(
         "flex w-full items-center justify-between gap-3 whitespace-nowrap rounded-[9px] px-2.5 py-2 text-left text-[13px] transition-colors",
         active
-          ? "bg-accent-violet-500/10 font-semibold text-accent-violet-600 dark:bg-white/10 dark:text-accent-violet-300"
-          : "text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600 dark:text-ink-dark dark:hover:bg-white/10"
+          ? "bg-accent-violet-500/10 font-semibold text-accent-violet-600"
+          : "text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
       )}
     >
       {children}
@@ -102,16 +102,16 @@ export function GlassMultiSelect({
           aria-expanded={open}
           onClick={toggle}
           className={cn(
-            "glass-pill relative flex h-11 items-center gap-2.5 rounded-[14px] text-[13.5px] font-medium text-ink dark:text-ink-dark",
-            iconOnly ? "w-11 justify-center text-accent-violet-600 dark:text-accent-violet-300" : "w-full px-3.5",
+            "glass-pill relative flex h-11 items-center gap-2.5 rounded-[14px] text-[13.5px] font-medium text-ink",
+            iconOnly ? "w-11 justify-center text-accent-violet-600" : "w-full px-3.5",
             selected.length > 0 && "border-accent-violet-500"
           )}
         >
-          {Icon && <Icon size={16} className={iconOnly ? undefined : "text-accent-violet-600 dark:text-accent-violet-300"} />}
+          {Icon && <Icon size={16} className={iconOnly ? undefined : "text-accent-violet-600"} />}
           {!iconOnly && (
             <>
               <span className="min-w-0 flex-1 truncate text-left">{summary}</span>
-              <ChevronDown size={16} className={cn("shrink-0 text-ink-muted transition-transform duration-200 dark:text-ink-dark-muted", open && "rotate-180")} />
+              <ChevronDown size={16} className={cn("shrink-0 text-ink-muted transition-transform duration-200", open && "rotate-180")} />
             </>
           )}
           {iconOnly && selected.length > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-accent-blue-500" />}
@@ -120,14 +120,14 @@ export function GlassMultiSelect({
         {() => (
           <>
             <div className="flex items-center justify-between px-2.5 pb-1 pt-1">
-              <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted dark:text-ink-dark-muted">{label}</span>
+              <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted">{label}</span>
               {selected.length > 0 && (
-                <button type="button" onClick={onClear} className="text-[11.5px] font-semibold text-accent-violet-600 hover:underline dark:text-accent-violet-300">
+                <button type="button" onClick={onClear} className="text-[11.5px] font-semibold text-accent-violet-600 hover:underline">
                   {t("calls.formControls.clear", "Clear")}
                 </button>
               )}
             </div>
-            {options.length === 0 && <p className="px-2.5 py-3 text-[13px] text-ink-muted dark:text-ink-dark-muted">{t("calls.page.noOptions", "Nothing to filter by yet.")}</p>}
+            {options.length === 0 && <p className="px-2.5 py-3 text-[13px] text-ink-muted">{t("calls.page.noOptions", "Nothing to filter by yet.")}</p>}
             {options.map((opt) => {
               const on = selected.includes(opt);
               return (
@@ -175,12 +175,12 @@ export function StatCard({
   tone: "blue" | "green" | "red" | "violet" | "amber" | "slate";
 }) {
   const tones = {
-    blue: { tile: "bg-accent-blue-500/10 text-accent-blue-600 dark:text-accent-blue-300", bars: "text-accent-blue-500" },
-    green: { tile: "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success", bars: "text-status-success" },
-    red: { tile: "bg-[#ef4444]/10 text-[#dc2626] dark:text-[#fca5a5]", bars: "text-[#ef4444]" },
-    violet: { tile: "bg-accent-violet-500/10 text-accent-violet-600 dark:text-accent-violet-300", bars: "text-accent-violet-500" },
-    amber: { tile: "bg-[#f59e0b]/[0.14] text-[#d97706] dark:text-[#fcd34d]", bars: "text-[#f59e0b]" },
-    slate: { tile: "bg-ink/[0.07] text-[#496256] dark:bg-white/10 dark:text-ink-dark-muted", bars: "text-[#62786d]" },
+    blue: { tile: "bg-accent-blue-500/10 text-accent-blue-600", bars: "text-accent-blue-500" },
+    green: { tile: "bg-status-success-bg text-status-success-text", bars: "text-status-success" },
+    red: { tile: "bg-[#ef4444]/10 text-[#dc2626]", bars: "text-[#ef4444]" },
+    violet: { tile: "bg-accent-violet-500/10 text-accent-violet-600", bars: "text-accent-violet-500" },
+    amber: { tile: "bg-[#f59e0b]/[0.14] text-[#d97706]", bars: "text-[#f59e0b]" },
+    slate: { tile: "bg-ink/[0.07] text-[#496256]", bars: "text-[#62786d]" },
   }[tone];
 
   return (
@@ -189,8 +189,8 @@ export function StatCard({
         <Icon size={26} />
       </span>
       <div className="min-w-0">
-        <p className="font-display text-[28px] font-bold leading-none tracking-[-0.02em] text-ink dark:text-ink-dark">{value}</p>
-        <p className="mt-1.5 text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{label}</p>
+        <p className="font-display text-[28px] font-bold leading-none tracking-[-0.02em] text-ink">{value}</p>
+        <p className="mt-1.5 text-[13.5px] text-ink-muted">{label}</p>
       </div>
       {series && <Sparkline values={series} className={cn("ml-auto w-[88px] shrink-0 justify-end", tones.bars)} />}
     </div>

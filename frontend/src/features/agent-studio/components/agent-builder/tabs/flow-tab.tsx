@@ -39,11 +39,11 @@ const defaultEdges: FlowEdge[] = [
 ];
 
 const nodeStyles: Record<NodeKind, string> = {
-  start: "bg-ink/10 text-ink border-ink/20 dark:bg-white/10 dark:text-ink-dark dark:border-white/20",
-  llm: "bg-accent-violet-50 text-accent-violet-700 border-accent-violet-200 dark:bg-accent-violet-500/15 dark:text-accent-violet-300 dark:border-accent-violet-500/30",
-  tool: "bg-ink/5 text-ink-muted border-ink/15 dark:bg-white/5 dark:text-ink-dark-muted dark:border-white/15",
-  transfer: "bg-accent-blue-50 text-accent-blue-700 border-accent-blue-200 dark:bg-accent-blue-500/15 dark:text-accent-blue-300 dark:border-accent-blue-500/30",
-  end: "bg-ink/10 text-ink border-ink/20 dark:bg-white/10 dark:text-ink-dark dark:border-white/20",
+  start: "bg-ink/10 text-ink border-ink/20",
+  llm: "bg-accent-violet-50 text-accent-violet-700 border-accent-violet-200",
+  tool: "bg-ink/5 text-ink-muted border-ink/15",
+  transfer: "bg-accent-blue-50 text-accent-blue-700 border-accent-blue-200",
+  end: "bg-ink/10 text-ink border-ink/20",
 };
 
 const NODE_W = 190;

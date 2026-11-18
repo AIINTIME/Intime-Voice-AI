@@ -9,7 +9,7 @@ import { scheduleCalls, type ScheduledCallResult } from "@/features/calls/api/sc
 import { useT } from "@/lib/i18n/language-provider";
 
 const inputClass =
-  "w-full rounded-lg bg-base px-3 py-2 text-sm text-ink outline-none dark:bg-white/5 dark:text-ink-dark";
+  "w-full rounded-lg bg-base px-3 py-2 text-sm text-ink outline-none";
 
 export function ScheduleCallsModal({
   open,
@@ -117,13 +117,13 @@ export function ScheduleCallsModal({
       {results ? (
         <div className="flex flex-col gap-2">
           {results.map((r) => (
-            <div key={r.contactId} className="flex items-center gap-2 rounded-lg bg-base px-3 py-2 text-sm dark:bg-white/5">
+            <div key={r.contactId} className="flex items-center gap-2 rounded-lg bg-base px-3 py-2 text-sm">
               {r.status === "failed" ? (
                 <XCircle size={15} className="shrink-0 text-status-danger" />
               ) : (
                 <CheckCircle2 size={15} className="shrink-0 text-status-success" />
               )}
-              <span className="text-ink dark:text-ink-dark">
+              <span className="text-ink">
                 {r.status === "placed" && t("calls.scheduleCallsModal.callPlaced", "Call placed")}
                 {r.status === "scheduled" && t("calls.scheduleCallsModal.callScheduled", "Call scheduled")}
                 {r.status === "failed" && (r.error ?? t("calls.scheduleCallsModal.callFailed", "Failed"))}
@@ -134,13 +134,13 @@ export function ScheduleCallsModal({
       ) : (
         <div className="flex flex-col gap-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
+            <label className="mb-1 block text-xs font-medium text-ink-muted">
               {t("calls.scheduleCallsModal.selectedContacts", "Selected Contacts")} ({contactIds.length})
             </label>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
+            <label className="mb-1 block text-xs font-medium text-ink-muted">
               {t("calls.scheduleCallsModal.selectAgent", "Select Agent")}
             </label>
             <select className={inputClass} value={agentId} onChange={(e) => setAgentId(e.target.value)}>
@@ -153,13 +153,13 @@ export function ScheduleCallsModal({
             </select>
           </div>
 
-          <div className="flex items-center justify-between rounded-lg bg-base px-3 py-2.5 dark:bg-white/5">
-            <span className="text-sm font-medium text-ink dark:text-ink-dark">
+          <div className="flex items-center justify-between rounded-lg bg-base px-3 py-2.5">
+            <span className="text-sm font-medium text-ink">
               {t("calls.scheduleCallsModal.scheduleImmediately", "Schedule calls immediately")}
             </span>
             <button
               onClick={() => setImmediate((v) => !v)}
-              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${immediate ? "bg-accent-blue-500" : "bg-ink/15 dark:bg-white/15"}`}
+              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${immediate ? "bg-accent-blue-500" : "bg-ink/15"}`}
             >
               <span
                 className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${immediate ? "translate-x-4" : "translate-x-0.5"}`}
@@ -170,13 +170,13 @@ export function ScheduleCallsModal({
           {!immediate && (
             <div className="flex gap-3">
               <div className="flex-1">
-                <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
+                <label className="mb-1 block text-xs font-medium text-ink-muted">
                   {t("calls.scheduleCallsModal.date", "Date")}
                 </label>
                 <input type="date" className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} />
               </div>
               <div className="flex-1">
-                <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
+                <label className="mb-1 block text-xs font-medium text-ink-muted">
                   {t("calls.scheduleCallsModal.time", "Time")}
                 </label>
                 <input type="time" className={inputClass} value={time} onChange={(e) => setTime(e.target.value)} />

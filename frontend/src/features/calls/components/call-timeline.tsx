@@ -40,11 +40,11 @@ function Lane({
 }) {
   return (
     <div className="flex items-stretch gap-3">
-      <div className="flex w-[68px] shrink-0 items-center gap-1.5 text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted">
+      <div className="flex w-[68px] shrink-0 items-center gap-1.5 text-[11px] font-medium text-ink-muted">
         <Icon size={12} className="shrink-0" />
         <span className="truncate">{label}</span>
       </div>
-      <div className="relative h-8 min-w-0 flex-1 overflow-hidden rounded-md bg-ink/[0.03] dark:bg-white/[0.03]">{children}</div>
+      <div className="relative h-8 min-w-0 flex-1 overflow-hidden rounded-md bg-ink/[0.03]">{children}</div>
     </div>
   );
 }
@@ -114,20 +114,20 @@ export function CallTimeline({
   const eventTicks = events.filter((e) => e.lane === "events");
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+    <div className="flex flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed">
       <div className="flex items-center justify-between">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
           {t("calls.detailDrawer.timeline", "Timeline")}
         </h4>
         <div className="flex items-center gap-2">
           <button
             onClick={() => waveRef.current?.playPause()}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-accent text-white dark:shadow-none"
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-accent text-white"
             aria-label={playing ? "Pause" : "Play"}
           >
             {playing ? <Pause size={12} /> : <Play size={12} className="ml-0.5" />}
           </button>
-          <span className="font-mono text-[11px] text-ink-muted dark:text-ink-dark-muted">
+          <span className="font-mono text-[11px] text-ink-muted">
             {fmtTime(currentTime)} / {fmtTime(duration)}
           </span>
         </div>
@@ -203,19 +203,19 @@ export function CallTimeline({
       </div>
 
       {selected && (
-        <div className="rounded-lg bg-ink/[0.03] p-3 dark:bg-white/[0.03]">
+        <div className="rounded-lg bg-ink/[0.03] p-3">
           <div className="mb-1 flex items-center justify-between">
-            <p className="text-xs font-semibold text-ink dark:text-ink-dark">
+            <p className="text-xs font-semibold text-ink">
               {fmtTime(selected.start)} · {selected.type}
             </p>
             <button
               onClick={() => setSelected(null)}
-              className="text-[11px] text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+              className="text-[11px] text-ink-muted hover:text-ink"
             >
               {t("common.close", "Close")}
             </button>
           </div>
-          <pre className="scrollbar-thin max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-ink-muted dark:text-ink-dark-muted">
+          <pre className="scrollbar-thin max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-ink-muted">
             {JSON.stringify(selected, null, 2)}
           </pre>
         </div>

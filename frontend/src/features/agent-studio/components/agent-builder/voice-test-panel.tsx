@@ -95,7 +95,7 @@ export function VoiceTestPanel({ agentId }: { agentId: string }) {
     <div className="flex flex-1 flex-col items-center justify-center gap-6 p-6">
       <div
         className={cn(
-          "flex h-24 w-24 items-center justify-center rounded-full bg-gradient-accent text-white shadow-neu-raised-sm transition-transform dark:shadow-none",
+          "flex h-24 w-24 items-center justify-center rounded-full bg-gradient-accent text-white shadow-neu-raised-sm transition-transform",
           agentSpeaking && status === "live" && "scale-110"
         )}
       >
@@ -103,7 +103,7 @@ export function VoiceTestPanel({ agentId }: { agentId: string }) {
       </div>
 
       <div className="text-center">
-        <p className="font-display text-base font-semibold text-ink dark:text-ink-dark">
+        <p className="font-display text-base font-semibold text-ink">
           {status === "idle" && t("agentStudio.builder.testAgent.voiceIdle", "Start a voice conversation with this agent")}
           {status === "connecting" && t("agentStudio.builder.testAgent.voiceConnecting", "Connecting…")}
           {status === "waiting" && t("agentStudio.builder.testAgent.voiceWaiting", "Waiting for agent…")}
@@ -112,26 +112,26 @@ export function VoiceTestPanel({ agentId }: { agentId: string }) {
           {status === "error" && t("agentStudio.builder.testAgent.voiceError", "Something went wrong")}
         </p>
         {status === "live" && (
-          <p className="mt-1 font-mono text-xs text-ink-muted dark:text-ink-dark-muted">
+          <p className="mt-1 font-mono text-xs text-ink-muted">
             {mm}:{ss}
           </p>
         )}
         {status === "idle" && (
-          <p className="mt-1 max-w-xs text-xs text-ink-muted dark:text-ink-dark-muted">
+          <p className="mt-1 max-w-xs text-xs text-ink-muted">
             {t(
               "agentStudio.builder.testAgent.voiceHint",
               "No phone number is called — this runs the real voice pipeline (speech, thinking, voice) right here in your browser."
             )}
           </p>
         )}
-        {error && <p className="mt-2 text-xs text-status-danger-text dark:text-status-danger">{error}</p>}
+        {error && <p className="mt-2 text-xs text-status-danger-text">{error}</p>}
       </div>
 
       <div className="flex items-center gap-3">
         {status === "idle" || status === "ended" || status === "error" ? (
           <button
             onClick={startCall}
-            className="flex items-center gap-2 rounded-full bg-gradient-accent px-6 py-3 text-sm font-semibold text-white shadow-neu-raised-sm hover:brightness-95 dark:shadow-none"
+            className="flex items-center gap-2 rounded-full bg-gradient-accent px-6 py-3 text-sm font-semibold text-white shadow-neu-raised-sm hover:brightness-95"
           >
             <Phone size={16} />
             {t("agentStudio.builder.testAgent.voiceStart", "Start Call")}
@@ -141,7 +141,7 @@ export function VoiceTestPanel({ agentId }: { agentId: string }) {
             <button
               onClick={toggleMic}
               disabled={status !== "live" && status !== "waiting"}
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-ink/5 text-ink hover:bg-ink/10 disabled:opacity-40 dark:bg-white/10 dark:text-ink-dark dark:hover:bg-white/20"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-ink/5 text-ink hover:bg-ink/10 disabled:opacity-40"
               aria-label={micMuted ? "Unmute" : "Mute"}
             >
               {micMuted ? <MicOff size={16} /> : <Mic size={16} />}

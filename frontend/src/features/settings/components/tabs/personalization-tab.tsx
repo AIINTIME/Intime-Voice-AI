@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useTheme } from "next-themes";
-import { Plus, X, Sun, Moon, MonitorSmartphone } from "lucide-react";
+import { useState } from "react";
+import { Plus, X } from "lucide-react";
 import { FormField, Select } from "@/features/settings/components/form-field";
 import { SettingsSection, SaveButton } from "@/features/settings/components/settings-section";
 import { cn } from "@/lib/utils";
@@ -10,22 +9,12 @@ import { personalizationPreference, tabGroupOptions, dateFormatOptions } from "@
 import { useLanguage, useT } from "@/lib/i18n/language-provider";
 import { languageOptions, type Locale } from "@/lib/i18n/config";
 
-const themeOptions = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: MonitorSmartphone },
-] as const;
-
 export function PersonalizationTab() {
   const [landing, setLanding] = useState(personalizationPreference.defaultLandingTabGroup);
   const [density, setDensity] = useState(personalizationPreference.defaultTableDensity);
   const [filters, setFilters] = useState(personalizationPreference.savedFilterDefaults);
   const [newFilter, setNewFilter] = useState("");
   const [saved, setSaved] = useState(false);
-
-  const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
 
   const { locale, setLocale } = useLanguage();
   const t = useT();
@@ -73,7 +62,7 @@ export function PersonalizationTab() {
             label={t("settings.personalization.density", "Default Table Density")}
             hint={t("settings.personalization.densityHint", "Applies platform-wide for this user.")}
           >
-            <div className="flex w-fit gap-1 rounded-xl bg-base p-1 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+            <div className="flex w-fit gap-1 rounded-xl bg-base p-1 shadow-neu-pressed">
               {(["comfortable", "dense"] as const).map((d) => (
                 <button
                   key={d}
@@ -81,8 +70,8 @@ export function PersonalizationTab() {
                   className={cn(
                     "rounded-lg px-3.5 py-1.5 text-sm font-medium capitalize transition-all duration-200 ease-soft",
                     density === d
-                      ? "bg-gradient-settings text-white shadow-neu-raised-sm dark:shadow-none"
-                      : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+                      ? "bg-gradient-settings text-white shadow-neu-raised-sm"
+                      : "text-ink-muted hover:text-ink"
                   )}
                 >
                   {t(`settings.personalization.density.${d}`, d)}
@@ -102,11 +91,11 @@ export function PersonalizationTab() {
               {filters.map((f) => (
                 <div
                   key={f.id}
-                  className="flex items-center justify-between rounded-lg bg-base px-3 py-2 text-sm text-ink shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-raised-dark"
+                  className="flex items-center justify-between rounded-lg bg-base px-3 py-2 text-sm text-ink shadow-neu-raised-sm"
                 >
                   {f.name}
                   <button onClick={() => removeFilter(f.id)} aria-label={`${t("common.remove", "Remove")} ${f.name}`}>
-                    <X size={13} className="text-ink-muted hover:text-status-danger dark:text-ink-dark-muted" />
+                    <X size={13} className="text-ink-muted hover:text-status-danger" />
                   </button>
                 </div>
               ))}
@@ -115,11 +104,11 @@ export function PersonalizationTab() {
                   value={newFilter}
                   onChange={(e) => setNewFilter(e.target.value)}
                   placeholder={t("settings.personalization.newFilterPlaceholder", "Name a saved filter…")}
-                  className="flex-1 rounded-xl bg-base px-3.5 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
+                  className="flex-1 rounded-xl bg-base px-3.5 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
                 />
                 <button
                   onClick={addFilter}
-                  className="flex shrink-0 items-center gap-1 rounded-xl bg-base px-3 py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark"
+                  className="flex shrink-0 items-center gap-1 rounded-xl bg-base px-3 py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink"
                 >
                   <Plus size={13} /> {t("common.add", "Add")}
                 </button>
@@ -128,30 +117,7 @@ export function PersonalizationTab() {
           </FormField>
         </div>
 
-        <div className="flex flex-col gap-5 lg:border-l lg:border-ink/10 lg:pl-10 lg:dark:border-white/10">
-          <FormField
-            label={t("settings.personalization.theme", "Theme")}
-            hint={t("settings.personalization.themeHint", "Applies immediately across the platform.")}
-          >
-            <div className="flex w-fit gap-1 rounded-xl bg-base p-1 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
-              {themeOptions.map(({ value, label, icon: Icon }) => (
-                <button
-                  key={value}
-                  onClick={() => setTheme(value)}
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all duration-200 ease-soft",
-                    mounted && theme === value
-                      ? "bg-gradient-settings text-white shadow-neu-raised-sm dark:shadow-none"
-                      : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
-                  )}
-                >
-                  <Icon size={14} />
-                  {t(`settings.personalization.theme.${value}`, label)}
-                </button>
-              ))}
-            </div>
-          </FormField>
-
+        <div className="flex flex-col gap-5 lg:border-l lg:border-ink/10 lg:pl-10">
           <FormField
             label={t("settings.personalization.language", "Language")}
             hint={t(
@@ -175,7 +141,7 @@ export function PersonalizationTab() {
           </FormField>
 
           <FormField label={t("settings.personalization.timeFormat", "Time Format")}>
-            <div className="flex w-fit gap-1 rounded-xl bg-base p-1 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+            <div className="flex w-fit gap-1 rounded-xl bg-base p-1 shadow-neu-pressed">
               {(["12-hour", "24-hour"] as const).map((tf) => (
                 <button
                   key={tf}
@@ -183,8 +149,8 @@ export function PersonalizationTab() {
                   className={cn(
                     "rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all duration-200 ease-soft",
                     timeFormat === tf
-                      ? "bg-gradient-settings text-white shadow-neu-raised-sm dark:shadow-none"
-                      : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+                      ? "bg-gradient-settings text-white shadow-neu-raised-sm"
+                      : "text-ink-muted hover:text-ink"
                   )}
                 >
                   {t(`settings.personalization.timeFormat.${tf}`, tf)}

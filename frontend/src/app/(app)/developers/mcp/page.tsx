@@ -23,11 +23,11 @@ import {
 
 // One icon + colour per tool group.
 const groupVisuals: Record<string, { icon: typeof Phone; tile: string }> = {
-  calls: { icon: Phone, tile: "bg-accent-blue-500/10 text-accent-blue-600 dark:text-accent-blue-300" },
-  contacts: { icon: Users, tile: "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success" },
-  campaigns: { icon: Megaphone, tile: "bg-accent-violet-500/10 text-accent-violet-600 dark:text-accent-violet-300" },
-  agents: { icon: BarChart3, tile: "bg-[#f59e0b]/[0.14] text-[#d97706] dark:text-[#fcd34d]" },
-  compliance: { icon: ShieldAlert, tile: "bg-[#ef4444]/10 text-[#dc2626] dark:text-[#fca5a5]" },
+  calls: { icon: Phone, tile: "bg-accent-blue-500/10 text-accent-blue-600" },
+  contacts: { icon: Users, tile: "bg-status-success-bg text-status-success-text" },
+  campaigns: { icon: Megaphone, tile: "bg-accent-violet-500/10 text-accent-violet-600" },
+  agents: { icon: BarChart3, tile: "bg-[#f59e0b]/[0.14] text-[#d97706]" },
+  compliance: { icon: ShieldAlert, tile: "bg-[#ef4444]/10 text-[#dc2626]" },
 };
 
 function clientInitials(label: string) {
@@ -139,36 +139,28 @@ export default function McpPage() {
 
   return (
     <>
-      <DevelopersPageHeader
-        icon={<Boxes size={24} />}
-        title={t("developers.mcp.title", "MCP")}
-        subtitle={t("developers.mcp.pageSubtitle", "Configure Model Context Protocol to connect InTime with external tools and data sources.")}
-      />
+      <DevelopersPageHeader />
 
       <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {/* ---- server banner ---- */}
         <section className="glass-card flex items-center gap-4 p-5">
-          <span className="glass-tile flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-accent-blue-600 dark:text-accent-blue-300">
+          <span className="glass-tile flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-accent-blue-600">
             <Boxes size={26} />
           </span>
           <div className="min-w-0">
-            <h3 className="font-display text-[19px] font-bold tracking-[-0.01em] text-ink dark:text-ink-dark">{t("developers.mcp.serverBanner.title", "VoiceOps MCP Server")}</h3>
-            <p className="mt-1 text-[13.5px] leading-relaxed text-ink-muted dark:text-ink-dark-muted">
+            <h3 className="font-display text-[19px] font-bold tracking-[-0.01em] text-ink">{t("developers.mcp.serverBanner.title", "VoiceOps MCP Server")}</h3>
+            <p className="mt-1 text-[13.5px] leading-relaxed text-ink-muted">
               {t("developers.mcp.serverBanner.descriptionPrefix", "This is VoiceOps")} <em>{t("developers.mcp.serverBanner.actingAs", "acting as")}</em>{" "}
               {t(
                 "developers.mcp.serverBanner.descriptionMiddle",
-                "an MCP server so tools like Claude Code and Antigravity can query live platform data directly. Not to be confused with"
-              )}{" "}
-              <Link href="/agent-studio/mcps" className="font-semibold text-accent-blue-600 hover:underline dark:text-accent-blue-300">
-                {t("developers.mcp.serverBanner.agentStudioMcpsLink", "Agent Studio → MCPs")}
-              </Link>
-              {t("developers.mcp.serverBanner.descriptionSuffix", ", which is a registry of external MCP servers your agents call out to.")}
+                "an MCP server so tools like Claude Code and Antigravity can query live platform data directly."
+              )}
             </p>
           </div>
         </section>
 
         {loadError && (
-          <p role="alert" className="glass-card px-5 py-4 text-sm text-status-danger-text dark:text-status-danger">
+          <p role="alert" className="glass-card px-5 py-4 text-sm text-status-danger-text">
             {loadError}
           </p>
         )}
@@ -177,7 +169,7 @@ export default function McpPage() {
         {config && (
           <>
             {actionError && (
-              <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-[13px] text-status-danger-text dark:text-status-danger">
+              <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-[13px] text-status-danger-text">
                 {actionError}
               </p>
             )}
@@ -186,20 +178,20 @@ export default function McpPage() {
             {fresh && (
               <section className="glass-card flex flex-col gap-4 border-[#f59e0b]/40 p-5">
                 <div className="flex items-start gap-3">
-                  <AlertTriangle size={18} className="mt-0.5 shrink-0 text-[#d97706] dark:text-[#fcd34d]" />
-                  <p className="text-[13.5px] font-medium text-[#b45309] dark:text-[#fcd34d]">
+                  <AlertTriangle size={18} className="mt-0.5 shrink-0 text-[#d97706]" />
+                  <p className="text-[13.5px] font-medium text-[#b45309]">
                     {t("developers.mcp.newToken.warning", "Copy this token now — it's shown only once and can't be recovered. If you lose it, rotate it to get a new one.")}{" "}
                     <strong>({fresh.name})</strong>
                   </p>
                 </div>
                 <CodeBlock value={fresh.token} icon={<KeyRound size={17} />} className="py-3" />
                 <div>
-                  <p className="mb-1.5 text-[13px] font-semibold text-ink dark:text-ink-dark">{t("developers.mcp.connectClaude", "Connect Claude Code")}</p>
+                  <p className="mb-1.5 text-[13px] font-semibold text-ink">{t("developers.mcp.connectClaude", "Connect Claude Code")}</p>
                   <CodeBlock value={claudeCommand} className="py-3" />
                 </div>
                 <div>
-                  <p className="mb-1.5 text-[13px] font-semibold text-ink dark:text-ink-dark">{t("developers.mcp.connectOther", "Or add this to another MCP client's config")}</p>
-                  <pre className="scrollbar-thin max-h-48 overflow-auto rounded-[12px] border border-white bg-white/70 p-3 font-mono text-[12px] text-ink dark:border-white/10 dark:bg-white/[0.05] dark:text-ink-dark">
+                  <p className="mb-1.5 text-[13px] font-semibold text-ink">{t("developers.mcp.connectOther", "Or add this to another MCP client's config")}</p>
+                  <pre className="scrollbar-thin max-h-48 overflow-auto rounded-[12px] border border-white bg-white/70 p-3 font-mono text-[12px] text-ink">
                     {jsonConfig}
                   </pre>
                 </div>
@@ -213,9 +205,9 @@ export default function McpPage() {
 
             {/* ---- endpoint ---- */}
             <section className="glass-card p-5">
-              <p className="mb-2.5 text-[14px] font-semibold text-ink dark:text-ink-dark">{t("developers.mcp.serverEndpointLabel", "Server Endpoint")}</p>
+              <p className="mb-2.5 text-[14px] font-semibold text-ink">{t("developers.mcp.serverEndpointLabel", "Server Endpoint")}</p>
               <CodeBlock value={config.endpointUrl} icon={<Link2 size={17} />} className="py-3" />
-              <p className="mt-2 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+              <p className="mt-2 text-[12.5px] text-ink-muted">
                 {t("developers.mcp.serverEndpoint", "Server endpoint — paste this into your MCP client config")}
                 {!config.endpointUrl.startsWith("https://") && ` · ${t("developers.mcp.localOnly", "reachable only from this network until the backend has a public https address")}`}
               </p>
@@ -225,8 +217,8 @@ export default function McpPage() {
             <section className="glass-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-display text-[19px] font-bold tracking-[-0.01em] text-ink dark:text-ink-dark">{t("developers.mcp.connections", "Connections")}</h3>
-                  <p className="mt-0.5 text-[13px] text-ink-muted dark:text-ink-dark-muted">
+                  <h3 className="font-display text-[19px] font-bold tracking-[-0.01em] text-ink">{t("developers.mcp.connections", "Connections")}</h3>
+                  <p className="mt-0.5 text-[13px] text-ink-muted">
                     {t(
                       "developers.mcp.connectionsHint",
                       "One connection per person or tool. Each has its own token and only the data groups you tick — enforced on the server, and changes apply on its next call."
@@ -239,7 +231,7 @@ export default function McpPage() {
               </div>
 
               {active.length === 0 ? (
-                <p className="py-8 text-center text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+                <p className="py-8 text-center text-[13.5px] text-ink-muted">
                   {t("developers.mcp.noConnections", "No connections yet — MCP is closed to everyone. Create one to let a tool in.")}
                 </p>
               ) : (
@@ -252,9 +244,9 @@ export default function McpPage() {
 
               {revoked.length > 0 && (
                 <details className="mt-4">
-                  <summary className="cursor-pointer text-[13px] font-semibold text-status-danger-text dark:text-status-danger">
+                  <summary className="cursor-pointer text-[13px] font-semibold text-status-danger-text">
                     {t("developers.mcp.revokedConnections", "Revoked connections")} ({revoked.length}) —{" "}
-                    <span className="font-normal text-ink-muted dark:text-ink-dark-muted">{t("developers.mcp.revokedHint", "can no longer connect; kept for the audit trail")}</span>
+                    <span className="font-normal text-ink-muted">{t("developers.mcp.revokedHint", "can no longer connect; kept for the audit trail")}</span>
                   </summary>
                   <div className="mt-3 flex flex-col gap-3 opacity-70">
                     {revoked.map((c) => (
@@ -268,12 +260,12 @@ export default function McpPage() {
             {/* ---- connected clients ---- */}
             <section className="glass-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="font-display text-[19px] font-bold tracking-[-0.01em] text-ink dark:text-ink-dark">{t("developers.mcp.connectedClients", "Connected Clients")}</h3>
+                <h3 className="font-display text-[19px] font-bold tracking-[-0.01em] text-ink">{t("developers.mcp.connectedClients", "Connected Clients")}</h3>
                 <div className="flex items-center gap-4 text-[13px]">
-                  <Link href="/evaluations/audit-logs" className="flex items-center gap-1 font-semibold text-accent-blue-600 hover:underline dark:text-accent-blue-300">
+                  <Link href="/evaluations/audit-logs" className="flex items-center gap-1 font-semibold text-accent-blue-600 hover:underline">
                     {t("developers.mcp.fullTrailLink", "Full trail in Audit Logs")} <ArrowUpRight size={13} />
                   </Link>
-                  <span className="flex items-center gap-2 text-ink-muted dark:text-ink-dark-muted">
+                  <span className="flex items-center gap-2 text-ink-muted">
                     <span className={cn("h-2 w-2 rounded-full", clientCount > 0 ? "bg-status-success" : "bg-ink-muted")} />
                     {clientCount} {clientCount === 1 ? t("developers.mcp.clientSeen", "client seen in the last 7 days") : t("developers.mcp.clientsSeen", "clients seen in the last 7 days")}
                   </span>
@@ -281,21 +273,21 @@ export default function McpPage() {
               </div>
 
               {clientCount === 0 ? (
-                <p className="py-8 text-center text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{t("developers.mcp.table.empty", "No clients have used the MCP server yet.")}</p>
+                <p className="py-8 text-center text-[13.5px] text-ink-muted">{t("developers.mcp.table.empty", "No clients have used the MCP server yet.")}</p>
               ) : (
                 <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
                   {config.clients.map((c) => (
-                    <div key={c.label} className="flex items-center gap-4 rounded-[16px] border border-white bg-white/55 p-4 dark:border-white/10 dark:bg-white/[0.04]">
+                    <div key={c.label} className="flex items-center gap-4 rounded-[16px] border border-white bg-white/55 p-4">
                       <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] text-[14px] font-bold", avatarTone(c.label))}>{clientInitials(c.label)}</span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[14.5px] font-bold text-ink dark:text-ink-dark" title={c.label}>
+                        <p className="truncate text-[14.5px] font-bold text-ink" title={c.label}>
                           {c.label}
                         </p>
-                        <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                        <p className="text-[12.5px] text-ink-muted">
                           {t("developers.mcp.lastActive", "Last active")} {fmtRelative(c.lastConnectedAt)}
                         </p>
                       </div>
-                      <span className="shrink-0 rounded-full border border-accent-blue-500/25 bg-accent-blue-500/10 px-3 py-1 text-[12px] font-semibold text-accent-blue-700 dark:text-accent-blue-300">
+                      <span className="shrink-0 rounded-full border border-accent-blue-500/25 bg-accent-blue-500/10 px-3 py-1 text-[12px] font-semibold text-accent-blue-700">
                         {c.toolCalls7d} {t("developers.mcp.toolCalls7d", "tool calls (7d)")}
                       </span>
                     </div>
@@ -352,27 +344,27 @@ export default function McpPage() {
                     "flex items-center gap-3 rounded-[12px] border px-3 py-2.5 text-left transition-colors",
                     on
                       ? "border-accent-violet-500/45 bg-accent-blue-500/10"
-                      : "border-white bg-white/60 hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+                      : "border-white bg-white/60 hover:bg-white"
                   )}
                 >
-                  <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-md border", on ? "border-transparent bg-gradient-accent text-white" : "border-accent-violet-500/30 bg-white/80 dark:bg-white/10")}>
+                  <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-md border", on ? "border-transparent bg-gradient-accent text-white" : "border-accent-violet-500/30 bg-white/80")}>
                     {on && <Check size={13} strokeWidth={3} />}
                   </span>
                   <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px]", visual.tile)}>
                     <Icon size={17} />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[13.5px] font-bold text-ink dark:text-ink-dark">{g.label}</span>
-                    <span className="block text-[12px] text-ink-muted dark:text-ink-dark-muted">{g.description}</span>
+                    <span className="block text-[13.5px] font-bold text-ink">{g.label}</span>
+                    <span className="block text-[12px] text-ink-muted">{g.description}</span>
                   </span>
                 </button>
               );
             })}
           </div>
-          <p className="mt-2 text-[12px] text-ink-muted dark:text-ink-dark-muted">{t("developers.mcp.noGroupsHint", "Nothing ticked = the connection can connect but read nothing.")}</p>
+          <p className="mt-2 text-[12px] text-ink-muted">{t("developers.mcp.noGroupsHint", "Nothing ticked = the connection can connect but read nothing.")}</p>
         </FormField>
         {actionError && (
-          <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text dark:text-status-danger">
+          <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text">
             {actionError}
           </p>
         )}
@@ -386,7 +378,7 @@ export default function McpPage() {
         title={t("developers.mcp.rotateModal.title", "Rotate token")}
         footer={<DialogFooter danger onCancel={() => setRotateTarget(null)} onConfirm={handleRotate} saving={busy} confirmLabel={t("developers.mcp.rotateToken", "Rotate token")} />}
       >
-        <p className="text-[14px] text-ink dark:text-ink-dark">
+        <p className="text-[14px] text-ink">
           {t("developers.mcp.rotateModal.warningPrefix", "The old token is invalidated immediately.")} <strong>{rotateTarget?.name}</strong>{" "}
           {t("developers.mcp.rotateModal.warningSuffix", "will fail on its next call until its client is updated with the new token. Other connections are not affected.")}
         </p>
@@ -400,7 +392,7 @@ export default function McpPage() {
         title={t("developers.mcp.revokeModal.title", "Revoke connection")}
         footer={<DialogFooter danger onCancel={() => setRevokeTarget(null)} onConfirm={handleRevoke} saving={busy} confirmLabel={t("developers.mcp.revoke", "Revoke")} />}
       >
-        <p className="text-[14px] text-ink dark:text-ink-dark">
+        <p className="text-[14px] text-ink">
           <strong>{revokeTarget?.name}</strong>{" "}
           {t("developers.mcp.revokeModal.body", "will be cut off immediately, even if it is connected right now. This cannot be undone - create a new connection to let it back in.")}
         </p>
@@ -424,18 +416,18 @@ function ConnectionRow({
 }) {
   const t = useT();
   return (
-    <div className="flex flex-wrap items-center gap-4 rounded-[16px] border border-white bg-white/55 p-4 dark:border-white/10 dark:bg-white/[0.04]">
+    <div className="flex flex-wrap items-center gap-4 rounded-[16px] border border-white bg-white/55 p-4">
       <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] text-[14px] font-bold", avatarTone(c.name))}>{clientInitials(c.name)}</span>
       <div className="min-w-0 flex-1 basis-60">
-        <p className="flex items-center gap-2 text-[14.5px] font-bold text-ink dark:text-ink-dark" title={c.name}>
+        <p className="flex items-center gap-2 text-[14.5px] font-bold text-ink" title={c.name}>
           <span className="truncate">{c.name}</span>
           {c.status === "revoked" && (
-            <span className="shrink-0 rounded-full border border-[#ef4444]/30 bg-[#ef4444]/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-status-danger-text dark:text-status-danger">
+            <span className="shrink-0 rounded-full border border-[#ef4444]/30 bg-[#ef4444]/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-status-danger-text">
               {t("developers.mcp.revokedBadge", "Revoked")}
             </span>
           )}
         </p>
-        <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+        <p className="text-[12.5px] text-ink-muted">
           {c.status === "revoked" ? (
             <span className="line-through">
               <code className="font-mono">{c.tokenPrefix}················</code>
@@ -452,7 +444,7 @@ function ConnectionRow({
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {c.groups.length === 0 ? (
-            <span className="rounded-full border border-[#f59e0b]/30 bg-[#f59e0b]/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-[#b45309] dark:text-[#fcd34d]">
+            <span className="rounded-full border border-[#f59e0b]/30 bg-[#f59e0b]/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-[#b45309]">
               {t("developers.mcp.noAccess", "No data access")}
             </span>
           ) : (
@@ -460,7 +452,7 @@ function ConnectionRow({
               <span
                 key={g}
                 className={cn(
-                  "rounded-full border border-accent-blue-500/25 bg-accent-blue-500/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-accent-blue-700 dark:text-accent-blue-300",
+                  "rounded-full border border-accent-blue-500/25 bg-accent-blue-500/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-accent-blue-700",
                   c.status === "revoked" && "line-through opacity-60"
                 )}
               >
@@ -478,7 +470,7 @@ function ConnectionRow({
           <button type="button" onClick={onRotate} className={glassButtonCls}>
             <RotateCw size={14} /> {t("developers.mcp.rotate", "Rotate")}
           </button>
-          <button type="button" onClick={onRevoke} className={cn(glassButtonCls, "text-status-danger-text dark:text-status-danger")}>
+          <button type="button" onClick={onRevoke} className={cn(glassButtonCls, "text-status-danger-text")}>
             <ShieldX size={14} /> {t("developers.mcp.revoke", "Revoke")}
           </button>
         </div>

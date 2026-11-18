@@ -14,7 +14,7 @@ const blocks: { key: ProviderCategory; labelKey: string; label: string }[] = [
 
 function ProviderChip({ children }: { children: string }) {
   return (
-    <span className="inline-flex items-center rounded-full bg-accent-teal-50 px-2.5 py-1 text-[11px] font-semibold text-accent-teal-700 dark:bg-accent-teal-500/15 dark:text-accent-teal-300">
+    <span className="inline-flex items-center rounded-full bg-accent-teal-50 px-2.5 py-1 text-[11px] font-semibold text-accent-teal-700">
       {children}
     </span>
   );
@@ -44,10 +44,10 @@ export function ModelAiTab() {
         {blocks.map((block) => (
           <div
             key={block.key}
-            className="rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark"
+            className="rounded-xl bg-base p-4 shadow-neu-pressed"
           >
             <div className="mb-3 flex items-center gap-2">
-              <h4 className="text-sm font-semibold text-ink dark:text-ink-dark">{t(block.labelKey, block.label)}</h4>
+              <h4 className="text-sm font-semibold text-ink">{t(block.labelKey, block.label)}</h4>
               <ProviderChip>{prefs[block.key].primary}</ProviderChip>
             </div>
             <div className="grid max-w-xl grid-cols-2 gap-4">
@@ -69,7 +69,7 @@ export function ModelAiTab() {
           </div>
         ))}
 
-        <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+        <p className="text-xs text-ink-muted">
           {t("settings.modelAi.inheritNote", "New agents inherit these defaults. Change per-agent in Agent Studio if needed.")}
         </p>
 

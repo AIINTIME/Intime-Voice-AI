@@ -66,21 +66,13 @@ export function Sidebar() {
       >
         {!collapsed && (
           <div className="relative h-12 w-[166px] shrink-0">
-            {/* The green Hi & Hello logo, as on the website. It comes in two versions: dark lettering for the light theme, light lettering for the dark one. */}
+            {/* The green Hi & Hello logo, as on the website. */}
             <Image
               src="/brand/hi-hello-logo-nav.png"
               alt="Hi & Hello"
               fill
               sizes="166px"
-              className="object-contain object-left dark:hidden"
-              priority
-            />
-            <Image
-              src="/brand/hi-hello-logo-footer.png"
-              alt="Hi & Hello"
-              fill
-              sizes="166px"
-              className="hidden object-contain object-left dark:block"
+              className="object-contain object-left"
               priority
             />
           </div>
@@ -102,11 +94,11 @@ export function Sidebar() {
         {navSections.map((group) => (
           <div key={group.section} className="flex flex-col gap-0.5">
             {!collapsed && (
-              <p className="px-3 pb-1 pt-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted dark:text-ink-dark-muted">
+              <p className="px-3 pb-1 pt-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
                 {sectionLabel(group.section)}
               </p>
             )}
-            {collapsed && <hr className="mx-2 my-1.5 border-0 border-t border-accent-violet-500/15 first:hidden dark:border-white/10" />}
+            {collapsed && <hr className="mx-2 my-1.5 border-0 border-t border-accent-violet-500/15 first:hidden" />}
             <ul className="flex flex-col gap-0.5">
               {group.items.map((item) => {
                 const href = "href" in item ? item.href : item.children[0].href;
@@ -121,7 +113,7 @@ export function Sidebar() {
                       aria-current={active ? "page" : undefined}
                       className={cn("nav-item", collapsed && "justify-center !px-0 !py-[11px]", active && "is-active")}
                     >
-                      <Icon size={19} strokeWidth={1.9} className={cn(active && "text-accent-violet-500 dark:text-accent-violet-300")} />
+                      <Icon size={19} strokeWidth={1.9} className={cn(active && "text-accent-violet-500")} />
                       {!collapsed && <span className="flex-1 truncate">{navLabel(item.label)}</span>}
                     </Link>
                   </li>

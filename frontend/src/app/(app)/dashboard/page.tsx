@@ -575,7 +575,7 @@ function TopAgents({ items, t }: { items: AgentLeaderboardItem[]; t: TFn }) {
         </select>
       </div>
       {ranked.length === 0 ? (
-        <p className="px-1 py-4 text-[13px] text-ink-muted dark:text-ink-dark-muted">{t("dashboard.top.empty", "No outbound calls yet for the selected filters.")}</p>
+        <p className="px-1 py-4 text-[13px] text-ink-muted">{t("dashboard.top.empty", "No outbound calls yet for the selected filters.")}</p>
       ) : (
         <ol className="rank-list">
           {ranked.map((a, i) => {
@@ -613,9 +613,9 @@ const SEVERITY_TONE = { High: "red", Medium: "orange", Low: "blue" } as const;
 const SEVERITY_ICON = { High: "CircleAlert", Medium: "TriangleAlert", Low: "Info" } as const;
 const SEVERITY_I18N = { High: "dashboard.alerts.high", Medium: "dashboard.alerts.medium", Low: "dashboard.alerts.low" } as const;
 const MODAL_BADGE_CLS = {
-  red: "bg-red-500/15 text-red-600 dark:text-red-300",
-  orange: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-  blue: "bg-accent-violet-500/15 text-accent-violet-700 dark:text-accent-violet-300",
+  red: "bg-red-500/15 text-red-600",
+  orange: "bg-amber-500/15 text-amber-700",
+  blue: "bg-accent-violet-500/15 text-accent-violet-700",
 } as const;
 
 /** Alert copy comes from the backend as a `code` + `params`; the page translates by code and only
@@ -683,11 +683,11 @@ function AlertsCard({ alerts, t }: { alerts: DashboardAlert[] | null; t: TFn }) 
                   <DashIcon name={SEVERITY_ICON[a.severity]} size={16} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13.5px] font-semibold text-ink dark:text-ink-dark">{copy.title}</p>
-                  <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">{copy.detail}</p>
+                  <p className="text-[13.5px] font-semibold text-ink">{copy.title}</p>
+                  <p className="text-[12.5px] text-ink-muted">{copy.detail}</p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="whitespace-nowrap text-[11.5px] text-ink-muted dark:text-ink-dark-muted">{timeAgo(a.time, t)}</span>
+                  <span className="whitespace-nowrap text-[11.5px] text-ink-muted">{timeAgo(a.time, t)}</span>
                   <span className={cn("rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold", MODAL_BADGE_CLS[tone])}>{t(SEVERITY_I18N[a.severity], a.severity)}</span>
                 </div>
               </li>
@@ -872,11 +872,11 @@ export default function DashboardPage() {
               type="button"
               onClick={() => setLanguageFilterOffFor(locale)}
               title={t("dashboard.lang.clear", "Show all languages")}
-              className="glass-pill flex h-11 items-center gap-2 rounded-[14px] px-3.5 text-[13.5px] text-ink dark:text-ink-dark"
+              className="glass-pill flex h-11 items-center gap-2 rounded-[14px] px-3.5 text-[13.5px] text-ink"
             >
-              <LanguagesIcon size={15} className="text-accent-violet-600 dark:text-accent-violet-300" />
+              <LanguagesIcon size={15} className="text-accent-violet-600" />
               {fmt(t("dashboard.lang.filterActive", "Language: {language}"), { language: languageChipName })}
-              <X size={14} className="text-ink-muted dark:text-ink-dark-muted" />
+              <X size={14} className="text-ink-muted" />
             </button>
         </section>
         )}
@@ -942,13 +942,13 @@ export default function DashboardPage() {
                 <tbody>
                   {recentCalls === null ? (
                     <tr>
-                      <td colSpan={7} className="py-6 text-center text-ink-muted dark:text-ink-dark-muted">
+                      <td colSpan={7} className="py-6 text-center text-ink-muted">
                         {t("dashboard.recent.loading", "Loading…")}
                       </td>
                     </tr>
                   ) : recentCalls.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-6 text-center text-ink-muted dark:text-ink-dark-muted">
+                      <td colSpan={7} className="py-6 text-center text-ink-muted">
                         {t("dashboard.recent.none", "No calls yet.")}
                       </td>
                     </tr>

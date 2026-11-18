@@ -40,22 +40,22 @@ export function Drawer({
     <Portal>
     <div className="fixed inset-0 z-40 flex justify-end">
       <div
-        className="absolute inset-0 bg-black/45 dark:bg-black/60"
+        className="absolute inset-0 bg-black/45"
         onClick={onClose}
       />
       <div
         className={cn(
-          "relative flex h-screen max-h-screen flex-col border-l border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95",
+          "relative flex h-screen max-h-screen flex-col border-l border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl",
           width
         )}
       >
-        <div className="flex shrink-0 items-start justify-between border-b border-ink/10 px-6 py-4 dark:border-white/10">
+        <div className="flex shrink-0 items-start justify-between border-b border-ink/10 px-6 py-4">
           <div>
-            <h2 className="font-display text-lg font-bold tracking-tight text-ink dark:text-ink-dark">
+            <h2 className="font-display text-lg font-bold tracking-tight text-ink">
               {title}
             </h2>
             {subtitle && (
-              <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+              <p className="text-xs text-ink-muted">
                 {subtitle}
               </p>
             )}
@@ -64,7 +64,7 @@ export function Drawer({
             {headerActions}
             <button
               onClick={onClose}
-              className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+              className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
               aria-label={t("ui.drawer.close", "Close")}
             >
               <X size={18} />

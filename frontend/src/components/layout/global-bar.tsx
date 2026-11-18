@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Bell, Bot, Check, ChevronDown, Command, Globe, Search, Sparkles, UserRound } from "lucide-react";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { AccountMenu } from "@/components/layout/account-menu";
 import { languageOptions, localeLabels } from "@/lib/i18n/config";
 import { useLanguage } from "@/lib/i18n/language-provider";
@@ -17,9 +16,9 @@ const NOTIFICATIONS_SINCE_KEY = "intime-notifications-since";
 const POLL_INTERVAL_MS = 30_000;
 
 const pillBtn =
-  "glass-pill flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-[14px] px-3.5 text-[13px] text-[#345746] transition-shadow hover:shadow-neu-raised dark:text-ink-dark-muted";
+  "glass-pill flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-[14px] px-3.5 text-[13px] text-[#345746] transition-shadow hover:shadow-neu-raised";
 const iconBtn =
-  "relative flex h-10 w-10 items-center justify-center rounded-[14px] text-[#345746] transition-all hover:bg-white/65 active:scale-95 dark:text-ink-dark-muted dark:hover:bg-white/10";
+  "relative flex h-10 w-10 items-center justify-center rounded-[14px] text-[#345746] transition-all hover:bg-white/65 active:scale-95";
 
 function LanguageMenu() {
   const { locale, setLocale } = useLanguage();
@@ -44,11 +43,11 @@ function LanguageMenu() {
     <div className="relative" ref={ref}>
       <button type="button" className={pillBtn} aria-label="Language" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Globe size={18} />
-        <span className="text-[13.5px] font-medium text-ink dark:text-ink-dark">{localeLabels[locale].replace(/\s*\(.*\)$/, "")}</span>
+        <span className="text-[13.5px] font-medium text-ink">{localeLabels[locale].replace(/\s*\(.*\)$/, "")}</span>
         <ChevronDown size={14} />
       </button>
       {open && (
-        <ul className="absolute right-0 top-full z-50 mt-1.5 min-w-[180px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95" role="menu">
+        <ul className="absolute right-0 top-full z-50 mt-1.5 min-w-[180px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl" role="menu">
           {languageOptions.map((opt) => (
             <li key={opt.value} role="none">
               <button
@@ -58,7 +57,7 @@ function LanguageMenu() {
                   setLocale(opt.value);
                   setOpen(false);
                 }}
-                className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600 dark:text-ink-dark dark:hover:bg-white/10"
+                className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
               >
                 <span className="flex w-4 justify-center text-accent-violet-500">{opt.value === locale && <Check size={14} />}</span>
                 {opt.label}
@@ -142,7 +141,7 @@ function GlobalSearch() {
 
   return (
     <div ref={boxRef} className="relative max-w-[480px] flex-1">
-      <label className="glass-pill flex h-10 items-center gap-2.5 rounded-[14px] px-3 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:text-ink-dark-muted">
+      <label className="glass-pill flex h-10 items-center gap-2.5 rounded-[14px] px-3 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
         <Search size={17} />
         <input
           ref={searchRef}
@@ -155,26 +154,26 @@ function GlobalSearch() {
           onFocus={() => setOpen(true)}
           placeholder="Search agents, contacts..."
           aria-label="Global search"
-          className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
+          className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
         />
-        <span className="hidden items-center gap-0.5 rounded-lg border border-accent-violet-500/15 bg-white/80 px-1.5 py-0.5 text-[11px] font-semibold text-ink-muted lg:inline-flex dark:border-white/10 dark:bg-white/10">
+        <span className="hidden items-center gap-0.5 rounded-lg border border-accent-violet-500/15 bg-white/80 px-1.5 py-0.5 text-[11px] font-semibold text-ink-muted lg:inline-flex">
           <Command size={11} /> K
         </span>
       </label>
 
       {open && query.trim().length >= 2 && (
-        <div className="absolute left-0 top-full z-50 mt-1.5 w-full min-w-[320px] rounded-[14px] border border-white bg-white/95 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95">
-          {loading && <p className="px-2.5 py-2 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">Searching…</p>}
-          {!loading && !hasResults && <p className="px-2.5 py-2 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">No agents or contacts found.</p>}
+        <div className="absolute left-0 top-full z-50 mt-1.5 w-full min-w-[320px] rounded-[14px] border border-white bg-white/95 p-1.5 shadow-glass-lg backdrop-blur-2xl">
+          {loading && <p className="px-2.5 py-2 text-[12.5px] text-ink-muted">Searching…</p>}
+          {!loading && !hasResults && <p className="px-2.5 py-2 text-[12.5px] text-ink-muted">No agents or contacts found.</p>}
           {!loading && results.agents.length > 0 && (
             <>
-              <p className="px-2.5 pt-1 text-[10.5px] font-bold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">Agents</p>
+              <p className="px-2.5 pt-1 text-[10.5px] font-bold uppercase tracking-wide text-ink-muted">Agents</p>
               {results.agents.map((a) => (
                 <button
                   key={a.id}
                   type="button"
                   onClick={() => goToAgent(a)}
-                  className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600 dark:text-ink-dark dark:hover:bg-white/10"
+                  className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
                 >
                   <Bot size={15} className="shrink-0 text-accent-violet-500" />
                   <span className="truncate">{a.name}</span>
@@ -184,17 +183,17 @@ function GlobalSearch() {
           )}
           {!loading && results.contacts.length > 0 && (
             <>
-              <p className="px-2.5 pt-1 text-[10.5px] font-bold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">Contacts</p>
+              <p className="px-2.5 pt-1 text-[10.5px] font-bold uppercase tracking-wide text-ink-muted">Contacts</p>
               {results.contacts.map((c) => (
                 <button
                   key={c.id}
                   type="button"
                   onClick={goToContact}
-                  className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600 dark:text-ink-dark dark:hover:bg-white/10"
+                  className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
                 >
                   <UserRound size={15} className="shrink-0 text-accent-violet-500" />
                   <span className="truncate">
-                    {c.name} <span className="text-ink-muted dark:text-ink-dark-muted">· {c.phone}</span>
+                    {c.name} <span className="text-ink-muted">· {c.phone}</span>
                   </span>
                 </button>
               ))}
@@ -282,31 +281,31 @@ function NotificationMenu() {
       >
         <Bell size={19} />
         {unread > 0 && (
-          <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full border-2 border-white bg-status-danger px-0.5 text-[9px] font-bold leading-none text-white dark:border-[#0b1913]">
+          <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full border-2 border-white bg-status-danger px-0.5 text-[9px] font-bold leading-none text-white">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
       </button>
       {open && (
         <div
-          className="absolute right-0 top-full z-50 mt-1.5 w-[320px] rounded-[14px] border border-white bg-white/95 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95"
+          className="absolute right-0 top-full z-50 mt-1.5 w-[320px] rounded-[14px] border border-white bg-white/95 p-1.5 shadow-glass-lg backdrop-blur-2xl"
           role="menu"
         >
-          <p className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">Notifications</p>
+          <p className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-muted">Notifications</p>
           {items.length === 0 ? (
-            <p className="px-2.5 py-3 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">Nothing new.</p>
+            <p className="px-2.5 py-3 text-[12.5px] text-ink-muted">Nothing new.</p>
           ) : (
             <ul className="scrollbar-thin max-h-[320px] overflow-y-auto">
               {items.map((n) => {
                 const Icon = severityIcon(n.severity);
                 return (
-                  <li key={n.id} className="flex items-start gap-2.5 rounded-[9px] px-2.5 py-2 text-left hover:bg-accent-violet-500/10 dark:hover:bg-white/10">
+                  <li key={n.id} className="flex items-start gap-2.5 rounded-[9px] px-2.5 py-2 text-left hover:bg-accent-violet-500/10">
                     <Icon size={15} className={cn("mt-0.5 shrink-0", n.severity === "Low" ? "text-status-success" : "text-status-warning")} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-medium text-ink dark:text-ink-dark">{n.title}</p>
-                      <p className="truncate text-[12px] text-ink-muted dark:text-ink-dark-muted">{n.detail}</p>
+                      <p className="truncate text-[13px] font-medium text-ink">{n.title}</p>
+                      <p className="truncate text-[12px] text-ink-muted">{n.detail}</p>
                     </div>
-                    <span className="shrink-0 text-[11px] text-ink-muted dark:text-ink-dark-muted">{timeAgo(n.time)}</span>
+                    <span className="shrink-0 text-[11px] text-ink-muted">{timeAgo(n.time)}</span>
                   </li>
                 );
               })}
@@ -326,8 +325,7 @@ export function GlobalBar() {
       <div className="flex items-center gap-2.5">
         <LanguageMenu />
         <NotificationMenu />
-        <span className="hidden h-7 w-px bg-accent-violet-500/20 lg:block dark:bg-white/10" aria-hidden="true" />
-        <ThemeToggle />
+        <span className="hidden h-7 w-px bg-accent-violet-500/20 lg:block" aria-hidden="true" />
         <AccountMenu />
       </div>
     </div>

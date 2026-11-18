@@ -115,7 +115,7 @@ export function EngineTab({
             max={100}
             unit="%"
           />
-          <p className="-mt-2 text-xs text-ink-muted dark:text-ink-dark-muted">
+          <p className="-mt-2 text-xs text-ink-muted">
             {t(
               "agentStudio.builder.tabs.engine.bargeInSensitivityHint",
               "Quick starting point for Min Duration/Min Words below — moving this sets both, but you can fine-tune them independently afterward."
@@ -429,8 +429,8 @@ function ExpressiveStatus({
       <p
         className={
           tone === "ok"
-            ? "rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-200"
-            : "rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200"
+            ? "rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800"
+            : "rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
         }
       >
         {message}

@@ -17,7 +17,7 @@ export function AdvancedSettingsTab({
   return (
     <div className="cols-split flex w-full flex-col gap-8 px-4 pb-10 pt-[18px]">
       <EngineTab agent={agent} onChange={onChange} />
-      <section className="border-t border-ink/10 pt-6 dark:border-white/10" aria-label="Outbound working hours">
+      <section className="border-t border-ink/10 pt-6" aria-label="Outbound working hours">
         <OutboundHoursSection agent={agent} onChange={onChange} />
       </section>
     </div>

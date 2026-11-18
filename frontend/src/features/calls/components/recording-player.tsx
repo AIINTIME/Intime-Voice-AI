@@ -60,17 +60,17 @@ export function RecordingPlayer({ url }: { url: string }) {
   };
 
   return (
-    <div className="flex items-center gap-3 rounded-xl bg-base px-4 py-3 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+    <div className="flex items-center gap-3 rounded-xl bg-base px-4 py-3 shadow-neu-pressed">
       <button
         onClick={togglePlay}
         disabled={!ready}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-accent text-white shadow-neu-raised-sm disabled:opacity-50 dark:shadow-none"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-accent text-white shadow-neu-raised-sm disabled:opacity-50"
         aria-label={playing ? t("calls.detailDrawer.pause", "Pause") : t("calls.detailDrawer.play", "Play")}
       >
         {playing ? <Pause size={15} /> : <Play size={15} className="ml-0.5" />}
       </button>
       <div ref={containerRef} className="min-w-0 flex-1" />
-      <span className="shrink-0 font-mono text-xs text-ink-muted dark:text-ink-dark-muted">
+      <span className="shrink-0 font-mono text-xs text-ink-muted">
         {fmtDuration(Math.floor(currentTime))} / {fmtDuration(Math.floor(duration))}
       </span>
     </div>

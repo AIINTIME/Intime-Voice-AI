@@ -49,7 +49,7 @@ export function ToolsKbTab({
         action={
           <Link
             href="/agent-studio/tools"
-            className="flex items-center gap-1 whitespace-nowrap text-[11px] font-medium text-accent-violet-700 hover:underline dark:text-accent-violet-300"
+            className="flex items-center gap-1 whitespace-nowrap text-[11px] font-medium text-accent-violet-700 hover:underline"
           >
             {t("agentStudio.builder.tabs.tools.manageTools", "Manage tools")}
             <ExternalLink size={11} />
@@ -66,9 +66,9 @@ export function ToolsKbTab({
       </SectionHint>
 
       {loaded && catalog.length === 0 && (
-        <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center rounded-[18px] border border-white bg-white/50 shadow-[inset_0_2px_8px_rgba(41,123,85,0.05)] dark:border-white/10 dark:bg-white/[0.03] dark:shadow-none">
-          <Wrench className="text-ink-muted dark:text-ink-dark-muted" size={24} />
-          <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+        <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center rounded-[18px] border border-white bg-white/50 shadow-[inset_0_2px_8px_rgba(41,123,85,0.05)]">
+          <Wrench className="text-ink-muted" size={24} />
+          <p className="text-xs text-ink-muted">
             {t(
               "agentStudio.builder.tabs.tools.toolsEmpty",
               "No tools available. Create tools on the Tools page to enable them for your agents."
@@ -88,7 +88,7 @@ export function ToolsKbTab({
                 "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
                 attached
                   ? "bg-accent-blue-500 text-white"
-                  : "bg-ink/5 text-ink-muted hover:bg-ink/10 dark:bg-white/10 dark:text-ink-dark-muted"
+                  : "bg-ink/5 text-ink-muted hover:bg-ink/10"
               )}
             >
               {tool.name}
@@ -104,31 +104,31 @@ export function ToolsKbTab({
             return (
               <div
                 key={attachment.toolId}
-                className="flex flex-col gap-2 px-4 py-3 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none"
+                className="flex flex-col gap-2 px-4 py-3 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-ink dark:text-ink-dark">
+                    <span className="text-sm font-medium text-ink">
                       {tool?.name ?? t("agentStudio.builder.tabs.tools.unknownTool", "Deleted tool")}
                     </span>
                     <button
                       onClick={() => toggleTool(attachment.toolId)}
-                      className="text-ink-muted hover:text-status-danger-text dark:text-ink-dark-muted"
+                      className="text-ink-muted hover:text-status-danger-text"
                     >
                       <X size={13} />
                     </button>
                   </div>
                   {tool && (
-                    <span className="rounded-lg bg-ink/5 px-2 py-1 font-mono text-[10px] text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted">
+                    <span className="rounded-lg bg-ink/5 px-2 py-1 font-mono text-[10px] text-ink-muted">
                       {tool.httpMethod}
                     </span>
                   )}
                 </div>
                 {tool?.description && (
-                  <p className="text-[11px] text-ink-muted dark:text-ink-dark-muted">{tool.description}</p>
+                  <p className="text-[11px] text-ink-muted">{tool.description}</p>
                 )}
                 <div className="flex items-center gap-2">
-                  <span className="whitespace-nowrap text-[11px] text-ink-muted dark:text-ink-dark-muted">
+                  <span className="whitespace-nowrap text-[11px] text-ink-muted">
                     {t("agentStudio.builder.tabs.tools.messageBeforeToolRuns", "Message before tool runs")}
                   </span>
                   <div className="flex-1">
@@ -139,7 +139,7 @@ export function ToolsKbTab({
                     />
                   </div>
                 </div>
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-muted dark:text-ink-dark-muted">
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-muted">
                   <input
                     type="checkbox"
                     checked={attachment.enabled}

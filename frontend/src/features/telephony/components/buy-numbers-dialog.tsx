@@ -195,7 +195,7 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
                     "h-8 rounded-full border px-3 text-[12.5px] font-semibold transition-colors",
                     filter === p.key
                       ? "border-accent-violet-500 bg-accent-violet-500/15 text-accent-violet-500"
-                      : "border-white/80 bg-white/55 text-ink-muted hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:text-ink-dark-muted"
+                      : "border-white/80 bg-white/55 text-ink-muted hover:bg-white"
                   )}
                 >
                   {p.label}
@@ -208,7 +208,7 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
 
           <ul className="scrollbar-thin -mx-1 flex max-h-[380px] min-h-[160px] list-none flex-col gap-2 overflow-y-auto px-1 py-1">
             {numbers === null && !searchError && (
-              <li className="flex items-center justify-center gap-2 py-10 text-sm text-ink-muted dark:text-ink-dark-muted">
+              <li className="flex items-center justify-center gap-2 py-10 text-sm text-ink-muted">
                 <Loader2 size={16} className="animate-spin" /> {t("telephony.buy.searching", "Searching…")}
               </li>
             )}
@@ -218,7 +218,7 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
               </li>
             )}
             {visibleNumbers?.length === 0 && !searchError && (
-              <li className="py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+              <li className="py-10 text-center text-sm text-ink-muted">
                 {t("telephony.buy.noNumbers", "No numbers available for this search.")}
               </li>
             )}
@@ -234,37 +234,37 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
                     "flex flex-wrap items-center gap-3.5 rounded-2xl border p-3 transition-colors",
                     isConfirming
                       ? "border-accent-violet-500/45 bg-accent-violet-500/[0.07]"
-                      : "border-white/80 bg-white/55 dark:border-white/10 dark:bg-white/[0.04]"
+                      : "border-white/80 bg-white/55"
                   )}
                 >
                   <FlagTile number={n.number} size={40} />
                   <div className="min-w-0 flex-1 basis-[200px]">
-                    <p className="flex flex-wrap items-center gap-2 font-mono text-[14.5px] font-bold text-ink dark:text-ink-dark">
+                    <p className="flex flex-wrap items-center gap-2 font-mono text-[14.5px] font-bold text-ink">
                       {n.number}
                       <span className="rounded-full border border-accent-violet-500/25 bg-accent-violet-500/10 px-2 py-0.5 font-sans text-[11px] font-semibold text-accent-violet-500">
                         {n.providerLabel}
                       </span>
                     </p>
-                    <p className="truncate text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                    <p className="truncate text-[12.5px] text-ink-muted">
                       {[where, n.numberType].filter(Boolean).join(" · ") || n.country}
                     </p>
                     {n.needsVerification && (
-                      <p className="mt-0.5 flex items-center gap-1 text-[12px] text-status-warning-text dark:text-status-warning">
+                      <p className="mt-0.5 flex items-center gap-1 text-[12px] text-status-warning-text">
                         <ShieldAlert size={12} /> {t("telephony.buy.needsVerification", "Needs identity/address verification before it activates")}
                       </p>
                     )}
                   </div>
                   <div className="text-right">
-                    <p className="text-[13.5px] font-semibold text-ink dark:text-ink-dark">{formatFee(n.monthlyFee, n.currency, perMonth, onPurchase)}</p>
+                    <p className="text-[13.5px] font-semibold text-ink">{formatFee(n.monthlyFee, n.currency, perMonth, onPurchase)}</p>
                     {n.setupFee ? (
-                      <p className="text-[12px] text-ink-muted dark:text-ink-dark-muted">
+                      <p className="text-[12px] text-ink-muted">
                         + {formatFee(n.setupFee, n.currency, "", onPurchase)} {t("telephony.buy.setup", "setup")}
                       </p>
                     ) : null}
                   </div>
                   {isConfirming ? (
                     <div className="flex w-full flex-wrap items-center justify-end gap-2.5 border-t border-accent-violet-500/15 pt-2.5">
-                      <span className="mr-auto flex items-center gap-1.5 text-[12.5px] text-ink dark:text-ink-dark">
+                      <span className="mr-auto flex items-center gap-1.5 text-[12.5px] text-ink">
                         <AlertTriangle size={14} className="text-status-warning" />
                         {`${t("telephony.buy.confirmCharge", "This buys the number and charges your account.")} (${n.providerLabel})`}
                       </span>
@@ -301,7 +301,7 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
 
 function ErrorNote({ children }: { children: React.ReactNode }) {
   return (
-    <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text dark:text-status-danger">
+    <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text">
       {children}
     </p>
   );

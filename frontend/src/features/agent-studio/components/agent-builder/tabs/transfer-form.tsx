@@ -38,7 +38,7 @@ function emptyTransfer(): CallTransfer {
 }
 
 const INPUT_CLS =
-  "px-3.5 py-2.5 text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10";
+  "px-3.5 py-2.5 text-sm text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]";
 
 /** The call-transfer form, shown inline inside an expanding card (it used to be a popup). Two columns once the tab is wide
  *  enough (the `cols-2` rule follows the tab's own width), one column below that. Escape cancels. */
@@ -82,10 +82,10 @@ export function TransferForm({
       {showHeading && (
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-[17px] font-bold tracking-[-0.01em] text-accent-violet-600 dark:text-accent-violet-300">
+            <h3 className="text-[17px] font-bold tracking-[-0.01em] text-accent-violet-600">
               {t("agentStudio.builder.tabs.transfers.addCallTitle", "Add Call Transfer")}
             </h3>
-            <p className="mt-0.5 text-[13px] text-[#3f5170] dark:text-ink-dark-muted">
+            <p className="mt-0.5 text-[13px] text-[#3f5170]">
               {t(
                 "agentStudio.builder.tabs.transfers.addCallDescription",
                 "Configure how this agent hands a call off to a human. The LLM uses the name and description to decide when to transfer."
@@ -96,7 +96,7 @@ export function TransferForm({
             type="button"
             onClick={onCancel}
             aria-label={t("common.cancel", "Cancel")}
-            className="rounded-lg p-1 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+            className="rounded-lg p-1 text-ink-muted hover:bg-ink/5 hover:text-ink"
           >
             <X size={18} />
           </button>
@@ -124,8 +124,8 @@ export function TransferForm({
             rows={2}
           />
 
-          <div className="flex flex-col gap-3 rounded-2xl border border-white bg-white/60 p-4 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
-            <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted">
+          <div className="flex flex-col gap-3 rounded-2xl border border-white bg-white/60 p-4 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
+            <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
               {t("agentStudio.builder.tabs.transfers.transferTo", "Transfer to")}
             </p>
             <RadioGroup
@@ -257,7 +257,7 @@ export function TransferForm({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-xl bg-ink/5 px-4 py-2 text-sm font-medium text-ink hover:bg-ink/10 dark:bg-white/10 dark:text-ink-dark"
+          className="rounded-xl bg-ink/5 px-4 py-2 text-sm font-medium text-ink hover:bg-ink/10"
         >
           {t("common.cancel", "Cancel")}
         </button>

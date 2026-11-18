@@ -11,13 +11,13 @@ import { createScenario, type RegressionScenarioRecord } from "@/features/agent-
 import { Spinner } from "@/components/ui/loader";
 
 const inputClass =
-  "w-full rounded-[14px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2.5 text-[14px] text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] outline-none transition-[border-color,box-shadow,background-color] placeholder:text-ink-muted/70 focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)] dark:border-white/10 dark:bg-white/5 dark:text-ink-dark dark:shadow-none dark:placeholder:text-ink-dark-muted dark:focus:bg-white/10";
+  "w-full rounded-[14px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2.5 text-[14px] text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] outline-none transition-[border-color,box-shadow,background-color] placeholder:text-ink-muted/70 focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]";
 
 function FieldLabel({ children, required }: { children: React.ReactNode; required?: boolean }) {
   return (
-    <label className="mb-1.5 block text-xs font-bold uppercase tracking-[0.06em] text-[#345746] dark:text-ink-dark-muted">
+    <label className="mb-1.5 block text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
       {children}
-      {required && <span className="ml-1 text-status-danger-text dark:text-status-danger">*</span>}
+      {required && <span className="ml-1 text-status-danger-text">*</span>}
     </label>
   );
 }
@@ -38,7 +38,7 @@ function IconSelect({
 }) {
   return (
     <div className="relative">
-      <Icon size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-accent-violet-600 dark:text-accent-violet-300" />
+      <Icon size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-accent-violet-600" />
       <select
         aria-label={label}
         value={value}
@@ -47,7 +47,7 @@ function IconSelect({
       >
         {children}
       </select>
-      <ChevronDown size={16} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-muted dark:text-ink-dark-muted" />
+      <ChevronDown size={16} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-muted" />
     </div>
   );
 }
@@ -180,18 +180,18 @@ export function NewScenarioModal({
         <div
           role="dialog"
           aria-modal="true"
-          className="relative flex max-h-[92vh] w-full max-w-[680px] flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95"
+          className="relative flex max-h-[92vh] w-full max-w-[680px] flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl"
         >
           {/* header */}
-          <div className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-4 dark:border-white/10">
-            <span className="glass-tile flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff] dark:shadow-none">
+          <div className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-4">
+            <span className="glass-tile flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff]">
               <ClipboardList size={24} />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="font-display text-[22px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">
+              <h2 className="font-display text-[22px] font-bold tracking-[-0.02em] text-ink">
                 {t("agentStudio.newScenarioModal.title", "New Scenario")}
               </h2>
-              <p className="text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+              <p className="text-[13.5px] text-ink-muted">
                 {t("agentStudio.newScenarioModal.subtitle", "Build it from a real past call, or write it from scratch.")}
               </p>
             </div>
@@ -199,7 +199,7 @@ export function NewScenarioModal({
               type="button"
               onClick={close}
               aria-label={t("common.close", "Close")}
-              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70"
             >
               <X size={20} />
             </button>
@@ -232,13 +232,13 @@ export function NewScenarioModal({
             </div>
 
             {loadingTranscript && (
-              <p className="flex items-center gap-2 text-xs text-ink-muted dark:text-ink-dark-muted">
+              <p className="flex items-center gap-2 text-xs text-ink-muted">
                 <Spinner size={12} /> {t("common.loading", "Loading…")}
               </p>
             )}
             {selectedCall && turns.length > 0 && (
-              <div className="scrollbar-thin flex max-h-48 flex-col gap-1.5 overflow-y-auto rounded-2xl border border-white bg-white/60 p-2 shadow-[0_6px_16px_rgba(41,123,85,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
-                <p className="px-1 text-xs text-ink-muted dark:text-ink-dark-muted">
+              <div className="scrollbar-thin flex max-h-48 flex-col gap-1.5 overflow-y-auto rounded-2xl border border-white bg-white/60 p-2 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
+                <p className="px-1 text-xs text-ink-muted">
                   {t("agentStudio.newScenarioModal.clickCallerTurn", "Click a caller line to use it as this scenario's question")}
                 </p>
                 {turns.map((turn, i) => (
@@ -250,7 +250,7 @@ export function NewScenarioModal({
                     className={cn(
                       "rounded-[10px] px-3 py-1.5 text-left text-xs transition-all",
                       turn.role === "assistant"
-                        ? "bg-accent-violet-500/10 text-ink-muted dark:text-ink-dark-muted"
+                        ? "bg-accent-violet-500/10 text-ink-muted"
                         : "bg-gradient-accent text-white hover:brightness-105"
                     )}
                   >
@@ -292,13 +292,13 @@ export function NewScenarioModal({
           </div>
 
           {/* footer */}
-          <div className="flex shrink-0 items-center gap-3 border-t border-accent-violet-500/10 px-6 py-3.5 dark:border-white/10">
-            {error && <p className="min-w-0 flex-1 text-[13px] text-status-danger-text dark:text-status-danger">{error}</p>}
+          <div className="flex shrink-0 items-center gap-3 border-t border-accent-violet-500/10 px-6 py-3.5">
+            {error && <p className="min-w-0 flex-1 text-[13px] text-status-danger-text">{error}</p>}
             <div className="ml-auto flex items-center gap-3">
               <button
                 type="button"
                 onClick={close}
-                className="h-11 rounded-[14px] px-5 text-[13.5px] font-semibold text-[#345746] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                className="h-11 rounded-[14px] px-5 text-[13.5px] font-semibold text-[#345746] transition-colors hover:bg-white/70"
               >
                 {t("common.cancel", "Cancel")}
               </button>

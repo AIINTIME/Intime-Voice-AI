@@ -58,11 +58,11 @@ export function DataComplianceTab() {
         </FormField>
       </div>
 
-      <p className="mt-4 max-w-2xl text-xs text-ink-muted dark:text-ink-dark-muted">
+      <p className="mt-4 max-w-2xl text-xs text-ink-muted">
         {t("settings.dataCompliance.retentionOverduePrefix", "Retention Overdue items are tracked in")}{" "}
         <Link
           href="/evaluations/compliance-audit"
-          className="font-medium text-accent-deepblue-600 hover:underline dark:text-accent-deepblue-400"
+          className="font-medium text-accent-deepblue-600 hover:underline"
         >
           {t("settings.dataCompliance.complianceAuditLink", "Evaluations → Compliance & Audit")}
         </Link>

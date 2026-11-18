@@ -13,8 +13,8 @@ export function BreachChip({ type }: { type: BreachType }) {
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
         severity === "danger"
-          ? "bg-status-danger-bg text-status-danger-text dark:bg-status-danger/15 dark:text-status-danger"
-          : "bg-status-warning-bg text-status-warning-text dark:bg-status-warning/15 dark:text-status-warning"
+          ? "bg-status-danger-bg text-status-danger-text"
+          : "bg-status-warning-bg text-status-warning-text"
       )}
     >
       <Icon size={11} />
@@ -26,7 +26,7 @@ export function BreachChip({ type }: { type: BreachType }) {
 export function BreachTagRow({ tags }: { tags: BreachType[] }) {
   const t = useT();
   if (tags.length === 0) {
-    return <span className="text-ink-muted dark:text-ink-dark-muted">{t("calls.breachChip.none", "—")}</span>;
+    return <span className="text-ink-muted">{t("calls.breachChip.none", "—")}</span>;
   }
   return (
     <div className="flex flex-wrap gap-1">

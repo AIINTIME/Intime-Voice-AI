@@ -14,12 +14,12 @@ export function FormField({
 }) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label className="text-xs font-semibold text-ink-muted dark:text-ink-dark-muted">
+      <label className="text-xs font-semibold text-ink-muted">
         {label}
       </label>
       {children}
       {hint && (
-        <p className="text-[11px] text-ink-muted/80 dark:text-ink-dark-muted/80">{hint}</p>
+        <p className="text-[11px] text-ink-muted/80">{hint}</p>
       )}
     </div>
   );
@@ -46,7 +46,7 @@ export function TextInput({
       onChange={(e) => onChange?.(e.target.value)}
       placeholder={placeholder}
       className={cn(
-        "rounded-xl bg-base px-3.5 py-2.5 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted",
+        "rounded-xl bg-base px-3.5 py-2.5 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted",
         disabled && "cursor-not-allowed opacity-60"
       )}
     />
@@ -70,7 +70,7 @@ export function Select({
       disabled={disabled}
       onChange={(e) => onChange?.(e.target.value)}
       className={cn(
-        "appearance-none rounded-xl bg-base px-3.5 py-2.5 text-sm font-medium text-ink shadow-neu-raised-sm outline-none transition-all duration-200 ease-soft dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-raised-dark",
+        "appearance-none rounded-xl bg-base px-3.5 py-2.5 text-sm font-medium text-ink shadow-neu-raised-sm outline-none transition-all duration-200 ease-soft",
         disabled && "cursor-not-allowed opacity-60"
       )}
     >
@@ -101,7 +101,7 @@ export function Toggle({
       onClick={() => onChange(!checked)}
       className={cn(
         "relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ease-soft",
-        checked ? "bg-gradient-settings" : "bg-ink/15 dark:bg-white/15",
+        checked ? "bg-gradient-settings" : "bg-ink/15",
         disabled && "cursor-not-allowed opacity-50"
       )}
     >

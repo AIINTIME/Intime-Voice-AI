@@ -112,7 +112,7 @@ export function DropdownPanel({
           "fixed z-[61] shadow-glass-lg backdrop-blur-2xl",
           tone === "graphite"
             ? "rounded-[12px] border border-white/30 bg-[#5b5d5f]/[0.97] text-white"
-            : "rounded-[14px] border border-white bg-white/95 dark:border-white/10 dark:bg-[#0D111C]/95",
+            : "rounded-[14px] border border-white bg-white/95",
           "transition-[opacity,transform] duration-150 ease-out",
           flipped ? "origin-bottom" : "origin-top",
           shown ? "translate-y-0 scale-100 opacity-100" : cn("pointer-events-none scale-[0.97] opacity-0", flipped ? "translate-y-1" : "-translate-y-1"),
@@ -244,8 +244,8 @@ export function FormSelect({
           className
         )}
       >
-        <span className={cn("truncate", !current && "text-ink-muted dark:text-ink-dark-muted")}>{current?.label ?? placeholder ?? ""}</span>
-        <ChevronDown size={16} className={cn("shrink-0 text-ink-muted transition-transform duration-200 dark:text-ink-dark-muted", shown && "rotate-180")} />
+        <span className={cn("truncate", !current && "text-ink-muted")}>{current?.label ?? placeholder ?? ""}</span>
+        <ChevronDown size={16} className={cn("shrink-0 text-ink-muted transition-transform duration-200", shown && "rotate-180")} />
       </button>
 
       {mounted && (
@@ -285,8 +285,8 @@ export function FormSelect({
                   onClick={() => !o.disabled && choose(o.value)}
                   className={cn(
                     "flex w-full items-center justify-between gap-3 rounded-[9px] px-3 py-2 text-left text-sm transition-colors",
-                    o.disabled ? "cursor-default text-ink-muted/60" : o.value === value ? "font-semibold text-accent-violet-600 dark:text-accent-violet-300" : "text-ink dark:text-ink-dark",
-                    i === active && !o.disabled ? "bg-accent-violet-500/10 dark:bg-white/10" : ""
+                    o.disabled ? "cursor-default text-ink-muted/60" : o.value === value ? "font-semibold text-accent-violet-600" : "text-ink",
+                    i === active && !o.disabled ? "bg-accent-violet-500/10" : ""
                   )}
                 >
                   <span className="truncate">{o.label}</span>

@@ -1,7 +1,6 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
-  darkMode: "class",
   content: [
     "./src/**/*.{js,ts,jsx,tsx,mdx}",
     "./Mockup Data/**/*.{ts,tsx}",
@@ -14,11 +13,9 @@ const config: Config = {
       colors: {
         base: {
           DEFAULT: "#F2F8F4",
-          dark: "#07140D",
         },
         surface: {
           DEFAULT: "#FFFFFF",
-          dark: "#0E1C15",
         },
         accent: {
           blue: {
@@ -150,15 +147,10 @@ const config: Config = {
           "0 4px 12px rgba(41,123,85,0.10), inset 0 1px 0 rgba(255,255,255,0.95)",
         "neu-pressed":
           "inset 0 2px 6px rgba(41,123,85,0.14), inset 0 0 0 1px rgba(41,123,85,0.06)",
-        "neu-raised-dark":
-          "0 10px 24px rgba(0,0,0,0.40), inset 0 1px 0 rgba(255,255,255,0.07)",
-        "neu-pressed-dark":
-          "inset 0 2px 6px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.04)",
         glass:
           "0 8px 32px rgba(41,123,85,0.08), 0 1px 3px rgba(41,123,85,0.05), inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(255,255,255,0.25)",
         "glass-lg":
           "0 24px 56px rgba(41,123,85,0.20), 0 6px 16px rgba(41,123,85,0.09), inset 0 1px 0 rgba(255,255,255,0.95)",
-        "glass-dark": "0 8px 32px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)",
       },
       backgroundImage: {
         "gradient-accent": "linear-gradient(135deg, #297B55 0%, #2B9561 55%, #2DB46E 100%)",
@@ -171,16 +163,12 @@ const config: Config = {
         "gradient-settings": "linear-gradient(135deg, #2DB672 0%, #22543E 100%)",
         "gradient-hero":
           "radial-gradient(circle at 20% 20%, rgba(83,212,149,0.45), transparent 50%), radial-gradient(circle at 80% 30%, rgba(45,180,110,0.28), transparent 50%), radial-gradient(circle at 50% 90%, rgba(192,234,214,0.55), transparent 50%)",
-        "gradient-hero-dark":
-          "radial-gradient(circle at 20% 15%, rgba(41,123,85,0.28), transparent 55%), radial-gradient(circle at 80% 25%, rgba(45,180,110,0.16), transparent 55%), radial-gradient(circle at 50% 95%, rgba(49,163,110,0.14), transparent 55%)",
         "grid-pattern":
           "linear-gradient(to right, rgba(41,123,85,0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(41,123,85,0.07) 1px, transparent 1px)",
         "grid-pattern-dark":
           "linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)",
         "grid-pattern-faint":
           "linear-gradient(to right, rgba(41,123,85,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(41,123,85,0.04) 1px, transparent 1px)",
-        "grid-pattern-faint-dark":
-          "linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)",
       },
       backgroundSize: {
         "grid-sm": "24px 24px",
