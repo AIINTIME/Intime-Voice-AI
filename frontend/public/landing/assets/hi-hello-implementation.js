@@ -17,8 +17,8 @@
       '<p class="hhj-eyebrow">' + icon('headset') + '<span>Implementation &amp; Support</span></p>' +
       '<h2 id="hhj-title">From Implementation<br>to Impact. Supported at<br><em>Every Stage.</em></h2>' +
       '<p class="hhj-lead">We design around your business, data and processes — then build, deploy, support and continuously improve your AI operations.</p>' +
-      '<div class="hhj-actions"><a class="hhj-cta" href="/contact-sales" data-track-item="talk_implementation_team">Talk to Our Implementation Team ' + icon('arrow') + '</a>' +
-      '<a class="hhj-cta hhj-cta-secondary" href="/contact-sales" data-track-item="schedule_discovery_call">' + icon('calendar') + 'Schedule a Discovery Call</a></div></div>' +
+      '<div class="hhj-actions"><a class="hhj-cta" href="/implementation" data-track-item="explore_implementation">' + icon('calendar') + 'Explore Implementation</a>' +
+      '<a class="hhj-cta hhj-cta-secondary" href="/contact-sales" data-track-item="talk_implementation_team">Talk to Our Implementation Team ' + icon('arrow') + '</a></div></div>' +
       '<div class="hhj-visual" role="group" aria-label="Implementation journey from discovery and design through integration, launch and ongoing support">' +
       '<svg class="hhj-journey-curve" viewBox="0 0 720 470" fill="none" aria-hidden="true" focusable="false"><defs>' +
       '<linearGradient id="hhj-journey-gradient" x1="48" y1="413" x2="672" y2="160" gradientUnits="userSpaceOnUse"><stop stop-color="#54ddf7"/><stop offset=".28" stop-color="#abaaff"/><stop offset=".56" stop-color="#4ab8ff"/><stop offset=".78" stop-color="#78e5d5"/><stop offset="1" stop-color="#90efa9"/></linearGradient>' +

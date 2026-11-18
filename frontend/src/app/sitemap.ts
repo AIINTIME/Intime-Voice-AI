@@ -14,6 +14,8 @@ const HOW: Record<string, { priority: number; changeFrequency: Freq }> = {
   "/use-cases/order-status": { priority: 0.7, changeFrequency: "monthly" },
   "/ai-agent-studio": { priority: 0.8, changeFrequency: "monthly" },
   "/omnichannel": { priority: 0.8, changeFrequency: "monthly" },
+  "/implementation": { priority: 0.8, changeFrequency: "monthly" },
+  "/integrations-workflows": { priority: 0.8, changeFrequency: "monthly" },
   "/security": { priority: 0.7, changeFrequency: "monthly" },
   "/contact-sales": { priority: 0.7, changeFrequency: "yearly" },
   "/about": { priority: 0.6, changeFrequency: "yearly" },

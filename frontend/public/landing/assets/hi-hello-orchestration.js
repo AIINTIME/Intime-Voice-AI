@@ -25,7 +25,7 @@
       '<p class="hho-lead">Bring voice, WhatsApp, web chat and business systems into one orchestrated execution layer — with model flexibility, approvals and enterprise control.</p>' +
       '<ul class="hho-highlights" aria-label="Platform capabilities">' +
         [['layers','Enterprise<br>Integrations'],['cube','Optional<br>Private LLM'],['shield','Security &amp;<br>Governance']].map(function (item) { return '<li>' + icon(item[0]) + '<span>' + item[1] + '</span></li>'; }).join('') + '</ul>' +
-      '<div class="hho-actions"><a class="hho-explore" href="/integrations" data-track-item="explore_integrations">Explore Integrations ' + icon('arrow') + '</a>' +
+      '<div class="hho-actions"><a class="hho-explore" href="/integrations-workflows" data-track-item="explore_integrations">Explore Integrations ' + icon('arrow') + '</a>' +
       '</div></div>' +
       '<figure class="hho-visual" aria-label="Illustrative integration workflow connecting customer channels and business systems through approvals and AI models">' +
       '<div class="hho-diagram">' +

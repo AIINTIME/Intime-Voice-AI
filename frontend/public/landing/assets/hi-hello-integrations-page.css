@@ -1,0 +1,384 @@
+/* Integrations & Workflows page (/integrations-workflows).
+   Built on the same shell as the other marketing pages: shared navbar and footer, and the home page's content width,
+   type scale, pill and button styles (tokens from hi-hello-home-layout.css and hi-hello-section-system.css).
+   The hero diagram (.hho-*) keeps its own em-based sizing. Every rule starts from .hiw-page / .hiw-* / .hho-*. */
+
+body.hiw-page{
+  margin:0;
+  background:linear-gradient(180deg,#f8fbff 0%,#f6faff 40%,#f9fcff 100%);
+  --hiw-ink:var(--hhs-ink,#080d25);
+  --hiw-body:var(--hhs-muted,#23375a);
+  --hiw-soft:#454f6a;
+  --hiw-accent:var(--hhs-accent,linear-gradient(100deg,#005bff 5%,#008df7 40%,#00be39));
+  --hiw-title:var(--hhs-title,clamp(36px,3.35vw,56px));
+  --hiw-lead:var(--hhs-lead,clamp(17px,1.4vw,23px));
+  --hiw-pad:var(--hhs-pad,64px);
+  --hiw-w:var(--hh-home-content-width,calc(90% - 40px));
+  --hiw-max:var(--hh-home-content-max,1600px);
+  --hiw-card-shadow:0 16px 36px rgba(24,70,140,.08),0 2px 6px rgba(24,70,140,.05);
+}
+
+/* Base: same typeface as the home page; resets scoped to the page body */
+.hiw-main{display:block;overflow-x:clip;color:var(--hiw-ink);font-family:automatGrotesk,"automatGrotesk Fallback",Arial,sans-serif;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.hiw-main *{box-sizing:border-box}
+:where(.hiw-main) :is(h1,h2,h3,p,ul,ol,figure){margin:0}
+:where(.hiw-main) :is(ul,ol){padding:0;list-style:none}
+.hiw-main a{color:inherit;text-decoration:none}
+.hiw-main svg{display:block;flex-shrink:0}
+.hiw-main a:focus-visible,.hiw-main button:focus-visible{outline:2px solid #1487ed;outline-offset:3px;border-radius:6px}
+.hiw-skip{position:fixed;top:-100px;left:20px;z-index:100;padding:12px 20px;border-radius:12px;background:#fff;color:#080d25}
+.hiw-skip:focus{top:12px}
+.hiw-main p br{display:none}
+
+/* Content width: the home hero's width, so the left edge lines up with the navbar logo and the right edge with its buttons */
+.hiw-wrap{width:var(--hiw-w);max-width:var(--hiw-max);margin-inline:auto}
+
+/* Headings: 400 weight, one size scale, tight tracking, accent words 600 in the blue-to-green gradient */
+.hiw-main :is(h1,h2){font-weight:400;font-size:var(--hiw-title);line-height:1.1;letter-spacing:-.025em;color:var(--hiw-ink);text-wrap:balance}
+.hiw-main :is(h1,h2) em{font-style:normal;font-weight:600;background:var(--hiw-accent);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.hiw-main h3{font-weight:500;font-size:clamp(19px,1.35vw,23px);line-height:1.25;letter-spacing:-.025em;color:var(--hiw-ink)}
+.hiw-lead,.hiw-heading>p,.hiw-cta p{font-size:var(--hiw-lead);font-weight:400;line-height:1.4;letter-spacing:normal;color:var(--hiw-body)}
+
+/* Section-label pill: same size, colour and icon as the home page labels */
+.hiw-eyebrow{display:inline-flex;align-items:center;gap:var(--hhs-pill-gap,8px);width:max-content;max-width:100%;height:var(--hhs-pill-height,40px);padding:0 var(--hhs-pill-padding,14px);border:1px solid #ffffffb3;border-radius:999px;background:linear-gradient(110deg,#e0f7ebbf,#e3f9e8bf);box-shadow:inset 0 1px 0 #ffffffcc,0 4px 12px #178c770a;color:#101010;font-size:var(--hhs-pill-font-size,14px);font-weight:500;line-height:20px;letter-spacing:normal;white-space:nowrap}
+.hiw-eyebrow svg{width:var(--hhs-pill-icon-size,20px);height:var(--hhs-pill-icon-size,20px);color:#08b72a;stroke-width:1.7}
+
+/* Buttons: same as the home page CTAs (primary gradient; secondary outlined in blue) */
+.hiw-actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px 18px;margin-top:30px}
+.hiw-main .hiw-button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:13px 20px;border:1px solid transparent;border-radius:999px;background:linear-gradient(105deg,#006aff,#00bcb7 55%,#00c900);box-shadow:0 7px 13px #00a9b91f;color:#fff;font-size:clamp(14px,.97vw,16px);font-weight:550;line-height:1.2;letter-spacing:-.025em;white-space:nowrap;transition:transform .2s,filter .2s,box-shadow .2s}
+.hiw-main .hiw-button:hover{color:#fff;transform:translateY(-2px);filter:brightness(1.04)}
+.hiw-button svg{width:20px;height:20px}
+.hiw-main .hiw-button.hiw-secondary{border-color:#447aff;background:linear-gradient(120deg,#ffffffb3,#f1f7ff80);box-shadow:inset 0 1px 0 #fff;color:var(--hiw-ink);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.hiw-main .hiw-button.hiw-secondary svg{color:#0879ff}
+.hiw-main .hiw-button.hiw-secondary:hover{color:#064dce}
+
+/* Hero */
+.hiw-hero{position:relative;isolation:isolate;overflow:hidden;padding:34px 0 30px;background:radial-gradient(ellipse at 75% 50%,#ccf8ec6b,transparent 58%),linear-gradient(120deg,#f5f8ff,#eff9ff 69%,#f7fcff)}
+.hiw-hero:before{content:"";position:absolute;z-index:-1;inset:0;background:url('/assets/integrations-waves.svg') center/100% 100% no-repeat;opacity:.38}
+.hiw-hero:after{content:"";position:absolute;z-index:-1;left:-5%;top:-30%;width:115%;height:44%;border-radius:0 0 50% 50%;background:#ffffff5e;transform:rotate(5deg)}
+.hiw-hero-grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:center;gap:clamp(24px,3vw,56px)}
+.hiw-hero-copy{min-width:0;padding-block:12px}
+.hiw-hero-copy h1{margin-top:26px}
+.hiw-hero-copy .hiw-lead{max-width:30em;margin-top:23px}
+.hiw-highlights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:28px;padding:14px 8px;border:1px solid #d0e2ff;border-radius:40px;background:linear-gradient(120deg,#ffffff9e,#edf3ff8c);box-shadow:0 6px 12px #3069d40a,inset 0 1px 0 #fff}
+.hiw-highlights li{display:flex;align-items:center;justify-content:center;gap:10px;padding-inline:12px;font-size:clamp(14px,1.05vw,16px);font-weight:500;line-height:1.2;letter-spacing:-.025em}
+.hiw-highlights li+li{border-left:1px solid #a9c4f0}
+.hiw-highlights svg{width:clamp(24px,2vw,30px);height:clamp(24px,2vw,30px);color:#0785ff}
+.hiw-hero .hiw-actions{margin-top:28px}
+
+/* Hero diagram (illustration): sizes follow the container width through em, unchanged */
+.hho-visual{min-width:0;width:100%;max-width:820px;margin:0 auto;container-type:inline-size}
+.hho-diagram{position:relative;width:100%;aspect-ratio:760/520;font-size:calc(100cqw / 52)}
+.hho .hho-wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.hho-endpoints{position:absolute;top:8%;width:16%;height:70%;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:11.4%}
+.hho-endpoints.is-input{left:0}
+.hho-endpoints.is-output{right:0}
+.hho-node{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5em;padding:.6em .4em;border:1px solid #c8e4fa99;border-radius:1.25em;background:linear-gradient(130deg,#ffffffc9,#edf6ff8c);box-shadow:0 .5em 1.3em #3e8ac414,inset 0 1px 0 #fff;-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%)}
+.hho-node svg{width:2.8em;height:2.8em;color:#008cf3}
+.hho-node strong{font-size:1.08em;font-weight:550;line-height:1.15;letter-spacing:-.03em;white-space:nowrap}
+.hho-node.is-crm svg{fill:#05a3e9;stroke:#05a3e9}
+.hho-node.is-whatsapp svg{color:#25d366}
+.hho-node.is-voice svg{color:#7c48ed}
+.hho-node.is-ticket svg{color:#ff8b12}
+.hho-node.is-chat svg{color:#0879ff}
+.hho-flow{position:absolute;left:24%;top:8%;width:53%;height:66%;display:flex;flex-direction:column;padding:1.15em;border:1px solid #bbd6f5b3;border-radius:1.5em;background:linear-gradient(135deg,#ffffffc9,#edf4ff8c);box-shadow:0 1.2em 2em #3d78c51a,inset 0 1px 0 #fff;-webkit-backdrop-filter:blur(22px) saturate(150%);backdrop-filter:blur(22px) saturate(150%)}
+.hho-flow-head{display:flex;align-items:center;gap:.7em;padding-bottom:1em;border-bottom:1px solid #d8e5f380}
+.hho-flow-head>strong{flex:1;min-width:0;font-size:1.04em;font-weight:600;letter-spacing:-.045em;line-height:1.2;white-space:nowrap}
+.hho-flow-mark{display:grid;place-items:center;width:2.5em;height:2.5em;flex:none;border-radius:.8em;background:linear-gradient(140deg,#b571ff,#6846f2);box-shadow:inset 0 1px 1px #ffffff80,0 .3em .7em #7c4eff26;color:#fff}
+.hho-flow-mark svg{width:1.75em;height:1.75em}
+.hho-active{flex:none;padding:.3em .75em;border-radius:999px;background:#dcf9e5;color:#129d36;font-size:.73em;line-height:1.2;box-shadow:0 .2em .5em #14b53a0d}
+.hho-flow-head>svg{width:1em;height:1.5em;color:#5d6b82}
+.hho ol.hho-steps{display:flex;flex:1;min-height:0;flex-direction:column;justify-content:space-between;gap:1.65em;padding-top:1em}
+.hho-step{position:relative;display:flex;align-items:center;gap:1em;flex:1;min-height:0;padding:.7em 1em;border:1px solid #ffffffed;border-radius:1.15em;background:linear-gradient(120deg,#f6faffb3,#e6f0ff99);box-shadow:0 .3em .7em #4077bf14,inset 0 1px 0 #fff}
+.hho-step+.hho-step::before{content:"↓";position:absolute;left:50%;bottom:calc(100% + .15em);transform:translateX(-50%);font-size:1.4em;line-height:1;color:#668398}
+.hho-step.is-approval{background:linear-gradient(110deg,#e5f8f0a6,#eefbef80)}
+.hho-step.is-action{background:linear-gradient(110deg,#f1ebffbf,#eae6ff99)}
+.hho-step-icon{display:grid;place-items:center;flex:none;width:3em;height:3em;border-radius:1em;background:#ddeaffb3;color:#187aff}
+.hho-step-icon svg{width:1.9em;height:1.9em}
+.is-approval .hho-step-icon{color:#16b95f;background:#d8f5e699}
+.is-action .hho-step-icon,.hho-model .hho-step-icon{color:#7845ef;background:#e6dfff99}
+.hho-step>div,.hho-model>div{flex:1;min-width:0}
+.hho-step strong,.hho-model strong{font-size:1.08em;font-weight:550;letter-spacing:-.035em;line-height:1.2}
+.hho-step p,.hho-model p{margin:.2em 0 0;font-size:.82em;line-height:1.3;color:#3f5778;letter-spacing:-.02em}
+.hho-complete{display:grid;place-items:center;flex:none;width:1.35em;height:1.35em;border:1px solid #fff;border-radius:50%;background:#43c94a;color:#fff}
+.hho-complete svg{width:.85em;height:.85em;stroke-width:2.5}
+.hho-model{position:absolute;left:26%;top:84%;width:49%;height:15%;display:flex;align-items:center;gap:1em;padding:.8em 1.2em;border:1px solid #bdd5f8b3;border-radius:1.3em;background:linear-gradient(120deg,#ffffffc9,#eef2ff99);box-shadow:0 .7em 1.6em #497fc914,inset 0 1px 0 #fff;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.hho-visual figcaption{margin-top:12px;text-align:center;font-size:clamp(12px,.85vw,14px);line-height:1.4;letter-spacing:-.02em;color:#56658c}
+.hiw-page .hho-visual{max-width:none}
+.hiw-page .hho-diagram{aspect-ratio:760/470}
+.hiw-page .hho-node.is-crm svg{fill:none;stroke:#0089ff}
+.hiw-page .hho-flow{left:23.5%;width:53%}
+.hiw-page .hho-step-icon{border-radius:50%}
+.hiw-page .hho-node svg{width:2.9em;height:2.9em}
+.hiw-page .hho-node.is-erp svg{width:3.3em;height:3.3em;margin:-.2em 0}
+
+/* Content sections */
+.hiw-content{position:relative;isolation:isolate;background:radial-gradient(ellipse at 15% 24%,#d8efff8c,transparent 42%),radial-gradient(ellipse at 94% 52%,#eef3ff8c,transparent 40%),#f8fbff}
+.hiw-content:before{content:"";position:absolute;inset:-30px 0 0;z-index:-1;background:url('/assets/integrations-waves.svg') center top/100% 100% no-repeat;opacity:.35}
+.hiw-section{scroll-margin-top:84px;padding-block:var(--hiw-pad) 0}
+.hiw-content>.hiw-section:last-child{padding-bottom:var(--hiw-pad)}
+.hiw-heading{margin-bottom:clamp(24px,2.6vw,40px)}
+.hiw-heading>p{max-width:44em;margin-top:18px}
+
+/* Glass cards: same radius and shadow as the home cards */
+.hiw-card{min-width:0;border:1px solid #cfe2fb;border-top-color:#fff;border-right-color:#fff;border-radius:24px;background:linear-gradient(115deg,#ffffffd9,#eef7ffcc 65%,#ffffffe6);box-shadow:var(--hiw-card-shadow),inset 0 1px 2px #fff}
+.hiw-card p{color:var(--hiw-soft);line-height:1.3;letter-spacing:-.005em;text-wrap:pretty}
+.hiw-bubble{display:grid;place-items:center;flex-shrink:0;width:clamp(52px,4vw,64px);height:clamp(52px,4vw,64px);border-radius:50%;color:#087fff;background:linear-gradient(140deg,#e5efff,#deebff)}
+.hiw-bubble svg{width:60%;height:60%;stroke-width:1.7}
+.hiw-bubble.is-green{color:#00bd38;background:linear-gradient(135deg,#e9fbf0,#d9f6e2)}
+.hiw-bubble.is-purple{color:#8846ff;background:linear-gradient(135deg,#f2eaff,#e5ddff)}
+.hiw-bubble.is-cyan{color:#00afdc;background:linear-gradient(135deg,#e7faff,#dcf6f8)}
+
+/* Ecosystem */
+.hiw-ecosystem{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(12px,1.2vw,18px)}
+.hiw-connector{padding:clamp(18px,1.6vw,26px) clamp(18px,1.6vw,26px) clamp(18px,1.6vw,26px)}
+.hiw-connector>svg{width:clamp(32px,2.6vw,40px);height:clamp(32px,2.6vw,40px);margin-bottom:12px;color:#0089ff;filter:drop-shadow(0 3px 3px #0d92f71a)}
+.hiw-connector.is-orange>svg{color:#ff8a00}
+.hiw-connector.is-green>svg{color:#00bc37}
+.hiw-connector.is-purple>svg{color:#8842ff}
+.hiw-connector h3{margin-bottom:6px}
+.hiw-connector p{font-size:clamp(15px,1.15vw,17px)}
+
+/* Trigger, approval, action */
+.hiw-workflow-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(40px,3.6vw,58px)}
+.hiw-workflow-card{position:relative;display:flex;align-items:center;gap:clamp(14px,1.4vw,20px);padding:clamp(18px,1.6vw,26px) clamp(20px,1.8vw,28px)}
+.hiw-workflow-card:not(:last-child):after{content:"→";position:absolute;left:calc(100% + 10px);top:calc(50% - 17px);display:grid;place-items:center;width:34px;height:34px;border:1px solid #fff;border-radius:50%;color:#00b23e;background:linear-gradient(135deg,#e7faed,#d5f5e0);font:27px Arial,sans-serif;box-shadow:0 4px 8px #25c84b10}
+.hiw-workflow-card:nth-child(2){background:linear-gradient(115deg,#e9faf4cc,#f2faffe6)}
+.hiw-workflow-card:nth-child(3){background:linear-gradient(115deg,#f4f0ffcc,#f1efffe6)}
+.hiw-workflow-card h3{margin-bottom:6px}
+.hiw-workflow-card p,.hiw-usecase p,.hiw-governance p{font-size:clamp(16px,1.31vw,19px)}
+
+/* Use cases and governance */
+.hiw-usecases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,1.4vw,20px)}
+.hiw-usecase{display:flex;align-items:flex-start;gap:clamp(14px,1.4vw,20px);padding:clamp(18px,1.6vw,26px) clamp(20px,1.8vw,28px)}
+.hiw-usecase h3,.hiw-governance h3{margin-bottom:6px}
+.hiw-governance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,1.4vw,20px);margin-top:clamp(14px,1.4vw,20px)}
+.hiw-governance{display:flex;flex-wrap:wrap;align-items:flex-start;gap:clamp(14px,1.4vw,20px);padding:clamp(18px,1.6vw,26px) clamp(20px,1.8vw,28px)}
+.hiw-governance>div{flex:1 1 220px;min-width:0}
+.hiw-governance ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;flex:1 1 100%;padding-left:calc(clamp(52px,4vw,64px) + clamp(14px,1.4vw,20px))}
+.hiw-governance li{display:flex;align-items:center;gap:8px;font-size:clamp(14px,1vw,15px);letter-spacing:-.02em;line-height:1.25}
+.hiw-governance li>svg{width:18px;height:18px;padding:2px;border-radius:50%;background:#d8f8df;color:#04b737;stroke-width:2.6}
+.hiw-governance.is-green{background:linear-gradient(115deg,#f3fff9cc,#eaf8f3dd)}
+
+/* Implementation journey */
+.hiw-journey{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(14px,1.4vw,20px)}
+.hiw-journey:before{content:"";position:absolute;inset:50% 0 auto;height:1px;background:linear-gradient(90deg,#8be8a8,#00c744,#a0efc3)}
+.hiw-journey-card{position:relative;z-index:1;background:linear-gradient(115deg,#fff,#f4f9ff 65%,#fff);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:clamp(16px,1.4vw,22px) clamp(12px,1.2vw,18px);text-align:center}
+.hiw-step-number{position:absolute;left:16px;top:14px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#ddf7e4;font-size:13px;font-weight:600}
+.hiw-journey-card>svg{width:clamp(30px,2.4vw,36px);height:clamp(30px,2.4vw,36px);margin-bottom:8px;color:#0784ff}
+.hiw-journey-card h3{margin-bottom:6px}
+.hiw-journey-card p{font-size:clamp(15px,1.15vw,17px)}
+
+/* Closing contact card: same width as every other section, compact, page typeface, heading and button.
+   (Codex's first version of this card, built from a reference image, is in Intime-Voice-AI-integrations-workflows-backup/.) */
+.hiw-cta{position:relative;isolation:isolate;margin-top:0;padding-block:var(--hiw-pad);background:radial-gradient(ellipse at 20% 50%,#f4f9ff80,transparent 62%),#fcfdff}
+.hiw-cta:before{display:none}
+.hiw-contact-card.hiw-cta-grid{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.85fr);align-items:center;gap:clamp(24px,3vw,56px);width:var(--hiw-w);max-width:var(--hiw-max);margin-inline:auto;padding:clamp(28px,2.4vw,40px) clamp(24px,3.4vw,56px);border:1px solid #c4ddff;border-radius:28px;background:radial-gradient(ellipse at 100% 0%,#d9f8ec8a,transparent 24%),radial-gradient(ellipse at 89% 100%,#dcecffb8,transparent 51%),linear-gradient(110deg,#f9fcffde,#f6faffc9 50%,#edf8ffde);box-shadow:var(--hiw-card-shadow),inset 0 1px 2px #fff}
+.hiw-contact-copy{position:relative;min-width:0;padding-right:clamp(16px,2.4vw,40px)}
+.hiw-contact-copy:after{content:"";position:absolute;right:0;top:6%;bottom:6%;width:1px;background:linear-gradient(180deg,#d2e3ffb3,#d1e4ffcc)}
+.hiw-main .hiw-contact-card h2{font-size:clamp(30px,2.6vw,44px)}
+.hiw-main .hiw-contact-card p{max-width:30em;margin-top:14px;font-size:clamp(16px,1.25vw,20px);line-height:1.35;color:var(--hiw-body);text-wrap:pretty}
+.hiw-contact-card .hiw-actions{margin-top:24px}
+.hiw-contact-card .hiw-cta-art{position:relative;min-width:0;justify-self:end;width:100%;max-width:440px;aspect-ratio:780/490}
+.hiw-contact-illustration{position:absolute;display:block;left:-4%;top:-4%;width:108%;max-width:none;height:auto;overflow:visible;filter:drop-shadow(0 14px 15px #39a6e00a)}
+@media(max-width:1200px){
+  .hiw-contact-card .hiw-cta-art{max-width:380px}
+}
+@media(max-width:900px){
+  .hiw-cta{padding-block:40px}
+  .hiw-contact-card.hiw-cta-grid{grid-template-columns:minmax(0,1fr);gap:28px;padding:28px 24px 20px;border-radius:24px}
+  .hiw-contact-copy{padding-right:0}
+  .hiw-contact-copy:after{top:calc(100% + 14px);bottom:auto;left:0;right:0;width:100%;height:1px;background:linear-gradient(90deg,#d1e4ff33,#bddbff,#d1e4ff33)}
+  .hiw-contact-card .hiw-cta-art{justify-self:center;max-width:340px}
+}
+@media(max-width:520px){
+  .hiw-cta{padding-block:32px}
+  .hiw-main .hiw-contact-card h2{font-size:clamp(26px,7vw,34px)}
+  .hiw-main .hiw-contact-card p{font-size:16px}
+  .hiw-contact-card .hiw-cta-art{max-width:300px}
+}
+
+/* Laptops and tablets */
+@media(max-width:1199px){
+  .hiw-ecosystem{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hiw-usecases{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hiw-usecases>.hiw-usecase:last-child{grid-column:span 2}
+  .hiw-governance-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(min-width:1101px) and (max-width:1279px){
+  .hiw-highlights li{flex-direction:column;gap:6px;text-align:center}
+}
+/* Stack the hero below 1100px so the diagram stays readable (its text scales with its width) */
+@media(max-width:1100px){
+  .hiw-hero-grid{grid-template-columns:minmax(0,1fr);gap:28px}
+  .hiw-hero-copy{max-width:760px}
+  .hiw-highlights{max-width:640px}
+  .hiw-page .hho-visual{max-width:720px;margin-inline:auto}
+}
+
+/* Phones and small tablets: same single column and gutters as the home page (tokens switch at 900px) */
+@media(max-width:900px){
+  .hiw-hero{padding-top:24px}
+  .hiw-hero-grid{gap:20px}
+  .hiw-workflow-grid{grid-template-columns:minmax(0,1fr);gap:44px}
+  .hiw-workflow-card:not(:last-child):after{top:calc(100% + 5px);left:calc(50% - 17px);transform:rotate(90deg)}
+  .hiw-usecases{grid-template-columns:minmax(0,1fr)}
+  .hiw-usecases>.hiw-usecase:last-child{grid-column:auto}
+  .hiw-journey{grid-template-columns:minmax(0,1fr)}
+  .hiw-journey:before{inset:0 auto 0 30px;width:1px;height:auto}
+  .hiw-journey-card{display:grid;grid-template-columns:30px 40px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;justify-items:start;gap:2px 14px;padding:16px 20px;text-align:left}
+  .hiw-step-number{position:static;grid-column:1;grid-row:1/3}
+  .hiw-journey-card>svg{grid-column:2;grid-row:1/3;margin:0}
+  .hiw-journey-card h3{grid-column:3;grid-row:1;margin:0}
+  .hiw-journey-card p{grid-column:3;grid-row:2;margin:0}
+  .hiw-cta-grid{grid-template-columns:minmax(0,1fr)}
+  .hiw-cta-art{justify-self:center;max-width:520px}
+}
+
+/* Hero diagram on small screens: stack the channels, the flow and the model */
+@media(max-width:700px){
+  .hiw-page .hho-visual{margin-top:8px}
+  .hiw-page .hho-diagram{display:flex;flex-direction:column;gap:18px;aspect-ratio:auto;font-size:14px;padding:0}
+  .hiw-page .hho-wires{display:none}
+  .hiw-page .hho-endpoints{position:relative;top:auto;left:auto!important;right:auto!important;width:100%;height:auto;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto;gap:12px}
+  .hiw-page .hho-node{min-height:84px;padding:12px 5px;border-radius:15px;gap:8px}
+  .hiw-page .hho-node svg{width:30px;height:30px}
+  .hiw-page .hho-node strong{font-size:13px}
+  .hiw-page .hho-node.is-erp svg{width:37px;height:37px;margin:-3px 0}
+  .hiw-page .hho-flow{position:relative;left:auto;top:auto;width:100%;height:auto;padding:14px;border-radius:18px}
+  .hiw-page .hho-flow-head{gap:8px;padding-bottom:12px}
+  .hiw-page .hho-flow-head>strong{font-size:13px;letter-spacing:-.04em}
+  .hiw-page .hho-flow-mark{width:30px;height:30px;border-radius:9px}
+  .hiw-page .hho-flow-mark svg{width:21px;height:21px}
+  .hiw-page .hho-active{padding:4px 7px;font-size:10px}
+  .hiw-page .hho-flow-head>svg{width:10px}
+  .hiw-page .hho-steps{gap:24px;padding-top:14px}
+  .hiw-page .hho-step{min-height:63px;padding:10px;gap:10px}
+  .hiw-page .hho-step strong,.hiw-page .hho-model strong{font-size:15px}
+  .hiw-page .hho-step p,.hiw-page .hho-model p{font-size:12px}
+  .hiw-page .hho-step-icon{width:35px;height:35px}
+  .hiw-page .hho-step-icon svg{width:23px;height:23px}
+  .hiw-page .hho-model{position:relative;left:auto;top:auto;width:100%;height:auto;min-height:68px;padding:12px 14px;gap:10px}
+  .hiw-page .hho-flow:before,.hiw-page .hho-endpoints.is-output:before,.hiw-page .hho-model:before{content:"";position:absolute;left:50%;bottom:100%;width:1px;height:18px;background:#71c5ab}
+  .hiw-page .hho-visual figcaption{font-size:12px}
+}
+@media(max-width:640px){
+  .hiw-ecosystem{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hiw-highlights{grid-template-columns:minmax(0,1fr);padding:6px 18px;border-radius:26px}
+  .hiw-highlights li{flex-direction:row;justify-content:flex-start;gap:14px;padding:12px 0;text-align:left}
+  .hiw-highlights li+li{border-left:0;border-top:1px solid #d0e0f5}
+  .hiw-highlights li br{display:none}
+  .hiw-governance ul{grid-template-columns:minmax(0,1fr);padding-left:0}
+  .hiw-actions{gap:12px}
+}
+@media(max-width:480px){
+  .hiw-actions .hiw-button{flex:1 1 100%;max-width:400px}
+  .hiw-ecosystem{gap:12px}
+  .hiw-connector{padding:16px}
+}
+
+@media(prefers-reduced-motion:reduce){.hiw-main *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* ===== Motion =====================================================================================================
+   Everything below is inside prefers-reduced-motion:no-preference. Elements are hidden only while <html> has .hiw-js
+   (set by an inline script in <head>) and not .hiw-failsafe (set if the page script does not start, or has no
+   IntersectionObserver), so without JavaScript the page simply shows. The scroll-reveal selector list is repeated in
+   hi-hello-integrations-page.js (GROUPS): keep the two in step. */
+@media(prefers-reduced-motion:no-preference){
+
+  /* --- scroll reveal: fade up once when first in view; --d is the stagger set by the script --- */
+  .hiw-js:not(.hiw-failsafe) :is(.hiw-hero-copy>*,.hiw-heading,.hiw-ecosystem>*,.hiw-workflow-grid>*,.hiw-usecases>*,.hiw-governance-grid>*,.hiw-journey>*,.hiw-cta-grid>*){
+    opacity:0;transform:translateY(24px);
+    transition:opacity .7s ease var(--d,0s),transform .85s cubic-bezier(.2,.7,.2,1) var(--d,0s)}
+  .hiw-js:not(.hiw-failsafe) .hiw-cta-art:not(.is-in){transform:translateY(24px) scale(.96)}
+  .hiw-js:not(.hiw-failsafe) :is(.hiw-hero-copy>*,.hiw-heading,.hiw-ecosystem>*,.hiw-workflow-grid>*,.hiw-usecases>*,.hiw-governance-grid>*,.hiw-journey>*,.hiw-cta-grid>*).is-in{
+    opacity:1;transform:none}
+
+  /* --- journey connector draws itself --- */
+  .hiw-journey:before{transform-origin:left center;transition:transform 1.3s cubic-bezier(.2,.7,.2,1) .35s}
+  .hiw-js:not(.hiw-failsafe) .hiw-journey:not(.is-line):before{transform:scaleX(0)}
+  @media(max-width:900px){
+    .hiw-journey:before{transform-origin:center top}
+    .hiw-js:not(.hiw-failsafe) .hiw-journey:not(.is-line):before{transform:scaleY(0)}
+  }
+
+  /* --- hero diagram: hidden until it first comes into view --- */
+  .hiw-js:not(.hiw-failsafe) .hho-visual:not(.hho-live) :is(.hho-node,.hho-flow,.hho-step,.hho-model,.hho-complete,figcaption){opacity:0}
+  .hiw-js:not(.hiw-failsafe) .hho-visual:not(.hho-live) .hho-wires path:not(.hho-pulse){stroke-dasharray:1;stroke-dashoffset:1}
+  .hiw-js:not(.hiw-failsafe) .hho-visual:not(.hho-live) .hho-wires circle{opacity:0}
+  .hho-visual{--t0:2.4s}
+  .hho-wires circle{transform-box:fill-box;transform-origin:center}
+
+  /* --- entrance, once: channels slide in, the flow card rises, the wires draw, the steps complete one by one --- */
+  .hho-live .hho-node{animation:hho-in-x .7s cubic-bezier(.2,.7,.2,1) both}
+  .hho-live .is-input .hho-node{--fx:-24px}
+  .hho-live .is-output .hho-node{--fx:24px}
+  .hho-live .is-input .hho-node:nth-child(1){animation-delay:.05s}
+  .hho-live .is-input .hho-node:nth-child(2){animation-delay:.15s}
+  .hho-live .is-input .hho-node:nth-child(3){animation-delay:.25s}
+  .hho-live .is-output .hho-node:nth-child(1){animation-delay:1s}
+  .hho-live .is-output .hho-node:nth-child(2){animation-delay:1.1s}
+  .hho-live .is-output .hho-node:nth-child(3){animation-delay:1.2s}
+  .hho-live .hho-flow{animation:hho-in-up .8s cubic-bezier(.2,.7,.2,1) .25s both}
+  .hho-live .hho-steps .hho-step{animation:hho-in-up .6s cubic-bezier(.2,.7,.2,1) both,hho-glow 8s ease-in-out infinite;--gc:#1b8cff40}
+  .hho-live .hho-steps .hho-step:nth-child(1){animation-delay:.55s,calc(var(--t0) + 1.3s)}
+  .hho-live .hho-steps .hho-step:nth-child(2){animation-delay:.75s,calc(var(--t0) + 2.5s);--gc:#1fc35f40}
+  .hho-live .hho-steps .hho-step:nth-child(3){animation-delay:.95s,calc(var(--t0) + 3.7s);--gc:#7a4bf040}
+  .hho-live .hho-complete{animation:hho-pop .5s ease both,hho-beat 8s ease-in-out infinite}
+  .hho-live .hho-steps .hho-step:nth-child(1) .hho-complete{animation-delay:.9s,calc(var(--t0) + 1.3s)}
+  .hho-live .hho-steps .hho-step:nth-child(2) .hho-complete{animation-delay:1.1s,calc(var(--t0) + 2.5s)}
+  .hho-live .hho-steps .hho-step:nth-child(3) .hho-complete{animation-delay:1.3s,calc(var(--t0) + 3.7s)}
+  .hho-live .hho-model{animation:hho-in-up .7s cubic-bezier(.2,.7,.2,1) 1.45s both,hho-glow-model 8s ease-in-out calc(var(--t0) + 5.5s) infinite;--gc:#7a4bf040}
+  .hho-live .hho-model .hho-complete{animation-delay:1.7s,calc(var(--t0) + 5.5s)}
+  .hho-live figcaption{animation:hho-fade .8s ease 1.7s both}
+
+  .hho-live .hho-wires path:not(.hho-pulse){stroke-dasharray:1}
+  .hho-live .hho-wires g[stroke] path{animation:hho-draw .9s ease-out both}
+  .hho-live .hho-wires g[stroke] path:nth-child(-n+3){animation-delay:.4s}
+  .hho-live .hho-wires g[stroke] path:nth-child(n+4){animation-delay:.9s}
+  .hho-live .hho-wires>path:not(.hho-pulse){animation:hho-draw .5s ease-out 1.3s both}
+  .hho-live .hho-wires circle{animation:hho-dot-in .4s ease both,hho-dot 2.6s ease-in-out var(--t0) infinite}
+  .hho-live .hho-wires circle:nth-child(1){animation-delay:.4s,calc(var(--t0) + .0s)}
+  .hho-live .hho-wires circle:nth-child(2){animation-delay:.5s,calc(var(--t0) + .3s)}
+  .hho-live .hho-wires circle:nth-child(3){animation-delay:.6s,calc(var(--t0) + .6s)}
+  .hho-live .hho-wires circle:nth-child(4){animation-delay:1s,calc(var(--t0) + .9s)}
+  .hho-live .hho-wires circle:nth-child(5){animation-delay:1.1s,calc(var(--t0) + 1.2s)}
+  .hho-live .hho-wires circle:nth-child(6){animation-delay:1.2s,calc(var(--t0) + 1.5s)}
+  .hho-live .hho-wires circle:nth-child(7){animation-delay:1.4s,calc(var(--t0) + 1.8s)}
+
+  /* --- calm loop, one 8s cycle: channels send in, Trigger > Approval > Action light up, results go out, the model answers --- */
+  .hho-pulse{fill:none;stroke:#19b4ff;stroke-width:2.8;stroke-linecap:round;stroke-dasharray:.14 1;stroke-dashoffset:.14;opacity:0}
+  .hho-pulse.is-out,.hho-pulse.is-down{stroke:#19c96a}
+  .hho-live .hho-pulse.is-in{animation:hho-run 8s linear var(--t0) infinite}
+  .hho-live .hho-pulse.is-out{animation:hho-run-rev 8s linear calc(var(--t0) + 4.9s) infinite}
+  .hho-live .hho-pulse.is-down{animation:hho-run 8s linear calc(var(--t0) + 4.9s) infinite}
+  .hho-live .hho-node svg{animation:hho-float 5.6s ease-in-out infinite}
+  .hho-live .hho-node:nth-child(2) svg{animation-delay:-1.9s}
+  .hho-live .hho-node:nth-child(3) svg{animation-delay:-3.7s}
+  .hho-live .is-output .hho-node svg{animation-delay:-.8s}
+  .hho-live .is-output .hho-node:nth-child(2) svg{animation-delay:-2.7s}
+  .hho-live .is-output .hho-node:nth-child(3) svg{animation-delay:-4.5s}
+  .hho-live .hho-active{animation:hho-badge 2.6s ease-out infinite}
+  .hho-paused,.hho-paused *{animation-play-state:paused!important}
+
+  @keyframes hho-in-x{from{opacity:0;transform:translateX(var(--fx,0)) scale(.96)}to{opacity:1;transform:none}}
+  @keyframes hho-in-up{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+  @keyframes hho-fade{from{opacity:0}to{opacity:1}}
+  @keyframes hho-pop{0%{opacity:0;transform:scale(.2)}60%{opacity:1;transform:scale(1.25)}100%{opacity:1;transform:none}}
+  @keyframes hho-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+  @keyframes hho-dot-in{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:none}}
+  @keyframes hho-dot{0%,100%{transform:none}50%{transform:scale(1.4)}}
+  @keyframes hho-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  @keyframes hho-run{0%{stroke-dashoffset:.14;opacity:1}16%{stroke-dashoffset:-1;opacity:1}16.1%,100%{stroke-dashoffset:-1;opacity:0}}
+  @keyframes hho-run-rev{0%{stroke-dashoffset:-1;opacity:1}16%{stroke-dashoffset:.14;opacity:1}16.1%,100%{stroke-dashoffset:.14;opacity:0}}
+  @keyframes hho-glow{
+    0%,14%,100%{box-shadow:0 .3em .7em #4077bf14,inset 0 1px 0 #fff}
+    4%,10%{box-shadow:0 0 0 .18em var(--gc),0 .6em 1.4em var(--gc),inset 0 1px 0 #fff}}
+  @keyframes hho-glow-model{
+    0%,14%,100%{box-shadow:0 .7em 1.6em #497fc914,inset 0 1px 0 #fff}
+    4%,10%{box-shadow:0 0 0 .18em var(--gc),0 .8em 1.8em var(--gc),inset 0 1px 0 #fff}}
+  @keyframes hho-beat{0%,14%,100%{transform:none}4%,10%{transform:scale(1.25)}}
+  @keyframes hho-badge{
+    0%{box-shadow:0 0 0 0 #3fcf6a66,0 .2em .5em #14b53a0d}
+    70%,100%{box-shadow:0 0 0 .55em #3fcf6a00,0 .2em .5em #14b53a0d}}
+}
