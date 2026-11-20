@@ -5,7 +5,7 @@ import { Loader2, Search } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { TealButton } from "@/features/agent-studio/components/agent-studio-shell";
 import { useT } from "@/lib/i18n/language-provider";
-import { retrieveChunks, type RetrievedChunk } from "@/features/agent-studio/api/knowledge";
+import { errorReason, retrieveChunks, type RetrievedChunk } from "@/features/agent-studio/api/knowledge";
 
 /**
  * On-demand Test Retrieval. This used to be a permanently-mounted panel at the top of the
@@ -48,9 +48,9 @@ export function TestRetrievalModal({
     try {
       const { results } = await retrieveChunks(collectionId, query);
       setResults(results);
-    } catch {
+    } catch (err: unknown) {
       setResults([]);
-      setError(t("agentStudio.knowledgeBase.detail.queryError", "Retrieval failed — is an embeddings provider configured?"));
+      setError(`${t("agentStudio.knowledgeBase.detail.queryError", "Retrieval failed.")} ${errorReason(err)}`);
     } finally {
       setQuerying(false);
       setHasRun(true);

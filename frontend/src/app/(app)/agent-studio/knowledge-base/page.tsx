@@ -20,6 +20,7 @@ import {
   getCollection,
   deleteCollection,
   deleteDocument,
+  errorReason,
   uploadDocument,
   type KnowledgeCollectionRecord,
   type KnowledgeCollectionDetail,
@@ -30,6 +31,9 @@ import { useT } from "@/lib/i18n/language-provider";
 import { NewCollectionModal } from "@/features/agent-studio/components/new-collection-modal";
 import { TestRetrievalModal } from "@/features/agent-studio/components/test-retrieval-modal";
 import { PageLoader, Spinner } from "@/components/ui/loader";
+
+/** The file types the server reads (backend app/services/text_extraction.py). Keep the two lists in step. */
+const ACCEPTED_FILE_TYPES = ".pdf,.docx,.txt,.md,.markdown,.html,.htm,.json,.csv,.xlsx,.xls,.pptx";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
@@ -86,6 +90,7 @@ export default function KnowledgeBasePage() {
   const [clientFilter, setClientFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [newOpen, setNewOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
     listCollections(clientFilter !== "all" ? clientFilter : undefined)
@@ -104,9 +109,18 @@ export default function KnowledgeBasePage() {
   // Keep a valid selection: default to the first collection, and move on when the open one goes away.
   const activeId = selectedId && collections.some((c) => c.id === selectedId) ? selectedId : (filtered[0]?.id ?? null);
 
+  // The collection leaves the list only after the server confirms the delete. It used to vanish at once and, when the
+  // server refused, silently come back on the next refresh with no explanation.
   function handleDeleteCollection(id: string) {
-    setCollections((prev) => prev.filter((c) => c.id !== id));
-    deleteCollection(id).catch(() => refresh());
+    setDeleteError(null);
+    deleteCollection(id)
+      .then(() => setCollections((prev) => prev.filter((c) => c.id !== id)))
+      .catch((err: unknown) => {
+        setDeleteError(
+          t("agentStudio.knowledgeBase.deleteError", "Could not delete the collection. {reason}").replace("{reason}", errorReason(err))
+        );
+        refresh();
+      });
   }
 
   return (
@@ -115,6 +129,11 @@ export default function KnowledgeBasePage() {
         title={t("agentStudio.header.knowledgeBase.title", "Knowledge Base")}
         subtitle={t("agentStudio.header.knowledgeBase.subtitle", "Manage collections and documents in one workspace.")}
       />
+      {deleteError && (
+        <p role="alert" className="mx-4 mt-3 shrink-0 rounded-[12px] border border-[#ef4444]/30 bg-[#fff1f1] px-4 py-2.5 text-[13px] text-status-danger-text">
+          {deleteError}
+        </p>
+      )}
 
       <div className="flex min-h-0 flex-1 gap-4 p-4">
         {/* ---- collections ---- */}
@@ -293,8 +312,11 @@ function CollectionDetail({
       setUploading((prev) => [...prev, file.name]);
       try {
         await uploadDocument(collectionId, file);
-      } catch {
-        setUploadError(t("agentStudio.knowledgeBase.detail.uploadError", "Failed to index {name}.").replace("{name}", file.name));
+      } catch (err: unknown) {
+        // Say why (unsupported type, scanned PDF, too large, search service down) instead of only "failed".
+        setUploadError(
+          `${t("agentStudio.knowledgeBase.detail.uploadError", "Failed to index {name}.").replace("{name}", file.name)} ${errorReason(err)}`
+        );
       } finally {
         setUploading((prev) => prev.filter((n) => n !== file.name));
       }
@@ -363,7 +385,7 @@ function CollectionDetail({
       </header>
 
       <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
-        <input ref={fileInputRef} type="file" multiple accept=".pdf,.docx,.txt" className="hidden" onChange={(e) => handleFiles(e.target.files)} />
+        <input ref={fileInputRef} type="file" multiple accept={ACCEPTED_FILE_TYPES} className="hidden" onChange={(e) => handleFiles(e.target.files)} />
 
         {/* drop zone */}
         <div
@@ -394,7 +416,7 @@ function CollectionDetail({
             <span className="text-accent-violet-600">{t("agentStudio.knowledgeBase.detail.browse", "browse")}</span>
           </p>
           <p className="text-[12.5px] text-ink-muted">
-            {t("agentStudio.knowledgeBase.detail.uploadHint", "PDF, DOCX, TXT — real extraction, chunking, and embedding on upload")}
+            {t("agentStudio.knowledgeBase.detail.uploadHint", "PDF, DOCX, TXT, MD, HTML, JSON, CSV, XLSX, XLS, PPTX — up to 20 MB each")}
           </p>
         </div>
         {uploadError && <p className="shrink-0 text-[13px] text-status-danger-text">{uploadError}</p>}

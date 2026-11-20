@@ -66,10 +66,11 @@ def prewarm(proc: agents.JobProcess) -> None:
     with substantial real CPU time consumed, across multiple worker processes in the same short
     window.
 
-    Also warms the OpenAI-embeddings and Pinecone clients KB retrieval depends on
-    (app/services/embeddings.py / vector_store.py both lazily create a global singleton client
-    on first real use) — measured directly: a genuinely cold first KB search took ~7.5s versus
-    ~1.4s for a real, different-query search once the clients were already warm. Without this,
+    Also warms the Pinecone client KB retrieval depends on
+    (app/services/vector_store.py lazily creates a global singleton client on first real use;
+    Pinecone embeds the query itself, so no embeddings client is involved) — measured directly
+    (when an OpenAI embeddings client was also created here): a genuinely cold first KB search took
+    ~7.5s versus ~1.4s for a real, different-query search once the clients were already warm. Without this,
     that cold-start cost lands on whichever caller's turn happens to be the first KB-grounded
     turn a freshly-dispatched process ever handles, instead of during idle startup. Goes through
     the same _cached_kb_search_texts() real calls use, so this is the exact same code path, not
@@ -78,10 +79,9 @@ def prewarm(proc: agents.JobProcess) -> None:
     try:
         # _cached_kb_search_texts() now needs real collection ids (each collection is its own Pinecone namespace), so the
         # old `_cached_kb_search_texts("__prewarm__", 1)` raised TypeError on every start. Without a real collection there is
-        # nothing to search, so just build the two clients a first KB search would otherwise create (no network call).
-        from app.services import embeddings, vector_store
+        # nothing to search, so just build the Pinecone client a first KB search would otherwise create (no network call).
+        from app.services import vector_store
 
-        embeddings._get_client()
         vector_store._get_index()
     except Exception:
         logger.exception("LIVEKIT_KB_PREWARM_FAILED — first real KB search on this process will pay the cold-start cost instead")

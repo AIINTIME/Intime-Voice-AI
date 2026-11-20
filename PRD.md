@@ -776,6 +776,20 @@ Every change in §3 was verified against real, installed packages, the real prod
 
 **Still open:** the real cause for the reporting user's Tool is unconfirmed until its worker log is read (`grep -E "TOOLS_OFFERED_CUSTOM|SESSION_ERROR"`). If the log shows another reason (the agent's LLM does not support tools, or the webhook outlasts its 10 s timeout) that is a separate fix. The prompt must use the name the Tool is *saved* as.
 
+### 9.16 Knowledge Base: delete came back, uploads and queries failed; moved to Pinecone's own embedding (2026-11-20)
+
+**Symptoms:** (1) deleting a collection made it vanish, then reappear after a refresh; (2) uploads showed a red "failed" badge with no reason; (3) Query returned nothing.
+
+**Causes:**
+1. `DELETE /api/kb/collections/{id}` removed the files and documents but not the rows in `agent_knowledge_bases` (which point at the collection with no cascade). When an agent used the collection the database refused the delete (HTTP 500). The screen had already removed the row and re-fetched silently on error, so it came back with no message. [Database error not read from a server log; inferred from the code, to confirm.]
+2. Every upload and query embedded the text with OpenAI (`services/embeddings.py`, `text-embedding-3-large`). The OpenAI account had run out of credit (`429 insufficient_quota`, seen in the worker log on 2026-11-19), so embedding failed.
+3. The Pinecone index `hiandhello` had been recreated with its own embedding model (llama-text-embed-v2, 1024 dimensions, cosine, text field `chunk_text`), so the OpenAI step was no longer needed and the cost sat on two bills.
+4. Only PDF, DOCX and TXT were readable; a `.xlsx` was refused. nginx's default 1 MB request limit also rejected larger files (413) before the app saw them.
+
+**Fix:** `vector_store` now sends plain text with `Index.upsert_records` and searches with `Index.search(inputs={"text": ...})`; Pinecone embeds both sides. `services/embeddings.py` was removed and the OpenAI embeddings client is no longer created at worker start. Collection delete detaches the agents first and returns a clear 409 if something else still blocks it; the screen now waits for the server before removing the row and shows the reason. Upload and query errors carry a readable reason (415 unsupported type, 422 unreadable or scanned PDF, 413 too large, 502 search service, 503 not configured). Ten file types are read: PDF, DOCX, TXT, MD, HTML, JSON, CSV, XLSX, XLS, PPTX (`services/text_extraction.py`; new packages `openpyxl`, `xlrd`, `python-pptx`; up to `KB_MAX_UPLOAD_MB` = 20; at most 20,000 spreadsheet rows). nginx `/api/` now allows 25 MB. Tests: `tests/test_kb_pinecone_integrated.py`, `tests/test_kb_text_extraction.py`.
+
+**Consequences:** vectors written by the OpenAI version are not compatible with llama search; re-upload any document indexed before this change (the index showed record count 0). Scanned PDFs are refused (no OCR). Cost: Pinecone only, for embedding and storage; check Pinecone's current price and free allowance [TO CONFIRM].
+
 ### 9.14 Call Transfer "not transferring": no evidence either way, diagnostics added (2026-11-10, open)
 
 **Symptom:** a Call Transfer was configured in Agent Studio, but real calls did not transfer. On the VPS, `docker logs intime_voice_ai_lkworker --since 30m | grep -iE "transfer|FunctionCall"` printed nothing across six real outbound calls (all `direction=outbound`, greetings spoken), so the agent never invoked a transfer tool on those calls. (An earlier log was from the browser Test Agent only, which uses the published snapshot and has no real phone leg.)

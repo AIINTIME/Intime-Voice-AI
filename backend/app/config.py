@@ -218,13 +218,17 @@ class Settings(BaseSettings):
     # STT transcript text can be sensitive (caller PII) — off by default, opt-in per deployment.
     log_stt_transcripts: bool = False
 
-    # --- Knowledge Base retrieval — Pinecone (integrated embedding), see app/services/vector_store.py ---
-    # Ingestion is still manual for now (via the Pinecone console, not our own upload pipeline) —
-    # only retrieval has moved off pgvector. Everything currently lives in one flat namespace
-    # rather than one per collection; revisit once our own ingestion also writes to Pinecone.
+    # --- Knowledge Base — Pinecone with integrated embedding (llama-text-embed-v2), see app/services/vector_store.py ---
+    # Pinecone turns text into vectors itself on both upload and search, so no embedding provider
+    # (OpenAI or other) is called for the Knowledge Base. Each collection uses its own namespace;
+    # `pinecone_namespace` is only the fallback when a caller passes none.
     pinecone_api_key: str | None = None
     pinecone_index_host: str | None = None
     pinecone_namespace: str = "__default__"
+    # The index's text field (shown on the index's Schema tab in the Pinecone console). Must match it exactly.
+    pinecone_text_field: str = "chunk_text"
+    # Largest Knowledge Base file accepted, in MB. Keep it at or below nginx's client_max_body_size for /api/.
+    kb_max_upload_mb: int = 20
 
     # Sample rate for outbound TTS audio sent to Vobiz's playAudio (both greeting and per-turn
     # replies). Was hardcoded at 24000 — Vobiz's own docs warn a 24kHz payload isn't guaranteed to

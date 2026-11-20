@@ -301,7 +301,7 @@ Current status per PRD.md §5:
 | Voice pipeline — LLM | Gemini 2.5 Flash (primary), GPT-4.1-mini (fallback) | **Live** |
 | Voice pipeline — STT | Sarvam (primary), Google STT (fallback — `GOOGLE_STT_API_KEY` currently unset) | **Live** (primary only) |
 | Voice pipeline — TTS | ElevenLabs | **Live** |
-| Knowledge Base embeddings + vector search | Pinecone (`PINECONE_API_KEY`, `PINECONE_INDEX_HOST`) | **Live** — see PRD.md §7.9 |
+| Knowledge Base embeddings + vector search | Pinecone with integrated embedding, llama-text-embed-v2 (`PINECONE_API_KEY`, `PINECONE_INDEX_HOST`, `PINECONE_TEXT_FIELD`). No OpenAI call for the Knowledge Base. | **Live** — see PRD.md §7.9. Files: PDF, DOCX, TXT, MD, HTML, JSON, CSV, XLSX, XLS, PPTX, up to `KB_MAX_UPLOAD_MB` (20). |
 | Knowledge Base file storage | S3-compatible bucket + access key/secret | **Not provisioned** — falls back to local disk (`backend/storage/kb/`, gitignored); swappable behind `app/services/storage.py` without touching callers |
 | Outbound calling | Vobiz REST API (`VOBIZ_AUTH_ID`/`VOBIZ_AUTH_TOKEN`), not raw SIP | **Live** — real outbound calls placed and verified, see PRD.md §7 |
 | Inbound calling (Phase 1b) | A number linked to the Vobiz inbound trunk | **Not built** — outbound only in Phase 1, off the critical path |
@@ -317,6 +317,8 @@ can be switched off with an env var in `.env.example` if it ever misbehaves:
 | Setting | Default | What it does |
 |---|---|---|
 | `KB_SKIP_FILLERS` | `true` | skip the Knowledge Base search on "yes / okay / haan…" |
+| `PINECONE_TEXT_FIELD` | `chunk_text` | the index's text field (Pinecone console, index, Schema tab); must match exactly |
+| `KB_MAX_UPLOAD_MB` | `20` | largest Knowledge Base file accepted; keep it at or below nginx `client_max_body_size` (25m) |
 | `THINKING_PHRASE_DELAY_S` | `0.6` | per-agent "thinking phrase" fires if the KB search is slower than this |
 | `GREETING_PRESYNTH_ENABLED` / `GREETING_CACHE_ENABLED` | `true` | greeting audio prepared while ringing / cached for static inbound greetings |
 | `TTS_NORMALIZE_ENABLED` | `true` | numbers, ₹ amounts, phone numbers, URLs, `B.Tech`… made speakable (dictionary: `app/livekit/tts_dictionary.json`) |

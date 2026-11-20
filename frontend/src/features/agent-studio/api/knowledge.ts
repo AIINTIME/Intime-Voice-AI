@@ -64,6 +64,20 @@ export async function uploadDocument(collectionId: string, file: File): Promise<
   return res.json();
 }
 
+/** The server's own reason (the `detail` of an error response) from an error thrown by the calls above,
+ *  so the screen can say why a delete or upload failed instead of a generic "failed". */
+export function errorReason(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err ?? "");
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    const detail = (parsed as { detail?: unknown } | null)?.detail;
+    if (typeof detail === "string") return detail;
+  } catch {
+    // not JSON: show the text as it is
+  }
+  return raw.length > 200 ? `${raw.slice(0, 200)}…` : raw;
+}
+
 export function deleteDocument(documentId: string) {
   return apiRequest<void>(`/api/kb/documents/${documentId}`, { method: "DELETE" });
 }

@@ -1,13 +1,15 @@
+import asyncio
 import logging
 import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
-from app.models.knowledge import KnowledgeBase, KnowledgeDocument
+from app.models.knowledge import AgentKnowledgeBase, KnowledgeBase, KnowledgeDocument
 from app.providers.errors import ProviderNotConfigured
 from app.schemas.knowledge import (
     CollectionCreate,
@@ -22,11 +24,19 @@ from app.schemas.knowledge import (
 from app.services import storage, vector_store
 from app.services.chunking import chunk_text
 from app.services.kb_retrieval import search_collection
-from app.services.text_extraction import UnsupportedFileType, extract_pages
+from app.services.text_extraction import UnreadableFile, UnsupportedFileType, extract_pages
 
 logger = logging.getLogger("knowledge")
 
 router = APIRouter(prefix="/api/kb", tags=["knowledge-base"])
+
+
+def _store_error(action: str, exc: Exception) -> HTTPException:
+    """A readable error for a Pinecone / vector-store failure, instead of a bare 500 with no reason."""
+    if isinstance(exc, ProviderNotConfigured):
+        return HTTPException(status_code=503, detail="The knowledge base search service (Pinecone) is not configured on the server.")
+    reason = " ".join(str(exc).split())[:200] or type(exc).__name__
+    return HTTPException(status_code=502, detail=f"The knowledge base search service rejected the {action}: {reason}")
 
 
 def _chunk_id_prefix(document_id: uuid.UUID) -> str:
@@ -110,6 +120,13 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
+    # Agents that use this collection hold a row in agent_knowledge_bases that points at it with no cascade, so the
+    # database refused to delete the collection (a 500) and it reappeared on refresh. Detach the agents first.
+    linked_agents = db.scalars(select(AgentKnowledgeBase.agent_id).where(AgentKnowledgeBase.collection_id == collection_id)).all()
+    if linked_agents:
+        logger.info("KB_COLLECTION_DELETE detaching %d agent(s) from collection %s: %s", len(linked_agents), collection_id, [str(a) for a in linked_agents])
+        db.execute(delete(AgentKnowledgeBase).where(AgentKnowledgeBase.collection_id == collection_id))
+
     docs = db.scalars(select(KnowledgeDocument).where(KnowledgeDocument.collection_id == collection_id)).all()
     if docs:
         # Each collection has its own Pinecone namespace (str(collection_id)) — delete each
@@ -126,21 +143,42 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
                 )
             storage.delete_kb_document(doc.storage_url)
         db.query(KnowledgeDocument).filter(KnowledgeDocument.id.in_([d.id for d in docs])).delete(synchronize_session=False)
-    db.delete(collection)
-    db.commit()
+    try:
+        db.delete(collection)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        logger.exception("KB_COLLECTION_DELETE_FAILED collection=%s", collection_id)
+        raise HTTPException(status_code=409, detail="This collection could not be deleted because something still depends on it. Try again, or contact support.") from exc
     return None
 
 
 @router.post("/collections/{collection_id}/documents", response_model=DocumentOut, status_code=201)
 async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...), db: Session = Depends(get_db)):
     """Real upload → extract → chunk → embed pipeline (synchronous — Phase 1 has no background
-    job queue, so this request blocks until indexing finishes or fails)."""
+    job queue, so this request blocks until indexing finishes or fails). Pinecone embeds the text
+    itself (llama-text-embed-v2, see vector_store.py).
+
+    A file that cannot be read (wrong type, damaged, scanned PDF, too big) is refused up front with a
+    clear message and leaves no row behind. Only a failure of the search service itself leaves a
+    "failed" row."""
     collection = db.get(KnowledgeBase, collection_id)
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
-    data = await file.read()
+    max_bytes = settings.kb_max_upload_mb * 1024 * 1024
+    data = await file.read(max_bytes + 1)  # one byte over the cap is enough to know it is too big
+    if len(data) > max_bytes:
+        raise HTTPException(status_code=413, detail=f"This file is larger than the {settings.kb_max_upload_mb} MB limit.")
     filename = file.filename or "upload"
+
+    try:
+        # CPU-bound (PDF, spreadsheets), so off the event loop: other requests keep being served meanwhile.
+        pages = await asyncio.to_thread(extract_pages, filename, file.content_type or "", data)
+    except UnsupportedFileType as exc:
+        raise HTTPException(status_code=415, detail=str(exc)) from exc
+    except UnreadableFile as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     document = KnowledgeDocument(
         collection_id=collection_id,
@@ -155,8 +193,14 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
 
     try:
         document.storage_url = storage.save_kb_document(document.id, filename, data)
-        pages = extract_pages(filename, file.content_type or "", data)
+    except Exception as exc:
+        logger.exception("KB_UPLOAD_STORAGE_FAILED document=%s file=%s", document.id, filename)
+        document.status = "failed"
+        db.commit()
+        reason = " ".join(str(exc).split())[:200] or type(exc).__name__
+        raise HTTPException(status_code=502, detail=f"The file could not be saved to storage: {reason}") from exc
 
+    try:
         chunk_records: list[tuple[str, int | None]] = []
         for page_index, page_text in enumerate(pages):
             for chunk in chunk_text(page_text):
@@ -181,18 +225,15 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
                 pinecone_records.append(record)
             # Namespaced per collection so one client's documents are never visible to a search
             # scoped to a different collection (see vector_store.py's namespace support).
-            vector_store.upsert(pinecone_records, namespace=str(collection_id))
+            await asyncio.to_thread(vector_store.upsert, pinecone_records, namespace=str(collection_id))
 
         document.status = "indexed"
         db.commit()
-    except (UnsupportedFileType, ProviderNotConfigured):
+    except Exception as exc:
+        logger.exception("KB_UPLOAD_FAILED document=%s collection=%s file=%s", document.id, collection_id, filename)
         document.status = "failed"
         db.commit()
-        raise
-    except Exception:
-        document.status = "failed"
-        db.commit()
-        raise
+        raise _store_error("upload", exc) from exc
 
     db.refresh(document)
     return _to_document_out(document)
@@ -222,5 +263,9 @@ def retrieve(collection_id: uuid.UUID, payload: RetrievalRequest, db: Session = 
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
-    results = search_collection(db, collection_id, payload.query, top_k=payload.top_k)
+    try:
+        results = search_collection(db, collection_id, payload.query, top_k=payload.top_k)
+    except Exception as exc:
+        logger.exception("KB_RETRIEVE_FAILED collection=%s", collection_id)
+        raise _store_error("search", exc) from exc
     return RetrievalResponse(results=[RetrievedChunkOut(**r) for r in results])
