@@ -1,4 +1,4 @@
-/* Signed-in CTA: "Get Started" for super admins, "View profile" for other roles.
+/* Signed-in CTA: "Get Started" for admins, "View profile" for other roles.
    Opens the app dashboard, whose auth gate sends other roles to their profile page.
    "Log in" opens /login and "Sign up" /signup.
    1) Rewrites the links' href, so plain navigation, middle-click and "open in new tab" all work.
@@ -25,8 +25,8 @@
     try {
       // this origin's saved login, or the shared "signed in" hint cookie when the app is on another host (see hi-hello-hosts.js)
       var a = window.hhAuth ? window.hhAuth() : null;
-      if (a) { authed = a.authed; if (a.role && a.role !== 'admin' && a.role !== 'super_admin') ctaLabel = 'View profile'; }
-      else { var raw = window.localStorage.getItem('intime-auth-session'); authed = !!raw; var session = raw && JSON.parse(raw); if (session && session.role && session.role !== 'admin' && session.role !== 'super_admin') ctaLabel = 'View profile'; }
+      if (a) { authed = a.authed; if (a.role && a.role !== 'admin') ctaLabel = 'View profile'; }
+      else { var raw = window.localStorage.getItem('intime-auth-session'); authed = !!raw; var session = raw && JSON.parse(raw); if (session && session.role && session.role !== 'admin') ctaLabel = 'View profile'; }
     } catch (e) {}
     document.documentElement.classList.toggle('hh-authed', authed);
     fixLinks();

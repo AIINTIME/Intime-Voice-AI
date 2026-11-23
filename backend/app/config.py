@@ -25,6 +25,21 @@ class Settings(BaseSettings):
         return v
     port: int = 8000
 
+    # CORS (app/main.py). "*" (default) is fine for local dev — nothing other than your own
+    # browser talks to a locally-running backend. Production must set this to the real dashboard
+    # origin(s), e.g. CORS_ALLOW_ORIGINS=["https://hiandhello.ai","https://app.hiandhello.ai"]
+    # (JSON array; pydantic-settings parses a list field from an env var the same way it already
+    # does for livekit_outbound_trunk_ids below). Least-privilege, not just style: a wildcard origin
+    # lets any arbitrary website's JavaScript call this API directly from a visitor's browser.
+    cors_allow_origins: list[str] = ["*"]
+
+    # Celery broker/result backend (app/celery_app.py) — the scheduler/campaign/integration-delivery
+    # ticks that used to run as in-process asyncio loops (app/main.py) now run as Celery Beat
+    # periodic tasks instead, so a Celery worker must be running alongside the API for calls to
+    # actually get dialed. Already provisioned as a real managed Redis (Upstash) in every .env that
+    # has one; defaults to a local Redis for a from-scratch dev setup.
+    redis_url: str = "redis://localhost:6379/0"
+
     # AliasChoices also accepts the AWS_-prefixed names already present in this deployment's real
     # .env (AWS_S3_BUCKET/AWS_REGION/AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY, added earlier for an
     # unrelated project's LMS media bucket) — reusing that same account/credential rather than
@@ -100,7 +115,7 @@ class Settings(BaseSettings):
     # outlive the access token; set refresh_token_days low to force a real re-login sooner.
     access_token_minutes: int = 30
     refresh_token_days: int = 7
-    # Whether POST /api/auth/register is open. The first account ever created becomes Super Admin.
+    # Whether POST /api/auth/register is open. Every sign-up is a plain User, never an Admin.
     allow_signup: bool = True
 
     # Fernet key that encrypts connector credentials (Salesforce / Microsoft 365 / Google Drive /

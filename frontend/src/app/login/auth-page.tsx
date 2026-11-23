@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Eye, EyeOff, Lock, Mail, User, X } from "lucide-react";
+import { ArrowRight, Building2, Eye, EyeOff, Lock, Mail, User, X } from "lucide-react";
 import { authErrorMessage } from "@/lib/auth/api";
 import { useAuth } from "@/lib/auth/auth-context";
 import { homePathFor } from "@/lib/auth/roles";
@@ -45,6 +45,7 @@ function destination(): string {
 export function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
   const { status, user, login, register } = useAuth();
+  const [tenant, setTenant] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -73,6 +74,10 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!tenant.trim()) {
+      setError("Enter your tenant name.");
+      return;
+    }
     if (signup && !name.trim()) {
       setError("Enter your name.");
       return;
@@ -92,7 +97,9 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
     setError(null);
     setSubmitting(true);
     try {
-      const me = signup ? await register(name.trim(), email.trim(), password) : await login(email.trim(), password);
+      const me = signup
+        ? await register(tenant.trim(), name.trim(), email.trim(), password)
+        : await login(tenant.trim(), email.trim(), password);
       router.replace(homePathFor(me, destination()));
     } catch (err) {
       setError(authErrorMessage(err));
@@ -158,6 +165,20 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
           </p>
 
           <form method="post" onSubmit={handleSubmit} noValidate className="mt-8 space-y-4">
+            <Field label="Tenant" htmlFor="tenant">
+              <Building2 className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input
+                id="tenant"
+                name="tenant"
+                type="text"
+                autoComplete="organization"
+                placeholder="Your company name"
+                value={tenant}
+                onChange={(e) => setTenant(e.target.value)}
+                className={inputCls}
+              />
+            </Field>
+
             {signup && (
               <Field label="Name" htmlFor="name">
                 <User className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />

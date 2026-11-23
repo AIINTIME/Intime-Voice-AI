@@ -30,14 +30,14 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export async function login(email: string, password: string): Promise<AuthUser> {
-  const res = await post<AuthResponse>("/api/auth/login", { email, password });
+export async function login(tenant: string, email: string, password: string): Promise<AuthUser> {
+  const res = await post<AuthResponse>("/api/auth/login", { tenant, email, password });
   saveSession(sessionFromResponse(res));
   return res.user;
 }
 
-export async function register(name: string, email: string, password: string): Promise<AuthUser> {
-  const res = await post<AuthResponse>("/api/auth/register", { name, email, password });
+export async function register(tenant: string, name: string, email: string, password: string): Promise<AuthUser> {
+  const res = await post<AuthResponse>("/api/auth/register", { tenant, name, email, password });
   saveSession(sessionFromResponse(res));
   return res.user;
 }

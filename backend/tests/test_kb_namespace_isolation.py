@@ -1,3 +1,4 @@
+import pytest
 """Mock-based logic tests for Knowledge Base per-collection Pinecone namespace isolation
 (2026-10-12) — confirms the fix for a real data-isolation gap: every collection used to share one
 single Pinecone namespace with no metadata tag separating them, so a search scoped to Collection A
@@ -10,6 +11,8 @@ from unittest.mock import MagicMock, patch
 
 from app.services import kb_retrieval, prompt_context, vector_store
 from app.routers import knowledge as knowledge_router
+
+pytestmark = pytest.mark.usefixtures("legacy_tenancy")
 
 
 def test_search_collection_passes_collection_id_as_namespace():

@@ -19,10 +19,15 @@ export interface AuthUser {
   email: string;
   name: string;
   avatarUrl: string | null;
-  /** "super_admin" | "admin" | "user" */
+  /** "admin" | "user" */
   role: string;
-  /** "Super Admin" | "Admin" | "User" */
+  /** "Admin" | "User" */
   roleLabel: string;
+  /** The company this person belongs to. */
+  tenant: { id: string; name: string; slug: string };
+  /** The page keys this person may open (an Admin: all of them), e.g. "dashboard", "agent_studio". */
+  pages: string[];
+  subscribed: boolean;
   isActive: boolean;
   emailVerified: boolean;
   hasPassword: boolean;

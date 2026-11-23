@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.tenant import CreatedByMixin, TenantMixin
 
 
-class AgentRoutingRule(Base):
+class AgentRoutingRule(TenantMixin, CreatedByMixin, Base):
     """One real routing rule: "this agent handles [inbound|outbound] calls on this phone
     number." Replaces the earlier one-number-one-agent design on `PhoneNumber` (that table's own
     `agent_id`/`call_type`/`livekit_inbound_trunk_id`/`livekit_dispatch_rule_id` columns are kept,

@@ -19,6 +19,8 @@ from app.schemas.integration import IntegrationCreate, IntegrationHeader
 from app.services import integration_events
 from app.services.webhook_security import WebhookUrlError
 
+pytestmark = pytest.mark.usefixtures("legacy_tenancy")
+
 
 @pytest.fixture(autouse=True)
 def _no_dns(monkeypatch):
