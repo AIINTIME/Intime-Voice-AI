@@ -87,8 +87,11 @@ def test_ticket_events_are_valid_for_integrations_but_not_default():
     assert default == list(ie.EVENT_TYPES) and not set(default) & set(ie.TICKET_EVENT_TYPES)  # new integrations stay call-only
 
 
+TENANT = uuid.uuid4()
+
+
 def _integration(kind, events, enabled=True):
-    return SimpleNamespace(id=uuid.uuid4(), kind=kind, events=events, enabled=enabled)
+    return SimpleNamespace(id=uuid.uuid4(), tenant_id=TENANT, kind=kind, events=events, enabled=enabled)
 
 
 def test_ticket_events_only_go_to_subscribed_webhooks():
@@ -97,11 +100,11 @@ def test_ticket_events_only_go_to_subscribed_webhooks():
     db = MagicMock()
     db.scalars.return_value.all.return_value = [_integration("webhook", ["ticket.created"]), _integration("webhook", ["call.ended"])]
     db.add.side_effect = added.append
-    assert ie.emit_ticket_event(db, "ticket.created", {"ticket": {"id": "x"}}) == 1
-    assert len(added) == 1 and added[0].event_type == "ticket.created" and added[0].payload["type"] == "ticket.created"
+    assert ie.emit_ticket_event(db, "ticket.created", {"ticket": {"id": "x"}}, TENANT) == 1
+    assert len(added) == 1 and added[0].tenant_id == TENANT and added[0].event_type == "ticket.created" and added[0].payload["type"] == "ticket.created"
 
 
 def test_a_broken_emit_never_raises_into_support_handling():
     db = MagicMock()
     db.begin_nested.side_effect = RuntimeError("db down")
-    assert ie.emit_ticket_event(db, "ticket.created", {}) == 0
+    assert ie.emit_ticket_event(db, "ticket.created", {}, TENANT) == 0

@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.api_key import ApiAuditLog, ApiKey
+from app.tenant_guard import bind_session
 
 logger = logging.getLogger("api_keys")
 
@@ -94,6 +95,7 @@ def _authorise(request: Request, db: Session, raw: str, scope: str) -> ApiKey:
     key = find_active_key(db, raw)
     if key is None:
         raise HTTPException(status_code=401, detail="Invalid or revoked API key.", headers={"WWW-Authenticate": "Bearer"})
+    bind_session(db, key.tenant_id)  # from here on the request reads and creates only this key's tenant (app/tenant_guard.py)
 
     ip = request.client.host if request.client else None
     action = f"{request.method} {request.url.path}"

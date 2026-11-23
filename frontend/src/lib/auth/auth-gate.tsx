@@ -5,10 +5,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { PageLoader } from "@/components/ui/loader";
 import { ConsentGate } from "@/features/consent/consent-gate";
 import { useAuth } from "@/lib/auth/auth-context";
-import { canUseApp, homePathFor } from "@/lib/auth/roles";
+import { canOpenPath, homePathFor } from "@/lib/auth/roles";
 
 /** Keeps the app pages behind login: signed-out visitors go to /login and come back here afterwards.
- *  Signed-in people whose role can't use the app (a User, for now) are sent to the coming-soon page.
+ *  A signed-in person is only let into the pages their Admin switched on (an Admin: all of them); a page they may not open
+ *  sends them to the first one they may, and a User with no pages yet to the coming-soon page.
  *  Once in, the business-user agreement has to be accepted before any page is shown (see features/consent). */
 export function AuthGate({ children }: { children: ReactNode }) {
   const { status, user, reload } = useAuth();
@@ -22,11 +23,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
   }, [status, pathname, router]);
 
-  const allowed = status === "authenticated" && canUseApp(user);
+  const allowed = status === "authenticated" && canOpenPath(user, pathname);
 
   useEffect(() => {
-    if (status === "authenticated" && !canUseApp(user)) router.replace(homePathFor(user));
-  }, [status, user, router]);
+    if (status === "authenticated" && !canOpenPath(user, pathname)) router.replace(homePathFor(user));
+  }, [status, user, pathname, router]);
 
   if (allowed) return <ConsentGate>{children}</ConsentGate>;
 

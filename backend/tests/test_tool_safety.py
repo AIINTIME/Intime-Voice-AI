@@ -155,7 +155,7 @@ def test_build_custom_tools_gives_every_attached_tool_a_unique_valid_name(monkey
 
     monkeypatch.setattr(agent_session.agents.llm, "function_tool", fake_function_tool)
     rows = [_row("Send Invite"), _row("send invite"), _row("get_current_time")]
-    agent_row = SimpleNamespace(id=uuid.uuid4(), tool_configs=[{"toolId": str(r.id), "enabled": True} for r in rows])
+    agent_row = SimpleNamespace(id=uuid.uuid4(), tenant_id=uuid.uuid4(), tool_configs=[{"toolId": str(r.id), "enabled": True} for r in rows])
 
     class _Db:
         def scalars(self, _stmt):

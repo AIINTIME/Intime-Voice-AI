@@ -11,10 +11,14 @@ import { PersonalizationTab } from "@/features/settings/components/tabs/personal
 import { ModelAiTab } from "@/features/settings/components/tabs/model-ai-tab";
 import { ConnectorsPluginsTab } from "@/features/settings/components/tabs/connectors-plugins-tab";
 import { BillingUsageTab } from "@/features/settings/components/tabs/billing-usage-tab";
+import { UsersAccessTab } from "@/features/settings/components/tabs/users-access-tab";
+import { useAuth } from "@/lib/auth/auth-context";
+import { isAdmin } from "@/lib/auth/roles";
 import { useT } from "@/lib/i18n/language-provider";
 
 export default function SettingsPage() {
   const t = useT();
+  const { user } = useAuth();
   return (
     <>
       <TopBar
@@ -26,6 +30,8 @@ export default function SettingsPage() {
           tabs={[
             { label: t("settings.tabs.profile", "Profile"), content: <ProfileTab /> },
             { label: t("settings.tabs.organization", "Organization"), content: <OrganizationTab /> },
+            // Only an Admin manages people. The server refuses everyone else too.
+            ...(isAdmin(user) ? [{ label: t("settings.tabs.usersAccess", "Users & Access"), content: <UsersAccessTab /> }] : []),
             { label: t("settings.tabs.security", "Security"), content: <SecurityTab /> },
             { label: t("settings.tabs.dataCompliance", "Data Compliance"), content: <DataComplianceTab /> },
             { label: t("settings.tabs.notifications", "Notifications"), content: <NotificationsTab /> },

@@ -7,6 +7,8 @@ import { usePathname } from "next/navigation";
 import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import { findActiveNavItem, navSections } from "@/config/nav";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth/auth-context";
+import { canOpenPath } from "@/lib/auth/roles";
 import { useT } from "@/lib/i18n/language-provider";
 
 // Maps nav labels to stable i18n keys. Falls back to raw label text if absent.
@@ -38,6 +40,7 @@ const SECTION_LABEL_KEYS: Record<string, string> = {
 export function Sidebar() {
   const pathname = usePathname();
   const t = useT();
+  const { user } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const navLabel = (label: string) => t(NAV_LABEL_KEYS[label] ?? `sidebar.nav.${label}`, label);
   const sectionLabel = (label: string) =>
@@ -47,6 +50,18 @@ export function Sidebar() {
   // a section — e.g. all five Agent Studio tabs — keeps that section highlighted.
   const activeHref = useMemo(() => findActiveNavItem(pathname)?.href ?? null, [pathname]);
   const isActive = (href: string) => href === activeHref;
+
+  // Only the pages this person may open (an Admin: all of them). The server enforces it too; this just hides the rest.
+  const visibleSections = useMemo(
+    () =>
+      navSections
+        .map((group) => ({
+          ...group,
+          items: group.items.filter((item) => canOpenPath(user, "href" in item ? item.href : item.children[0].href)),
+        }))
+        .filter((group) => group.items.length > 0),
+    [user]
+  );
 
   const toggleLabel = collapsed ? t("sidebar.expand", "Expand sidebar") : t("sidebar.collapse", "Collapse");
 
@@ -91,7 +106,7 @@ export function Sidebar() {
 
       {/* Nav */}
       <nav className="scrollbar-none flex flex-1 flex-col gap-0.5 overflow-y-auto px-0.5 py-1">
-        {navSections.map((group) => (
+        {visibleSections.map((group) => (
           <div key={group.section} className="flex flex-col gap-0.5">
             {!collapsed && (
               <p className="px-3 pb-1 pt-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">

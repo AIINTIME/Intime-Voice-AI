@@ -477,7 +477,11 @@ def build_custom_tools(
     }
     if not messages_by_id:
         return []
-    rows = db.scalars(select(ToolModel).where(ToolModel.id.in_(messages_by_id.keys()))).all()
+    # Only tools of the agent's own tenant: a tool id saved on the agent that belongs to another tenant is dropped, never called
+    # (a Tool carries a webhook URL and its headers, which are secrets).
+    rows = db.scalars(
+        select(ToolModel).where(ToolModel.id.in_(messages_by_id.keys()), ToolModel.tenant_id == agent_row.tenant_id)
+    ).all()
     extra = {"call_context": call_context} if call_context is not None else {}
     used: set[str] = set()
     tools = []
