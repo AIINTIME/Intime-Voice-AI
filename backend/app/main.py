@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.config import settings
 from app.routers import (
     agent_routing_rules,
     agents,
@@ -59,7 +60,7 @@ app = FastAPI(title="voiceops-backend", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # tighten before Phase 1 goes live
+    allow_origins=settings.cors_allow_origins,  # "*" by default (local dev); real origins in production — see app/config.py
     allow_methods=["*"],
     allow_headers=["*"],
 )

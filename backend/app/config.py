@@ -25,6 +25,14 @@ class Settings(BaseSettings):
         return v
     port: int = 8000
 
+    # CORS (app/main.py). "*" (default) is fine for local dev — nothing other than your own
+    # browser talks to a locally-running backend. Production must set this to the real dashboard
+    # origin(s), e.g. CORS_ALLOW_ORIGINS=["https://hiandhello.ai","https://app.hiandhello.ai"]
+    # (JSON array; pydantic-settings parses a list field from an env var the same way it already
+    # does for livekit_outbound_trunk_ids below). Least-privilege, not just style: a wildcard origin
+    # lets any arbitrary website's JavaScript call this API directly from a visitor's browser.
+    cors_allow_origins: list[str] = ["*"]
+
     # Celery broker/result backend (app/celery_app.py) — the scheduler/campaign/integration-delivery
     # ticks that used to run as in-process asyncio loops (app/main.py) now run as Celery Beat
     # periodic tasks instead, so a Celery worker must be running alongside the API for calls to
