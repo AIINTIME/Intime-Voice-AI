@@ -36,6 +36,12 @@ python-pptx==1.0.2
 pinecone==9.1.0
 websockets
 
+# Celery + Redis (app/celery_app.py, app/tasks.py): runs the scheduler/campaign/integration-delivery
+# ticks that used to be in-process asyncio loops in app/main.py. redis-py also talks to the
+# existing Upstash REDIS_URL fine over `rediss://` (TLS) — no separate client library needed.
+celery==5.4.0
+redis==5.2.1
+
 # Time-zone database for app/services/clock.py (zoneinfo); slim Docker images and Windows ship without one.
 tzdata==2025.2
 
