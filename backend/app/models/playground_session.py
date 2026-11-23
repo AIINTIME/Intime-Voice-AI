@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.tenant import TenantMixin
 
 
-class PlaygroundSession(Base):
+class PlaygroundSession(TenantMixin, Base):
     """One row per Agent Studio "Test Agent" text-chat conversation — persists what used to be
     frontend-only state (test-agent-modal.tsx's `messages`) so a playground conversation survives
     closing the modal, and so a later Evaluator feature has something real to evaluate. `messages`

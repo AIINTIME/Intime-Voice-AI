@@ -129,8 +129,15 @@ def can_transition(status: str, action: str) -> bool:
 # --------------------------------------------------------------------------------------------
 
 
-def audience_query(client: str | None, tags: list[str]):
+def audience_query(client: str | None, tags: list[str], visible_to=None):
+    """The contacts a campaign would dial. `visible_to` is the signed-in caller's tenancy Context when a person starts or
+    previews a campaign from the app: a User then only reaches the contacts they may see (an Admin: the whole tenant).
+    The background runner passes nothing and works on the campaign's own saved list, as before."""
     stmt = select(Contact).where(Contact.deleted_at.is_(None))
+    if visible_to is not None:
+        from app.services.tenancy import scope  # local import: tenancy pulls in the login service
+
+        stmt = scope(stmt, Contact, visible_to)
     if client:
         stmt = stmt.where(Contact.client == client)
     if tags:
@@ -149,10 +156,10 @@ def classify_contact(contact: Contact, *, skip_dnd: bool, require_consent: bool)
     return None
 
 
-def preview_audience(db: Session, *, client: str | None, tags: list[str], skip_dnd: bool, require_consent: bool) -> dict:
+def preview_audience(db: Session, *, client: str | None, tags: list[str], skip_dnd: bool, require_consent: bool, visible_to=None) -> dict:
     seen: set[str] = set()
     out = {"matching": 0, "dialable": 0, "duplicates": 0, "skipped": {"dnd": 0, "no_consent": 0, "no_phone": 0}}
-    for contact in db.scalars(audience_query(client, tags)).all():
+    for contact in db.scalars(audience_query(client, tags, visible_to)).all():
         out["matching"] += 1
         phone = (contact.phone or "").strip()
         if phone and phone in seen:
@@ -168,14 +175,14 @@ def preview_audience(db: Session, *, client: str | None, tags: list[str], skip_d
     return out
 
 
-def build_contacts(db: Session, c: Campaign) -> int:
+def build_contacts(db: Session, c: Campaign, visible_to=None) -> int:
     """Snapshots the audience into campaign_contacts (deduplicated by phone). Skipped contacts are kept, with
     the reason, so the compliance work is visible. Returns how many are dialable."""
     now = _now()
     seen: set[str] = set()
     dialable = 0
     position = 0
-    for contact in db.scalars(audience_query(c.client, list(c.audience_tags or []))).all():
+    for contact in db.scalars(audience_query(c.client, list(c.audience_tags or []), visible_to)).all():
         phone = (contact.phone or "").strip()
         if phone and phone in seen:
             continue
@@ -243,7 +250,7 @@ def import_csv_rows(db: Session, c: Campaign, rows: list[dict], country: str) ->
 # --------------------------------------------------------------------------------------------
 
 
-def launch(db: Session, c: Campaign, *, start_at: datetime | None) -> None:
+def launch(db: Session, c: Campaign, *, start_at: datetime | None, visible_to=None) -> None:
     """draft -> running (now) or scheduled (start_at in the future). Builds the contact snapshot."""
     if not can_transition(c.status, "start"):
         raise CampaignError(f"A {c.status} campaign can't be started.")
@@ -262,7 +269,7 @@ def launch(db: Session, c: Campaign, *, start_at: datetime | None) -> None:
     else:
         if has_list:
             raise CampaignError("This campaign already has its contact list.")
-        if build_contacts(db, c) == 0:
+        if build_contacts(db, c, visible_to) == 0:
             db.rollback()
             raise CampaignError("No dialable contacts match this audience (check the client/tags, DND and consent settings).")
     now = _now()

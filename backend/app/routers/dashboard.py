@@ -30,22 +30,29 @@ from app.schemas.dashboard import (
     NotificationsResponse,
 )
 from app.services.date_filters import IST, ist_day_range_to_utc
+from app.models.access import PAGE_KEYS
 from app.services.phone_country import phone_to_country
+from app.services.tenancy import Context, get_context, require_any_page, scope
 
-router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
+# Every route needs a login and the Dashboard page, and every number is counted only over what the caller may see: an Admin
+# sees the whole tenant, a User only the calls of agents assigned to or created by them. The notification feed in the top bar
+# is shown on every screen, so it only needs a login and any page.
+router = APIRouter(prefix="/api/dashboard", tags=["dashboard"], dependencies=[Depends(get_context)])
+_DASHBOARD = [Depends(require_any_page("dashboard"))]
+_ANY_PAGE = [Depends(require_any_page(*PAGE_KEYS))]
 
 
 def _pct(numerator: int, denominator: int) -> float:
     return round((numerator / denominator) * 100, 1) if denominator else 0.0
 
 
-def _agent_ids_for_language(db: Session, language: str) -> list[uuid.UUID]:
+def _agent_ids_for_language(db: Session, language: str, ctx: Context) -> list[uuid.UUID]:
     """Agent.primary_language is real, per-agent config set in the Agent Studio wizard — this is
     the first runtime code to actually read it (previously write-only, confirmed unused anywhere
     else in the backend). Filters calls down to agents whose primary_language matches; this is
     agent configuration, not a record of what language a given call was actually conducted in
     (no such field exists on Call) — see the Dashboard KPI audit this filter is based on."""
-    return list(db.scalars(select(Agent.id).where(Agent.primary_language == language)))
+    return list(db.scalars(scope(select(Agent.id), Agent, ctx).where(Agent.primary_language == language)))
 
 
 _AUTO_DAY_MAX_SPAN = 45  # days — up to ~6 weeks stays one point per day
@@ -68,7 +75,7 @@ def _next_bucket(start: date, granularity: str) -> date:
     return start + timedelta(days=1)
 
 
-@router.get("/kpis", response_model=DashboardKpis)
+@router.get("/kpis", response_model=DashboardKpis, dependencies=_DASHBOARD)
 def get_kpis(
     since_days: int | None = Query(default=None, ge=1),
     start_date: date | None = Query(default=None, description="Custom range start (IST calendar day), paired with end_date"),
@@ -76,10 +83,10 @@ def get_kpis(
     agent_id: uuid.UUID | None = Query(default=None),
     disposition: str | None = Query(default=None, description="Comma-separated list"),
     language: str | None = Query(default=None, description="Filter to agents configured for this primary_language"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
-    call_stmt = select(Call)
-    contact_stmt = select(Contact.id).where(Contact.deleted_at.is_(None))
+    call_stmt = scope(select(Call), Call, ctx)
+    contact_stmt = scope(select(Contact.id), Contact, ctx).where(Contact.deleted_at.is_(None))
     if start_date and end_date:
         range_start, range_end = ist_day_range_to_utc(start_date, end_date)
         call_stmt = call_stmt.where(Call.started_at >= range_start, Call.started_at < range_end)
@@ -91,7 +98,7 @@ def get_kpis(
     if agent_id:
         call_stmt = call_stmt.where(Call.agent_id == agent_id)
     if language:
-        call_stmt = call_stmt.where(Call.agent_id.in_(_agent_ids_for_language(db, language)))
+        call_stmt = call_stmt.where(Call.agent_id.in_(_agent_ids_for_language(db, language, ctx)))
     if disposition:
         call_stmt = call_stmt.where(Call.disposition.in_(disposition.split(",")))
 
@@ -142,7 +149,7 @@ def get_kpis(
     )
 
 
-@router.get("/daily-trend", response_model=DailyTrendResponse)
+@router.get("/daily-trend", response_model=DailyTrendResponse, dependencies=_DASHBOARD)
 def get_daily_trend(
     days: int | None = Query(default=None, ge=1, le=90),
     start_date: date | None = Query(default=None, description="Custom range start (IST calendar day), paired with end_date"),
@@ -154,7 +161,7 @@ def get_daily_trend(
         pattern="^(day|week|month|auto)$",
         description="Bucket size. 'auto' picks day/week/month from the span so wide ranges stay readable",
     ),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
     """Real per-day breakdown (IST calendar days) for the Executive Dashboard's "Calls & Outcomes"
     chart — total/connected/qualified counts per day, zero-filled for days with no calls (not
@@ -176,12 +183,12 @@ def get_daily_trend(
     if agent_id:
         filters.append(Call.agent_id == agent_id)
     if language:
-        filters.append(Call.agent_id.in_(_agent_ids_for_language(db, language)))
+        filters.append(Call.agent_id.in_(_agent_ids_for_language(db, language, ctx)))
 
     if start_date and end_date:
         start_day, end_day = start_date, end_date
         if granularity != "day":
-            first_call = db.scalar(select(func.min(Call.started_at)).where(*filters))
+            first_call = db.scalar(scope(select(func.min(Call.started_at)), Call, ctx).where(*filters))
             first_day = first_call.astimezone(IST).date() if first_call else end_day
             start_day = min(max(start_day, first_day), end_day)
     else:
@@ -199,7 +206,7 @@ def get_daily_trend(
     # Only the four columns the buckets need — selecting whole Call rows would drag every call's
     # transcript/session_events JSON across the wire, which made wide ranges (All Time) time out.
     calls = db.execute(
-        select(Call.started_at, Call.ended_at, Call.direction, Call.disposition).where(
+        scope(select(Call.started_at, Call.ended_at, Call.direction, Call.disposition), Call, ctx).where(
             Call.started_at >= range_start, Call.started_at < range_end, *filters
         )
     ).all()
@@ -232,11 +239,11 @@ def get_daily_trend(
     return DailyTrendResponse(data=data, granularity=granularity)
 
 
-@router.get("/notifications", response_model=NotificationsResponse)
+@router.get("/notifications", response_model=NotificationsResponse, dependencies=_ANY_PAGE)
 def get_notifications(
     since: datetime = Query(..., description="ISO timestamp — only calls started after this are returned"),
     limit: int = Query(default=20, ge=1, le=100),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
     """Simple polling-based notification feed (2026-10-30) — no new infra (no websocket/SSE/queue):
     the client polls this every ~30s with the `server_time` this endpoint last returned as `since`,
@@ -248,7 +255,7 @@ def get_notifications(
     if since.tzinfo is None:
         since = since.replace(tzinfo=timezone.utc)
     stmt = (
-        select(Call)
+        scope(select(Call), Call, ctx)
         .where(Call.started_at > since, Call.disposition.in_(["Qualified Lead", "failed"]))
         .order_by(Call.started_at.desc())
         .limit(limit)
@@ -283,7 +290,7 @@ def get_notifications(
     return NotificationsResponse(data=items, server_time=datetime.now(timezone.utc).isoformat())
 
 
-@router.get("/agent-leaderboard", response_model=AgentLeaderboardResponse)
+@router.get("/agent-leaderboard", response_model=AgentLeaderboardResponse, dependencies=_DASHBOARD)
 def get_agent_leaderboard(
     since_days: int | None = Query(default=None, ge=1),
     start_date: date | None = Query(default=None, description="Custom range start (IST calendar day), paired with end_date"),
@@ -291,7 +298,7 @@ def get_agent_leaderboard(
     language: str | None = Query(default=None, description="Filter to agents configured for this primary_language"),
     agent_id: uuid.UUID | None = Query(default=None),
     limit: int = Query(default=10, ge=1, le=50),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
     """Real per-agent Connect Rate / Qualified Leads ranking for the Executive Dashboard's "Top
     Agent Performance" card — a genuine SQL GROUP BY aggregation (unlike get_kpis, which loads
@@ -306,23 +313,23 @@ def get_agent_leaderboard(
     elif since_days:
         conditions.append(Call.started_at >= datetime.now(timezone.utc) - timedelta(days=since_days))
     if language:
-        conditions.append(Call.agent_id.in_(_agent_ids_for_language(db, language)))
+        conditions.append(Call.agent_id.in_(_agent_ids_for_language(db, language, ctx)))
     if agent_id:
         conditions.append(Call.agent_id == agent_id)
 
     rows = db.execute(
-        select(
+        scope(select(
             Call.agent_id,
             func.count().label("dials"),
             func.sum(case((Call.ended_at.is_not(None), 1), else_=0)).label("connects"),
             func.sum(case((Call.disposition == "Qualified Lead", 1), else_=0)).label("qualified"),
-        )
+        ), Call, ctx)
         .where(*conditions)
         .group_by(Call.agent_id)
     ).all()
 
     agent_ids = [r.agent_id for r in rows]
-    agents = {a.id: a for a in db.scalars(select(Agent).where(Agent.id.in_(agent_ids)))} if agent_ids else {}
+    agents = {a.id: a for a in db.scalars(scope(select(Agent), Agent, ctx).where(Agent.id.in_(agent_ids)))} if agent_ids else {}
 
     items = []
     for r in rows:
@@ -343,14 +350,14 @@ def get_agent_leaderboard(
     return AgentLeaderboardResponse(data=items[:limit])
 
 
-@router.get("/language-distribution", response_model=LanguageDistributionResponse)
+@router.get("/language-distribution", response_model=LanguageDistributionResponse, dependencies=_DASHBOARD)
 def get_language_distribution(
     since_days: int | None = Query(default=None, ge=1),
     start_date: date | None = Query(default=None, description="Custom range start (IST calendar day), paired with end_date"),
     end_date: date | None = Query(default=None, description="Custom range end (IST calendar day), inclusive"),
     agent_id: uuid.UUID | None = Query(default=None),
     limit: int = Query(default=6, ge=1, le=20, description="Languages shown before the rest are rolled into 'Other'"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
     """Real share of calls per language, grouped by the placing agent's `primary_language` (set in
     Agent Studio's Basic Settings). Call itself has no detected-language field, so this is the
@@ -368,7 +375,7 @@ def get_language_distribution(
 
     lang = func.coalesce(Agent.primary_language, "").label("lang")
     rows = db.execute(
-        select(lang, func.count().label("calls"))
+        scope(select(lang, func.count().label("calls")), Call, ctx)
         .select_from(Call)
         .join(Agent, Agent.id == Call.agent_id)
         .where(*conditions)
@@ -389,23 +396,23 @@ _FINISHED_EXCLUDED = ["in_progress", "scheduled"]
 _SEVERITY_ORDER = {"High": 0, "Medium": 1, "Low": 2}
 
 
-def _window_stats(db: Session, since: datetime, agent_id: uuid.UUID | None, disposition: str):
+def _window_stats(db: Session, since: datetime, agent_id: uuid.UUID | None, disposition: str, ctx: Context):
     """(finished calls, how many have `disposition`, newest started_at among those) since `since`."""
-    stmt = select(
+    stmt = scope(select(
         func.count(),
         func.sum(case((Call.disposition == disposition, 1), else_=0)),
         func.max(case((Call.disposition == disposition, Call.started_at))),
-    ).where(Call.started_at >= since, Call.disposition.notin_(_FINISHED_EXCLUDED))
+    ), Call, ctx).where(Call.started_at >= since, Call.disposition.notin_(_FINISHED_EXCLUDED))
     if agent_id:
         stmt = stmt.where(Call.agent_id == agent_id)
     total, matched, newest = db.execute(stmt).one()
     return int(total or 0), int(matched or 0), newest
 
 
-@router.get("/alerts", response_model=DashboardAlertsResponse)
+@router.get("/alerts", response_model=DashboardAlertsResponse, dependencies=_DASHBOARD)
 def get_alerts(
     agent_id: uuid.UUID | None = Query(default=None),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
     """Operational alerts for the Executive Dashboard's "Alerts & Exceptions" card, computed from
     real call data on every request — nothing is stored or fabricated, and a rule only fires once
@@ -420,9 +427,9 @@ def get_alerts(
     def iso(ts: datetime | None) -> str:
         return (ts or now).isoformat()
 
-    hour_total, hour_failed, hour_newest = _window_stats(db, now - timedelta(minutes=60), agent_id, "failed")
+    hour_total, hour_failed, hour_newest = _window_stats(db, now - timedelta(minutes=60), agent_id, "failed", ctx)
     hour_rate = _pct(hour_failed, hour_total)
-    day_total, day_failed, day_newest = _window_stats(db, now - timedelta(hours=24), agent_id, "failed")
+    day_total, day_failed, day_newest = _window_stats(db, now - timedelta(hours=24), agent_id, "failed", ctx)
     day_rate = _pct(day_failed, day_total)
     if hour_total >= 5 and hour_rate >= 10:
         alerts.append(
@@ -445,7 +452,7 @@ def get_alerts(
             )
         )
 
-    na_total, na_count, na_newest = _window_stats(db, now - timedelta(hours=24), agent_id, "no_answer")
+    na_total, na_count, na_newest = _window_stats(db, now - timedelta(hours=24), agent_id, "no_answer", ctx)
     na_rate = _pct(na_count, na_total)
     if na_total >= 10 and na_rate >= 40:
         alerts.append(
@@ -459,13 +466,13 @@ def get_alerts(
         )
 
     agent_stmt = (
-        select(
+        scope(select(
             Call.agent_id,
             Agent.name,
             func.count().label("dials"),
             func.sum(case((Call.ended_at.is_not(None), 1), else_=0)).label("connects"),
             func.max(Call.started_at).label("newest"),
-        )
+        ), Call, ctx)
         .join(Agent, Agent.id == Call.agent_id)
         .where(
             Call.direction == "outbound",
@@ -493,7 +500,7 @@ def get_alerts(
             )
         )
 
-    eval_stmt = select(Call.evaluation_result, Call.started_at).where(
+    eval_stmt = scope(select(Call.evaluation_result, Call.started_at), Call, ctx).where(
         Call.started_at >= now - timedelta(hours=24), Call.evaluation_result.is_not(None)
     )
     if agent_id:
@@ -514,7 +521,7 @@ def get_alerts(
             )
         )
 
-    q_stmt = select(func.count(), func.max(Call.started_at)).where(
+    q_stmt = scope(select(func.count(), func.max(Call.started_at)), Call, ctx).where(
         Call.started_at >= now - timedelta(hours=24), Call.direction == "outbound", Call.disposition == "Qualified Lead"
     )
     if agent_id:
@@ -534,12 +541,12 @@ def get_alerts(
     return DashboardAlertsResponse(data=alerts)
 
 
-@router.get("/failed-call-rate-alert", response_model=FailedCallRateAlertResponse)
+@router.get("/failed-call-rate-alert", response_model=FailedCallRateAlertResponse, dependencies=_DASHBOARD)
 def get_failed_call_rate_alert(
     window_minutes: int = Query(default=30, ge=1, le=1440),
     min_calls: int = Query(default=5, ge=1, description="Minimum real call volume before a rate is meaningful"),
     threshold_pct: float = Query(default=10.0, ge=0),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
     """Real, trivial aggregation on data that already exists — same `disposition == "failed"`
     value get_notifications already queries, just aggregated into a rate instead of itemized
@@ -547,7 +554,7 @@ def get_failed_call_rate_alert(
     handful of calls) unless there's enough real volume AND the rate genuinely exceeds the
     threshold."""
     since = datetime.now(timezone.utc) - timedelta(minutes=window_minutes)
-    calls = db.scalars(select(Call).where(Call.started_at >= since)).all()
+    calls = db.scalars(scope(select(Call), Call, ctx).where(Call.started_at >= since)).all()
     total = len(calls)
     failed = sum(1 for c in calls if c.disposition == "failed")
     rate = _pct(failed, total)
@@ -565,12 +572,12 @@ def get_failed_call_rate_alert(
     )
 
 
-@router.get("/call-volume", response_model=CallVolumeResponse)
+@router.get("/call-volume", response_model=CallVolumeResponse, dependencies=_DASHBOARD)
 def get_call_volume(
     hours: int = 24,
     bucket_hours: int = 3,
     agent_id: uuid.UUID | None = Query(default=None),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
     """Real 3-hour-bucketed inbound/outbound counts over the trailing window — zero-filled
     buckets (not fabricated data) so the chart still renders a sensible axis before any real
@@ -578,7 +585,7 @@ def get_call_volume(
     "last 24h" view by design) — only `agent_id` is applied, so the chart still means something
     when a specific agent is selected."""
     since = datetime.now(timezone.utc) - timedelta(hours=hours)
-    stmt = select(Call).where(Call.started_at >= since)
+    stmt = scope(select(Call), Call, ctx).where(Call.started_at >= since)
     if agent_id:
         stmt = stmt.where(Call.agent_id == agent_id)
     calls = db.scalars(stmt).all()
@@ -600,20 +607,20 @@ def get_call_volume(
     return CallVolumeResponse(data=data)
 
 
-@router.get("/country-volume", response_model=CountryVolumeResponse)
+@router.get("/country-volume", response_model=CountryVolumeResponse, dependencies=_DASHBOARD)
 def get_country_volume(
     since_days: int | None = Query(default=None, ge=1),
     start_date: date | None = Query(default=None, description="Custom range start (IST calendar day), paired with end_date"),
     end_date: date | None = Query(default=None, description="Custom range end (IST calendar day), inclusive"),
     agent_id: uuid.UUID | None = Query(default=None),
     disposition: str | None = Query(default=None, description="Comma-separated list"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
     """Real aggregation of calls by country, derived from each call's contact phone number
     (see app/services/phone_country.py) — empty/zero until real calls with linked contacts
     exist, never fabricated."""
     stmt = (
-        select(Call, Contact.phone)
+        scope(select(Call, Contact.phone), Call, ctx)
         .outerjoin(Contact, Call.contact_id == Contact.id)
         .where(Call.contact_id.is_not(None))
     )

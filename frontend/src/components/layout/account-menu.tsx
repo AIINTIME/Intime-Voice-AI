@@ -58,7 +58,7 @@ export function AccountMenu() {
             <p className="truncate text-[13.5px] font-semibold text-ink">{user.name}</p>
             <p className="truncate text-[12px] text-ink-muted">{user.email}</p>
           </div>
-          {/* Settings belongs to the tenant app; the Super Admin dashboard has none yet */}
+          {/* Settings belongs to the tenant app */}
           {canUseApp(user) && (
             <button
               type="button"

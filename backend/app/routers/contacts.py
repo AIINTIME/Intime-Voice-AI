@@ -10,23 +10,33 @@ from app.models.call import Call
 from app.models.contact import Contact, ContactAuditLog
 from app.schemas.contact import ContactCreate, ContactDeleteRequest, ContactListResponse, ContactOut, ContactUpdate
 from app.schemas.contact_detail import ContactDetailOut
+from app.services.tenancy import Context, get_context, require_any_page, scope, stamp_new
 
-router = APIRouter(prefix="/api/contacts", tags=["contacts"])
+# Every route needs a login and only touches this tenant's contacts (a User: only those assigned to or created by them).
+# Reading contacts is allowed from the screens that show them (calls, campaigns, support); changing them needs the
+# Contacts page.
+router = APIRouter(prefix="/api/contacts", tags=["contacts"], dependencies=[Depends(get_context)])
+_READ = [Depends(require_any_page("contacts", "call_history", "outbound_campaigns", "campaign_results", "customer_support"))]
+_CONTACTS = [Depends(require_any_page("contacts"))]
 
 
-def _last_call_map(db: Session, contact_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[datetime, str]]:
+def _last_call_map(db: Session, contact_ids: list[uuid.UUID], ctx: Context) -> dict[uuid.UUID, tuple[datetime, str]]:
     """One-shot lookup of each contact's most recent call (started_at, disposition)."""
     if not contact_ids:
         return {}
 
     ranked = (
-        select(
-            Call.contact_id,
-            Call.started_at,
-            Call.disposition,
-            func.row_number()
-            .over(partition_by=Call.contact_id, order_by=Call.started_at.desc())
-            .label("rn"),
+        scope(
+            select(
+                Call.contact_id,
+                Call.started_at,
+                Call.disposition,
+                func.row_number()
+                .over(partition_by=Call.contact_id, order_by=Call.started_at.desc())
+                .label("rn"),
+            ),
+            Call,
+            ctx,
         )
         .where(Call.contact_id.in_(contact_ids))
         .subquery()
@@ -42,16 +52,16 @@ def _to_contact_out(contact: Contact, last_call: tuple[datetime, str] | None) ->
     return out
 
 
-@router.get("", response_model=ContactListResponse)
+@router.get("", response_model=ContactListResponse, dependencies=_READ)
 def list_contacts(
     search: str | None = None,
     tag: str | None = None,
     client: str | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
-    stmt = select(Contact).where(Contact.deleted_at.is_(None))
+    stmt = scope(select(Contact), Contact, ctx).where(Contact.deleted_at.is_(None))
 
     if client:
         stmt = stmt.where(Contact.client == client)
@@ -66,7 +76,7 @@ def list_contacts(
     stmt = stmt.order_by(Contact.updated_at.desc()).offset((page - 1) * page_size).limit(page_size)
     contacts = db.scalars(stmt).all()
 
-    last_calls = _last_call_map(db, [c.id for c in contacts])
+    last_calls = _last_call_map(db, [c.id for c in contacts], ctx)
 
     return ContactListResponse(
         contacts=[_to_contact_out(c, last_calls.get(c.id)) for c in contacts],
@@ -76,14 +86,14 @@ def list_contacts(
     )
 
 
-@router.get("/{contact_id}", response_model=ContactDetailOut)
-def get_contact(contact_id: uuid.UUID, db: Session = Depends(get_db)):
-    contact = db.scalar(select(Contact).where(Contact.id == contact_id, Contact.deleted_at.is_(None)))
+@router.get("/{contact_id}", response_model=ContactDetailOut, dependencies=_READ)
+def get_contact(contact_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    contact = db.scalar(scope(select(Contact), Contact, ctx).where(Contact.id == contact_id, Contact.deleted_at.is_(None)))
     if not contact:
         raise HTTPException(status_code=404, detail="Contact not found")
 
     recent_calls = db.scalars(
-        select(Call).where(Call.contact_id == contact_id).order_by(Call.started_at.desc()).limit(8)
+        scope(select(Call), Call, ctx).where(Call.contact_id == contact_id).order_by(Call.started_at.desc()).limit(8)
     ).all()
 
     detail = ContactDetailOut.model_validate(contact)
@@ -91,18 +101,18 @@ def get_contact(contact_id: uuid.UUID, db: Session = Depends(get_db)):
     return detail
 
 
-@router.post("", response_model=ContactOut, status_code=201)
-def create_contact(payload: ContactCreate, db: Session = Depends(get_db)):
-    contact = Contact(**payload.model_dump())
+@router.post("", response_model=ContactOut, status_code=201, dependencies=_CONTACTS)
+def create_contact(payload: ContactCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    contact = stamp_new(ctx, Contact(**payload.model_dump()))
     db.add(contact)
     db.commit()
     db.refresh(contact)
     return contact
 
 
-@router.patch("/{contact_id}", response_model=ContactOut)
-def update_contact(contact_id: uuid.UUID, payload: ContactUpdate, db: Session = Depends(get_db)):
-    contact = db.scalar(select(Contact).where(Contact.id == contact_id, Contact.deleted_at.is_(None)))
+@router.patch("/{contact_id}", response_model=ContactOut, dependencies=_CONTACTS)
+def update_contact(contact_id: uuid.UUID, payload: ContactUpdate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    contact = db.scalar(scope(select(Contact), Contact, ctx).where(Contact.id == contact_id, Contact.deleted_at.is_(None)))
     if not contact:
         raise HTTPException(status_code=404, detail="Contact not found")
 
@@ -116,18 +126,21 @@ def update_contact(contact_id: uuid.UUID, payload: ContactUpdate, db: Session = 
     return contact
 
 
-@router.delete("/{contact_id}", status_code=204)
-def delete_contact(contact_id: uuid.UUID, payload: ContactDeleteRequest | None = None, db: Session = Depends(get_db)):
-    contact = db.scalar(select(Contact).where(Contact.id == contact_id, Contact.deleted_at.is_(None)))
+@router.delete("/{contact_id}", status_code=204, dependencies=_CONTACTS)
+def delete_contact(contact_id: uuid.UUID, payload: ContactDeleteRequest | None = None, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    contact = db.scalar(scope(select(Contact), Contact, ctx).where(Contact.id == contact_id, Contact.deleted_at.is_(None)))
     if not contact:
         raise HTTPException(status_code=404, detail="Contact not found")
 
     contact.deleted_at = datetime.now(timezone.utc)
     db.add(
-        ContactAuditLog(
-            contact_id=contact_id,
-            action="erasure_requested",
-            reason=(payload.reason if payload and payload.reason else "Erasure requested via UI"),
+        stamp_new(
+            ctx,
+            ContactAuditLog(
+                contact_id=contact_id,
+                action="erasure_requested",
+                reason=(payload.reason if payload and payload.reason else "Erasure requested via UI"),
+            ),
         )
     )
     db.commit()

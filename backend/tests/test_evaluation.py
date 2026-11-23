@@ -15,6 +15,8 @@ from app.models.evaluator import Evaluator
 from app.routers import evaluators as evaluators_router
 from app.services import evaluation
 
+pytestmark = pytest.mark.usefixtures("legacy_tenancy")
+
 
 def _agent(**kw):
     defaults = dict(

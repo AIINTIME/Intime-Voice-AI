@@ -1,13 +1,16 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import Depends, APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from livekit.agents.voice.background_audio import BuiltinAudioClip
 
 from app.schemas.background_audio import CLIP_CATALOG, BackgroundAudioClipListResponse, BackgroundAudioClipOut
+from app.services.tenancy import require_page
 
 router = APIRouter(prefix="/api/background-audio", tags=["background-audio"])
 
 
-@router.get("/clips", response_model=BackgroundAudioClipListResponse)
+# The catalog needs the Agent Studio page. The audio FILE route below is public on purpose: a browser <audio> tag cannot send
+# a login token, and these are the platform's own bundled sound effects (a fixed list, nothing tenant-specific).
+@router.get("/clips", response_model=BackgroundAudioClipListResponse, dependencies=[Depends(require_page("agent_studio"))])
 def list_clips():
     """The real, bundled clip catalog the Agent Studio Background Audio tab's dropdowns are
     populated from — no separate fixture to keep in sync with what a live call can actually play."""

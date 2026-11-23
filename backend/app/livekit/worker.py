@@ -432,6 +432,13 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             if background_audio is not None:
                 with contextlib.suppress(Exception):
                     await background_audio.aclose()
+            with contextlib.suppress(Exception):  # blended routing: one summary line per call (never affects the call)
+                from app.livekit import model_router
+
+                router = model_router.find_router(session.llm)
+                line = model_router.summary_line(call_id, router) if router is not None else None
+                if line:
+                    logger.info(line)
             if recording_egress_id is not None:
                 with contextlib.suppress(Exception):
                     await stop_call_recording(recording_egress_id, call_id)

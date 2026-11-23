@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.tenant import TenantMixin
 
 
-class ApiIdempotencyKey(Base):
+class ApiIdempotencyKey(TenantMixin, Base):
     """One row per `Idempotency-Key` an API key has used on POST /api/v1/calls. The row is inserted BEFORE the call is
     dialled (the unique constraint is what stops two parallel retries from both calling), then filled with the response
     so a retry with the same key gets the same answer back instead of a second call. Rows older than 24 hours are

@@ -6,6 +6,8 @@ lookup. The full key is returned exactly once, at creation.
 """
 
 import hashlib
+import uuid
+from dataclasses import dataclass
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -133,15 +135,24 @@ def require_scope(scope: str):
 CALL_SCOPE = "write:calls"
 
 
+@dataclass(frozen=True)
+class CallCaller:
+    """Who is placing a call through the older internal route: the tenant it acts in, and the signed-in user (None for an
+    API key, which acts in its own tenant with no user)."""
+
+    tenant_id: uuid.UUID
+    user_id: uuid.UUID | None = None
+
+
 def require_call_access(
     request: Request,
     db: Session = Depends(get_db),
     authorization: str | None = Header(default=None),
     x_api_key: str | None = Header(default=None),
-) -> None:
+) -> CallCaller:
     """For the older internal call route: allow EITHER an API key with `write:calls` OR a logged-in user's access token.
     Anything else is 401. (A key is recognised by its `vops_live_` prefix; every other bearer token is checked as a login
-    token.)"""
+    token.) Returns who it is, with the tenant they act in."""
     raw = extract_key(authorization, x_api_key)
     if not raw:
         raise HTTPException(
@@ -150,10 +161,11 @@ def require_call_access(
             headers={"WWW-Authenticate": "Bearer"},
         )
     if raw.startswith(KEY_PREFIX):
-        _authorise(request, db, raw, CALL_SCOPE)
-        return
+        key = _authorise(request, db, raw, CALL_SCOPE)
+        return CallCaller(tenant_id=key.tenant_id)
     from fastapi.security import HTTPAuthorizationCredentials
 
     from app.services import auth  # imported here so this module never depends on the login module at import time
 
-    auth.get_current_user(HTTPAuthorizationCredentials(scheme="Bearer", credentials=raw), db)  # raises 401 if not valid
+    user = auth.get_current_user(HTTPAuthorizationCredentials(scheme="Bearer", credentials=raw), db)  # raises 401 if not valid
+    return CallCaller(tenant_id=user.tenant_id, user_id=user.id)

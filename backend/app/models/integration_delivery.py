@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.tenant import TenantMixin
 
 
-class IntegrationDelivery(Base):
+class IntegrationDelivery(TenantMixin, Base):
     """One event queued for one integration — the outbox the delivery loop in
     app/services/integration_events.py works from. Rows are inserted in the same DB transaction as
     the call change that caused them, so an event is never lost to a crash between "the call ended"

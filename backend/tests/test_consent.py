@@ -6,7 +6,7 @@ import os
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import MetaData, create_engine, select
+from sqlalchemy import DefaultClause, text, MetaData, create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -15,6 +15,8 @@ os.environ.setdefault("DATABASE_URL", "postgresql://u:p@localhost:5432/test")
 from app.config import settings  # noqa: E402
 from app.database import get_db  # noqa: E402
 from app.models.user import CONSENT_VERSION, AuthIdentity, RefreshToken, User, UserConsent  # noqa: E402
+from app.models.access import UserPageAccess  # noqa: E402
+from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
 from app.routers import auth as auth_router  # noqa: E402
 from app.services import consent as consent_service  # noqa: E402
 
@@ -34,21 +36,28 @@ def _session(tables):
     for table in tables:  # SQLite can't take Postgres' `DEFAULT gen_random_uuid()`; the ORM supplies ids itself
         copy = table.to_metadata(md)
         for col in copy.columns:
-            if col.server_default is not None and "gen_random_uuid" in str(col.server_default.arg):
-                col.server_default = None
+            if col.server_default is not None:
+                arg = str(col.server_default.arg)
+                if "gen_random_uuid" in arg:
+                    col.server_default = None
+                elif "::uuid" in arg:  # keep the default (users.tenant_id needs it), minus Postgres' cast
+                    col.server_default = DefaultClause(text(arg.replace("::uuid", "")))
     md.create_all(engine)
-    return sessionmaker(bind=engine)()
+    session = sessionmaker(bind=engine)()
+    session.add(Tenant(id=DEFAULT_TENANT_ID, name="Intime IT Services", slug="intime-it-services"))
+    session.commit()
+    return session
 
 
 @pytest.fixture()
 def db():
-    with _session((User.__table__, AuthIdentity.__table__, RefreshToken.__table__, UserConsent.__table__)) as s:
+    with _session((Tenant.__table__, User.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__, UserConsent.__table__)) as s:
         yield s
 
 
 @pytest.fixture()
 def db_without_consent_table():
-    with _session((User.__table__, AuthIdentity.__table__, RefreshToken.__table__)) as s:
+    with _session((Tenant.__table__, User.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__)) as s:
         yield s
 
 
@@ -65,7 +74,7 @@ def client(db):
 
 
 def _register(client, email="ann@example.com", name="Ann"):
-    r = client.post("/api/auth/register", json={"name": name, "email": email, "password": "correct horse"})
+    r = client.post("/api/auth/register", json={"tenant": "intime-it-services", "name": name, "email": email, "password": "correct horse"})
     assert r.status_code == 201, r.text
     return r.json()
 
@@ -91,7 +100,7 @@ def test_new_account_has_not_accepted_yet(client):
 
 def test_login_and_me_carry_the_consent_state(client):
     s = _register(client)
-    login = client.post("/api/auth/login", json={"email": "ann@example.com", "password": "correct horse"}).json()
+    login = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "correct horse"}).json()
     assert login["user"]["consent"]["accepted"] is False
     assert client.get("/api/auth/me", headers=_auth(s)).json()["consent"]["accepted"] is False
 
@@ -136,7 +145,7 @@ def test_accepting_records_the_agreement(client, db):
 def test_accepting_stays_accepted_across_logins(client):
     s = _register(client)
     client.post("/api/auth/consent", json=CONSENT_BODY, headers=_auth(s))
-    login = client.post("/api/auth/login", json={"email": "ann@example.com", "password": "correct horse"}).json()
+    login = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "correct horse"}).json()
     assert login["user"]["consent"]["accepted"] is True
 
 
@@ -153,7 +162,7 @@ def test_withdrawing_means_the_agreement_is_asked_for_again_at_login(client, db)
     # the last organisation and designation are kept, to pre-fill the form when they agree again
     assert consent["organisationName"] == "Acme Pvt Ltd" and consent["designation"] == "Director"
 
-    login = client.post("/api/auth/login", json={"email": "ann@example.com", "password": "correct horse"}).json()
+    login = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "correct horse"}).json()
     assert login["user"]["consent"]["accepted"] is False  # -> the app shows the agreement again
 
     again = client.post("/api/auth/consent", json=CONSENT_BODY, headers=_auth(login))
@@ -211,7 +220,7 @@ def test_without_the_table_nobody_is_locked_out(db_without_consent_table):
     s = _register(client)  # sign-up and login keep working
     assert s["user"]["consent"]["enabled"] is False and s["user"]["consent"]["accepted"] is False
     assert client.get("/api/auth/me", headers=_auth(s)).json()["consent"]["enabled"] is False
-    assert client.post("/api/auth/login", json={"email": "ann@example.com", "password": "correct horse"}).status_code == 200
+    assert client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "correct horse"}).status_code == 200
 
 
 def test_without_the_table_saving_says_why(db_without_consent_table):

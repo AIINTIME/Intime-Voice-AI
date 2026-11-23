@@ -15,8 +15,10 @@ from app.mcp_server import groups as mg
 from app.models.api_key import ApiAuditLog
 from app.models.mcp_connection import McpConnection
 from app.schemas.base import CamelModel
+from app.services.tenancy import require_admin
 
-router = APIRouter(prefix="/api/developer/mcp", tags=["developer"])
+# Admin only. MCP connections are not scoped to a tenant yet (Role_update_prd.md, deferred), so a User must never see or make them.
+router = APIRouter(prefix="/api/developer/mcp", tags=["developer"], dependencies=[Depends(require_admin)])
 
 CLIENT_WINDOW = timedelta(days=7)
 

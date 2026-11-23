@@ -12,6 +12,13 @@ import pytest
 
 from app.routers import agent_routing_rules as arr
 
+pytestmark = pytest.mark.usefixtures("legacy_tenancy", "no_call_authorisation")
+
+from app.models.tenant import DEFAULT_TENANT_ID  # noqa: E402
+from app.services.api_keys import CallCaller  # noqa: E402
+
+_CALLER = CallCaller(tenant_id=DEFAULT_TENANT_ID)
+
 
 def _rule(**kw):
     defaults = dict(
@@ -254,14 +261,14 @@ async def test_trigger_outbound_call_blocks_agent_with_no_outbound_rule(monkeypa
     from app.routers import outbound
     from app.schemas.telephony import PlaceCallRequest
 
-    monkeypatch.setattr(outbound, "_resolve_outbound_caller_number", lambda agent_id, to=None: None)
+    monkeypatch.setattr(outbound, "_resolve_outbound_caller_number", lambda caller, agent_id, to=None: None)
     reserve_mock = MagicMock()
     monkeypatch.setattr(outbound, "_reserve_and_create_call", reserve_mock)
 
     payload = PlaceCallRequest(to="+15559998888", agent_id=str(uuid.uuid4()))
 
     with pytest.raises(HTTPException) as exc:
-        await outbound.trigger_outbound_call(payload)
+        await outbound.trigger_outbound_call(payload, caller=_CALLER)
     assert exc.value.status_code == 400
     reserve_mock.assert_not_called()  # doomed request must never reserve a call slot / create a Call row
 
@@ -273,14 +280,14 @@ async def test_trigger_outbound_call_allows_agentless_calls_through(monkeypatch)
 
     resolve_mock = MagicMock()
     monkeypatch.setattr(outbound, "_resolve_outbound_caller_number", resolve_mock)
-    monkeypatch.setattr(outbound, "_reserve_and_create_call", lambda agent_id: uuid.uuid4())
+    monkeypatch.setattr(outbound, "_reserve_and_create_call", lambda caller, agent_id: uuid.uuid4())
     monkeypatch.setattr(
         outbound.livekit_dispatch, "place_call", AsyncMock(return_value={"request_uuid": "abc"})
     )
     monkeypatch.setattr(outbound, "_store_vobiz_call_uuid", MagicMock())
 
     payload = PlaceCallRequest(to="+15559998888", agent_id=None)
-    result = await outbound.trigger_outbound_call(payload)
+    result = await outbound.trigger_outbound_call(payload, caller=_CALLER)
 
     resolve_mock.assert_not_called()  # no agent_id at all -> enforcement doesn't apply
     assert result is not None

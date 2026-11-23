@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.tenant import TenantMixin
 
 
-class ApiKey(Base):
+class ApiKey(TenantMixin, Base):
     """A key for the public /api/v1 API (Developers → API Keys). Only `key_hash` — SHA-256 of the full
     key — is stored, never the key itself, so a database leak doesn't hand out working keys and the full
     value can't be shown again after creation. `key_prefix` is the short visible part used to recognise
@@ -33,7 +34,7 @@ class ApiKey(Base):
         return self.revoked_at is not None
 
 
-class ApiAuditLog(Base):
+class ApiAuditLog(TenantMixin, Base):
     """One row per authenticated public-API request or MCP tool call."""
 
     __tablename__ = "api_audit_log"

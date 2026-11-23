@@ -1,3 +1,4 @@
+import pytest
 """Tests for enforcing "Restrict Outbound Window" on every call-placement path, not just the
 scheduler poller (2026-10-13). `within_outbound_window`/`describe_outbound_window` were hoisted
 from scheduler.py into call_guard.py so outbound.py and scheduled_calls.py's dial_or_queue could
@@ -12,6 +13,13 @@ from unittest.mock import MagicMock, patch
 from app.services import call_guard
 from app.routers import outbound as outbound_router
 from app.routers import scheduled_calls
+
+pytestmark = pytest.mark.usefixtures("legacy_tenancy")
+
+from app.models.tenant import DEFAULT_TENANT_ID  # noqa: E402
+from app.services.api_keys import CallCaller  # noqa: E402
+
+CALLER = CallCaller(tenant_id=DEFAULT_TENANT_ID)  # the tenant the outbound route acts in
 
 
 def _agent(**kw):
@@ -96,7 +104,7 @@ def test_check_outbound_window_blocks_when_outside_hours():
         mock_session_local.return_value = db
         with patch.object(call_guard, "datetime") as mock_dt:
             mock_dt.now.return_value = WED_NOON_UTC
-            allowed, reason = outbound_router._check_outbound_window(agent_id)
+            allowed, reason = outbound_router._check_outbound_window(CALLER, agent_id)
 
     assert allowed is False
     assert reason is not None
@@ -110,7 +118,7 @@ def test_check_outbound_window_allows_when_disabled():
         db = MagicMock()
         db.get.return_value = agent
         mock_session_local.return_value = db
-        allowed, reason = outbound_router._check_outbound_window(agent_id)
+        allowed, reason = outbound_router._check_outbound_window(CALLER, agent_id)
 
     assert allowed is True
     assert reason is None
@@ -121,7 +129,7 @@ def test_check_outbound_window_fails_open_when_agent_missing():
         db = MagicMock()
         db.get.return_value = None
         mock_session_local.return_value = db
-        allowed, reason = outbound_router._check_outbound_window(uuid.uuid4())
+        allowed, reason = outbound_router._check_outbound_window(CALLER, uuid.uuid4())
 
     assert allowed is True
     assert reason is None

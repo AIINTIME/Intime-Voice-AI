@@ -318,6 +318,9 @@ can be switched off with an env var in `.env.example` if it ever misbehaves:
 |---|---|---|
 | `KB_SKIP_FILLERS` | `true` | skip the Knowledge Base search on "yes / okay / haan…" |
 | `PINECONE_TEXT_FIELD` | `chunk_text` | the index's text field (Pinecone console, index, Schema tab); must match exactly |
+| `LLM_ROUTING_ENABLED` | `true` | master switch for blended model routing; `false` forces every agent to Off (PRD §9.17) |
+| `LLM_ROUTING_LIGHT_MAX_WORDS` | `20` | a turn longer than this never goes to the light model |
+| `GEMINI_LIGHT_MODEL` / `OPENROUTER_LIGHT_MODEL` | `gemini-flash-lite-latest` / empty | light-tier model for Gemini and OpenRouter agents (other families use their own lighter dropdown model); confirm the Gemini name exists for your key |
 | `KB_MAX_UPLOAD_MB` | `20` | largest Knowledge Base file accepted; keep it at or below nginx `client_max_body_size` (25m) |
 | `THINKING_PHRASE_DELAY_S` | `0.6` | per-agent "thinking phrase" fires if the KB search is slower than this |
 | `GREETING_PRESYNTH_ENABLED` / `GREETING_CACHE_ENABLED` | `true` | greeting audio prepared while ringing / cached for static inbound greetings |

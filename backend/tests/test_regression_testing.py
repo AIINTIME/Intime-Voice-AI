@@ -17,6 +17,8 @@ from app.models.regression import RegressionScenario
 from app.routers import regression as regression_router
 from app.services import regression_testing
 
+pytestmark = pytest.mark.usefixtures("legacy_tenancy")
+
 
 def _agent(**kw):
     defaults = dict(id=uuid.uuid4(), llm_primary="openai-gpt-4o", llm_fallback="openai-gpt-4o-mini", live_version=3)

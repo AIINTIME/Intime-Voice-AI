@@ -8,6 +8,7 @@ import {
   ModelNote,
   NumberField,
   ProviderSelect,
+  RadioGroup,
   SectionHeading,
   SliderField,
   TabPanel,
@@ -142,6 +143,42 @@ export function LlmTab({
           </>
         }
       />
+
+      <Field
+        label={t("agentStudio.builder.tabs.llm.routing", "Blended routing")}
+        hint={t(
+          "agentStudio.builder.tabs.llm.routingHint",
+          "Send simple turns to the lighter model of the same family to cut cost and delay. Greetings and thank-yous get a ready reply with no model. Hard turns, tool use and unclear turns always use the primary model."
+        )}
+      >
+        <RadioGroup
+          value={agent.llmRoutingMode ?? "off"}
+          onChange={(v) => onChange({ llmRoutingMode: v })}
+          options={[
+            {
+              value: "off",
+              label: t("agentStudio.builder.tabs.llm.routingOff", "Off"),
+              description: t("agentStudio.builder.tabs.llm.routingOffHint", "The primary model answers every turn."),
+            },
+            {
+              value: "shadow",
+              label: t("agentStudio.builder.tabs.llm.routingShadow", "Shadow (recommended first)"),
+              description: t(
+                "agentStudio.builder.tabs.llm.routingShadowHint",
+                "Only records which model each turn would use. Callers notice no change."
+              ),
+            },
+            {
+              value: "on",
+              label: t("agentStudio.builder.tabs.llm.routingOn", "On"),
+              description: t(
+                "agentStudio.builder.tabs.llm.routingOnHint",
+                "Uses the lighter model for simple turns. Review Shadow results first."
+              ),
+            },
+          ]}
+        />
+      </Field>
 
       <FallbackConflictDialog
         conflict={conflict}
