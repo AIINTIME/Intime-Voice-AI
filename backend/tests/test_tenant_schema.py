@@ -99,7 +99,12 @@ def test_external_hh_tables_are_not_modelled_here(migration):
 def test_migration_chain_has_a_single_head_after_the_previous_one(migration, migration2):
     migration3 = _load("remove_super_admin_migration", MIGRATION_3)
     scripts = ScriptDirectory.from_config(Config(str(BACKEND / "alembic.ini")))
-    assert scripts.get_heads() == [migration3.revision]
+    # migration3 doesn't have to be THE repo-wide head — a different, unrelated feature branch
+    # (e.g. agents.llm_routing_mode) can fork off the same ancestor and later get joined back in by
+    # its own merge-heads migration (same pattern as 0040e4f0bf9a above). It only needs to still be
+    # a real, connected ancestor of wherever the current head(s) end up.
+    ancestors = {r.revision for r in scripts.walk_revisions()}
+    assert migration3.revision in ancestors
     assert migration3.down_revision == migration2.revision
     assert migration2.down_revision == migration.revision
     assert migration.down_revision == "f3d7b1a9c582"

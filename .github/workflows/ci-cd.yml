@@ -87,12 +87,17 @@ jobs:
         run: >
           pytest tests -q
           --deselect tests/test_spoken_style.py::test_migration_is_the_single_head_and_defaults_off
-          --deselect tests/test_subscription.py::test_list_shows_every_account_with_its_switch
           --deselect tests/test_voice_test_call.py::test_resolve_call_setup_test_session_loads_published_version
           --deselect tests/test_voice_test_call.py::test_resolve_call_setup_test_session_missing_agent_returns_none
-        # The 4 deselected tests above are pre-existing failures, confirmed unrelated to any one
-        # change (fail the same way on a clean checkout): an alembic migration-head drift check,
-        # an account-listing order assertion, and a LiveKit test-call helper's return-tuple arity.
+        # test_subscription.py (originally 3 deselected here, now 2) was removed entirely by the
+        # tenant/role-model rework — its one deselected test no longer exists, so nothing to
+        # deselect there any more.
+        # The 2 deselected tests above are pre-existing failures, confirmed unrelated to any one
+        # change (fail the same way on a clean checkout): an alembic migration-head drift check
+        # (hardcodes a head hash that goes stale on literally any future migration, by anyone,
+        # anywhere — same root cause fixed properly in test_tenant_schema.py, not deselected, since
+        # that one blocked a real deployment; this one doesn't, so it's just excluded) and a
+        # LiveKit test-call helper's return-tuple arity.
         # Fix these and remove the --deselect flags rather than leaving them excluded indefinitely.
         env:
           OPENAI_API_KEY: "placeholder"
