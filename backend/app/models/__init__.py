@@ -1,5 +1,10 @@
+from app.models.tenant import Tenant
+from app.models.access import ResourceAssignment, UserPageAccess
 from app.models.contact import Contact, ContactAuditLog
 from app.models.agent import Agent
+from app.models.agent_routing_rule import AgentRoutingRule
+from app.models.phone_number import PhoneNumber
+from app.models.tool import Tool
 from app.models.knowledge import KnowledgeBase, KnowledgeDocument, AgentKnowledgeBase
 from app.models.call import Call
 from app.models.scheduled_call import ScheduledCall
@@ -10,13 +15,22 @@ from app.models.evaluator import Evaluator
 from app.models.integration import Integration
 from app.models.integration_delivery import IntegrationDelivery
 from app.models.api_key import ApiAuditLog, ApiKey
+from app.models.api_idempotency import ApiIdempotencyKey
 from app.models.developer_setting import DeveloperSetting
 from app.models.mcp_connection import McpConnection
 from app.models.campaign import Campaign, CampaignContact
 from app.models.user import AuthIdentity, RefreshToken, User, UserConsent
 from app.models.support_ticket import SupportTicket, SupportTicketAttachment, SupportTicketComment, SupportTicketEvent
 
+from app import tenant_guard  # noqa: E402,F401  (registers the tenant safety net on SQLAlchemy sessions)
+
 __all__ = [
+    "Tenant",
+    "UserPageAccess",
+    "ResourceAssignment",
+    "AgentRoutingRule",
+    "PhoneNumber",
+    "Tool",
     "AuthIdentity",
     "RefreshToken",
     "User",
@@ -30,6 +44,7 @@ __all__ = [
     "McpConnection",
     "ApiAuditLog",
     "ApiKey",
+    "ApiIdempotencyKey",
     "DeveloperSetting",
     "Contact",
     "ContactAuditLog",

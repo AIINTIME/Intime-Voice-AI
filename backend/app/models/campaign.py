@@ -6,12 +6,13 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.tenant import CreatedByMixin, TenantMixin
 
 CAMPAIGN_STATUSES = ("draft", "scheduled", "running", "paused", "completed", "stopped")
 CONTACT_STATUSES = ("pending", "dialing", "completed", "failed", "skipped")
 
 
-class Campaign(Base):
+class Campaign(TenantMixin, CreatedByMixin, Base):
     """An outbound campaign: one agent dialing a snapshot of contacts inside a calling window, with pacing and
     a retry policy. The engine in app/services/campaign_runner.py only ever dials `running` campaigns."""
 
@@ -53,7 +54,7 @@ class Campaign(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # completed or stopped
 
 
-class CampaignContact(Base):
+class CampaignContact(TenantMixin, Base):
     """One contact's progress inside one campaign."""
 
     __tablename__ = "campaign_contacts"

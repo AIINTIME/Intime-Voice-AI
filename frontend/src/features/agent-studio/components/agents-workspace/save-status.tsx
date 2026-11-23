@@ -15,21 +15,21 @@ export function SaveStatus() {
 
   if (saveState.kind === "saving") {
     return (
-      <span className={`${base} text-ink-muted dark:text-ink-dark-muted`} role="status">
+      <span className={`${base} text-ink-muted`} role="status">
         <Spinner size={14} /> {t("agentStudio.builder.saving", "Saving…")}
       </span>
     );
   }
   if (saveState.kind === "unsaved") {
     return (
-      <span className={`${base} text-accent-amber-600 dark:text-accent-amber-300`} role="status">
+      <span className={`${base} text-accent-amber-600`} role="status">
         <span className="h-2 w-2 rounded-full bg-current" /> {t("agentStudio.builder.unsavedChanges", "Unsaved changes")}
       </span>
     );
   }
   if (saveState.kind === "error") {
     return (
-      <span className={`${base} text-status-danger-text dark:text-status-danger`} role="alert">
+      <span className={`${base} text-status-danger-text`} role="alert">
         <CircleAlert size={16} /> {saveState.message}
       </span>
     );

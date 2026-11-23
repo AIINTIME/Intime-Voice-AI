@@ -15,6 +15,10 @@ const PAGES = {
   "/use-cases/collections": "use-case-collections",
   "/use-cases/appointment-booking": "use-case-appointment-booking",
   "/use-cases/order-status": "use-case-order-status",
+  "/ai-agent-studio": "ai-agent-studio",
+  "/omnichannel": "omnichannel",
+  "/implementation": "implementation",
+  "/integrations-workflows": "integrations-workflows",
 } as const;
 
 export const LANDING_PAGES: Record<string, string> = PAGES;
@@ -25,7 +29,7 @@ export const LANDING_PAGES: Record<string, string> = PAGES;
  * learn to ignore a lastmod that moves when nothing changed. A new page will not compile until it has a date here.
  */
 export const LANDING_LASTMOD = {
-  "/": "2026-11-15",
+  "/": "2026-11-17",
   "/pricing": "2026-11-15",
   "/security": "2026-11-15",
   "/contact-sales": "2026-11-15",
@@ -40,6 +44,10 @@ export const LANDING_LASTMOD = {
   "/use-cases/collections": "2026-11-15",
   "/use-cases/appointment-booking": "2026-11-15",
   "/use-cases/order-status": "2026-11-15",
+  "/ai-agent-studio": "2026-11-16",
+  "/omnichannel": "2026-11-17",
+  "/implementation": "2026-11-18",
+  "/integrations-workflows": "2026-11-18",
 } as const satisfies Record<keyof typeof PAGES, string>;
 
 /** Reverse map: file name -> clean URL. */

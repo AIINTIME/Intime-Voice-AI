@@ -7,7 +7,7 @@ import { createContact, updateContact, type Contact } from "@/features/calls/api
 import { useT } from "@/lib/i18n/language-provider";
 
 const inputClass =
-  "w-full rounded-lg bg-base px-3 py-2 text-sm text-ink outline-none dark:bg-white/5 dark:text-ink-dark";
+  "w-full rounded-lg bg-base px-3 py-2 text-sm text-ink outline-none";
 
 export function AddContactModal({
   open,
@@ -95,25 +95,25 @@ export function AddContactModal({
     >
       <div className="flex flex-col gap-3">
         <div>
-          <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
+          <label className="mb-1 block text-xs font-medium text-ink-muted">
             {t("calls.addContactModal.name", "Name")} *
           </label>
           <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("calls.addContactModal.namePlaceholder", "Full name")} />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
+          <label className="mb-1 block text-xs font-medium text-ink-muted">
             {t("calls.addContactModal.phone", "Phone Number")} *
           </label>
           <input className={inputClass} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+1234567890" />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
+          <label className="mb-1 block text-xs font-medium text-ink-muted">
             {t("calls.addContactModal.email", "Email (Optional)")}
           </label>
           <input className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="contact@example.com" />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
+          <label className="mb-1 block text-xs font-medium text-ink-muted">
             {t("calls.addContactModal.tags", "Tags (comma-separated, optional)")}
           </label>
           <input className={inputClass} value={tagsInput} onChange={(e) => setTagsInput(e.target.value)} placeholder="vip, follow-up" />

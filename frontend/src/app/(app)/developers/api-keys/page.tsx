@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Check, Copy, EllipsisVertical, KeyRound, Link2, Plus, Search, ShieldX, Tag } from "lucide-react";
+import { AlertTriangle, Check, Copy, EllipsisVertical, KeyRound, Plus, Search, ShieldX, Tag } from "lucide-react";
 import { DevelopersPageHeader, CodeBlock, ScopeChip } from "@/features/developers/components/developers-shell";
 import { MenuItem, PopoverMenu, headerPrimaryButtonCls } from "@/features/calls/components/calls-glass";
 import { DialogFooter, FormField, GlassDialog, GlassSelect, IconField, extractErrorDetail, fieldBase } from "@/features/telephony/components/telephony-ui";
@@ -116,23 +116,19 @@ export default function ApiKeysPage() {
 
   return (
     <>
-      <DevelopersPageHeader
-        icon={<Link2 size={24} />}
-        title={t("developers.apiKeys.title", "API Keys")}
-        subtitle={t("developers.apiKeys.pageSubtitle", "Manage your API keys to access the InTime platform.")}
-      />
+      <DevelopersPageHeader />
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         {/* ---- filters ---- */}
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <label className="glass-pill flex h-11 min-w-[260px] max-w-[560px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+          <label className="glass-pill flex h-11 min-w-[260px] max-w-[560px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
             <Search size={16} />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("developers.apiKeys.searchPlaceholder", "Search by name or key...")}
               autoComplete="off"
-              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
+              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
             />
           </label>
           <div className="ml-auto flex items-center gap-3">
@@ -159,7 +155,7 @@ export default function ApiKeysPage() {
          <div className="scrollbar-thin flex min-h-0 flex-1 overflow-x-auto">
           <div className="flex min-h-0 min-w-[1080px] flex-1 flex-col">
           <div
-            className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted"
+            className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#345746]"
             style={{ gridTemplateColumns: COLS }}
           >
             <span>{t("developers.apiKeys.table.name", "Name")}</span>
@@ -175,13 +171,13 @@ export default function ApiKeysPage() {
             {loading ? (
               <PageLoader label={t("common.loading", "Loading…")} />
             ) : loadError ? (
-              <p role="alert" className="px-6 py-14 text-center text-sm text-status-danger-text dark:text-status-danger">
+              <p role="alert" className="px-6 py-14 text-center text-sm text-status-danger-text">
                 {loadError}
               </p>
             ) : filtered.length === 0 ? (
               <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
-                <KeyRound className="text-ink-muted dark:text-ink-dark-muted" size={28} />
-                <p className="max-w-md text-sm text-ink-muted dark:text-ink-dark-muted">
+                <KeyRound className="text-ink-muted" size={28} />
+                <p className="max-w-md text-sm text-ink-muted">
                   {keys.length === 0
                     ? t("developers.apiKeys.emptyState", "No API keys yet. Generate one to authenticate against the VoiceOps API.")
                     : t("developers.apiKeys.noMatches", "No API keys match these filters.")}
@@ -191,10 +187,10 @@ export default function ApiKeysPage() {
               filtered.map((k) => (
                 <div
                   key={k.id}
-                  className="grid items-center gap-3 border-b border-accent-violet-500/[0.07] px-5 py-4 transition-colors last:border-b-0 hover:bg-white/55 dark:border-white/[0.06] dark:hover:bg-white/[0.04]"
+                  className="grid items-center gap-3 border-b border-accent-violet-500/[0.07] px-5 py-4 transition-colors last:border-b-0 hover:bg-white/55"
                   style={{ gridTemplateColumns: COLS }}
                 >
-                  <span className="truncate text-[14.5px] font-bold text-ink dark:text-ink-dark" title={k.name}>
+                  <span className="truncate text-[14.5px] font-bold text-ink" title={k.name}>
                     {k.name}
                   </span>
                   <CodeBlock value={k.keyPrefix} masked={`${k.keyPrefix}········`} />
@@ -205,18 +201,18 @@ export default function ApiKeysPage() {
                   </div>
                   <div className="flex min-w-0 items-center gap-3">
                     <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold", avatarTone(k.createdBy))}>{initials(k.createdBy)}</span>
-                    <span className="truncate text-[14px] text-ink dark:text-ink-dark">{k.createdBy}</span>
+                    <span className="truncate text-[14px] text-ink">{k.createdBy}</span>
                   </div>
                   <div className="min-w-0">
                     {k.lastUsedAt ? (
                       <>
-                        <p className="text-[14px] font-semibold text-ink dark:text-ink-dark">{daysAgo(k.lastUsedAt)}</p>
-                        <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">{fmtDay(k.lastUsedAt)}</p>
+                        <p className="text-[14px] font-semibold text-ink">{daysAgo(k.lastUsedAt)}</p>
+                        <p className="text-[12.5px] text-ink-muted">{fmtDay(k.lastUsedAt)}</p>
                       </>
                     ) : (
                       <>
-                        <p className="text-[14px] font-semibold text-ink dark:text-ink-dark">—</p>
-                        <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">{t("developers.apiKeys.neverUsed", "Never used")}</p>
+                        <p className="text-[14px] font-semibold text-ink">—</p>
+                        <p className="text-[12.5px] text-ink-muted">{t("developers.apiKeys.neverUsed", "Never used")}</p>
                       </>
                     )}
                   </div>
@@ -225,8 +221,8 @@ export default function ApiKeysPage() {
                       className={cn(
                         "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold",
                         k.status === "active"
-                          ? "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success"
-                          : "bg-[#ef4444]/10 text-[#dc2626] dark:text-[#fca5a5]"
+                          ? "bg-status-success-bg text-status-success-text"
+                          : "bg-[#ef4444]/10 text-[#dc2626]"
                       )}
                     >
                       <span className={cn("h-1.5 w-1.5 rounded-full", k.status === "active" ? "bg-status-success" : "bg-[#ef4444]")} />
@@ -242,7 +238,7 @@ export default function ApiKeysPage() {
                           type="button"
                           onClick={toggle}
                           aria-label={t("developers.apiKeys.rowActions", "Key actions")}
-                          className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-white bg-white/70 text-[#34507c] shadow-[0_2px_8px_rgba(37,99,235,0.06)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark-muted dark:shadow-none dark:hover:bg-white/10"
+                          className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-white bg-white/70 text-[#345746] shadow-[0_2px_8px_rgba(41,123,85,0.06)] transition-colors hover:bg-white"
                         >
                           <EllipsisVertical size={17} />
                         </button>
@@ -267,7 +263,7 @@ export default function ApiKeysPage() {
                                 setRevokeTarget(k);
                               }}
                             >
-                              <span className="flex items-center gap-2 text-[#dc2626] dark:text-[#fca5a5]">
+                              <span className="flex items-center gap-2 text-[#dc2626]">
                                 <ShieldX size={14} /> {t("developers.apiKeys.revoke", "Revoke")}
                               </span>
                             </MenuItem>
@@ -303,8 +299,8 @@ export default function ApiKeysPage() {
         {revealedKey ? (
           <>
             <div className="flex items-start gap-3 rounded-[14px] border border-[#f59e0b]/30 bg-[#f59e0b]/[0.12] px-4 py-3">
-              <AlertTriangle size={17} className="mt-0.5 shrink-0 text-[#d97706] dark:text-[#fcd34d]" />
-              <p className="text-[13.5px] font-medium text-[#b45309] dark:text-[#fcd34d]">
+              <AlertTriangle size={17} className="mt-0.5 shrink-0 text-[#d97706]" />
+              <p className="text-[13.5px] font-medium text-[#b45309]">
                 {t(
                   "developers.apiKeys.modal.oneTimeWarning",
                   "This is the only time you'll see this key — copy it now. It cannot be shown again after this screen closes."
@@ -346,20 +342,20 @@ export default function ApiKeysPage() {
                         !s.available && "cursor-not-allowed opacity-50",
                         on
                           ? "border-accent-violet-500/45 bg-accent-blue-500/10"
-                          : "border-white bg-white/60 hover:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+                          : "border-white bg-white/60 hover:bg-white"
                       )}
                     >
                       <span
                         className={cn(
                           "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border",
-                          on ? "border-transparent bg-gradient-accent text-white" : "border-accent-violet-500/30 bg-white/80 dark:bg-white/10"
+                          on ? "border-transparent bg-gradient-accent text-white" : "border-accent-violet-500/30 bg-white/80"
                         )}
                       >
                         {on && <Check size={13} strokeWidth={3} />}
                       </span>
                       <span className="min-w-0">
-                        <code className="block truncate font-mono text-[12.5px] text-ink dark:text-ink-dark">{s.value}</code>
-                        <span className="block truncate text-[12px] text-ink-muted dark:text-ink-dark-muted">
+                        <code className="block truncate font-mono text-[12.5px] text-ink">{s.value}</code>
+                        <span className="block truncate text-[12px] text-ink-muted">
                           {s.available ? s.label : t("developers.apiKeys.modal.comingSoon", "Coming soon")}
                         </span>
                       </span>
@@ -369,7 +365,7 @@ export default function ApiKeysPage() {
               </div>
             </FormField>
             {actionError && (
-              <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text dark:text-status-danger">
+              <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text">
                 {actionError}
               </p>
             )}
@@ -387,14 +383,14 @@ export default function ApiKeysPage() {
         subtitle={revokeTarget?.name}
         footer={<DialogFooter danger onCancel={() => setRevokeTarget(null)} onConfirm={handleRevoke} saving={busy} confirmLabel={t("developers.apiKeys.modal.revokeKey", "Revoke Key")} />}
       >
-        <p className="text-[14px] text-ink dark:text-ink-dark">
+        <p className="text-[14px] text-ink">
           {t(
             "developers.apiKeys.modal.revokeWarning",
             "Any system currently using this key will start failing immediately. This action is irreversible — a revoked key cannot be reactivated; a new key must be generated instead."
           )}
         </p>
         {actionError && revokeTarget && (
-          <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text dark:text-status-danger">
+          <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text">
             {actionError}
           </p>
         )}

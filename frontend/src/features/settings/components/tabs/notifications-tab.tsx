@@ -47,11 +47,11 @@ export function NotificationsTab() {
     >
       <div className="flex shrink-0 items-center justify-end gap-4 pb-3">
         {channels.map((c) => (
-          <div key={c.key} className="flex items-center gap-2 text-xs text-ink-muted dark:text-ink-dark-muted">
+          <div key={c.key} className="flex items-center gap-2 text-xs text-ink-muted">
             <span className="w-12 text-right font-medium">{t(c.labelKey, c.label)}</span>
             <button
               onClick={() => bulkSet(c.key, true)}
-              className="font-medium text-accent-deepblue-600 hover:underline dark:text-accent-deepblue-400"
+              className="font-medium text-accent-deepblue-600 hover:underline"
             >
               {t("settings.notifications.all", "All")}
             </button>
@@ -72,13 +72,13 @@ export function NotificationsTab() {
           if (!groupEvents.length) return null;
           return (
             <div key={group}>
-              <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+              <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
                 {t(`settings.notifications.groups.${group}`, group)}
               </h4>
-              <div className="flex flex-col divide-y divide-ink/5 rounded-xl bg-base shadow-neu-pressed dark:divide-white/5 dark:bg-base-dark dark:shadow-neu-pressed-dark">
+              <div className="flex flex-col divide-y divide-ink/5 rounded-xl bg-base shadow-neu-pressed">
                 {groupEvents.map((e) => (
                   <div key={e.eventType} className="flex items-center justify-between px-4 py-3">
-                    <span className="text-sm text-ink dark:text-ink-dark">{e.eventType}</span>
+                    <span className="text-sm text-ink">{e.eventType}</span>
                     <div className="flex items-center gap-6">
                       {channels.map((c) => (
                         <div key={c.key} className="flex w-12 justify-end">

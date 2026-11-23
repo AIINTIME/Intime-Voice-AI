@@ -8,11 +8,11 @@ import { createCollection, type KnowledgeCollectionRecord } from "@/features/age
 import { clients } from "@mock/calls/calls";
 
 const inputClass =
-  "w-full px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark dark:placeholder:text-ink-dark-muted rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10";
+  "w-full px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-muted rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]";
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return (
-    <label className="mb-1.5 block text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
+    <label className="mb-1.5 block text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
       {children}
     </label>
   );
@@ -71,7 +71,7 @@ export function NewCollectionModal({
         <>
           <button
             onClick={close}
-            className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+            className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink"
           >
             {t("common.cancel", "Cancel")}
           </button>
@@ -107,7 +107,7 @@ export function NewCollectionModal({
             ))}
           </datalist>
         </div>
-        {error && <p className="text-xs text-status-danger-text dark:text-status-danger">{error}</p>}
+        {error && <p className="text-xs text-status-danger-text">{error}</p>}
       </div>
     </Modal>
   );

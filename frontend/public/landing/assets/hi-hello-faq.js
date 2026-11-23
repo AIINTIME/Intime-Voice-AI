@@ -5,6 +5,7 @@
   var SELECTOR = 'section[data-track-view="faq"]';
   var ready = false, pendingEntry = null, tries = 0;
   var PATHS = {
+    "help": '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4m.1 3h.01"/>',
     "chat": "<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\"/>",
     "phone": "<path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\"/>"
 };
@@ -13,13 +14,13 @@
     return '<span class="hh-faq-wave hh-faq-wave-' + side + '" aria-hidden="true">' + [8,20,36,58,82,50,26].map(function(h,i){return '<i style="--bar:' + h + 'px;--beat:' + (i*-.13).toFixed(2) + 's"></i>';}).join('') + '</span>';
   }
   function leftMarkup() {
-    return '<div class="hh-faq-sticky"><p class="hh-faq-label">Frequently Asked Questions</p>' +
+    return '<div class="hh-faq-sticky"><p class="hh-faq-label">' + icon('help') + '<span>Frequently Asked Questions</span></p>' +
       '<h2 class="hh-faq-title" id="hh-faq-title">Answers to Your<br><span>Hi &amp; Hello</span><br>Questions.</h2>' +
       '<p class="hh-faq-intro">Everything you need to know about our AI employees, capabilities, integration, security, deployment and support.</p>' +
       '<div class="hh-faq-art" aria-hidden="true">' + waves('left') + '<div class="hh-faq-orb"><img class="hh-faq-orb-glass" src="/assets/faq/glass-orb.webp?v=1" alt="" width="1254" height="1254" loading="lazy" decoding="async"><span class="hh-faq-brand"><img src="/brand/hi-hello-logo-nav.png?v=1" alt="" width="959" height="259" loading="lazy" decoding="async"></span></div>' + waves('right') + '</div>' +
       '<aside class="hh-faq-card" aria-labelledby="hh-faq-help-title"><div class="hh-faq-card-copy"><h3 id="hh-faq-help-title">Have a specific question?</h3>' +
       '<p>Talk with Ola, our AI sales agent. Get instant answers, a product walkthrough and implementation guidance.</p></div>' +
-      '<div class="hh-faq-actions"><button type="button" class="hh-faq-cta" data-hx-call="talk" data-track-item="faq_talk_with_ola">' + icon('phone') + '<span>Talk with Ola</span></button>' +
+      '<div class="hh-faq-actions"><button type="button" class="hh-faq-cta" data-hh-faq-talk data-track-item="faq_talk_with_ola">' + icon('phone') + '<span>Talk with Ola</span></button>' +
       '<a class="hh-faq-cta hh-faq-cta-outline" href="/contact-sales" data-track-item="faq_ask_ola">' + icon('chat') + '<span>Ask Ola Your Queries</span></a></div></aside></div>';
   }
   // Let React own every original question and answer, including its height/fade animation.
@@ -119,5 +120,16 @@
     }
     if(++tries<200)setTimeout(poll,100);
   }
+  // "Talk with Ola" in the help card takes the visitor to the hero's own "Talk with Ola" and presses it, so the same form and the same
+  // live session open (hi-hello-demo-gate.js, hi-hello-ola.js). Nothing starts here. If a session is already running or connecting,
+  // the visitor is only taken back to the hero: pressing the hero button then would end it.
+  document.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('[data-hh-faq-talk]');if(!b)return;
+    e.preventDefault();
+    var talk=document.querySelector('section[data-track-section="hero"] .hx-btn-primary[data-hx-call="talk"]');
+    window.scrollTo({top:0,behavior:'instant'});
+    if(!talk||talk.disabled||talk.getAttribute('aria-expanded')==='true')return;
+    talk.click();
+  });
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',poll);else poll();
 })();

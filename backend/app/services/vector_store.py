@@ -1,14 +1,20 @@
-"""Knowledge Base retrieval backed by a plain (non-integrated-embedding) Pinecone index — the
-Pinecone index in use here has no embedding model attached, so this module computes embeddings
-itself via OpenAI (see app/services/embeddings.py) and upserts/queries raw vectors through
-Pinecone's vectors API, rather than the text-based records API (which requires an index created
-with Pinecone-hosted integrated embedding, which this one is not).
+"""Knowledge Base storage and search on a Pinecone index with INTEGRATED embedding.
 
-API verified directly against the installed `pinecone` package (v9.1.0) source, not assumed from
-docs: `Index.upsert(namespace=, vectors=[{"id","values","metadata"}, ...])` and
-`Index.query(namespace=, top_k=, vector=[...], include_metadata=True)` returns a `QueryResponse`
-whose matches are at `response.matches`, each a `ScoredVector` with `.id`, `.score`, `.metadata`
-(dict, populated only when `include_metadata=True`).
+The index (`hiandhello`) has an embedding model attached (llama-text-embed-v2, 1024 dimensions,
+cosine; its text field is `settings.pinecone_text_field`, "chunk_text"). So this module sends and
+searches plain TEXT through Pinecone's records API and Pinecone creates the vectors itself. No
+other embedding provider (OpenAI included) is called for the Knowledge Base, which keeps the
+embedding cost on one bill and removes a second thing that can run out of credit.
+
+History: 2026-08-26 used integrated embedding; 2026-09-05 (7d8bc62) moved to OpenAI vectors because
+the index then had no model; the index has since been recreated with llama, so this is back on
+integrated embedding. Vectors stored by the OpenAI version are NOT compatible with llama search:
+re-upload any document that was indexed before this change.
+
+API verified against the installed `pinecone` package (v9.1.0) source, not assumed from docs:
+`Index.upsert_records(namespace=, records=[{"_id", <text field>, ...}])` and
+`Index.search(namespace=, top_k=, inputs={"text": q}, fields=[...])` returning a response whose
+`result.hits` each have `.id`, `.score` and `.fields` (dict).
 """
 
 import logging
@@ -17,7 +23,6 @@ from pinecone import Pinecone
 
 from app.config import settings
 from app.providers.errors import ProviderNotConfigured
-from app.services.embeddings import embed_query, embed_texts
 
 logger = logging.getLogger("vector_store")
 
@@ -35,28 +40,26 @@ def _get_index():
     return _index
 
 
-# Conservative per-request cap for raw-vector upserts (keeps each request comfortably under
-# Pinecone's request-size limit given ~1024 floats + text metadata per vector).
+# Pinecone accepts at most 96 text records per upsert_records request when it embeds them itself.
 _UPSERT_BATCH_SIZE = 96
 
 
 def upsert(records: list[dict], namespace: str | None = None) -> None:
     """Each record must have an `_id` plus a `text` field (and any extra metadata fields, e.g.
-    `source`, `chunk_index`) — `text` is embedded here via OpenAI before being sent to Pinecone as
-    a vector, since this index has no server-side embedding model. Batches into groups of
-    `_UPSERT_BATCH_SIZE` automatically."""
+    `source`, `chunk_index`, `page`). `text` is renamed to the index's text field and Pinecone
+    embeds it server-side. Batches into groups of `_UPSERT_BATCH_SIZE` automatically."""
     if not records:
         return
     index = _get_index()
     ns = namespace or settings.pinecone_namespace
-    texts = [r["text"] for r in records]
-    embedded = embed_texts(texts)
-    vectors = [
-        {"id": r["_id"], "values": values, "metadata": {k: v for k, v in r.items() if k != "_id"}}
-        for r, values in zip(records, embedded)
-    ]
-    for i in range(0, len(vectors), _UPSERT_BATCH_SIZE):
-        index.upsert(namespace=ns, vectors=vectors[i : i + _UPSERT_BATCH_SIZE])
+    text_field = settings.pinecone_text_field
+    payload = []
+    for r in records:
+        record = {k: v for k, v in r.items() if k != "text"}
+        record[text_field] = r["text"]
+        payload.append(record)
+    for i in range(0, len(payload), _UPSERT_BATCH_SIZE):
+        index.upsert_records(namespace=ns, records=payload[i : i + _UPSERT_BATCH_SIZE])
 
 
 # Pinecone caps a delete-by-id request at 1000 ids.
@@ -99,19 +102,19 @@ def search(query: str, top_k: int, namespace: str | None = None) -> list[dict]:
         return []
 
     index = _get_index()
-    query_vector = embed_query(query)
-    response = index.query(
+    text_field = settings.pinecone_text_field
+    response = index.search(
         namespace=namespace or settings.pinecone_namespace,
         top_k=top_k,
-        vector=query_vector,
-        include_metadata=True,
+        inputs={"text": query},
+        fields=[text_field, "source"],
     )
     return [
         {
-            "id": match.id,
-            "text": match.metadata.get("text", ""),
-            "source": match.metadata.get("source", ""),
-            "score": match.score,
+            "id": hit.id,
+            "text": hit.fields.get(text_field, ""),
+            "source": hit.fields.get("source", ""),
+            "score": hit.score,
         }
-        for match in response.matches
+        for hit in response.result.hits
     ]

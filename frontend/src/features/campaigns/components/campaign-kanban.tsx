@@ -45,9 +45,9 @@ type Priority = CampaignTarget["priority"];
 const PRIORITIES: Priority[] = ["High", "Medium", "Low"];
 
 const priorityStyles: Record<Priority, string> = {
-  High: "bg-[#ef4444]/[0.12] text-[#dc2626] dark:text-[#fca5a5]",
-  Medium: "bg-[#f59e0b]/[0.18] text-[#b45309] dark:text-[#fcd34d]",
-  Low: "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success",
+  High: "bg-[#ef4444]/[0.12] text-[#dc2626]",
+  Medium: "bg-[#f59e0b]/[0.18] text-[#b45309]",
+  Low: "bg-status-success-bg text-status-success-text",
 };
 
 const channelIcon: Record<CampaignTargetChannel, typeof Phone> = {
@@ -58,41 +58,41 @@ const channelIcon: Record<CampaignTargetChannel, typeof Phone> = {
 };
 
 const channelText: Record<CampaignTargetChannel, string> = {
-  Voice: "text-accent-blue-600 dark:text-accent-blue-300",
-  SMS: "text-accent-blue-600 dark:text-accent-blue-300",
-  WhatsApp: "text-status-success-text dark:text-status-success",
-  Email: "text-[#d97706] dark:text-[#fcd34d]",
+  Voice: "text-accent-blue-600",
+  SMS: "text-accent-blue-600",
+  WhatsApp: "text-status-success-text",
+  Email: "text-[#d97706]",
 };
 
 // Each stage gets its own tint for its column, header and list pill.
 const stageStyles: Record<CampaignTargetStage, { icon: typeof Phone; column: string; head: string; iconCls: string; pill: string }> = {
   Backlog: {
     icon: ClipboardList,
-    column: "bg-[linear-gradient(180deg,rgba(100,116,139,0.12),rgba(255,255,255,0.55))] border-[#64748b]/20 dark:bg-white/[0.03]",
-    head: "bg-[#64748b]/[0.12]",
-    iconCls: "text-[#64748b]",
-    pill: "bg-[#64748b]/[0.12] text-[#475569] dark:text-ink-dark-muted",
+    column: "bg-[linear-gradient(180deg,rgba(98,120,109,0.12),rgba(255,255,255,0.55))] border-[#62786d]/20",
+    head: "bg-[#62786d]/[0.12]",
+    iconCls: "text-[#62786d]",
+    pill: "bg-[#62786d]/[0.12] text-[#46584f]",
   },
   "In Progress": {
     icon: Loader,
-    column: "bg-[linear-gradient(180deg,rgba(37,99,235,0.12),rgba(255,255,255,0.55))] border-accent-blue-500/20 dark:bg-white/[0.03]",
+    column: "bg-[linear-gradient(180deg,rgba(41,123,85,0.12),rgba(255,255,255,0.55))] border-accent-blue-500/20",
     head: "bg-accent-blue-500/[0.14]",
-    iconCls: "text-accent-blue-600 dark:text-accent-blue-300",
-    pill: "bg-accent-blue-500/[0.12] text-accent-blue-700 dark:text-accent-blue-300",
+    iconCls: "text-accent-blue-600",
+    pill: "bg-accent-blue-500/[0.12] text-accent-blue-700",
   },
   "In Review": {
     icon: FileSearch,
-    column: "bg-[linear-gradient(180deg,rgba(245,158,11,0.14),rgba(255,255,255,0.55))] border-[#f59e0b]/25 dark:bg-white/[0.03]",
+    column: "bg-[linear-gradient(180deg,rgba(245,158,11,0.14),rgba(255,255,255,0.55))] border-[#f59e0b]/25",
     head: "bg-[#f59e0b]/[0.16]",
-    iconCls: "text-[#d97706] dark:text-[#fcd34d]",
-    pill: "bg-[#f59e0b]/[0.18] text-[#b45309] dark:text-[#fcd34d]",
+    iconCls: "text-[#d97706]",
+    pill: "bg-[#f59e0b]/[0.18] text-[#b45309]",
   },
   Done: {
     icon: CheckCircle2,
-    column: "bg-[linear-gradient(180deg,rgba(34,197,94,0.14),rgba(255,255,255,0.55))] border-status-success/25 dark:bg-white/[0.03]",
+    column: "bg-[linear-gradient(180deg,rgba(34,197,94,0.14),rgba(255,255,255,0.55))] border-status-success/25",
     head: "bg-status-success/[0.15]",
-    iconCls: "text-status-success-text dark:text-status-success",
-    pill: "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success",
+    iconCls: "text-status-success-text",
+    pill: "bg-status-success-bg text-status-success-text",
   },
 };
 
@@ -181,7 +181,7 @@ export function CampaignKanban() {
             toggle();
           }}
           aria-label={t("campaigns.kanban.ticketOptions", "Ticket options")}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[#34507c] transition-colors hover:bg-accent-violet-500/10 dark:text-ink-dark-muted dark:hover:bg-white/10"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-accent-violet-500/10"
         >
           <EllipsisVertical size={16} />
         </button>
@@ -210,7 +210,7 @@ export function CampaignKanban() {
               setDeleteTarget(target);
             }}
           >
-            <span className="flex items-center gap-2 text-[#dc2626] dark:text-[#fca5a5]">
+            <span className="flex items-center gap-2 text-[#dc2626]">
               <Trash2 size={14} /> {t("campaigns.kanban.deleteTicket", "Delete ticket")}
             </span>
           </MenuItem>
@@ -227,8 +227,8 @@ export function CampaignKanban() {
       className={cn(
         "flex h-10 items-center gap-2 rounded-xl border px-4 text-[13.5px] transition-all duration-200 ease-soft",
         view === mode
-          ? "border-white bg-white font-semibold text-accent-blue-700 shadow-[0_6px_16px_rgba(37,99,235,0.14)] dark:border-white/20 dark:bg-white/15 dark:text-accent-blue-300"
-          : "border-transparent font-medium text-ink-muted hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+          ? "border-white bg-white font-semibold text-accent-blue-700 shadow-[0_6px_16px_rgba(41,123,85,0.14)]"
+          : "border-transparent font-medium text-ink-muted hover:bg-white/70"
       )}
     >
       <Icon size={16} /> {label}
@@ -241,7 +241,7 @@ export function CampaignKanban() {
         title={t("campaigns.management.title", "Campaign Management")}
         subtitle={t("campaigns.management.subtitle", "Track and manage campaign requests across different stages.")}
         actions={
-          <div className="flex items-center gap-1 rounded-[14px] bg-white/40 p-1 dark:bg-white/[0.04]">
+          <div className="flex items-center gap-1 rounded-[14px] bg-white/40 p-1">
             {viewButton("kanban", t("campaigns.management.kanban", "Kanban"), KanbanSquare)}
             {viewButton("list", t("campaigns.management.list", "List"), ListIcon)}
           </div>
@@ -251,14 +251,14 @@ export function CampaignKanban() {
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         {/* ---- toolbar ---- */}
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <label className="glass-pill flex h-11 min-w-[260px] max-w-[480px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+          <label className="glass-pill flex h-11 min-w-[260px] max-w-[480px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
             <Search size={16} />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("campaigns.kanban.searchPlaceholder", "Search tickets by title, owner, or campaign...")}
               autoComplete="off"
-              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
+              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
             />
           </label>
 
@@ -271,9 +271,9 @@ export function CampaignKanban() {
                   type="button"
                   onClick={toggle}
                   aria-expanded={open}
-                  className={cn("glass-pill relative flex h-11 items-center gap-2 rounded-[14px] px-4 text-[13.5px] font-medium text-ink dark:text-ink-dark", activeFilters > 0 && "border-accent-violet-500")}
+                  className={cn("glass-pill relative flex h-11 items-center gap-2 rounded-[14px] px-4 text-[13.5px] font-medium text-ink", activeFilters > 0 && "border-accent-violet-500")}
                 >
-                  <Filter size={16} className="text-accent-violet-600 dark:text-accent-violet-300" /> {t("campaigns.kanban.filter", "Filter")}
+                  <Filter size={16} className="text-accent-violet-600" /> {t("campaigns.kanban.filter", "Filter")}
                   {activeFilters > 0 && <span className="rounded-full bg-accent-blue-500 px-1.5 py-0.5 text-[10px] font-semibold text-white">{activeFilters}</span>}
                 </button>
               )}
@@ -281,7 +281,7 @@ export function CampaignKanban() {
               {() => (
                 <>
                   <div className="flex items-center justify-between px-2.5 pb-1 pt-1">
-                    <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted dark:text-ink-dark-muted">{t("campaigns.kanban.form.priority", "Priority")}</span>
+                    <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted">{t("campaigns.kanban.form.priority", "Priority")}</span>
                     {activeFilters > 0 && (
                       <button
                         type="button"
@@ -289,7 +289,7 @@ export function CampaignKanban() {
                           setPriorityFilter([]);
                           setChannelFilter([]);
                         }}
-                        className="text-[11.5px] font-semibold text-accent-violet-600 hover:underline dark:text-accent-violet-300"
+                        className="text-[11.5px] font-semibold text-accent-violet-600 hover:underline"
                       >
                         {t("calls.formControls.clear", "Clear")}
                       </button>
@@ -300,7 +300,7 @@ export function CampaignKanban() {
                       {p}
                     </MenuItem>
                   ))}
-                  <p className="px-2.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted dark:text-ink-dark-muted">{t("campaigns.kanban.form.channel", "Channel")}</p>
+                  <p className="px-2.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted">{t("campaigns.kanban.form.channel", "Channel")}</p>
                   {campaignTargetChannels.map((c) => (
                     <MenuItem key={c} onClick={() => toggleIn(setChannelFilter)(c)} active={channelFilter.includes(c)}>
                       {c}
@@ -346,8 +346,8 @@ export function CampaignKanban() {
                 >
                   <div className={cn("flex shrink-0 items-center gap-3 px-4 py-3.5", style.head)}>
                     <StageIcon size={18} className={style.iconCls} />
-                    <h4 className="font-display text-[15px] font-bold text-ink dark:text-ink-dark">{stage}</h4>
-                    <span className="ml-auto flex h-7 min-w-7 items-center justify-center rounded-full bg-white/90 px-2 text-[12.5px] font-bold text-ink dark:bg-white/15 dark:text-ink-dark">{stageTargets.length}</span>
+                    <h4 className="font-display text-[15px] font-bold text-ink">{stage}</h4>
+                    <span className="ml-auto flex h-7 min-w-7 items-center justify-center rounded-full bg-white/90 px-2 text-[12.5px] font-bold text-ink">{stageTargets.length}</span>
                     <PopoverMenu
                       align="right"
                       panelClassName="w-44"
@@ -356,7 +356,7 @@ export function CampaignKanban() {
                           type="button"
                           onClick={toggle}
                           aria-label={t("campaigns.kanban.columnOptions", "Column options")}
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[#34507c] transition-colors hover:bg-white/60 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/60"
                         >
                           <EllipsisVertical size={16} />
                         </button>
@@ -390,16 +390,16 @@ export function CampaignKanban() {
                             setDragOverStage(null);
                           }}
                           className={cn(
-                            "cursor-grab rounded-[16px] border border-white bg-white/85 p-4 shadow-[0_6px_16px_rgba(37,99,235,0.08)] transition-[transform,box-shadow,opacity] duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(37,99,235,0.14)] active:cursor-grabbing dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none",
+                            "cursor-grab rounded-[16px] border border-white bg-white/85 p-4 shadow-[0_6px_16px_rgba(41,123,85,0.08)] transition-[transform,box-shadow,opacity] duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(41,123,85,0.14)] active:cursor-grabbing",
                             draggingId === target.id && "opacity-40"
                           )}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <p className="text-[14.5px] font-bold leading-snug text-ink dark:text-ink-dark">{target.title}</p>
+                            <p className="text-[14.5px] font-bold leading-snug text-ink">{target.title}</p>
                             {ticketMenu(target)}
                           </div>
                           <Chip className={cn("mt-2", priorityStyles[target.priority])}>{target.priority}</Chip>
-                          <div className="mt-3 flex flex-col gap-2 text-[13px] text-ink-muted dark:text-ink-dark-muted">
+                          <div className="mt-3 flex flex-col gap-2 text-[13px] text-ink-muted">
                             <span className={cn("flex items-center gap-2 font-semibold", channelText[target.channel])}>
                               <ChIcon size={15} /> {target.channel}
                             </span>
@@ -420,7 +420,7 @@ export function CampaignKanban() {
                     })}
 
                     {stageTargets.length === 0 && (
-                      <div className="flex flex-1 items-center justify-center rounded-[14px] border border-dashed border-ink/15 py-6 text-[13px] text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
+                      <div className="flex flex-1 items-center justify-center rounded-[14px] border border-dashed border-ink/15 py-6 text-[13px] text-ink-muted">
                         {targets.length > 0 && filtered.length === 0 ? t("campaigns.kanban.noMatches", "No matches") : t("campaigns.kanban.dropHere", "Drop here")}
                       </div>
                     )}
@@ -434,7 +434,7 @@ export function CampaignKanban() {
         {/* ---- list ---- */}
         {view === "list" && (
           <section className="glass-card flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="grid shrink-0 grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_44px] items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted">
+            <div className="grid shrink-0 grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_44px] items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#345746]">
               <span>{t("campaigns.kanban.form.title", "Title")}</span>
               <span>{t("campaigns.kanban.form.stage", "Stage")}</span>
               <span>{t("campaigns.kanban.form.priority", "Priority")}</span>
@@ -446,16 +446,16 @@ export function CampaignKanban() {
             </div>
             <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
               {filtered.length === 0 ? (
-                <p className="py-16 text-center text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{t("campaigns.kanban.noMatches", "No matches")}</p>
+                <p className="py-16 text-center text-[13.5px] text-ink-muted">{t("campaigns.kanban.noMatches", "No matches")}</p>
               ) : (
                 filtered.map((target) => {
                   const ChIcon = channelIcon[target.channel];
                   return (
                     <div
                       key={target.id}
-                      className="grid grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_44px] items-center gap-3 border-b border-accent-violet-500/[0.07] px-5 py-3 transition-colors last:border-b-0 hover:bg-white/55 dark:border-white/[0.06] dark:hover:bg-white/[0.04]"
+                      className="grid grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_44px] items-center gap-3 border-b border-accent-violet-500/[0.07] px-5 py-3 transition-colors last:border-b-0 hover:bg-white/55"
                     >
-                      <span className="truncate text-[14px] font-bold text-ink dark:text-ink-dark" title={target.title}>
+                      <span className="truncate text-[14px] font-bold text-ink" title={target.title}>
                         {target.title}
                       </span>
                       <span>
@@ -467,9 +467,9 @@ export function CampaignKanban() {
                       <span className={cn("flex items-center gap-2 text-[13px] font-semibold", channelText[target.channel])}>
                         <ChIcon size={15} /> {target.channel}
                       </span>
-                      <span className="truncate text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{target.campaign}</span>
-                      <span className="truncate text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{target.owner}</span>
-                      <span className="text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{target.dueDate}</span>
+                      <span className="truncate text-[13.5px] text-ink-muted">{target.campaign}</span>
+                      <span className="truncate text-[13.5px] text-ink-muted">{target.owner}</span>
+                      <span className="text-[13.5px] text-ink-muted">{target.dueDate}</span>
                       <div className="flex justify-end">{ticketMenu(target)}</div>
                     </div>
                   );
@@ -575,7 +575,7 @@ export function CampaignKanban() {
         subtitle={deleteTarget?.title}
         footer={<DialogFooter danger onCancel={() => setDeleteTarget(null)} onConfirm={handleDelete} confirmLabel={t("campaigns.kanban.deleteModal.confirm", "Delete Ticket")} />}
       >
-        <p className="text-[14px] text-ink dark:text-ink-dark">
+        <p className="text-[14px] text-ink">
           {t("campaigns.kanban.deleteModal.body", "This ticket will be permanently removed from the board. This action cannot be undone.")}
         </p>
       </GlassDialog>

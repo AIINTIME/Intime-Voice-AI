@@ -1,3 +1,4 @@
+import pytest
 """Tests for Bulk Call from CSV (2026-10-13) — a new way to trigger outbound calls directly from
 an uploaded CSV, without ever saving the rows as Contact records. No real DB/LiveKit/network calls;
 mirrors tests/test_agent_routing_rules.py's and tests/test_recording.py's mocking approach.
@@ -9,6 +10,8 @@ from unittest.mock import MagicMock, patch
 from app.routers import bulk_calls
 from app.services.bulk_call_csv import parse_bulk_call_csv
 from app.services.phone_validation import validate_phone_for_country
+
+pytestmark = pytest.mark.usefixtures("legacy_tenancy")
 
 
 # --- phone_validation.py --------------------------------------------------------------------
@@ -215,6 +218,81 @@ def test_place_bulk_calls_400s_when_agent_has_no_outbound_number():
     ):
         try:
             bulk_calls.place_bulk_calls(upload, country="IN", agent_id=str(uuid.uuid4()), db=db)
+            assert False, "expected HTTPException"
+        except HTTPException as e:
+            assert e.status_code == 400
+    mock_dial.assert_not_called()
+
+
+# --- header recognition, delimiters, file-level errors (phone column not found) ----------------
+
+
+def _upload(csv_bytes: bytes):
+    import io
+
+    from fastapi import UploadFile
+
+    return UploadFile(filename="x.csv", file=io.BytesIO(csv_bytes))
+
+
+def test_parse_csv_recognizes_more_phone_header_spellings():
+    for header in ("Phone No", "Phone No.", "Mobile No", "Phone_Number", "contact-no", "  PHONE   NO  ", "Telephone"):
+        rows = parse_bulk_call_csv(f"Name,{header}\nAsha,9876543210\n".encode())
+        assert rows[0]["phone"] == "9876543210", header
+
+
+def test_parse_csv_reads_semicolon_and_tab_files():
+    assert parse_bulk_call_csv(b"Name;Phone\nAsha;9876543210\n")[0]["phone"] == "9876543210"
+    assert parse_bulk_call_csv(b"Name\tPhone\nAsha\t9876543210\n")[0]["phone"] == "9876543210"
+
+
+def test_parse_csv_drops_only_trailing_empty_rows():
+    rows = parse_bulk_call_csv(b"Phone,Name\n9876543210,A\n,\n9123456780,B\n,\n,\n")
+    assert [r["phone"] for r in rows] == ["9876543210", None, "9123456780"]  # middle blank kept: row numbers still match the sheet
+
+
+def test_whatsapp_no_column_is_not_mistaken_for_the_phone_column():
+    from app.services.bulk_call_csv import inspect_headers
+
+    assert inspect_headers(b"Name,WhatsApp No\nAsha,9876543210\n") == (["Name", "WhatsApp No"], False)
+
+
+def test_validate_reports_one_clear_error_when_no_phone_column():
+    from fastapi import HTTPException
+
+    try:
+        bulk_calls.bulk_validate(_upload(b"Full Name,City\nAsha,Pune\nBen,Delhi\n"), country="IN")
+        assert False, "expected HTTPException"
+    except HTTPException as e:
+        assert e.status_code == 400
+        assert "No phone column found" in e.detail
+        assert "Full Name" in e.detail and "City" in e.detail  # lists what the file actually has
+
+
+def test_validate_rejects_unreadable_and_empty_files():
+    from fastapi import HTTPException
+
+    for data, expected in ((b"\xff\xfeP\x00h\x00", "Couldn't read"), (b"", "empty"), (b"Phone,Name\n", "no rows")):
+        try:
+            bulk_calls.bulk_validate(_upload(data), country="IN")
+            assert False, "expected HTTPException"
+        except HTTPException as e:
+            assert e.status_code == 400
+            assert expected in e.detail, (data, e.detail)
+
+
+def test_validate_works_for_a_phone_no_header_and_ignores_trailing_blank_rows():
+    resp = bulk_calls.bulk_validate(_upload(b"Name,Phone No\nAsha,9876543210\n,\n,\n"), country="IN")
+    assert resp.all_valid is True
+    assert len(resp.results) == 1
+
+
+def test_place_bulk_calls_with_no_phone_column_places_nothing():
+    from fastapi import HTTPException
+
+    with patch.object(bulk_calls, "dial_or_queue") as mock_dial:
+        try:
+            bulk_calls.place_bulk_calls(_upload(b"Name,City\nAsha,Pune\n"), country="IN", agent_id=str(uuid.uuid4()), db=MagicMock())
             assert False, "expected HTTPException"
         except HTTPException as e:
             assert e.status_code == 400

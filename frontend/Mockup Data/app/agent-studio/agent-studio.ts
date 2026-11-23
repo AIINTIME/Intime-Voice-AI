@@ -1,4 +1,4 @@
-// Mock data for the Agent Studio tab group (Agents, Tools, MCPs, Knowledge Base, Regression Tests).
+// Mock data for the Agent Studio tab group (Agents, Tools, Knowledge Base, Regression Tests).
 // Shapes mirror the indicative API contracts named in the build spec — swap for real fetches without touching component props.
 
 import { clients, type Client } from "@mock/calls/calls";

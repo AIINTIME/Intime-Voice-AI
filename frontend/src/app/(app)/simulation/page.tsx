@@ -627,7 +627,7 @@ export default function SimulationPage() {
         description: description || "Custom scenario.",
         tags: [{ label: "Custom", tone: "indigo" }],
         initials: title.slice(0, 2).toUpperCase(),
-        hue: "#d9e3f7",
+        hue: "#d1e8dd",
         icon: "Puzzle",
         scenario: { title, detail: description || "Custom scenario" },
         agent: "AI Agent",

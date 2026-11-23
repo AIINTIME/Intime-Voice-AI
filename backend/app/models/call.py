@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.models.tenant import TenantMixin
 
 
-class Call(Base):
+class Call(TenantMixin, Base):
     __tablename__ = "calls"
 
     id: Mapped[uuid.UUID] = mapped_column(

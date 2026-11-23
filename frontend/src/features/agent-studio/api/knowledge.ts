@@ -1,4 +1,4 @@
-import { apiRequest } from "@/lib/api/client";
+import { apiRequest, apiUpload } from "@/lib/api/client";
 
 export type EmbeddingStatus = "synced" | "syncing";
 export type DocumentStatus = "indexed" | "indexing" | "failed";
@@ -51,17 +51,25 @@ export function deleteCollection(id: string) {
   return apiRequest<void>(`/api/kb/collections/${id}`, { method: "DELETE" });
 }
 
-import { API_BASE_URL } from "@/lib/api/base-url";
-
 export async function uploadDocument(collectionId: string, file: File): Promise<KnowledgeDocumentRecord> {
   const formData = new FormData();
   formData.append("file", file);
-  const res = await fetch(`${API_BASE_URL}/api/kb/collections/${collectionId}/documents`, {
-    method: "POST",
-    body: formData,
-  });
-  if (!res.ok) throw new Error(await res.text());
-  return res.json();
+  // apiUpload sends the login token. Its error carries the server's own text, which errorReason() below reads.
+  return apiUpload<KnowledgeDocumentRecord>(`/api/kb/collections/${collectionId}/documents`, formData);
+}
+
+/** The server's own reason (the `detail` of an error response) from an error thrown by the calls above,
+ *  so the screen can say why a delete or upload failed instead of a generic "failed". */
+export function errorReason(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err ?? "");
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    const detail = (parsed as { detail?: unknown } | null)?.detail;
+    if (typeof detail === "string") return detail;
+  } catch {
+    // not JSON: show the text as it is
+  }
+  return raw.length > 200 ? `${raw.slice(0, 200)}…` : raw;
 }
 
 export function deleteDocument(documentId: string) {

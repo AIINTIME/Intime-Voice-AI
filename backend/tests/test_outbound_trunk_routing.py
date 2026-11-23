@@ -6,9 +6,10 @@ numbers, Vobiz, no mapping) keeps using the default trunk. No real DB or LiveKit
 import uuid
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, create_autospec
 
 import pytest
+from livekit.api.sip_service import SipService
 
 from app.config import settings
 from app.routers import phone_numbers as pn
@@ -17,6 +18,13 @@ from app.services import livekit_dispatch
 from app.services import livekit_inbound as li
 from app.services.livekit_inbound import resolve_outbound_trunk_id
 from app.services.number_providers.base import PurchaseResult
+
+pytestmark = pytest.mark.usefixtures("legacy_tenancy", "no_call_authorisation")
+
+from app.models.tenant import DEFAULT_TENANT_ID  # noqa: E402
+from app.services.api_keys import CallCaller  # noqa: E402
+
+_CALLER = CallCaller(tenant_id=DEFAULT_TENANT_ID)
 
 
 def test_resolve_trunk_none_without_number_and_no_db_lookup():
@@ -83,15 +91,15 @@ async def test_trigger_outbound_call_passes_the_carriers_trunk(monkeypatch):
     from app.routers import outbound
     from app.schemas.telephony import PlaceCallRequest
 
-    monkeypatch.setattr(outbound, "_resolve_outbound_caller_number", lambda agent_id, to=None: "+14155550100")
-    monkeypatch.setattr(outbound, "_check_outbound_window", lambda agent_id: (True, None))
-    monkeypatch.setattr(outbound, "_reserve_and_create_call", lambda agent_id: uuid.uuid4())
-    monkeypatch.setattr(outbound, "_resolve_outbound_trunk_id", lambda number: "ST_twilio" if number == "+14155550100" else None)
+    monkeypatch.setattr(outbound, "_resolve_outbound_caller_number", lambda caller, agent_id, to=None: "+14155550100")
+    monkeypatch.setattr(outbound, "_check_outbound_window", lambda caller, agent_id: (True, None))
+    monkeypatch.setattr(outbound, "_reserve_and_create_call", lambda caller, agent_id: uuid.uuid4())
+    monkeypatch.setattr(outbound, "_resolve_outbound_trunk_id", lambda caller, number: "ST_twilio" if number == "+14155550100" else None)
     place_call = AsyncMock(return_value={"request_uuid": "abc"})
     monkeypatch.setattr(outbound.livekit_dispatch, "place_call", place_call)
     monkeypatch.setattr(outbound, "_store_vobiz_call_uuid", MagicMock())
 
-    await outbound.trigger_outbound_call(PlaceCallRequest(to="+14155550111", agent_id=str(uuid.uuid4())))
+    await outbound.trigger_outbound_call(PlaceCallRequest(to="+14155550111", agent_id=str(uuid.uuid4())), caller=_CALLER)
 
     assert place_call.call_args.kwargs["trunk_id"] == "ST_twilio"
     assert place_call.call_args.kwargs["from_number"] == "+14155550100"
@@ -105,7 +113,10 @@ async def test_trigger_outbound_call_passes_the_carriers_trunk(monkeypatch):
 
 def _fake_trunk_api(fail: Exception | None = None):
     lk = MagicMock()
-    lk.sip.update_sip_outbound_trunk = AsyncMock(side_effect=fail)
+    # Autospec of the REAL SipService: a call with the wrong arguments raises TypeError, exactly as the real library does.
+    # (A plain AsyncMock accepted anything, which is how the one-argument update_sip_outbound_trunk bug went unnoticed.)
+    lk.sip = create_autospec(SipService, instance=True)
+    lk.sip.update_outbound_trunk_fields.side_effect = fail
     lk.aclose = AsyncMock()
     return lk
 
@@ -118,12 +129,25 @@ async def test_register_adds_the_number_as_a_delta_on_the_right_trunk(monkeypatc
 
     assert await li.register_outbound_number("twilio", "+14155550100") is None
 
-    request = lk.sip.update_sip_outbound_trunk.call_args.args[0]
-    assert request.sip_trunk_id == "ST_twilio"
+    call = lk.sip.update_outbound_trunk_fields.call_args
+    assert call.args == ("ST_twilio",)
     # a delta (add), never a replace — existing numbers on the trunk must survive
-    assert list(request.update.numbers.add) == ["+14155550100"] and not list(request.update.numbers.remove)
-    assert not request.replace.name  # no wholesale trunk replacement
+    delta = call.kwargs["numbers"]
+    assert list(delta.add) == ["+14155550100"] and not list(delta.remove) and not list(delta.set)
+    lk.sip.update_sip_outbound_trunk.assert_not_called()  # the full-replace method is never used
+    lk.sip.update_sip_outbound_trunk_fields.assert_not_called()  # nor the one that replaces the whole numbers list
     lk.aclose.assert_awaited_once()
+
+
+def test_the_real_library_accepts_exactly_the_call_the_app_makes():
+    """Offline guard against a library change: bind our call to the real method signature."""
+    import inspect
+
+    from livekit import api
+
+    inspect.signature(SipService.update_outbound_trunk_fields).bind(
+        None, "ST_x", numbers=api.ListUpdate(add=["+14155550100"])
+    )
 
 
 @pytest.mark.asyncio
@@ -156,8 +180,8 @@ async def test_unregister_removes_the_number_and_never_raises(monkeypatch):
     monkeypatch.setattr(settings, "livekit_outbound_trunk_ids", {"twilio": "ST_twilio"})
 
     await li.unregister_outbound_number("twilio", "+14155550100")
-    request = lk.sip.update_sip_outbound_trunk.call_args.args[0]
-    assert list(request.update.numbers.remove) == ["+14155550100"] and not list(request.update.numbers.add)
+    delta = lk.sip.update_outbound_trunk_fields.call_args.kwargs["numbers"]
+    assert list(delta.remove) == ["+14155550100"] and not list(delta.add)
 
     broken = _fake_trunk_api(fail=RuntimeError("boom"))
     monkeypatch.setattr(li, "build_lk_api", lambda: broken)

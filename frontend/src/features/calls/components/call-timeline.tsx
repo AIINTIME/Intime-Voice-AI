@@ -14,13 +14,13 @@ import { useT } from "@/lib/i18n/language-provider";
  *  this richer data is actually captured server-side (2026-10-01). */
 
 const EVENT_COLORS: Record<string, string> = {
-  stt_metrics: "#60a5fa",
+  stt_metrics: "#33b877",
   eou_metrics: "#f59e0b",
   llm_metrics: "#a78bfa",
   tts_metrics: "#34d399",
   overlapping_speech: "#f87171",
   agent_false_interruption: "#ef4444",
-  conversation_item: "#38bdf8",
+  conversation_item: "#3ec87f",
 };
 
 function fmtTime(sec: number) {
@@ -40,11 +40,11 @@ function Lane({
 }) {
   return (
     <div className="flex items-stretch gap-3">
-      <div className="flex w-[68px] shrink-0 items-center gap-1.5 text-[11px] font-medium text-ink-muted dark:text-ink-dark-muted">
+      <div className="flex w-[68px] shrink-0 items-center gap-1.5 text-[11px] font-medium text-ink-muted">
         <Icon size={12} className="shrink-0" />
         <span className="truncate">{label}</span>
       </div>
-      <div className="relative h-8 min-w-0 flex-1 overflow-hidden rounded-md bg-ink/[0.03] dark:bg-white/[0.03]">{children}</div>
+      <div className="relative h-8 min-w-0 flex-1 overflow-hidden rounded-md bg-ink/[0.03]">{children}</div>
     </div>
   );
 }
@@ -77,8 +77,8 @@ export function CallTimeline({
       barGap: 2,
       barRadius: 2,
       cursorWidth: 0,
-      waveColor: "rgba(100, 116, 139, 0.35)",
-      progressColor: "#3b82f6",
+      waveColor: "rgba(98, 120, 109, 0.35)",
+      progressColor: "#2c9764",
       normalize: true,
     });
     waveRef.current = wave;
@@ -114,20 +114,20 @@ export function CallTimeline({
   const eventTicks = events.filter((e) => e.lane === "events");
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+    <div className="flex flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed">
       <div className="flex items-center justify-between">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
           {t("calls.detailDrawer.timeline", "Timeline")}
         </h4>
         <div className="flex items-center gap-2">
           <button
             onClick={() => waveRef.current?.playPause()}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-accent text-white dark:shadow-none"
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-accent text-white"
             aria-label={playing ? "Pause" : "Play"}
           >
             {playing ? <Pause size={12} /> : <Play size={12} className="ml-0.5" />}
           </button>
-          <span className="font-mono text-[11px] text-ink-muted dark:text-ink-dark-muted">
+          <span className="font-mono text-[11px] text-ink-muted">
             {fmtTime(currentTime)} / {fmtTime(duration)}
           </span>
         </div>
@@ -167,7 +167,7 @@ export function CallTimeline({
                 "absolute top-1 bottom-1 w-[3px] rounded-full opacity-80 hover:opacity-100",
                 selected?.id === e.id && "ring-2 ring-accent-blue-500"
               )}
-              style={{ left: `${pct(e.start)}%`, backgroundColor: EVENT_COLORS[e.type] ?? "#94a3b8" }}
+              style={{ left: `${pct(e.start)}%`, backgroundColor: EVENT_COLORS[e.type] ?? "#8fa79c" }}
               title={e.type}
             />
           ))}
@@ -195,7 +195,7 @@ export function CallTimeline({
                 "absolute top-1 bottom-1 w-[3px] rounded-full opacity-80 hover:opacity-100",
                 selected?.id === e.id && "ring-2 ring-accent-blue-500"
               )}
-              style={{ left: `${pct(e.start)}%`, backgroundColor: EVENT_COLORS[e.type] ?? "#94a3b8" }}
+              style={{ left: `${pct(e.start)}%`, backgroundColor: EVENT_COLORS[e.type] ?? "#8fa79c" }}
               title={e.type}
             />
           ))}
@@ -203,19 +203,19 @@ export function CallTimeline({
       </div>
 
       {selected && (
-        <div className="rounded-lg bg-ink/[0.03] p-3 dark:bg-white/[0.03]">
+        <div className="rounded-lg bg-ink/[0.03] p-3">
           <div className="mb-1 flex items-center justify-between">
-            <p className="text-xs font-semibold text-ink dark:text-ink-dark">
+            <p className="text-xs font-semibold text-ink">
               {fmtTime(selected.start)} · {selected.type}
             </p>
             <button
               onClick={() => setSelected(null)}
-              className="text-[11px] text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+              className="text-[11px] text-ink-muted hover:text-ink"
             >
               {t("common.close", "Close")}
             </button>
           </div>
-          <pre className="scrollbar-thin max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-ink-muted dark:text-ink-dark-muted">
+          <pre className="scrollbar-thin max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-ink-muted">
             {JSON.stringify(selected, null, 2)}
           </pre>
         </div>

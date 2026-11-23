@@ -94,8 +94,8 @@ export default function EvaluatorsPage() {
           <PageLoader label={t("common.loading", "Loading…")} />
         ) : evaluators.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-            <ClipboardCheck className="text-ink-muted dark:text-ink-dark-muted" size={28} />
-            <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+            <ClipboardCheck className="text-ink-muted" size={28} />
+            <p className="text-sm text-ink-muted">
               {t("evaluations.evaluators.emptyState", "No evaluators yet — create one and attach it to an agent's Advanced Analytics tab.")}
             </p>
           </div>
@@ -104,21 +104,21 @@ export default function EvaluatorsPage() {
             {evaluators.map((e) => (
               <GlassCard key={e.id} className="flex cursor-pointer flex-col gap-3 p-5" onClick={() => openEdit(e)}>
                 <div className="flex items-start justify-between gap-2">
-                  <p className="truncate font-display text-base font-bold text-ink dark:text-ink-dark">{e.name}</p>
+                  <p className="truncate font-display text-base font-bold text-ink">{e.name}</p>
                   <button
                     onClick={(ev) => {
                       ev.stopPropagation();
                       handleDelete(e.id);
                     }}
-                    className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/15"
+                    className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text"
                   >
                     <Trash2 size={13} />
                   </button>
                 </div>
-                <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+                <p className="text-sm text-ink-muted">
                   {e.criteria.length} {t("evaluations.evaluators.criteria", "criteria")}
                 </p>
-                <ul className="flex flex-col gap-1 text-xs text-ink-muted dark:text-ink-dark-muted">
+                <ul className="flex flex-col gap-1 text-xs text-ink-muted">
                   {e.criteria.slice(0, 3).map((c) => (
                     <li key={c.id} className="truncate">• {c.name}</li>
                   ))}
@@ -139,7 +139,7 @@ export default function EvaluatorsPage() {
           <>
             <button
               onClick={() => setEditing(null)}
-              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink"
             >
               {t("common.cancel", "Cancel")}
             </button>
@@ -155,7 +155,7 @@ export default function EvaluatorsPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Admissions Call Quality"
-              className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+              className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none"
               autoFocus
             />
           </Field>
@@ -176,7 +176,7 @@ export default function EvaluatorsPage() {
                     value={c.name}
                     onChange={(e) => update({ name: e.target.value })}
                     placeholder="Confirmed caller's name"
-                    className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+                    className="rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none"
                   />
                 </Field>
                 <TextAreaField

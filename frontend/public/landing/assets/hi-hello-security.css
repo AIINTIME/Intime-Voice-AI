@@ -35,8 +35,8 @@
 .hhs-check{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:#b5ffc3;color:#087a55}
 .hhs-check svg{width:16px;height:16px}
 /* The light sections flow from the hero into the shared footer. */
-.hh-security-content{position:relative;isolation:isolate;padding:54px 0 88px;background:radial-gradient(ellipse 70% 15% at 12% 0,#ddecff,transparent),radial-gradient(ellipse 44% 28% at 110% 30%,#d6ffeb99,transparent),linear-gradient(#fbfdff,#fff 55%,#f1f8ff)}
-.hh-security-content::after{content:"";position:absolute;z-index:-1;bottom:-80px;left:-10%;width:120%;height:240px;border-radius:50%;background:linear-gradient(110deg,#d8ebff99,#eefaff,#d9ffed99);transform:rotate(-3deg)}
+.hh-security-content{position:relative;isolation:isolate;padding:54px 0 88px;background:linear-gradient(transparent calc(100% - 110px),#fff),radial-gradient(ellipse 70% 15% at 12% 0,#ddecff,transparent),radial-gradient(ellipse 44% 28% at 110% 30%,#d6ffeb99,transparent),linear-gradient(#fbfdff,#fff 55%,#f1f8ff)}
+.hh-security-content::after{content:"";position:absolute;z-index:-1;bottom:-24px;left:-10%;width:120%;height:240px;border-radius:50%;background:linear-gradient(110deg,#d8ebff99,#eefaff,#d9ffed99);transform:rotate(-3deg)}
 .hh-security-intro{display:grid;grid-template-columns:1fr 1fr;gap:50px;align-items:center}
 #hh-security-page .hh-security-intro p{padding-left:6%;font-size:clamp(16px,1.4vw,20px);line-height:1.4}
 .hh-security-features{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:36px}
@@ -155,3 +155,18 @@
 }
 @media(max-width:380px){.hh-security-wrap{width:calc(100% - 32px)}#hh-security-page h1{font-size:28px}.hhs-trust-strip{padding:16px;gap:14px 10px}.hhs-trust-strip>div{font-size:11px}.hh-security-standard{gap:8px;padding-left:10px}.hh-security-standard strong{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.hh-security-page #hh-security-page *, .hh-security-page #hh-security-page *::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}.hh-security-page.is-motion-ready #hh-security-page [data-reveal]{opacity:1;transform:none}.hhs-art-connections path{stroke-dashoffset:0!important}.hhs-foundation-card:hover .hhs-art-core{transform:none}#hh-security-page .hh-security-button:hover{transform:none}}
+/* FAQ. Scoped to this page: the shared .hhfq block also serves the pricing page.
+   The page's own "#hh-security-page h2" rule beats ".hhfq h2": it had removed the heading's spacing and the font the block sets was not the page font.
+   Two columns on desktop, one on tablet and phone. Each question keeps its own height when opened (align-items:start).
+   The space under the list is padding, not margin: a bottom margin would collapse out of the white page block and show a grey band above the footer. */
+#hh-security-page .hhfq{width:86%;max-width:1320px;margin:clamp(56px,6vw,88px) auto 0;padding:0 0 clamp(72px,8vw,112px);font-family:inherit;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;align-items:start}
+#hh-security-page .hhfq h2{grid-column:1/-1;margin:0 0 clamp(14px,2vw,26px);text-align:center}
+#hh-security-page .hhfq-item{margin:0}
+#hh-security-page .hhfq-item summary{min-height:80px;padding:18px 22px;font-size:16px;text-wrap:balance}
+#hh-security-page .hhfq-a{padding:0 22px 22px}
+@media(max-width:900px){#hh-security-page .hhfq{grid-template-columns:minmax(0,1fr);max-width:720px;gap:12px}#hh-security-page .hhfq-item summary{min-height:0;padding:16px 18px;font-size:16px}#hh-security-page .hhfq-a{padding:0 18px 18px}}
+
+/* Replace only the old shield monogram; float the artwork and original brand mark together. */
+.hh-security-hero-art{position:relative;filter:none}
+.hh-security-hero-art>img{display:block;width:100%;height:auto;filter:drop-shadow(0 10px 28px #00cfff55)}
+.hh-security-hero-logo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

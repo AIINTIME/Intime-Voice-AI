@@ -13,7 +13,7 @@ export function VoiceModelsTab({
   onChange: (patch: Partial<AgentRecord>) => void;
 }) {
   return (
-    <div className="flex flex-col divide-y divide-ink/10 dark:divide-white/10">
+    <div className="mx-auto flex w-full flex-col divide-y divide-ink/10 [&>div]:gap-4 [&>div]:py-4">
       <LlmTab agent={agent} onChange={onChange} />
       <SttTab agent={agent} onChange={onChange} />
       <TtsTab agent={agent} onChange={onChange} />

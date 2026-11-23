@@ -87,8 +87,8 @@ export default function RoiCalculatorPage() {
       <ContentRegion className="px-6 py-5">
         <div className="mb-6 grid grid-cols-12 gap-5">
           {/* Input form — 6 span */}
-          <div className="col-span-6 flex flex-col gap-4 rounded-2xl border border-ink/10 bg-white p-5 dark:border-white/10 dark:bg-white/[0.02]">
-            <p className="text-sm font-semibold text-ink dark:text-ink-dark">{t("widgets.roiCalculator.inputs", "Inputs")}</p>
+          <div className="col-span-6 flex flex-col gap-4 rounded-2xl border border-ink/10 bg-white p-5">
+            <p className="text-sm font-semibold text-ink">{t("widgets.roiCalculator.inputs", "Inputs")}</p>
             <NumberField
               label={t("widgets.roiCalculator.currentConversionRate", "Current conversion rate")}
               value={inputs.currentConversionRate}
@@ -122,7 +122,7 @@ export default function RoiCalculatorPage() {
               step={1}
             />
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.roiCalculator.period", "Period")}</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("widgets.roiCalculator.period", "Period")}</label>
               <div className="flex gap-1.5">
                 {(["monthly", "quarterly", "annual"] as const).map((p) => (
                   <button
@@ -132,7 +132,7 @@ export default function RoiCalculatorPage() {
                       "flex-1 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200 ease-soft",
                       inputs.period === p
                         ? "bg-gradient-widgets text-white shadow-neu-raised-sm"
-                        : "bg-base text-ink-muted shadow-neu-raised-sm hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark"
+                        : "bg-base text-ink-muted shadow-neu-raised-sm hover:text-ink"
                     )}
                   >
                     {t(periodLabelMeta[p].key, periodLabelMeta[p].fallback)}
@@ -154,12 +154,12 @@ export default function RoiCalculatorPage() {
                 value={fmtCurrency(outputs.additionalRevenue)}
                 emphasis
               />
-              <div className="flex items-center gap-2 border-t border-ink/10 pt-4 dark:border-white/10">
+              <div className="flex items-center gap-2 border-t border-ink/10 pt-4">
                 <input
                   value={scenarioName}
                   onChange={(e) => setScenarioName(e.target.value)}
                   placeholder={t("widgets.roiCalculator.scenarioNamePlaceholder", "Name this scenario, e.g. HIT Dean Pitch")}
-                  className="flex-1 rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
+                  className="flex-1 rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
                 />
                 <OrangeButton onClick={saveScenario} disabled={!scenarioName.trim()}>
                   {t("widgets.roiCalculator.saveScenario", "Save Scenario")}
@@ -170,7 +170,7 @@ export default function RoiCalculatorPage() {
         </div>
 
         {/* Saved scenarios table */}
-        <p className="mb-3 text-sm font-semibold text-ink dark:text-ink-dark">{t("widgets.roiCalculator.savedScenarios", "Saved Scenarios")}</p>
+        <p className="mb-3 text-sm font-semibold text-ink">{t("widgets.roiCalculator.savedScenarios", "Saved Scenarios")}</p>
         <table className="w-full table-fixed border-collapse text-sm">
           <colgroup>
             <col className="w-[40%]" />
@@ -179,7 +179,7 @@ export default function RoiCalculatorPage() {
             <col className="w-[15%]" />
           </colgroup>
           <thead>
-            <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
+            <tr className="border-b border-ink/10 text-left text-xs text-ink-muted">
               <th className="px-3 py-3 font-medium">{t("widgets.roiCalculator.table.name", "Name")}</th>
               <th className="px-3 py-3 font-medium">{t("widgets.roiCalculator.table.created", "Created")}</th>
               <th className="px-3 py-3 font-medium">{t("widgets.roiCalculator.table.additionalRevenue", "Additional Revenue")}</th>
@@ -188,25 +188,25 @@ export default function RoiCalculatorPage() {
           </thead>
           <tbody>
             {scenarios.map((s) => (
-              <tr key={s.id} className="border-b border-ink/10 dark:border-white/10">
-                <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={s.name}>
+              <tr key={s.id} className="border-b border-ink/10">
+                <td className="truncate px-3 py-2.5 font-medium text-ink" title={s.name}>
                   {s.name}
                 </td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{fmtDate(s.createdAt)}</td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">
+                <td className="truncate px-3 py-2.5 text-ink-muted">{fmtDate(s.createdAt)}</td>
+                <td className="truncate px-3 py-2.5 text-ink-muted">
                   {fmtCurrency(s.outputs.additionalRevenue)}
                 </td>
                 <td className="px-3 py-2.5 text-right">
                   <div className="flex items-center justify-end gap-1">
                     <button
                       onClick={() => loadScenario(s)}
-                      className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-accent-orange-600 transition-colors hover:bg-accent-orange-50 dark:text-accent-orange-400 dark:hover:bg-accent-orange-500/15"
+                      className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-accent-orange-600 transition-colors hover:bg-accent-orange-50"
                     >
                       <Upload size={12} /> {t("widgets.roiCalculator.load", "Load")}
                     </button>
                     <button
                       onClick={() => deleteScenario(s.id)}
-                      className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/15 dark:hover:text-status-danger"
+                      className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text"
                       title={t("common.delete", "Delete")}
                     >
                       <Trash2 size={13} />
@@ -217,7 +217,7 @@ export default function RoiCalculatorPage() {
             ))}
             {scenarios.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+                <td colSpan={4} className="px-3 py-10 text-center text-sm text-ink-muted">
                   {t("widgets.roiCalculator.noSavedScenarios", "No saved scenarios yet.")}
                 </td>
               </tr>

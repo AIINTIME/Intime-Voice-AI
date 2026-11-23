@@ -4,14 +4,14 @@ type Status = "success" | "warning" | "danger" | "neutral" | "info";
 
 const styles: Record<Status, string> = {
   success:
-    "bg-status-success-bg text-status-success-text dark:border dark:border-status-success/20 dark:bg-status-success/[0.12] dark:text-status-success dark:backdrop-blur-sm",
+    "bg-status-success-bg text-status-success-text",
   warning:
-    "bg-status-warning-bg text-status-warning-text dark:border dark:border-status-warning/20 dark:bg-status-warning/[0.12] dark:text-status-warning dark:backdrop-blur-sm",
+    "bg-status-warning-bg text-status-warning-text",
   danger:
-    "bg-status-danger-bg text-status-danger-text dark:border dark:border-status-danger/20 dark:bg-status-danger/[0.12] dark:text-status-danger dark:backdrop-blur-sm",
+    "bg-status-danger-bg text-status-danger-text",
   neutral:
-    "bg-ink/5 text-ink-muted dark:border dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark-muted dark:backdrop-blur-sm",
-  info: "bg-accent-blue-50 text-accent-blue-700 dark:border dark:border-accent-blue-400/20 dark:bg-accent-blue-500/[0.12] dark:text-accent-blue-300 dark:backdrop-blur-sm",
+    "bg-ink/5 text-ink-muted",
+  info: "bg-accent-blue-50 text-accent-blue-700",
 };
 
 export function StatusPill({

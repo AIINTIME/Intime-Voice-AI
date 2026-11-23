@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.tenant import CreatedByMixin, TenantMixin
 
 
-class SupportTicket(Base):
+class SupportTicket(TenantMixin, CreatedByMixin, Base):
     """A Customer Support ticket. `client` is the same free-text client name agents carry; people
     (`reported_by`, `assigned_to`) are plain names until the app has user login."""
 
@@ -32,7 +33,7 @@ class SupportTicket(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
-class SupportTicketComment(Base):
+class SupportTicketComment(TenantMixin, Base):
     __tablename__ = "support_ticket_comments"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
@@ -43,7 +44,7 @@ class SupportTicketComment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
-class SupportTicketAttachment(Base):
+class SupportTicketAttachment(TenantMixin, Base):
     """File on a ticket (or on one of its comments). `storage_key` is an S3 key or a local path."""
 
     __tablename__ = "support_ticket_attachments"
@@ -58,7 +59,7 @@ class SupportTicketAttachment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
-class SupportTicketEvent(Base):
+class SupportTicketEvent(TenantMixin, Base):
     """History line for the Activity tab: who changed what, when."""
 
     __tablename__ = "support_ticket_events"

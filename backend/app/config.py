@@ -115,7 +115,7 @@ class Settings(BaseSettings):
     # outlive the access token; set refresh_token_days low to force a real re-login sooner.
     access_token_minutes: int = 30
     refresh_token_days: int = 7
-    # Whether POST /api/auth/register is open. The first account ever created becomes Super Admin.
+    # Whether POST /api/auth/register is open. Every sign-up is a plain User, never an Admin.
     allow_signup: bool = True
 
     # Fernet key that encrypts connector credentials (Salesforce / Microsoft 365 / Google Drive /
@@ -233,13 +233,30 @@ class Settings(BaseSettings):
     # STT transcript text can be sensitive (caller PII) — off by default, opt-in per deployment.
     log_stt_transcripts: bool = False
 
-    # --- Knowledge Base retrieval — Pinecone (integrated embedding), see app/services/vector_store.py ---
-    # Ingestion is still manual for now (via the Pinecone console, not our own upload pipeline) —
-    # only retrieval has moved off pgvector. Everything currently lives in one flat namespace
-    # rather than one per collection; revisit once our own ingestion also writes to Pinecone.
+    # --- Knowledge Base — Pinecone with integrated embedding (llama-text-embed-v2), see app/services/vector_store.py ---
+    # Pinecone turns text into vectors itself on both upload and search, so no embedding provider
+    # (OpenAI or other) is called for the Knowledge Base. Each collection uses its own namespace;
+    # `pinecone_namespace` is only the fallback when a caller passes none.
     pinecone_api_key: str | None = None
     pinecone_index_host: str | None = None
     pinecone_namespace: str = "__default__"
+    # The index's text field (shown on the index's Schema tab in the Pinecone console). Must match it exactly.
+    pinecone_text_field: str = "chunk_text"
+    # Largest Knowledge Base file accepted, in MB. Keep it at or below nginx's client_max_body_size for /api/.
+    kb_max_upload_mb: int = 20
+
+    # --- Blended model routing (app/livekit/model_router.py) ---
+    # Per agent (Agent Studio > LLM > "Blended routing"): off | shadow | on. Shadow only LOGS the tier each caller turn would
+    # get; "on" sends greetings to a canned reply, simple turns to the family's light model, the rest to the agent's own model.
+    # This is the master switch: false forces every agent to "off" without touching the database (kill switch).
+    llm_routing_enabled: bool = True
+    # A turn longer than this many words is never sent to the light model.
+    llm_routing_light_max_words: int = 20
+    # Light-tier models for families whose light model is not one of this app's own dropdown entries. Gemini's name
+    # is an alias; confirm it exists for your key (Google's model list) before turning routing "on" for Gemini agents. OpenRouter has no
+    # default: it is a router over many vendors, so routing stays off for it until a model slug is set here.
+    gemini_light_model: str = "gemini-flash-lite-latest"
+    openrouter_light_model: str = ""
 
     # Sample rate for outbound TTS audio sent to Vobiz's playAudio (both greeting and per-turn
     # replies). Was hardcoded at 24000 — Vobiz's own docs warn a 24kHz payload isn't guaranteed to

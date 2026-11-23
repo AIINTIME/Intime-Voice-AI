@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.tenant import CreatedByMixin, TenantMixin
 
 
-class RegressionScenario(Base):
+class RegressionScenario(TenantMixin, CreatedByMixin, Base):
     """A real, reusable test case for one agent — usually built from a real past Call's
     transcript (one caller question + what a correct answer should look like), so future agent
     edits can be checked against real conversations instead of invented ones. `last_*` columns
@@ -41,7 +42,7 @@ class RegressionScenario(Base):
     )
 
 
-class RegressionRun(Base):
+class RegressionRun(TenantMixin, Base):
     """One "Run All" action — testing every one of an agent's scenarios together in one go, so
     you can compare pass/fail counts across agent versions over time."""
 
@@ -62,7 +63,7 @@ class RegressionRun(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
-class RegressionRunResult(Base):
+class RegressionRunResult(TenantMixin, Base):
     """One scenario's Build+Judge outcome within a single Run — kept even if the scenario itself
     is later edited or deleted, via a name snapshot, so old run history stays meaningful (same
     "(Deleted)" idea already used for deleted agents on the Calls page)."""

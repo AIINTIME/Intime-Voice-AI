@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
+from app.models.agent import Agent
 from app.models.scheduled_call import ScheduledCall
 from app.schemas.bulk_call import (
     BulkCallResponse,
@@ -15,14 +16,22 @@ from app.schemas.bulk_call import (
     CountryListResponse,
     CountryOut,
 )
-from app.services.bulk_call_csv import parse_bulk_call_csv
+from app.services.bulk_call_csv import ACCEPTED_PHONE_HEADERS, inspect_headers, parse_bulk_call_csv
+from app.services.campaign_csv import MAX_CSV_BYTES
 from app.services.call_context import ad_hoc_context
 from app.services.call_guard import reap_stale_active_call
 from app.services.livekit_inbound import resolve_outbound_caller_number
 from app.services.phone_validation import COUNTRY_RULES, validate_phone_for_country
 from app.routers.scheduled_calls import dial_or_queue
+from app.services.tenancy import Context, get_context, get_scoped, require_any_page
 
-router = APIRouter(prefix="/api/outbound", tags=["bulk-calls"])
+# Call History page (the Bulk Call from CSV dialog). Every route needs a login and the page; the agent used must be one the
+# caller can see.
+router = APIRouter(
+    prefix="/api/outbound",
+    tags=["bulk-calls"],
+    dependencies=[Depends(get_context), Depends(require_any_page("call_history"))],
+)
 
 
 @router.get("/countries", response_model=CountryListResponse)
@@ -30,6 +39,41 @@ def list_countries():
     return CountryListResponse(
         countries=[CountryOut(iso=r.iso, name=r.name, dial_code=r.dial_code) for r in COUNTRY_RULES]
     )
+
+
+def _read_rows_or_400(file: UploadFile) -> list[dict]:
+    """Reads the upload and returns its rows, or raises a 400 whose message says what is wrong with the FILE
+    (unreadable, too big, empty, or no phone column) — instead of one identical "phone is missing" error per row."""
+    data = file.file.read(MAX_CSV_BYTES + 1)
+    if len(data) > MAX_CSV_BYTES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"That file is larger than {MAX_CSV_BYTES // (1024 * 1024)}MB. Split it into smaller files.",
+        )
+    try:
+        headers, has_phone = inspect_headers(data)
+        rows = parse_bulk_call_csv(data)
+    except UnicodeDecodeError:
+        raise HTTPException(
+            status_code=400,
+            detail="Couldn't read that file. In Excel use Save As, then CSV UTF-8 (Comma delimited), and try again.",
+        )
+    if not headers:
+        raise HTTPException(
+            status_code=400,
+            detail="That file is empty. The first line must be the column names, for example: phone,name,email,tags.",
+        )
+    if not has_phone:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "No phone column found. The first line of the file must name it, for example: "
+                f"{', '.join(ACCEPTED_PHONE_HEADERS)}. Columns found in your file: {', '.join(headers)}."
+            ),
+        )
+    if not rows:
+        raise HTTPException(status_code=400, detail="That file has a header line but no rows to call.")
+    return rows
 
 
 def _validate_rows(rows: list[dict], country: str) -> list[BulkCallRowValidation]:
@@ -52,15 +96,18 @@ def bulk_validate(file: UploadFile, country: str = Form(...)):
 
     Plain def (not async def) — FastAPI then runs this route in its thread pool, off the main
     event loop. See place_bulk_calls below for why this matters."""
-    data = file.file.read()
-    rows = parse_bulk_call_csv(data)
+    rows = _read_rows_or_400(file)
     results = _validate_rows(rows, country)
     return BulkCallValidationResponse(all_valid=all(r.valid for r in results), results=results)
 
 
 @router.post("/bulk-call", response_model=BulkCallResponse)
 def place_bulk_calls(
-    file: UploadFile, country: str = Form(...), agent_id: str = Form(...), db: Session = Depends(get_db)
+    file: UploadFile,
+    country: str = Form(...),
+    agent_id: str = Form(...),
+    db: Session = Depends(get_db),
+    ctx: Context = Depends(get_context),
 ):
     """Re-parses and re-validates the file itself rather than trusting a client-held validation
     result from an earlier /bulk-validate request — if ANY row is invalid, zero calls are placed
@@ -86,9 +133,10 @@ def place_bulk_calls(
         agent_uuid = uuid.UUID(agent_id)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid agentId")
+    if not get_scoped(db, Agent, agent_uuid, ctx):
+        raise HTTPException(status_code=404, detail="Agent not found")
 
-    data = file.file.read()
-    rows = parse_bulk_call_csv(data)
+    rows = _read_rows_or_400(file)
     validations = _validate_rows(rows, country)
     if not all(v.valid for v in validations):
         raise HTTPException(

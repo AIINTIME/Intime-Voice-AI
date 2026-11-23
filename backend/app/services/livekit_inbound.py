@@ -120,9 +120,10 @@ async def _update_outbound_trunk_numbers(provider: str | None, number: str, *, a
     try:
         lk_api = build_lk_api()
         delta = api.ListUpdate(add=[number]) if add else api.ListUpdate(remove=[number])
-        await lk_api.sip.update_sip_outbound_trunk(
-            api.UpdateSIPOutboundTrunkRequest(sip_trunk_id=trunk_id, update=api.SIPOutboundTrunkUpdate(numbers=delta))
-        )
+        # livekit-api 1.2.1: update_outbound_trunk_fields(trunk_id, numbers=ListUpdate) sends only the add/remove delta.
+        # (update_sip_outbound_trunk takes (trunk_id, full trunk info) = a replace; calling it with one request object
+        # raised TypeError on every call, which is what the "Saved, but: Couldn't add it ... (TypeError)" warning was.)
+        await lk_api.sip.update_outbound_trunk_fields(trunk_id, numbers=delta)
         logger.info("LIVEKIT_OUTBOUND_TRUNK_NUMBER_%s number=%s trunk_id=%s", "ADDED" if add else "REMOVED", number, trunk_id)
         return None
     except Exception as e:

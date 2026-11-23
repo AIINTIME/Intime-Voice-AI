@@ -35,7 +35,7 @@ const TIMEZONES = ["Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Europe/Londo
 const DAY_LABELS: Record<string, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 
 const inputCls =
-  "rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark";
+  "rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted";
 
 export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campaign, note: string | null) => void; onCancel: () => void }) {
   const t = useT();
@@ -203,26 +203,26 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
   return (
     <div className="flex h-full flex-col">
       {/* Step indicator */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-ink/10 px-6 py-4 dark:border-white/10">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-ink/10 px-6 py-4">
         {steps.map((s, i) => (
           <div key={s} className="flex items-center gap-2">
             <div
               className={cn(
                 "flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition-colors",
-                i < stepIdx ? "bg-status-success text-white" : i === stepIdx ? "bg-gradient-accent text-white" : "bg-ink/10 text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted"
+                i < stepIdx ? "bg-status-success text-white" : i === stepIdx ? "bg-gradient-accent text-white" : "bg-ink/10 text-ink-muted"
               )}
             >
               {i < stepIdx ? <Check size={13} /> : i + 1}
             </div>
-            <span className={cn("text-sm font-medium", i === stepIdx ? "text-ink dark:text-ink-dark" : "text-ink-muted dark:text-ink-dark-muted")}>{t(stepKeys[s], s)}</span>
-            {i < steps.length - 1 && <ChevronRight size={14} className="text-ink-muted dark:text-ink-dark-muted" />}
+            <span className={cn("text-sm font-medium", i === stepIdx ? "text-ink" : "text-ink-muted")}>{t(stepKeys[s], s)}</span>
+            {i < steps.length - 1 && <ChevronRight size={14} className="text-ink-muted" />}
           </div>
         ))}
       </div>
 
       <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-6">
         {loadError && (
-          <p role="alert" className="mb-4 w-full rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-sm text-status-danger-text dark:text-status-danger">
+          <p role="alert" className="mb-4 w-full rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-sm text-status-danger-text">
             {loadError}
           </p>
         )}
@@ -242,7 +242,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
                     key={key}
                     type="button"
                     onClick={() => chooseSource(key)}
-                    className={cn("rounded-xl px-4 py-2 text-sm font-semibold transition-colors", source === key ? "bg-accent-blue-500 text-white" : "bg-ink/5 text-ink-muted hover:bg-ink/10 dark:bg-white/10 dark:text-ink-dark-muted")}
+                    className={cn("rounded-xl px-4 py-2 text-sm font-semibold transition-colors", source === key ? "bg-accent-blue-500 text-white" : "bg-ink/5 text-ink-muted hover:bg-ink/10")}
                   >
                     {label}
                   </button>
@@ -251,7 +251,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
             </Field>
 
             {source === "csv" && (
-              <div className="flex flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark lg:col-span-2">
+              <div className="flex flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed lg:col-span-2">
                 <div className="flex flex-wrap items-center gap-3">
                   <select
                     value={csvCountry}
@@ -283,31 +283,31 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
                       }}
                     />
                   </label>
-                  {csvFileName && <span className="truncate text-sm text-ink-muted dark:text-ink-dark-muted">{csvFileName}</span>}
+                  {csvFileName && <span className="truncate text-sm text-ink-muted">{csvFileName}</span>}
                 </div>
-                <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+                <p className="text-xs text-ink-muted">
                   {t("calls.campaignWizard.csvColumns", "Columns: phone (required), name, email, tags (separate several tags with , or ;).")}{" "}
                   <strong>{t("calls.campaignWizard.csvNotSaved", "These people are kept only inside this campaign — they are NOT added to your Contacts page.")}</strong>
                 </p>
                 {csvError && (
-                  <p role="alert" className="rounded-lg border border-[#ef4444]/25 bg-[#ef4444]/10 px-3 py-2 text-sm text-status-danger-text dark:text-status-danger">
+                  <p role="alert" className="rounded-lg border border-[#ef4444]/25 bg-[#ef4444]/10 px-3 py-2 text-sm text-status-danger-text">
                     {csvError}
                   </p>
                 )}
                 {csvPreview && (
-                  <div className="flex flex-col gap-2 text-sm text-ink dark:text-ink-dark">
+                  <div className="flex flex-col gap-2 text-sm text-ink">
                     <p>
                       {csvPreview.totalRows} {t("calls.campaignWizard.csvRowsRead", "rows read")} · <strong>{csvPreview.rows.length}</strong> {t("calls.campaignWizard.csvValid", "valid")}
                       {csvPreview.duplicates > 0 && ` · ${csvPreview.duplicates} ${t("calls.campaignWizard.csvDuplicates", "duplicate numbers dropped")}`}
                       {csvPreview.invalid.length > 0 && ` · ${csvPreview.invalid.length} ${t("calls.campaignWizard.csvInvalid", "invalid")}`}
                     </p>
                     {csvPreview.dndMatches > 0 && (
-                      <p className="text-xs text-[#b45309] dark:text-[#fcd34d]">
+                      <p className="text-xs text-[#b45309]">
                         {csvPreview.dndMatches} {t("calls.campaignWizard.csvDndMatches", "number(s) match a contact marked Do-Not-Disturb and will not be called.")}
                       </p>
                     )}
                     {csvPreview.invalid.length > 0 && (
-                      <details className="text-xs text-ink-muted dark:text-ink-dark-muted">
+                      <details className="text-xs text-ink-muted">
                         <summary className="cursor-pointer font-semibold">{t("calls.campaignWizard.csvShowInvalid", "Show the invalid rows (they are skipped)")}</summary>
                         <ul className="mt-1 list-inside list-disc">
                           {csvPreview.invalid.slice(0, 20).map((r) => (
@@ -345,17 +345,17 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
                     onClick={() => setTagFilter((p) => toggle(p, tag))}
                     className={cn(
                       "rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
-                      tagFilter.includes(tag) ? "bg-accent-blue-500 text-white" : "bg-ink/5 text-ink-muted hover:bg-ink/10 dark:bg-white/10 dark:text-ink-dark-muted"
+                      tagFilter.includes(tag) ? "bg-accent-blue-500 text-white" : "bg-ink/5 text-ink-muted hover:bg-ink/10"
                     )}
                   >
                     {tag}
                   </button>
                 ))}
                 {source === "contacts" && options && options.tags.length === 0 && (
-                  <span className="text-xs text-ink-muted dark:text-ink-dark-muted">{t("calls.campaignWizard.noTags", "No tags on your contacts yet — all contacts will be included.")}</span>
+                  <span className="text-xs text-ink-muted">{t("calls.campaignWizard.noTags", "No tags on your contacts yet — all contacts will be included.")}</span>
                 )}
               </div>
-              <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{t("calls.campaignWizard.tagHint", "Contacts with ANY selected tag are included. None selected = everyone.")}</p>
+              <p className="text-xs text-ink-muted">{t("calls.campaignWizard.tagHint", "Contacts with ANY selected tag are included. None selected = everyone.")}</p>
             </Field>
             <Check2 checked={skipDnd} onChange={setSkipDnd} title={t("calls.campaignWizard.skipDnd", "Skip contacts marked Do-Not-Disturb")} hint={t("calls.campaignWizard.skipDndHint", "Uses the DND flag on each contact in Contacts. This is not a government NDNC registry check.")} />
             {source === "contacts" && <Check2
@@ -364,12 +364,12 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
               title={t("calls.campaignWizard.requireConsent", "Only call contacts with captured consent")}
               hint={t("calls.campaignWizard.requireConsentHint", "Contacts whose consent is still 'pending' are skipped.")}
             />}
-            <div className="rounded-xl bg-accent-blue-50 px-4 py-3 text-sm font-medium lg:col-span-2 text-accent-blue-700 dark:bg-accent-blue-500/10 dark:text-accent-blue-300">
+            <div className="rounded-xl bg-accent-blue-50 px-4 py-3 text-sm font-medium lg:col-span-2 text-accent-blue-700">
               {source === "csv" ? (
                 csvPreview ? (
                   <>
                     <strong>{csvDialable}</strong> {t("calls.campaignWizard.willBeCalled", "contacts will be called")} · {csvRowsInScope.length} {t("calls.campaignWizard.fromFile", "in the file")}
-                    {csvDndSkipped > 0 && <span className="ml-1 font-normal text-ink-muted dark:text-ink-dark-muted">({csvDndSkipped} DND {t("calls.campaignWizard.excluded", "excluded")})</span>}
+                    {csvDndSkipped > 0 && <span className="ml-1 font-normal text-ink-muted">({csvDndSkipped} DND {t("calls.campaignWizard.excluded", "excluded")})</span>}
                   </>
                 ) : (
                   t("calls.campaignWizard.csvWaiting", "Upload a file to see how many people will be called.")
@@ -378,7 +378,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
                 <>
                   <strong>{preview.dialable}</strong> {t("calls.campaignWizard.willBeCalled", "contacts will be called")} · {preview.matching} {t("calls.campaignWizard.match", "match")}
                   {preview.skipped.dnd + preview.skipped.noConsent + preview.skipped.noPhone + preview.duplicates > 0 && (
-                    <span className="ml-1 font-normal text-ink-muted dark:text-ink-dark-muted">
+                    <span className="ml-1 font-normal text-ink-muted">
                       ({preview.skipped.dnd} DND, {preview.skipped.noConsent} {t("calls.campaignWizard.noConsent", "no consent")}, {preview.duplicates} {t("calls.campaignWizard.duplicates", "duplicates")}
                       {preview.skipped.noPhone > 0 ? `, ${preview.skipped.noPhone} ${t("calls.campaignWizard.noPhone", "no phone")}` : ""} {t("calls.campaignWizard.excluded", "excluded")})
                     </span>
@@ -402,11 +402,11 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{t("calls.campaignWizard.agentHint", "The agent must have an outbound number under Telephony → Agent Mapping. Calls use the agent's currently published prompt.")}</p>
+              <p className="text-xs text-ink-muted">{t("calls.campaignWizard.agentHint", "The agent must have an outbound number under Telephony → Agent Mapping. Calls use the agent's currently published prompt.")}</p>
             </Field>
             <Field label={t("calls.campaignWizard.concurrency", "Calls at the same time")}>
               <input type="number" value={maxConcurrency} onChange={(e) => setMaxConcurrency(Math.max(1, Math.min(maxCap, Number(e.target.value) || 1)))} min={1} max={maxCap} className={cn(inputCls, "w-32")} />
-              <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{`${t("calls.campaignWizard.concurrencyHint", "Up to")} ${maxCap} ${t("calls.campaignWizard.concurrencyHint2", "(your account's call limit, shared by all campaigns and other outbound calls).")}`}</p>
+              <p className="text-xs text-ink-muted">{`${t("calls.campaignWizard.concurrencyHint", "Up to")} ${maxCap} ${t("calls.campaignWizard.concurrencyHint2", "(your account's call limit, shared by all campaigns and other outbound calls).")}`}</p>
             </Field>
             <>
               <Field label={t("calls.campaignWizard.maxAttempts", "Attempts per contact")}>
@@ -416,7 +416,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
                 <input type="number" value={retryDelay} onChange={(e) => setRetryDelay(Math.max(1, Math.min(1440, Number(e.target.value) || 1)))} min={1} max={1440} className={cn(inputCls, "w-28")} />
               </Field>
             </>
-            <p className="text-xs text-ink-muted dark:text-ink-dark-muted lg:col-span-2">{t("calls.campaignWizard.retryHint", "A contact is retried when the call isn't answered or fails to connect, until the attempts are used up.")}</p>
+            <p className="text-xs text-ink-muted lg:col-span-2">{t("calls.campaignWizard.retryHint", "A contact is retried when the call isn't answered or fails to connect, until the attempts are used up.")}</p>
           </div>
         )}
 
@@ -429,7 +429,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
                     key={d}
                     type="button"
                     onClick={() => setWindowDays((p) => toggle(p, d))}
-                    className={cn("rounded-full px-3 py-1 text-xs font-semibold transition-colors", windowDays.includes(d) ? "bg-accent-blue-500 text-white" : "bg-ink/5 text-ink-muted hover:bg-ink/10 dark:bg-white/10 dark:text-ink-dark-muted")}
+                    className={cn("rounded-full px-3 py-1 text-xs font-semibold transition-colors", windowDays.includes(d) ? "bg-accent-blue-500 text-white" : "bg-ink/5 text-ink-muted hover:bg-ink/10")}
                   >
                     {DAY_LABELS[d]}
                   </button>
@@ -439,7 +439,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
             <Field label={t("calls.campaignWizard.callingHours", "Calling Hours")}>
               <div className="flex items-center gap-2">
                 <input type="time" value={windowStart} onChange={(e) => setWindowStart(e.target.value)} className={inputCls} />
-                <span className="text-ink-muted dark:text-ink-dark-muted">{t("calls.campaignWizard.to", "to")}</span>
+                <span className="text-ink-muted">{t("calls.campaignWizard.to", "to")}</span>
                 <input type="time" value={windowEnd} onChange={(e) => setWindowEnd(e.target.value)} className={inputCls} />
                 <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className={inputCls}>
                   {TIMEZONES.map((z) => (
@@ -450,19 +450,19 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
                 </select>
               </div>
               {!hoursOk ? (
-                <p className="mt-1 flex items-center gap-1 text-xs text-status-danger-text dark:text-status-danger">
+                <p className="mt-1 flex items-center gap-1 text-xs text-status-danger-text">
                   <AlertTriangle size={12} /> {`${t("calls.campaignWizard.outsideWindow", "Calls are only allowed between")} ${earliest} ${t("calls.campaignWizard.and", "and")} ${latest}`}
                 </p>
               ) : (
-                <p className="mt-1 text-xs text-ink-muted dark:text-ink-dark-muted">{`${t("calls.campaignWizard.enforcedHint", "Enforced by the server: nothing is dialed outside")} ${earliest}–${latest}.`}</p>
+                <p className="mt-1 text-xs text-ink-muted">{`${t("calls.campaignWizard.enforcedHint", "Enforced by the server: nothing is dialed outside")} ${earliest}–${latest}.`}</p>
               )}
             </Field>
             <Field label={t("calls.campaignWizard.startLabel", "Start")}>
               <div className="flex flex-wrap items-center gap-3">
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-ink dark:text-ink-dark">
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
                   <input type="radio" checked={startMode === "now"} onChange={() => setStartMode("now")} className="accent-accent-blue-500" /> {t("calls.campaignWizard.startNow", "Start right away")}
                 </label>
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-ink dark:text-ink-dark">
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
                   <input type="radio" checked={startMode === "later"} onChange={() => setStartMode("later")} className="accent-accent-blue-500" /> {t("calls.campaignWizard.startLater", "Schedule for later")}
                 </label>
                 {startMode === "later" && <input type="datetime-local" value={startAtLocal} onChange={(e) => setStartAtLocal(e.target.value)} className={inputCls} />}
@@ -472,7 +472,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
             <div
               className={cn(
                 "flex items-start gap-2 rounded-xl px-4 py-3 text-sm lg:col-span-2",
-                gatePassed ? "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success" : "bg-status-warning-bg text-status-warning-text dark:bg-status-warning/15 dark:text-status-warning"
+                gatePassed ? "bg-status-success-bg text-status-success-text" : "bg-status-warning-bg text-status-warning-text"
               )}
             >
               {gatePassed ? <ShieldCheck size={16} className="mt-0.5 shrink-0" /> : <AlertTriangle size={16} className="mt-0.5 shrink-0" />}
@@ -501,7 +501,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
             <ReviewRow label={t("calls.campaignWizard.startLabel", "Start")} value={startMode === "now" ? t("calls.campaignWizard.startNow", "Start right away") : startAtLocal ? new Date(startAtLocal).toLocaleString() : "—"} />
             <ReviewRow label={t("calls.campaignWizard.complianceGate", "Compliance Gate")} value={gatePassed ? t("calls.campaignWizard.passed", "Passed") : t("calls.campaignWizard.notPassed", "Not passed")} />
             {error && (
-              <p role="alert" className="rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-sm text-status-danger-text dark:text-status-danger lg:col-span-2">
+              <p role="alert" className="rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-sm text-status-danger-text lg:col-span-2">
                 {error}
               </p>
             )}
@@ -510,7 +510,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
       </div>
 
       {/* Footer nav */}
-      <div className="flex shrink-0 items-center justify-between border-t border-ink/10 px-6 py-4 dark:border-white/10">
+      <div className="flex shrink-0 items-center justify-between border-t border-ink/10 px-6 py-4">
         <ToolbarButton variant="secondary" onClick={stepIdx === 0 ? onCancel : () => setStepIdx((i) => i - 1)} disabled={busy}>
           {stepIdx === 0 ? t("common.cancel", "Cancel") : t("calls.campaignWizard.back", "Back")}
         </ToolbarButton>
@@ -536,7 +536,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
 function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted">{label}</label>
+      <label className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{label}</label>
       {children}
     </div>
   );
@@ -544,11 +544,11 @@ function Field({ label, children, className }: { label: string; children: React.
 
 function Check2({ checked, onChange, title, hint }: { checked: boolean; onChange: (v: boolean) => void; title: string; hint: string }) {
   return (
-    <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-base p-4 shadow-neu-pressed dark:bg-base-dark dark:shadow-neu-pressed-dark">
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-base p-4 shadow-neu-pressed">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 rounded accent-accent-blue-500" />
       <div>
-        <p className="text-sm font-medium text-ink dark:text-ink-dark">{title}</p>
-        <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{hint}</p>
+        <p className="text-sm font-medium text-ink">{title}</p>
+        <p className="text-xs text-ink-muted">{hint}</p>
       </div>
     </label>
   );
@@ -556,9 +556,9 @@ function Check2({ checked, onChange, title, hint }: { checked: boolean; onChange
 
 function ReviewRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-ink/10 py-2 text-sm dark:border-white/10">
-      <span className="shrink-0 text-ink-muted dark:text-ink-dark-muted">{label}</span>
-      <span className="text-right font-medium text-ink dark:text-ink-dark">{value}</span>
+    <div className="flex items-start justify-between gap-4 border-b border-ink/10 py-2 text-sm">
+      <span className="shrink-0 text-ink-muted">{label}</span>
+      <span className="text-right font-medium text-ink">{value}</span>
     </div>
   );
 }

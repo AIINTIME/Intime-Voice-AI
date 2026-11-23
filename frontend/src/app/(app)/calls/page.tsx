@@ -106,10 +106,10 @@ function CallStatusPill({ disposition }: { disposition: string }) {
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold",
         scheduled
-          ? "bg-ink/5 text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted"
+          ? "bg-ink/5 text-ink-muted"
           : failed
-            ? "bg-[#ef4444]/10 text-[#dc2626] dark:bg-status-danger/15 dark:text-status-danger"
-            : "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success"
+            ? "bg-[#ef4444]/10 text-[#dc2626]"
+            : "bg-status-success-bg text-status-success-text"
       )}
     >
       <Icon size={13} />
@@ -332,13 +332,13 @@ export default function CallsPage() {
                   type="button"
                   onClick={() => setConfirmingCancelAll(true)}
                   disabled={cancellingAll}
-                  className={cn(headerButtonCls, "border-status-danger/40 text-status-danger-text dark:text-status-danger")}
+                  className={cn(headerButtonCls, "border-status-danger/40 text-status-danger-text")}
                 >
                   <Ban size={15} /> {t("calls.page.cancelAllScheduled", "Cancel All Scheduled")}
                 </button>
                 {confirmingCancelAll && (
-                  <div className="absolute right-0 top-full z-50 mt-1.5 w-72 rounded-[14px] border border-white bg-white/95 p-3 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95">
-                    <p className="text-[13px] text-ink dark:text-ink-dark">
+                  <div className="absolute right-0 top-full z-50 mt-1.5 w-72 rounded-[14px] border border-white bg-white/95 p-3 shadow-glass-lg backdrop-blur-2xl">
+                    <p className="text-[13px] text-ink">
                       {t(
                         "calls.page.cancelAllScheduledWarning",
                         "This cancels every currently queued call across the whole account, not just what's visible in this view. This cannot be undone."
@@ -349,7 +349,7 @@ export default function CallsPage() {
                         type="button"
                         onClick={() => setConfirmingCancelAll(false)}
                         disabled={cancellingAll}
-                        className="rounded-lg px-2.5 py-1.5 text-[12.5px] text-ink-muted hover:bg-ink/5 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                        className="rounded-lg px-2.5 py-1.5 text-[12.5px] text-ink-muted hover:bg-ink/5"
                       >
                         {t("common.cancel", "Cancel")}
                       </button>
@@ -409,7 +409,7 @@ export default function CallsPage() {
                 allColumns.map((col) => (
                   <label
                     key={col.key}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] text-ink transition-colors hover:bg-accent-violet-500/10 dark:text-ink-dark dark:hover:bg-white/10"
+                    className="flex cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] text-ink transition-colors hover:bg-accent-violet-500/10"
                   >
                     <input type="checkbox" checked={isColVisible(col.key)} onChange={() => toggleColumn(col.key)} className="h-3.5 w-3.5 rounded accent-accent-blue-500" />
                     {t(`calls.page.columns.${col.key}`, col.label)}
@@ -422,7 +422,7 @@ export default function CallsPage() {
               onClick={() => setPaused((p) => !p)}
               className={cn(
                 headerButtonCls,
-                paused && "border-[#ef4444]/55 text-[#dc2626] dark:border-[#f87171]/45 dark:text-[#fca5a5]"
+                paused && "border-[#ef4444]/55 text-[#dc2626]"
               )}
             >
               {paused ? <Play size={15} /> : <Pause size={15} />}
@@ -433,7 +433,7 @@ export default function CallsPage() {
       />
 
       {paused && (
-        <div className="mx-4 mt-4 flex shrink-0 items-center gap-2 rounded-[14px] border border-[#ef4444]/30 bg-[#ef4444]/10 px-4 py-2.5 text-[13.5px] font-medium text-[#dc2626] dark:text-[#fca5a5]">
+        <div className="mx-4 mt-4 flex shrink-0 items-center gap-2 rounded-[14px] border border-[#ef4444]/30 bg-[#ef4444]/10 px-4 py-2.5 text-[13.5px] font-medium text-[#dc2626]">
           <Pause size={15} /> {t("calls.page.pausedBanner", "Outbound dialing is paused — no new outbound calls will be placed.")}
         </div>
       )}
@@ -449,14 +449,14 @@ export default function CallsPage() {
 
         {/* ---- filters ---- */}
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <label className="glass-pill flex h-11 min-w-[260px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+          <label className="glass-pill flex h-11 min-w-[260px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
             <Search size={16} />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("calls.page.searchPlaceholder", "Search by contact name, phone number, or agent...")}
               autoComplete="off"
-              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
+              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
             />
           </label>
           <GlassMultiSelect
@@ -503,8 +503,8 @@ export default function CallsPage() {
         </div>
 
         {selectedIds.size > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[14px] border border-status-danger/30 bg-status-danger-bg px-4 py-2.5 dark:bg-status-danger/10">
-            <span className="text-[13px] font-medium text-status-danger-text dark:text-status-danger">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[14px] border border-status-danger/30 bg-status-danger-bg px-4 py-2.5">
+            <span className="text-[13px] font-medium text-status-danger-text">
               {t("calls.page.selectedCount", "{n} selected").replace("{n}", String(selectedIds.size))}
             </span>
             <div className="flex items-center gap-2">
@@ -513,7 +513,7 @@ export default function CallsPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedIds(new Set())}
-                    className="rounded-lg px-2.5 py-1.5 text-[12.5px] text-ink-muted hover:bg-ink/5 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                    className="rounded-lg px-2.5 py-1.5 text-[12.5px] text-ink-muted hover:bg-ink/5"
                   >
                     {t("common.clear", "Clear")}
                   </button>
@@ -527,7 +527,7 @@ export default function CallsPage() {
                 </>
               ) : (
                 <>
-                  <span className="text-[12.5px] text-status-danger-text dark:text-status-danger">
+                  <span className="text-[12.5px] text-status-danger-text">
                     {t(
                       "calls.page.rejectSelectedWarning",
                       "Any selected in-progress call may be real and live — this will really end it. Continue?"
@@ -537,7 +537,7 @@ export default function CallsPage() {
                     type="button"
                     onClick={() => setConfirmingBulk(false)}
                     disabled={bulkActing}
-                    className="rounded-lg px-2.5 py-1.5 text-[12.5px] text-ink-muted hover:bg-ink/5 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                    className="rounded-lg px-2.5 py-1.5 text-[12.5px] text-ink-muted hover:bg-ink/5"
                   >
                     {t("common.cancel", "Cancel")}
                   </button>
@@ -561,8 +561,8 @@ export default function CallsPage() {
             <PageLoader label={t("common.loading", "Loading…")} />
           ) : filtered.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-              <PhoneCall className="text-ink-muted dark:text-ink-dark-muted" size={28} />
-              <p className="max-w-md font-medium text-ink dark:text-ink-dark">
+              <PhoneCall className="text-ink-muted" size={28} />
+              <p className="max-w-md font-medium text-ink">
                 {calls.length === 0
                   ? t("calls.page.noCallsYet", "No calls yet — real call history will appear here once outbound/inbound calling is live.")
                   : t("calls.page.emptyState", "No calls match these filters.")}
@@ -571,7 +571,7 @@ export default function CallsPage() {
           ) : (
             <>
               <div
-                className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[13px] font-bold text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted"
+                className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[13px] font-bold text-[#345746]"
                 style={{ gridTemplateColumns: gridCols }}
               >
                 <input
@@ -591,7 +591,7 @@ export default function CallsPage() {
                         key={c.key}
                         type="button"
                         onClick={() => setSortDesc((s) => !s)}
-                        className="flex items-center gap-1.5 text-left hover:text-accent-violet-600 dark:hover:text-accent-violet-300"
+                        className="flex items-center gap-1.5 text-left hover:text-accent-violet-600"
                       >
                         {t("calls.page.columns.all", c.label)}
                         {sortDesc ? <ChevronDown size={15} /> : <ArrowUp size={15} />}
@@ -619,7 +619,7 @@ export default function CallsPage() {
                           setSelected(c);
                         }
                       }}
-                      className="grid cursor-pointer items-center gap-3 border-b border-accent-violet-500/[0.07] px-5 py-3 transition-colors last:border-b-0 hover:bg-white/55 dark:border-white/[0.06] dark:hover:bg-white/[0.04]"
+                      className="grid cursor-pointer items-center gap-3 border-b border-accent-violet-500/[0.07] px-5 py-3 transition-colors last:border-b-0 hover:bg-white/55"
                       style={{ gridTemplateColumns: gridCols }}
                     >
                       {isCancellable(c) ? (
@@ -640,31 +640,31 @@ export default function CallsPage() {
                             className={cn(
                               "flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]",
                               inbound
-                                ? "bg-accent-blue-500/10 text-accent-blue-600 dark:text-accent-blue-300"
-                                : "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success"
+                                ? "bg-accent-blue-500/10 text-accent-blue-600"
+                                : "bg-status-success-bg text-status-success-text"
                             )}
                             title={inbound ? t("calls.history.direction.inbound", "Inbound") : t("calls.history.direction.outbound", "Outbound")}
                           >
                             <DirIcon size={16} />
                           </span>
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-blue-500/10 text-[13px] font-bold text-accent-blue-600 dark:text-accent-blue-300">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-blue-500/10 text-[13px] font-bold text-accent-blue-600">
                             {initials(c.contactName) || <Phone size={15} />}
                           </span>
                           <div className="min-w-0">
-                            <p className="truncate text-[14px] font-bold text-ink dark:text-ink-dark">{c.contactName ?? "—"}</p>
-                            <p className="truncate text-[12.5px] text-ink-muted dark:text-ink-dark-muted">{c.contactPhone ?? ""}</p>
+                            <p className="truncate text-[14px] font-bold text-ink">{c.contactName ?? "—"}</p>
+                            <p className="truncate text-[12.5px] text-ink-muted">{c.contactPhone ?? ""}</p>
                           </div>
                         </div>
                       )}
 
                       {isColVisible("agent") && (
                         <div className="flex min-w-0 items-center gap-3">
-                          <span className="glass-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-accent-violet-600 dark:text-accent-violet-300">
+                          <span className="glass-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-accent-violet-600">
                             <Bot size={17} />
                           </span>
                           <div className="min-w-0">
-                            <p className="truncate text-[13.5px] font-semibold text-ink dark:text-ink-dark">{c.agentName ?? "—"}</p>
-                            <p className="text-[12px] capitalize text-ink-muted dark:text-ink-dark-muted">{c.direction}</p>
+                            <p className="truncate text-[13.5px] font-semibold text-ink">{c.agentName ?? "—"}</p>
+                            <p className="text-[12px] capitalize text-ink-muted">{c.direction}</p>
                           </div>
                         </div>
                       )}
@@ -678,7 +678,7 @@ export default function CallsPage() {
                                 "calls.page.staleHint",
                                 "Past the system's stale-call threshold — likely safe to force-end."
                               )}
-                              className="rounded-full bg-ink/5 px-2 py-0.5 text-[11px] font-medium text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted"
+                              className="rounded-full bg-ink/5 px-2 py-0.5 text-[11px] font-medium text-ink-muted"
                             >
                               {t("calls.page.staleLabel", "Stale")}
                             </span>
@@ -690,10 +690,10 @@ export default function CallsPage() {
                         <div className="flex min-w-0 items-center gap-1.5">
                           {c.breachTags.length > 0 && (
                             <>
-                              <span className="max-w-full truncate rounded-full border border-accent-violet-500/20 bg-accent-violet-500/10 px-2.5 py-1 text-[12px] font-medium text-ink-muted dark:text-ink-dark-muted" title={c.breachTags.join(", ")}>
+                              <span className="max-w-full truncate rounded-full border border-accent-violet-500/20 bg-accent-violet-500/10 px-2.5 py-1 text-[12px] font-medium text-ink-muted" title={c.breachTags.join(", ")}>
                                 {c.breachTags[0]}
                               </span>
-                              {c.breachTags.length > 1 && <span className="shrink-0 text-[12px] font-semibold text-ink-muted dark:text-ink-dark-muted">+{c.breachTags.length - 1}</span>}
+                              {c.breachTags.length > 1 && <span className="shrink-0 text-[12px] font-semibold text-ink-muted">+{c.breachTags.length - 1}</span>}
                             </>
                           )}
                         </div>
@@ -701,8 +701,8 @@ export default function CallsPage() {
 
                       {isColVisible("all") && (
                         <div className="whitespace-nowrap">
-                          <p className="text-[14px] font-semibold text-ink dark:text-ink-dark">{fmtTime(c.startedAt)}</p>
-                          <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                          <p className="text-[14px] font-semibold text-ink">{fmtTime(c.startedAt)}</p>
+                          <p className="text-[12.5px] text-ink-muted">
                             {c.disposition === "scheduled" && <span>{t("calls.page.queuedFor", "Queued for:")} </span>}
                             {fmtOrdinalDate(c.startedAt)}
                           </p>
@@ -710,7 +710,7 @@ export default function CallsPage() {
                       )}
 
                       {isColVisible("duration") && (
-                        <div className="flex items-center gap-2 text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+                        <div className="flex items-center gap-2 text-[13.5px] text-ink-muted">
                           <Clock size={15} /> {fmtClock(c.durationSec ?? 0)}
                         </div>
                       )}
@@ -723,7 +723,7 @@ export default function CallsPage() {
                               onClick={() => setSelected(c)}
                               aria-label={t("calls.page.playRecording", "Play recording")}
                               title={t("calls.page.playRecording", "Play recording")}
-                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-accent-violet-500/25 bg-white/80 text-accent-violet-600 shadow-[0_4px_10px_rgba(37,99,235,0.1)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-accent-violet-300"
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-accent-violet-500/25 bg-white/80 text-accent-violet-600 shadow-[0_4px_10px_rgba(41,123,85,0.1)] transition-colors hover:bg-white"
                             >
                               <Play size={14} className="ml-0.5" fill="currentColor" />
                             </button>
@@ -732,7 +732,7 @@ export default function CallsPage() {
                             <button
                               type="button"
                               onClick={() => setSelected(c)}
-                              className="rounded-full border border-accent-violet-500/20 bg-accent-violet-500/10 px-3 py-1 text-[12px] font-semibold text-accent-violet-600 transition-colors hover:bg-accent-violet-500/20 dark:text-accent-violet-300"
+                              className="rounded-full border border-accent-violet-500/20 bg-accent-violet-500/10 px-3 py-1 text-[12px] font-semibold text-accent-violet-600 transition-colors hover:bg-accent-violet-500/20"
                             >
                               {t("calls.page.sessionSummary", "Session Summary")}
                             </button>
@@ -749,7 +749,7 @@ export default function CallsPage() {
                               type="button"
                               onClick={toggle}
                               aria-label={t("calls.page.rowActions", "Row actions")}
-                              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70"
                             >
                               <EllipsisVertical size={17} />
                             </button>
@@ -776,7 +776,7 @@ export default function CallsPage() {
                                       .catch(() => {});
                                   }}
                                 >
-                                  <span className="flex items-center gap-2 text-status-danger-text dark:text-status-danger">
+                                  <span className="flex items-center gap-2 text-status-danger-text">
                                     <Ban size={14} /> {t("calls.page.reject", "Reject")}
                                   </span>
                                 </MenuItem>
@@ -800,7 +800,7 @@ export default function CallsPage() {
                                       .catch(() => {});
                                   }}
                                 >
-                                  <span className="flex items-center gap-2 text-status-danger-text dark:text-status-danger">
+                                  <span className="flex items-center gap-2 text-status-danger-text">
                                     <Ban size={14} /> {t("calls.page.forceEndCall", "Force End Call")}
                                   </span>
                                 </MenuItem>
@@ -814,8 +814,8 @@ export default function CallsPage() {
                 })}
               </div>
 
-              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-accent-violet-500/10 px-5 py-3 text-[13px] dark:border-white/10">
-                <p className="text-ink-muted dark:text-ink-dark-muted">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-accent-violet-500/10 px-5 py-3 text-[13px]">
+                <p className="text-ink-muted">
                   {t("calls.page.showing", "Showing")} {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filtered.length)} {t("calls.page.of", "of")} {filtered.length}{" "}
                   {t("calls.page.callsLower", "calls")}
                 </p>
@@ -825,13 +825,13 @@ export default function CallsPage() {
                     onClick={() => goToPage(currentPage - 1)}
                     disabled={currentPage === 1}
                     aria-label={t("common.previous", "Previous page")}
-                    className="flex h-9 w-9 items-center justify-center rounded-[11px] text-ink-muted transition-colors hover:bg-white/70 disabled:opacity-40 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                    className="flex h-9 w-9 items-center justify-center rounded-[11px] text-ink-muted transition-colors hover:bg-white/70 disabled:opacity-40"
                   >
                     <ChevronLeft size={16} />
                   </button>
                   {pageNumbersToShow().map((n, i) =>
                     n === "..." ? (
-                      <span key={`gap-${i}`} className="px-1 text-ink-muted dark:text-ink-dark-muted">
+                      <span key={`gap-${i}`} className="px-1 text-ink-muted">
                         …
                       </span>
                     ) : (
@@ -843,8 +843,8 @@ export default function CallsPage() {
                         className={cn(
                           "flex h-9 min-w-9 items-center justify-center rounded-[11px] px-2 text-[13.5px] font-semibold transition-colors",
                           n === currentPage
-                            ? "border border-accent-violet-500/30 bg-accent-violet-500/10 text-accent-violet-600 dark:text-accent-violet-300"
-                            : "text-ink-muted hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                            ? "border border-accent-violet-500/30 bg-accent-violet-500/10 text-accent-violet-600"
+                            : "text-ink-muted hover:bg-white/70"
                         )}
                       >
                         {n}
@@ -856,12 +856,12 @@ export default function CallsPage() {
                     onClick={() => goToPage(currentPage + 1)}
                     disabled={currentPage === pageCount}
                     aria-label={t("common.next", "Next page")}
-                    className="flex h-9 w-9 items-center justify-center rounded-[11px] text-ink-muted transition-colors hover:bg-white/70 disabled:opacity-40 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                    className="flex h-9 w-9 items-center justify-center rounded-[11px] text-ink-muted transition-colors hover:bg-white/70 disabled:opacity-40"
                   >
                     <ChevronRight size={16} />
                   </button>
                 </div>
-                <div className="flex items-center gap-2 text-ink-muted dark:text-ink-dark-muted">
+                <div className="flex items-center gap-2 text-ink-muted">
                   <label htmlFor="calls-go-to-page">{t("calls.page.goToPage", "Go to page")}</label>
                   <input
                     id="calls-go-to-page"
@@ -874,7 +874,7 @@ export default function CallsPage() {
                       if (e.key === "Enter") goToPage(Number(e.currentTarget.value) || 1);
                     }}
                     onBlur={(e) => goToPage(Number(e.currentTarget.value) || 1)}
-                    className="glass-pill h-9 w-16 rounded-[11px] px-2 text-center text-[13.5px] text-ink outline-none dark:text-ink-dark"
+                    className="glass-pill h-9 w-16 rounded-[11px] px-2 text-center text-[13.5px] text-ink outline-none"
                   />
                   <span>
                     {t("calls.page.of", "of")} {pageCount}

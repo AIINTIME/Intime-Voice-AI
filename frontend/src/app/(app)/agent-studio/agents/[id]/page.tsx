@@ -41,15 +41,15 @@ export default function AgentBuilderPage({ params }: { params: Promise<{ id: str
   if (agent === null) {
     return (
       <div className="glass-card flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-        <p className="font-display text-lg font-bold text-ink dark:text-ink-dark">
+        <p className="font-display text-lg font-bold text-ink">
           {t("agentStudio.builder.notFound.title", "Agent not found")}
         </p>
-        <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+        <p className="text-sm text-ink-muted">
           {t("agentStudio.builder.notFound.subtitle", "This agent doesn't exist or may have been deleted.")}
         </p>
         <Link
           href="/agent-studio/agents"
-          className="mt-2 flex items-center gap-1.5 text-sm font-medium text-accent-violet-600 hover:underline dark:text-accent-violet-400"
+          className="mt-2 flex items-center gap-1.5 text-sm font-medium text-accent-violet-600 hover:underline"
         >
           <ArrowLeft size={14} /> {t("agentStudio.builder.notFound.backLink", "Back to Agents")}
         </Link>

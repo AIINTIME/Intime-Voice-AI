@@ -11,6 +11,8 @@ import pytest
 from app.routers import agents as agents_router
 from app.schemas.agent_version import TestChatMessage, TestChatRequest
 
+pytestmark = pytest.mark.usefixtures("legacy_tenancy")
+
 
 def _agent(**kw):
     defaults = dict(id=uuid.uuid4(), live_version=3)

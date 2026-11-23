@@ -150,10 +150,10 @@ export default function RegressionTestsPage() {
         <aside className="glass-card flex w-[420px] shrink-0 flex-col gap-3.5 p-4 max-xl:w-[350px]">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">
+              <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">
                 {t("agentStudio.regressionTests.testSuites", "Test Suites")}
               </h2>
-              <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted dark:text-ink-dark-muted">
+              <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">
                 {t("agentStudio.regressionTests.testSuitesHint", "Manage and run regression test scenarios")}
               </p>
             </div>
@@ -161,19 +161,19 @@ export default function RegressionTestsPage() {
               type="button"
               onClick={() => setNewScenarioOpen(true)}
               disabled={!agentFilter}
-              className="flex h-11 shrink-0 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
+              className="flex h-11 shrink-0 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
             >
               <Plus size={16} /> {t("agentStudio.regressionTests.newScenario", "New Scenario")}
             </button>
           </div>
 
-          <label className="glass-pill flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+          <label className="glass-pill flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
             <Search size={16} />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("agentStudio.regressionTests.searchSuites", "Search test suites...")}
-              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
+              className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
             />
           </label>
 
@@ -184,7 +184,7 @@ export default function RegressionTestsPage() {
               </li>
             )}
             {!agentsLoading && visibleAgents.length === 0 && (
-              <li className="px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+              <li className="px-3 py-10 text-center text-sm text-ink-muted">
                 {t("agentStudio.agents.list.emptyState", "No agents match these filters.")}
               </li>
             )}
@@ -201,21 +201,21 @@ export default function RegressionTestsPage() {
                     className={cn(
                       "flex w-full items-center gap-3.5 rounded-2xl border p-3 text-left transition-all duration-200",
                       selected
-                        ? "border-accent-violet-500/45 bg-[linear-gradient(90deg,rgba(37,99,235,0.14),rgba(14,165,255,0.06))] shadow-[0_6px_18px_rgba(37,99,235,0.12)]"
-                        : "border-white/80 bg-white/55 hover:-translate-y-px hover:bg-white/80 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+                        ? "border-accent-violet-500/45 bg-[linear-gradient(90deg,rgba(41,123,85,0.14),rgba(45,180,110,0.06))] shadow-[0_6px_18px_rgba(41,123,85,0.12)]"
+                        : "border-white/80 bg-white/55 hover:-translate-y-px hover:bg-white/80"
                     )}
                   >
                     <span
                       className={cn(
-                        "flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] border border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-white/10",
-                        cat ? tintStyles[cat.tint].soft : "bg-ink/[0.06] text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted"
+                        "flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] border border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]",
+                        cat ? tintStyles[cat.tint].soft : "bg-ink/[0.06] text-ink-muted"
                       )}
                     >
                       <Icon size={22} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-bold text-ink dark:text-ink-dark">{a.name || "Untitled Agent"}</span>
-                      <span className="mt-0.5 block truncate text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                      <span className="block truncate text-[15px] font-bold text-ink">{a.name || "Untitled Agent"}</span>
+                      <span className="mt-0.5 block truncate text-[12.5px] text-ink-muted">
                         {[a.client, a.industry].filter(Boolean).join(" · ") || t("agentStudio.agents.list.card.noIndustry", "No industry set")}
                       </span>
                     </span>
@@ -234,7 +234,7 @@ export default function RegressionTestsPage() {
               <header className="flex shrink-0 flex-wrap items-center gap-4 px-6 pb-3 pt-5">
                 <span
                   className={cn(
-                    "flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-[18px] border border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-white/10",
+                    "flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-[18px] border border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]",
                     category ? tintStyles[category.tint].soft : "glass-tile"
                   )}
                 >
@@ -242,10 +242,10 @@ export default function RegressionTestsPage() {
                 </span>
                 <div className="min-w-0 flex-1 basis-[220px]">
                   <div className="flex flex-wrap items-center gap-3">
-                    <h2 className="truncate font-display text-[24px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">{agent.name}</h2>
+                    <h2 className="truncate font-display text-[24px] font-bold tracking-[-0.02em] text-ink">{agent.name}</h2>
                     <AgentStatusPill status={agent.status} />
                   </div>
-                  <p className="mt-1 text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+                  <p className="mt-1 text-[13.5px] text-ink-muted">
                     {[agent.client, agent.industry].filter(Boolean).join(" · ") || t("agentStudio.agents.list.card.noIndustry", "No industry set")}
                     {" · "}
                     {scenarios.length} {scenarios.length === 1 ? t("agentStudio.regressionTests.scenario", "scenario") : t("agentStudio.regressionTests.scenarios", "scenarios")}
@@ -255,7 +255,7 @@ export default function RegressionTestsPage() {
                   <button
                     type="button"
                     onClick={() => setView("history")}
-                    className="flex h-11 items-center gap-2.5 rounded-[14px] border border-white bg-white/80 px-5 text-[13.5px] font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(37,99,235,0.08)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-accent-violet-300 dark:shadow-none dark:hover:bg-white/10"
+                    className="flex h-11 items-center gap-2.5 rounded-[14px] border border-white bg-white/80 px-5 text-[13.5px] font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.08)] transition-colors hover:bg-white"
                   >
                     <CalendarClock size={17} /> {t("agentStudio.regressionTests.runHistory", "Run History")}
                   </button>
@@ -264,7 +264,7 @@ export default function RegressionTestsPage() {
                     onClick={handleRunAll}
                     disabled={runningAll || scenarios.length === 0}
                     title={scenarios.length === 0 ? t("agentStudio.regressionTests.addFirst", "Add a scenario first") : undefined}
-                    className="flex h-11 items-center gap-2.5 rounded-[14px] border border-white/35 bg-gradient-accent px-5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
+                    className="flex h-11 items-center gap-2.5 rounded-[14px] border border-white/35 bg-gradient-accent px-5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
                   >
                     {runningAll ? <Spinner size={16} className="!border-white/30 !border-t-white" /> : <Play size={16} />}
                     {runningAll ? t("agentStudio.regressionTests.running", "Running…") : t("agentStudio.regressionTests.runSuite", "Run Suite")}
@@ -272,7 +272,7 @@ export default function RegressionTestsPage() {
                 </div>
               </header>
 
-              <div className="flex shrink-0 gap-[26px] border-b border-accent-violet-500/15 px-6 dark:border-white/10">
+              <div className="flex shrink-0 gap-[26px] border-b border-accent-violet-500/15 px-6">
                 {tabs.map((tab) => (
                   <button
                     key={tab.key}
@@ -281,8 +281,8 @@ export default function RegressionTestsPage() {
                     className={cn(
                       "-mb-px whitespace-nowrap border-b-2 pb-3 pt-2.5 text-[14px] transition-colors",
                       view === tab.key
-                        ? "border-accent-violet-500 font-semibold text-accent-violet-500 dark:border-accent-violet-300 dark:text-accent-violet-300"
-                        : "border-transparent text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+                        ? "border-accent-violet-500 font-semibold text-accent-violet-500"
+                        : "border-transparent text-ink-muted hover:text-ink"
                     )}
                   >
                     {tab.label}
@@ -290,7 +290,7 @@ export default function RegressionTestsPage() {
                 ))}
               </div>
 
-              {error && <p className="shrink-0 px-6 pt-3 text-[13px] text-status-danger-text dark:text-status-danger">{error}</p>}
+              {error && <p className="shrink-0 px-6 pt-3 text-[13px] text-status-danger-text">{error}</p>}
 
               <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-5">
                 {view === "scenarios" ? (
@@ -310,7 +310,7 @@ export default function RegressionTestsPage() {
           ) : agentsLoading ? (
             <PageLoader label={t("common.loading", "Loading…")} />
           ) : (
-            <div className="flex flex-1 items-center justify-center px-6 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+            <div className="flex flex-1 items-center justify-center px-6 text-center text-sm text-ink-muted">
               {t("agentStudio.regressionTests.noAgents", "Create an agent first to add regression scenarios.")}
             </div>
           )}
@@ -354,8 +354,8 @@ export default function RegressionTestsPage() {
 function EmptyIllustration({ icon: Icon }: { icon?: React.ElementType }) {
   return (
     <div className="relative mb-4 flex h-[190px] w-[250px] items-center justify-center">
-      <div className="absolute inset-x-4 bottom-4 top-6 rounded-[46%] border border-white/70 bg-white/40 shadow-[0_8px_32px_rgba(37,99,235,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none" />
-      <div className="relative flex h-[118px] w-[104px] flex-col justify-center gap-3.5 rounded-[18px] border border-white bg-white/90 px-4 shadow-[0_18px_40px_rgba(37,99,235,0.2)] dark:border-white/10 dark:bg-white/10 dark:shadow-none">
+      <div className="absolute inset-x-4 bottom-4 top-6 rounded-[46%] border border-white/70 bg-white/40 shadow-[0_8px_32px_rgba(41,123,85,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-xl" />
+      <div className="relative flex h-[118px] w-[104px] flex-col justify-center gap-3.5 rounded-[18px] border border-white bg-white/90 px-4 shadow-[0_18px_40px_rgba(41,123,85,0.2)]">
         {Icon ? (
           <Icon size={38} className="mx-auto text-accent-violet-500" />
         ) : (
@@ -366,7 +366,7 @@ function EmptyIllustration({ icon: Icon }: { icon?: React.ElementType }) {
             </span>
           ))
         )}
-        <span className="absolute -bottom-3 -right-3 flex h-11 w-11 items-center justify-center rounded-full bg-gradient-accent text-white shadow-[0_8px_18px_rgba(37,99,235,0.4)]">
+        <span className="absolute -bottom-3 -right-3 flex h-11 w-11 items-center justify-center rounded-full bg-gradient-accent text-white shadow-[0_8px_18px_rgba(41,123,85,0.4)]">
           <Play size={18} fill="currentColor" />
         </span>
       </div>
@@ -396,16 +396,16 @@ function ScenarioList({
     return (
       <div className="flex h-full min-h-[380px] flex-col items-center justify-center text-center">
         <EmptyIllustration />
-        <h3 className="font-display text-[24px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">
+        <h3 className="font-display text-[24px] font-bold tracking-[-0.02em] text-ink">
           {t("agentStudio.regressionTests.emptyTitle", "No scenarios added yet")}
         </h3>
-        <p className="mt-2 max-w-[460px] text-[14.5px] leading-relaxed text-ink-muted dark:text-ink-dark-muted">
+        <p className="mt-2 max-w-[460px] text-[14.5px] leading-relaxed text-ink-muted">
           {t("agentStudio.regressionTests.emptyBody", "Create test scenarios to validate agent behaviour. Each scenario can simulate user inputs and verify the expected responses.")}
         </p>
         <button
           type="button"
           onClick={onAdd}
-          className="mt-6 flex h-12 items-center gap-2.5 rounded-2xl border border-white/35 bg-gradient-accent px-7 text-[14.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105"
+          className="mt-6 flex h-12 items-center gap-2.5 rounded-2xl border border-white/35 bg-gradient-accent px-7 text-[14.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105"
         >
           <Plus size={17} /> {t("agentStudio.regressionTests.addScenario", "Add Scenario")}
         </button>
@@ -421,7 +421,7 @@ function ScenarioList({
               <span className="glass-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px]">
                 <ClipboardList size={18} />
               </span>
-              <p className="truncate font-display text-base font-bold text-ink dark:text-ink-dark">{s.name}</p>
+              <p className="truncate font-display text-base font-bold text-ink">{s.name}</p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <button
@@ -430,7 +430,7 @@ function ScenarioList({
                   onBuild(s.id);
                 }}
                 disabled={buildingId === s.id}
-                className="flex h-8 w-8 items-center justify-center rounded-[10px] text-ink-muted transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-600 dark:text-ink-dark-muted"
+                className="flex h-8 w-8 items-center justify-center rounded-[10px] text-ink-muted transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
                 aria-label="Run this scenario"
                 title="Run this scenario"
               >
@@ -441,7 +441,7 @@ function ScenarioList({
                   e.stopPropagation();
                   onDelete(s.id);
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-[10px] text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/15"
+                className="flex h-8 w-8 items-center justify-center rounded-[10px] text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text"
                 aria-label="Delete scenario"
                 title="Delete scenario"
               >
@@ -450,18 +450,18 @@ function ScenarioList({
             </div>
           </div>
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
+            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#345746]">
               {t("agentStudio.regressionTests.suite.columns.inputSummary", "Caller's Question")}
             </p>
-            <p className="mt-0.5 line-clamp-2 text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{s.callerInput}</p>
+            <p className="mt-0.5 line-clamp-2 text-[13.5px] text-ink-muted">{s.callerInput}</p>
           </div>
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
+            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#345746]">
               {t("agentStudio.regressionTests.suite.columns.expectedOutcome", "Expected Outcome")}
             </p>
-            <p className="mt-0.5 line-clamp-2 text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{s.expectedOutcome}</p>
+            <p className="mt-0.5 line-clamp-2 text-[13.5px] text-ink-muted">{s.expectedOutcome}</p>
           </div>
-          <div className="mt-auto border-t border-accent-violet-500/10 pt-3 dark:border-white/10">
+          <div className="mt-auto border-t border-accent-violet-500/10 pt-3">
             <ScenarioResultPill result={s.lastResult ?? "pending"} />
           </div>
         </GlassCard>
@@ -476,10 +476,10 @@ function HistoryList({ runs, onOpen }: { runs: RegressionRunRecord[]; onOpen: (r
     return (
       <div className="flex h-full min-h-[380px] flex-col items-center justify-center text-center">
         <EmptyIllustration icon={History} />
-        <h3 className="font-display text-[24px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">
+        <h3 className="font-display text-[24px] font-bold tracking-[-0.02em] text-ink">
           {t("agentStudio.regressionTests.history.emptyTitle", "No runs yet")}
         </h3>
-        <p className="mt-2 max-w-[420px] text-[14.5px] leading-relaxed text-ink-muted dark:text-ink-dark-muted">
+        <p className="mt-2 max-w-[420px] text-[14.5px] leading-relaxed text-ink-muted">
           {t("agentStudio.regressionTests.history.emptyState", "No runs recorded for this agent yet.")}
         </p>
       </div>
@@ -490,18 +490,18 @@ function HistoryList({ runs, onOpen }: { runs: RegressionRunRecord[]; onOpen: (r
       {runs.map((r) => (
         <GlassCard key={r.id} className="flex cursor-pointer flex-col gap-3 p-5 hover:-translate-y-0.5 hover:shadow-glass-lg" onClick={() => onOpen(r)}>
           <div className="flex items-center justify-between gap-3">
-            <p className="truncate font-mono text-[15px] font-bold text-ink dark:text-ink-dark">{r.versionTested ? `v${r.versionTested}` : "Draft"}</p>
-            <span className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">{fmtDate(r.createdAt)}</span>
+            <p className="truncate font-mono text-[15px] font-bold text-ink">{r.versionTested ? `v${r.versionTested}` : "Draft"}</p>
+            <span className="text-[12.5px] text-ink-muted">{fmtDate(r.createdAt)}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-status-success-bg px-3 py-1 text-xs font-semibold text-status-success-text dark:bg-status-success/[0.12] dark:text-status-success">
+            <span className="rounded-full bg-status-success-bg px-3 py-1 text-xs font-semibold text-status-success-text">
               {r.passCount} {t("agentStudio.regressionTests.history.pass", "pass")}
             </span>
-            <span className="rounded-full bg-status-danger-bg px-3 py-1 text-xs font-semibold text-status-danger-text dark:bg-status-danger/[0.12] dark:text-status-danger">
+            <span className="rounded-full bg-status-danger-bg px-3 py-1 text-xs font-semibold text-status-danger-text">
               {r.failCount} {t("agentStudio.regressionTests.history.fail", "fail")}
             </span>
           </div>
-          <p className="border-t border-accent-violet-500/10 pt-3 text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">{r.triggeredBy}</p>
+          <p className="border-t border-accent-violet-500/10 pt-3 text-xs text-ink-muted">{r.triggeredBy}</p>
         </GlassCard>
       ))}
     </div>
@@ -515,39 +515,39 @@ function ScenarioDetail({ scenario }: { scenario: RegressionScenarioRecord }) {
       <div className="flex items-center gap-2">
         <ScenarioResultPill result={scenario.lastResult ?? "pending"} />
         {scenario.lastRunAt && (
-          <span className="text-xs text-ink-muted dark:text-ink-dark-muted">{fmtDate(scenario.lastRunAt)}</span>
+          <span className="text-xs text-ink-muted">{fmtDate(scenario.lastRunAt)}</span>
         )}
       </div>
       <div>
-        <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
+        <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
           {t("agentStudio.regressionTests.drawer.callerInput", "Caller's Question")}
         </p>
-        <p className="p-3 text-sm text-ink dark:text-ink-dark rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+        <p className="p-3 text-sm text-ink rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
           {scenario.callerInput}
         </p>
       </div>
       <div>
-        <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
+        <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
           {t("agentStudio.regressionTests.drawer.expectedOutcome", "Expected Outcome")}
         </p>
-        <p className="rounded-xl bg-accent-violet-50 p-3 text-sm text-ink dark:bg-accent-violet-500/10 dark:text-ink-dark">
+        <p className="rounded-xl bg-accent-violet-50 p-3 text-sm text-ink">
           {scenario.expectedOutcome}
         </p>
       </div>
       <div>
-        <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
+        <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
           {t("agentStudio.regressionTests.drawer.actualReply", "Agent's Actual Reply")}
         </p>
-        <p className="p-3 text-sm text-ink dark:text-ink-dark rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+        <p className="p-3 text-sm text-ink rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
           {scenario.lastActualReply ?? t("agentStudio.regressionTests.drawer.notYetRun", "Not yet run.")}
         </p>
       </div>
       {scenario.lastReason && (
         <div>
-          <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
+          <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
             {t("agentStudio.regressionTests.drawer.judgeReason", "Judge's Reason")}
           </p>
-          <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{scenario.lastReason}</p>
+          <p className="text-sm text-ink-muted">{scenario.lastReason}</p>
         </div>
       )}
     </div>
@@ -559,13 +559,13 @@ function RunDetail({ run }: { run: RegressionRunDetailRecord }) {
   return (
     <div className="flex flex-col gap-5 px-6 py-5">
       {run.results.map((r, i) => (
-        <div key={i} className="flex flex-col gap-2 border-b border-ink/10 pb-4 last:border-0 dark:border-white/10">
+        <div key={i} className="flex flex-col gap-2 border-b border-ink/10 pb-4 last:border-0">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-ink dark:text-ink-dark">{r.scenarioName}</p>
+            <p className="text-sm font-semibold text-ink">{r.scenarioName}</p>
             <ScenarioResultPill result={r.result} />
           </div>
-          <p className="text-xs text-ink-muted dark:text-ink-dark-muted">{r.actualReply}</p>
-          <p className="text-xs italic text-ink-muted dark:text-ink-dark-muted">
+          <p className="text-xs text-ink-muted">{r.actualReply}</p>
+          <p className="text-xs italic text-ink-muted">
             {t("agentStudio.regressionTests.drawer.judgeReason", "Judge's Reason")}: {r.reason}
           </p>
         </div>

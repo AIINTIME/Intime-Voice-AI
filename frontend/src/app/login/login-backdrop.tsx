@@ -8,11 +8,11 @@ export function LoginBackdrop() {
         <defs>
           <linearGradient id="lb-wave-a" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#ffffff" stopOpacity="0.75" />
-            <stop offset="1" stopColor="#b9d4ff" stopOpacity="0.15" />
+            <stop offset="1" stopColor="#d8ece0" stopOpacity="0.15" />
           </linearGradient>
           <linearGradient id="lb-wave-b" x1="0" y1="1" x2="1" y2="0">
-            <stop offset="0" stopColor="#7fb0ff" stopOpacity="0.0" />
-            <stop offset="1" stopColor="#6aa5ff" stopOpacity="0.55" />
+            <stop offset="0" stopColor="#b2d9c3" stopOpacity="0.0" />
+            <stop offset="1" stopColor="#9ccdb2" stopOpacity="0.42" />
           </linearGradient>
           <linearGradient id="lb-wave-c" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0" stopColor="#ffffff" stopOpacity="0.55" />
@@ -31,7 +31,7 @@ export function LoginBackdrop() {
 
         {/* bottom-right waves */}
         <path d="M820 960 C 1060 800 1380 820 1681 560 L1681 960 Z" fill="url(#lb-wave-b)" />
-        <path d="M1000 960 C 1250 850 1500 880 1681 760 L1681 960 Z" fill="#6ea6ff" fillOpacity="0.28" />
+        <path d="M1000 960 C 1250 850 1500 880 1681 760 L1681 960 Z" fill="#a6d3b9" fillOpacity="0.22" />
         <path d="M900 960 C 1180 790 1450 770 1681 590" stroke="#ffffff" strokeOpacity="0.65" strokeWidth="1.5" />
         <path d="M1100 960 C 1330 840 1540 830 1681 700" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.2" />
 

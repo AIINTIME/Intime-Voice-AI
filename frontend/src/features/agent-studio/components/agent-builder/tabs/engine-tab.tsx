@@ -8,9 +8,7 @@ import {
   Select,
   SliderField,
   TextAreaField,
-  TabPanel,
   SectionHeading,
-  SectionHint,
   Toggle,
 } from "./shared";
 import { useT } from "@/lib/i18n/language-provider";
@@ -74,294 +72,311 @@ export function EngineTab({
   const isDynamic = agent.endpointingMode === "dynamic";
 
   return (
-    <TabPanel>
-      <SectionHeading icon={AudioWaveform}>
-        {t("agentStudio.builder.tabs.engine.sectionTitle", "Turn Detection")}
-      </SectionHeading>
-      <SectionHint>
-        {t(
+    // Two columns once the tab is wide (the `cols-2` rule follows the tab's own width), one below that. The six sections keep their original order
+    // when stacked: Turn Detection, Interruption Handling and Caller Silence on the left; Noise Cancellation, Delivery Style and Thinking Phrases on the right.
+    <div className="cols-2 gap-x-8 gap-y-8">
+      <div className="flex min-w-0 flex-col gap-8">
+        <section className="flex min-w-0 flex-col gap-5">
+          <SectionHeading
+            icon={AudioWaveform}
+            hint={t(
           "agentStudio.builder.tabs.engine.description",
           "Fine-tune conversation detection, interruption handling, and audio processing settings."
         )}
-      </SectionHint>
+          >
+            {t("agentStudio.builder.tabs.engine.sectionTitle", "Turn Detection")}
+          </SectionHeading>
 
-      <Field
-        label={t("agentStudio.builder.tabs.engine.turnDetectionModel", "Model")}
-        hint={t(
-          "agentStudio.builder.tabs.engine.turnDetectionModelHint",
-          "How the agent decides when it's the agent's turn to speak."
-        )}
-      >
-        <LabeledSelect
-          value={agent.turnDetectionModel}
-          onChange={(v) => onChange({ turnDetectionModel: v })}
-          options={TURN_DETECTION_OPTIONS}
-        />
-      </Field>
-
-      <SliderField
-        label={t("agentStudio.builder.tabs.engine.bargeInSensitivity", "Barge-in Sensitivity")}
-        value={agent.bargeInSensitivity}
-        onChange={(v) =>
-          onChange({
-            bargeInSensitivity: v,
-            interruptionMinDurationSec: sensitivityToMinDuration(v),
-            interruptionMinWords: sensitivityToMinWords(v),
-          })
-        }
-        min={0}
-        max={100}
-        unit="%"
-      />
-      <p className="-mt-2 text-xs text-ink-muted dark:text-ink-dark-muted">
-        {t(
-          "agentStudio.builder.tabs.engine.bargeInSensitivityHint",
-          "Quick starting point for Min Duration/Min Words below — moving this sets both, but you can fine-tune them independently afterward."
-        )}
-      </p>
-
-      <Field
-        label={t("agentStudio.builder.tabs.engine.endpointingMode", "Endpointing Mode")}
-        hint={t(
-          "agentStudio.builder.tabs.engine.endpointingModeHint",
-          "Fixed uses static min/max delay. Dynamic adapts delay to conversation rhythm."
-        )}
-      >
-        <Select
-          value={agent.endpointingMode}
-          onChange={(v) => onChange({ endpointingMode: v as "fixed" | "dynamic" })}
-          options={["fixed", "dynamic"]}
-        />
-      </Field>
-
-      {isDynamic ? (
-        <div className="grid grid-cols-2 gap-3">
-          <NumberField
-            label={t("agentStudio.builder.tabs.engine.endpointingMinSec", "Min Delay (seconds)")}
-            value={msToSec(agent.endpointingMinMs)}
-            onChange={(v) => onChange({ endpointingMinMs: secToMs(v) })}
-            min={0.1}
-            max={2}
-            step={0.1}
+          <Field
+            label={t("agentStudio.builder.tabs.engine.turnDetectionModel", "Model")}
             hint={t(
-              "agentStudio.builder.tabs.engine.endpointingMinSecHint",
-              "Minimum delay before considering the user finished speaking."
+              "agentStudio.builder.tabs.engine.turnDetectionModelHint",
+              "How the agent decides when it's the agent's turn to speak."
+            )}
+          >
+            <LabeledSelect
+              value={agent.turnDetectionModel}
+              onChange={(v) => onChange({ turnDetectionModel: v })}
+              options={TURN_DETECTION_OPTIONS}
+            />
+          </Field>
+
+          <SliderField
+            label={t("agentStudio.builder.tabs.engine.bargeInSensitivity", "Barge-in Sensitivity")}
+            value={agent.bargeInSensitivity}
+            onChange={(v) =>
+              onChange({
+                bargeInSensitivity: v,
+                interruptionMinDurationSec: sensitivityToMinDuration(v),
+                interruptionMinWords: sensitivityToMinWords(v),
+              })
+            }
+            min={0}
+            max={100}
+            unit="%"
+          />
+          <p className="-mt-2 text-xs text-ink-muted">
+            {t(
+              "agentStudio.builder.tabs.engine.bargeInSensitivityHint",
+              "Quick starting point for Min Duration/Min Words below — moving this sets both, but you can fine-tune them independently afterward."
+            )}
+          </p>
+
+          <Field
+            label={t("agentStudio.builder.tabs.engine.endpointingMode", "Endpointing Mode")}
+            hint={t(
+              "agentStudio.builder.tabs.engine.endpointingModeHint",
+              "Fixed uses static min/max delay. Dynamic adapts delay to conversation rhythm."
+            )}
+          >
+            <Select
+              value={agent.endpointingMode}
+              onChange={(v) => onChange({ endpointingMode: v as "fixed" | "dynamic" })}
+              options={["fixed", "dynamic"]}
+            />
+          </Field>
+
+          {isDynamic ? (
+            <div className="grid grid-cols-2 gap-3">
+              <NumberField
+                label={t("agentStudio.builder.tabs.engine.endpointingMinSec", "Min Delay (seconds)")}
+                value={msToSec(agent.endpointingMinMs)}
+                onChange={(v) => onChange({ endpointingMinMs: secToMs(v) })}
+                min={0.1}
+                max={2}
+                step={0.1}
+                hint={t(
+                  "agentStudio.builder.tabs.engine.endpointingMinSecHint",
+                  "Minimum delay before considering the user finished speaking."
+                )}
+              />
+              <NumberField
+                label={t("agentStudio.builder.tabs.engine.endpointingMaxSec", "Max Delay (seconds)")}
+                value={msToSec(agent.endpointingMaxMs)}
+                onChange={(v) => onChange({ endpointingMaxMs: secToMs(v) })}
+                min={0.5}
+                max={6}
+                step={0.1}
+                hint={t(
+                  "agentStudio.builder.tabs.engine.endpointingMaxSecHint",
+                  "Maximum delay before forcing endpointing."
+                )}
+              />
+            </div>
+          ) : (
+            <NumberField
+              label={t("agentStudio.builder.tabs.engine.endpointingTimeoutSec", "Endpointing Delay (seconds)")}
+              value={msToSec(agent.endpointingTimeoutMs)}
+              onChange={(v) => onChange({ endpointingTimeoutMs: secToMs(v) })}
+              min={0.2}
+              max={2}
+              step={0.1}
+              hint={t(
+                "agentStudio.builder.tabs.engine.endpointingTimeoutSecHint",
+                "Silence required before the agent treats the caller's turn as finished."
+              )}
+            />
+          )}
+        </section>
+
+        <section className="flex min-w-0 flex-col gap-5">
+          <SectionHeading icon={Scissors}>
+            {t("agentStudio.builder.tabs.engine.interruptionTitle", "Interruption Handling")}
+          </SectionHeading>
+
+          <Toggle
+            label={t("agentStudio.builder.tabs.engine.adaptiveInterruption", "Adaptive Interruption")}
+            checked={agent.adaptiveInterruption}
+            onChange={(v) => onChange({ adaptiveInterruption: v })}
+            description={t(
+              "agentStudio.builder.tabs.engine.adaptiveInterruptionHint",
+              "Use ML-based interruption detection instead of VAD."
             )}
           />
+
+          <div className="grid grid-cols-2 gap-3">
+            <NumberField
+              label={t("agentStudio.builder.tabs.engine.interruptionMinDuration", "Min Duration (seconds)")}
+              value={agent.interruptionMinDurationSec}
+              onChange={(v) => onChange({ interruptionMinDurationSec: v })}
+              min={0.1}
+              max={2}
+              step={0.05}
+              hint={t(
+                "agentStudio.builder.tabs.engine.interruptionMinDurationHint",
+                "How long the caller must speak before it counts as a real interruption. Lower = barges in faster."
+              )}
+            />
+            <NumberField
+              label={t("agentStudio.builder.tabs.engine.interruptionMinWords", "Min Words")}
+              value={agent.interruptionMinWords}
+              onChange={(v) => onChange({ interruptionMinWords: v })}
+              min={0}
+              max={5}
+              step={1}
+              hint={t(
+                "agentStudio.builder.tabs.engine.interruptionMinWordsHint",
+                "How many words the caller must say before it counts as a real interruption. Lower = barges in faster."
+              )}
+            />
+          </div>
+        </section>
+
+        <section className="flex min-w-0 flex-col gap-5">
+          <SectionHeading icon={Clock}>
+            {t("agentStudio.builder.tabs.engine.callerSilenceTitle", "Caller Silence")}
+          </SectionHeading>
+
           <NumberField
-            label={t("agentStudio.builder.tabs.engine.endpointingMaxSec", "Max Delay (seconds)")}
-            value={msToSec(agent.endpointingMaxMs)}
-            onChange={(v) => onChange({ endpointingMaxMs: secToMs(v) })}
-            min={0.5}
-            max={6}
-            step={0.1}
+            label={t("agentStudio.builder.tabs.engine.callerSilenceTimeout", "Silence Timeout (seconds)")}
+            value={agent.callerSilenceTimeoutS}
+            onChange={(v) => onChange({ callerSilenceTimeoutS: v })}
+            min={5}
+            max={60}
+            step={1}
             hint={t(
-              "agentStudio.builder.tabs.engine.endpointingMaxSecHint",
-              "Maximum delay before forcing endpointing."
+              "agentStudio.builder.tabs.engine.callerSilenceTimeoutHint",
+              "How long the caller can stay silent before the agent asks \"Are you still there?\". A second consecutive timeout ends the call."
             )}
           />
-        </div>
-      ) : (
-        <NumberField
-          label={t("agentStudio.builder.tabs.engine.endpointingTimeoutSec", "Endpointing Delay (seconds)")}
-          value={msToSec(agent.endpointingTimeoutMs)}
-          onChange={(v) => onChange({ endpointingTimeoutMs: secToMs(v) })}
-          min={0.2}
-          max={2}
-          step={0.1}
-          hint={t(
-            "agentStudio.builder.tabs.engine.endpointingTimeoutSecHint",
-            "Silence required before the agent treats the caller's turn as finished."
-          )}
-        />
-      )}
-
-      <SectionHeading icon={Scissors}>
-        {t("agentStudio.builder.tabs.engine.interruptionTitle", "Interruption Handling")}
-      </SectionHeading>
-
-      <Toggle
-        label={t("agentStudio.builder.tabs.engine.adaptiveInterruption", "Adaptive Interruption")}
-        checked={agent.adaptiveInterruption}
-        onChange={(v) => onChange({ adaptiveInterruption: v })}
-        description={t(
-          "agentStudio.builder.tabs.engine.adaptiveInterruptionHint",
-          "Use ML-based interruption detection instead of VAD."
-        )}
-      />
-
-      <div className="grid grid-cols-2 gap-3">
-        <NumberField
-          label={t("agentStudio.builder.tabs.engine.interruptionMinDuration", "Min Duration (seconds)")}
-          value={agent.interruptionMinDurationSec}
-          onChange={(v) => onChange({ interruptionMinDurationSec: v })}
-          min={0.1}
-          max={2}
-          step={0.05}
-          hint={t(
-            "agentStudio.builder.tabs.engine.interruptionMinDurationHint",
-            "How long the caller must speak before it counts as a real interruption. Lower = barges in faster."
-          )}
-        />
-        <NumberField
-          label={t("agentStudio.builder.tabs.engine.interruptionMinWords", "Min Words")}
-          value={agent.interruptionMinWords}
-          onChange={(v) => onChange({ interruptionMinWords: v })}
-          min={0}
-          max={5}
-          step={1}
-          hint={t(
-            "agentStudio.builder.tabs.engine.interruptionMinWordsHint",
-            "How many words the caller must say before it counts as a real interruption. Lower = barges in faster."
-          )}
-        />
+        </section>
       </div>
+      <div className="flex min-w-0 flex-col gap-8">
+        <section className="flex min-w-0 flex-col gap-5">
+          <SectionHeading icon={Waves}>
+            {t("agentStudio.builder.tabs.engine.noiseCancellationTitle", "Noise Cancellation")}
+          </SectionHeading>
 
-      <SectionHeading icon={Clock}>
-        {t("agentStudio.builder.tabs.engine.callerSilenceTitle", "Caller Silence")}
-      </SectionHeading>
+          <Field
+            label={t("agentStudio.builder.tabs.engine.noiseCancellationType", "Type")}
+            hint={t(
+              "agentStudio.builder.tabs.engine.noiseCancellationTypeHint",
+              "Type of background noise cancellation to apply."
+            )}
+          >
+            <LabeledSelect
+              value={agent.noiseCancellationType}
+              onChange={(v) => onChange({ noiseCancellationType: v })}
+              options={NOISE_CANCELLATION_OPTIONS}
+            />
+          </Field>
 
-      <NumberField
-        label={t("agentStudio.builder.tabs.engine.callerSilenceTimeout", "Silence Timeout (seconds)")}
-        value={agent.callerSilenceTimeoutS}
-        onChange={(v) => onChange({ callerSilenceTimeoutS: v })}
-        min={5}
-        max={60}
-        step={1}
-        hint={t(
-          "agentStudio.builder.tabs.engine.callerSilenceTimeoutHint",
-          "How long the caller can stay silent before the agent asks \"Are you still there?\". A second consecutive timeout ends the call."
-        )}
-      />
+          {agent.noiseCancellationType !== "none" && (
+            <SliderField
+              label={t("agentStudio.builder.tabs.engine.noiseCancellationLevel", "Enhancement Level")}
+              value={agent.noiseCancellationLevel}
+              onChange={(v) => onChange({ noiseCancellationLevel: v })}
+              min={0}
+              max={100}
+              unit="%"
+            />
+          )}
+        </section>
 
-      <SectionHeading icon={Waves}>
-        {t("agentStudio.builder.tabs.engine.noiseCancellationTitle", "Noise Cancellation")}
-      </SectionHeading>
-
-      <Field
-        label={t("agentStudio.builder.tabs.engine.noiseCancellationType", "Type")}
-        hint={t(
-          "agentStudio.builder.tabs.engine.noiseCancellationTypeHint",
-          "Type of background noise cancellation to apply."
-        )}
-      >
-        <LabeledSelect
-          value={agent.noiseCancellationType}
-          onChange={(v) => onChange({ noiseCancellationType: v })}
-          options={NOISE_CANCELLATION_OPTIONS}
-        />
-      </Field>
-
-      {agent.noiseCancellationType !== "none" && (
-        <SliderField
-          label={t("agentStudio.builder.tabs.engine.noiseCancellationLevel", "Enhancement Level")}
-          value={agent.noiseCancellationLevel}
-          onChange={(v) => onChange({ noiseCancellationLevel: v })}
-          min={0}
-          max={100}
-          unit="%"
-        />
-      )}
-
-      <SectionHeading icon={MessageSquare}>
-        {t("agentStudio.builder.tabs.engine.deliveryStyleTitle", "Delivery Style")}
-      </SectionHeading>
-      <SectionHint>
-        {t(
+        <section className="flex min-w-0 flex-col gap-5">
+          <SectionHeading
+            icon={MessageSquare}
+            hint={t(
           "agentStudio.builder.tabs.engine.deliveryStyleHint",
           "No voice or AI provider has a real \"formality\" or \"verbosity\" setting — these work by adding a fixed coaching instruction to the agent's prompt. Medium leaves the agent's normal behavior unchanged."
         )}
-      </SectionHint>
+          >
+            {t("agentStudio.builder.tabs.engine.deliveryStyleTitle", "Delivery Style")}
+          </SectionHeading>
 
-      <Field
-        label={t("agentStudio.builder.tabs.engine.formalityLevel", "Formality")}
-        hint={t(
-          "agentStudio.builder.tabs.engine.formalityLevelHint",
-          "How formally the agent addresses the caller."
-        )}
-      >
-        <LabeledSelect value={agent.formalityLevel} onChange={(v) => onChange({ formalityLevel: v })} options={DELIVERY_LEVEL_OPTIONS} />
-      </Field>
+          <Field
+            label={t("agentStudio.builder.tabs.engine.formalityLevel", "Formality")}
+            hint={t(
+              "agentStudio.builder.tabs.engine.formalityLevelHint",
+              "How formally the agent addresses the caller."
+            )}
+          >
+            <LabeledSelect value={agent.formalityLevel} onChange={(v) => onChange({ formalityLevel: v })} options={DELIVERY_LEVEL_OPTIONS} />
+          </Field>
 
-      <Field
-        label={t("agentStudio.builder.tabs.engine.assertivenessLevel", "Assertiveness")}
-        hint={t(
-          "agentStudio.builder.tabs.engine.assertivenessLevelHint",
-          "How firm and direct the agent is versus accommodating."
-        )}
-      >
-        <LabeledSelect
-          value={agent.assertivenessLevel}
-          onChange={(v) => onChange({ assertivenessLevel: v })}
-          options={DELIVERY_LEVEL_OPTIONS}
-        />
-      </Field>
+          <Field
+            label={t("agentStudio.builder.tabs.engine.assertivenessLevel", "Assertiveness")}
+            hint={t(
+              "agentStudio.builder.tabs.engine.assertivenessLevelHint",
+              "How firm and direct the agent is versus accommodating."
+            )}
+          >
+            <LabeledSelect
+              value={agent.assertivenessLevel}
+              onChange={(v) => onChange({ assertivenessLevel: v })}
+              options={DELIVERY_LEVEL_OPTIONS}
+            />
+          </Field>
 
-      <Field
-        label={t("agentStudio.builder.tabs.engine.verbosityLevel", "Verbosity")}
-        hint={t(
-          "agentStudio.builder.tabs.engine.verbosityLevelHint",
-          "How brief or elaborate the agent's responses are."
-        )}
-      >
-        <LabeledSelect value={agent.verbosityLevel} onChange={(v) => onChange({ verbosityLevel: v })} options={DELIVERY_LEVEL_OPTIONS} />
-      </Field>
+          <Field
+            label={t("agentStudio.builder.tabs.engine.verbosityLevel", "Verbosity")}
+            hint={t(
+              "agentStudio.builder.tabs.engine.verbosityLevelHint",
+              "How brief or elaborate the agent's responses are."
+            )}
+          >
+            <LabeledSelect value={agent.verbosityLevel} onChange={(v) => onChange({ verbosityLevel: v })} options={DELIVERY_LEVEL_OPTIONS} />
+          </Field>
 
-      <Toggle
-        label={t("agentStudio.builder.tabs.engine.spokenStyleEnable", "Spoken style")}
-        checked={agent.spokenStyleEnabled}
-        onChange={(v) => onChange({ spokenStyleEnabled: v })}
-        description={t(
-          "agentStudio.builder.tabs.engine.spokenStyleHint",
-          "Short, human phone replies: 1-2 sentences, one idea, at most one question, a quick acknowledgement first. Added after Delivery Style, so Verbosity still wins. Off by default."
-        )}
-      />
+          <Toggle
+            label={t("agentStudio.builder.tabs.engine.spokenStyleEnable", "Spoken style")}
+            checked={agent.spokenStyleEnabled}
+            onChange={(v) => onChange({ spokenStyleEnabled: v })}
+            description={t(
+              "agentStudio.builder.tabs.engine.spokenStyleHint",
+              "Short, human phone replies: 1-2 sentences, one idea, at most one question, a quick acknowledgement first. Added after Delivery Style, so Verbosity still wins. Off by default."
+            )}
+          />
 
-      <Toggle
-        label={t("agentStudio.builder.tabs.engine.expressiveEnable", "Expressive voice")}
-        checked={agent.expressiveEnabled}
-        onChange={(v) => onChange({ expressiveEnabled: v })}
-        description={t(
-          "agentStudio.builder.tabs.engine.expressiveHint",
-          "Lets the voice sound human: soft sighs, a warmer tone, pauses. Works only with Inworld TTS 2, Cartesia, Soniox, ElevenLabs v3 or v4 Turbo, Fish Audio and OpenAI GPT-4o mini TTS; for any other voice this switch does nothing. Off by default."
-        )}
-      />
-      {agent.expressiveEnabled && <ExpressiveStatus agent={agent} onChange={onChange} />}
+          <Toggle
+            label={t("agentStudio.builder.tabs.engine.expressiveEnable", "Expressive voice")}
+            checked={agent.expressiveEnabled}
+            onChange={(v) => onChange({ expressiveEnabled: v })}
+            description={t(
+              "agentStudio.builder.tabs.engine.expressiveHint",
+              "Lets the voice sound human: soft sighs, a warmer tone, pauses. Works only with Inworld TTS 2, Cartesia, Soniox, ElevenLabs v3 or v4 Turbo, Fish Audio and OpenAI GPT-4o mini TTS; for any other voice this switch does nothing. Off by default."
+            )}
+          />
+          {agent.expressiveEnabled && <ExpressiveStatus agent={agent} onChange={onChange} />}
+        </section>
 
-      <SectionHeading icon={Hourglass}>
-        {t("agentStudio.builder.tabs.engine.thinkingPhrasesTitle", "Thinking Phrases")}
-      </SectionHeading>
-      <SectionHint>
-        {t(
+        <section className="flex min-w-0 flex-col gap-5">
+          <SectionHeading
+            icon={Hourglass}
+            hint={t(
           "agentStudio.builder.tabs.engine.thinkingPhrasesHint",
           "When the agent has to look something up in its Knowledge Base and it takes more than about half a second, it says a short phrase like \"Hmm, one second…\" so the caller never hears silence. A fast lookup plays nothing. The wording follows the agent's language, Formality and Verbosity; the answer always waits for the phrase to finish."
         )}
-      </SectionHint>
+          >
+            {t("agentStudio.builder.tabs.engine.thinkingPhrasesTitle", "Thinking Phrases")}
+          </SectionHeading>
 
-      <Toggle
-        label={t("agentStudio.builder.tabs.engine.thinkingPhrasesEnable", "Enable thinking phrases")}
-        checked={agent.thinkingPhrasesEnabled}
-        onChange={(v) => onChange({ thinkingPhrasesEnabled: v })}
-        description={t(
-          "agentStudio.builder.tabs.engine.thinkingPhrasesEnableHint",
-          "Off by default. Only applies to agents with a Knowledge Base attached."
-        )}
-      />
+          <Toggle
+            label={t("agentStudio.builder.tabs.engine.thinkingPhrasesEnable", "Enable thinking phrases")}
+            checked={agent.thinkingPhrasesEnabled}
+            onChange={(v) => onChange({ thinkingPhrasesEnabled: v })}
+            description={t(
+              "agentStudio.builder.tabs.engine.thinkingPhrasesEnableHint",
+              "Off by default. Only applies to agents with a Knowledge Base attached."
+            )}
+          />
 
-      {agent.thinkingPhrasesEnabled && (
-        <TextAreaField
-          label={t("agentStudio.builder.tabs.engine.thinkingPhrasesCustom", "Custom phrases (optional)")}
-          hint={t(
-            "agentStudio.builder.tabs.engine.thinkingPhrasesCustomHint",
-            "One per line, in the language the agent speaks. Leave empty to use the built-in phrases. Keep each under about 5 words."
+          {agent.thinkingPhrasesEnabled && (
+            <TextAreaField
+              label={t("agentStudio.builder.tabs.engine.thinkingPhrasesCustom", "Custom phrases (optional)")}
+              hint={t(
+                "agentStudio.builder.tabs.engine.thinkingPhrasesCustomHint",
+                "One per line, in the language the agent speaks. Leave empty to use the built-in phrases. Keep each under about 5 words."
+              )}
+              value={agent.thinkingPhrasesCustom.join("\n")}
+              onChange={(v) => onChange({ thinkingPhrasesCustom: v.split("\n") })}
+              rows={3}
+              placeholder={"Hmm, ek second…\nJi, ek minute…"}
+            />
           )}
-          value={agent.thinkingPhrasesCustom.join("\n")}
-          onChange={(v) => onChange({ thinkingPhrasesCustom: v.split("\n") })}
-          rows={3}
-          placeholder={"Hmm, ek second…\nJi, ek minute…"}
-        />
-      )}
-    </TabPanel>
+        </section>
+      </div>
+    </div>
   );
 }
 
@@ -414,8 +429,8 @@ function ExpressiveStatus({
       <p
         className={
           tone === "ok"
-            ? "rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-200"
-            : "rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200"
+            ? "rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800"
+            : "rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
         }
       >
         {message}

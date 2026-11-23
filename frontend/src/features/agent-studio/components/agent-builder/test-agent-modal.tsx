@@ -78,13 +78,13 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
   return (
     <Portal>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-      <div className="flex h-[70vh] w-full max-w-lg flex-col rounded-[22px] border border-white bg-white/95 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#161B2E]">
-        <div className="flex shrink-0 items-start justify-between border-b border-ink/10 p-4 dark:border-white/10">
+      <div className="flex h-[70vh] w-full max-w-lg flex-col rounded-[22px] border border-white bg-white/95 shadow-glass-lg backdrop-blur-2xl">
+        <div className="flex shrink-0 items-start justify-between border-b border-ink/10 p-4">
           <div>
-            <h2 className="font-display text-lg font-bold text-ink dark:text-ink-dark">
+            <h2 className="font-display text-lg font-bold text-ink">
               {t("agentStudio.builder.testAgent.title", "Test Agent")}
             </h2>
-            <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+            <p className="text-xs text-ink-muted">
               {usedVersion
                 ? `${t("agentStudio.builder.testAgent.testingVersion", "Testing published")} v${usedVersion}`
                 : mode === "text"
@@ -92,12 +92,12 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
                   : t("agentStudio.builder.testAgent.voiceDescription", "Voice test of the published version — no phone call is placed.")}
             </p>
           </div>
-          <button onClick={onClose} className="text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark">
+          <button onClick={onClose} className="text-ink-muted hover:text-ink">
             <X size={18} />
           </button>
         </div>
 
-        <div className="flex shrink-0 gap-1 border-b border-ink/10 px-4 pt-3 dark:border-white/10">
+        <div className="flex shrink-0 gap-1 border-b border-ink/10 px-4 pt-3">
           {([
             { key: "text" as const, label: t("agentStudio.builder.testAgent.textMode", "Text"), icon: MessageSquare },
             { key: "voice" as const, label: t("agentStudio.builder.testAgent.voiceMode", "Voice"), icon: Phone },
@@ -109,8 +109,8 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
               className={cn(
                 "flex items-center gap-1.5 rounded-t-lg px-3 py-2 text-sm font-medium transition-colors",
                 mode === tabDef.key
-                  ? "border-b-2 border-accent-blue-500 text-ink dark:text-ink-dark"
-                  : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+                  ? "border-b-2 border-accent-blue-500 text-ink"
+                  : "text-ink-muted hover:text-ink"
               )}
             >
               <tabDef.icon size={14} />
@@ -124,7 +124,7 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
         ) : mode === "history" ? (
           <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
             {sessions.length === 0 && (
-              <p className="mt-8 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+              <p className="mt-8 text-center text-sm text-ink-muted">
                 {t("agentStudio.builder.testAgent.noHistory", "No past conversations yet.")}
               </p>
             )}
@@ -132,13 +132,13 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
               <button
                 key={s.id}
                 onClick={() => openSession(s.id)}
-                className="flex items-center justify-between gap-2 rounded-xl border border-ink/10 bg-white/50 px-3 py-2.5 text-left hover:border-accent-blue-400 dark:border-white/10 dark:bg-white/[0.02]"
+                className="flex items-center justify-between gap-2 rounded-xl border border-ink/10 bg-white/50 px-3 py-2.5 text-left hover:border-accent-blue-400"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-ink dark:text-ink-dark">
+                  <p className="truncate text-sm font-medium text-ink">
                     {s.preview || t("agentStudio.builder.testAgent.untitled", "(no messages)")}
                   </p>
-                  <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+                  <p className="text-xs text-ink-muted">
                     {s.messageCount} {t("agentStudio.builder.testAgent.messages", "messages")} ·{" "}
                     {new Date(s.updatedAt).toLocaleString()}
                   </p>
@@ -149,7 +149,7 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
                     e.stopPropagation();
                     removeSession(s.id);
                   }}
-                  className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/15 dark:hover:text-status-danger"
+                  className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text"
                 >
                   <Trash2 size={14} />
                 </span>
@@ -160,7 +160,7 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
           <>
         <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
           {messages.length === 0 && (
-            <p className="mt-8 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+            <p className="mt-8 text-center text-sm text-ink-muted">
               {t("agentStudio.builder.testAgent.empty", "Send a message to start testing this agent's published configuration.")}
             </p>
           )}
@@ -171,28 +171,28 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
                 "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
                 m.role === "user"
                   ? "ml-auto bg-accent-blue-500 text-white"
-                  : "bg-ink/5 text-ink dark:bg-white/10 dark:text-ink-dark"
+                  : "bg-ink/5 text-ink"
               )}
             >
               {m.content}
             </div>
           ))}
           {sending && (
-            <div className="mr-auto max-w-[85%] rounded-2xl bg-ink/5 px-3 py-2 text-sm text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted">
+            <div className="mr-auto max-w-[85%] rounded-2xl bg-ink/5 px-3 py-2 text-sm text-ink-muted">
               {t("agentStudio.builder.testAgent.thinking", "Thinking…")}
             </div>
           )}
         </div>
 
-        {error && <p className="px-4 pb-1 text-xs text-status-danger-text dark:text-status-danger">{error}</p>}
+        {error && <p className="px-4 pb-1 text-xs text-status-danger-text">{error}</p>}
 
-        <div className="flex shrink-0 items-center gap-2 border-t border-ink/10 p-3 dark:border-white/10">
+        <div className="flex shrink-0 items-center gap-2 border-t border-ink/10 p-3">
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && send()}
             placeholder={t("agentStudio.builder.testAgent.placeholder", "Type a message…")}
-            className="flex-1 px-3.5 py-2.5 text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+            className="flex-1 px-3.5 py-2.5 text-sm text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
           />
           <button
             onClick={send}

@@ -42,7 +42,7 @@ export function useFallbackGuard(options: { id: string; label: string }[]) {
 /** Inline warning for an agent that was already saved with a duplicated fallback. */
 export function DuplicateFallbackWarning({ message }: { message: string }) {
   return (
-    <p className="flex items-center gap-1.5 text-xs text-status-danger-text dark:text-status-danger">
+    <p className="flex items-center gap-1.5 text-xs text-status-danger-text">
       <AlertTriangle size={13} className="shrink-0" />
       {message}
     </p>
@@ -79,8 +79,8 @@ export function FallbackConflictDialog({
     >
       <div className="flex gap-3">
         <AlertTriangle size={20} className="mt-0.5 shrink-0 text-status-warning" />
-        <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
-          <strong className="font-semibold text-ink dark:text-ink-dark">{label}</strong> {body}
+        <p className="text-sm text-ink-muted">
+          <strong className="font-semibold text-ink">{label}</strong> {body}
         </p>
       </div>
     </Modal>

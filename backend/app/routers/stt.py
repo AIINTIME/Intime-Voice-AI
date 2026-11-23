@@ -1,10 +1,12 @@
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import Depends, APIRouter, File, Form, HTTPException, UploadFile
 
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
 from app.providers.stt.registry import get_stt_provider
 from app.schemas.provider import STTTranscribeResponse
+from app.services.tenancy import require_page
 
-router = APIRouter(prefix="/api/stt", tags=["stt"])
+# Agent Studio page: these call paid providers on the platform's keys, so they need a login and the page.
+router = APIRouter(prefix="/api/stt", tags=["stt"], dependencies=[Depends(require_page("agent_studio"))])
 
 
 @router.post("/transcribe", response_model=STTTranscribeResponse)

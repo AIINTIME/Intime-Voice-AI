@@ -58,4 +58,4 @@ curl -si https://app.hiandhello.ai/api/auth/me | head -1   # 401 from the backen
 
 - `/api/contact-sales` has its own `location =` block because it is a Next.js route; the old config sent it to the backend.
 - HSTS is present but commented out. Enable it once both hosts have been checked over https.
-- No `client_max_body_size` is set (nginx default 1 MB), same as before. Raise it if file or CSV uploads to `/api/` need to be larger.
+- `client_max_body_size 25m` is set on `/api/` (nginx's default is 1 MB, which blocked Knowledge Base and CSV uploads above 1 MB with HTTP 413). Keep it at or above `KB_MAX_UPLOAD_MB` (20). After editing the file on the server: `sudo nginx -t && sudo systemctl reload nginx`.

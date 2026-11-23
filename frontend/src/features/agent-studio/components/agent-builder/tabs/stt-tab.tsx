@@ -9,9 +9,9 @@ import {
   ModelNote,
   ProviderSelect,
   SectionHeading,
-  SectionHint,
   Select,
   TabPanel,
+  ModelPair,
   Toggle,
 } from "./shared";
 import { DuplicateFallbackWarning, FallbackConflictDialog, useFallbackGuard } from "./fallback-guard";
@@ -63,106 +63,123 @@ export function SttTab({
   const isSarvamFallback = agent.sttFallback === SARVAM_FALLBACK_PROVIDER_ID;
 
   return (
-    <TabPanel>
-      <SectionHeading icon={Mic}>{t("agentStudio.builder.tabs.stt.sectionTitle", "Speech-to-Text (STT)")}</SectionHeading>
-      <SectionHint>
-        {t(
+    <TabPanel wide>
+      <SectionHeading
+        icon={Mic}
+        hint={t(
           "agentStudio.builder.tabs.stt.description",
           "Configure the primary and fallback speech-to-text models for transcription."
         )}
-      </SectionHint>
-
-      <Field
-        label={t("agentStudio.builder.tabs.stt.primaryProvider", "Primary STT")}
-        hint={t("agentStudio.builder.tabs.stt.primaryProviderHint", "Model for converting speech to text.")}
       >
-        <ProviderSelect
-          value={agent.sttPrimary}
-          onChange={guard(agent.sttFallback, "primary", (v) => onChange({ sttPrimary: v }))}
-          options={providers}
-        />
-      </Field>
+        {t("agentStudio.builder.tabs.stt.sectionTitle", "Speech-to-Text (STT)")}
+      </SectionHeading>
 
-      <Collapsible label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}>
-        {primaryNote && <ModelNote title={primaryNote.title}>{primaryNote.body}</ModelNote>}
+      <ModelPair
+        primary={
+          <>
+            <Field
+              label={t("agentStudio.builder.tabs.stt.primaryProvider", "Primary STT")}
+              hint={t("agentStudio.builder.tabs.stt.primaryProviderHint", "Model for converting speech to text.")}
+            >
+              <ProviderSelect
+                value={agent.sttPrimary}
+                onChange={guard(agent.sttFallback, "primary", (v) => onChange({ sttPrimary: v }))}
+                options={providers}
+              />
+            </Field>
 
-        <Field label={t("agentStudio.builder.tabs.stt.language", "Language")}>
-          <Select
-            value={agent.sttLanguage ?? LANGUAGE_OPTIONS[0]}
-            onChange={(v) => onChange({ sttLanguage: v })}
-            options={LANGUAGE_OPTIONS}
-          />
-        </Field>
+            <Collapsible
+              label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}
+              tag={t("agentStudio.builder.tabs.primaryTag", "Primary")}
+            >
+              {primaryNote && <ModelNote title={primaryNote.title}>{primaryNote.body}</ModelNote>}
 
-        <Toggle
-          label={t("agentStudio.builder.tabs.stt.strictLanguageHints", "Strict language")}
-          checked={agent.sttStrictLanguageHints}
-          onChange={(v) => onChange({ sttStrictLanguageHints: v })}
-          description={t(
-            "agentStudio.builder.tabs.stt.strictLanguageHintsHint",
-            "When enabled, recognition is locked to the Language selected above — auto-detection of other languages is disabled. Useful when you are certain of the caller's language and want to prevent false detections."
-          )}
-        />
-      </Collapsible>
+              <Field label={t("agentStudio.builder.tabs.stt.language", "Language")}>
+                <Select
+                  value={agent.sttLanguage ?? LANGUAGE_OPTIONS[0]}
+                  onChange={(v) => onChange({ sttLanguage: v })}
+                  options={LANGUAGE_OPTIONS}
+                />
+              </Field>
 
-      <Field
-        label={t("agentStudio.builder.tabs.stt.fallbackProvider", "Fallback STT")}
-        hint={t("agentStudio.builder.tabs.stt.fallbackProviderHint", "Optional fallback if the primary model fails.")}
-      >
-        <ProviderSelect
-          value={agent.sttFallback}
-          onChange={guard(agent.sttPrimary, "fallback", (v) => onChange({ sttFallback: v }))}
-          options={providers}
-        />
-        {duplicated(agent.sttPrimary, agent.sttFallback) && (
-          <DuplicateFallbackWarning
-            message={t(
-              "agentStudio.builder.tabs.stt.duplicateInline",
-              "The fallback is the same as the primary provider. Pick a different one."
-            )}
-          />
-        )}
-      </Field>
+              <Toggle
+                label={t("agentStudio.builder.tabs.stt.strictLanguageHints", "Strict language")}
+                checked={agent.sttStrictLanguageHints}
+                onChange={(v) => onChange({ sttStrictLanguageHints: v })}
+                description={t(
+                  "agentStudio.builder.tabs.stt.strictLanguageHintsHint",
+                  "When enabled, recognition is locked to the Language selected above — auto-detection of other languages is disabled. Useful when you are certain of the caller's language and want to prevent false detections."
+                )}
+              />
+            </Collapsible>
+          </>
+        }
+        fallback={
+          <>
+            <Field
+              label={t("agentStudio.builder.tabs.stt.fallbackProvider", "Fallback STT")}
+              hint={t("agentStudio.builder.tabs.stt.fallbackProviderHint", "Optional fallback if the primary model fails.")}
+            >
+              <ProviderSelect
+                value={agent.sttFallback}
+                onChange={guard(agent.sttPrimary, "fallback", (v) => onChange({ sttFallback: v }))}
+                options={providers}
+              />
+              {duplicated(agent.sttPrimary, agent.sttFallback) && (
+                <DuplicateFallbackWarning
+                  message={t(
+                    "agentStudio.builder.tabs.stt.duplicateInline",
+                    "The fallback is the same as the primary provider. Pick a different one."
+                  )}
+                />
+              )}
+            </Field>
 
-      <Collapsible label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}>
-        {fallbackNote && <ModelNote title={fallbackNote.title}>{fallbackNote.body}</ModelNote>}
+            <Collapsible
+              label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}
+              tag={t("agentStudio.builder.tabs.fallbackTag", "Fallback")}
+            >
+              {fallbackNote && <ModelNote title={fallbackNote.title}>{fallbackNote.body}</ModelNote>}
 
-        <Field
-          label={t("agentStudio.builder.tabs.stt.fallbackLanguage", "Language")}
-          hint={t(
-            "agentStudio.builder.tabs.stt.fallbackLanguageHint",
-            "BCP-47 language code of the expected input speech. Use 'unknown' for automatic language detection, or specify a language code for best accuracy when the caller's language is known."
-          )}
-        >
-          <LabeledSelect
-            value={agent.sttFallbackLanguage}
-            onChange={(v) => onChange({ sttFallbackLanguage: v })}
-            options={FALLBACK_LANGUAGES}
-          />
-        </Field>
+              <Field
+                label={t("agentStudio.builder.tabs.stt.fallbackLanguage", "Language")}
+                hint={t(
+                  "agentStudio.builder.tabs.stt.fallbackLanguageHint",
+                  "BCP-47 language code of the expected input speech. Use 'unknown' for automatic language detection, or specify a language code for best accuracy when the caller's language is known."
+                )}
+              >
+                <LabeledSelect
+                  value={agent.sttFallbackLanguage}
+                  onChange={(v) => onChange({ sttFallbackLanguage: v })}
+                  options={FALLBACK_LANGUAGES}
+                />
+              </Field>
 
-        <Field
-          label={t("agentStudio.builder.tabs.stt.fallbackMode", "Mode")}
-          hint={
-            isSarvamFallback
-              ? t(
-                  "agentStudio.builder.tabs.stt.fallbackModeHint",
-                  "Output mode for recognition results: 'transcribe' for standard transcription, 'translate' for English translation, 'verbatim' for word-for-word output, 'translit' for transliteration, 'codemix' for code-mixed output."
-                )
-              : t(
-                  "agentStudio.builder.tabs.stt.fallbackModeUnsupportedHint",
-                  "Only available for the Sarvam fallback provider — the provider you've selected above doesn't support this."
-                )
-          }
-        >
-          <LabeledSelect
-            value={agent.sttFallbackMode}
-            onChange={(v) => onChange({ sttFallbackMode: v })}
-            options={STT_MODES}
-            disabled={!isSarvamFallback}
-          />
-        </Field>
-      </Collapsible>
+              <Field
+                label={t("agentStudio.builder.tabs.stt.fallbackMode", "Mode")}
+                hint={
+                  isSarvamFallback
+                    ? t(
+                        "agentStudio.builder.tabs.stt.fallbackModeHint",
+                        "Output mode for recognition results: 'transcribe' for standard transcription, 'translate' for English translation, 'verbatim' for word-for-word output, 'translit' for transliteration, 'codemix' for code-mixed output."
+                      )
+                    : t(
+                        "agentStudio.builder.tabs.stt.fallbackModeUnsupportedHint",
+                        "Only available for the Sarvam fallback provider — the provider you've selected above doesn't support this."
+                      )
+                }
+              >
+                <LabeledSelect
+                  value={agent.sttFallbackMode}
+                  onChange={(v) => onChange({ sttFallbackMode: v })}
+                  options={STT_MODES}
+                  disabled={!isSarvamFallback}
+                />
+              </Field>
+            </Collapsible>
+          </>
+        }
+      />
 
       <FallbackConflictDialog
         conflict={conflict}

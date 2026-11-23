@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.tenant import CreatedByMixin, TenantMixin
 
 
-class Integration(Base):
+class Integration(TenantMixin, CreatedByMixin, Base):
     """An account-level external data connection (CRM, lead source, etc.) — e.g. a webhook URL
     on an automation tool like n8n/Zapier/Make that this project's own data flows through.
     Deliberately a SEPARATE entity from Tool (app/models/tool.py): a Tool is something one agent

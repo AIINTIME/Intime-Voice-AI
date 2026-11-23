@@ -8,10 +8,11 @@ import {
   ModelNote,
   NumberField,
   ProviderSelect,
+  RadioGroup,
   SectionHeading,
-  SectionHint,
   SliderField,
   TabPanel,
+  ModelPair,
 } from "./shared";
 import { DuplicateFallbackWarning, FallbackConflictDialog, useFallbackGuard } from "./fallback-guard";
 import { PROVIDER_NOTES } from "./provider-notes";
@@ -40,93 +41,144 @@ export function LlmTab({
   const fallbackNote = agent.llmFallback ? PROVIDER_NOTES[agent.llmFallback] : undefined;
 
   return (
-    <TabPanel>
-      <SectionHeading icon={Cpu}>
-        {t("agentStudio.builder.tabs.llm.sectionTitle", "Language Model (LLM)")}
-      </SectionHeading>
-      <SectionHint>
-        {t(
+    <TabPanel wide>
+      <SectionHeading
+        icon={Cpu}
+        hint={t(
           "agentStudio.builder.tabs.llm.description",
           "Configure the primary and fallback language models for generating responses."
         )}
-      </SectionHint>
+      >
+        {t("agentStudio.builder.tabs.llm.sectionTitle", "Language Model (LLM)")}
+      </SectionHeading>
+
+      <ModelPair
+        primary={
+          <>
+            <Field
+              label={t("agentStudio.builder.tabs.llm.primaryModel", "Primary LLM Model")}
+              hint={t("agentStudio.builder.tabs.llm.primaryModelHint", "The primary language model used for generating responses.")}
+            >
+              <ProviderSelect
+                value={agent.llmPrimary}
+                onChange={guard(agent.llmFallback, "primary", (v) => onChange({ llmPrimary: v }))}
+                options={providers}
+              />
+            </Field>
+
+            <Collapsible
+              label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}
+              tag={t("agentStudio.builder.tabs.primaryTag", "Primary")}
+            >
+              {primaryNote && <ModelNote title={primaryNote.title}>{primaryNote.body}</ModelNote>}
+
+              <SliderField
+                label={t("agentStudio.builder.tabs.llm.temperature", "Temperature")}
+                value={agent.temperature}
+                onChange={(v) => onChange({ temperature: v })}
+                min={0}
+                max={1}
+                step={0.05}
+              />
+              <NumberField
+                label={t("agentStudio.builder.tabs.llm.maxTokens", "Max output tokens")}
+                value={agent.maxTokens}
+                onChange={(v) => onChange({ maxTokens: v })}
+                min={64}
+                max={4096}
+                step={64}
+                hint={t("agentStudio.builder.tabs.llm.maxTokensHint", "Maximum number of tokens to generate.")}
+              />
+            </Collapsible>
+          </>
+        }
+        fallback={
+          <>
+            <Field
+              label={t("agentStudio.builder.tabs.llm.fallbackModel", "Fallback LLM Model")}
+              hint={t("agentStudio.builder.tabs.llm.fallbackModelHint", "Optional fallback model if the primary model fails.")}
+            >
+              <ProviderSelect
+                value={agent.llmFallback}
+                onChange={guard(agent.llmPrimary, "fallback", (v) => onChange({ llmFallback: v }))}
+                options={providers}
+              />
+              {duplicated(agent.llmPrimary, agent.llmFallback) && (
+                <DuplicateFallbackWarning
+                  message={t(
+                    "agentStudio.builder.tabs.llm.duplicateInline",
+                    "The fallback is the same as the primary model. Pick a different one."
+                  )}
+                />
+              )}
+            </Field>
+
+            <Collapsible
+              label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}
+              tag={t("agentStudio.builder.tabs.fallbackTag", "Fallback")}
+            >
+              {fallbackNote && <ModelNote title={fallbackNote.title}>{fallbackNote.body}</ModelNote>}
+
+              <SliderField
+                label={t("agentStudio.builder.tabs.llm.fallbackTemperature", "Temperature")}
+                value={agent.llmFallbackTemperature}
+                onChange={(v) => onChange({ llmFallbackTemperature: v })}
+                min={0}
+                max={1}
+                step={0.05}
+              />
+              <NumberField
+                label={t("agentStudio.builder.tabs.llm.fallbackMaxTokens", "Max completion tokens")}
+                value={agent.llmFallbackMaxTokens}
+                onChange={(v) => onChange({ llmFallbackMaxTokens: v })}
+                min={64}
+                max={8192}
+                step={64}
+                hint={t(
+                  "agentStudio.builder.tabs.llm.fallbackMaxTokensHint",
+                  "Maximum number of tokens to generate in the response."
+                )}
+              />
+            </Collapsible>
+          </>
+        }
+      />
 
       <Field
-        label={t("agentStudio.builder.tabs.llm.primaryModel", "Primary LLM Model")}
-        hint={t("agentStudio.builder.tabs.llm.primaryModelHint", "The primary language model used for generating responses.")}
-      >
-        <ProviderSelect
-          value={agent.llmPrimary}
-          onChange={guard(agent.llmFallback, "primary", (v) => onChange({ llmPrimary: v }))}
-          options={providers}
-        />
-      </Field>
-
-      <Collapsible label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}>
-        {primaryNote && <ModelNote title={primaryNote.title}>{primaryNote.body}</ModelNote>}
-
-        <SliderField
-          label={t("agentStudio.builder.tabs.llm.temperature", "Temperature")}
-          value={agent.temperature}
-          onChange={(v) => onChange({ temperature: v })}
-          min={0}
-          max={1}
-          step={0.05}
-        />
-        <NumberField
-          label={t("agentStudio.builder.tabs.llm.maxTokens", "Max output tokens")}
-          value={agent.maxTokens}
-          onChange={(v) => onChange({ maxTokens: v })}
-          min={64}
-          max={4096}
-          step={64}
-          hint={t("agentStudio.builder.tabs.llm.maxTokensHint", "Maximum number of tokens to generate.")}
-        />
-      </Collapsible>
-
-      <Field
-        label={t("agentStudio.builder.tabs.llm.fallbackModel", "Fallback LLM Model")}
-        hint={t("agentStudio.builder.tabs.llm.fallbackModelHint", "Optional fallback model if the primary model fails.")}
-      >
-        <ProviderSelect
-          value={agent.llmFallback}
-          onChange={guard(agent.llmPrimary, "fallback", (v) => onChange({ llmFallback: v }))}
-          options={providers}
-        />
-        {duplicated(agent.llmPrimary, agent.llmFallback) && (
-          <DuplicateFallbackWarning
-            message={t(
-              "agentStudio.builder.tabs.llm.duplicateInline",
-              "The fallback is the same as the primary model. Pick a different one."
-            )}
-          />
+        label={t("agentStudio.builder.tabs.llm.routing", "Blended routing")}
+        hint={t(
+          "agentStudio.builder.tabs.llm.routingHint",
+          "Send simple turns to the lighter model of the same family to cut cost and delay. Greetings and thank-yous get a ready reply with no model. Hard turns, tool use and unclear turns always use the primary model."
         )}
+      >
+        <RadioGroup
+          value={agent.llmRoutingMode ?? "off"}
+          onChange={(v) => onChange({ llmRoutingMode: v })}
+          options={[
+            {
+              value: "off",
+              label: t("agentStudio.builder.tabs.llm.routingOff", "Off"),
+              description: t("agentStudio.builder.tabs.llm.routingOffHint", "The primary model answers every turn."),
+            },
+            {
+              value: "shadow",
+              label: t("agentStudio.builder.tabs.llm.routingShadow", "Shadow (recommended first)"),
+              description: t(
+                "agentStudio.builder.tabs.llm.routingShadowHint",
+                "Only records which model each turn would use. Callers notice no change."
+              ),
+            },
+            {
+              value: "on",
+              label: t("agentStudio.builder.tabs.llm.routingOn", "On"),
+              description: t(
+                "agentStudio.builder.tabs.llm.routingOnHint",
+                "Uses the lighter model for simple turns. Review Shadow results first."
+              ),
+            },
+          ]}
+        />
       </Field>
-
-      <Collapsible label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}>
-        {fallbackNote && <ModelNote title={fallbackNote.title}>{fallbackNote.body}</ModelNote>}
-
-        <SliderField
-          label={t("agentStudio.builder.tabs.llm.fallbackTemperature", "Temperature")}
-          value={agent.llmFallbackTemperature}
-          onChange={(v) => onChange({ llmFallbackTemperature: v })}
-          min={0}
-          max={1}
-          step={0.05}
-        />
-        <NumberField
-          label={t("agentStudio.builder.tabs.llm.fallbackMaxTokens", "Max completion tokens")}
-          value={agent.llmFallbackMaxTokens}
-          onChange={(v) => onChange({ llmFallbackMaxTokens: v })}
-          min={64}
-          max={8192}
-          step={64}
-          hint={t(
-            "agentStudio.builder.tabs.llm.fallbackMaxTokensHint",
-            "Maximum number of tokens to generate in the response."
-          )}
-        />
-      </Collapsible>
 
       <FallbackConflictDialog
         conflict={conflict}

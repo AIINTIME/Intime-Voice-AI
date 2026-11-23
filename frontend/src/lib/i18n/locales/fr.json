@@ -21,8 +21,6 @@
       "savedFilters": "Filtres par défaut enregistrés",
       "savedFiltersHint": "Défini comme vue par défaut à l'ouverture d'une page.",
       "newFilterPlaceholder": "Nommez un filtre enregistré…",
-      "theme": "Thème",
-      "themeHint": "S'applique immédiatement à toute la plateforme.",
       "language": "Langue",
       "languageHint": "S'applique immédiatement à toute la plateforme.",
       "dateFormat": "Format de date",

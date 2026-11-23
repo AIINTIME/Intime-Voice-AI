@@ -162,7 +162,7 @@ export default function EmailMarketingPage() {
         <ToolbarRow>
           <button
             onClick={closeEditor}
-            className="flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+            className="flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink"
           >
             <ArrowLeft size={15} /> {t("widgets.emailMarketing.backToList", "Back to Email Marketing")}
           </button>
@@ -170,14 +170,14 @@ export default function EmailMarketingPage() {
             <button
               onClick={handleSendTest}
               disabled={!isValid}
-              className="flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark"
+              className="flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send size={14} /> {t("widgets.emailMarketing.sendTest", "Send Test")}
             </button>
             <button
               onClick={handleSaveDraft}
               disabled={!isValid}
-              className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark"
+              className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50"
             >
               {t("widgets.emailMarketing.saveDraft", "Save Draft")}
             </button>
@@ -189,7 +189,7 @@ export default function EmailMarketingPage() {
 
         <ContentRegion className="px-6 py-5">
           {testSent && (
-            <div className="mb-4 rounded-xl bg-accent-orange-50 px-4 py-3 text-sm text-accent-orange-700 dark:bg-accent-orange-500/10 dark:text-accent-orange-300">
+            <div className="mb-4 rounded-xl bg-accent-orange-50 px-4 py-3 text-sm text-accent-orange-700">
               {t("widgets.emailMarketing.testEmailSent", "Test email sent to your inbox.")}
             </div>
           )}
@@ -198,16 +198,16 @@ export default function EmailMarketingPage() {
             <div className="col-span-6 flex flex-col gap-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.emailMarketing.campaignName", "Campaign Name")}</label>
+                  <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("widgets.emailMarketing.campaignName", "Campaign Name")}</label>
                   <input
                     value={draftName}
                     onChange={(e) => setDraftName(e.target.value)}
                     placeholder={t("widgets.emailMarketing.campaignNamePlaceholder", "e.g. Fall Intake Deadline Reminder")}
-                    className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
+                    className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.emailMarketing.client", "Client")}</label>
+                  <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("widgets.emailMarketing.client", "Client")}</label>
                   <ToolbarSelect
                     value={draftClient}
                     onChange={(v) => setDraftClient(v as Client)}
@@ -217,30 +217,30 @@ export default function EmailMarketingPage() {
                 </div>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.emailMarketing.subject", "Subject")}</label>
+                <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("widgets.emailMarketing.subject", "Subject")}</label>
                 <input
                   value={draftSubject}
                   onChange={(e) => setDraftSubject(e.target.value)}
                   placeholder={t("widgets.emailMarketing.subjectPlaceholder", "Subject line…")}
-                  className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
+                  className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.emailMarketing.body", "Body")}</label>
+                <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("widgets.emailMarketing.body", "Body")}</label>
                 <textarea
                   value={draftBody}
                   onChange={(e) => setDraftBody(e.target.value)}
                   rows={14}
                   placeholder={t("widgets.emailMarketing.bodyPlaceholder", "Write the email body… supports {{first_name}} merge fields.")}
-                  className="w-full resize-none rounded-xl bg-base px-3 py-2.5 text-sm leading-relaxed text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
+                  className="w-full resize-none rounded-xl bg-base px-3 py-2.5 text-sm leading-relaxed text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
                 />
               </div>
             </div>
 
             {/* Audience picker — 6 span */}
-            <div className="col-span-6 flex flex-col gap-3 rounded-2xl border border-ink/10 bg-white p-4 dark:border-white/10 dark:bg-white/[0.02]">
-              <p className="text-sm font-semibold text-ink dark:text-ink-dark">{t("widgets.emailMarketing.audience", "Audience")}</p>
-              <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+            <div className="col-span-6 flex flex-col gap-3 rounded-2xl border border-ink/10 bg-white p-4">
+              <p className="text-sm font-semibold text-ink">{t("widgets.emailMarketing.audience", "Audience")}</p>
+              <p className="text-xs text-ink-muted">
                 {t("widgets.emailMarketing.audienceHint", "Reuses the existing Contacts tag system — no separate segmentation is built for this page.")}
               </p>
               <ToolbarSelect
@@ -249,13 +249,13 @@ export default function EmailMarketingPage() {
                 options={allTags.map((tag) => ({ label: tag, value: tag }))}
                 className="w-full [&>select]:w-full"
               />
-              <div className="mt-1 rounded-xl bg-base px-3 py-2.5 text-sm text-ink dark:bg-base-dark dark:text-ink-dark">
+              <div className="mt-1 rounded-xl bg-base px-3 py-2.5 text-sm text-ink">
                 <span className="font-semibold">{audienceSize(draftTag)}</span> {audienceSize(draftTag) === 1 ? t("widgets.emailMarketing.contactSingular", "contact") : t("widgets.emailMarketing.contactPlural", "contacts")} {t("widgets.emailMarketing.tagged", "tagged")}{" "}
                 <span className="font-medium">&ldquo;{draftTag}&rdquo;</span>
               </div>
               <Link
                 href={`/calls/contacts?tag=${encodeURIComponent(draftTag)}`}
-                className="flex items-center gap-1.5 text-xs font-medium text-accent-orange-600 hover:underline dark:text-accent-orange-400"
+                className="flex items-center gap-1.5 text-xs font-medium text-accent-orange-600 hover:underline"
               >
                 {t("widgets.emailMarketing.viewContacts", "View these contacts")} <ExternalLink size={12} />
               </Link>
@@ -276,7 +276,7 @@ export default function EmailMarketingPage() {
                   setScheduleOpen(false);
                   closeEditor();
                 }}
-                className="rounded-xl bg-gradient-widgets px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110 dark:shadow-none"
+                className="rounded-xl bg-gradient-widgets px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-110"
               >
                 {t("widgets.emailMarketing.done", "Done")}
               </button>
@@ -284,7 +284,7 @@ export default function EmailMarketingPage() {
               <>
                 <button
                   onClick={() => setScheduleOpen(false)}
-                  className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark"
+                  className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm"
                 >
                   {t("common.cancel", "Cancel")}
                 </button>
@@ -296,22 +296,22 @@ export default function EmailMarketingPage() {
           }
         >
           {scheduleConfirmed ? (
-            <p className="text-sm text-ink dark:text-ink-dark">
+            <p className="text-sm text-ink">
               {t("widgets.emailMarketing.willSendTo", "This will send to")} <span className="font-semibold">{audienceSize(draftTag)} {t("widgets.emailMarketing.contactPlural", "contacts")}</span> {t("widgets.emailMarketing.tagged", "tagged")} &ldquo;{draftTag}&rdquo; {t("widgets.emailMarketing.on", "on")}{" "}
               <span className="font-semibold">{fmtDate(new Date(scheduleDate).toISOString())}</span>.
             </p>
           ) : (
             <div className="flex flex-col gap-3">
-              <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
-                {t("widgets.emailMarketing.sendsToPrefix", "This sends to")} <span className="font-semibold text-ink dark:text-ink-dark">{audienceSize(draftTag)} {t("widgets.emailMarketing.realContacts", "real contacts")}</span>. {t("widgets.emailMarketing.confirmDateHint", "Confirm the date before scheduling.")}
+              <p className="text-sm text-ink-muted">
+                {t("widgets.emailMarketing.sendsToPrefix", "This sends to")} <span className="font-semibold text-ink">{audienceSize(draftTag)} {t("widgets.emailMarketing.realContacts", "real contacts")}</span>. {t("widgets.emailMarketing.confirmDateHint", "Confirm the date before scheduling.")}
               </p>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("widgets.emailMarketing.sendDate", "Send Date")}</label>
+                <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("widgets.emailMarketing.sendDate", "Send Date")}</label>
                 <input
                   type="date"
                   value={scheduleDate}
                   onChange={(e) => setScheduleDate(e.target.value)}
-                  className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+                  className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none"
                 />
               </div>
             </div>
@@ -362,7 +362,7 @@ export default function EmailMarketingPage() {
             <col className="w-[10%]" />
           </colgroup>
           <thead>
-            <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
+            <tr className="border-b border-ink/10 text-left text-xs text-ink-muted">
               <th className="px-3 py-3 font-medium">{t("widgets.emailMarketing.table.name", "Name")}</th>
               <th className="px-3 py-3 font-medium">{t("widgets.emailMarketing.table.client", "Client")}</th>
               <th className="px-3 py-3 font-medium">{t("widgets.emailMarketing.table.status", "Status")}</th>
@@ -378,32 +378,32 @@ export default function EmailMarketingPage() {
               <tr
                 key={c.id}
                 onClick={() => openEditor(c)}
-                className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-accent-orange-50/40 dark:border-white/10 dark:hover:bg-white/5"
+                className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-accent-orange-50/40"
               >
-                <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={c.name}>
+                <td className="truncate px-3 py-2.5 font-medium text-ink" title={c.name}>
                   {c.name}
                 </td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{c.client}</td>
+                <td className="truncate px-3 py-2.5 text-ink-muted">{c.client}</td>
                 <td className="px-3 py-2.5">
                   <StatusPill status={statusPillStatus[c.status]}>{t(statusLabelMeta[c.status].key, statusLabelMeta[c.status].fallback)}</StatusPill>
                 </td>
                 <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                   <Link
                     href={`/calls/contacts?tag=${encodeURIComponent(c.audienceTag)}`}
-                    className="inline-flex items-center gap-1 rounded-full bg-ink/5 px-2 py-0.5 text-[11px] font-medium text-ink-muted transition-colors hover:bg-accent-orange-50 hover:text-accent-orange-700 dark:bg-white/5 dark:text-ink-dark-muted dark:hover:bg-accent-orange-500/15 dark:hover:text-accent-orange-300"
+                    className="inline-flex items-center gap-1 rounded-full bg-ink/5 px-2 py-0.5 text-[11px] font-medium text-ink-muted transition-colors hover:bg-accent-orange-50 hover:text-accent-orange-700"
                   >
                     {c.audienceTag}
                   </Link>
                 </td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{c.sentCount.toLocaleString()}</td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{fmtPct(c.openRate)}</td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{fmtPct(c.clickRate)}</td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{fmtDate(c.scheduledAt)}</td>
+                <td className="truncate px-3 py-2.5 text-ink-muted">{c.sentCount.toLocaleString()}</td>
+                <td className="truncate px-3 py-2.5 text-ink-muted">{fmtPct(c.openRate)}</td>
+                <td className="truncate px-3 py-2.5 text-ink-muted">{fmtPct(c.clickRate)}</td>
+                <td className="truncate px-3 py-2.5 text-ink-muted">{fmtDate(c.scheduledAt)}</td>
               </tr>
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+                <td colSpan={8} className="px-3 py-10 text-center text-sm text-ink-muted">
                   {t("widgets.emailMarketing.noResults", "No campaigns match this filter.")}
                 </td>
               </tr>

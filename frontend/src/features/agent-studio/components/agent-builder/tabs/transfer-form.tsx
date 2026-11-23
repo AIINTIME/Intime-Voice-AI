@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Field, KeyValueRows, LabeledSelect, RadioGroup, SliderField, TextAreaField, Toggle } from "./shared";
 import type { CallTransfer } from "@/features/agent-studio/api/agents";
 import { useT } from "@/lib/i18n/language-provider";
-import { Portal } from "@/components/ui/portal";
 
 function toToolName(raw: string): string {
   return raw.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
@@ -38,53 +37,83 @@ function emptyTransfer(): CallTransfer {
   };
 }
 
-export function AddCallTransferModal({
+const INPUT_CLS =
+  "px-3.5 py-2.5 text-sm text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]";
+
+/** The call-transfer form, shown inline inside an expanding card (it used to be a popup). Two columns once the tab is wide
+ *  enough (the `cols-2` rule follows the tab's own width), one column below that. Escape cancels. */
+export function TransferForm({
   initial,
+  showHeading = false,
   onCancel,
   onSave,
 }: {
   initial?: CallTransfer;
+  /** A title and short description above the fields (the "new transfer" card has one; an edited row already has its own header). */
+  showHeading?: boolean;
   onCancel: () => void;
   onSave: (transfer: CallTransfer) => void;
 }) {
   const t = useT();
   const [draft, setDraft] = useState<CallTransfer>(initial ?? emptyTransfer());
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  // Put the cursor in the first field as the form opens, without letting the browser jump the page.
+  useEffect(() => {
+    nameRef.current?.focus({ preventScroll: true });
+  }, []);
 
   function patch(p: Partial<CallTransfer>) {
     setDraft((d) => ({ ...d, ...p }));
   }
 
-  const canSave =
-    draft.name.trim() !== "" && (draft.destinationMode === "dynamic" || draft.phoneNumber.trim() !== "");
+  const canSave = draft.name.trim() !== "" && (draft.destinationMode === "dynamic" || draft.phoneNumber.trim() !== "");
 
   return (
-    <Portal>
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-      <div className="scrollbar-thin max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[22px] border border-white bg-white/95 p-6 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#161B2E]">
-        <div className="mb-1 flex items-start justify-between">
-          <h2 className="font-display text-lg font-bold text-ink dark:text-ink-dark">
-            {t("agentStudio.builder.tabs.transfers.addCallTitle", "Add Call Transfer")}
-          </h2>
-          <button onClick={onCancel} className="text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark">
+    <div
+      className="px-4 py-4"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onCancel();
+        }
+      }}
+    >
+      {showHeading && (
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-[17px] font-bold tracking-[-0.01em] text-accent-violet-600">
+              {t("agentStudio.builder.tabs.transfers.addCallTitle", "Add Call Transfer")}
+            </h3>
+            <p className="mt-0.5 text-[13px] text-[#3f5170]">
+              {t(
+                "agentStudio.builder.tabs.transfers.addCallDescription",
+                "Configure how this agent hands a call off to a human. The LLM uses the name and description to decide when to transfer."
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label={t("common.cancel", "Cancel")}
+            className="rounded-lg p-1 text-ink-muted hover:bg-ink/5 hover:text-ink"
+          >
             <X size={18} />
           </button>
         </div>
-        <p className="mb-5 text-xs text-ink-muted dark:text-ink-dark-muted">
-          {t(
-            "agentStudio.builder.tabs.transfers.addCallDescription",
-            "Configure how this agent hands a call off to a human. The LLM uses the name and description to decide when to transfer."
-          )}
-        </p>
+      )}
 
-        <div className="flex flex-col gap-4">
+      <div className="cols-2 gap-x-6 gap-y-4">
+        <div className="flex min-w-0 flex-col gap-4">
           <Field
             label={t("agentStudio.builder.tabs.transfers.name", "Name")}
             hint={t("agentStudio.builder.tabs.transfers.nameHint", "Function name the LLM calls (lowercase, underscores only)")}
           >
             <input
+              ref={nameRef}
               value={draft.name}
               onChange={(e) => patch({ name: toToolName(e.target.value) })}
-              className="px-3.5 py-2.5 font-mono text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+              className={`font-mono ${INPUT_CLS}`}
             />
           </Field>
 
@@ -95,8 +124,8 @@ export function AddCallTransferModal({
             rows={2}
           />
 
-          <div className="flex flex-col gap-3 p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(37,99,235,0.07)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
-            <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#34507c] dark:text-ink-dark-muted">
+          <div className="flex flex-col gap-3 rounded-2xl border border-white bg-white/60 p-4 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
+            <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
               {t("agentStudio.builder.tabs.transfers.transferTo", "Transfer to")}
             </p>
             <RadioGroup
@@ -111,10 +140,7 @@ export function AddCallTransferModal({
                 {
                   value: "dynamic",
                   label: t("agentStudio.builder.tabs.transfers.dynamicRouting", "Dynamic Routing"),
-                  description: t(
-                    "agentStudio.builder.tabs.transfers.dynamicHint",
-                    "The LLM supplies the destination at call time."
-                  ),
+                  description: t("agentStudio.builder.tabs.transfers.dynamicHint", "The LLM supplies the destination at call time."),
                 },
               ]}
             />
@@ -127,7 +153,7 @@ export function AddCallTransferModal({
                     onChange={(e) => patch({ phoneNumber: e.target.value })}
                     onBlur={() => draft.phoneFormat === "e164" && patch({ phoneNumber: toE164(draft.phoneNumber) })}
                     placeholder="+15551234567"
-                    className="flex-1 px-3.5 py-2.5 font-mono text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+                    className={`min-w-0 flex-1 font-mono ${INPUT_CLS}`}
                   />
                   <LabeledSelect
                     value={draft.phoneFormat}
@@ -143,13 +169,15 @@ export function AddCallTransferModal({
                     value={draft.extension}
                     onChange={(e) => patch({ extension: e.target.value })}
                     placeholder="e.g. 1024"
-                    className="px-3.5 py-2.5 font-mono text-sm text-ink outline-none dark:text-ink-dark rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(37,99,235,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:border-white/10 dark:bg-white/5 dark:shadow-none dark:focus:bg-white/10"
+                    className={`font-mono ${INPUT_CLS}`}
                   />
                 </Field>
               </>
             )}
           </div>
+        </div>
 
+        <div className="flex min-w-0 flex-col gap-4">
           <Field label={t("agentStudio.builder.tabs.transfers.handleTransfer", "How should the AI handle the transfer?")}>
             <RadioGroup
               value={draft.handoffMode}
@@ -223,28 +251,29 @@ export function AddCallTransferModal({
             />
           )}
         </div>
+      </div>
 
-        <div className="mt-6 flex items-center justify-end gap-2">
-          <button
-            onClick={onCancel}
-            className="rounded-xl bg-ink/5 px-4 py-2 text-sm font-medium text-ink hover:bg-ink/10 dark:bg-white/10 dark:text-ink-dark"
-          >
-            {t("common.cancel", "Cancel")}
-          </button>
-          <button
-            // The transfer always shows the agent's own number as caller ID (the option was removed: carriers refuse a
-            // number the account doesn't own). Normalising here also fixes older transfers saved as "caller".
-            onClick={() => onSave({ ...draft, displayedCallerId: "agent" })}
-            disabled={!canSave}
-            className="rounded-xl bg-accent-blue-500 px-4 py-2 text-sm font-semibold text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {initial
-              ? t("agentStudio.builder.tabs.transfers.saveTransfer", "Save Transfer")
-              : t("agentStudio.builder.tabs.transfers.createTransfer", "Create Transfer")}
-          </button>
-        </div>
+      <div className="mt-5 flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-xl bg-ink/5 px-4 py-2 text-sm font-medium text-ink hover:bg-ink/10"
+        >
+          {t("common.cancel", "Cancel")}
+        </button>
+        <button
+          type="button"
+          // The transfer always shows the agent's own number as caller ID (the option was removed: carriers refuse a
+          // number the account doesn't own). Normalising here also fixes older transfers saved as "caller".
+          onClick={() => onSave({ ...draft, displayedCallerId: "agent" })}
+          disabled={!canSave}
+          className="rounded-xl bg-accent-blue-500 px-4 py-2 text-sm font-semibold text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {initial
+            ? t("agentStudio.builder.tabs.transfers.saveTransfer", "Save Transfer")
+            : t("agentStudio.builder.tabs.transfers.createTransfer", "Create Transfer")}
+        </button>
       </div>
     </div>
-    </Portal>
   );
 }

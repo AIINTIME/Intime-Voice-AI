@@ -45,7 +45,7 @@ export function PageLoader({
       className={cn("flex h-full min-h-[200px] w-full flex-col items-center justify-center gap-3.5 py-10", className)}
     >
       <VoiceLoader size={size} />
-      <p className="loader-label text-[13px] font-medium text-ink-muted dark:text-ink-dark-muted">{label}</p>
+      <p className="loader-label text-[13px] font-medium text-ink-muted">{label}</p>
     </div>
   );
 }

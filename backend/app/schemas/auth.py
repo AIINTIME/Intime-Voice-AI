@@ -8,6 +8,7 @@ from app.services.auth import MAX_PASSWORD_LENGTH, ROLE_LABELS, normalize_email
 
 
 class RegisterRequest(CamelModel):
+    tenant: str = Field(min_length=1, max_length=120)  # the company's name (or slug) the person is joining
     name: str = Field(min_length=1, max_length=120)
     email: str = Field(max_length=254)
     password: str = Field(max_length=MAX_PASSWORD_LENGTH)
@@ -19,6 +20,7 @@ class RegisterRequest(CamelModel):
 
 
 class LoginRequest(CamelModel):
+    tenant: str = Field(min_length=1, max_length=120)  # the company's name (or slug)
     email: str = Field(max_length=254)
     password: str = Field(max_length=MAX_PASSWORD_LENGTH)
 
@@ -59,6 +61,12 @@ class ConsentRequest(CamelModel):
     agree: bool
 
 
+class TenantOut(CamelModel):
+    id: uuid.UUID
+    name: str
+    slug: str
+
+
 class UserOut(CamelModel):
     id: uuid.UUID
     email: str
@@ -66,6 +74,8 @@ class UserOut(CamelModel):
     avatar_url: str | None = None
     role: str
     role_label: str
+    tenant: TenantOut
+    pages: list[str]  # the page keys this person may open (an Admin: all of them)
     is_active: bool
     subscribed: bool
     email_verified: bool
@@ -76,24 +86,6 @@ class UserOut(CamelModel):
     consent: ConsentOut | None = None
 
 
-class AccountAccessOut(CamelModel):
-    """One account as a super admin sees it on the dashboard-access list."""
-
-    id: uuid.UUID
-    email: str
-    name: str
-    role: str
-    role_label: str
-    is_active: bool
-    subscribed: bool
-    last_login_at: datetime | None = None
-    created_at: datetime
-
-
-class SubscriptionRequest(CamelModel):
-    subscribed: bool
-
-
 class AuthResponse(CamelModel):
     access_token: str
     refresh_token: str
@@ -102,7 +94,7 @@ class AuthResponse(CamelModel):
     user: UserOut
 
 
-def user_out(user, providers: list[str], consent=None) -> UserOut:
+def user_out(user, providers: list[str], consent=None, *, tenant, pages: list[str]) -> UserOut:
     """`consent` is a services.consent.ConsentState (duck-typed here, so the schemas don't import the services)."""
     return UserOut(
         id=user.id,
@@ -111,6 +103,8 @@ def user_out(user, providers: list[str], consent=None) -> UserOut:
         avatar_url=user.avatar_url,
         role=user.role,
         role_label=ROLE_LABELS.get(user.role, user.role),
+        tenant=TenantOut(id=tenant.id, name=tenant.name, slug=tenant.slug),
+        pages=pages,
         is_active=user.is_active,
         subscribed=user.subscribed,
         email_verified=user.email_verified_at is not None,

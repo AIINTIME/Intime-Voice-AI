@@ -9,6 +9,7 @@ import {
   listCountries,
   validateBulkCallCsv,
   placeBulkCalls,
+  SAMPLE_BULK_CALL_CSV,
   type CountryOption,
   type BulkCallRowValidation,
   type BulkCallRowResult,
@@ -18,7 +19,7 @@ import { useT } from "@/lib/i18n/language-provider";
 type Step = "setup" | "validate" | "results";
 
 const inputClass =
-  "w-full rounded-lg bg-base px-3 py-2 text-sm text-ink outline-none dark:bg-white/5 dark:text-ink-dark";
+  "w-full rounded-lg bg-base px-3 py-2 text-sm text-ink outline-none";
 
 export function BulkCallFromCsvModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
@@ -129,7 +130,7 @@ export function BulkCallFromCsvModal({ open, onClose }: { open: boolean; onClose
       {step === "setup" && (
         <div className="flex flex-col gap-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
+            <label className="mb-1 block text-xs font-medium text-ink-muted">
               {t("calls.bulkCallModal.selectAgent", "Select Agent")}
             </label>
             <select className={inputClass} value={agentId} onChange={(e) => setAgentId(e.target.value)}>
@@ -143,7 +144,7 @@ export function BulkCallFromCsvModal({ open, onClose }: { open: boolean; onClose
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">
+            <label className="mb-1 block text-xs font-medium text-ink-muted">
               {t("calls.bulkCallModal.selectCountry", "Phone numbers are for")}
             </label>
             <select className={inputClass} value={country} onChange={(e) => setCountry(e.target.value)}>
@@ -155,40 +156,48 @@ export function BulkCallFromCsvModal({ open, onClose }: { open: boolean; onClose
             </select>
           </div>
 
-          <label className="flex h-48 cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-ink/15 text-center transition-colors hover:border-accent-blue-400 dark:border-white/15">
+          <label className="flex h-48 cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-ink/15 text-center transition-colors hover:border-accent-blue-400">
             <input type="file" accept=".csv" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-            <UploadCloud size={28} className="text-ink-muted dark:text-ink-dark-muted" />
+            <UploadCloud size={28} className="text-ink-muted" />
             {file ? (
-              <p className="flex items-center gap-2 text-sm font-medium text-ink dark:text-ink-dark">
+              <p className="flex items-center gap-2 text-sm font-medium text-ink">
                 <FileSpreadsheet size={16} /> {file.name}
               </p>
             ) : (
               <>
-                <p className="text-sm font-medium text-ink dark:text-ink-dark">
+                <p className="text-sm font-medium text-ink">
                   {t("calls.bulkCallModal.dropCsvHere", "Drop a CSV file here, or click to browse")}
                 </p>
-                <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+                <p className="text-xs text-ink-muted">
                   {t("calls.bulkCallModal.columnsHint", "Phone required · Name, Email, Tags optional — these rows are never saved as Contacts")}
                 </p>
               </>
             )}
           </label>
 
-          {error && <p className="text-xs text-status-danger">{error}</p>}
+          <a
+            href={`data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE_BULK_CALL_CSV)}`}
+            download="bulk-call-sample.csv"
+            className="text-xs font-medium text-accent-blue-600 underline"
+          >
+            {t("calls.bulkCallModal.downloadSample", "Download a sample CSV")}
+          </a>
+
+          {error && <p role="alert" className="text-xs text-status-danger">{error}</p>}
         </div>
       )}
 
       {step === "validate" && validation && (
         <div className="flex flex-col gap-4">
           <div className="flex gap-3">
-            <div className="flex items-center gap-2 rounded-xl bg-status-success-bg px-4 py-2.5 text-status-success-text dark:bg-status-success/15 dark:text-status-success">
+            <div className="flex items-center gap-2 rounded-xl bg-status-success-bg px-4 py-2.5 text-status-success-text">
               <CheckCircle2 size={16} />
               <span className="text-sm font-semibold">
                 {t("calls.bulkCallModal.rowsValid", `${validCount} row${validCount === 1 ? "" : "s"} valid`)}
               </span>
             </div>
             {invalidCount > 0 && (
-              <div className="flex items-center gap-2 rounded-xl bg-status-danger-bg px-4 py-2.5 text-status-danger-text dark:bg-status-danger/15 dark:text-status-danger">
+              <div className="flex items-center gap-2 rounded-xl bg-status-danger-bg px-4 py-2.5 text-status-danger-text">
                 <AlertCircle size={16} />
                 <span className="text-sm font-semibold">
                   {t("calls.bulkCallModal.rowsWithErrors", `${invalidCount} row${invalidCount === 1 ? "" : "s"} with errors`)}
@@ -197,17 +206,17 @@ export function BulkCallFromCsvModal({ open, onClose }: { open: boolean; onClose
             )}
           </div>
           {invalidCount > 0 && (
-            <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+            <p className="text-xs text-ink-muted">
               {t(
                 "calls.bulkCallModal.fixAndReupload",
                 "Fix the rows below and re-upload before any calls can be placed — no calls are placed until every row is valid."
               )}
             </p>
           )}
-          <div className="scrollbar-thin max-h-56 overflow-y-auto rounded-xl border border-ink/10 dark:border-white/10">
+          <div className="scrollbar-thin max-h-56 overflow-y-auto rounded-xl border border-ink/10">
             <table className="w-full text-left text-xs">
-              <thead className="sticky top-0 bg-base dark:bg-base-dark">
-                <tr className="text-ink-muted dark:text-ink-dark-muted">
+              <thead className="sticky top-0 bg-base">
+                <tr className="text-ink-muted">
                   <th className="px-3 py-2 font-medium">{t("calls.bulkCallModal.row", "Row")}</th>
                   <th className="px-3 py-2 font-medium">{t("calls.bulkCallModal.phone", "Phone")}</th>
                   <th className="px-3 py-2 font-medium">{t("calls.bulkCallModal.issue", "Issue")}</th>
@@ -217,10 +226,11 @@ export function BulkCallFromCsvModal({ open, onClose }: { open: boolean; onClose
                 {validation.results
                   .filter((r) => !r.valid)
                   .map((r) => (
-                    <tr key={r.rowIndex} className="border-t border-ink/10 dark:border-white/10">
-                      <td className="px-3 py-2 text-ink dark:text-ink-dark">{r.rowIndex + 1}</td>
-                      <td className="px-3 py-2 text-ink dark:text-ink-dark">{r.phone}</td>
-                      <td className="px-3 py-2 text-status-danger-text dark:text-status-danger">{r.error}</td>
+                    <tr key={r.rowIndex} className="border-t border-ink/10">
+                      {/* +2: row 1 of the spreadsheet is the header line, so the first data row is row 2 */}
+                      <td className="px-3 py-2 text-ink">{r.rowIndex + 2}</td>
+                      <td className="px-3 py-2 text-ink">{r.phone}</td>
+                      <td className="px-3 py-2 text-status-danger-text">{r.error}</td>
                     </tr>
                   ))}
               </tbody>
@@ -233,7 +243,7 @@ export function BulkCallFromCsvModal({ open, onClose }: { open: boolean; onClose
       {step === "results" && results && (
         <div className="flex flex-col gap-2">
           {results.length > 0 && results.every((r) => r.status === "queued") && (
-            <p className="mb-1 rounded-lg bg-accent-blue-50 px-3 py-2 text-xs text-accent-blue-700 dark:bg-accent-blue-500/10 dark:text-accent-blue-300">
+            <p className="mb-1 rounded-lg bg-accent-blue-50 px-3 py-2 text-xs text-accent-blue-700">
               {t(
                 "calls.bulkCallModal.largeBatchQueued",
                 "This is a large batch, so every row has been queued instead of dialed immediately — they'll go out automatically over the next few minutes, respecting the usual call-rate limits."
@@ -241,13 +251,13 @@ export function BulkCallFromCsvModal({ open, onClose }: { open: boolean; onClose
             </p>
           )}
           {results.map((r) => (
-            <div key={r.rowIndex} className="flex items-center gap-2 rounded-lg bg-base px-3 py-2 text-sm dark:bg-white/5">
+            <div key={r.rowIndex} className="flex items-center gap-2 rounded-lg bg-base px-3 py-2 text-sm">
               {r.status === "failed" ? (
                 <XCircle size={15} className="shrink-0 text-status-danger" />
               ) : (
                 <CheckCircle2 size={15} className="shrink-0 text-status-success" />
               )}
-              <span className="text-ink dark:text-ink-dark">
+              <span className="text-ink">
                 {r.name ?? r.phone}:{" "}
                 {r.status === "placed" && t("calls.bulkCallModal.callPlaced", "Call placed")}
                 {r.status === "queued" && t("calls.bulkCallModal.callQueued", "Queued — will dial automatically shortly")}

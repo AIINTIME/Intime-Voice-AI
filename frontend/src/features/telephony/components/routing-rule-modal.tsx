@@ -146,8 +146,8 @@ function RoutingRuleForm({
                 className={cn(
                   "flex h-12 items-center justify-center gap-1.5 rounded-[14px] border px-1 text-[12.5px] font-semibold transition-all",
                   direction === dir
-                    ? "border-white/35 bg-gradient-accent text-white shadow-[0_10px_22px_rgba(37,99,235,0.32)]"
-                    : "border-white bg-white/70 text-ink hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-ink-dark-muted dark:hover:bg-white/10"
+                    ? "border-white/35 bg-gradient-accent text-white shadow-[0_10px_22px_rgba(41,123,85,0.32)]"
+                    : "border-white bg-white/70 text-ink hover:bg-white"
                 )}
               >
                 <Icon size={15} className="shrink-0" />
@@ -158,13 +158,13 @@ function RoutingRuleForm({
         </div>
       </FormField>
 
-      <div className="flex items-center justify-between gap-4 rounded-[14px] border border-white bg-white/50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-        <span className="text-[14px] font-semibold text-ink dark:text-ink-dark">{t("telephony.agentMapping.ruleEnabled", "Enabled")}</span>
+      <div className="flex items-center justify-between gap-4 rounded-[14px] border border-white bg-white/50 px-4 py-3">
+        <span className="text-[14px] font-semibold text-ink">{t("telephony.agentMapping.ruleEnabled", "Enabled")}</span>
         <Switch checked={enabled} onChange={setEnabled} label={t("telephony.agentMapping.ruleEnabled", "Enabled")} />
       </div>
 
       {error && (
-        <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text dark:text-status-danger">
+        <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text">
           {error}
         </p>
       )}

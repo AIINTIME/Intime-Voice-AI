@@ -59,29 +59,29 @@ export function Modal({
     <Portal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={centerInContent ? { paddingLeft: contentLeft + 24 } : undefined}>
       <div
-        className="absolute inset-0 bg-black/45 dark:bg-black/70"
+        className="absolute inset-0 bg-black/45"
         onClick={onClose}
       />
       <div
         className={cn(
-          "relative flex max-h-[85vh] w-full flex-col rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95",
+          "relative flex max-h-[85vh] w-full flex-col rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl",
           width
         )}
       >
-        <div className="flex shrink-0 items-start justify-between border-b border-ink/10 px-6 py-4 dark:border-white/10">
+        <div className="flex shrink-0 items-start justify-between border-b border-ink/10 px-6 py-4">
           <div>
-            <h2 className="font-display text-lg font-bold tracking-tight text-ink dark:text-ink-dark">
+            <h2 className="font-display text-lg font-bold tracking-tight text-ink">
               {title}
             </h2>
             {subtitle && (
-              <p className="text-xs text-ink-muted dark:text-ink-dark-muted">
+              <p className="text-xs text-ink-muted">
                 {subtitle}
               </p>
             )}
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
             aria-label={t("ui.modal.close", "Close")}
           >
             <X size={18} />
@@ -91,7 +91,7 @@ export function Modal({
           {children}
         </div>
         {footer && (
-          <div className="flex shrink-0 items-center justify-end gap-3 border-t border-ink/10 px-6 py-4 dark:border-white/10">
+          <div className="flex shrink-0 items-center justify-end gap-3 border-t border-ink/10 px-6 py-4">
             {footer}
           </div>
         )}

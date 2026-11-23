@@ -109,20 +109,20 @@ export function DateRangeFilter({
         className={cn(
           "flex cursor-pointer list-none items-center gap-2 text-sm font-medium transition-all duration-200 ease-soft",
           glass
-            ? "glass-pill h-11 rounded-[14px] px-3.5 text-[13.5px] text-ink dark:text-ink-dark"
-            : "rounded-xl bg-base px-4 py-2 text-ink-muted shadow-neu-raised-sm hover:text-ink dark:bg-base-dark dark:text-ink-dark-muted dark:shadow-neu-raised-dark dark:hover:text-ink-dark"
+            ? "glass-pill h-11 rounded-[14px] px-3.5 text-[13.5px] text-ink"
+            : "rounded-xl bg-base px-4 py-2 text-ink-muted shadow-neu-raised-sm hover:text-ink"
         )}
       >
-        <Calendar size={glass ? 16 : 14} className={glass ? "text-accent-violet-600 dark:text-accent-violet-300" : undefined} />
+        <Calendar size={glass ? 16 : 14} className={glass ? "text-accent-violet-600" : undefined} />
         <span>{label}</span>
-        <ChevronDown size={glass ? 16 : 14} className={glass ? "ml-auto text-ink-muted dark:text-ink-dark-muted" : undefined} />
+        <ChevronDown size={glass ? 16 : 14} className={glass ? "ml-auto text-ink-muted" : undefined} />
       </summary>
       <div
         className={cn(
           "absolute top-full z-20 mt-2 w-64 rounded-xl border p-2",
           glass
-            ? "rounded-[14px] border-white bg-white/[0.97] shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95"
-            : "border-ink/10 bg-white shadow-2xl dark:border-white/10 dark:bg-[#161B2E]",
+            ? "rounded-[14px] border-white bg-white/[0.97] shadow-glass-lg backdrop-blur-2xl"
+            : "border-ink/10 bg-white shadow-2xl",
           align === "right" ? "right-0" : "left-0"
         )}
       >
@@ -131,10 +131,10 @@ export function DateRangeFilter({
             key={String(preset.key)}
             onClick={() => choosePreset(preset.key)}
             className={cn(
-              "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-ink/5 dark:hover:bg-white/5",
+              "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-ink/5",
               value.mode === "preset" && value.days === preset.key
-                ? "font-semibold text-ink dark:text-ink-dark"
-                : "text-ink-muted dark:text-ink-dark-muted"
+                ? "font-semibold text-ink"
+                : "text-ink-muted"
             )}
           >
             {value.mode === "preset" && value.days === preset.key && <Check size={13} className="text-accent-blue-500" />}
@@ -145,8 +145,8 @@ export function DateRangeFilter({
         <button
           onClick={() => setPickerOpen((p) => !p)}
           className={cn(
-            "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-ink/5 dark:hover:bg-white/5",
-            value.mode === "custom" ? "font-semibold text-ink dark:text-ink-dark" : "text-ink-muted dark:text-ink-dark-muted"
+            "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-ink/5",
+            value.mode === "custom" ? "font-semibold text-ink" : "text-ink-muted"
           )}
         >
           {value.mode === "custom" && <Check size={13} className="text-accent-blue-500" />}
@@ -154,18 +154,18 @@ export function DateRangeFilter({
         </button>
 
         {pickerOpen && (
-          <div className="mt-1 flex flex-col gap-2 rounded-lg bg-ink/[0.03] p-2 dark:bg-white/[0.04]">
-            <label className="flex flex-col gap-1 text-[11px] text-ink-muted dark:text-ink-dark-muted">
+          <div className="mt-1 flex flex-col gap-2 rounded-lg bg-ink/[0.03] p-2">
+            <label className="flex flex-col gap-1 text-[11px] text-ink-muted">
               {t("common.dateFilter.from", "From")}
               <input
                 type="date"
                 value={draftStart}
                 max={draftEnd || today}
                 onChange={(e) => setDraftStart(e.target.value)}
-                className="rounded-lg bg-base px-2 py-1.5 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+                className="rounded-lg bg-base px-2 py-1.5 text-sm text-ink shadow-neu-pressed outline-none"
               />
             </label>
-            <label className="flex flex-col gap-1 text-[11px] text-ink-muted dark:text-ink-dark-muted">
+            <label className="flex flex-col gap-1 text-[11px] text-ink-muted">
               {t("common.dateFilter.to", "To")}
               <input
                 type="date"
@@ -173,13 +173,13 @@ export function DateRangeFilter({
                 min={draftStart}
                 max={today}
                 onChange={(e) => setDraftEnd(e.target.value)}
-                className="rounded-lg bg-base px-2 py-1.5 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark"
+                className="rounded-lg bg-base px-2 py-1.5 text-sm text-ink shadow-neu-pressed outline-none"
               />
             </label>
             <button
               disabled={!draftStart || !draftEnd || draftStart > draftEnd}
               onClick={applyCustom}
-              className="self-end rounded-lg bg-gradient-accent px-3 py-1.5 text-xs font-semibold text-white shadow-neu-raised-sm disabled:cursor-not-allowed disabled:opacity-40 dark:shadow-none"
+              className="self-end rounded-lg bg-gradient-accent px-3 py-1.5 text-xs font-semibold text-white shadow-neu-raised-sm disabled:cursor-not-allowed disabled:opacity-40"
             >
               {t("common.dateFilter.apply", "Apply")}
             </button>

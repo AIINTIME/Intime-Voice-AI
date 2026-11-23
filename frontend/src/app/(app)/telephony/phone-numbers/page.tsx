@@ -142,21 +142,21 @@ export default function PhoneNumbersPage() {
           {/* ---- numbers list ---- */}
           <aside className="glass-card flex w-[400px] shrink-0 flex-col gap-3.5 p-4 max-2xl:w-[360px] max-xl:w-[320px]">
             <div>
-              <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">{t("telephony.phoneNumbers.title", "Phone Numbers")}</h2>
-              <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted dark:text-ink-dark-muted">
+              <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">{t("telephony.phoneNumbers.title", "Phone Numbers")}</h2>
+              <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">
                 {t("telephony.phoneNumbers.listHint", "Numbers that can receive inbound calls. Assign each one to an agent.")}
               </p>
             </div>
 
             <div className="flex items-center gap-2.5">
-              <label className="glass-pill flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+              <label className="glass-pill flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
                 <Search size={16} />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t("telephony.phoneNumbers.searchPlaceholder", "Search phone numbers...")}
                   autoComplete="off"
-                  className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
+                  className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
                 />
               </label>
               <div className="relative">
@@ -166,7 +166,7 @@ export default function PhoneNumbersPage() {
                   aria-expanded={filterOpen}
                   onClick={() => setFilterOpen((o) => !o)}
                   className={cn(
-                    "glass-pill relative flex h-11 w-11 items-center justify-center rounded-[14px] text-accent-violet-600 dark:text-accent-violet-300",
+                    "glass-pill relative flex h-11 w-11 items-center justify-center rounded-[14px] text-accent-violet-600",
                     statusFilter !== "all" && "border-accent-violet-500"
                   )}
                 >
@@ -176,7 +176,7 @@ export default function PhoneNumbersPage() {
                 {filterOpen && (
                   <>
                     <div className="fixed inset-0 z-10" onClick={() => setFilterOpen(false)} />
-                    <ul className="absolute right-0 top-full z-20 mt-1.5 min-w-[150px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl dark:border-white/10 dark:bg-[#0D111C]/95">
+                    <ul className="absolute right-0 top-full z-20 mt-1.5 min-w-[150px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl">
                       {(
                         [
                           ["all", t("telephony.phoneNumbers.filterAll", "All numbers")],
@@ -194,8 +194,8 @@ export default function PhoneNumbersPage() {
                             className={cn(
                               "flex w-full items-center rounded-[9px] px-2.5 py-2 text-left text-[13px] transition-colors",
                               statusFilter === value
-                                ? "bg-accent-violet-500/10 font-semibold text-accent-violet-600 dark:bg-white/10 dark:text-accent-violet-300"
-                                : "text-ink hover:bg-accent-violet-500/10 dark:text-ink-dark dark:hover:bg-white/10"
+                                ? "bg-accent-violet-500/10 font-semibold text-accent-violet-600"
+                                : "text-ink hover:bg-accent-violet-500/10"
                             )}
                           >
                             {label}
@@ -215,14 +215,14 @@ export default function PhoneNumbersPage() {
               <ShoppingCart size={16} /> {t("telephony.phoneNumbers.buyNumbers", "Buy Phone Numbers")}
             </button>
             {buyWarning && (
-              <p role="status" className="rounded-[12px] border border-status-warning/30 bg-status-warning/10 px-3 py-2 text-[12.5px] text-status-warning-text dark:text-status-warning">
+              <p role="status" className="rounded-[12px] border border-status-warning/30 bg-status-warning/10 px-3 py-2 text-[12.5px] text-status-warning-text">
                 {buyWarning}
               </p>
             )}
 
             <ul className="scrollbar-thin -mx-1 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto px-1 py-1">
               {numbers.length === 0 && (
-                <li className="flex flex-col items-center gap-2 px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+                <li className="flex flex-col items-center gap-2 px-3 py-10 text-center text-sm text-ink-muted">
                   <PhoneCall size={26} />
                   {t(
                     "telephony.phoneNumbers.emptyState",
@@ -231,7 +231,7 @@ export default function PhoneNumbersPage() {
                 </li>
               )}
               {numbers.length > 0 && filtered.length === 0 && (
-                <li className="px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+                <li className="px-3 py-10 text-center text-sm text-ink-muted">
                   {t("telephony.phoneNumbers.noResults", "No phone numbers match this search.")}
                 </li>
               )}
@@ -247,21 +247,21 @@ export default function PhoneNumbersPage() {
                       className={cn(
                         "flex w-full items-center gap-3.5 rounded-2xl border p-3 text-left transition-all duration-200",
                         isSelected
-                          ? "border-accent-violet-500/45 bg-[linear-gradient(90deg,rgba(37,99,235,0.14),rgba(14,165,255,0.06))] shadow-[0_6px_18px_rgba(37,99,235,0.12)]"
-                          : "border-white/80 bg-white/55 hover:-translate-y-px hover:bg-white/80 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+                          ? "border-accent-violet-500/45 bg-[linear-gradient(90deg,rgba(41,123,85,0.14),rgba(45,180,110,0.06))] shadow-[0_6px_18px_rgba(41,123,85,0.12)]"
+                          : "border-white/80 bg-white/55 hover:-translate-y-px hover:bg-white/80"
                       )}
                     >
                       <FlagTile number={n.number} />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                          <span className="truncate text-[14.5px] font-bold text-ink dark:text-ink-dark">{n.number}</span>
+                          <span className="truncate text-[14.5px] font-bold text-ink">{n.number}</span>
                           <EnabledPill enabled={n.enabled} />
                         </div>
-                        <p className="mt-0.5 truncate text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                        <p className="mt-0.5 truncate text-[12.5px] text-ink-muted">
                           {agent ?? n.label ?? t("telephony.phoneNumbers.unassigned", "No agent assigned")}
                         </p>
                       </div>
-                      <ChevronRight size={18} className="shrink-0 text-accent-violet-600 dark:text-accent-violet-300" />
+                      <ChevronRight size={18} className="shrink-0 text-accent-violet-600" />
                     </button>
                   </li>
                 );
@@ -277,14 +277,14 @@ export default function PhoneNumbersPage() {
                   <FlagTile number={selected.number} size={64} />
                   <div className="min-w-0 flex-1 basis-[240px]">
                     <div className="flex flex-wrap items-center gap-3">
-                      <h2 className="truncate font-display text-[24px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">{selected.number}</h2>
+                      <h2 className="truncate font-display text-[24px] font-bold tracking-[-0.02em] text-ink">{selected.number}</h2>
                       <EnabledPill enabled={selected.enabled} />
                     </div>
-                    <p className="mt-1 text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+                    <p className="mt-1 text-[13.5px] text-ink-muted">
                       {assignedAgent(selected.id) ? (
                         <>
                           {t("telephony.phoneNumbers.assignedTo", "Assigned to:")}{" "}
-                          <span className="font-semibold text-ink dark:text-ink-dark">{assignedAgent(selected.id)}</span>
+                          <span className="font-semibold text-ink">{assignedAgent(selected.id)}</span>
                         </>
                       ) : (
                         selected.label ?? t("telephony.phoneNumbers.unassigned", "No agent assigned")
@@ -311,7 +311,7 @@ export default function PhoneNumbersPage() {
                         onChange={(v) => handleToggle(selected, v)}
                         label={t("telephony.phoneNumbers.active", "Active")}
                       />
-                      <span className="text-[14px] font-semibold text-ink dark:text-ink-dark">
+                      <span className="text-[14px] font-semibold text-ink">
                         {selected.enabled ? t("telephony.phoneNumbers.active", "Active") : t("telephony.phoneNumbers.inactive", "Inactive")}
                       </span>
                     </div>
@@ -323,19 +323,19 @@ export default function PhoneNumbersPage() {
                     type="button"
                     role="tab"
                     aria-selected="true"
-                    className="flex h-10 items-center rounded-xl border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_10px_22px_rgba(37,99,235,0.32)]"
+                    className="flex h-10 items-center rounded-xl border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_10px_22px_rgba(41,123,85,0.32)]"
                   >
                     {t("telephony.phoneNumbers.tabMapping", "Agent Mapping")}
                   </button>
                 </nav>
 
-                <div className="flex min-h-0 flex-1 flex-col gap-4 rounded-[18px] border border-white bg-white/35 p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                <div className="flex min-h-0 flex-1 flex-col gap-4 rounded-[18px] border border-white bg-white/35 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <h3 className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">
+                        <h3 className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink">
                           {t("telephony.phoneNumbers.mappedAgents", "Mapped Agents")}
                         </h3>
-                        <p className="mt-0.5 text-[13px] text-ink-muted dark:text-ink-dark-muted">
+                        <p className="mt-0.5 text-[13px] text-ink-muted">
                           {t("telephony.phoneNumbers.mappedHint", "Assign this phone number to agents for inbound or outbound calls.")}
                         </p>
                       </div>
@@ -363,8 +363,8 @@ export default function PhoneNumbersPage() {
               </>
             ) : (
               <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
-                <Phone size={30} className="text-ink-muted dark:text-ink-dark-muted" />
-                <p className="max-w-sm text-sm text-ink-muted dark:text-ink-dark-muted">
+                <Phone size={30} className="text-ink-muted" />
+                <p className="max-w-sm text-sm text-ink-muted">
                   {t("telephony.phoneNumbers.selectPrompt", "Select a phone number to see its details and agent mapping.")}
                 </p>
               </div>
@@ -426,8 +426,8 @@ function EnabledPill({ enabled }: { enabled: boolean }) {
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold",
         enabled
-          ? "bg-status-success-bg text-status-success-text dark:bg-status-success/[0.12] dark:text-status-success"
-          : "bg-ink/5 text-ink-muted dark:bg-white/[0.06] dark:text-ink-dark-muted"
+          ? "bg-status-success-bg text-status-success-text"
+          : "bg-ink/5 text-ink-muted"
       )}
     >
       <span className={cn("h-1.5 w-1.5 rounded-full", enabled ? "bg-status-success" : "bg-ink-muted")} />
@@ -537,20 +537,20 @@ function NumberForm({ open, number, onClose, onSaved }: NumberDialogProps) {
       </FormField>
 
       {editing && (
-        <div className="flex items-center justify-between gap-4 rounded-[14px] border border-white bg-white/50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
-          <span className="text-[14px] font-semibold text-ink dark:text-ink-dark">{t("telephony.phoneNumbers.enabled", "Enabled")}</span>
+        <div className="flex items-center justify-between gap-4 rounded-[14px] border border-white bg-white/50 px-4 py-3">
+          <span className="text-[14px] font-semibold text-ink">{t("telephony.phoneNumbers.enabled", "Enabled")}</span>
           <Switch checked={enabled} onChange={setEnabled} label={t("telephony.phoneNumbers.enabled", "Enabled")} />
         </div>
       )}
 
       {!editing && (
-        <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+        <p className="text-[12.5px] text-ink-muted">
           {t("telephony.phoneNumbers.assignLaterHint", "This number won't receive calls until you map it to an agent.")}
         </p>
       )}
 
       {error && (
-        <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text dark:text-status-danger">
+        <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text">
           {error}
         </p>
       )}
@@ -600,7 +600,7 @@ function DeleteNumberForm({ open, number, mappedCount, onClose, onDeleted }: Del
       subtitle={number.number}
       footer={<DialogFooter danger onCancel={onClose} onConfirm={handleDelete} saving={busy} confirmLabel={t("common.delete", "Delete")} />}
     >
-      <p className="text-[14px] text-ink dark:text-ink-dark">
+      <p className="text-[14px] text-ink">
         {mappedCount > 0
           ? `${t("telephony.phoneNumbers.deleteWarnMapped", "This number is mapped to")} ${mappedCount} ${
               mappedCount === 1 ? t("telephony.mapping.rule", "routing rule") : t("telephony.mapping.rules", "routing rules")
@@ -608,7 +608,7 @@ function DeleteNumberForm({ open, number, mappedCount, onClose, onDeleted }: Del
           : t("telephony.phoneNumbers.deleteWarn", "This removes the number from your account. This can't be undone.")}
       </p>
       {error && (
-        <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text dark:text-status-danger">
+        <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text">
           {error}
         </p>
       )}

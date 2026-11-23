@@ -172,7 +172,40 @@ curl -H "Authorization: Bearer vops_live_…" "http://localhost:8000/api/v1/call
 | `read:agents` | `GET /api/v1/agents`, `/agents/{id}` (identity/status only — never prompts or provider settings) |
 | `write:agents` | `PATCH /api/v1/agents/{id}/status` with `{"status": "draft"|"active"|"paused"}` |
 | `read:compliance` | `GET /api/v1/compliance/breaches` (calls carrying QA breach tags) |
+| `write:calls` | `POST /api/v1/calls` (start one outbound call; see below) |
 | `write:campaigns` | *not available yet — there's no campaign module* |
+
+#### Start one outbound call: `POST /api/v1/calls` (scope `write:calls`)
+
+```
+POST /api/v1/calls
+Authorization: Bearer vops_live_...
+Idempotency-Key: lead-123            (required: one unique value per call you intend to make)
+Content-Type: application/json
+
+{
+  "agentId": "<agent uuid>",
+  "to": "+919876543210",             (international format, + then 8 to 15 digits)
+  "name": "Asha Rao",                (optional)
+  "email": "asha@example.com",       (optional)
+  "context": { "name": "Asha Rao", "business": "Rao Textiles", "goal": "book a demo", "language": "Hindi" },
+  "dryRun": false                    (true = check everything, place nothing, store nothing)
+}
+```
+
+- The agent reads each `context` key as `{{context.key}}` in its prompt (lowercase keys, up to 20, 200 characters each).
+- `202 {"status":"placed","callId":...}`: dialled now. `202 {"status":"queued","scheduledCallId":...}`: no free slot or the
+  agent is outside its calling hours; it is dialled automatically. Both ids work with `GET /api/v1/calls/{id}`
+  (needs `read:calls`): `disposition` is `in_progress | completed | no_answer | failed` (queued: `queued | placed | failed | cancelled`), plus
+  `startedAt`, `endedAt`, `durationSec` and `transcript`. `no_answer` means the call ended with no transcript.
+- Retry with the same `Idempotency-Key` and the same body: the first answer comes back (header `Idempotent-Replayed: true`) and no
+  second call is made. Same key, different body: `422`. Same key while the first request is still running: `409`.
+  A dial that fails releases the key, so a retry can try again. Keys are remembered for 24 hours.
+- Other refusals: `400` no Idempotency-Key / agent has no outbound number, `404` agent not found, `409` agent not Active or number
+  is Do Not Disturb, `422` bad number or context, `502` the call could not be placed.
+- n8n: HTTP Request node, POST, Bearer key, header `Idempotency-Key` = the lead id. Send leads one at a time (Split in Batches,
+  wait 1 second): the carrier allows about one new call per second.
+- The older `POST /api/telephony/vobiz/call` now needs a login token or an API key with `write:calls`.
 
 Lists take `limit` (max 100) and `offset` and return `{data, total, limit, offset}`. `401` = missing/invalid/revoked
 key, `403` = the key lacks that route's scope. Every request is recorded in **Evaluations → Audit Logs**, which also
@@ -268,7 +301,7 @@ Current status per PRD.md §5:
 | Voice pipeline — LLM | Gemini 2.5 Flash (primary), GPT-4.1-mini (fallback) | **Live** |
 | Voice pipeline — STT | Sarvam (primary), Google STT (fallback — `GOOGLE_STT_API_KEY` currently unset) | **Live** (primary only) |
 | Voice pipeline — TTS | ElevenLabs | **Live** |
-| Knowledge Base embeddings + vector search | Pinecone (`PINECONE_API_KEY`, `PINECONE_INDEX_HOST`) | **Live** — see PRD.md §7.9 |
+| Knowledge Base embeddings + vector search | Pinecone with integrated embedding, llama-text-embed-v2 (`PINECONE_API_KEY`, `PINECONE_INDEX_HOST`, `PINECONE_TEXT_FIELD`). No OpenAI call for the Knowledge Base. | **Live** — see PRD.md §7.9. Files: PDF, DOCX, TXT, MD, HTML, JSON, CSV, XLSX, XLS, PPTX, up to `KB_MAX_UPLOAD_MB` (20). |
 | Knowledge Base file storage | S3-compatible bucket + access key/secret | **Not provisioned** — falls back to local disk (`backend/storage/kb/`, gitignored); swappable behind `app/services/storage.py` without touching callers |
 | Outbound calling | Vobiz REST API (`VOBIZ_AUTH_ID`/`VOBIZ_AUTH_TOKEN`), not raw SIP | **Live** — real outbound calls placed and verified, see PRD.md §7 |
 | Inbound calling (Phase 1b) | A number linked to the Vobiz inbound trunk | **Not built** — outbound only in Phase 1, off the critical path |
@@ -284,6 +317,11 @@ can be switched off with an env var in `.env.example` if it ever misbehaves:
 | Setting | Default | What it does |
 |---|---|---|
 | `KB_SKIP_FILLERS` | `true` | skip the Knowledge Base search on "yes / okay / haan…" |
+| `PINECONE_TEXT_FIELD` | `chunk_text` | the index's text field (Pinecone console, index, Schema tab); must match exactly |
+| `LLM_ROUTING_ENABLED` | `true` | master switch for blended model routing; `false` forces every agent to Off (PRD §9.17) |
+| `LLM_ROUTING_LIGHT_MAX_WORDS` | `20` | a turn longer than this never goes to the light model |
+| `GEMINI_LIGHT_MODEL` / `OPENROUTER_LIGHT_MODEL` | `gemini-flash-lite-latest` / empty | light-tier model for Gemini and OpenRouter agents (other families use their own lighter dropdown model); confirm the Gemini name exists for your key |
+| `KB_MAX_UPLOAD_MB` | `20` | largest Knowledge Base file accepted; keep it at or below nginx `client_max_body_size` (25m) |
 | `THINKING_PHRASE_DELAY_S` | `0.6` | per-agent "thinking phrase" fires if the KB search is slower than this |
 | `GREETING_PRESYNTH_ENABLED` / `GREETING_CACHE_ENABLED` | `true` | greeting audio prepared while ringing / cached for static inbound greetings |
 | `TTS_NORMALIZE_ENABLED` | `true` | numbers, ₹ amounts, phone numbers, URLs, `B.Tech`… made speakable (dictionary: `app/livekit/tts_dictionary.json`) |

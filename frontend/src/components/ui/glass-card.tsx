@@ -10,7 +10,7 @@ export function GlassCard({
     <div
       className={cn(
         "glass-card p-6 transition-[transform,box-shadow] duration-300 ease-soft",
-        "dark:text-ink-dark",
+        "",
         className
       )}
       {...props}

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import Depends, APIRouter, HTTPException
 from fastapi.responses import Response
 
 from app.config import settings
@@ -6,8 +6,10 @@ from app.livekit.tts_normalizer import normalize_text
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
 from app.providers.tts.registry import get_tts_provider
 from app.schemas.base import CamelModel
+from app.services.tenancy import require_page
 
-router = APIRouter(prefix="/api/tts", tags=["tts"])
+# Agent Studio page: these call paid providers on the platform's keys, so they need a login and the page.
+router = APIRouter(prefix="/api/tts", tags=["tts"], dependencies=[Depends(require_page("agent_studio"))])
 
 
 class TTSSynthesizeRequest(CamelModel):

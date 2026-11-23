@@ -67,18 +67,18 @@ const tabKeys: Record<Tab, string> = {
 const PAGE_SIZES = [10, 25, 50];
 const REFRESH_MS = 5000;
 
-const panelCls = "rounded-[18px] border border-white bg-white/45 dark:border-white/10 dark:bg-white/[0.03]";
+const panelCls = "rounded-[18px] border border-white bg-white/45";
 const inputCls =
-  "rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark";
+  "rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none";
 
 // One icon + colour per call outcome, shared by the activity list and the call log.
 const toneIcon = { success: PhoneCall, danger: PhoneMissed, warning: Voicemail, info: PhoneForwarded, neutral: PhoneOff } as const;
 const toneTile = {
-  success: "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success",
-  danger: "bg-[#ef4444]/10 text-[#dc2626] dark:text-[#fca5a5]",
-  warning: "bg-[#f59e0b]/[0.14] text-[#d97706] dark:text-[#fcd34d]",
-  info: "bg-accent-blue-500/10 text-accent-blue-600 dark:text-accent-blue-300",
-  neutral: "bg-ink/[0.07] text-[#4b5d7c] dark:bg-white/10 dark:text-ink-dark-muted",
+  success: "bg-status-success-bg text-status-success-text",
+  danger: "bg-[#ef4444]/10 text-[#dc2626]",
+  warning: "bg-[#f59e0b]/[0.14] text-[#d97706]",
+  info: "bg-accent-blue-500/10 text-accent-blue-600",
+  neutral: "bg-ink/[0.07] text-[#496256]",
 } as const;
 
 function initials(name: string) {
@@ -192,29 +192,29 @@ export function CampaignDetailView({
           type="button"
           onClick={onBack}
           aria-label={t("common.back", "Back")}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-[#34507c] transition-colors hover:bg-white/70 dark:text-ink-dark-muted dark:hover:bg-white/10"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-[#345746] transition-colors hover:bg-white/70"
         >
           <ArrowLeft size={20} />
         </button>
         <span className={cn("flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-[16px] font-display text-[22px] font-bold", avatarTone(c.name))}>{initials(c.name)}</span>
         <div className="min-w-0 flex-1 basis-[240px]">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="truncate font-display text-[22px] font-bold tracking-[-0.02em] text-ink dark:text-ink-dark">{c.name}</h2>
+            <h2 className="truncate font-display text-[22px] font-bold tracking-[-0.02em] text-ink">{c.name}</h2>
             <StatusPill status={campaignStatusTone[c.status]}>{campaignStatusLabel[c.status]}</StatusPill>
           </div>
-          <p className="mt-0.5 text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+          <p className="mt-0.5 text-[13.5px] text-ink-muted">
             {c.client ? `${c.client} · ` : ""}
             {c.agentName ?? "—"}
             {c.status === "scheduled" && c.startAt ? ` · ${t("calls.campaignDetail.startsAt", "starts")} ${fmtDateTime(c.startAt)}` : ""}
           </p>
           {c.status === "running" && !c.windowOpenNow && (
-            <p className="mt-0.5 text-[12.5px] text-[#b45309] dark:text-[#fcd34d]">
+            <p className="mt-0.5 text-[12.5px] text-[#b45309]">
               {t("calls.campaignDetail.outsideWindow", "Outside the calling hours right now — it will continue by itself when they open.")}
             </p>
           )}
         </div>
         {k.total > 0 && (
-          <button type="button" onClick={handleExport} className="flex h-11 items-center gap-2 rounded-[14px] border border-white bg-white/70 px-4 text-[13.5px] font-semibold text-ink transition-colors hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-ink-dark">
+          <button type="button" onClick={handleExport} className="flex h-11 items-center gap-2 rounded-[14px] border border-white bg-white/70 px-4 text-[13.5px] font-semibold text-ink transition-colors hover:bg-white">
             <Download size={16} /> {t("calls.campaignDetail.export", "Export CSV")}
           </button>
         )}
@@ -228,7 +228,7 @@ export function CampaignDetailView({
             type="button"
             disabled={busy}
             onClick={() => run(() => pauseCampaign(c.id), t("calls.campaignDetail.pauseFailed", "Couldn't pause."))}
-            className="flex h-11 items-center gap-2 rounded-[14px] border border-[#f59e0b]/55 bg-[#f59e0b]/10 px-5 text-[13.5px] font-semibold text-[#b45309] transition-all hover:bg-[#f59e0b]/20 dark:text-[#fcd34d]"
+            className="flex h-11 items-center gap-2 rounded-[14px] border border-[#f59e0b]/55 bg-[#f59e0b]/10 px-5 text-[13.5px] font-semibold text-[#b45309] transition-all hover:bg-[#f59e0b]/20"
           >
             <Pause size={16} /> {t("calls.campaignDetail.pause", "Pause")}
           </button>
@@ -243,7 +243,7 @@ export function CampaignDetailView({
             type="button"
             disabled={busy}
             onClick={handleStop}
-            className="flex h-11 items-center gap-2 rounded-[14px] border border-[#ef4444]/55 bg-[#ef4444]/10 px-5 text-[13.5px] font-semibold text-[#dc2626] transition-all hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white dark:border-[#f87171]/45 dark:text-[#fca5a5] dark:hover:text-white"
+            className="flex h-11 items-center gap-2 rounded-[14px] border border-[#ef4444]/55 bg-[#ef4444]/10 px-5 text-[13.5px] font-semibold text-[#dc2626] transition-all hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white"
           >
             <Square size={15} /> {t("calls.campaignDetail.stop", "Stop")}
           </button>
@@ -253,7 +253,7 @@ export function CampaignDetailView({
             type="button"
             disabled={busy}
             onClick={handleDelete}
-            className="flex h-11 items-center gap-2 rounded-[14px] border border-[#ef4444]/55 bg-[#ef4444]/10 px-5 text-[13.5px] font-semibold text-[#dc2626] transition-all hover:bg-[#ef4444]/20 dark:text-[#fca5a5]"
+            className="flex h-11 items-center gap-2 rounded-[14px] border border-[#ef4444]/55 bg-[#ef4444]/10 px-5 text-[13.5px] font-semibold text-[#dc2626] transition-all hover:bg-[#ef4444]/20"
           >
             <Trash2 size={15} /> {t("calls.campaignDetail.delete", "Delete")}
           </button>
@@ -261,13 +261,13 @@ export function CampaignDetailView({
       </div>
 
       {error && (
-        <p role="alert" className="mx-5 mb-3 rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-[13px] text-status-danger-text dark:text-status-danger">
+        <p role="alert" className="mx-5 mb-3 rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-[13px] text-status-danger-text">
           {error}
         </p>
       )}
 
       {/* ---- tabs ---- */}
-      <div role="tablist" className="flex shrink-0 gap-2 border-b border-accent-violet-500/10 px-5 dark:border-white/10">
+      <div role="tablist" className="flex shrink-0 gap-2 border-b border-accent-violet-500/10 px-5">
         {tabs.map((tabItem) => (
           <button
             key={tabItem}
@@ -277,7 +277,7 @@ export function CampaignDetailView({
             onClick={() => setTab(tabItem)}
             className={cn(
               "relative px-4 py-3 text-[14px] font-semibold transition-colors",
-              tab === tabItem ? "text-accent-blue-600 dark:text-accent-blue-300" : "text-ink-muted hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+              tab === tabItem ? "text-accent-blue-600" : "text-ink-muted hover:text-ink"
             )}
           >
             {t(tabKeys[tabItem], tabItem)}
@@ -300,24 +300,24 @@ export function CampaignDetailView({
               <section className={cn(panelCls, "p-5")}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h3 className="font-display text-[18px] font-bold tracking-[-0.01em] text-ink dark:text-ink-dark">{t("calls.campaignDetail.campaignProgress", "Campaign progress")}</h3>
-                    <p className="mt-0.5 text-[13px] text-ink-muted dark:text-ink-dark-muted">{t("calls.campaignDetail.progressHint", "Track the calling progress for this campaign.")}</p>
+                    <h3 className="font-display text-[18px] font-bold tracking-[-0.01em] text-ink">{t("calls.campaignDetail.campaignProgress", "Campaign progress")}</h3>
+                    <p className="mt-0.5 text-[13px] text-ink-muted">{t("calls.campaignDetail.progressHint", "Track the calling progress for this campaign.")}</p>
                   </div>
                   {c.status === "running" && (
-                    <span className="flex items-center gap-1.5 text-[12.5px] text-ink-muted dark:text-ink-dark-muted">
+                    <span className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
                       <span className="h-2 w-2 rounded-full bg-status-success" />
-                      <span className="font-semibold text-status-success-text dark:text-status-success">{t("calls.campaignDetail.live", "Live")}</span> · {t("calls.campaignDetail.updatesAuto", "updates automatically")}
+                      <span className="font-semibold text-status-success-text">{t("calls.campaignDetail.live", "Live")}</span> · {t("calls.campaignDetail.updatesAuto", "updates automatically")}
                     </span>
                   )}
                 </div>
 
                 <div className="mt-5 flex items-center gap-4">
-                  <div className="h-4 min-w-0 flex-1 overflow-hidden rounded-full bg-accent-blue-500/10 dark:bg-white/10">
+                  <div className="h-4 min-w-0 flex-1 overflow-hidden rounded-full bg-accent-blue-500/10">
                     <div className="h-full rounded-full bg-gradient-accent transition-all duration-500" style={{ width: `${k.progressPct}%` }} />
                   </div>
-                  <span className="w-12 shrink-0 text-right font-display text-[18px] font-bold text-accent-blue-600 dark:text-accent-blue-300">{k.progressPct}%</span>
+                  <span className="w-12 shrink-0 text-right font-display text-[18px] font-bold text-accent-blue-600">{k.progressPct}%</span>
                 </div>
-                <p className="mt-2 text-[13px] text-ink-muted dark:text-ink-dark-muted">
+                <p className="mt-2 text-[13px] text-ink-muted">
                   {done.toLocaleString()} {t("calls.campaignDetail.of", "of")} {reachable.toLocaleString()} {t("calls.campaignDetail.contactsFinished", "callable contacts finished")}
                   {k.skipped > 0 ? ` · ${k.skipped} ${t("calls.campaignDetail.skippedWord", "skipped")}` : ""}
                 </p>
@@ -326,7 +326,7 @@ export function CampaignDetailView({
                   <ProgressRow icon={CheckCircle2} iconCls="bg-status-success text-white" barCls="bg-status-success" label={t("calls.campaignDetail.reached", "Reached")} count={k.completed} total={k.total} />
                   <ProgressRow icon={XCircle} iconCls="bg-[#ef4444] text-white" barCls="bg-[#ef4444]" label={t("calls.campaignDetail.notReached", "Not reached")} count={k.failed} total={k.total} />
                   <ProgressRow icon={PhoneCall} iconCls="bg-accent-blue-500 text-white" barCls="bg-accent-blue-500" label={t("calls.campaignDetail.calling", "Calling now")} count={k.dialing} total={k.total} />
-                  <ProgressRow icon={CircleDashed} iconCls="bg-[#8294b5] text-white" barCls="bg-[#8294b5]" label={t("calls.campaignDetail.waiting", "Waiting")} count={k.pending} total={k.total} />
+                  <ProgressRow icon={CircleDashed} iconCls="bg-[#779b8a] text-white" barCls="bg-[#779b8a]" label={t("calls.campaignDetail.waiting", "Waiting")} count={k.pending} total={k.total} />
                   <ProgressRow icon={ShieldOff} iconCls="bg-[#f59e0b] text-white" barCls="bg-[#f59e0b]" label={t("calls.campaignDetail.skipped", "Skipped")} count={k.skipped} total={k.total} last />
                 </div>
               </section>
@@ -334,34 +334,34 @@ export function CampaignDetailView({
               <section className={cn(panelCls, "flex min-h-0 flex-col p-5")}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="font-display text-[18px] font-bold tracking-[-0.01em] text-ink dark:text-ink-dark">{t("calls.campaignDetail.recentActivity", "Recent activity")}</h3>
-                    <p className="mt-0.5 text-[13px] text-ink-muted dark:text-ink-dark-muted">{t("calls.campaignDetail.recentHint", "Latest call activity in this campaign.")}</p>
+                    <h3 className="font-display text-[18px] font-bold tracking-[-0.01em] text-ink">{t("calls.campaignDetail.recentActivity", "Recent activity")}</h3>
+                    <p className="mt-0.5 text-[13px] text-ink-muted">{t("calls.campaignDetail.recentHint", "Latest call activity in this campaign.")}</p>
                   </div>
                   {calls.length > 0 && (
                     <button
                       type="button"
                       onClick={() => setTab("Call Log")}
-                      className="flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border border-white bg-white/80 px-3 text-[13px] font-semibold text-accent-blue-600 shadow-[0_4px_10px_rgba(37,99,235,0.08)] transition-colors hover:bg-white dark:border-white/10 dark:bg-white/10 dark:text-accent-blue-300"
+                      className="flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border border-white bg-white/80 px-3 text-[13px] font-semibold text-accent-blue-600 shadow-[0_4px_10px_rgba(41,123,85,0.08)] transition-colors hover:bg-white"
                     >
                       {t("calls.campaignDetail.viewAll", "View All")} <ArrowRight size={14} />
                     </button>
                   )}
                 </div>
                 {calls.length === 0 ? (
-                  <p className="py-10 text-center text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{t("calls.campaignDetail.noCallsPlaced", "No calls placed yet for this campaign.")}</p>
+                  <p className="py-10 text-center text-[13.5px] text-ink-muted">{t("calls.campaignDetail.noCallsPlaced", "No calls placed yet for this campaign.")}</p>
                 ) : (
                   <ul className="mt-3 flex flex-col">
                     {calls.slice(0, 4).map((call) => {
                       const tone = dispositionStatus[call.disposition as keyof typeof dispositionStatus] ?? "neutral";
                       const Icon = toneIcon[tone];
                       return (
-                        <li key={call.id} className="flex items-center gap-3 border-b border-accent-violet-500/[0.07] py-3 last:border-b-0 dark:border-white/[0.06]">
+                        <li key={call.id} className="flex items-center gap-3 border-b border-accent-violet-500/[0.07] py-3 last:border-b-0">
                           <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", toneTile[tone])}>
                             <Icon size={18} />
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[14px] font-bold text-ink dark:text-ink-dark">{call.contactName ?? call.contactPhone ?? "—"}</p>
-                            <p className="text-[12.5px] text-ink-muted dark:text-ink-dark-muted">{fmtDateTime(call.startedAt)}</p>
+                            <p className="truncate text-[14px] font-bold text-ink">{call.contactName ?? call.contactPhone ?? "—"}</p>
+                            <p className="text-[12.5px] text-ink-muted">{fmtDateTime(call.startedAt)}</p>
                           </div>
                           <StatusPill status={tone}>{call.disposition}</StatusPill>
                         </li>
@@ -378,26 +378,26 @@ export function CampaignDetailView({
 
         {tab === "Call Log" && (
           <div className={cn(panelCls, "overflow-hidden")}>
-            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)] items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted">
+            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)] items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#345746]">
               <span>{t("calls.campaignDetail.contact", "Contact")}</span>
               <span>{t("calls.campaignDetail.when", "Time")}</span>
               <span>{t("calls.campaignDetail.duration", "Duration")}</span>
               <span>{t("calls.campaignDetail.dispositionColumn", "Disposition")}</span>
             </div>
             {calls.length === 0 ? (
-              <p className="py-10 text-center text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{t("calls.campaignDetail.noCallsPlaced", "No calls placed yet for this campaign.")}</p>
+              <p className="py-10 text-center text-[13.5px] text-ink-muted">{t("calls.campaignDetail.noCallsPlaced", "No calls placed yet for this campaign.")}</p>
             ) : (
               calls.map((call) => (
                 <div
                   key={call.id}
-                  className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)] items-center gap-3 border-b border-accent-violet-500/[0.07] px-4 py-3 last:border-b-0 hover:bg-white/55 dark:border-white/[0.06] dark:hover:bg-white/[0.04]"
+                  className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)] items-center gap-3 border-b border-accent-violet-500/[0.07] px-4 py-3 last:border-b-0 hover:bg-white/55"
                 >
-                  <span className="flex min-w-0 items-center gap-2 text-[14px] font-bold text-ink dark:text-ink-dark">
+                  <span className="flex min-w-0 items-center gap-2 text-[14px] font-bold text-ink">
                     <PhoneOutgoing size={15} className="shrink-0 text-accent-blue-500" aria-label="Outbound" />
                     <span className="truncate">{call.contactName ?? call.contactPhone ?? "—"}</span>
                   </span>
-                  <span className="text-[13px] text-ink-muted dark:text-ink-dark-muted">{fmtDateTime(call.startedAt)}</span>
-                  <span className="text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{fmtDuration(call.durationSec ?? 0)}</span>
+                  <span className="text-[13px] text-ink-muted">{fmtDateTime(call.startedAt)}</span>
+                  <span className="text-[13.5px] text-ink-muted">{fmtDuration(call.durationSec ?? 0)}</span>
                   <span>
                     <StatusPill status={dispositionStatus[call.disposition as keyof typeof dispositionStatus] ?? "neutral"}>{call.disposition}</StatusPill>
                   </span>
@@ -456,7 +456,7 @@ function ContactsTab({ campaignId, refreshKey }: { campaignId: string; refreshKe
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <label className="glass-pill flex h-11 min-w-[240px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(37,99,235,0.1)] dark:text-ink-dark-muted">
+        <label className="glass-pill flex h-11 min-w-[240px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
           <Search size={16} />
           <input
             value={search}
@@ -466,7 +466,7 @@ function ContactsTab({ campaignId, refreshKey }: { campaignId: string; refreshKe
             }}
             placeholder={t("calls.campaignDetail.searchContacts", "Search contacts by name or phone...")}
             autoComplete="off"
-            className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted dark:text-ink-dark dark:placeholder:text-ink-dark-muted"
+            className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
           />
         </label>
         <GlassSelect
@@ -485,13 +485,13 @@ function ContactsTab({ campaignId, refreshKey }: { campaignId: string; refreshKe
       </div>
 
       {error && (
-        <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-[13px] text-status-danger-text dark:text-status-danger">
+        <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-[13px] text-status-danger-text">
           {error}
         </p>
       )}
 
       <div className={cn(panelCls, "overflow-hidden")}>
-        <div className="grid items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#34507c] dark:border-white/10 dark:text-ink-dark-muted" style={{ gridTemplateColumns: cols }}>
+        <div className="grid items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#345746]" style={{ gridTemplateColumns: cols }}>
           <span>{t("calls.campaignDetail.name", "Name")}</span>
           <span>{t("calls.campaignDetail.phone", "Phone")}</span>
           <span>{t("calls.campaignDetail.status", "Status")}</span>
@@ -499,25 +499,25 @@ function ContactsTab({ campaignId, refreshKey }: { campaignId: string; refreshKe
           <span>{t("calls.campaignDetail.lastResult", "Last result")}</span>
         </div>
         {rows.length === 0 ? (
-          <p className="py-10 text-center text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+          <p className="py-10 text-center text-[13.5px] text-ink-muted">
             {data ? t("calls.campaignDetail.noContacts", "No contacts match.") : t("common.loading", "Loading…")}
           </p>
         ) : (
           rows.map((r) => (
-            <div key={r.id} className="grid items-center gap-3 border-b border-accent-violet-500/[0.07] px-4 py-3 last:border-b-0 hover:bg-white/55 dark:border-white/[0.06] dark:hover:bg-white/[0.04]" style={{ gridTemplateColumns: cols }}>
+            <div key={r.id} className="grid items-center gap-3 border-b border-accent-violet-500/[0.07] px-4 py-3 last:border-b-0 hover:bg-white/55" style={{ gridTemplateColumns: cols }}>
               <div className="flex min-w-0 items-center gap-3">
                 <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12.5px] font-bold", avatarTone(r.name))}>{initials(r.name)}</span>
                 <div className="min-w-0">
-                  <span className="block truncate text-[14px] font-bold text-ink dark:text-ink-dark">{r.name || "—"}</span>
-                  {r.tags.length > 0 && <span className="block truncate text-[11.5px] text-ink-muted dark:text-ink-dark-muted">{r.tags.join(" · ")}</span>}
+                  <span className="block truncate text-[14px] font-bold text-ink">{r.name || "—"}</span>
+                  {r.tags.length > 0 && <span className="block truncate text-[11.5px] text-ink-muted">{r.tags.join(" · ")}</span>}
                 </div>
               </div>
-              <span className="truncate text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{r.phone}</span>
+              <span className="truncate text-[13.5px] text-ink-muted">{r.phone}</span>
               <span>
                 <StatusPill status={contactStatusTone[r.status]}>{contactStatusLabel[r.status]}</StatusPill>
               </span>
-              <span className="text-[13.5px] text-ink-muted dark:text-ink-dark-muted">{r.attempts}</span>
-              <span className="truncate text-[13px] text-ink-muted dark:text-ink-dark-muted">
+              <span className="text-[13.5px] text-ink-muted">{r.attempts}</span>
+              <span className="truncate text-[13px] text-ink-muted">
                 {r.skipReason ? (skipReasonLabel[r.skipReason] ?? r.skipReason) : (r.lastDisposition ?? "—")}
               </span>
             </div>
@@ -526,19 +526,19 @@ function ContactsTab({ campaignId, refreshKey }: { campaignId: string; refreshKe
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
-        <p className="text-ink-muted dark:text-ink-dark-muted">
+        <p className="text-ink-muted">
           {total === 0
             ? t("calls.campaignDetail.showingNone", "Showing 0 contacts")
             : `${t("calls.campaignDetail.showing", "Showing")} ${start + 1}–${start + rows.length} ${t("calls.campaignDetail.of", "of")} ${total} ${t("calls.campaignDetail.contactsLower", "contacts")}`}
         </p>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setPage(current - 1)} disabled={current <= 1} aria-label={t("common.previous", "Previous page")} className="glass-pill flex h-10 w-10 items-center justify-center rounded-[12px] text-ink transition-opacity disabled:opacity-40 dark:text-ink-dark">
+          <button type="button" onClick={() => setPage(current - 1)} disabled={current <= 1} aria-label={t("common.previous", "Previous page")} className="glass-pill flex h-10 w-10 items-center justify-center rounded-[12px] text-ink transition-opacity disabled:opacity-40">
             <ChevronLeft size={16} />
           </button>
-          <span className="px-2 font-semibold text-ink dark:text-ink-dark">
+          <span className="px-2 font-semibold text-ink">
             {current} / {pageCount}
           </span>
-          <button type="button" onClick={() => setPage(current + 1)} disabled={current >= pageCount} aria-label={t("common.next", "Next page")} className="glass-pill flex h-10 w-10 items-center justify-center rounded-[12px] text-ink transition-opacity disabled:opacity-40 dark:text-ink-dark">
+          <button type="button" onClick={() => setPage(current + 1)} disabled={current >= pageCount} aria-label={t("common.next", "Next page")} className="glass-pill flex h-10 w-10 items-center justify-center rounded-[12px] text-ink transition-opacity disabled:opacity-40">
             <ChevronRight size={16} />
           </button>
           <GlassSelect
@@ -598,9 +598,9 @@ function SettingsTab({ c, onSaved }: { c: Campaign; onSaved: (c: Campaign) => vo
       <SettingRow label={t("calls.campaignDetail.timezone", "Timezone")} value={c.timezone} last={!editable} />
 
       {editable ? (
-        <div className="flex flex-col gap-3 border-t border-accent-violet-500/10 py-4 dark:border-white/10">
+        <div className="flex flex-col gap-3 border-t border-accent-violet-500/10 py-4">
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+            <label className="flex items-center gap-2 text-[13.5px] text-ink-muted">
               {t("calls.campaignDetail.callingHoursSetting", "Calling Hours")}
               <input type="time" value={start} onChange={(e) => setStart(e.target.value)} className={inputCls} />
               <span>–</span>
@@ -608,15 +608,15 @@ function SettingsTab({ c, onSaved }: { c: Campaign; onSaved: (c: Campaign) => vo
             </label>
           </div>
           <div className="flex flex-wrap items-center gap-4">
-            <label className="flex items-center gap-2 text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+            <label className="flex items-center gap-2 text-[13.5px] text-ink-muted">
               {t("calls.campaignDetail.concurrency", "At the same time")}
               <input type="number" min={1} value={conc} onChange={(e) => setConc(Number(e.target.value) || 1)} className={cn(inputCls, "w-20")} />
             </label>
-            <label className="flex items-center gap-2 text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+            <label className="flex items-center gap-2 text-[13.5px] text-ink-muted">
               {t("calls.campaignDetail.maxAttempts", "Attempts")}
               <input type="number" min={1} max={5} value={attempts} onChange={(e) => setAttempts(Number(e.target.value) || 1)} className={cn(inputCls, "w-20")} />
             </label>
-            <label className="flex items-center gap-2 text-[13.5px] text-ink-muted dark:text-ink-dark-muted">
+            <label className="flex items-center gap-2 text-[13.5px] text-ink-muted">
               {t("calls.campaignDetail.retryDelay", "Retry after (min)")}
               <input type="number" min={1} value={delay} onChange={(e) => setDelay(Number(e.target.value) || 1)} className={cn(inputCls, "w-24")} />
             </label>
@@ -626,7 +626,7 @@ function SettingsTab({ c, onSaved }: { c: Campaign; onSaved: (c: Campaign) => vo
               {saving ? t("common.saving", "Saving…") : t("common.save", "Save")}
             </button>
             {msg && (
-              <span role="status" className={cn("text-[13px]", msg.ok ? "text-status-success-text dark:text-status-success" : "text-status-danger-text dark:text-status-danger")}>
+              <span role="status" className={cn("text-[13px]", msg.ok ? "text-status-success-text" : "text-status-danger-text")}>
                 {msg.text}
               </span>
             )}
@@ -637,7 +637,7 @@ function SettingsTab({ c, onSaved }: { c: Campaign; onSaved: (c: Campaign) => vo
           <SettingRow label={t("calls.campaignDetail.callingHoursSetting", "Calling Hours")} value={`${c.windowStart} – ${c.windowEnd}`} />
           <SettingRow label={t("calls.campaignDetail.concurrency", "At the same time")} value={String(c.maxConcurrency)} />
           <SettingRow label={t("calls.campaignDetail.retries", "Retries")} value={`${c.maxAttempts} ${t("calls.campaignDetail.attemptsWord", "attempts")}, ${c.retryDelayMinutes} min`} last />
-          <p className="border-t border-accent-violet-500/10 py-3 text-[12.5px] text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
+          <p className="border-t border-accent-violet-500/10 py-3 text-[12.5px] text-ink-muted">
             {c.status === "running" || c.status === "scheduled"
               ? t("calls.campaignDetail.readOnlyAfterLaunch", "Settings are read-only while the campaign is running. Pause it to make changes.")
               : t("calls.campaignDetail.readOnlyFinished", "This campaign has finished, so its settings can no longer be changed.")}
@@ -656,14 +656,14 @@ function InfoTile({ icon: Icon, tone, label, value, small }: { icon: React.Eleme
       <span
         className={cn(
           "flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl",
-          tone === "green" ? "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success" : "bg-accent-blue-500/10 text-accent-blue-600 dark:text-accent-blue-300"
+          tone === "green" ? "bg-status-success-bg text-status-success-text" : "bg-accent-blue-500/10 text-accent-blue-600"
         )}
       >
         <Icon size={26} />
       </span>
       <div className="min-w-0">
-        <p className="text-[13px] text-ink-muted dark:text-ink-dark-muted">{label}</p>
-        <p className={cn("font-display font-bold tracking-[-0.02em] text-ink dark:text-ink-dark", small ? "text-[17px] leading-tight" : "text-[26px] leading-none")}>{value}</p>
+        <p className="text-[13px] text-ink-muted">{label}</p>
+        <p className={cn("font-display font-bold tracking-[-0.02em] text-ink", small ? "text-[17px] leading-tight" : "text-[26px] leading-none")}>{value}</p>
       </div>
     </div>
   );
@@ -688,25 +688,25 @@ function ProgressRow({
 }) {
   const pct = total ? Math.round((count / total) * 100) : 0;
   return (
-    <div className={cn("flex items-center gap-4 px-4 py-3.5", !last && "border-b border-accent-violet-500/[0.07] dark:border-white/[0.06]")}>
+    <div className={cn("flex items-center gap-4 px-4 py-3.5", !last && "border-b border-accent-violet-500/[0.07]")}>
       <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", iconCls)}>
         <Icon size={17} />
       </span>
-      <span className="w-28 shrink-0 text-[14px] font-semibold text-ink dark:text-ink-dark">{label}</span>
-      <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-accent-blue-500/10 dark:bg-white/10">
+      <span className="w-28 shrink-0 text-[14px] font-semibold text-ink">{label}</span>
+      <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-accent-blue-500/10">
         <div className={cn("h-full rounded-full", barCls)} style={{ width: `${pct}%` }} />
       </div>
-      <span className="w-14 shrink-0 text-right text-[14px] font-bold text-ink dark:text-ink-dark">{count.toLocaleString()}</span>
-      <span className="w-10 shrink-0 text-right text-[13px] text-ink-muted dark:text-ink-dark-muted">{pct}%</span>
+      <span className="w-14 shrink-0 text-right text-[14px] font-bold text-ink">{count.toLocaleString()}</span>
+      <span className="w-10 shrink-0 text-right text-[13px] text-ink-muted">{pct}%</span>
     </div>
   );
 }
 
 function SettingRow({ label, value, last }: { label: string; value: string; last?: boolean }) {
   return (
-    <div className={cn("flex items-center justify-between gap-4 py-3.5 text-[14px]", !last && "border-b border-accent-violet-500/10 dark:border-white/10")}>
-      <span className="text-ink-muted dark:text-ink-dark-muted">{label}</span>
-      <span className="text-right font-semibold text-ink dark:text-ink-dark">{value}</span>
+    <div className={cn("flex items-center justify-between gap-4 py-3.5 text-[14px]", !last && "border-b border-accent-violet-500/10")}>
+      <span className="text-ink-muted">{label}</span>
+      <span className="text-right font-semibold text-ink">{value}</span>
     </div>
   );
 }

@@ -13,14 +13,14 @@ html[data-hh-top] :is(body:has(section[data-track-section="hero"]),body.hhpp,bod
 :is(body:has(section[data-track-section="hero"]),body.hhpp,body.hh-shared-nav) nav header a[aria-label="Hi & Hello home"] img{height:50px !important;width:auto !important}
 :is(body:has(section[data-track-section="hero"]),body.hhpp,body.hh-shared-nav) .hh-nav a.button{font-size:16px;color:#101626;padding-inline:9px;letter-spacing:-.035em}
 :is(body:has(section[data-track-section="hero"]),body.hhpp,body.hh-shared-nav) nav a[data-track-item="log_in_cta"]{background:#ffffff55;border:1px solid #6d88ae;color:#101626;box-shadow:none}
-:is(body:has(section[data-track-section="hero"]),body.hhpp,body.hh-shared-nav) nav a[data-hh-signup],
+:is(body:has(section[data-track-section="hero"]),body.hhpp,body.hh-shared-nav) nav a[data-hh-request-demo],
 :is(body:has(section[data-track-section="hero"]),body.hhpp,body.hh-shared-nav) nav a[data-track-item="get_started_cta"]{background:linear-gradient(105deg,#0074ff,#005ecb 30%,#0db900);border-color:transparent;color:#fff;box-shadow:0 4px 10px #1373d118}
 
-/* phones and small tablets: smaller logo, snugger to the top, and the Sign up button beside the menu */
+/* phones and small tablets: smaller logo, snugger to the top, and the Contact Sales button beside the menu */
 @media (max-width:900px){
   :is(body:has(section[data-track-section="hero"]),body.hhpp,body.hh-shared-nav) nav[data-track-section="navbar"]{width:calc(100% - 16px);padding-block:3px}
   :is(body:has(section[data-track-section="hero"]),body.hhpp,body.hh-shared-nav) nav header a[aria-label="Hi & Hello home"] img{height:33px !important}
-  :is(body:has(section[data-track-section="hero"]),body.hhpp,body.hh-shared-nav) nav a[data-hh-signup]{display:inline-flex;height:32px;margin-right:6px;padding:0 16px;font-size:14px;font-weight:600;letter-spacing:-.02em}
+  :is(body:has(section[data-track-section="hero"]),body.hhpp,body.hh-shared-nav) nav a[data-hh-request-demo]{display:inline-flex;height:32px;margin-right:6px;padding:0 16px;font-size:14px;font-weight:600;letter-spacing:-.02em}
 }
 
 /* pricing page only: the bar is sticky and takes no room, so the page art runs behind it (as the hero does on the home page) */

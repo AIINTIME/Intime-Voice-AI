@@ -44,12 +44,12 @@ const EVENT_LABELS: Record<string, { key: string; label: string; hint: string }>
 };
 
 const inputCls =
-  "min-h-11 rounded-xl bg-base px-3.5 py-2.5 text-sm text-ink shadow-neu-pressed outline-none dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark";
+  "min-h-11 rounded-xl bg-base px-3.5 py-2.5 text-sm text-ink shadow-neu-pressed outline-none";
 
 const STATUS_STYLES: Record<string, string> = {
-  success: "bg-status-success-bg text-status-success-text dark:bg-status-success/15 dark:text-status-success",
-  pending: "bg-status-warning-bg text-status-warning-text dark:bg-status-warning/15 dark:text-status-warning",
-  failed: "bg-status-danger-bg text-status-danger-text dark:bg-status-danger/15 dark:text-status-danger",
+  success: "bg-status-success-bg text-status-success-text",
+  pending: "bg-status-warning-bg text-status-warning-text",
+  failed: "bg-status-danger-bg text-status-danger-text",
 };
 
 export default function IntegrationsPage() {
@@ -303,16 +303,16 @@ export default function IntegrationsPage() {
           <PageLoader label={t("common.loading", "Loading…")} />
         ) : integrations.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-            <Cable className="text-ink-muted dark:text-ink-dark-muted" size={28} />
-            <p className="text-sm text-ink-muted dark:text-ink-dark-muted">
+            <Cable className="text-ink-muted" size={28} />
+            <p className="text-sm text-ink-muted">
               {t("integrations.page.emptyState", "No integrations connected yet — click \"Connect External\" to add one.")}
             </p>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm dark:border-white/10 dark:bg-white/[0.02]">
+          <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm">
             <table className="w-full table-fixed border-collapse text-sm">
               <thead>
-                <tr className="text-left text-xs font-semibold uppercase tracking-wide text-ink-muted dark:text-ink-dark-muted [&>th]:bg-[#F1F2F5] [&>th]:px-4 [&>th]:py-3 dark:[&>th]:bg-[#0E0F15]">
+                <tr className="text-left text-xs font-semibold uppercase tracking-wide text-ink-muted [&>th]:bg-[#F0F3F2] [&>th]:px-4 [&>th]:py-3">
                   <th className="w-[20%]">{t("integrations.page.columns.name", "Name")}</th>
                   <th className="w-[28%]">{t("integrations.page.columns.url", "URL")}</th>
                   <th className="w-[22%]">{t("integrations.page.columns.agents", "Agents")}</th>
@@ -325,31 +325,31 @@ export default function IntegrationsPage() {
                   <tr
                     key={i.id}
                     onClick={() => openEdit(i)}
-                    className="cursor-pointer border-t border-ink/10 hover:bg-ink/[0.02] dark:border-white/10 dark:hover:bg-white/[0.02]"
+                    className="cursor-pointer border-t border-ink/10 hover:bg-ink/[0.02]"
                   >
-                    <td className="truncate px-4 py-3 font-medium text-ink dark:text-ink-dark">
+                    <td className="truncate px-4 py-3 font-medium text-ink">
                       <span className="flex items-center gap-2">
                         <span
                           className={cn("h-2 w-2 shrink-0 rounded-full", i.enabled ? "bg-status-success" : "bg-ink-muted")}
                           title={i.enabled ? t("integrations.page.active", "Active") : t("integrations.page.paused", "Paused")}
                         />
                         <span className="truncate">{i.name}</span>
-                        <span className="shrink-0 rounded-full bg-ink/5 px-2 py-0.5 text-[10.5px] font-semibold text-ink-muted dark:bg-white/10 dark:text-ink-dark-muted">
+                        <span className="shrink-0 rounded-full bg-ink/5 px-2 py-0.5 text-[10.5px] font-semibold text-ink-muted">
                           {kindLabel(i.kind)}
                         </span>
                       </span>
                     </td>
-                    <td className="truncate px-4 py-3 font-mono text-xs text-ink-muted dark:text-ink-dark-muted">{i.url}</td>
-                    <td className="truncate px-4 py-3 text-ink-muted dark:text-ink-dark-muted">
+                    <td className="truncate px-4 py-3 font-mono text-xs text-ink-muted">{i.url}</td>
+                    <td className="truncate px-4 py-3 text-ink-muted">
                       {i.agentNames.length > 0 ? i.agentNames.join(", ") : t("integrations.page.allAgents", "All Agents")}
                     </td>
-                    <td className="px-4 py-3 text-ink-muted dark:text-ink-dark-muted">{fmtDate(i.createdAt)}</td>
+                    <td className="px-4 py-3 text-ink-muted">{fmtDate(i.createdAt)}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                         <button
                           onClick={() => openLog(i)}
                           title={t("integrations.page.deliveries", "Delivery log")}
-                          className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600 dark:text-ink-dark-muted"
+                          className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600"
                         >
                           <History size={13} />
                         </button>
@@ -357,20 +357,20 @@ export default function IntegrationsPage() {
                           onClick={() => handleTest(i.id)}
                           disabled={testingId === i.id}
                           title={t("integrations.page.test", "Send test event")}
-                          className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600 dark:text-ink-dark-muted"
+                          className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600"
                         >
                           <RefreshCw size={13} className={testingId === i.id ? "animate-spin" : ""} />
                         </button>
                         <button
                           onClick={() => handleDelete(i.id)}
                           title={t("common.delete", "Delete")}
-                          className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text dark:text-ink-dark-muted dark:hover:bg-status-danger/15"
+                          className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text"
                         >
                           <Trash2 size={13} />
                         </button>
                       </div>
                       {testResult?.id === i.id && (
-                        <p className={`mt-1 text-xs ${testResult.ok ? "text-status-success-text dark:text-status-success" : "text-status-danger-text dark:text-status-danger"}`}>
+                        <p className={`mt-1 text-xs ${testResult.ok ? "text-status-success-text" : "text-status-danger-text"}`}>
                           {testResult.message}
                         </p>
                       )}
@@ -398,7 +398,7 @@ export default function IntegrationsPage() {
           <>
             <button
               onClick={() => setEditing(null)}
-              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10 dark:hover:text-ink-dark"
+              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink"
             >
               {t("common.cancel", "Cancel")}
             </button>
@@ -414,7 +414,7 @@ export default function IntegrationsPage() {
             hint={isWebhook ? t("integrations.page.typeWebhookHint", "Sends signed JSON to any URL — n8n, Make, Zapier, your own service.") : kindSpec?.description}
           >
             {editingRecord ? (
-              <p className="px-1 py-2 text-sm font-medium text-ink dark:text-ink-dark">{kindLabel(kind)}</p>
+              <p className="px-1 py-2 text-sm font-medium text-ink">{kindLabel(kind)}</p>
             ) : (
               <FormSelect
                 value={kind}
@@ -464,7 +464,7 @@ export default function IntegrationsPage() {
           ) : kindSpec ? (
             <>
               {kindSpec.fields.map(renderConnectorField)}
-              <p className="text-[12.5px] md:col-span-2 lg:col-span-3 text-ink-muted dark:text-ink-dark-muted">
+              <p className="text-[12.5px] md:col-span-2 lg:col-span-3 text-ink-muted">
                 {t("integrations.page.credentialsNote", "Credentials are encrypted before they're saved and are never shown again.")}
               </p>
             </>
@@ -508,7 +508,7 @@ export default function IntegrationsPage() {
                 return (
                   <label
                     key={type}
-                    className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white bg-white/60 px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]"
+                    className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white bg-white/60 px-3 py-2"
                   >
                     <input
                       type="checkbox"
@@ -517,10 +517,10 @@ export default function IntegrationsPage() {
                       className="mt-0.5 h-4 w-4 shrink-0 rounded accent-accent-violet-500"
                     />
                     <span>
-                      <span className="block text-sm font-medium text-ink dark:text-ink-dark">
-                        {t(`integrations.page.events.${meta.key}`, meta.label)} <span className="font-mono text-[11px] text-ink-muted dark:text-ink-dark-muted">{type}</span>
+                      <span className="block text-sm font-medium text-ink">
+                        {t(`integrations.page.events.${meta.key}`, meta.label)} <span className="font-mono text-[11px] text-ink-muted">{type}</span>
                       </span>
-                      <span className="block text-xs text-ink-muted dark:text-ink-dark-muted">{t(`integrations.page.events.${meta.key}Hint`, meta.hint)}</span>
+                      <span className="block text-xs text-ink-muted">{t(`integrations.page.events.${meta.key}Hint`, meta.hint)}</span>
                     </span>
                   </label>
                 );
@@ -548,7 +548,7 @@ export default function IntegrationsPage() {
                   type="button"
                   onClick={() => setSecretVisible((v) => !v)}
                   title={secretVisible ? t("integrations.page.hideSecret", "Hide") : t("integrations.page.revealSecret", "Reveal")}
-                  className="rounded-lg p-2 text-ink-muted hover:bg-ink/5 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                  className="rounded-lg p-2 text-ink-muted hover:bg-ink/5"
                 >
                   {secretVisible ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
@@ -556,7 +556,7 @@ export default function IntegrationsPage() {
                   type="button"
                   onClick={() => copySecret(editingRecord.signingSecret ?? "")}
                   title={t("integrations.page.copySecret", "Copy")}
-                  className="rounded-lg p-2 text-ink-muted hover:bg-ink/5 dark:text-ink-dark-muted dark:hover:bg-white/10"
+                  className="rounded-lg p-2 text-ink-muted hover:bg-ink/5"
                 >
                   {copied ? <Check size={15} className="text-status-success" /> : <Copy size={15} />}
                 </button>
@@ -565,7 +565,7 @@ export default function IntegrationsPage() {
           )}
 
           {saveError && (
-            <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] md:col-span-2 lg:col-span-3 text-status-danger-text dark:text-status-danger">
+            <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] md:col-span-2 lg:col-span-3 text-status-danger-text">
               {saveError}
             </p>
           )}
@@ -583,7 +583,7 @@ export default function IntegrationsPage() {
           <button
             onClick={() => logFor && loadDeliveries(logFor)}
             title={t("integrations.page.refresh", "Refresh")}
-            className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink dark:text-ink-dark-muted dark:hover:bg-white/10"
+            className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink"
           >
             <RefreshCw size={15} />
           </button>
@@ -593,29 +593,29 @@ export default function IntegrationsPage() {
           {deliveries === null ? (
             <PageLoader label={t("common.loading", "Loading…")} />
           ) : deliveries.length === 0 ? (
-            <p className="py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+            <p className="py-10 text-center text-sm text-ink-muted">
               {t("integrations.page.noDeliveries", "Nothing sent yet. Events appear here when a call ends or a disposition changes.")}
             </p>
           ) : (
             <ul className="flex flex-col gap-2.5">
               {deliveries.map((d) => (
-                <li key={d.id} className="rounded-2xl border border-white bg-white/60 p-3 dark:border-white/10 dark:bg-white/[0.04]">
+                <li key={d.id} className="rounded-2xl border border-white bg-white/60 p-3">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-ink dark:text-ink-dark">{d.eventType}</span>
+                    <span className="font-mono text-xs font-semibold text-ink">{d.eventType}</span>
                     <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", STATUS_STYLES[d.status])}>{d.status}</span>
-                    <span className="ml-auto text-[11.5px] text-ink-muted dark:text-ink-dark-muted">{fmtDate(d.createdAt)} UTC</span>
+                    <span className="ml-auto text-[11.5px] text-ink-muted">{fmtDate(d.createdAt)} UTC</span>
                     {d.status !== "success" && (
                       <button
                         onClick={() => handleRetry(d.id)}
                         disabled={retryingId === d.id}
                         title={t("integrations.page.retry", "Retry now")}
-                        className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600 disabled:opacity-50 dark:text-ink-dark-muted"
+                        className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600 disabled:opacity-50"
                       >
                         <RotateCcw size={13} className={retryingId === d.id ? "animate-spin" : ""} />
                       </button>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-ink-muted dark:text-ink-dark-muted">
+                  <p className="mt-1 text-xs text-ink-muted">
                     {t("integrations.page.attempts", "Attempts")}: {d.attempts}
                     {d.responseStatus ? ` · HTTP ${d.responseStatus}` : ""}
                     {d.status === "pending" && d.attempts > 0 ? ` · ${t("integrations.page.nextAttempt", "next try")} ${fmtDate(d.nextAttemptAt)} UTC` : ""}

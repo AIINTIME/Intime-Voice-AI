@@ -49,7 +49,7 @@ export function ToolbarRow({
   return (
     <div
       className={cn(
-        "flex shrink-0 flex-wrap items-center gap-3 border-b border-white/60 bg-white/25 px-6 py-3 dark:border-white/[0.07] dark:bg-white/[0.02]",
+        "flex shrink-0 flex-wrap items-center gap-3 border-b border-white/60 bg-white/25 px-6 py-3",
         className
       )}
     >
@@ -96,7 +96,7 @@ export function FuchsiaButton({
       disabled={disabled}
       title={title}
       className={cn(
-        "flex items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 py-2.5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(37,99,235,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all duration-200 ease-soft [text-shadow:0_1px_1px_rgba(16,38,74,0.25)] hover:-translate-y-px hover:brightness-105 active:translate-y-0 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50",
+        "flex items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 py-2.5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all duration-200 ease-soft [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 active:translate-y-0 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
     >
@@ -107,7 +107,7 @@ export function FuchsiaButton({
 
 export function TypeBadge({ children }: { children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center rounded-full bg-accent-violet-50 px-2 py-0.5 text-[11px] font-medium text-accent-violet-700 dark:bg-accent-violet-500/15 dark:text-accent-violet-300">
+    <span className="inline-flex items-center rounded-full bg-accent-violet-50 px-2 py-0.5 text-[11px] font-medium text-accent-violet-700">
       {children}
     </span>
   );
@@ -125,7 +125,7 @@ export function UsedByChip({
     <button
       onClick={onClick}
       disabled={!onClick || count === 0}
-      className="inline-flex items-center rounded-full bg-ink/5 px-2 py-0.5 text-[11px] font-medium text-ink-muted transition-colors enabled:hover:bg-accent-violet-50 enabled:hover:text-accent-violet-700 disabled:cursor-default dark:bg-white/5 dark:text-ink-dark-muted dark:enabled:hover:bg-accent-violet-500/15 dark:enabled:hover:text-accent-violet-300"
+      className="inline-flex items-center rounded-full bg-ink/5 px-2 py-0.5 text-[11px] font-medium text-ink-muted transition-colors enabled:hover:bg-accent-violet-50 enabled:hover:text-accent-violet-700 disabled:cursor-default"
     >
       {count} {count === 1 ? t("secondBrain.shell.agentSingular", "agent") : t("secondBrain.shell.agentPlural", "agents")}
     </button>

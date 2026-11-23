@@ -5,10 +5,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { PageLoader } from "@/components/ui/loader";
 import { ConsentGate } from "@/features/consent/consent-gate";
 import { useAuth } from "@/lib/auth/auth-context";
-import { COMING_SOON_PATH, canUseApp } from "@/lib/auth/roles";
+import { canUseApp, homePathFor } from "@/lib/auth/roles";
 
 /** Keeps the app pages behind login: signed-out visitors go to /login and come back here afterwards.
- *  Signed-in people whose role can't use the app yet (Admin, User) are sent to the coming-soon page.
+ *  Signed-in people whose role can't use the app (a User, for now) are sent to the coming-soon page.
  *  Once in, the business-user agreement has to be accepted before any page is shown (see features/consent). */
 export function AuthGate({ children }: { children: ReactNode }) {
   const { status, user, reload } = useAuth();
@@ -25,7 +25,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const allowed = status === "authenticated" && canUseApp(user);
 
   useEffect(() => {
-    if (status === "authenticated" && !canUseApp(user)) router.replace(COMING_SOON_PATH);
+    if (status === "authenticated" && !canUseApp(user)) router.replace(homePathFor(user));
   }, [status, user, router]);
 
   if (allowed) return <ConsentGate>{children}</ConsentGate>;
@@ -33,14 +33,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (status === "unavailable") {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-3 px-6 text-center">
-        <p className="text-base font-semibold text-ink dark:text-ink-dark">Can&apos;t reach the server</p>
-        <p className="max-w-sm text-sm text-ink-muted dark:text-ink-dark-muted">
+        <p className="text-base font-semibold text-ink">Can&apos;t reach the server</p>
+        <p className="max-w-sm text-sm text-ink-muted">
           Your session is still saved. Check your connection and try again.
         </p>
         <button
           type="button"
           onClick={reload}
-          className="rounded-full bg-gradient-to-br from-[#10408f] to-[#0a2557] px-5 py-2 text-sm font-semibold text-white shadow-[0_4px_12px_rgba(10,37,87,0.25)] transition hover:brightness-110"
+          className="rounded-full bg-gradient-to-br from-[#1b4d35] to-[#102d1f] px-5 py-2 text-sm font-semibold text-white shadow-[0_4px_12px_rgba(16,45,31,0.25)] transition hover:brightness-110"
         >
           Try again
         </button>

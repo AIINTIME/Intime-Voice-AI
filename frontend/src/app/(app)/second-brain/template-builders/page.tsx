@@ -89,7 +89,7 @@ export default function TemplateBuildersPage() {
         <ToolbarRow>
           <button
             onClick={() => setDetail(null)}
-            className="flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink dark:text-ink-dark-muted dark:hover:text-ink-dark"
+            className="flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink"
           >
             <ArrowLeft size={15} /> {t("secondBrain.templateBuilders.backToList", "Back to Template Builders")}
           </button>
@@ -152,7 +152,7 @@ export default function TemplateBuildersPage() {
             <col className="w-[10%]" />
           </colgroup>
           <thead>
-            <tr className="border-b border-ink/10 text-left text-xs text-ink-muted dark:border-white/10 dark:text-ink-dark-muted">
+            <tr className="border-b border-ink/10 text-left text-xs text-ink-muted">
               <th className="px-3 py-3 font-medium">{t("secondBrain.templateBuilders.table.name", "Name")}</th>
               <th className="px-3 py-3 font-medium">{t("secondBrain.templateBuilders.table.category", "Category")}</th>
               <th className="px-3 py-3 font-medium">{t("secondBrain.templateBuilders.table.usedBy", "Used By")}</th>
@@ -165,9 +165,9 @@ export default function TemplateBuildersPage() {
               <tr
                 key={tpl.id}
                 onClick={() => setDetail(tpl)}
-                className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-accent-violet-50/40 dark:border-white/10 dark:hover:bg-white/5"
+                className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-accent-violet-50/40"
               >
-                <td className="truncate px-3 py-2.5 font-medium text-ink dark:text-ink-dark" title={tpl.name}>
+                <td className="truncate px-3 py-2.5 font-medium text-ink" title={tpl.name}>
                   {tpl.name}
                 </td>
                 <td className="px-3 py-2.5">
@@ -176,7 +176,7 @@ export default function TemplateBuildersPage() {
                 <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                   <UsedByChip count={tpl.usedByAgentIds.length} onClick={() => setUsedByTarget(tpl)} />
                 </td>
-                <td className="truncate px-3 py-2.5 text-ink-muted dark:text-ink-dark-muted">{fmtRelative(tpl.updatedAt)}</td>
+                <td className="truncate px-3 py-2.5 text-ink-muted">{fmtRelative(tpl.updatedAt)}</td>
                 <td className="px-3 py-2.5 text-right">
                   <button
                     onClick={(e) => {
@@ -184,7 +184,7 @@ export default function TemplateBuildersPage() {
                       setDetail(tpl);
                       openCreate(tpl);
                     }}
-                    className="rounded-lg px-2 py-1 text-xs font-medium text-accent-violet-700 transition-colors hover:bg-accent-violet-50 dark:text-accent-violet-300 dark:hover:bg-accent-violet-500/10"
+                    className="rounded-lg px-2 py-1 text-xs font-medium text-accent-violet-700 transition-colors hover:bg-accent-violet-50"
                   >
                     {t("secondBrain.templateBuilders.createAgent", "Create Agent")}
                   </button>
@@ -193,7 +193,7 @@ export default function TemplateBuildersPage() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-3 py-10 text-center text-sm text-ink-muted dark:text-ink-dark-muted">
+                <td colSpan={5} className="px-3 py-10 text-center text-sm text-ink-muted">
                   {t("secondBrain.templateBuilders.noResults", "No templates match this filter.")}
                 </td>
               </tr>
@@ -206,10 +206,10 @@ export default function TemplateBuildersPage() {
         {usedByTarget && (
           <div className="flex flex-col gap-2 px-6 py-5">
             {usedByAgentNames(usedByTarget.usedByAgentIds).length === 0 ? (
-              <p className="text-sm text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.templateBuilders.noAgentsSeeded", "Not yet used to seed any agent.")}</p>
+              <p className="text-sm text-ink-muted">{t("secondBrain.templateBuilders.noAgentsSeeded", "Not yet used to seed any agent.")}</p>
             ) : (
               usedByAgentNames(usedByTarget.usedByAgentIds).map((name) => (
-                <div key={name} className="rounded-xl border border-ink/10 px-3 py-2.5 text-sm text-ink dark:border-white/10 dark:text-ink-dark">
+                <div key={name} className="rounded-xl border border-ink/10 px-3 py-2.5 text-sm text-ink">
                   {name}
                 </div>
               ))
@@ -261,7 +261,7 @@ function CreateAgentModal({
           <>
             <button
               onClick={onClose}
-              className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted"
+              className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm"
             >
               {t("secondBrain.templateBuilders.stayHere", "Stay Here")}
             </button>
@@ -271,7 +271,7 @@ function CreateAgentModal({
           <>
             <button
               onClick={onClose}
-              className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm dark:bg-base-dark dark:text-ink-dark-muted"
+              className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm"
             >
               {t("common.cancel", "Cancel")}
             </button>
@@ -283,23 +283,23 @@ function CreateAgentModal({
       }
     >
       {createdInfo ? (
-        <p className="text-sm text-ink dark:text-ink-dark">
+        <p className="text-sm text-ink">
           <span className="font-semibold">{createdInfo.agentName}</span> {t("secondBrain.templateBuilders.createdInfoText", "was created as a new draft, pre-populated from this template's flow. Open it in Agent Studio to customize and run through the regression → publish flow.")}
         </p>
       ) : (
         <div className="flex flex-col gap-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.templateBuilders.agentName", "Agent name")}</label>
+            <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("secondBrain.templateBuilders.agentName", "Agent name")}</label>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t("secondBrain.templateBuilders.agentNamePlaceholder", "e.g. Sunrise College Inbound Admissions")}
-              className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted dark:bg-base-dark dark:text-ink-dark dark:shadow-neu-pressed-dark dark:placeholder:text-ink-dark-muted"
+              className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.templateBuilders.client", "Client")}</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("secondBrain.templateBuilders.client", "Client")}</label>
               <ToolbarSelect
                 value={client}
                 onChange={(v) => setClient(v as Client)}
@@ -308,7 +308,7 @@ function CreateAgentModal({
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-ink-muted dark:text-ink-dark-muted">{t("secondBrain.templateBuilders.type", "Type")}</label>
+              <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("secondBrain.templateBuilders.type", "Type")}</label>
               <ToolbarSelect
                 value={type}
                 onChange={(v) => setType(v as "inbound" | "outbound")}
