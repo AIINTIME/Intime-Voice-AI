@@ -40,6 +40,29 @@ services:
     sysctls:
       - net.ipv6.conf.all.disable_ipv6=1
 
+  celery-worker:
+    # Same image as `backend`. Runs the scheduler/campaign/integration-delivery ticks that used to
+    # be in-process asyncio loops inside the API (app/main.py) — they now run here instead, as
+    # Celery Beat periodic tasks (app/celery_app.py, app/tasks.py). Without this service, scheduled
+    # calls stop dialing, campaigns stop ticking, and webhook deliveries stop sending.
+    # `-B` embeds beat in the worker process rather than running it as a separate process/container:
+    # at this call volume a dedicated beat process is unnecessary, same reasoning the old
+    # asyncio-loop approach was built on in the first place.
+    build:
+      context: ./backend
+    image: intime_voice_ai_bimg
+    container_name: intime_voice_ai_celery
+    command: ["celery", "-A", "app.celery_app", "worker", "-B", "--loglevel=info"]
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      - backend
+    # Same real IPv6-unreachable issue as `backend` (see its comment above) — this worker also
+    # connects to the database directly, so it needs the same fix.
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=1
+
   frontend:
     build:
       context: ./frontend
