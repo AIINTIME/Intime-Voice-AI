@@ -64,6 +64,9 @@ class Agent(Base):
     llm_fallback_temperature: Mapped[float] = mapped_column(Float, server_default="0.5", nullable=False)
     llm_fallback_max_tokens: Mapped[int] = mapped_column(Integer, server_default="2048", nullable=False)
     llm_fallback_reasoning_effort: Mapped[str] = mapped_column(String, server_default="low", nullable=False)
+    # Blended model routing (app/livekit/model_router.py): "off" (default, one model for every turn), "shadow" (log the
+    # tier each turn would get, change nothing), "on" (greetings canned, simple turns on the family's light model).
+    llm_routing_mode: Mapped[str] = mapped_column(String, server_default="off", nullable=False)
 
     # STT tab
     stt_primary: Mapped[str | None] = mapped_column(String, nullable=True)
