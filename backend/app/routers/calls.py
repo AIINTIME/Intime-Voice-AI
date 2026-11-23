@@ -21,10 +21,18 @@ from app.services import lead_scoring, livekit_dispatch
 from app.services.date_filters import ist_day_range_to_utc
 from app.services.integration_events import emit_call_ended, emit_disposition_change
 from app.services.s3_storage import presigned_recording_url
+from app.services.tenancy import Context, get_context, get_scoped, require_any_page, scope, stamp_new
 
 logger = logging.getLogger("calls_router")
 
-router = APIRouter(prefix="/api/calls", tags=["calls"])
+# Every route needs a login and only touches this tenant's calls. A User only sees the calls of agents they can see (calls
+# follow their agent). Reading calls is allowed from every screen that shows them (the dashboard, support, campaigns,
+# evaluations and Agent Studio fill their lists and drawers from these routes); changing a call needs the Call History page.
+router = APIRouter(prefix="/api/calls", tags=["calls"], dependencies=[Depends(get_context)])
+_READ = [Depends(require_any_page("call_history", "customer_support", "dashboard", "agent_studio", "outbound_campaigns", "campaign_results", "evaluations"))]
+_CALL_HISTORY = [Depends(require_any_page("call_history"))]
+_CALL_EDIT = [Depends(require_any_page("call_history", "outbound_campaigns", "campaign_results"))]
+_LEAD_EDIT = [Depends(require_any_page("campaign_results", "call_history"))]
 
 
 def _recording_download_filename(call: Call, contact: Contact | None) -> str:
@@ -121,7 +129,7 @@ def _scheduled_call_to_call_out(sc: ScheduledCall, contact: Contact | None, agen
     )
 
 
-@router.get("", response_model=CallListResponse)
+@router.get("", response_model=CallListResponse, dependencies=_READ)
 def list_calls(
     search: str | None = None,
     direction: str | None = None,
@@ -134,11 +142,11 @@ def list_calls(
     end_date: date | None = Query(default=None, description="Custom range end (IST calendar day), inclusive"),
     campaign: uuid.UUID | None = Query(default=None, description="Only calls placed by this outbound campaign"),
     limit: int = Query(default=500, ge=1, le=1000),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
     """No pagination UI exists on the frontend yet (it loads everything and filters
     client-side, same as the old mock array) — `limit` is a safety cap, not a page size."""
-    stmt = select(Call).outerjoin(Contact, Call.contact_id == Contact.id).outerjoin(Agent, Call.agent_id == Agent.id)
+    stmt = scope(select(Call), Call, ctx).outerjoin(Contact, Call.contact_id == Contact.id).outerjoin(Agent, Call.agent_id == Agent.id)
 
     if start_date and end_date:
         range_start, range_end = ist_day_range_to_utc(start_date, end_date)
@@ -181,7 +189,7 @@ def list_calls(
         disposition_values is None or "scheduled" in disposition_values
     )
     if include_scheduled:
-        scheduled_stmt = select(ScheduledCall).where(ScheduledCall.status == "pending")
+        scheduled_stmt = scope(select(ScheduledCall), ScheduledCall, ctx).where(ScheduledCall.status == "pending")
         if start_date and end_date:
             range_start, range_end = ist_day_range_to_utc(start_date, end_date)
             scheduled_stmt = scheduled_stmt.where(
@@ -206,31 +214,31 @@ def list_calls(
     return CallListResponse(calls=calls_out, total=len(calls_out))
 
 
-@router.get("/dispositions", response_model=DispositionListResponse)
-def list_dispositions(db: Session = Depends(get_db)):
+@router.get("/dispositions", response_model=DispositionListResponse, dependencies=_READ)
+def list_dispositions(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Real distinct disposition values present across every call this account has ever placed —
     used to populate the Dashboard's Status filter with options that actually exist, the same way
     the Calls page's own Status filter is already derived from real data (there, client-side, from
     its own fetched list — the Dashboard has no raw per-call fetch to derive it from, hence this
     small dedicated endpoint). Registered before /{call_id} so "dispositions" is never swallowed
     by that route's uuid.UUID path param."""
-    rows = db.scalars(select(Call.disposition).distinct()).all()
+    rows = db.scalars(scope(select(Call.disposition), Call, ctx).distinct()).all()
     return DispositionListResponse(dispositions=sorted({r for r in rows if r}))
 
 
-@router.get("/export")
+@router.get("/export", dependencies=_CALL_HISTORY)
 def export_calls_csv(
     connected_only: bool = Query(default=False, description="Completed calls only, vs every call regardless of outcome"),
     since_days: int | None = Query(default=None, ge=1),
     start_date: date | None = Query(default=None, description="Custom range start (IST calendar day), paired with end_date"),
     end_date: date | None = Query(default=None, description="Custom range end (IST calendar day), inclusive"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
     """CSV columns are the standard call fields plus every Post-Call Analysis field that
     actually has a value on at least one exported call — a straight union across whichever
     agents' extraction_schema produced data, not a fixed column list, since different agents
     declare different fields."""
-    stmt = select(Call)
+    stmt = scope(select(Call), Call, ctx)
     if connected_only:
         stmt = stmt.where(Call.disposition == "completed")
     if start_date and end_date:
@@ -284,9 +292,13 @@ def export_calls_csv(
     )
 
 
-@router.post("", response_model=CallOut, status_code=201)
-def create_call(payload: CallCreate, db: Session = Depends(get_db)):
-    call = Call(**payload.model_dump())
+@router.post("", response_model=CallOut, status_code=201, dependencies=_CALL_HISTORY)
+def create_call(payload: CallCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    if payload.agent_id and not get_scoped(db, Agent, payload.agent_id, ctx):
+        raise HTTPException(status_code=404, detail="Agent not found")
+    if payload.contact_id and not get_scoped(db, Contact, payload.contact_id, ctx):
+        raise HTTPException(status_code=404, detail="Contact not found")
+    call = stamp_new(ctx, Call(**payload.model_dump()))
     db.add(call)
     db.commit()
     db.refresh(call)
@@ -296,9 +308,9 @@ def create_call(payload: CallCreate, db: Session = Depends(get_db)):
     return _to_call_out(call, contact, agent)
 
 
-@router.get("/{call_id}", response_model=CallOut)
-def get_call(call_id: uuid.UUID, db: Session = Depends(get_db)):
-    call = db.get(Call, call_id)
+@router.get("/{call_id}", response_model=CallOut, dependencies=_READ)
+def get_call(call_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    call = get_scoped(db, Call, call_id, ctx)
     if not call:
         raise HTTPException(status_code=404, detail="Call not found")
 
@@ -307,12 +319,12 @@ def get_call(call_id: uuid.UUID, db: Session = Depends(get_db)):
     return _to_call_out(call, contact, agent)
 
 
-@router.patch("/{call_id}", response_model=CallOut)
-def update_call_breach(call_id: uuid.UUID, payload: CallBreachUpdate, db: Session = Depends(get_db)):
+@router.patch("/{call_id}", response_model=CallOut, dependencies=_CALL_EDIT)
+def update_call_breach(call_id: uuid.UUID, payload: CallBreachUpdate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """QA breach-tag editing. `reason` is accepted for the audit-trail UI but not yet
     persisted anywhere — there's no call-level audit log table yet (unlike Contacts'
     ContactAuditLog); add one if/when this needs to be a real compliance record."""
-    call = db.get(Call, call_id)
+    call = get_scoped(db, Call, call_id, ctx)
     if not call:
         raise HTTPException(status_code=404, detail="Call not found")
 
@@ -332,11 +344,11 @@ def update_call_breach(call_id: uuid.UUID, payload: CallBreachUpdate, db: Sessio
     return _to_call_out(call, contact, agent)
 
 
-@router.patch("/{call_id}/lead", response_model=CallOut)
-def update_call_lead(call_id: uuid.UUID, payload: LeadUpdate, db: Session = Depends(get_db)):
+@router.patch("/{call_id}/lead", response_model=CallOut, dependencies=_LEAD_EDIT)
+def update_call_lead(call_id: uuid.UUID, payload: LeadUpdate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """A person overrides the lead temperature (the AI never changes it again) and/or marks the lead as converted
     (a real sale or booking, which a call transcript alone cannot prove)."""
-    call = db.get(Call, call_id)
+    call = get_scoped(db, Call, call_id, ctx)
     if not call:
         raise HTTPException(status_code=404, detail="Call not found")
     if payload.temperature is None and payload.converted is None:
@@ -356,8 +368,8 @@ def update_call_lead(call_id: uuid.UUID, payload: LeadUpdate, db: Session = Depe
     return _to_call_out(call, contact, agent)
 
 
-@router.post("/{call_id}/force-end", response_model=ForceEndCallResponse)
-async def force_end_call(call_id: uuid.UUID, db: Session = Depends(get_db)):
+@router.post("/{call_id}/force-end", response_model=ForceEndCallResponse, dependencies=_CALL_HISTORY)
+async def force_end_call(call_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Manually ends an in_progress call — real risk: unlike a "scheduled" row (which hasn't
     happened yet), an in_progress row MAY be a genuinely live call with a real person on the
     line right now; the system has no way to tell that apart from a stale/zombie row (one whose
@@ -371,7 +383,7 @@ async def force_end_call(call_id: uuid.UUID, db: Session = Depends(get_db)):
     this is a genuinely stale/zombie row with no real room left), delete_room simply has nothing
     to delete — that's not treated as a failure, since the end goal (free this capacity slot) is
     still correct either way."""
-    call = db.get(Call, call_id)
+    call = get_scoped(db, Call, call_id, ctx)
     if not call:
         raise HTTPException(status_code=404, detail="Call not found")
     if call.disposition != "in_progress":

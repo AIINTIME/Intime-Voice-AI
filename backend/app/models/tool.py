@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.tenant import CreatedByMixin, TenantMixin
 
 
-class Tool(Base):
+class Tool(TenantMixin, CreatedByMixin, Base):
     """A reusable webhook tool an agent can call mid-conversation (Agent Studio's "Tools" tab).
     Calling it is a plain HTTP request to `url` — see app/livekit/agent_session.py::build_custom_tools
     for how a Tool row becomes a real LiveKit function tool at call time. Which agents have this

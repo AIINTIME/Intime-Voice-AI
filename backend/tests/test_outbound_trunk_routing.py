@@ -19,6 +19,13 @@ from app.services import livekit_inbound as li
 from app.services.livekit_inbound import resolve_outbound_trunk_id
 from app.services.number_providers.base import PurchaseResult
 
+pytestmark = pytest.mark.usefixtures("legacy_tenancy", "no_call_authorisation")
+
+from app.models.tenant import DEFAULT_TENANT_ID  # noqa: E402
+from app.services.api_keys import CallCaller  # noqa: E402
+
+_CALLER = CallCaller(tenant_id=DEFAULT_TENANT_ID)
+
 
 def test_resolve_trunk_none_without_number_and_no_db_lookup():
     db = MagicMock()
@@ -84,15 +91,15 @@ async def test_trigger_outbound_call_passes_the_carriers_trunk(monkeypatch):
     from app.routers import outbound
     from app.schemas.telephony import PlaceCallRequest
 
-    monkeypatch.setattr(outbound, "_resolve_outbound_caller_number", lambda agent_id, to=None: "+14155550100")
-    monkeypatch.setattr(outbound, "_check_outbound_window", lambda agent_id: (True, None))
-    monkeypatch.setattr(outbound, "_reserve_and_create_call", lambda agent_id: uuid.uuid4())
-    monkeypatch.setattr(outbound, "_resolve_outbound_trunk_id", lambda number: "ST_twilio" if number == "+14155550100" else None)
+    monkeypatch.setattr(outbound, "_resolve_outbound_caller_number", lambda caller, agent_id, to=None: "+14155550100")
+    monkeypatch.setattr(outbound, "_check_outbound_window", lambda caller, agent_id: (True, None))
+    monkeypatch.setattr(outbound, "_reserve_and_create_call", lambda caller, agent_id: uuid.uuid4())
+    monkeypatch.setattr(outbound, "_resolve_outbound_trunk_id", lambda caller, number: "ST_twilio" if number == "+14155550100" else None)
     place_call = AsyncMock(return_value={"request_uuid": "abc"})
     monkeypatch.setattr(outbound.livekit_dispatch, "place_call", place_call)
     monkeypatch.setattr(outbound, "_store_vobiz_call_uuid", MagicMock())
 
-    await outbound.trigger_outbound_call(PlaceCallRequest(to="+14155550111", agent_id=str(uuid.uuid4())))
+    await outbound.trigger_outbound_call(PlaceCallRequest(to="+14155550111", agent_id=str(uuid.uuid4())), caller=_CALLER)
 
     assert place_call.call_args.kwargs["trunk_id"] == "ST_twilio"
     assert place_call.call_args.kwargs["from_number"] == "+14155550100"

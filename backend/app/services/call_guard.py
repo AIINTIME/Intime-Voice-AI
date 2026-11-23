@@ -18,6 +18,7 @@ from app.config import settings
 from app.models.agent import Agent
 from app.models.call import Call
 from app.services.integration_events import emit_call_ended
+from app.tenant_guard import PLATFORM_WIDE
 
 logger = logging.getLogger("call_guard")
 
@@ -103,7 +104,9 @@ def reap_stale_active_call(db: Session) -> None:
 
 
 def count_active_calls(db: Session) -> int:
-    return db.query(Call).filter(Call.disposition == "in_progress").count()
+    """Active calls across ALL tenants: the cap is one limit on one carrier account, so a tenant-bound session must
+    still count everyone's calls (otherwise every tenant would get the full cap to itself)."""
+    return db.query(Call).filter(Call.disposition == "in_progress").execution_options(**PLATFORM_WIDE).count()
 
 
 def reserve_call_slot(db: Session) -> bool:

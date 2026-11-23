@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.tenant import TenantMixin
 
 
-class AgentVersion(Base):
+class AgentVersion(TenantMixin, Base):
     """An immutable snapshot of an Agent's writable config, taken at Publish time.
 
     `Agent.live_version` points at whichever version_number is currently published — see

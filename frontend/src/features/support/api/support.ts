@@ -1,4 +1,4 @@
-import { apiRequest, apiUpload, apiUrl } from "@/lib/api/client";
+import { apiDownload, apiRequest, apiUpload } from "@/lib/api/client";
 import type { TicketCategory, TicketPriority, TicketStatus } from "@mock/support/support";
 
 /** Same limits the backend enforces (services/support_tickets.py) — checked here too so people get an
@@ -132,9 +132,15 @@ export function uploadAttachments(id: string, files: File[], options: { commentI
   return apiUpload<TicketDetail>(`/api/support/tickets/${id}/attachments`, form);
 }
 
-/** A plain link: the server answers with a forced download (or a presigned S3 link that forces one). */
-export function attachmentUrl(attachmentId: string) {
-  return apiUrl(`/api/support/attachments/${attachmentId}`);
+/** Opens or downloads an attachment. A plain link cannot carry the login token, so this asks the server first: a stored S3 file
+ *  comes back as a short-lived link (opened in a new tab); a file kept on the server itself is downloaded with the token. */
+export async function openAttachment(attachmentId: string, filename: string): Promise<void> {
+  const { url } = await apiRequest<{ url: string | null }>(`/api/support/attachments/${attachmentId}/link`);
+  if (url) {
+    window.open(url, "_blank", "noopener,noreferrer");
+    return;
+  }
+  await apiDownload(`/api/support/attachments/${attachmentId}`, filename);
 }
 
 /** Client-side pre-check for a picked file; returns a message, or null when it is fine. */

@@ -100,7 +100,7 @@ class Settings(BaseSettings):
     # outlive the access token; set refresh_token_days low to force a real re-login sooner.
     access_token_minutes: int = 30
     refresh_token_days: int = 7
-    # Whether POST /api/auth/register is open. The first account ever created becomes Super Admin.
+    # Whether POST /api/auth/register is open. Every sign-up is a plain User, never an Admin.
     allow_signup: bool = True
 
     # Fernet key that encrypts connector credentials (Salesforce / Microsoft 365 / Google Drive /

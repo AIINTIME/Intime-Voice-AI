@@ -3,6 +3,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -17,10 +18,13 @@ from app.schemas.agent_routing_rule import (
 )
 from app.services.livekit_inbound import deprovision_inbound_number, provision_inbound_number, register_outbound_number
 from app.services.number_providers import NumberProviderError, get_provider
+from app.services.tenancy import Context, get_context, get_scoped, require_page, scope, stamp_new
 
 logger = logging.getLogger("agent_routing_rules")
 
-router = APIRouter(prefix="/api/agent-routing-rules", tags=["agent-routing-rules"])
+# Telephony page (Agent Mapping). Every route needs a login and the page. A mapping can only join an agent and a number
+# that the caller can see, inside their own tenant.
+router = APIRouter(prefix="/api/agent-routing-rules", tags=["agent-routing-rules"], dependencies=[Depends(require_page("telephony"))])
 
 
 def _to_out(db: Session, rule: AgentRoutingRule) -> AgentRoutingRuleOut:
@@ -127,23 +131,23 @@ async def _reprovision(db: Session, rule: AgentRoutingRule, phone: PhoneNumber) 
 
 
 @router.get("", response_model=AgentRoutingRuleListResponse)
-def list_rules(db: Session = Depends(get_db)):
-    rules = db.scalars(select(AgentRoutingRule).order_by(AgentRoutingRule.created_at.desc())).all()
+def list_rules(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    rules = db.scalars(scope(select(AgentRoutingRule), AgentRoutingRule, ctx).order_by(AgentRoutingRule.created_at.desc())).all()
     return AgentRoutingRuleListResponse(rules=[_to_out(db, r) for r in rules])
 
 
 @router.post("", response_model=AgentRoutingRuleOut, status_code=201)
-async def create_rule(payload: AgentRoutingRuleCreate, db: Session = Depends(get_db)):
-    if not db.get(Agent, payload.agent_id):
+async def create_rule(payload: AgentRoutingRuleCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    if not get_scoped(db, Agent, payload.agent_id, ctx):
         raise HTTPException(status_code=404, detail="Agent not found")
-    phone = db.get(PhoneNumber, payload.phone_number_id)
+    phone = get_scoped(db, PhoneNumber, payload.phone_number_id, ctx)
     if not phone:
         raise HTTPException(status_code=404, detail="Phone number not found")
 
     if payload.enabled:
         # The same agent + number + direction is already mapped and enabled: reuse it instead of adding a duplicate row.
         same = db.scalar(
-            select(AgentRoutingRule).where(
+            scope(select(AgentRoutingRule), AgentRoutingRule, ctx).where(
                 AgentRoutingRule.agent_id == payload.agent_id,
                 AgentRoutingRule.phone_number_id == payload.phone_number_id,
                 AgentRoutingRule.direction == payload.direction,
@@ -160,14 +164,21 @@ async def create_rule(payload: AgentRoutingRuleCreate, db: Session = Depends(get
         if existing is not None:
             raise HTTPException(status_code=409, detail=_conflict_message(db, existing))
 
-    rule = AgentRoutingRule(
-        agent_id=payload.agent_id,
-        phone_number_id=payload.phone_number_id,
-        direction=payload.direction,
-        enabled=payload.enabled,
+    rule = stamp_new(
+        ctx,
+        AgentRoutingRule(
+            agent_id=payload.agent_id,
+            phone_number_id=payload.phone_number_id,
+            direction=payload.direction,
+            enabled=payload.enabled,
+        ),
     )
     db.add(rule)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # the same agent + number + direction already exists (one this caller cannot see)
+        db.rollback()
+        raise HTTPException(status_code=409, detail="This mapping already exists.")
     db.refresh(rule)
 
     try:
@@ -192,15 +203,15 @@ async def _provision_or_502(db: Session, rule: AgentRoutingRule, phone: PhoneNum
 
 
 @router.patch("/{rule_id}", response_model=AgentRoutingRuleOut)
-async def update_rule(rule_id: uuid.UUID, payload: AgentRoutingRuleUpdate, db: Session = Depends(get_db)):
-    rule = db.get(AgentRoutingRule, rule_id)
+async def update_rule(rule_id: uuid.UUID, payload: AgentRoutingRuleUpdate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    rule = get_scoped(db, AgentRoutingRule, rule_id, ctx)
     if not rule:
         raise HTTPException(status_code=404, detail="Routing rule not found")
 
     updates = payload.model_dump(exclude_unset=True)
-    if "agent_id" in updates and not db.get(Agent, updates["agent_id"]):
+    if "agent_id" in updates and not get_scoped(db, Agent, updates["agent_id"], ctx):
         raise HTTPException(status_code=404, detail="Agent not found")
-    if "phone_number_id" in updates and not db.get(PhoneNumber, updates["phone_number_id"]):
+    if "phone_number_id" in updates and not get_scoped(db, PhoneNumber, updates["phone_number_id"], ctx):
         raise HTTPException(status_code=404, detail="Phone number not found")
 
     needs_reprovision = bool({"phone_number_id", "direction", "enabled"} & updates.keys())
@@ -233,8 +244,8 @@ async def update_rule(rule_id: uuid.UUID, payload: AgentRoutingRuleUpdate, db: S
 
 
 @router.delete("/{rule_id}", status_code=204)
-async def delete_rule(rule_id: uuid.UUID, db: Session = Depends(get_db)):
-    rule = db.get(AgentRoutingRule, rule_id)
+async def delete_rule(rule_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    rule = get_scoped(db, AgentRoutingRule, rule_id, ctx)
     if not rule:
         raise HTTPException(status_code=404, detail="Routing rule not found")
 

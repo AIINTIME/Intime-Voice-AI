@@ -1,3 +1,4 @@
+import pytest
 """Tests for Bulk Call from CSV (2026-10-13) — a new way to trigger outbound calls directly from
 an uploaded CSV, without ever saving the rows as Contact records. No real DB/LiveKit/network calls;
 mirrors tests/test_agent_routing_rules.py's and tests/test_recording.py's mocking approach.
@@ -9,6 +10,8 @@ from unittest.mock import MagicMock, patch
 from app.routers import bulk_calls
 from app.services.bulk_call_csv import parse_bulk_call_csv
 from app.services.phone_validation import validate_phone_for_country
+
+pytestmark = pytest.mark.usefixtures("legacy_tenancy")
 
 
 # --- phone_validation.py --------------------------------------------------------------------

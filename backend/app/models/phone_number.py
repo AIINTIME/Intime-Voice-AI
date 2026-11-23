@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.tenant import CreatedByMixin, TenantMixin
 
 
-class PhoneNumber(Base):
+class PhoneNumber(TenantMixin, CreatedByMixin, Base):
     """A real inbound-capable phone number and which agent answers calls to it — the Telephony
     page's "Phone Numbers" + "Agent Mapping" sections. `livekit_inbound_trunk_id`/
     `livekit_dispatch_rule_id` are the real LiveKit-side resources this number is registered as

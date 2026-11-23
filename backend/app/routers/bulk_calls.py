@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
+from app.models.agent import Agent
 from app.models.scheduled_call import ScheduledCall
 from app.schemas.bulk_call import (
     BulkCallResponse,
@@ -22,8 +23,15 @@ from app.services.call_guard import reap_stale_active_call
 from app.services.livekit_inbound import resolve_outbound_caller_number
 from app.services.phone_validation import COUNTRY_RULES, validate_phone_for_country
 from app.routers.scheduled_calls import dial_or_queue
+from app.services.tenancy import Context, get_context, get_scoped, require_any_page
 
-router = APIRouter(prefix="/api/outbound", tags=["bulk-calls"])
+# Call History page (the Bulk Call from CSV dialog). Every route needs a login and the page; the agent used must be one the
+# caller can see.
+router = APIRouter(
+    prefix="/api/outbound",
+    tags=["bulk-calls"],
+    dependencies=[Depends(get_context), Depends(require_any_page("call_history"))],
+)
 
 
 @router.get("/countries", response_model=CountryListResponse)
@@ -95,7 +103,11 @@ def bulk_validate(file: UploadFile, country: str = Form(...)):
 
 @router.post("/bulk-call", response_model=BulkCallResponse)
 def place_bulk_calls(
-    file: UploadFile, country: str = Form(...), agent_id: str = Form(...), db: Session = Depends(get_db)
+    file: UploadFile,
+    country: str = Form(...),
+    agent_id: str = Form(...),
+    db: Session = Depends(get_db),
+    ctx: Context = Depends(get_context),
 ):
     """Re-parses and re-validates the file itself rather than trusting a client-held validation
     result from an earlier /bulk-validate request — if ANY row is invalid, zero calls are placed
@@ -121,6 +133,8 @@ def place_bulk_calls(
         agent_uuid = uuid.UUID(agent_id)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid agentId")
+    if not get_scoped(db, Agent, agent_uuid, ctx):
+        raise HTTPException(status_code=404, detail="Agent not found")
 
     rows = _read_rows_or_400(file)
     validations = _validate_rows(rows, country)
