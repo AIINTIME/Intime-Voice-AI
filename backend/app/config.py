@@ -25,6 +25,13 @@ class Settings(BaseSettings):
         return v
     port: int = 8000
 
+    # Celery broker/result backend (app/celery_app.py) — the scheduler/campaign/integration-delivery
+    # ticks that used to run as in-process asyncio loops (app/main.py) now run as Celery Beat
+    # periodic tasks instead, so a Celery worker must be running alongside the API for calls to
+    # actually get dialed. Already provisioned as a real managed Redis (Upstash) in every .env that
+    # has one; defaults to a local Redis for a from-scratch dev setup.
+    redis_url: str = "redis://localhost:6379/0"
+
     # AliasChoices also accepts the AWS_-prefixed names already present in this deployment's real
     # .env (AWS_S3_BUCKET/AWS_REGION/AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY, added earlier for an
     # unrelated project's LMS media bucket) — reusing that same account/credential rather than

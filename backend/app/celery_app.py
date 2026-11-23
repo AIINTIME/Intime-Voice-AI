@@ -1,0 +1,67 @@
+"""Celery app: replaces the in-process asyncio loops that used to run inside the FastAPI process
+(app/main.py's old lifespan) with periodic tasks on a separate worker, backed by Redis.
+
+Run the worker with beat embedded (`-B`): this codebase's call/webhook/campaign volume is low enough
+that a dedicated beat process is unnecessary overhead, the same reasoning app/services/scheduler.py
+already used for "why asyncio polling, not a real queue" before this migration.
+
+    celery -A app.celery_app worker -B --loglevel=info          # Linux (prod, Docker)
+
+Windows allows neither `-B` (Celery refuses it outright: "-B option does not work on Windows") nor
+the default prefork worker pool (needs os.fork(), which Windows has no equivalent of) — so local dev
+on Windows runs worker and beat as two separate processes, and the worker needs a different pool:
+
+    celery -A app.celery_app worker --pool=solo --loglevel=info   # Windows (dev), process 1
+    celery -A app.celery_app beat --loglevel=info                 # Windows (dev), process 2
+
+start-dev.sh (project root) runs both of these for you.
+
+The actual task bodies live in app/tasks.py; this module only wires up the app, broker and schedule.
+"""
+
+import ssl
+
+from celery import Celery
+
+from app.config import settings
+
+celery_app = Celery("voiceops", broker=settings.redis_url, include=["app.tasks"])
+
+celery_app.conf.update(
+    task_serializer="json",
+    accept_content=["json"],
+    timezone="UTC",
+    enable_utc=True,
+    # Without this, a rediss:// broker (TLS — e.g. the managed Upstash Redis this points at in
+    # production) connects with certificate verification silently OFF by default (kombu's own
+    # behaviour, confirmed via its logged warning): fine for redis:// (ignored, no TLS involved),
+    # required for rediss:// to actually mean something.
+    broker_use_ssl={"ssl_cert_reqs": ssl.CERT_REQUIRED},
+    # Every task here is fire-and-forget (periodic side-effecting work, nothing awaits a return
+    # value) — skip the result backend entirely rather than spend Redis keys/writes on results
+    # nothing reads.
+    task_ignore_result=True,
+    broker_connection_retry_on_startup=True,
+    beat_schedule={
+        # Matches app/services/scheduler.py's old POLL_INTERVAL_SECONDS.
+        "place-due-scheduled-calls": {
+            "task": "app.tasks.run_scheduler_tick",
+            "schedule": 30.0,
+        },
+        # Matches app/services/campaign_runner.py's old campaign_tick_seconds setting.
+        "tick-campaigns": {
+            "task": "app.tasks.run_campaign_tick",
+            "schedule": float(settings.campaign_tick_seconds),
+        },
+        # Matches app/services/integration_events.py's old POLL_INTERVAL_SECONDS.
+        "dispatch-due-integration-deliveries": {
+            "task": "app.tasks.dispatch_due_integration_deliveries",
+            "schedule": 10.0,
+        },
+        # Matches app/services/integration_events.py's old PURGE_EVERY_SECONDS.
+        "purge-old-integration-deliveries": {
+            "task": "app.tasks.purge_old_integration_deliveries",
+            "schedule": 3600.0,
+        },
+    },
+)
