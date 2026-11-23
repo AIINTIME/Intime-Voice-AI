@@ -1,0 +1,472 @@
+"""Maps this platform's own LLM/STT/TTS provider ids (app/providers/{llm,stt,tts}/registry.py) to
+constructed LiveKit Agents plugin instances, so a LiveKit AgentSession can be built from exactly
+the same per-agent config the "custom" engine already reads — no second provider-selection UI, no
+second source of truth for which model an agent uses.
+
+Every constructor kwarg and class name below was confirmed by introspecting the real, installed
+`livekit-plugins-*` packages (pip install + `inspect.signature`) — not assumed from documentation,
+per this project's live-verification standard. What that verification pass found, concretely:
+
+- Every LiveKit model string used here is the same literal string this project's own adapters
+  already send to that vendor's real API (see app/providers/{llm,stt,tts}/registry.py) — e.g.
+  "claude-sonnet-5" and "gemini-flash-latest" are passed through unchanged, since those are
+  already the real upstream model ids/aliases this project's adapters use directly.
+- Anthropic, Cartesia, Deepgram, ElevenLabs, and Inworld each only ship ONE of LLM/STT/TTS in
+  their LiveKit plugin (e.g. no anthropic.STT/TTS, no cartesia.LLM) — matches how this project
+  already only uses each of those vendors for the categories it has adapters for.
+- Soniox genuinely HAS both an STT and a TTS plugin (`soniox.STT`, `soniox.TTS`) — this contradicts
+  the original migration spec's assumption that Soniox TTS has no LiveKit plugin. It is mapped
+  below like every other vendor.
+- Smallest AI (STT "pulse") has NO LiveKit plugin on PyPI at all (`livekit-plugins-smallest` does
+  not exist) — confirmed by a direct PyPI lookup, not guessed. `smallest-pulse` is genuinely
+  unmapped; an agent using it as STT must stay on the "custom" engine.
+- OpenRouter has no dedicated LiveKit plugin either, matching the spec's own note — routed through
+  `openai.LLM` with `base_url` pointed at OpenRouter, the same OpenAI-compatible-endpoint pattern
+  this project's own `OpenAILLM` adapter already uses for both Groq and OpenRouter.
+
+NONE of this has been exercised against a real LiveKit room/call yet (see
+app/services/livekit_dispatch.py's docstring) — only verified at the "does it import and construct
+without raising" level, which is as far as verification can go without live LiveKit/SIP credentials.
+"""
+
+from livekit.agents import llm as lk_llm
+from livekit.agents import stt as lk_stt
+from livekit.agents import tts as lk_tts
+from app.livekit import elevenlabs_compat
+from app.providers.tts import models
+from livekit.plugins import anthropic, cartesia, deepgram, elevenlabs, fishaudio, google, inworld, openai, sarvam, silero, soniox
+
+from app.config import settings
+
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+
+
+class UnmappedProvider(Exception):
+    """Raised when an agent's stored provider id has no LiveKit Agents plugin equivalent. The
+    caller (agent_session.py) should treat this as "this agent can't run on the livekit engine
+    yet" rather than silently falling back to some default voice/model."""
+
+    def __init__(self, category: str, provider_id: str):
+        super().__init__(f"No LiveKit plugin mapping for {category} provider {provider_id!r}")
+
+
+def _openai_llm_kwargs(temperature: float | None, max_tokens: int | None) -> dict:
+    # Confirmed via inspect.signature(openai.LLM.__init__) on the real, installed package: this
+    # class's kwarg is max_completion_tokens, not max_tokens.
+    kwargs: dict = {}
+    if temperature is not None:
+        kwargs["temperature"] = temperature
+    if max_tokens is not None:
+        kwargs["max_completion_tokens"] = max_tokens
+    return kwargs
+
+
+def _anthropic_llm_kwargs(temperature: float | None, max_tokens: int | None) -> dict:
+    kwargs: dict = {}
+    if temperature is not None:
+        kwargs["temperature"] = temperature
+    if max_tokens is not None:
+        kwargs["max_tokens"] = max_tokens
+    return kwargs
+
+
+def _google_llm_kwargs(temperature: float | None, max_tokens: int | None) -> dict:
+    # google.LLM's kwarg is max_output_tokens, confirmed the same way as openai's above.
+    kwargs: dict = {}
+    if temperature is not None:
+        kwargs["temperature"] = temperature
+    if max_tokens is not None:
+        kwargs["max_output_tokens"] = max_tokens
+    return kwargs
+
+
+def _build_llm_leaf(provider_id: str, *, temperature: float | None = None, max_tokens: int | None = None) -> lk_llm.LLM:
+    if provider_id == "openai-gpt-4o":
+        return openai.LLM(model="gpt-4o", api_key=settings.openai_api_key, **_openai_llm_kwargs(temperature, max_tokens))
+    if provider_id == "openai-gpt-4o-mini":
+        return openai.LLM(
+            model="gpt-4o-mini", api_key=settings.openai_api_key, **_openai_llm_kwargs(temperature, max_tokens)
+        )
+    if provider_id == "gemini-2.5-flash":
+        return google.LLM(
+            model="gemini-flash-latest", api_key=settings.gemini_api_key, **_google_llm_kwargs(temperature, max_tokens)
+        )
+    if provider_id == "claude-sonnet-5":
+        return anthropic.LLM(
+            model="claude-sonnet-5", api_key=settings.anthropic_api_key, **_anthropic_llm_kwargs(temperature, max_tokens)
+        )
+    if provider_id == "claude-haiku-4-5":
+        return anthropic.LLM(
+            model="claude-haiku-4-5-20251001",
+            api_key=settings.anthropic_api_key,
+            **_anthropic_llm_kwargs(temperature, max_tokens),
+        )
+    if provider_id == "claude-opus-5":
+        return anthropic.LLM(
+            model="claude-opus-5", api_key=settings.anthropic_api_key, **_anthropic_llm_kwargs(temperature, max_tokens)
+        )
+    if provider_id == "groq-gpt-oss-120b":
+        return openai.LLM(
+            model="openai/gpt-oss-120b",
+            api_key=settings.groq_api_key,
+            base_url=GROQ_BASE_URL,
+            **_openai_llm_kwargs(temperature, max_tokens),
+        )
+    if provider_id == "groq-gpt-oss-20b":
+        return openai.LLM(
+            model="openai/gpt-oss-20b",
+            api_key=settings.groq_api_key,
+            base_url=GROQ_BASE_URL,
+            **_openai_llm_kwargs(temperature, max_tokens),
+        )
+    if provider_id == "openrouter":
+        return openai.LLM(
+            model="openai/gpt-4o-mini",
+            api_key=settings.openrouter_api_key,
+            base_url=OPENROUTER_BASE_URL,
+            **_openai_llm_kwargs(temperature, max_tokens),
+        )
+    raise UnmappedProvider("llm", provider_id)
+
+
+# "Strict language" (Agent Builder's STT tab) only forces detect_language=False (or elevenlabs'
+# include_language_detection=False) on vendors whose plugin actually has that concept (confirmed
+# via inspect.signature on the real installed packages) — cartesia/inworld/soniox/sarvam have no
+# such flag at all, so the toggle is a no-op for those (nothing to disable). Left unset (not
+# explicitly True) when not strict, so a vendor's own default behavior is preserved for anyone
+# who's never touched this toggle.
+def _build_stt_leaf(provider_id: str, language: str | None, *, strict: bool = False, mode: str | None = None) -> lk_stt.STT:
+    if provider_id == "sarvam-saaras-v3":
+        kwargs = {"model": "saaras:v3", "language": language or "en-IN", "api_key": settings.sarvam_api_key}
+        # Real, confirmed parameter (installed livekit-plugins-sarvam==1.8.2, inspected directly):
+        # sarvam.STT.__init__'s `mode: SarvamSTTModes | str = "transcribe"`, where
+        # `SarvamSTTModes = Literal["transcribe", "translate", "verbatim", "translit",
+        # "codemix"]` — an exact match for the Agent Builder's own STT Fallback Mode dropdown
+        # (frontend stt-tab.tsx), confirming that field was built specifically for Sarvam's real
+        # API. Only passed when set, so the vendor's own "transcribe" default still applies
+        # otherwise. `mode` is only ever meaningful here, not for any other vendor in this
+        # function — no other plugin construction below accepts anything resembling it.
+        if mode:
+            kwargs["mode"] = mode
+        return sarvam.STT(**kwargs)
+    if provider_id == "openai-gpt-4o-transcribe":
+        return openai.STT(model="gpt-4o-transcribe", api_key=settings.openai_api_key, **_openai_stt_kwargs(language, strict))
+    if provider_id == "openai-mini-transcribe":
+        return openai.STT(
+            model="gpt-4o-mini-transcribe", api_key=settings.openai_api_key, **_openai_stt_kwargs(language, strict)
+        )
+    if provider_id == "openai-gpt-transcribe":
+        return openai.STT(model="gpt-transcribe", api_key=settings.openai_api_key, **_openai_stt_kwargs(language, strict))
+    if provider_id == "openai-whisper-1":
+        return openai.STT(model="whisper-1", api_key=settings.openai_api_key, **_openai_stt_kwargs(language, strict))
+    if provider_id == "google-stt":
+        kwargs = {"languages": language} if language else {}
+        if strict:
+            kwargs["detect_language"] = False
+        return google.STT(**kwargs)
+    if provider_id == "inworld-stt-1":
+        kwargs = {"api_key": settings.inworld_api_key}
+        if language:
+            kwargs["language"] = language
+        return inworld.STT(**kwargs)
+    if provider_id == "deepgram-nova-3":
+        kwargs = {"model": "nova-3", "api_key": settings.deepgram_api_key}
+        if language:
+            kwargs["language"] = language
+        if strict:
+            kwargs["detect_language"] = False
+        return deepgram.STT(**kwargs)
+    if provider_id == "cartesia-ink-whisper":
+        kwargs = {"model": "ink-whisper", "api_key": settings.cartesia_api_key}
+        if language:
+            kwargs["language"] = language
+        return cartesia.STT(**kwargs)
+    if provider_id == "cartesia-ink-2":
+        kwargs = {"model": "ink-2", "api_key": settings.cartesia_api_key}
+        if language:
+            kwargs["language"] = language
+        return cartesia.STT(**kwargs)
+    if provider_id == "elevenlabs-scribe":
+        kwargs = {"api_key": settings.elevenlabs_api_key}
+        if language:
+            kwargs["language_code"] = language
+        if strict:
+            kwargs["include_language_detection"] = False
+        return elevenlabs.STT(**kwargs)
+    if provider_id == "soniox-realtime":
+        # soniox.STT takes a single `params: STTOptions | None` object rather than top-level
+        # kwargs (confirmed via inspect.signature) — no language override wired here since that
+        # would mean constructing soniox's own STTOptions type, out of scope for this pass.
+        return soniox.STT(api_key=settings.soniox_api_key)
+    if provider_id == "smallest-pulse":
+        # No official livekit-plugins-* package exists for Smallest AI (confirmed via PyPI
+        # lookup) — smallest_stt.py is this project's own plugin, written directly against the
+        # real, installed livekit-agents==1.8.2 stt.STT/stt.SpeechStream interfaces (confirmed
+        # via package introspection, not guessed — see that file's own docstring).
+        from app.livekit.smallest_stt import STT as SmallestSTT
+
+        return SmallestSTT(api_key=settings.smallest_api_key, model="pulse", language=language or "en")
+    raise UnmappedProvider("stt", provider_id)
+
+
+def _openai_stt_kwargs(language: str | None, strict: bool) -> dict:
+    kwargs: dict = {}
+    if language:
+        kwargs["language"] = language
+    if strict:
+        kwargs["detect_language"] = False
+    return kwargs
+
+
+class _TTSTuning:
+    """Advanced TTS tuning knobs from the Agent Builder's Voice & Models tab. Support for each
+    varies by vendor — confirmed per-class via inspect.signature() on the real installed
+    livekit-plugins-* packages, not assumed. Every field here is optional; a vendor whose plugin
+    class has no matching kwarg simply never has it set (its own default applies), rather than
+    raising or silently no-op'ing something the caller thinks took effect."""
+
+    def __init__(
+        self,
+        speaking_rate: float | None = None,
+        temperature: float | None = None,
+        emotions: list[str] | None = None,
+        language: str | None = None,
+        instructions: str | None = None,
+    ):
+        self.speaking_rate = speaking_rate
+        self.temperature = temperature
+        self.emotions = emotions
+        self.language = language
+        # Plain-English delivery note, only used by OpenAI gpt-4o-mini-tts (its `instructions` kwarg).
+        self.instructions = instructions
+
+
+def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning | None = None) -> lk_tts.TTS:
+    tuning = tuning or _TTSTuning()
+    if provider_id == "openai-tts":
+        kwargs = {"model": models.OPENAI_TTS_MODEL, "voice": voice_id or "ash", "api_key": settings.openai_api_key}
+        if tuning.speaking_rate is not None:
+            kwargs["speed"] = tuning.speaking_rate
+        return openai.TTS(**kwargs)
+    if provider_id == "openai-gpt-4o-mini-tts":
+        kwargs = {"model": models.OPENAI_MINI_TTS_MODEL, "voice": voice_id or "ash", "api_key": settings.openai_api_key}
+        if tuning.speaking_rate is not None:
+            kwargs["speed"] = tuning.speaking_rate
+        if tuning.instructions:
+            kwargs["instructions"] = tuning.instructions
+        return openai.TTS(**kwargs)
+    if provider_id == "openai-tts-hd":
+        kwargs = {"model": models.OPENAI_TTS_HD_MODEL, "voice": voice_id or "ash", "api_key": settings.openai_api_key}
+        if tuning.speaking_rate is not None:
+            kwargs["speed"] = tuning.speaking_rate
+        return openai.TTS(**kwargs)
+    if provider_id == "elevenlabs":
+        # elevenlabs.TTS has no speaking-rate/temperature/emotion kwarg at all (confirmed via
+        # inspect.signature) — those only take effect through voice_settings, a per-voice object
+        # this project doesn't currently expose a UI for; language is supported and applied.
+        kwargs = {"model": models.ELEVENLABS_MODEL, "api_key": settings.elevenlabs_api_key}
+        if voice_id:
+            kwargs["voice_id"] = voice_id
+        if tuning.language:
+            kwargs["language"] = tuning.language
+        return elevenlabs.TTS(**kwargs)
+    if provider_id == "elevenlabs-v3":
+        # eleven_v3_conversational goes through ElevenLabs' text-to-dialogue API, which ignores speed,
+        # language normalization and most voice settings (the plugin warns), so only the model, key and
+        # voice are passed. Expression comes from audio tags in the text (app/livekit/expressive.py).
+        kwargs = {"model": models.ELEVENLABS_V3_MODEL, "api_key": settings.elevenlabs_api_key}
+        if voice_id:
+            kwargs["voice_id"] = voice_id
+        return elevenlabs.TTS(**kwargs)
+    if provider_id == "elevenlabs-v4":
+        # eleven_v4_turbo is ElevenLabs' real-time v4 (about 100 ms), also synthesized through the text-to-dialogue API,
+        # so the same rules as v3 apply: only the model, key and voice are passed. The pinned plugin only knows v3
+        # models, so make sure v4 is routed to that API too (no-op when the plugin already does).
+        elevenlabs_compat.ensure_v4_dialogue_routing()
+        kwargs = {"model": models.ELEVENLABS_V4_TURBO_MODEL, "api_key": settings.elevenlabs_api_key}
+        if voice_id:
+            kwargs["voice_id"] = voice_id
+        return elevenlabs.TTS(**kwargs)
+    if provider_id == "cartesia-sonic":
+        kwargs = {"model": models.CARTESIA_MODEL, "api_key": settings.cartesia_api_key}
+        if voice_id:
+            kwargs["voice"] = voice_id
+        if tuning.speaking_rate is not None:
+            kwargs["speed"] = tuning.speaking_rate
+        if tuning.emotions:
+            kwargs["emotion"] = tuning.emotions
+        if tuning.language:
+            kwargs["language"] = tuning.language
+        return cartesia.TTS(**kwargs)
+    if provider_id == "inworld-tts-1":
+        kwargs = {"model": models.INWORLD_MODEL, "api_key": settings.inworld_api_key}
+        if voice_id:
+            kwargs["voice"] = voice_id
+        if tuning.speaking_rate is not None:
+            kwargs["speaking_rate"] = tuning.speaking_rate
+        if tuning.temperature is not None:
+            kwargs["temperature"] = tuning.temperature
+        if tuning.language:
+            kwargs["language"] = tuning.language
+        return inworld.TTS(**kwargs)
+    if provider_id == "inworld-tts-2":
+        # inworld-tts-2 ignores `temperature` (the plugin documents it as 1.5-Max-only), so it is not passed.
+        kwargs = {"model": models.INWORLD_TTS2_MODEL, "api_key": settings.inworld_api_key}
+        if voice_id:
+            kwargs["voice"] = voice_id
+        if tuning.speaking_rate is not None:
+            kwargs["speaking_rate"] = tuning.speaking_rate
+        if tuning.language:
+            kwargs["language"] = tuning.language
+        return inworld.TTS(**kwargs)
+    if provider_id == "google-tts":
+        kwargs = {}
+        if voice_id:
+            kwargs["voice_name"] = voice_id
+        if tuning.speaking_rate is not None:
+            kwargs["speaking_rate"] = tuning.speaking_rate
+        if tuning.language:
+            kwargs["language"] = tuning.language
+        return google.TTS(**kwargs)
+    if provider_id == "deepgram-aura":
+        # deepgram.TTS has no speaking-rate/temperature/emotion/language kwarg at all (confirmed
+        # via inspect.signature) — Aura voices don't expose these controls in this plugin version.
+        return deepgram.TTS(model=voice_id or "aura-2-thalia-en", api_key=settings.deepgram_api_key)
+    if provider_id == "sarvam-bulbul":
+        kwargs = {"model": models.SARVAM_MODEL, "speaker": voice_id, "api_key": settings.sarvam_api_key}
+        if tuning.speaking_rate is not None:
+            kwargs["pace"] = tuning.speaking_rate  # sarvam's own name for this concept
+        if tuning.temperature is not None:
+            kwargs["temperature"] = tuning.temperature
+        if tuning.language:
+            kwargs["target_language_code"] = tuning.language
+        return sarvam.TTS(**kwargs)
+    if provider_id == "sarvam-bulbul-v4":
+        # Bulbul v4 Flash: style lives in the voice id (<name>_<lang>_<style>) and the language is implied
+        # by it. Per Sarvam's own migration table `temperature` is ignored on v4, so it is not passed; the
+        # installed plugin also leaves pitch/loudness/dict_id out for any model but v2/v3.
+        from app.providers.tts import sarvam_v4_voices
+
+        speaker = voice_id or sarvam_v4_voices.DEFAULT_V4_SPEAKER
+        kwargs = {
+            "model": models.SARVAM_V4_MODEL,
+            "speaker": speaker,
+            "api_key": settings.sarvam_api_key,
+            "target_language_code": sarvam_v4_voices.language_code_for_voice(speaker, tuning.language),
+        }
+        if tuning.speaking_rate is not None:
+            kwargs["pace"] = tuning.speaking_rate
+        return sarvam.TTS(**kwargs)
+    if provider_id == "fish-audio-s2":
+        # Fish plugin streams over wss://api.fish.audio/v1/tts/live. `temperature` is deliberately not passed:
+        # the agent-level slider is 0-2 for other vendors while Fish's is 0-1 (plugin default 0.7). Expression
+        # comes from free-form [bracket] cues written by the LLM (app/livekit/expressive.py).
+        kwargs = {"model": models.FISH_MODEL, "api_key": settings.fish_api_key, "latency_mode": "balanced"}
+        if voice_id:
+            kwargs["voice_id"] = voice_id
+        if tuning.speaking_rate is not None:
+            kwargs["speed"] = tuning.speaking_rate
+        return fishaudio.TTS(**kwargs)
+    if provider_id == "soniox-tts":
+        kwargs = {"model": models.SONIOX_MODEL, "api_key": settings.soniox_api_key}
+        if voice_id:
+            kwargs["voice"] = voice_id
+        if tuning.speaking_rate is not None:
+            kwargs["speed"] = tuning.speaking_rate
+        if tuning.language:
+            kwargs["language"] = tuning.language
+        return soniox.TTS(**kwargs)
+    raise UnmappedProvider("tts", provider_id)
+
+
+def build_llm(
+    primary_id: str | None,
+    fallback_id: str | None,
+    *,
+    temperature: float | None = None,
+    max_tokens: int | None = None,
+    fallback_temperature: float | None = None,
+    fallback_max_tokens: int | None = None,
+) -> lk_llm.LLM:
+    if not primary_id:
+        raise UnmappedProvider("llm", "<none configured>")
+    primary = _build_llm_leaf(primary_id, temperature=temperature, max_tokens=max_tokens)
+    if not fallback_id:
+        return primary
+    try:
+        fallback = _build_llm_leaf(fallback_id, temperature=fallback_temperature, max_tokens=fallback_max_tokens)
+    except UnmappedProvider:
+        return primary
+    return lk_llm.FallbackAdapter([primary, fallback])
+
+
+def build_stt(
+    primary_id: str | None,
+    fallback_id: str | None,
+    language: str | None = None,
+    *,
+    strict: bool = False,
+    fallback_language: str | None = None,
+    fallback_mode: str | None = None,
+    vad: silero.VAD | None = None,
+) -> lk_stt.STT:
+    if not primary_id:
+        raise UnmappedProvider("stt", "<none configured>")
+    primary = _build_stt_leaf(primary_id, language, strict=strict)
+    if not fallback_id:
+        return primary
+    try:
+        # fallback_language of "unknown" (the Agent Builder's own sentinel, meaning "automatic
+        # language detection" per that field's own hint text) or unset both mean "no override" —
+        # None here, not primary's language, so the vendor's own auto-detect/default applies.
+        resolved_fallback_language = fallback_language if fallback_language and fallback_language != "unknown" else None
+        # `fallback_mode` (Agent.stt_fallback_mode) only applies to the FALLBACK leg — there is
+        # no primary-STT equivalent field in the Agent Builder, by design (see stt-tab.tsx: it
+        # lives in the Fallback STT's own "Advanced Configuration" block, next to
+        # fallback_language/fallback_prompt).
+        fallback = _build_stt_leaf(fallback_id, resolved_fallback_language, strict=strict, mode=fallback_mode)
+    except UnmappedProvider:
+        return primary
+    # Real, confirmed bug this fixes: some STT vendors (e.g. openai.STT) don't support real
+    # streaming at all (only one-shot batch recognition) — FallbackAdapter raises immediately at
+    # construction time if handed a non-streaming STT with no way to fake streaming for it. Per
+    # FallbackAdapter's own signature (confirmed via inspect.signature on the real installed
+    # package), passing `vad=` makes it auto-wrap any non-streaming leg in a StreamAdapter (VAD
+    # detects utterance boundaries, batch-recognizes each one) instead of crashing. Confirmed by
+    # actually constructing FallbackAdapter([openai.STT(...)], vad=silero.VAD.load()) — it raises
+    # without `vad=` and succeeds with it.
+    return lk_stt.FallbackAdapter([primary, fallback], vad=vad)
+
+
+def build_tts(
+    primary_id: str | None,
+    fallback_id: str | None,
+    primary_voice_id: str | None = None,
+    fallback_voice_id: str | None = None,
+    *,
+    speaking_rate: float | None = None,
+    temperature: float | None = None,
+    emotions: list[str] | None = None,
+    fallback_language: str | None = None,
+    instructions: str | None = None,
+) -> lk_tts.TTS:
+    if not primary_id:
+        raise UnmappedProvider("tts", "<none configured>")
+    primary = _build_tts_leaf(
+        primary_id, primary_voice_id, _TTSTuning(speaking_rate, temperature, emotions, instructions=instructions)
+    )
+    if not fallback_id:
+        return primary
+    try:
+        # Only fallback_language has its own distinct Agent Builder field (see tts-tab.tsx) —
+        # speaking_rate/temperature/emotions apply to both legs identically, matching how the
+        # tab presents them as one set of tuning knobs, not separate primary/fallback ones.
+        fallback = _build_tts_leaf(
+            fallback_id,
+            fallback_voice_id,
+            _TTSTuning(speaking_rate, temperature, emotions, fallback_language, instructions=instructions),
+        )
+    except UnmappedProvider:
+        return primary
+    return lk_tts.FallbackAdapter([primary, fallback])

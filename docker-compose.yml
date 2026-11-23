@@ -1,0 +1,70 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    image: intime_voice_ai_bimg
+    container_name: intime_voice_ai_bcontainer
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8065:8065"
+    env_file:
+      - .env
+    # The database hostname resolves to both an IPv4 and an IPv6 address, but this VPS/Docker's
+    # default bridge network has no real outbound IPv6 route — glibc's getaddrinfo returns the
+    # AAAA (IPv6) record first, psycopg tries it, and the connection fails with "Network is
+    # unreachable" even though the database itself is fine and reachable over IPv4. Disabling
+    # IPv6 inside the container forces every DNS lookup (DB, LiveKit, OpenAI, etc.) to resolve to
+    # its IPv4 address instead, which does have a real route out. Confirmed as the real cause via
+    # this exact traceback in production (2026-09-27): psycopg.OperationalError on a
+    # 2406:da18:...:5432 address from app/services/scheduler.py's DB poll.
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=1
+
+  livekit-worker:
+    # Same image as `backend` (one Dockerfile, one requirements.txt for the whole repo now that
+    # the custom calling engine — the reason for a second, separately-pinned image — is gone).
+    # This service just overrides the default CMD to run the LiveKit worker's own job-dispatch
+    # loop instead of serving HTTP.
+    build:
+      context: ./backend
+    image: intime_voice_ai_bimg
+    container_name: intime_voice_ai_lkworker
+    command: ["python", "-m", "app.livekit.worker", "start"]
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      - backend
+    # Same real IPv6-unreachable issue as `backend` (see its comment above) — this worker also
+    # connects to the database directly (app.database.SessionLocal), so it needs the same fix.
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=1
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Must be the same scheme+host the browser actually loads the frontend from — nginx
+        # terminates real TLS on the voiceops...nip.io hostname, so an http:// (or bare-IP)
+        # default here gets baked into the frontend build and every dashboard/API fetch from
+        # that origin gets silently blocked by the browser as mixed content (a secure page can't
+        # call an insecure address) — this happened for real (2026-09-21), traced directly by
+        # confirming the backend API itself returns real data via curl while the browser's
+        # Network tab showed the exact 3 cross-origin fetches failing with no HTTP status at all.
+        #
+        # Deliberately NOT read from NEXT_PUBLIC_API_URL: docker compose loads the same .env the backend
+        # uses, and that file can carry a copied-over `NEXT_PUBLIC_API_URL=...localhost:8000` line. That got
+        # baked into the build (2026-11-03) so every visitor's browser called its OWN localhost and every
+        # page showed no data. nginx serves the API under /api on the site's own domain, so this default
+        # is correct; set FRONTEND_API_URL only if the API ever moves to a different host.
+        NEXT_PUBLIC_API_URL: ${FRONTEND_API_URL:-https://app.hiandhello.ai}
+        # Two hosts, one app: the public website and the product (login and everything behind it). Both must be set for the split to switch on.
+        NEXT_PUBLIC_SITE_URL: ${FRONTEND_SITE_URL:-https://hiandhello.ai}
+        NEXT_PUBLIC_APP_URL: ${FRONTEND_APP_URL:-https://app.hiandhello.ai}
+    image: intime_voice_ai_fimg
+    container_name: intime_voice_ai_fcontainer
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8066:8066"
+    depends_on:
+      - backend

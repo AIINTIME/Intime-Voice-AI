@@ -1,5 +1,13 @@
-from pydantic import field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# The name the LiveKit worker (backend/app/livekit/worker.py) registers under, and the name
+# app/services/livekit_dispatch.py must request when explicitly dispatching a job — a plain shared
+# constant (not a secret/per-deployment setting) so both sides can import it from one place
+# without livekit_dispatch.py (used inside the main backend) needing the heavy livekit-agents SDK
+# the worker depends on. See livekit_dispatch.py's docstring for why explicit dispatch is used
+# instead of relying on LiveKit's "automatic dispatch" default.
+LIVEKIT_AGENT_NAME = "omnibound-agent"
 
 
 class Settings(BaseSettings):
@@ -17,13 +25,32 @@ class Settings(BaseSettings):
         return v
     port: int = 8000
 
-    s3_bucket: str | None = None
-    s3_region: str | None = None
-    s3_access_key_id: str | None = None
-    s3_secret_access_key: str | None = None
+    # AliasChoices also accepts the AWS_-prefixed names already present in this deployment's real
+    # .env (AWS_S3_BUCKET/AWS_REGION/AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY, added earlier for an
+    # unrelated project's LMS media bucket) — reusing that same account/credential rather than
+    # asking for a second set, per real decision 2026-09-30. s3_* remains the primary/canonical
+    # name for any future, S3-specific-only credential.
+    s3_bucket: str | None = Field(default=None, validation_alias=AliasChoices("s3_bucket", "AWS_S3_BUCKET"))
+    s3_region: str | None = Field(default=None, validation_alias=AliasChoices("s3_region", "AWS_REGION"))
+    s3_access_key_id: str | None = Field(
+        default=None, validation_alias=AliasChoices("s3_access_key_id", "AWS_ACCESS_KEY_ID")
+    )
+    s3_secret_access_key: str | None = Field(
+        default=None, validation_alias=AliasChoices("s3_secret_access_key", "AWS_SECRET_ACCESS_KEY")
+    )
+    # Real per-decision isolation (2026-09-30): call recordings are sensitive (candidate/customer
+    # audio) and share the bucket above with an unrelated app's LMS media — every recording is
+    # written under this key prefix so the two are never mixed, without needing a second bucket.
+    s3_recordings_prefix: str = "voiceai-recordings"
+    # Same isolation pattern, own prefix — uploaded Knowledge Base documents (2026-10-15). Three
+    # real tenants now share this one bucket (the unrelated LMS app, recordings, KB documents),
+    # each confined to its own prefix so none can ever read/overwrite another's files.
+    s3_kb_documents_prefix: str = "voiceai-kb-documents"
+    # Customer Support ticket attachments (screenshots, logs) — same bucket, own prefix.
+    s3_ticket_attachments_prefix: str = "voiceai-ticket-attachments"
 
-    # KB document storage falls back to local disk until S3 credentials are provided —
-    # fine for Phase 1 dev/demo, not for a real multi-instance deployment.
+    # KB document storage falls back to local disk only when S3 credentials aren't set (e.g.
+    # local dev without AWS creds) — not used in any environment where S3 is configured.
     storage_dir: str = "storage"
 
     openai_api_key: str | None = None
@@ -33,10 +60,199 @@ class Settings(BaseSettings):
     elevenlabs_api_key: str | None = None
     google_stt_api_key: str | None = None
     inworld_api_key: str | None = None
+    cartesia_api_key: str | None = None
+    deepgram_api_key: str | None = None
+    soniox_api_key: str | None = None
+    fish_api_key: str | None = None  # FISH_API_KEY — Fish Audio TTS (PRD §3.49)
+    smallest_api_key: str | None = None
+    groq_api_key: str | None = None
+    openrouter_api_key: str | None = None
+    # LiveKit Agents — the platform's calling engine (app/livekit/, app/services/livekit_dispatch.py).
+    livekit_url: str | None = None  # e.g. wss://<project>.livekit.cloud
+    livekit_api_key: str | None = None
+    livekit_api_secret: str | None = None
+    # The Vobiz SIP trunk that LiveKit dispatches outbound calls through, and the caller-id number
+    # to originate from on that trunk.
+    livekit_sip_trunk_id: str | None = None
+    livekit_sip_caller_id: str | None = None
+    # Extra LiveKit outbound trunks, by the number_providers key a number was bought from — e.g.
+    # LIVEKIT_OUTBOUND_TRUNK_IDS={"twilio":"ST_xxxx"}. A call whose Caller ID number came from one
+    # of these providers dials out through that provider's trunk; everything else (Vobiz numbers,
+    # manually added numbers, no mapping) keeps using livekit_sip_trunk_id above.
+    livekit_outbound_trunk_ids: dict[str, str] = {}
 
-    vobiz_outbound_sip_host: str | None = None
-    vobiz_outbound_sip_username: str | None = None
-    vobiz_outbound_sip_password: str | None = None
+    # Integrations (outbound webhooks) POST to a URL a user typed in, from this server. By default
+    # that URL may not point at loopback/private/link-local addresses (SSRF: it would let anyone
+    # with access to the Integrations page probe this server's internal network and cloud metadata
+    # endpoint). Set true ONLY for local development, e.g. to test against a receiver on localhost.
+    integrations_allow_private_urls: bool = False
+    # The address shown on Developers → MCP as the server endpoint. Leave unset to use whatever address the
+    # page was reached on (fine locally); set it to the public https URL once the backend is deployed,
+    # e.g. https://api.yourcompany.com — MCP clients on other machines need a reachable address.
+    mcp_public_base_url: str | None = None
+    # --- Login (app/routers/auth.py, app/services/auth.py) ---
+    # Secret that signs the login (access + refresh) tokens. REQUIRED for login to work; use a long random
+    # value, e.g.  python -c "import secrets; print(secrets.token_urlsafe(48))"  Changing it logs everyone out.
+    jwt_secret: str | None = None
+    jwt_algorithm: str = "HS256"
+    # How long a login stays valid without renewing: the access token lives this many minutes, then the
+    # app silently swaps its refresh token for a new pair. The refresh token is what lets a session
+    # outlive the access token; set refresh_token_days low to force a real re-login sooner.
+    access_token_minutes: int = 30
+    refresh_token_days: int = 7
+    # Whether POST /api/auth/register is open. The first account ever created becomes Super Admin.
+    allow_signup: bool = True
+
+    # Fernet key that encrypts connector credentials (Salesforce / Microsoft 365 / Google Drive /
+    # SQL passwords and keys) at rest. Generate one with:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # Losing it makes saved credentials unreadable (they'd have to be re-entered), so back it up.
+    integrations_encryption_key: str | None = None
+
+    # --- "Buy Phone Numbers" (app/services/number_providers/) ---
+    # Which carriers the Telephony page's "Buy Phone Numbers" pop-up searches and buys from: "all"
+    # (default), a comma list ("vobiz,twilio"), or one key of number_providers.PROVIDERS
+    # ("vobiz" | "twilio" | "avoxi"). Carriers without credentials are shown as "not set up" and skipped.
+    # This env value stands in for the Admin page's choice until that page exists.
+    number_provider: str = "all"
+    vobiz_auth_id: str | None = None
+    vobiz_auth_token: str | None = None
+    # Optional: a bought Vobiz number is attached to this trunk group so its calls reach LiveKit.
+    vobiz_trunk_group_id: str | None = None
+    twilio_account_sid: str | None = None
+    twilio_auth_token: str | None = None
+    # Optional: a bought Twilio number is added to this Elastic SIP Trunk (TK...), whose origination
+    # URI points at LiveKit's SIP endpoint, so inbound calls reach LiveKit.
+    twilio_sip_trunk_sid: str | None = None
+    # AVOXI (app/services/number_providers/avoxi.py): a bearer token for its provisioning API, and the contact name
+    # AVOXI requires on every order. Calls from an AVOXI number go out through its own LiveKit outbound trunk
+    # (LIVEKIT_OUTBOUND_TRUNK_IDS={"avoxi": "ST_..."}).
+    avoxi_api_token: str | None = None
+    avoxi_contact_name: str | None = None
+    avoxi_base_url: str = "https://genius.avoxi.com/api/v2"
+
+    # --- Active-call capacity (see backend/app/services/call_guard.py) ---
+    # How many outbound calls can be active at once. Deliberately backend-only — not exposed to
+    # or editable by end users — so it can be bumped later purely by changing this default/env
+    # value once the Vobiz account's own concurrency limit is increased. Currently 3, matching
+    # the account's real Vobiz "Capacity limits" concurrency cap as of 2026-08-26 (raising this
+    # past what Vobiz actually allows just means the extra calls get rejected on their end).
+    max_active_calls: int = 3
+    # A Call stuck at disposition="in_progress" longer than this (crash, dropped webhook, etc.)
+    # is treated as stale and reaped so it can't permanently occupy one of the limited slots.
+    max_call_age_minutes: int = 10
+    # Outbound campaigns: the engine ticks this often, and no campaign may be set to call outside these local
+    # hours regardless of what its creator types (server-enforced). Default 09:00-21:00 - have your compliance
+    # owner confirm the legal hours for your use case and change them here if needed.
+    campaign_tick_seconds: int = 5
+    campaign_earliest_hour: int = 9
+    campaign_latest_hour: int = 21
+    # Bulk Call from CSV (2026-10-15): dialing is rate-limited to 1 call/sec (CPS_SPACING_SECONDS)
+    # and runs inside the single HTTP request placing the batch, so a file with more rows than this
+    # would keep that request open long enough to trip a reverse-proxy timeout (confirmed: a
+    # 371-row file produced a real nginx 504, not a bug in the dialing logic itself). At or under
+    # this many rows, every row is still dialed immediately in the same request, exactly as before
+    # — real-time placed/failed feedback, unchanged. Above it, every row is queued as a pending
+    # ScheduledCall instead (same row shape/poller used for the existing "no free slot" overflow
+    # case in app/routers/scheduled_calls.py::dial_or_queue) and the request returns immediately;
+    # the already-running scheduler poller (app/services/scheduler.py) dials them over the
+    # following minutes, respecting the same capacity/CPS/outbound-window rules it already does.
+    bulk_call_sync_threshold: int = 20
+
+    # Orchestration-level timeouts used by app/livekit/agent_session.py — bound stages that would
+    # otherwise have no timeout of their own, so a hung call can never wait forever on one stage.
+    # Lowered from 3.0 (2026-10-29): real production session_events showed KB-grounded agents
+    # hitting this ceiling on every turn (on_user_turn_completed_delay measured up to exactly
+    # 3.000s), fully blocking the reply. worker.py's own cold/warm KB-search measurement
+    # (~1.4s warm) still fits comfortably under this tighter bound; a genuinely cold/slow search
+    # now degrades gracefully (the agent replies without that turn's KB context) well before it
+    # becomes a multi-second, caller-visible stall.
+    kb_timeout_s: float = 1.5
+    # Skip the KB search for pure acknowledgement turns ("yes", "haan", "ok", ...) - see
+    # app/livekit/kb_gate.py. Set false to restore searching on every turn.
+    kb_skip_fillers: bool = True
+    # How long a KB search may run before an enabled agent speaks a "thinking phrase"
+    # (Agent.thinking_phrases_enabled). A search that finishes sooner plays nothing.
+    thinking_phrase_delay_s: float = 0.6
+
+    # --- Call-feel pass (PRD §3.43-§3.46) ---
+    # Greeting audio: pre-synthesize the opening line (outbound: while the phone rings; inbound
+    # static greeting: cached in S3 + an in-process LRU) so it plays the instant the call is answered.
+    greeting_cache_enabled: bool = True
+    greeting_presynth_enabled: bool = True
+    s3_greeting_cache_prefix: str = "voiceai-greeting-cache"
+    # How long an outbound call may ring before the greeting plays anyway (fail-open bound).
+    greeting_answer_wait_s: float = 60.0
+    # Text-to-speech normalizer (numbers, currency, abbreviations, URLs -> speakable text).
+    tts_normalize_enabled: bool = True
+    # Speculative KB retrieval: start the search on the live (interim) transcript.
+    kb_speculative_enabled: bool = True
+    kb_speculative_min_words: int = 3
+    kb_speculative_debounce_ms: int = 250
+    # Retired (2026-09-30): moved to Agent.caller_silence_timeout_s, a real per-agent Agent
+    # Studio setting, since one fixed platform-wide value didn't fit every agent's real STT/
+    # LLM/TTS round-trip latency. Kept, unused, rather than removed — same established pattern
+    # as every other retired field on this schema.
+    caller_silence_timeout_s: float = 10.0
+    # After an answered bridge transfer the AI stays silent while the caller talks to the human, speaking only when the
+    # caller addresses it by name or the human leaves (app/livekit/bridge.py). False = the old behaviour (the AI keeps
+    # answering the caller); an emergency switch, not expected to be turned off.
+    transfer_stay_silent: bool = True
+    # While the AI is silent during a bridge, also listen to the HUMAN's audio (a second speech-recognition stream, extra
+    # cost) so the human can wake the AI by saying its name (app/livekit/human_listener.py). Needs transfer_stay_silent.
+    transfer_human_wake_enabled: bool = True
+    # How long after the AI answers someone that they can ask a quick follow-up WITHOUT saying its name again (0 = off).
+    transfer_follow_up_s: float = 8.0
+    # Inside that window a nameless sentence longer than this many words is treated as the caller talking to the human,
+    # not a quick follow-up for the AI (0 = no limit).
+    transfer_follow_up_max_words: int = 8
+    # The human can tell the AI to stop and wait ("Sahos, one second", "please be silent"): it cuts itself off, says a
+    # short "Okay." and stays hushed until told to go ahead, or for this many seconds, whichever comes first. A caller
+    # saying the AI's name still overrides the hush (app/livekit/bridge.py).
+    transfer_hush_enabled: bool = True
+    transfer_hush_s: float = 60.0
+    # When the AI's name is mentioned and it is unclear whether it is being addressed, ask "Did you need me?" (at most
+    # once per 45 s) instead of staying silent. Clear descriptions ("we built Sahos for safety") never trigger it.
+    transfer_check_in_enabled: bool = True
+
+    # STT transcript text can be sensitive (caller PII) — off by default, opt-in per deployment.
+    log_stt_transcripts: bool = False
+
+    # --- Knowledge Base — Pinecone with integrated embedding (llama-text-embed-v2), see app/services/vector_store.py ---
+    # Pinecone turns text into vectors itself on both upload and search, so no embedding provider
+    # (OpenAI or other) is called for the Knowledge Base. Each collection uses its own namespace;
+    # `pinecone_namespace` is only the fallback when a caller passes none.
+    pinecone_api_key: str | None = None
+    pinecone_index_host: str | None = None
+    pinecone_namespace: str = "__default__"
+    # The index's text field (shown on the index's Schema tab in the Pinecone console). Must match it exactly.
+    pinecone_text_field: str = "chunk_text"
+    # Largest Knowledge Base file accepted, in MB. Keep it at or below nginx's client_max_body_size for /api/.
+    kb_max_upload_mb: int = 20
+
+    # Sample rate for outbound TTS audio sent to Vobiz's playAudio (both greeting and per-turn
+    # replies). Was hardcoded at 24000 — Vobiz's own docs warn a 24kHz payload isn't guaranteed to
+    # reach the handset at 24kHz (the phone-facing SIP/PSTN leg downsamples it), which is the
+    # likely source of reported buzzing/distortion on real calls. 16000 matches the rate already
+    # negotiated for inbound caller audio; drop to 8000 (classic narrowband PSTN rate) if 16000
+    # still shows artifacts. See providers/tts/openai_tts.py and elevenlabs_tts.py.
+    tts_output_sample_rate: int = 16000
+
+    # The agent behind the landing hero's "Talk with Ola" and "Get a Call from Ola" buttons (app/routers/public_demo.py):
+    # an agent id or its exact Agent Studio name (AGENT_FOR_HERO_PAGE). The hero's country list is the countries of the numbers
+    # mapped as outbound to this agent. Stand-in for the Admin page's choice until that page exists. When unset, the older
+    # demo_agent_id / demo_agent_name below are used.
+    agent_for_hero_page: str | None = None
+
+    # Landing-page "Try an agent" demo call (app/routers/public_demo.py). Optional: the agent that
+    # places the call. When unset, the agent named demo_agent_name below is looked up instead.
+    demo_agent_id: str | None = None
+    demo_agent_name: str = "Hi&HelloSales Agent"
+
+    # Landing-page carousel voice demos (app/routers/public_demo.py). Optional JSON map of
+    # {slug: agent_id} in the env (DEMO_VOICE_AGENT_IDS) to pin a slug to a specific agent instead of
+    # looking it up by its name in Agent Studio.
+    demo_voice_agent_ids: dict[str, str] = {}
 
 
 settings = Settings()

@@ -1,0 +1,6 @@
+/* "Loved by teams that move fast." testimonials + G2 badges: removed */
+section[data-track-view="testimonials"]{display:none !important}
+
+/* bottom CTA: "Not sure yet?" + Ask ChatGPT / Claude / Perplexity buttons: removed */
+section[data-track-view="bottom_cta"] a[data-track-item="ask_ai_tool"]{display:none !important}
+section[data-track-view="bottom_cta"] div:has(> h3 + div > a[data-track-item="ask_ai_tool"]){display:none !important}

@@ -3,9 +3,11 @@ venv/
 __pycache__/
 *.pyc
 .env
-.env.example
 
 # Node / Frontend
 node_modules/
 .next/
 dist/
+tsconfig.tsbuildinfo
+next-env.d.ts
+voiceAI.pem

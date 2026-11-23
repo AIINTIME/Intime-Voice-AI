@@ -44,7 +44,10 @@ class RetrievalRequest(CamelModel):
 
 
 class RetrievedChunkOut(CamelModel):
-    id: uuid.UUID
+    # Pinecone record ids aren't necessarily UUIDs (e.g. manually-ingested records can have
+    # human-readable ids like "HIDSAR_MDS_Fee_Entrance_2026-27 (1) 1-2") — see
+    # app/services/vector_store.py.
+    id: str
     text: str
     source: str
     score: float

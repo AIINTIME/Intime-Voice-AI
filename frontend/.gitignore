@@ -24,3 +24,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# stray workspace-root artifacts (see next.config.ts turbopack.root)
+/Intime-Voice-AI/
+/frontend/
+
+# local temp dir for dev server
+.tmp/
+
+# local contact-sales submissions (see src/app/api/contact-sales/route.ts)
+/.data/

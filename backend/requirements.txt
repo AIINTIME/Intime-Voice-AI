@@ -1,17 +1,83 @@
+# Single dependency set for the whole backend (FastAPI app + LiveKit worker, see app/livekit/) —
+# these used to be two separate requirements.txt/Docker images specifically because the full
+# livekit-agents SDK needed openai>=2,<3 and pydantic>=2.12.5, which conflicted with the versions
+# the (now-removed) custom calling engine's adapters pinned. With that engine gone, there's only
+# one set of constraints to satisfy, and this exact set was verified via a real dependency-
+# resolution pass (a clean venv, not just `pip install` on top of an existing environment) to
+# resolve and install with zero conflicts, then sanity-checked by importing fastapi/pydantic/
+# openai/anthropic/sqlalchemy/livekit.agents together in the same process.
+#
+# websockets is intentionally left unpinned: it used to be pinned to 16.1.1 (for Inworld STT's
+# realtime streaming), but that version conflicts with openai[realtime]'s `websockets<16`
+# requirement (surfaced by the dependency-resolution pass above) — letting pip resolve it lands on
+# 15.0.1, which satisfies every consumer (uvicorn[standard], google-genai, openai[realtime],
+# Inworld's own streaming adapter).
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
 sqlalchemy==2.0.36
 alembic==1.14.0
 psycopg[binary]==3.2.3
-pydantic==2.10.4
+pydantic==2.12.5
 pydantic-settings==2.7.1
 pgvector==0.3.6
 python-dotenv==1.0.1
-openai==1.59.6
+openai==2.54.0
 anthropic==0.42.0
 httpx==0.28.1
 python-multipart==0.0.20
+# Login tokens (app/services/auth.py). Also pulled in by livekit-api; listed so it is not an accident.
+PyJWT>=2.8.0,<3
 pypdf==5.1.0
 python-docx==1.1.2
-pyVoIP==1.6.8
-audioop-lts==0.2.1
+# Knowledge Base file readers (app/services/text_extraction.py): .xlsx, .xls (xlrd 2.x reads only the old .xls format), .pptx
+openpyxl==3.1.5
+xlrd==2.0.1
+python-pptx==1.0.2
+pinecone==9.1.0
+websockets
+
+# Time-zone database for app/services/clock.py (zoneinfo); slim Docker images and Windows ship without one.
+tzdata==2025.2
+
+# LiveKit — the lightweight room/SIP-management client, used by app/services/livekit_dispatch.py
+# to originate a call via CreateSIPParticipant and to delete a room to hang up.
+livekit-api==1.2.1
+
+# LiveKit Agents — the calling engine's SDK (app/livekit/). The [mcp] extra pulls in the `mcp`
+# package that livekit.agents.llm.mcp (MCPServerHTTP/MCPToolset — used to wire the Tools tab's
+# already-persisted MCP Servers section into a real call) imports at module load time; without it,
+# importing that submodule raises ImportError, confirmed directly against a clean venv.
+livekit-agents[mcp]==1.8.2
+livekit-plugins-openai==1.8.2
+livekit-plugins-anthropic==1.8.2
+livekit-plugins-google==1.8.2
+livekit-plugins-deepgram==1.8.2
+livekit-plugins-cartesia==1.8.2
+livekit-plugins-elevenlabs==1.8.2
+livekit-plugins-sarvam==1.8.2
+livekit-plugins-inworld==1.8.2
+livekit-plugins-soniox==1.8.2
+livekit-plugins-fishaudio==1.8.2
+livekit-plugins-silero==1.8.2
+
+# Noise cancellation (Advanced Settings > Engine tab) — installed and constructed against
+# real, verified in a scratch venv alongside the pins above with no resolver conflicts.
+livekit-plugins-ai-coustics==0.3.2
+livekit-plugins-noise-cancellation==0.3.2
+
+# Integration connectors (app/services/connectors/): credential encryption (Fernet), RS256 JWT for the
+# Google service-account login, and the MySQL / SQL Server drivers used through SQLAlchemy. All but the
+# two drivers were already installed transitively; they're listed here because the code imports them directly.
+cryptography>=43
+PyJWT>=2.8
+pymysql>=1.1
+pymssql>=2.3
+
+# Call recording (Calls tab) — generates short-lived presigned GET URLs for playback from the
+# private S3 bucket LiveKit's own Egress uploads recordings to (app/services/s3_storage.py).
+boto3==1.35.36
+
+# Spoken-number words for the TTS normalizer (app/livekit/tts_normalizer.py): English (en_IN lakh/crore),
+# Bengali, Arabic, Spanish, French, German. Hindi has its own tables there; Kannada/Telugu output was
+# checked and is wrong, so those fall back to digit-by-digit.
+num2words==0.5.14

@@ -1,0 +1,148 @@
+"""Mock-based logic tests for the call recording feature (S3 presigning + Call.recording_url
+repurposing) — no real DB or LiveKit/AWS network calls, mirrors tests/test_agent_routing_rules.py's
+approach.
+"""
+
+import uuid
+from datetime import datetime, timezone
+from unittest.mock import MagicMock, patch
+
+from app.routers import calls as calls_router
+from app.services import s3_storage
+
+
+def _fake_call(**overrides):
+    defaults = dict(
+        id=uuid.uuid4(),
+        direction="outbound",
+        started_at=datetime.now(timezone.utc),
+        ended_at=None,
+        duration_sec=None,
+        disposition="completed",
+        breach_tags=[],
+        recording_url=None,
+        ad_hoc_caller_name=None,
+        ad_hoc_caller_phone=None,
+        transcript=None,
+        evaluation_result=None,
+        stt_provider=None,
+        llm_provider=None,
+        tts_provider=None,
+        extracted_data=None,
+        lead_temperature=None,
+        lead_reason=None,
+        lead_source=None,
+        lead_converted_at=None,
+        campaign_id=None,
+        created_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(timezone.utc),
+    )
+    defaults.update(overrides)
+    call = MagicMock()
+    for k, v in defaults.items():
+        setattr(call, k, v)
+    return call
+
+
+def test_recording_object_key_format():
+    assert s3_storage.recording_object_key("abc-123") == "voiceai-recordings/abc-123.mp3"
+
+
+def test_is_configured_false_when_any_field_missing(monkeypatch):
+    monkeypatch.setattr(s3_storage.settings, "s3_bucket", None)
+    monkeypatch.setattr(s3_storage.settings, "s3_region", "us-east-1")
+    monkeypatch.setattr(s3_storage.settings, "s3_access_key_id", "x")
+    monkeypatch.setattr(s3_storage.settings, "s3_secret_access_key", "y")
+    assert s3_storage.is_configured() is False
+
+
+def test_presigned_recording_url_returns_none_when_not_configured(monkeypatch):
+    monkeypatch.setattr(s3_storage.settings, "s3_bucket", None)
+    assert s3_storage.presigned_recording_url("voiceai-recordings/x.mp3") is None
+
+
+def test_presigned_recording_url_sets_content_disposition_when_filename_given(monkeypatch):
+    monkeypatch.setattr(s3_storage, "is_configured", lambda: True)
+    fake_client = MagicMock()
+    fake_client.generate_presigned_url.return_value = "https://signed.example/x"
+    with patch.object(s3_storage, "_client", return_value=fake_client):
+        s3_storage.presigned_recording_url("voiceai-recordings/x.mp3", download_filename="call.mp3")
+    _, kwargs = fake_client.generate_presigned_url.call_args
+    assert kwargs["Params"]["ResponseContentDisposition"] == 'attachment; filename="call.mp3"'
+
+
+def test_presigned_recording_url_omits_content_disposition_without_filename(monkeypatch):
+    monkeypatch.setattr(s3_storage, "is_configured", lambda: True)
+    fake_client = MagicMock()
+    fake_client.generate_presigned_url.return_value = "https://signed.example/x"
+    with patch.object(s3_storage, "_client", return_value=fake_client):
+        s3_storage.presigned_recording_url("voiceai-recordings/x.mp3")
+    _, kwargs = fake_client.generate_presigned_url.call_args
+    assert "ResponseContentDisposition" not in kwargs["Params"]
+
+
+def test_presigned_recording_url_returns_none_on_client_error(monkeypatch):
+    monkeypatch.setattr(s3_storage, "is_configured", lambda: True)
+    broken_client = MagicMock()
+    broken_client.generate_presigned_url.side_effect = RuntimeError("boom")
+    with patch.object(s3_storage, "_client", return_value=broken_client):
+        assert s3_storage.presigned_recording_url("voiceai-recordings/x.mp3") is None
+
+
+def test_to_call_out_presigns_when_recording_url_set():
+    call = _fake_call(recording_url="voiceai-recordings/call-1.mp3")
+    expected_filename = calls_router._recording_download_filename(call, None)
+    with patch.object(calls_router, "presigned_recording_url", return_value="https://signed.example/x") as presign:
+        out = calls_router._to_call_out(call, contact=None, agent=None)
+    presign.assert_called_once_with("voiceai-recordings/call-1.mp3", download_filename=expected_filename)
+    assert out.recording_url == "https://signed.example/x"
+    assert out.has_recording is True  # true based on the stored key, independent of presign success
+
+
+def test_recording_download_filename_falls_back_to_call_when_no_name():
+    call = _fake_call(recording_url="voiceai-recordings/call-1.mp3")
+    filename = calls_router._recording_download_filename(call, None)
+    assert filename.startswith("call-")
+    assert filename.endswith(".mp3")
+
+
+def test_recording_download_filename_uses_contact_name_and_sanitizes_it():
+    call = _fake_call(recording_url="voiceai-recordings/call-1.mp3")
+    contact = MagicMock()
+    contact.name = "Keshav Choudhary!"  # MagicMock(name=...) sets the mock's own repr name, not an attribute
+    filename = calls_router._recording_download_filename(call, contact)
+    assert filename.startswith("Keshav_Choudhary-")
+    assert filename.endswith(".mp3")
+
+
+def test_to_call_out_skips_presign_when_no_recording():
+    call = _fake_call(recording_url=None)
+    with patch.object(calls_router, "presigned_recording_url") as presign:
+        out = calls_router._to_call_out(call, contact=None, agent=None)
+    presign.assert_not_called()
+    assert out.recording_url is None
+    assert out.has_recording is False
+
+
+def test_finalize_sets_recording_url_only_when_key_provided(monkeypatch):
+    from app.livekit import call_finalizer
+
+    fake_call = MagicMock(started_at=None, transcript=None)
+    fake_db = MagicMock()
+    fake_db.get.return_value = fake_call
+    monkeypatch.setattr(call_finalizer, "SessionLocal", lambda: fake_db)
+
+    call_finalizer.finalize_livekit_call("call-1", [], recording_object_key="voiceai-recordings/call-1.mp3")
+    assert fake_call.recording_url == "voiceai-recordings/call-1.mp3"
+
+
+def test_finalize_leaves_recording_url_untouched_when_no_key(monkeypatch):
+    from app.livekit import call_finalizer
+
+    fake_call = MagicMock(started_at=None, transcript=None, recording_url="voiceai-recordings/existing.mp3")
+    fake_db = MagicMock()
+    fake_db.get.return_value = fake_call
+    monkeypatch.setattr(call_finalizer, "SessionLocal", lambda: fake_db)
+
+    call_finalizer.finalize_livekit_call("call-1", [], recording_object_key=None)
+    assert fake_call.recording_url == "voiceai-recordings/existing.mp3"

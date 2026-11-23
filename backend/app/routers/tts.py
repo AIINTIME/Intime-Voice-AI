@@ -1,6 +1,8 @@
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 
+from app.config import settings
+from app.livekit.tts_normalizer import normalize_text
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
 from app.providers.tts.registry import get_tts_provider
 from app.schemas.base import CamelModel
@@ -25,5 +27,8 @@ def synthesize(payload: TTSSynthesizeRequest):
     except ProviderNotConfigured as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
 
-    audio_bytes, content_type = provider.synthesize(payload.text, payload.voice)
+    # Same text clean-up the live call applies (numbers, currency, abbreviations), so the preview
+    # sounds like the call. Fails open: returns the original text on any error.
+    text = normalize_text(payload.text) if settings.tts_normalize_enabled else payload.text
+    audio_bytes, content_type = provider.synthesize(text, payload.voice)
     return Response(content=audio_bytes, media_type=content_type)

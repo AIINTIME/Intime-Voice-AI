@@ -1,0 +1,109 @@
+/* Pricing page (/pricing): the "Pricing Plans" design. Built from the design mock, measured in a 1536x1024 frame.
+   - Background: soft colour glows (radial gradients), a faint line grid and two large rings. They are anchored to the window centre,
+     so the art keeps its shape on wider screens. The glows sit above the grid, so they wash it out where they are strong (as in the mock).
+   - Cards: four plans in one row from 1240px. Every size inside the cards is in --px, which is 1px at the mock's width (1384px of cards)
+     and shrinks with the cards below that, so the row scales like a picture instead of reflowing. Under 1240px the cards go 2-up, then 1-up.
+   - The Business card has the blue-to-violet corner glow with the particles, and a "Most Popular" badge.
+   Font: the site's own (automatGrotesk), loaded by the page. Copy comes from "Mockup Data/landing/pricing.json". */
+.hhpp{background:#fef6fd;color:#0d1226}
+.hhpp-stage{position:relative;overflow:hidden;isolation:isolate;min-height:1024px;background:#fef6fd}
+.hhpp-grid,.hhpp-glow,.hhpp-rings{position:absolute;inset:0;pointer-events:none}
+.hhpp-grid{z-index:0;background:url(/assets/pricing/grid.svg?v=1) 50% 0 no-repeat;background-size:3840px 3000px}
+.hhpp-glow{z-index:1;background-repeat:no-repeat;background-image:
+    radial-gradient(ellipse 897px 492px at calc(50% + 687px) 979px, rgba(228,247,255,0.336) 0%, rgba(228,247,255,0.321) 15%, rgba(228,247,255,0.278) 30%, rgba(228,247,255,0.213) 45%, rgba(228,247,255,0.137) 60%, rgba(228,247,255,0.064) 75%, rgba(228,247,255,0.012) 90%, rgba(228,247,255,0.000) 100%),
+    radial-gradient(ellipse 155px 875px at calc(50% + 443px) -240px, rgba(254,15,66,0.054) 0%, rgba(254,15,66,0.051) 15%, rgba(254,15,66,0.045) 30%, rgba(254,15,66,0.034) 45%, rgba(254,15,66,0.022) 60%, rgba(254,15,66,0.010) 75%, rgba(254,15,66,0.002) 90%, rgba(254,15,66,0.000) 100%),
+    radial-gradient(ellipse 321px 889px at calc(50% + 766px) 362px, rgba(212,234,255,0.351) 0%, rgba(212,234,255,0.335) 15%, rgba(212,234,255,0.290) 30%, rgba(212,234,255,0.223) 45%, rgba(212,234,255,0.144) 60%, rgba(212,234,255,0.067) 75%, rgba(212,234,255,0.013) 90%, rgba(212,234,255,0.000) 100%),
+    radial-gradient(ellipse 217px 497px at calc(50% + 189px) 1122px, rgba(205,217,255,0.221) 0%, rgba(205,217,255,0.211) 15%, rgba(205,217,255,0.183) 30%, rgba(205,217,255,0.140) 45%, rgba(205,217,255,0.090) 60%, rgba(205,217,255,0.042) 75%, rgba(205,217,255,0.008) 90%, rgba(205,217,255,0.000) 100%),
+    radial-gradient(ellipse 255px 349px at calc(50% + -200px) 1152px, rgba(255,227,61,0.275) 0%, rgba(255,227,61,0.262) 15%, rgba(255,227,61,0.227) 30%, rgba(255,227,61,0.175) 45%, rgba(255,227,61,0.112) 60%, rgba(255,227,61,0.053) 75%, rgba(255,227,61,0.010) 90%, rgba(255,227,61,0.000) 100%),
+    radial-gradient(ellipse 369px 497px at calc(50% + -411px) 1117px, rgba(255,94,243,0.083) 0%, rgba(255,94,243,0.079) 15%, rgba(255,94,243,0.069) 30%, rgba(255,94,243,0.053) 45%, rgba(255,94,243,0.034) 60%, rgba(255,94,243,0.016) 75%, rgba(255,94,243,0.003) 90%, rgba(255,94,243,0.000) 100%),
+    radial-gradient(ellipse 499px 803px at calc(50% + -572px) 578px, rgba(42,193,255,0.124) 0%, rgba(42,193,255,0.119) 15%, rgba(42,193,255,0.103) 30%, rgba(42,193,255,0.079) 45%, rgba(42,193,255,0.051) 60%, rgba(42,193,255,0.024) 75%, rgba(42,193,255,0.004) 90%, rgba(42,193,255,0.000) 100%),
+    radial-gradient(ellipse 461px 830px at calc(50% + -302px) 231px, rgba(235,177,251,0.205) 0%, rgba(235,177,251,0.196) 15%, rgba(235,177,251,0.170) 30%, rgba(235,177,251,0.130) 45%, rgba(235,177,251,0.084) 60%, rgba(235,177,251,0.039) 75%, rgba(235,177,251,0.007) 90%, rgba(235,177,251,0.000) 100%),
+    radial-gradient(ellipse 287px 899px at calc(50% + 278px) -273px, rgba(255,220,155,0.503) 0%, rgba(255,220,155,0.481) 15%, rgba(255,220,155,0.417) 30%, rgba(255,220,155,0.320) 45%, rgba(255,220,155,0.206) 60%, rgba(255,220,155,0.096) 75%, rgba(255,220,155,0.018) 90%, rgba(255,220,155,0.000) 100%),
+    radial-gradient(ellipse 219px 147px at calc(50% + 117px) -8px, rgba(255,220,219,0.829) 0%, rgba(255,220,219,0.792) 15%, rgba(255,220,219,0.686) 30%, rgba(255,220,219,0.527) 45%, rgba(255,220,219,0.340) 60%, rgba(255,220,219,0.159) 75%, rgba(255,220,219,0.030) 90%, rgba(255,220,219,0.000) 100%)}
+.hhpp-rings{z-index:2;background:url(/assets/pricing/rings.svg?v=1) 50% 0 no-repeat;background-size:1536px 1024px}
+
+/* ---------- heading ---------- */
+.hhpp-main{position:relative;z-index:3;padding:0 0 162px}
+@media (min-width:1240px){.hhpp-main{left:2px}}   /* the mock is centred 2px right of the window centre */
+.hhpp-hero{--hero-pt:111px;--hero-x:0px;display:flex;flex-direction:column;align-items:center;text-align:center;padding:calc(var(--hero-pt) + var(--hero-x)) 16px 0}
+.hhpp-title{margin:0;font-size:clamp(40px,4.8vw,73.8px);line-height:1;font-weight:700;letter-spacing:0;color:#0b1033}
+.hhpp-lede{max-width:34em;margin:13.5px 0 0;text-wrap:balance;font-size:clamp(16.5px,1.61vw,24.7px);line-height:1.39;color:#3d4962}
+@media (min-width:640px){
+  .hhpp-lede{max-width:none;white-space:nowrap}
+  .hhpp-hero{--hero-x:calc(1.39 * clamp(16.5px,1.61vw,24.7px))}   /* the lede is one line: sit the heading one line lower, so the gap to the cards is the same as with two */
+}
+
+/* ---------- plan cards ---------- */
+.hhpp-wrap{width:min(1384px,calc(100% - 2 * clamp(16px,4.95vw,76px)));margin:77.1px auto 0;container-type:inline-size}
+.hhpp-plans{--px:min(1px,.07225cqw);display:grid;grid-template-columns:328fr 345fr 325fr 333fr;gap:calc(18.5 * var(--px));align-items:stretch;min-height:calc(518 * var(--px))}
+.hhpp-card{position:relative;display:flex;flex-direction:column;min-width:0;min-height:calc(518 * var(--px));
+  padding:calc(var(--pt) * var(--px)) calc(var(--pr) * var(--px)) calc(25 * var(--px)) calc(var(--pl) * var(--px));
+  border-radius:calc(22 * var(--px));color:#0d1226;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.85),0 0 0 1px rgba(150,162,225,.07),0 calc(18 * var(--px)) calc(42 * var(--px)) calc(-14 * var(--px)) rgba(96,112,200,var(--sh)),0 calc(2 * var(--px)) calc(10 * var(--px)) rgba(120,130,210,.1)}
+/* per card: --pl/--pr padding, --li/--lh list size and line height, --gap between items, --tx text offset, --bml/--bmr button margins, --dc blurb colour, --sh shadow */
+.hhpp-pilot{--pt:29.6;--bf:19.4;--pl:36;--pr:30;--li:17;--lh:20;--gap:15.5;--tx:31;--bml:30;--bmr:19;--dc:#1d2a45;--sh:.26;
+  background:radial-gradient(ellipse 189.4% calc(62*var(--px)) at -44.1% calc(39*var(--px)), rgba(128,96,203,0.019) 0%, rgba(128,96,203,0.018) 15%, rgba(128,96,203,0.015) 30%, rgba(128,96,203,0.012) 45%, rgba(128,96,203,0.008) 60%, rgba(128,96,203,0.004) 75%, rgba(128,96,203,0.001) 90%, rgba(128,96,203,0.000) 100%),
+    radial-gradient(ellipse 122.2% calc(763*var(--px)) at 134.5% calc(-300*var(--px)), rgba(249,235,255,0.999) 0%, rgba(249,235,255,0.954) 15%, rgba(249,235,255,0.827) 30%, rgba(249,235,255,0.635) 45%, rgba(249,235,255,0.409) 60%, rgba(249,235,255,0.191) 75%, rgba(249,235,255,0.036) 90%, rgba(249,235,255,0.000) 100%),#fafbfe}
+.hhpp-feat{--pt:28.1;--bf:20.9;--pl:33.5;--pr:23.5;--li:16.1;--lh:19;--gap:12;--tx:35;--bml:27;--bmr:16;--dc:#101a38;--sh:.22;
+  border:calc(1.5 * var(--px)) solid transparent;
+  background:radial-gradient(ellipse 34% calc(150*var(--px)) at 0% 0%, rgba(214,226,252,.55), rgba(214,226,252,0)),
+    radial-gradient(ellipse 29.8% calc(58*var(--px)) at 66.9% calc(144*var(--px)), rgba(212,226,255,0.385) 0%, rgba(212,226,255,0.368) 15%, rgba(212,226,255,0.319) 30%, rgba(212,226,255,0.245) 45%, rgba(212,226,255,0.158) 60%, rgba(212,226,255,0.074) 75%, rgba(212,226,255,0.014) 90%, rgba(212,226,255,0.000) 100%),
+    radial-gradient(ellipse 122.1% calc(337*var(--px)) at 93.1% calc(640*var(--px)), rgba(230,255,241,0.355) 0%, rgba(230,255,241,0.339) 15%, rgba(230,255,241,0.294) 30%, rgba(230,255,241,0.226) 45%, rgba(230,255,241,0.145) 60%, rgba(230,255,241,0.068) 75%, rgba(230,255,241,0.013) 90%, rgba(230,255,241,0.000) 100%),
+    radial-gradient(ellipse 41.2% calc(50*var(--px)) at 28.0% calc(50*var(--px)), rgba(219,225,245,0.300) 0%, rgba(219,225,245,0.287) 15%, rgba(219,225,245,0.248) 30%, rgba(219,225,245,0.191) 45%, rgba(219,225,245,0.123) 60%, rgba(219,225,245,0.057) 75%, rgba(219,225,245,0.011) 90%, rgba(219,225,245,0.000) 100%),
+    radial-gradient(ellipse 22.3% calc(116*var(--px)) at 97.0% calc(36*var(--px)), rgba(250,162,253,0.334) 0%, rgba(250,162,253,0.319) 15%, rgba(250,162,253,0.276) 30%, rgba(250,162,253,0.212) 45%, rgba(250,162,253,0.137) 60%, rgba(250,162,253,0.064) 75%, rgba(250,162,253,0.012) 90%, rgba(250,162,253,0.000) 100%),
+    radial-gradient(ellipse 27.6% calc(204*var(--px)) at 85.4% calc(32*var(--px)), rgba(202,138,252,0.424) 0%, rgba(202,138,252,0.405) 15%, rgba(202,138,252,0.351) 30%, rgba(202,138,252,0.269) 45%, rgba(202,138,252,0.174) 60%, rgba(202,138,252,0.081) 75%, rgba(202,138,252,0.015) 90%, rgba(202,138,252,0.000) 100%),
+    radial-gradient(ellipse 48.9% calc(145*var(--px)) at 72.7% calc(13*var(--px)), rgba(163,213,254,0.833) 0%, rgba(163,213,254,0.796) 15%, rgba(163,213,254,0.690) 30%, rgba(163,213,254,0.530) 45%, rgba(163,213,254,0.341) 60%, rgba(163,213,254,0.159) 75%, rgba(163,213,254,0.030) 90%, rgba(163,213,254,0.000) 100%),linear-gradient(#fbfbfd,#fbfbfd),linear-gradient(105deg,rgba(168,208,250,.95) 0%,rgba(176,208,246,.85) 45%,rgba(205,200,236,.45) 80%,rgba(205,205,230,.25) 100%);
+  background-clip:padding-box,padding-box,padding-box,padding-box,padding-box,padding-box,padding-box,padding-box,border-box;background-origin:padding-box,padding-box,padding-box,padding-box,padding-box,padding-box,padding-box,padding-box,border-box}
+.hhpp-enterprise{--pt:29.6;--bf:18.8;--pl:31;--pr:29;--li:15.2;--lh:19;--gap:14;--tx:32;--bml:26;--bmr:22;--dc:#212c44;--sh:.14;
+  background:radial-gradient(ellipse 277.8% calc(599*var(--px)) at 192.3% calc(-300*var(--px)), rgba(185,0,61,0.082) 0%, rgba(185,0,61,0.079) 15%, rgba(185,0,61,0.068) 30%, rgba(185,0,61,0.052) 45%, rgba(185,0,61,0.034) 60%, rgba(185,0,61,0.016) 75%, rgba(185,0,61,0.003) 90%, rgba(185,0,61,0.000) 100%),
+    radial-gradient(ellipse 66.5% calc(40*var(--px)) at 24.5% calc(52*var(--px)), rgba(234,235,240,0.121) 0%, rgba(234,235,240,0.116) 15%, rgba(234,235,240,0.100) 30%, rgba(234,235,240,0.077) 45%, rgba(234,235,240,0.050) 60%, rgba(234,235,240,0.023) 75%, rgba(234,235,240,0.004) 90%, rgba(234,235,240,0.000) 100%),#fdfdfe}
+.hhpp-custom{--pt:29.6;--bf:19.8;--pl:36;--pr:30;--li:17.2;--lh:21;--gap:13;--tx:32;--bml:25;--bmr:22;--dc:#1f2a42;--sh:.15;
+  background:radial-gradient(ellipse 35.7% calc(40*var(--px)) at 24.2% calc(54*var(--px)), rgba(248,245,248,1.000) 0%, rgba(248,245,248,0.956) 15%, rgba(248,245,248,0.828) 30%, rgba(248,245,248,0.636) 45%, rgba(248,245,248,0.410) 60%, rgba(248,245,248,0.191) 75%, rgba(248,245,248,0.036) 90%, rgba(248,245,248,0.000) 100%),
+    radial-gradient(ellipse 198.4% calc(443*var(--px)) at 121.8% calc(-201*var(--px)), rgba(243,235,255,0.812) 0%, rgba(243,235,255,0.776) 15%, rgba(243,235,255,0.673) 30%, rgba(243,235,255,0.517) 45%, rgba(243,235,255,0.333) 60%, rgba(243,235,255,0.156) 75%, rgba(243,235,255,0.029) 90%, rgba(243,235,255,0.000) 100%),#fdfcfe}
+/* hover: the card floats up a little and its shadow deepens (mouse devices only; no movement if the visitor prefers reduced motion) */
+.hhpp-card{transition:box-shadow .35s ease,transform .35s cubic-bezier(.2,.8,.2,1)}
+@media (hover:hover){
+  .hhpp-card:hover{z-index:2;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.9),0 0 0 1px rgba(150,162,225,.12),0 calc(30 * var(--px)) calc(58 * var(--px)) calc(-16 * var(--px)) rgba(86,104,205,calc(var(--sh) + .16)),0 calc(8 * var(--px)) calc(22 * var(--px)) calc(-6 * var(--px)) rgba(96,112,200,.2)}
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+  .hhpp-card:hover{transform:translateY(calc(-7 * var(--px)))}
+}
+.hhpp-name{margin:0;font-size:calc(35.3 * var(--px));line-height:calc(40 * var(--px));font-weight:760;letter-spacing:0;color:#0b1033}
+.hhpp-desc{margin:calc(15.4 * var(--px)) 0 0;font-size:calc(18.4 * var(--px));line-height:calc(23.5 * var(--px));font-weight:450;color:var(--dc)}
+.hhpp-list{display:grid;gap:calc(var(--gap) * var(--px));margin:calc(26 * var(--px)) 0 calc(24 * var(--px));padding:calc(24 * var(--px)) 0 0;list-style:none;border-top:1px solid rgba(110,120,170,.17);
+  font-size:calc(var(--li) * var(--px));line-height:calc(var(--lh) * var(--px));font-weight:500;color:#080b1c}
+.hhpp-list li{position:relative;white-space:nowrap;margin-right:calc(-22 * var(--px));padding-left:calc(var(--tx) * var(--px))}
+.hhpp-list li::before{content:"";position:absolute;left:calc(-1 * var(--px));top:calc((var(--lh) - 17) / 2 * var(--px));width:calc(17 * var(--px));height:calc(17 * var(--px));background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17' fill='none' stroke='%238e98b2' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8.5' cy='8.5' r='7.7'/%3E%3Cpath d='m5.2 8.8 2.4 2.4 4.3-4.7'/%3E%3C/svg%3E")}
+.hhpp-cta{display:flex;align-items:center;justify-content:center;margin:auto calc((var(--bmr) - var(--pr)) * var(--px)) 0 calc((var(--bml) - var(--pl)) * var(--px));height:calc(51 * var(--px));border-radius:999px;font-size:calc(var(--bf) * var(--px));font-weight:660;line-height:1;color:#03050e;text-decoration:none;white-space:nowrap;
+  background:linear-gradient(180deg,#eff0f4,#ebedf4);transition:filter .2s ease,transform .2s ease}
+.hhpp-feat .hhpp-cta{background:linear-gradient(90deg,#cfe7fe 0%,#cfeefd 20%,#cff5f7 50%,#d1fbe9 78%,#d8fdde 100%);box-shadow:inset 0 calc(-7 * var(--px)) calc(12 * var(--px)) calc(-8 * var(--px)) rgba(110,195,255,.28)}
+.hhpp-cta:hover{filter:brightness(.97) saturate(1.05)}
+.hhpp-cta:focus-visible{outline:2px solid #4f7df0;outline-offset:3px}
+
+/* "Most Popular" badge and the particle corner on the Business card */
+.hhpp-badge{position:absolute;z-index:2;top:calc(-22.3 * var(--px));right:calc(35.5 * var(--px));display:flex;align-items:center;justify-content:center;width:calc(127 * var(--px));height:calc(33 * var(--px));border-radius:999px;
+  background:linear-gradient(180deg,#323233,#232324);color:#fff;font-size:calc(16.5 * var(--px));font-weight:500;line-height:1;white-space:nowrap;transform:rotate(-2.3deg);
+  box-shadow:0 calc(9 * var(--px)) calc(20 * var(--px)) calc(-2 * var(--px)) rgba(28,36,100,.55),inset 0 1px 0 rgba(255,255,255,.12)}
+.hhpp-dust{position:absolute;z-index:1;top:0;right:0;width:calc(232 * var(--px));height:calc(220 * var(--px));background:url(/assets/pricing/particles.svg?v=3) 100% 0/100% 100% no-repeat;pointer-events:none}
+/* the specks twinkle and drift (the animation lives in particles.svg); visitors who prefer reduced motion get the still copy */
+@media (prefers-reduced-motion:reduce){.hhpp-dust{background-image:url(/assets/pricing/particles-still.svg?v=1)}}
+
+.hhpp-msg{margin:0;padding:80px 16px;text-align:center;font-size:18px;color:#3d4962}
+
+/* ---------- smaller screens ---------- */
+@media (max-width:1239px){
+  .hhpp-plans{--px:1px;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 20px;min-height:0}
+  .hhpp-card{min-height:calc(518 * var(--px))}
+  .hhpp-wrap{width:min(760px,calc(100% - 48px))}
+  .hhpp-glow,.hhpp-rings{-webkit-mask-image:linear-gradient(#000 calc(100% - 140px),transparent);mask-image:linear-gradient(#000 calc(100% - 140px),transparent)}
+}
+@media (max-width:719px){
+  .hhpp-hero{--hero-pt:96px}
+  .hhpp-plans{grid-template-columns:minmax(0,1fr);gap:34px}
+  .hhpp-wrap{width:min(440px,calc(100% - 32px))}
+  .hhpp-card{min-height:0;padding-bottom:24px}
+  .hhpp-list li{white-space:normal;margin-right:0}
+  .hhpp-cta{margin-top:24px}
+  .hhpp-main{padding-bottom:72px}
+}

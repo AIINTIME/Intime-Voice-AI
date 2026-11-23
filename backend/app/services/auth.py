@@ -1,0 +1,367 @@
+"""Login: passwords, access/refresh tokens, and one-account-per-email identity linking.
+
+How a session works
+  * `access` token  — a short-lived JWT (30 min by default) sent as `Authorization: Bearer ...`.
+  * `refresh` token — a longer-lived JWT whose `jti` is a row in `refresh_tokens`. The app swaps it for a
+    fresh pair shortly before/after the access token expires (rotation: every use revokes the old one).
+    Presenting an already-used refresh token revokes the whole family — it means a copy leaked.
+
+How accounts stay unique (this is what makes "Sign in with Google" land on the same account later)
+  The email, lower-cased, is the identity of a person (`users.email`, unique). Password login looks the
+  user up by it. A Google login calls `resolve_user_for_identity(...)`, which matches an existing
+  (provider, subject) first, then falls back to the user with the same *verified* email and links to it —
+  so email+password and Google with the same address are one account, not two.
+"""
+
+import base64
+import hashlib
+import hmac
+import re
+import secrets
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+
+import jwt
+from fastapi import Depends, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.database import get_db
+from app.models.user import ROLE_ADMIN, ROLE_SUPER_ADMIN, ROLE_USER, ROLES, AuthIdentity, RefreshToken, User
+
+ROLE_LABELS = {ROLE_SUPER_ADMIN: "Super Admin", ROLE_ADMIN: "Admin", ROLE_USER: "User"}
+
+MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_LENGTH = 128  # scrypt cost grows with input; also stops absurd payloads
+# A just-rotated refresh token presented again within this window is a benign race (two tabs refreshing at
+# once), not theft: it is refused but does not burn the whole session.
+REUSE_GRACE = timedelta(seconds=15)
+
+_EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+
+
+class AuthError(Exception):
+    """A login-flow failure whose message is safe to show the user."""
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _aware(dt: datetime) -> datetime:
+    """Postgres hands back tz-aware datetimes; SQLite (tests) hands back naive UTC ones."""
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+# ---------- email / password ----------
+
+def normalize_email(email: str) -> str:
+    return email.strip().lower()
+
+
+def is_valid_email(email: str) -> bool:
+    return bool(_EMAIL_RE.match(email)) and len(email) <= 254
+
+
+def check_password_strength(password: str) -> None:
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise AuthError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters.")
+    if len(password) > MAX_PASSWORD_LENGTH:
+        raise AuthError(f"Password must be at most {MAX_PASSWORD_LENGTH} characters.")
+
+
+# scrypt (stdlib) rather than a third-party hasher: memory-hard, no extra dependency to keep patched.
+_SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2**14, 8, 1
+
+
+def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
+    return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, maxmem=128 * 1024 * 1024, dklen=32)
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = _scrypt(password, salt, _SCRYPT_N, _SCRYPT_R, _SCRYPT_P)
+    b64 = lambda b: base64.b64encode(b).decode()  # noqa: E731
+    return f"scrypt${_SCRYPT_N}${_SCRYPT_R}${_SCRYPT_P}${b64(salt)}${b64(digest)}"
+
+
+def verify_password(password: str, stored: str | None) -> bool:
+    if not stored:
+        return False
+    try:
+        scheme, n, r, p, salt_b64, digest_b64 = stored.split("$")
+        if scheme != "scrypt":
+            return False
+        expected = base64.b64decode(digest_b64)
+        actual = _scrypt(password, base64.b64decode(salt_b64), int(n), int(r), int(p))
+    except (ValueError, TypeError):
+        return False
+    return hmac.compare_digest(actual, expected)
+
+
+# Verified against when the email is unknown, so "no such user" costs the same time as "wrong password".
+_DUMMY_HASH = hash_password("not-a-real-password")
+
+
+def burn_password_check(password: str) -> None:
+    verify_password(password, _DUMMY_HASH)
+
+
+# ---------- tokens ----------
+
+def _secret() -> str:
+    secret = settings.jwt_secret
+    if not secret or len(secret) < 32:
+        # A weak/missing signing key would make every token forgeable, so refuse to issue any.
+        raise HTTPException(status_code=503, detail="Login is not configured on the server (JWT_SECRET must be set, 32+ characters).")
+    return secret
+
+
+@dataclass
+class TokenPair:
+    access_token: str
+    refresh_token: str
+    expires_in: int  # access token lifetime, seconds
+    refresh_id: uuid.UUID  # the refresh_tokens row backing refresh_token
+
+
+def _encode(claims: dict) -> str:
+    return jwt.encode(claims, _secret(), algorithm=settings.jwt_algorithm)
+
+
+def _decode(token: str, expected_type: str) -> dict:
+    try:
+        claims = jwt.decode(token, _secret(), algorithms=[settings.jwt_algorithm], options={"require": ["exp", "sub", "typ"]})
+    except jwt.ExpiredSignatureError:
+        raise AuthError("Your session has expired. Please log in again.")
+    except jwt.InvalidTokenError:
+        raise AuthError("Invalid token.")
+    if claims.get("typ") != expected_type:
+        raise AuthError("Invalid token.")
+    return claims
+
+
+def issue_tokens(db: Session, user: User, *, family_id: uuid.UUID | None = None, request: Request | None = None) -> TokenPair:
+    now = utcnow()
+    access_ttl = timedelta(minutes=settings.access_token_minutes)
+    refresh_exp = now + timedelta(days=settings.refresh_token_days)
+
+    row = RefreshToken(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        family_id=family_id or uuid.uuid4(),
+        expires_at=refresh_exp,
+        user_agent=(request.headers.get("user-agent") or "")[:300] if request else None,
+        ip=request.client.host if request and request.client else None,
+    )
+    db.add(row)
+    db.flush()
+
+    access = _encode({"sub": str(user.id), "typ": "access", "iat": now, "exp": now + access_ttl})
+    refresh = _encode({"sub": str(user.id), "typ": "refresh", "jti": str(row.id), "fam": str(row.family_id), "iat": now, "exp": refresh_exp})
+    return TokenPair(access_token=access, refresh_token=refresh, expires_in=int(access_ttl.total_seconds()), refresh_id=row.id)
+
+
+def rotate_refresh_token(db: Session, refresh_token: str, request: Request | None = None) -> tuple[User, TokenPair]:
+    """Exchange a refresh token for a new pair (the old one is revoked). Raises AuthError if unusable."""
+    claims = _decode(refresh_token, "refresh")
+    try:
+        jti = uuid.UUID(claims["jti"])
+    except (KeyError, ValueError):
+        raise AuthError("Invalid token.")
+
+    row = db.get(RefreshToken, jti)
+    if row is None or str(row.user_id) != claims["sub"]:
+        raise AuthError("Invalid token.")
+
+    now = utcnow()
+    if row.revoked_at is not None:
+        if row.replaced_by is not None and now - _aware(row.revoked_at) > REUSE_GRACE:
+            # An old token was replayed well after being rotated: assume it leaked, end the whole session.
+            revoke_family(db, row.family_id)
+            db.commit()
+        raise AuthError("Your session has expired. Please log in again.")
+    if _aware(row.expires_at) <= now:
+        raise AuthError("Your session has expired. Please log in again.")
+
+    user = db.get(User, row.user_id)
+    if user is None or not user.is_active:
+        raise AuthError("Your session has expired. Please log in again.")
+
+    pair = issue_tokens(db, user, family_id=row.family_id, request=request)
+    row.revoked_at = now
+    row.replaced_by = pair.refresh_id
+    return user, pair
+
+
+def revoke_family(db: Session, family_id: uuid.UUID) -> None:
+    db.execute(
+        update(RefreshToken).where(RefreshToken.family_id == family_id, RefreshToken.revoked_at.is_(None)).values(revoked_at=utcnow())
+    )
+
+
+def revoke_all_for_user(db: Session, user_id: uuid.UUID) -> None:
+    db.execute(update(RefreshToken).where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None)).values(revoked_at=utcnow()))
+
+
+def revoke_refresh_token(db: Session, refresh_token: str) -> None:
+    """Logout. Quietly does nothing for a token that is already invalid — logging out must never fail."""
+    try:
+        claims = _decode(refresh_token, "refresh")
+        row = db.get(RefreshToken, uuid.UUID(claims["jti"]))
+    except (AuthError, KeyError, ValueError):
+        return
+    if row is not None:
+        revoke_family(db, row.family_id)
+
+
+# ---------- users ----------
+
+def get_user_by_email(db: Session, email: str) -> User | None:
+    return db.scalar(select(User).where(User.email == normalize_email(email)))
+
+
+def _default_role_for_new_user() -> str:
+    # Every new account (sign-up form or first Google login) is a plain User. Admin accounts (the tenant dashboard)
+    # and Super Admins are set by hand for now: scripts/create_user.py, or an update on users.role.
+    return ROLE_USER
+
+
+def create_password_user(db: Session, *, email: str, name: str, password: str, role: str | None = None) -> User:
+    email = normalize_email(email)
+    if not is_valid_email(email):
+        raise AuthError("Enter a valid email address.")
+    if not name.strip():
+        raise AuthError("Enter your name.")
+    check_password_strength(password)
+    if role is not None and role not in ROLES:
+        raise AuthError(f"Unknown role '{role}'.")
+    if get_user_by_email(db, email) is not None:
+        raise AuthError("An account with this email already exists.")
+    user = User(email=email, name=name.strip(), password_hash=hash_password(password), role=role or _default_role_for_new_user())
+    db.add(user)
+    db.flush()
+    return user
+
+
+def authenticate_password(db: Session, email: str, password: str) -> User:
+    """Return the user for a correct email+password, else raise the same generic error for every failure."""
+    user = get_user_by_email(db, email)
+    if user is None or not user.password_hash:
+        burn_password_check(password)
+        raise AuthError("Invalid email or password.")
+    if not verify_password(password, user.password_hash) or not user.is_active:
+        raise AuthError("Invalid email or password.")
+    return user
+
+
+def resolve_user_for_identity(
+    db: Session,
+    *,
+    provider: str,
+    subject: str,
+    email: str,
+    email_verified: bool,
+    name: str | None = None,
+    avatar_url: str | None = None,
+) -> User:
+    """Find or create the account for a provider login (the entry point for "Sign in with Google").
+
+    Order matters:
+      1. The (provider, subject) is already linked -> that user. Email changes at the provider don't matter.
+      2. Otherwise the provider must vouch for the email (`email_verified`); an unverified email could be
+         anyone's, and trusting it would let a stranger sign in to someone else's account.
+      3. A user with that email already exists (e.g. signed up with a password) -> link to THAT account.
+         This is the "same email = same account" rule.
+      4. Otherwise create a new, password-less user.
+    """
+    email = normalize_email(email)
+
+    identity = db.scalar(select(AuthIdentity).where(AuthIdentity.provider == provider, AuthIdentity.provider_subject == subject))
+    if identity is not None:
+        user = db.get(User, identity.user_id)
+        if user is None or not user.is_active:
+            raise AuthError("This account is disabled.")
+        identity.last_used_at = utcnow()
+        return user
+
+    if not email_verified or not is_valid_email(email):
+        raise AuthError("Your email address is not verified with this provider.")
+
+    user = get_user_by_email(db, email)
+    if user is not None:
+        if not user.is_active:
+            raise AuthError("This account is disabled.")
+        if user.email_verified_at is None:
+            # The password on this account was set by whoever registered the address, and nobody ever proved
+            # they own it. Now the real owner has proven it via the provider, so that password can't be
+            # trusted (it may have been planted in advance): drop it and end any session it opened.
+            user.password_hash = None
+            revoke_all_for_user(db, user.id)
+            user.email_verified_at = utcnow()
+        if not user.name and name:
+            user.name = name
+        if not user.avatar_url and avatar_url:
+            user.avatar_url = avatar_url
+    else:
+        user = User(
+            email=email,
+            name=(name or email.split("@")[0]).strip(),
+            avatar_url=avatar_url,
+            password_hash=None,
+            role=_default_role_for_new_user(),
+            email_verified_at=utcnow(),
+        )
+        db.add(user)
+        db.flush()
+
+    db.add(AuthIdentity(user_id=user.id, provider=provider, provider_subject=subject, email=email, last_used_at=utcnow()))
+    db.flush()
+    return user
+
+
+def linked_providers(db: Session, user_id: uuid.UUID) -> list[str]:
+    return sorted(db.scalars(select(AuthIdentity.provider).where(AuthIdentity.user_id == user_id)).all())
+
+
+# ---------- request dependencies ----------
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+def _unauthorized(detail: str) -> HTTPException:
+    return HTTPException(status_code=401, detail=detail, headers={"WWW-Authenticate": "Bearer"})
+
+
+def get_current_user(
+    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: Session = Depends(get_db),
+) -> User:
+    """Dependency: the logged-in user from the `Authorization: Bearer <access token>` header, or 401."""
+    if creds is None:
+        raise _unauthorized("Not authenticated.")
+    try:
+        claims = _decode(creds.credentials, "access")
+        user = db.get(User, uuid.UUID(claims["sub"]))
+    except (AuthError, ValueError) as e:
+        raise _unauthorized(str(e) if isinstance(e, AuthError) else "Invalid token.")
+    if user is None or not user.is_active:
+        raise _unauthorized("Not authenticated.")
+    return user
+
+
+def require_roles(*allowed: str):
+    """Dependency factory for role-restricted endpoints:  Depends(require_roles("super_admin", "admin")).
+
+    Nothing uses it yet — every role currently has full access. It is here so tightening a route later is
+    one line, with the three roles already stored on every user."""
+
+    def dependency(user: User = Depends(get_current_user)) -> User:
+        if user.role not in allowed:
+            raise HTTPException(status_code=403, detail="You don't have permission to do that.")
+        return user
+
+    return dependency

@@ -1,12 +1,15 @@
+import asyncio
+import logging
 import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
-from app.models.knowledge import KnowledgeChunk, KnowledgeCollection, KnowledgeDocument
+from app.models.knowledge import AgentKnowledgeBase, KnowledgeBase, KnowledgeDocument
 from app.providers.errors import ProviderNotConfigured
 from app.schemas.knowledge import (
     CollectionCreate,
@@ -18,15 +21,33 @@ from app.schemas.knowledge import (
     RetrievalResponse,
     RetrievedChunkOut,
 )
-from app.services import storage
+from app.services import storage, vector_store
 from app.services.chunking import chunk_text
-from app.services.embeddings import embed_query, embed_texts
-from app.services.text_extraction import UnsupportedFileType, extract_pages
+from app.services.kb_retrieval import search_collection
+from app.services.text_extraction import UnreadableFile, UnsupportedFileType, extract_pages
+
+logger = logging.getLogger("knowledge")
 
 router = APIRouter(prefix="/api/kb", tags=["knowledge-base"])
 
 
-def _collection_stats(db: Session, collection: KnowledgeCollection) -> tuple[int, str, datetime]:
+def _store_error(action: str, exc: Exception) -> HTTPException:
+    """A readable error for a Pinecone / vector-store failure, instead of a bare 500 with no reason."""
+    if isinstance(exc, ProviderNotConfigured):
+        return HTTPException(status_code=503, detail="The knowledge base search service (Pinecone) is not configured on the server.")
+    reason = " ".join(str(exc).split())[:200] or type(exc).__name__
+    return HTTPException(status_code=502, detail=f"The knowledge base search service rejected the {action}: {reason}")
+
+
+def _chunk_id_prefix(document_id: uuid.UUID) -> str:
+    """Every Pinecone chunk id for a document starts with this. Deriving ids from the document is
+    what lets a document's chunks be deleted without a Postgres ledger of them — so upload and
+    delete MUST build the id the same way, hence the single helper. `#` is Pinecone's documented
+    prefix separator."""
+    return f"{document_id}#"
+
+
+def _collection_stats(db: Session, collection: KnowledgeBase) -> tuple[int, str, datetime]:
     docs = db.scalars(select(KnowledgeDocument).where(KnowledgeDocument.collection_id == collection.id)).all()
     document_count = len(docs)
     embedding_status = "syncing" if any(d.status == "indexing" for d in docs) else "synced"
@@ -34,7 +55,7 @@ def _collection_stats(db: Session, collection: KnowledgeCollection) -> tuple[int
     return document_count, embedding_status, last_synced_at
 
 
-def _to_collection_out(db: Session, collection: KnowledgeCollection) -> CollectionOut:
+def _to_collection_out(db: Session, collection: KnowledgeBase) -> CollectionOut:
     document_count, embedding_status, last_synced_at = _collection_stats(db, collection)
     return CollectionOut(
         id=collection.id,
@@ -61,16 +82,16 @@ def _to_document_out(doc: KnowledgeDocument) -> DocumentOut:
 
 @router.get("/collections", response_model=CollectionListResponse)
 def list_collections(client: str | None = None, db: Session = Depends(get_db)):
-    stmt = select(KnowledgeCollection)
+    stmt = select(KnowledgeBase)
     if client:
-        stmt = stmt.where(KnowledgeCollection.client == client)
-    collections = db.scalars(stmt.order_by(KnowledgeCollection.updated_at.desc())).all()
+        stmt = stmt.where(KnowledgeBase.client == client)
+    collections = db.scalars(stmt.order_by(KnowledgeBase.updated_at.desc())).all()
     return CollectionListResponse(collections=[_to_collection_out(db, c) for c in collections])
 
 
 @router.post("/collections", response_model=CollectionOut, status_code=201)
 def create_collection(payload: CollectionCreate, db: Session = Depends(get_db)):
-    collection = KnowledgeCollection(name=payload.name, client=payload.client)
+    collection = KnowledgeBase(name=payload.name, client=payload.client)
     db.add(collection)
     db.commit()
     db.refresh(collection)
@@ -79,7 +100,7 @@ def create_collection(payload: CollectionCreate, db: Session = Depends(get_db)):
 
 @router.get("/collections/{collection_id}", response_model=CollectionDetailOut)
 def get_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
-    collection = db.get(KnowledgeCollection, collection_id)
+    collection = db.get(KnowledgeBase, collection_id)
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
@@ -95,29 +116,69 @@ def get_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
 
 @router.delete("/collections/{collection_id}", status_code=204)
 def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
-    collection = db.get(KnowledgeCollection, collection_id)
+    collection = db.get(KnowledgeBase, collection_id)
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
-    doc_ids = db.scalars(select(KnowledgeDocument.id).where(KnowledgeDocument.collection_id == collection_id)).all()
-    if doc_ids:
-        db.query(KnowledgeChunk).filter(KnowledgeChunk.document_id.in_(doc_ids)).delete(synchronize_session=False)
-        db.query(KnowledgeDocument).filter(KnowledgeDocument.id.in_(doc_ids)).delete(synchronize_session=False)
-    db.delete(collection)
-    db.commit()
+    # Agents that use this collection hold a row in agent_knowledge_bases that points at it with no cascade, so the
+    # database refused to delete the collection (a 500) and it reappeared on refresh. Detach the agents first.
+    linked_agents = db.scalars(select(AgentKnowledgeBase.agent_id).where(AgentKnowledgeBase.collection_id == collection_id)).all()
+    if linked_agents:
+        logger.info("KB_COLLECTION_DELETE detaching %d agent(s) from collection %s: %s", len(linked_agents), collection_id, [str(a) for a in linked_agents])
+        db.execute(delete(AgentKnowledgeBase).where(AgentKnowledgeBase.collection_id == collection_id))
+
+    docs = db.scalars(select(KnowledgeDocument).where(KnowledgeDocument.collection_id == collection_id)).all()
+    if docs:
+        # Each collection has its own Pinecone namespace (str(collection_id)) — delete each
+        # document's own id prefix within that namespace, never the whole namespace in one call,
+        # so a partial failure can't wipe more than the specific document it failed on.
+        for doc in docs:
+            try:
+                vector_store.delete_by_prefix(_chunk_id_prefix(doc.id), namespace=str(collection_id))
+            except Exception:
+                logger.exception(
+                    "Pinecone delete failed for document %s in collection %s — Postgres rows still removed",
+                    doc.id,
+                    collection_id,
+                )
+            storage.delete_kb_document(doc.storage_url)
+        db.query(KnowledgeDocument).filter(KnowledgeDocument.id.in_([d.id for d in docs])).delete(synchronize_session=False)
+    try:
+        db.delete(collection)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        logger.exception("KB_COLLECTION_DELETE_FAILED collection=%s", collection_id)
+        raise HTTPException(status_code=409, detail="This collection could not be deleted because something still depends on it. Try again, or contact support.") from exc
     return None
 
 
 @router.post("/collections/{collection_id}/documents", response_model=DocumentOut, status_code=201)
 async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...), db: Session = Depends(get_db)):
     """Real upload → extract → chunk → embed pipeline (synchronous — Phase 1 has no background
-    job queue, so this request blocks until indexing finishes or fails)."""
-    collection = db.get(KnowledgeCollection, collection_id)
+    job queue, so this request blocks until indexing finishes or fails). Pinecone embeds the text
+    itself (llama-text-embed-v2, see vector_store.py).
+
+    A file that cannot be read (wrong type, damaged, scanned PDF, too big) is refused up front with a
+    clear message and leaves no row behind. Only a failure of the search service itself leaves a
+    "failed" row."""
+    collection = db.get(KnowledgeBase, collection_id)
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
-    data = await file.read()
+    max_bytes = settings.kb_max_upload_mb * 1024 * 1024
+    data = await file.read(max_bytes + 1)  # one byte over the cap is enough to know it is too big
+    if len(data) > max_bytes:
+        raise HTTPException(status_code=413, detail=f"This file is larger than the {settings.kb_max_upload_mb} MB limit.")
     filename = file.filename or "upload"
+
+    try:
+        # CPU-bound (PDF, spreadsheets), so off the event loop: other requests keep being served meanwhile.
+        pages = await asyncio.to_thread(extract_pages, filename, file.content_type or "", data)
+    except UnsupportedFileType as exc:
+        raise HTTPException(status_code=415, detail=str(exc)) from exc
+    except UnreadableFile as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     document = KnowledgeDocument(
         collection_id=collection_id,
@@ -132,28 +193,47 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
 
     try:
         document.storage_url = storage.save_kb_document(document.id, filename, data)
-        pages = extract_pages(filename, file.content_type or "", data)
+    except Exception as exc:
+        logger.exception("KB_UPLOAD_STORAGE_FAILED document=%s file=%s", document.id, filename)
+        document.status = "failed"
+        db.commit()
+        reason = " ".join(str(exc).split())[:200] or type(exc).__name__
+        raise HTTPException(status_code=502, detail=f"The file could not be saved to storage: {reason}") from exc
 
+    try:
         chunk_records: list[tuple[str, int | None]] = []
         for page_index, page_text in enumerate(pages):
             for chunk in chunk_text(page_text):
                 chunk_records.append((chunk, page_index + 1 if len(pages) > 1 else None))
 
         if chunk_records:
-            embeddings = embed_texts([c[0] for c in chunk_records])
-            for (content, page), embedding in zip(chunk_records, embeddings):
-                db.add(KnowledgeChunk(document_id=document.id, content=content, page=page, embedding=embedding))
+            # Text + vector live in Pinecone (server-side embedding, see vector_store.py) and
+            # nothing about a chunk is mirrored into Postgres. Ids are derived from the owning
+            # document rather than random, so a document's chunks can be found again (and deleted)
+            # by id prefix alone — that is what replaces the old knowledge_chunks ledger table.
+            # `page` rides along as metadata since there is no longer a row to hold it.
+            pinecone_records = []
+            for chunk_index, (content, page) in enumerate(chunk_records):
+                record = {
+                    "_id": f"{_chunk_id_prefix(document.id)}{chunk_index}",
+                    "text": content,
+                    "source": filename,
+                    "chunk_index": chunk_index,
+                }
+                if page is not None:
+                    record["page"] = page
+                pinecone_records.append(record)
+            # Namespaced per collection so one client's documents are never visible to a search
+            # scoped to a different collection (see vector_store.py's namespace support).
+            await asyncio.to_thread(vector_store.upsert, pinecone_records, namespace=str(collection_id))
 
         document.status = "indexed"
         db.commit()
-    except (UnsupportedFileType, ProviderNotConfigured):
+    except Exception as exc:
+        logger.exception("KB_UPLOAD_FAILED document=%s collection=%s file=%s", document.id, collection_id, filename)
         document.status = "failed"
         db.commit()
-        raise
-    except Exception:
-        document.status = "failed"
-        db.commit()
-        raise
+        raise _store_error("upload", exc) from exc
 
     db.refresh(document)
     return _to_document_out(document)
@@ -165,7 +245,11 @@ def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db)):
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
 
-    db.query(KnowledgeChunk).filter(KnowledgeChunk.document_id == document_id).delete(synchronize_session=False)
+    try:
+        vector_store.delete_by_prefix(_chunk_id_prefix(document_id), namespace=str(document.collection_id))
+    except Exception:
+        logger.exception("Pinecone delete failed for document %s — Postgres rows still removed", document_id)
+    storage.delete_kb_document(document.storage_url)
     db.delete(document)
     db.commit()
     return None
@@ -175,33 +259,13 @@ def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db)):
 def retrieve(collection_id: uuid.UUID, payload: RetrievalRequest, db: Session = Depends(get_db)):
     """Real vector similarity search — replaces the old mockRetrieval() which returned the
     same 4 hardcoded chunks regardless of query."""
-    collection = db.get(KnowledgeCollection, collection_id)
+    collection = db.get(KnowledgeBase, collection_id)
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
-    if not payload.query.strip():
-        return RetrievalResponse(results=[])
-
-    query_embedding = embed_query(payload.query)
-
-    distance = KnowledgeChunk.embedding.cosine_distance(query_embedding)
-    stmt = (
-        select(KnowledgeChunk, KnowledgeDocument, distance.label("distance"))
-        .join(KnowledgeDocument, KnowledgeChunk.document_id == KnowledgeDocument.id)
-        .where(KnowledgeDocument.collection_id == collection_id)
-        .where(KnowledgeChunk.embedding.isnot(None))
-        .order_by(distance)
-        .limit(payload.top_k)
-    )
-    rows = db.execute(stmt).all()
-
-    results = [
-        RetrievedChunkOut(
-            id=chunk.id,
-            text=chunk.content,
-            source=f"{doc.filename} · p.{chunk.page}" if chunk.page else doc.filename,
-            score=max(0.0, 1 - dist),
-        )
-        for chunk, doc, dist in rows
-    ]
-    return RetrievalResponse(results=results)
+    try:
+        results = search_collection(db, collection_id, payload.query, top_k=payload.top_k)
+    except Exception as exc:
+        logger.exception("KB_RETRIEVE_FAILED collection=%s", collection_id)
+        raise _store_error("search", exc) from exc
+    return RetrievalResponse(results=[RetrievedChunkOut(**r) for r in results])

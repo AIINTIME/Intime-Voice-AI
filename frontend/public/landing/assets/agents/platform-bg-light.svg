@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1670 934" fill="none" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="left" gradientUnits="userSpaceOnUse" gradientTransform="matrix(750 0 0 684 0 250)" x2="1" y2="1"><stop stop-color="#c7d8ff"/><stop offset="1" stop-color="#edf6ff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="vertical-fade" x2="0" y2="1"><stop offset=".25" stop-color="#fff"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="horizontal-fade" gradientUnits="userSpaceOnUse" x1="420" x2="1080"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="fade-down"><path d="M0 0h1670v934H0Z" fill="url(#vertical-fade)"/></mask>
+    <mask id="fade-across"><path d="M0 0h1670v934H0Z" fill="url(#horizontal-fade)"/></mask>
+  </defs>
+  <!-- Continue every crest with a curve beyond the fade, so no closing edge is visible. -->
+  <g mask="url(#fade-down)"><g mask="url(#fade-across)">
+    <path d="M0 250C80 246 100 308 176 268S337 272 407 335 510 412 693 393 1020 445 1230 512 1520 590 1670 606V934H0Z" fill="url(#left)" opacity=".58"/>
+    <path d="M0 331C101 258 137 319 214 353S314 393 408 378 650 425 850 462 1320 566 1670 670V934H0Z" fill="url(#left)" opacity=".5"/>
+    <path d="M0 415C102 322 144 365 231 411S375 461 477 425 770 486 990 531 1440 650 1670 728V934H0Z" fill="url(#left)" opacity=".48"/>
+  </g></g>
+</svg>

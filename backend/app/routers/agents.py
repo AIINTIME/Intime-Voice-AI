@@ -1,12 +1,18 @@
+import json
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from livekit import api
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.config import LIVEKIT_AGENT_NAME, settings
 from app.database import get_db
 from app.models.agent import Agent
 from app.models.call import Call
+from app.models.knowledge import AgentKnowledgeBase, KnowledgeBase
+from app.models.playground_session import PlaygroundSession
 from app.schemas.agent import (
     AgentAnalyticsOut,
     AgentCreate,
@@ -15,14 +21,46 @@ from app.schemas.agent import (
     AgentStatusUpdate,
     AgentUpdate,
 )
+from app.schemas.agent_version import (
+    AgentVersionDetail,
+    AgentVersionListResponse,
+    AgentVersionSummary,
+    PublishVersionRequest,
+    TestCallTokenResponse,
+    TestChatRequest,
+    TestChatResponse,
+)
+from app.schemas.playground_session import (
+    PlaygroundSessionListResponse,
+    PlaygroundSessionOut,
+    PlaygroundSessionSummary,
+)
+from app.services import agent_versions, livekit_dispatch
+from app.services.test_reply import generate_test_reply
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
 
 
-def _to_agent_out(agent: Agent) -> AgentOut:
+def _auto_select_realtime_engine(stt_primary: str | None, stt_fallback: str | None) -> str:
+    """LiveKit is the platform's only calling engine — the previous "custom" engine this used to
+    be able to fall back to (when an STT provider had no LiveKit plugin) has been removed, so
+    there's nowhere else to route a call regardless of provider choice. Kept as a real function
+    (not inlined) so the write site stays obvious if a future STT provider without a LiveKit
+    implementation needs a real decision (write a plugin, as was done for Smallest AI's Pulse —
+    see app/livekit/smallest_stt.py — or reject that combination here at save time)."""
+    return "livekit"
+
+
+def _to_agent_out(db: Session, agent: Agent) -> AgentOut:
     out = AgentOut.model_validate(agent)
-    out.latest_draft_version = f"v{agent.live_version}"
-    out.current_published_version = f"v{agent.live_version}" if agent.published_at else None
+    next_version = (agent.live_version or 0) + 1
+    out.latest_draft_version = f"v{next_version}"
+    out.current_published_version = f"v{agent.live_version}" if agent.published_at and agent.live_version else None
+    out.knowledge_collection_ids = list(
+        db.scalars(
+            select(AgentKnowledgeBase.collection_id).where(AgentKnowledgeBase.agent_id == agent.id)
+        )
+    )
     return out
 
 
@@ -35,7 +73,7 @@ def list_agents(
     page_size: int = Query(default=50, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
-    stmt = select(Agent)
+    stmt = select(Agent).where(Agent.deleted_at.is_(None))
     if client:
         stmt = stmt.where(Agent.client == client)
     if status:
@@ -48,28 +86,56 @@ def list_agents(
     agents = db.scalars(stmt).all()
 
     return AgentListResponse(
-        agents=[_to_agent_out(a) for a in agents],
+        agents=[_to_agent_out(db, a) for a in agents],
         total=total,
         page=page,
         page_size=page_size,
     )
 
 
+@router.get("/languages", response_model=list[str])
+def list_agent_languages(db: Session = Depends(get_db)):
+    """Real, distinct Agent.primary_language values actually set by someone in the builder —
+    powers the Executive Dashboard's language filter dropdown. Returns an empty list until at
+    least one agent has a language configured (see basic-settings-tab.tsx's Primary Language
+    field); never a hardcoded guess at what languages "should" exist."""
+    values = db.scalars(
+        select(Agent.primary_language)
+        .where(Agent.deleted_at.is_(None), Agent.primary_language.is_not(None))
+        .distinct()
+    ).all()
+    return sorted(values)
+
+
 @router.get("/{agent_id}", response_model=AgentOut)
 def get_agent(agent_id: uuid.UUID, db: Session = Depends(get_db)):
     agent = db.get(Agent, agent_id)
-    if not agent:
+    if not agent or agent.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Agent not found")
-    return _to_agent_out(agent)
+    return _to_agent_out(db, agent)
+
+
+def _dump_call_transfers(call_transfers: list | None) -> list[dict] | None:
+    """`AgentCreate`/`AgentUpdate.model_dump()` (no by_alias) would otherwise store this JSON
+    column's nested objects with snake_case keys, silently diverging from every other JSON column
+    on this model (mcp_servers, kb_tools, ...), which are untyped dicts that keep whatever
+    camelCase shape the frontend sent. Re-dumped with by_alias=True so call_transfers' on-disk
+    shape stays camelCase too, matching frontend's CallTransfer TS type unchanged."""
+    if call_transfers is None:
+        return None
+    return [ct.model_dump(by_alias=True) for ct in call_transfers]
 
 
 @router.post("", response_model=AgentOut, status_code=201)
 def create_agent(payload: AgentCreate, db: Session = Depends(get_db)):
-    agent = Agent(**payload.model_dump())
+    data = payload.model_dump()
+    data["call_transfers"] = _dump_call_transfers(payload.call_transfers)
+    data["realtime_engine"] = _auto_select_realtime_engine(data.get("stt_primary"), data.get("stt_fallback"))
+    agent = Agent(**data)
     db.add(agent)
     db.commit()
     db.refresh(agent)
-    return _to_agent_out(agent)
+    return _to_agent_out(db, agent)
 
 
 @router.patch("/{agent_id}", response_model=AgentOut)
@@ -81,12 +147,19 @@ def update_agent(agent_id: uuid.UUID, payload: AgentUpdate, db: Session = Depend
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    updates.pop("realtime_engine", None)  # not a client-settable field — always derived below
+    if "call_transfers" in updates:
+        updates["call_transfers"] = _dump_call_transfers(payload.call_transfers)
+
+    for field, value in updates.items():
         setattr(agent, field, value)
+
+    agent.realtime_engine = _auto_select_realtime_engine(agent.stt_primary, agent.stt_fallback)
 
     db.commit()
     db.refresh(agent)
-    return _to_agent_out(agent)
+    return _to_agent_out(db, agent)
 
 
 @router.patch("/{agent_id}/status", response_model=AgentOut)
@@ -98,7 +171,7 @@ def update_agent_status(agent_id: uuid.UUID, payload: AgentStatusUpdate, db: Ses
     agent.status = payload.status
     db.commit()
     db.refresh(agent)
-    return _to_agent_out(agent)
+    return _to_agent_out(db, agent)
 
 
 @router.get("/{agent_id}/analytics", response_model=AgentAnalyticsOut)
@@ -130,10 +203,275 @@ def get_agent_analytics(agent_id: uuid.UUID, db: Session = Depends(get_db)):
 
 @router.delete("/{agent_id}", status_code=204)
 def delete_agent(agent_id: uuid.UUID, db: Session = Depends(get_db)):
+    """Soft delete, not a real row delete — agents.id is referenced by agent_versions and
+    agent_knowledge_collections (no ondelete, so a real DELETE would 500 on Postgres's FK
+    constraint the moment either has a row for this agent, which every real/test agent does) and
+    by calls/scheduled_calls, whose history should keep showing the agent's real name (see
+    app/routers/calls.py::_to_call_out), not lose it to a nulled-out foreign key. list_agents
+    filters deleted_at IS NULL; get_agent 404s once this is set."""
+    agent = db.get(Agent, agent_id)
+    if not agent or agent.deleted_at is not None:
+        raise HTTPException(status_code=404, detail="Agent not found")
+
+    agent.deleted_at = datetime.now(timezone.utc)
+    db.commit()
+    return None
+
+
+@router.get("/{agent_id}/knowledge-collections", response_model=list[uuid.UUID])
+def list_agent_knowledge_collections(agent_id: uuid.UUID, db: Session = Depends(get_db)):
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    return list(
+        db.scalars(select(AgentKnowledgeBase.collection_id).where(AgentKnowledgeBase.agent_id == agent_id))
+    )
+
+
+@router.post("/{agent_id}/knowledge-collections/{collection_id}", status_code=204)
+def attach_knowledge_collection(agent_id: uuid.UUID, collection_id: uuid.UUID, db: Session = Depends(get_db)):
+    """Persists which Knowledge Base collections an agent uses on a live call — previously the
+    Knowledge tab's attach toggle was local UI state only and reset on every page refresh."""
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    collection = db.get(KnowledgeBase, collection_id)
+    if not collection:
+        raise HTTPException(status_code=404, detail="Collection not found")
+
+    if not db.get(AgentKnowledgeBase, (agent_id, collection_id)):
+        db.add(AgentKnowledgeBase(agent_id=agent_id, collection_id=collection_id))
+        db.commit()
+    return None
+
+
+@router.delete("/{agent_id}/knowledge-collections/{collection_id}", status_code=204)
+def detach_knowledge_collection(agent_id: uuid.UUID, collection_id: uuid.UUID, db: Session = Depends(get_db)):
+    link = db.get(AgentKnowledgeBase, (agent_id, collection_id))
+    if link:
+        db.delete(link)
+        db.commit()
+    return None
+
+
+def _to_version_summary(version, live_version: int | None) -> AgentVersionSummary:
+    return AgentVersionSummary(
+        id=version.id,
+        version_number=version.version_number,
+        notes=version.notes,
+        created_at=version.created_at,
+        is_live=version.version_number == live_version,
+    )
+
+
+@router.get("/{agent_id}/versions", response_model=AgentVersionListResponse)
+def list_versions(agent_id: uuid.UUID, db: Session = Depends(get_db)):
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    versions = agent_versions.list_versions(db, agent_id)
+    return AgentVersionListResponse(versions=[_to_version_summary(v, agent.live_version) for v in versions])
+
+
+@router.get("/{agent_id}/versions/{version_number}", response_model=AgentVersionDetail)
+def get_version(agent_id: uuid.UUID, version_number: int, db: Session = Depends(get_db)):
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    version = agent_versions.get_version(db, agent_id, version_number)
+    if not version:
+        raise HTTPException(status_code=404, detail="Version not found")
+    return AgentVersionDetail(
+        **_to_version_summary(version, agent.live_version).model_dump(),
+        snapshot=version.snapshot,
+    )
+
+
+@router.post("/{agent_id}/versions", response_model=AgentVersionSummary, status_code=201)
+def publish_version(agent_id: uuid.UUID, payload: PublishVersionRequest, db: Session = Depends(get_db)):
+    """Snapshots the agent's current draft state (everything the builder tabs have autosaved
+    so far) as a new immutable version and makes it the one real calls / Test Agent use — see
+    app/services/agent_versions.py for why edits alone don't affect live behavior until this
+    is called."""
     agent = db.get(Agent, agent_id)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
 
-    db.delete(agent)
+    version = agent_versions.publish_version(db, agent, payload.notes)
+    agent.status = "active"
+    db.commit()
+    db.refresh(agent)
+    db.refresh(version)
+    return _to_version_summary(version, agent.live_version)
+
+
+@router.post("/{agent_id}/versions/{version_number}/revert", response_model=AgentOut)
+def revert_to_version(agent_id: uuid.UUID, version_number: int, db: Session = Depends(get_db)):
+    """Restores a past version's config onto the live draft row and makes it the published
+    version again — both the builder and real calls go back to exactly that state."""
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+
+    version = agent_versions.revert_to_version(db, agent, version_number)
+    if not version:
+        raise HTTPException(status_code=404, detail="Version not found")
+
+    db.commit()
+    db.refresh(agent)
+    return _to_agent_out(db, agent)
+
+
+@router.post("/{agent_id}/test-chat", response_model=TestChatResponse)
+def test_chat(agent_id: uuid.UUID, payload: TestChatRequest, db: Session = Depends(get_db)):
+    """Text-only sanity check of the agent's *published* configuration (prompt, LLM, Knowledge
+    Base) without placing a real phone call — app/services/test_reply.py::generate_test_reply,
+    driven by typed messages instead of transcribed speech, with no TTS/audio involved.
+
+    Persists the conversation to a PlaygroundSession row (session_id is None on the first turn,
+    then echoed back on every later turn of the same conversation). `messages` is overwritten
+    with the full accumulated history on every call rather than appended to, since the client
+    already resends the whole history each turn — overwriting sidesteps any duplicate-append risk
+    entirely."""
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+
+    agent_versions.resolve_effective_agent(db, agent)
+
+    history = [{"role": m.role, "content": m.content} for m in payload.messages]
+    last_user_message = next((m.content for m in reversed(payload.messages) if m.role == "user"), "")
+
+    reply, llm_provider = generate_test_reply(agent, last_user_message, history)
+
+    if payload.session_id:
+        session = db.get(PlaygroundSession, payload.session_id)
+        if not session or session.agent_id != agent_id:
+            raise HTTPException(status_code=404, detail="Playground session not found")
+    else:
+        session = PlaygroundSession(agent_id=agent_id, messages=[])
+        db.add(session)
+
+    session.messages = history + [{"role": "assistant", "content": reply}]
+    db.commit()
+    db.refresh(session)
+
+    return TestChatResponse(
+        reply=reply, used_version=agent.live_version, llm_provider=llm_provider, session_id=session.id
+    )
+
+
+def _session_preview(messages: list[dict]) -> str:
+    first_user = next((m["content"] for m in messages if m.get("role") == "user"), "")
+    return first_user[:80]
+
+
+@router.get("/{agent_id}/playground-sessions", response_model=PlaygroundSessionListResponse)
+def list_playground_sessions(agent_id: uuid.UUID, db: Session = Depends(get_db)):
+    sessions = db.scalars(
+        select(PlaygroundSession)
+        .where(PlaygroundSession.agent_id == agent_id)
+        .order_by(PlaygroundSession.updated_at.desc())
+        .limit(50)
+    ).all()
+    return PlaygroundSessionListResponse(
+        sessions=[
+            PlaygroundSessionSummary(
+                id=s.id,
+                message_count=len(s.messages or []),
+                preview=_session_preview(s.messages or []),
+                created_at=s.created_at,
+                updated_at=s.updated_at,
+            )
+            for s in sessions
+        ]
+    )
+
+
+@router.get("/{agent_id}/playground-sessions/{session_id}", response_model=PlaygroundSessionOut)
+def get_playground_session(agent_id: uuid.UUID, session_id: uuid.UUID, db: Session = Depends(get_db)):
+    session = db.get(PlaygroundSession, session_id)
+    if not session or session.agent_id != agent_id:
+        raise HTTPException(status_code=404, detail="Playground session not found")
+    return PlaygroundSessionOut(
+        id=session.id,
+        message_count=len(session.messages or []),
+        preview=_session_preview(session.messages or []),
+        messages=session.messages or [],
+        created_at=session.created_at,
+        updated_at=session.updated_at,
+    )
+
+
+@router.delete("/{agent_id}/playground-sessions/{session_id}", status_code=204)
+def delete_playground_session(agent_id: uuid.UUID, session_id: uuid.UUID, db: Session = Depends(get_db)):
+    session = db.get(PlaygroundSession, session_id)
+    if not session or session.agent_id != agent_id:
+        raise HTTPException(status_code=404, detail="Playground session not found")
+    db.delete(session)
     db.commit()
     return None
+
+
+async def build_test_call_token(
+    agent_id: uuid.UUID, *, empty_timeout: int = 120, ttl_seconds: int | None = None
+) -> TestCallTokenResponse:
+    """Creates the LiveKit test room (production worker dispatched into it) and a join token for
+    the browser. Shared by the authenticated Test Agent endpoint below and the public landing-page
+    voice demo (app/routers/public_demo.py), so both run the exact same pipeline."""
+    livekit_dispatch._require_configured()
+
+    room_name = f"test-{uuid.uuid4()}"
+    identity = f"tester-{uuid.uuid4()}"
+
+    lk_api = livekit_dispatch.build_lk_api()
+    try:
+        await lk_api.room.create_room(
+            api.CreateRoomRequest(
+                name=room_name,
+                empty_timeout=empty_timeout,
+                agents=[
+                    api.RoomAgentDispatch(
+                        agent_name=LIVEKIT_AGENT_NAME,
+                        metadata=json.dumps({"test_agent_id": str(agent_id)}),
+                    )
+                ],
+            )
+        )
+    finally:
+        await lk_api.aclose()
+
+    builder = (
+        api.AccessToken(settings.livekit_api_key, settings.livekit_api_secret)
+        .with_identity(identity)
+        .with_name("Tester")
+        .with_grants(
+            api.VideoGrants(room_join=True, room=room_name, can_publish=True, can_subscribe=True)
+        )
+    )
+    if ttl_seconds:
+        from datetime import timedelta
+
+        builder = builder.with_ttl(timedelta(seconds=ttl_seconds))
+    return TestCallTokenResponse(url=settings.livekit_url, token=builder.to_jwt(), room_name=room_name)
+
+
+@router.post("/{agent_id}/test-call/token", response_model=TestCallTokenResponse)
+async def create_test_call_token(agent_id: uuid.UUID, db: Session = Depends(get_db)):
+    """Real-time VOICE sanity check of the agent's *published* configuration — unlike
+    `test-chat` (text only), this dispatches the exact same production worker
+    (app/livekit/worker.py::entrypoint) into a real LiveKit room that the browser joins over
+    WebRTC, so STT/LLM/TTS/interruption handling/noise cancellation all run exactly as they
+    would on a real call. No phone number or SIP leg is involved anywhere — this never reaches
+    Vobiz. The room is created here (not left to the browser's own join to create it) with the
+    agent dispatch embedded directly in `CreateRoomRequest.agents` — the same real,
+    already-proven mechanism app/services/livekit_inbound.py uses for inbound SIP dispatch
+    (`RoomConfiguration.agents` / `RoomAgentDispatch`), just attached to an explicit room-create
+    call instead of a SIP dispatch rule, so the agent is guaranteed to be dispatched before (or
+    exactly as) the browser connects rather than racing a separate dispatch call against the
+    client's own join. `empty_timeout` ensures a token that's generated but never used by the
+    browser doesn't leave an orphaned room running the agent indefinitely."""
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    return await build_test_call_token(agent_id)

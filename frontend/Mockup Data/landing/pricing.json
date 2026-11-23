@@ -1,0 +1,68 @@
+{
+  "hero": {
+    "title": "Pricing Plans",
+    "sub": "Choose a plan that fits your needs today, and scale as you grow."
+  },
+  "plans": [
+    {
+      "id": "pilot",
+      "name": "Pilot",
+      "blurb": "Get started and experience\nHi & Hello in action.",
+      "features": [
+        "Up to 1–2 AI Employees",
+        "Voice & chat\n(inbound or outbound)",
+        "Single language\n(more on request)",
+        "Basic workflows & reports",
+        "Email support"
+      ],
+      "cta": "Start a Pilot",
+      "ctaHref": "/signup"
+    },
+    {
+      "id": "business",
+      "name": "Business",
+      "featured": true,
+      "badge": "Most Popular",
+      "blurb": "Run AI employees across\nteams and customer journeys.",
+      "features": [
+        "Multiple AI Employees & use cases",
+        "Multilingual\n(Indian, regional & global)",
+        "Campaigns & follow-ups",
+        "WhatsApp automation",
+        "CRM integration & data sync",
+        "Simulation, training & evaluation",
+        "Analytics & conversation intelligence"
+      ],
+      "cta": "Get Started",
+      "ctaHref": "/dashboard"
+    },
+    {
+      "id": "enterprise",
+      "name": "Enterprise",
+      "blurb": "A fully tailored, secure and\nintegrated solution.",
+      "features": [
+        "Everything in Business, plus –",
+        "Advanced workflows & automation",
+        "Deeper CRM & enterprise\nintegrations (SAP, ERP, Helpdesk, etc.)",
+        "Governance, security & data controls",
+        "Dedicated support & SLA"
+      ],
+      "cta": "Talk to Our Team",
+      "ctaHref": "/contact-sales"
+    },
+    {
+      "id": "custom",
+      "name": "Custom",
+      "blurb": "Built around your\nunique requirements.",
+      "features": [
+        "Tailored features & use cases",
+        "Custom integrations & channels",
+        "Industry or process-specific\nAI employees",
+        "Flexible deployment & controls",
+        "Dedicated success partnership"
+      ],
+      "cta": "Design a Custom Plan",
+      "ctaHref": "/contact-sales"
+    }
+  ]
+}

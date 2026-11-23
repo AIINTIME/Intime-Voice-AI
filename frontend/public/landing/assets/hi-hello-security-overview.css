@@ -1,0 +1,74 @@
+/* Home security overview; the detailed framework remains on /security. */
+.hhr{--hhr-section-pad:var(--hhs-pad);position:relative;isolation:isolate;overflow:hidden;padding:var(--hhr-section-pad) 0;background:linear-gradient(110deg,#f8fbff,#fff 40%,#eaf6ff);color:#091438;font-family:inherit;-webkit-font-smoothing:antialiased;scroll-margin-top:88px}
+.hhr *{box-sizing:border-box}
+.hhr::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('/assets/security/home-floor-waves.svg?v=1') center bottom/100% clamp(140px,18vw,260px) no-repeat;opacity:.8}
+.hhr>.hhr-wrap{width:var(--hhs-wrap-w);max-width:var(--hhs-wrap-max);margin-inline:auto;display:grid;gap:clamp(30px,5svh,64px)}
+.hhr svg{display:block;flex:none;width:26px;height:26px}
+.hhr ul{margin:0;padding:0;list-style:none}
+.hhr-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.36fr) minmax(0,.94fr) minmax(0,1.1fr);gap:clamp(16px,1.8vw,30px);align-items:center;min-width:0}
+.hhr-hero::before{content:"";position:absolute;z-index:-1;pointer-events:none;inset:-14% -8% -12%;background:url('/assets/security/home-hero-waves.svg?v=1') center/100% 100% no-repeat;mask-image:linear-gradient(90deg,transparent,#000 20%,#000 95%,transparent)}
+.hhr-intro{container-type:inline-size;min-width:0;position:relative;z-index:1}
+.hhr-lead{max-width:560px;text-wrap:pretty}
+.hhr-cta{display:inline-flex;align-items:center;justify-content:center;gap:13px;margin-top:25px;padding:17px 28px;border-radius:999px;background:linear-gradient(105deg,#008aff,#00aeb4 53%,#00cd00);box-shadow:0 7px 16px #009be525;color:#fff;font-size:clamp(14px,1.25vw,21px);font-weight:600;line-height:1.2;letter-spacing:-.025em;text-decoration:none;transition:transform .2s,filter .2s}
+.hhr-cta svg{width:23px;height:23px}
+.hhr-cta:hover{transform:translateY(-2px);filter:brightness(1.04)}
+.hhr-cta:focus-visible{outline:3px solid #087bfa;outline-offset:4px}
+.hhr-art{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;align-self:center}
+.hhr-art::before{content:"";position:absolute;inset:15% -20% 0;border-radius:50%;background:radial-gradient(ellipse,#77d5ff66,transparent 65%);filter:blur(12px)}
+.hhr-shield-frame{position:relative;flex:none;width:118%;max-width:560px;aspect-ratio:1}
+.hhr .hhr-shield-art{display:block;width:100%;height:100%;max-width:none;object-fit:contain;filter:drop-shadow(0 10px 12px #0089d51a)}
+/* Crop the original full logo with an SVG viewport: the H keeps its exact artwork and colors. */
+.hhr svg.hhr-brand-mark{position:absolute;z-index:1;left:50%;top:42%;width:30%;height:auto;aspect-ratio:270/259;overflow:hidden;transform:translate(-50%,-50%);filter:drop-shadow(0 3px 4px #1590ae26)}
+.hhr-assurances{position:relative;z-index:1;padding:9px 25px!important;border:1px solid #ffffffd9;border-radius:28px;background:linear-gradient(125deg,#ffffffb5,#d9edff99);box-shadow:0 7px 18px #42a2e510,inset 0 0 0 1px #ffffff40;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.hhr-assurances li{display:flex;align-items:center;gap:14px;min-height:62px;padding:17px 0}
+.hhr-assurances li+li{border-top:1px solid #ffffffde}
+.hhr-assurances li>span{display:grid;place-items:center;width:29px;height:29px;flex:none;border-radius:50%;background:linear-gradient(135deg,#83ee00,#00c64e);box-shadow:0 3px 5px #28c6311f;color:#fff}
+.hhr-assurances li svg{width:19px;height:19px;stroke-width:2.5}
+.hhr-assurances strong{font-size:clamp(14px,1.2vw,20px);font-weight:550;line-height:1.3;letter-spacing:-.035em}
+.hhr-compliance{display:grid;grid-template-columns:1fr 1.06fr 1fr 1.2fr;align-items:center;gap:0;padding:20px 24px;border:1px solid #fff;border-radius:28px;background:linear-gradient(115deg,#082c50,#031436 70%,#07274b);box-shadow:0 6px 13px #146fb512;color:#fff}
+.hhr-standard{display:flex;align-items:center;justify-content:center;gap:20px;min-width:0;min-height:70px;padding:0 24px;border-left:1px solid #c1e2ff99}
+.hhr-standard:first-child{border-left:0;padding-left:0}
+.hhr-standard:last-child{padding-right:0}
+.hhr-standard h4{margin:0 0 5px;font-size:clamp(16px,1.4vw,23px);font-weight:600;line-height:1.2;letter-spacing:-.035em}
+.hhr-standard p{margin:0;font-size:clamp(12px,1.02vw,17px);line-height:1.35;letter-spacing:-.02em}
+.hhr-iso{position:relative;display:grid;place-items:center;width:64px;height:64px;flex:none}
+.hhr-iso svg{display:block;width:100%;height:100%}
+.hhr-emblem{display:block;width:43px;height:65px;object-fit:contain;flex:none;filter:brightness(0) invert(1);opacity:.9}
+.hhr-gdpr,.hhr-cloud{flex:none}
+.hhr-gdpr svg,.hhr-cloud svg{width:62px;height:62px}
+.hhr-cloud svg{color:#00b1ec;stroke-width:1.5}
+.hhr.is-visible .hhr-shield-frame{animation:hhr-float 5s ease-in-out infinite}
+@keyframes hhr-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+/* One complete desktop section below the navigation, with the assurance strip at its foot. */
+@media(min-width:1101px){
+ .hhr{min-height:calc(100svh - 88px)}
+ .hhr>.hhr-wrap{min-height:calc(100svh - 88px - 2 * var(--hhr-section-pad));grid-template-rows:1fr auto}
+}
+@media(min-width:1101px) and (max-width:1400px){
+ .hhr-lead{}.hhr-cta{font-size:14px;padding-inline:21px}
+ .hhr-assurances{padding-inline:18px!important;border-radius:22px}.hhr-assurances li{gap:11px;padding-block:14px;min-height:55px}.hhr-assurances strong{font-size:14px}.hhr-assurances li>span{width:24px;height:24px}
+ .hhr-compliance{padding:18px;border-radius:23px}.hhr-standard{gap:13px;padding-inline:18px}.hhr-standard h4{font-size:17px}.hhr-standard p{font-size:12px}
+ .hhr-iso,.hhr-gdpr svg,.hhr-cloud svg{width:48px;height:48px}.hhr-emblem{width:34px;height:52px}
+}
+@media(max-width:1100px){
+ .hhr{}
+ .hhr>.hhr-wrap{width:var(--hhs-wrap-w);gap:30px}
+ .hhr-hero{grid-template-columns:1fr 1fr;gap:30px}
+ .hhr-intro{grid-column:1/-1;text-align:center;max-width:760px;width:100%;margin:auto}.hhr h2 br:first-child{display:none}
+ .hhr-lead{max-width:650px}.hhr-cta{font-size:16px}
+ .hhr-shield-frame{width:108%;max-width:440px}
+ .hhr-assurances{padding-inline:19px!important;border-radius:22px}.hhr-assurances strong{font-size:15px}.hhr-assurances li{padding-block:14px;min-height:56px;gap:12px}.hhr-assurances li>span{width:25px;height:25px}
+ .hhr-compliance{padding:24px 16px;border-radius:23px}.hhr-standard{flex-direction:column;gap:13px;text-align:center;padding-inline:12px;align-self:stretch}.hhr-standard h4{font-size:16px}.hhr-standard p{font-size:12px}
+ .hhr-iso,.hhr-gdpr svg,.hhr-cloud svg{width:50px;height:50px}.hhr-emblem{width:34px;height:50px}
+}
+@media(max-width:700px){
+ .hhr{scroll-margin-top:78px}.hhr>.hhr-wrap{width:var(--hhs-wrap-w);gap:26px}
+ .hhr-hero{grid-template-columns:minmax(0,1fr);gap:20px}.hhr h2 br:first-child{display:initial}.hhr h2 br:nth-child(2){display:none}
+ .hhr-lead{max-width:460px}.hhr-cta{font-size:14px;padding:14px 20px;gap:8px;margin-top:22px}.hhr-cta svg{width:20px;height:20px}
+ .hhr-art{width:100%;max-width:380px;margin:auto}.hhr-shield-frame{width:100%}
+ .hhr-assurances{width:100%;padding:6px 19px!important}.hhr-assurances strong{font-size:14px}.hhr-assurances li{padding-block:14px;min-height:54px}.hhr-assurances li>span{width:24px;height:24px}
+ .hhr-compliance{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 0;padding:24px 12px;border-radius:23px}
+ .hhr-standard{padding-inline:12px;gap:12px}.hhr-standard:first-child{padding-left:12px}.hhr-standard:last-child{padding-right:12px}.hhr-standard:nth-child(3){border-left:0}
+ .hhr-standard h4{font-size:15px}.hhr-standard p{font-size:11px}.hhr-standard p br{display:none}
+}
+@media(prefers-reduced-motion:reduce){.hhr *{animation:none!important;transition:none!important}.hhr-cta:hover{transform:none}}

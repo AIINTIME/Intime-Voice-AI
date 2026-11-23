@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 941 1670 280" preserveAspectRatio="none" fill="none">
+  <!-- Same gradient coordinates and edge tangents as hero-bg.svg, continued below y=941. -->
+  <defs>
+    <linearGradient id="base" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1670 0 0 941 0 0)" x2="1" y2="1"><stop stop-color="#f6faff"/><stop offset=".52" stop-color="#fcfefe"/><stop offset="1" stop-color="#effaff"/></linearGradient>
+    <linearGradient id="blue" gradientUnits="userSpaceOnUse" gradientTransform="matrix(489 0 0 284 0 657)" x2=".6" y2="1"><stop stop-color="#cce9ff"/><stop offset="1" stop-color="#e8f6ff"/></linearGradient>
+  </defs>
+  <path d="M0 941h1670v280H0Z" fill="url(#base)"/>
+  <path d="M0 941H489C614 958 730 1015 896 1064S1297 1183 1670 1221H0Z" fill="url(#blue)"/>
+  <path d="M0 941H489C579 954 700 1007 816 1054S1196 1177 1670 1221H0Z" fill="#e3f3ff" opacity=".65"/>
+  <path d="M1180 941C1172 991 1140 1032 1080 1066S950 1154 880 1221H1670V941Z" fill="#ecfaff" opacity=".55"/>
+</svg>

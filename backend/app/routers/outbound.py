@@ -1,0 +1,165 @@
+import asyncio
+import logging
+import uuid
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.database import SessionLocal
+from app.models.agent import Agent
+from app.models.call import Call
+from app.schemas.telephony import PlaceCallRequest, PlaceCallResponse
+from app.services import livekit_dispatch
+from app.services.api_keys import require_call_access
+from app.services.integration_events import emit_call_ended
+from app.services.call_guard import (
+    describe_outbound_window,
+    reap_stale_active_call,
+    reserve_call_slot,
+    within_outbound_window,
+)
+from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
+
+logger = logging.getLogger("outbound")
+
+# Route path kept exactly as it was under the old app/routers/telephony.py — this file only
+# absorbed the still-needed outbound-call-placement endpoint out of that (now-deleted) file,
+# which also held the removed custom engine's Vobiz webhook/WebSocket routes. Not renamed in
+# this pass since an external system may call this URL directly.
+router = APIRouter(prefix="/api/telephony/vobiz", tags=["telephony"])
+
+
+def _mark_call_failed(call_id: uuid.UUID, error: str) -> None:
+    db = SessionLocal()
+    try:
+        call = db.get(Call, call_id)
+        if call:
+            call.disposition = "failed"
+            call.ended_at = datetime.now(timezone.utc)
+            emit_call_ended(db, call)
+            db.commit()
+        logger.warning("[call=%s] LIVEKIT_REQUEST_FAILED: %s", call_id, error)
+    finally:
+        db.close()
+
+
+def _resolve_outbound_caller_number(agent_id: uuid.UUID | None, to_number: str | None = None) -> str | None:
+    db = SessionLocal()
+    try:
+        return resolve_outbound_caller_number(db, agent_id, to_number)
+    finally:
+        db.close()
+
+
+def _resolve_outbound_trunk_id(from_number: str | None) -> str | None:
+    if not from_number:
+        return None  # nothing to look up — keeps agent-less calls free of any DB round trip
+    db = SessionLocal()
+    try:
+        return resolve_outbound_trunk_id(db, from_number)
+    finally:
+        db.close()
+
+
+def _check_outbound_window(agent_id: uuid.UUID) -> tuple[bool, str | None]:
+    """Whether this agent is allowed to dial right now, per its "Restrict Outbound Window"
+    setting — returns (allowed, reason_if_not). A missing/deleted agent fails open (allowed),
+    same as every other ambiguous case within_outbound_window itself already handles."""
+    db = SessionLocal()
+    try:
+        agent = db.get(Agent, agent_id)
+        if agent is None:
+            return True, None
+        if within_outbound_window(agent):
+            return True, None
+        return False, describe_outbound_window(agent)
+    finally:
+        db.close()
+
+
+def _store_vobiz_call_uuid(call_id: uuid.UUID, vobiz_call_uuid: str | None) -> None:
+    if not vobiz_call_uuid:
+        return
+    db = SessionLocal()
+    try:
+        call = db.get(Call, call_id)
+        if call:
+            call.vobiz_call_uuid = vobiz_call_uuid
+            db.commit()
+    finally:
+        db.close()
+
+
+def _reserve_and_create_call(agent_id: uuid.UUID | None) -> uuid.UUID:
+    """Sync DB work (advisory lock + Call row) — run off the event loop via asyncio.to_thread by
+    the async route below."""
+    db = SessionLocal()
+    try:
+        reap_stale_active_call(db)
+        if not reserve_call_slot(db):
+            raise HTTPException(status_code=409, detail="Another outbound call is currently active.")
+
+        call = Call(
+            contact_id=None,
+            agent_id=agent_id,
+            direction="outbound",
+            started_at=datetime.now(timezone.utc),
+            disposition="in_progress",
+        )
+        db.add(call)
+        db.commit()  # also releases reserve_call_slot's advisory lock
+        db.refresh(call)
+        logger.info("[call=%s] DB_COMMITTED_BEFORE_LIVEKIT", call.id)
+        return call.id
+    finally:
+        db.close()
+
+
+@router.post("/call", response_model=PlaceCallResponse, dependencies=[Depends(require_call_access)])
+async def trigger_outbound_call(payload: PlaceCallRequest):
+    """Locked (2026-11-17): needs a logged-in user's token or an API key with `write:calls`; it used to be open to anyone.
+    New integrations should use POST /api/v1/calls instead (queueing, Idempotency-Key, dryRun).
+
+    Places a real outbound call via LiveKit's SIP dispatch (app/services/livekit_dispatch.py —
+    the platform's only calling engine). Creates the Call row first so its id can be embedded in
+    the LiveKit room name (`call-{call_id}`, see livekit_dispatch.py), which is how the dispatched
+    worker job later recovers which Agent (if any) is attached to this specific call."""
+    agent_id = uuid.UUID(payload.agent_id) if payload.agent_id else None
+
+    # Enforced going forward (2026-09-29): an agent must have a real Telephony "Agent Mapping"
+    # outbound rule before it can place a call at all — checked before reserving a call slot or
+    # creating a Call row, so a doomed request never occupies either. Agent-less calls (no
+    # agent_id at all) are unaffected; this only blocks a *named* agent with no assigned number.
+    if agent_id is not None:
+        from_number = await asyncio.to_thread(_resolve_outbound_caller_number, agent_id, payload.to)
+        if from_number is None:
+            raise HTTPException(
+                status_code=400,
+                detail="This agent has no outbound phone number assigned. Add one under "
+                "Telephony → Agent Mapping before placing outbound calls.",
+            )
+
+        allowed, reason = await asyncio.to_thread(_check_outbound_window, agent_id)
+        if not allowed:
+            raise HTTPException(status_code=400, detail=reason)
+    else:
+        from_number = None
+
+    call_id = await asyncio.to_thread(_reserve_and_create_call, agent_id)
+
+    logger.info("[call=%s] LIVEKIT_REQUEST_SENT", call_id)
+    try:
+        trunk_id = await asyncio.to_thread(_resolve_outbound_trunk_id, from_number)
+        result = await livekit_dispatch.place_call(
+            to=payload.to, call_id=call_id, from_number=from_number, trunk_id=trunk_id
+        )
+    except livekit_dispatch.LiveKitNotConfigured as e:
+        _mark_call_failed(call_id, str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except Exception as e:
+        _mark_call_failed(call_id, str(e))
+        raise HTTPException(status_code=502, detail=f"LiveKit call placement failed: {e}") from e
+
+    _store_vobiz_call_uuid(call_id, result.get("request_uuid"))
+    logger.info("[call=%s] LIVEKIT_REQUEST_ACCEPTED participant=%s", call_id, result.get("request_uuid"))
+    return PlaceCallResponse(**result)

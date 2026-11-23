@@ -15,6 +15,8 @@ class SarvamSTT(STTProvider):
         self.label = label
         self._model = model
         self._api_key = api_key
+        # Persistent client — avoids a fresh TCP+TLS handshake per call.
+        self._client = httpx.Client(headers={"api-subscription-key": api_key}, timeout=30.0)
 
     def transcribe(self, audio_bytes: bytes, content_type: str, language: str | None = None) -> str:
         ext = "wav" if "wav" in content_type else "mp3" if "mp3" in content_type else "webm"
@@ -23,12 +25,6 @@ class SarvamSTT(STTProvider):
         if language:
             data["language_code"] = language
 
-        response = httpx.post(
-            SARVAM_STT_URL,
-            headers={"api-subscription-key": self._api_key},
-            files=files,
-            data=data,
-            timeout=30.0,
-        )
+        response = self._client.post(SARVAM_STT_URL, files=files, data=data)
         response.raise_for_status()
         return response.json()["transcript"]

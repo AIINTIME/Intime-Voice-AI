@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String, func, text
+from sqlalchemy import JSON, DateTime, Integer, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -9,20 +9,30 @@ from app.database import Base
 
 
 class Tool(Base):
+    """A reusable webhook tool an agent can call mid-conversation (Agent Studio's "Tools" tab).
+    Calling it is a plain HTTP request to `url` — see app/livekit/agent_session.py::build_custom_tools
+    for how a Tool row becomes a real LiveKit function tool at call time. Which agents have this
+    tool enabled, and any per-agent override, lives on Agent.tool_configs, not here — this row is
+    just the reusable definition, shared across agents like KnowledgeBase collections are."""
+
     __tablename__ = "tools"
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
     )
     name: Mapped[str] = mapped_column(String, nullable=False)
-    type: Mapped[str] = mapped_column(String, nullable=False)
-    scope: Mapped[str | None] = mapped_column(String, nullable=True)
-    config: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    description: Mapped[str] = mapped_column(String, nullable=False)
+    http_method: Mapped[str] = mapped_column(String, server_default="POST", nullable=False)
+    url: Mapped[str] = mapped_column(String, nullable=False)
+    # [{ key, value }] — sent as request headers on every call.
+    headers: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # [{ name, type, description, required }] — type is one of string|number|boolean. Turned into
+    # a JSON Schema for the LLM (see agent_session.py::_tool_parameters_to_json_schema) and into
+    # the actual HTTP request body/query params at call time.
+    parameters: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    timeout_ms: Mapped[int] = mapped_column(Integer, server_default="10000", nullable=False)
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-
-class AgentTool(Base):
-    __tablename__ = "agent_tools"
-
-    agent_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("agents.id"), primary_key=True)
-    tool_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tools.id"), primary_key=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

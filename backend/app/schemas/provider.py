@@ -5,12 +5,33 @@ class ProviderInfo(CamelModel):
     id: str
     label: str
     configured: bool
+    # True only for a provider whose transcribe_stream()/synthesize_stream() is a genuine
+    # realtime implementation (e.g. Inworld STT's WebSocket), not just the base class's default
+    # fallback (buffer everything, then one blocking call under the hood). Absent/False for
+    # LLM and TTS entries today — TTS already streams uniformly for every current provider, and
+    # LLM streaming isn't a per-provider capability distinction here.
+    streaming: bool = False
+    # False only for an STT provider with no livekit-plugins-* package at all (e.g. Smallest AI's
+    # "pulse") — an agent on realtime_engine="livekit" can never use it. True (the default) for
+    # every LLM/TTS entry and every other STT provider today.
+    livekit_compatible: bool = True
 
 
 class ProviderCatalogResponse(CamelModel):
     llm: list[ProviderInfo]
     stt: list[ProviderInfo]
     tts: list[ProviderInfo]
+
+
+class VoiceInfo(CamelModel):
+    id: str
+    name: str
+    language: str | None = None
+    gender: str | None = None
+
+
+class VoiceListResponse(CamelModel):
+    voices: list[VoiceInfo]
 
 
 class ChatMessageIn(CamelModel):

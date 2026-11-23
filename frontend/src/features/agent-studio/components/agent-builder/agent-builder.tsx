@@ -1,0 +1,653 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Check, ChevronDown, EllipsisVertical, ChevronsLeft, ChevronsRight, PhoneIncoming, PhoneOutgoing, Pencil, Play, Rocket, RotateCcw, Trash2, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  createAgent,
+  deleteAgent,
+  updateAgent,
+  getAgent,
+  hasUnsavedChanges,
+  toWritablePayload,
+  listAgentVersions,
+  publishAgentVersion,
+  revertAgentVersion,
+  type AgentRecord as Agent,
+  type AgentStatus,
+  type AgentVersionSummary,
+} from "@/features/agent-studio/api/agents";
+import { AgentStatusDropdown } from "@/features/agent-studio/components/badges";
+import { BlueButton } from "@/features/agent-studio/components/agent-studio-shell";
+import { CategoryBadge, CategorySelect } from "@/features/agent-studio/components/category-picker";
+import { findCategory, tintStyles } from "@mock/agent-studio/categories";
+import { useAgentListToggle, useSaveStateReporter } from "@/features/agent-studio/components/agents-workspace/agents-context";
+import { BotOffCircleIcon } from "@/components/ui/bot-off-icon";
+import { useT } from "@/lib/i18n/language-provider";
+import { CreateVersionModal } from "./create-version-modal";
+import { TestAgentModal } from "./test-agent-modal";
+
+import { BasicSettingsTab } from "./tabs/basic-settings-tab";
+import { VoiceModelsTab } from "./tabs/voice-models-tab";
+import { ToolsCombinedTab } from "./tabs/tools-combined-tab";
+import { TransfersTab } from "./tabs/transfers-tab";
+import { AdvancedSettingsTab } from "./tabs/advanced-settings-tab";
+import { BackgroundAudioTab } from "./tabs/background-audio-tab";
+import { PostCallAnalysisTab } from "./tabs/post-call-analysis-tab";
+import { AdvancedAnalyticsTab } from "./tabs/advanced-analytics-tab";
+
+const internalTabs = [
+  "Basic Settings",
+  "Voice & Models",
+  "Tools",
+  "Transfers",
+  "Advanced Settings",
+  "Background Audio",
+  "Post-Call Analysis",
+  "Advanced Analytics",
+] as const;
+type InternalTab = (typeof internalTabs)[number];
+
+const internalTabKeys: Record<InternalTab, string> = {
+  "Basic Settings": "agentStudio.builder.tabs.basicSettings.tabLabel",
+  "Voice & Models": "agentStudio.builder.tabs.voiceModels.tabLabel",
+  "Tools": "agentStudio.builder.tabs.tools.tabLabel",
+  "Transfers": "agentStudio.builder.tabs.transfers.tabLabel",
+  "Advanced Settings": "agentStudio.builder.tabs.advancedSettings.tabLabel",
+  "Background Audio": "agentStudio.builder.tabs.backgroundAudio.tabLabel",
+  "Post-Call Analysis": "agentStudio.builder.tabs.postCallAnalysis.tabLabel",
+  "Advanced Analytics": "agentStudio.builder.tabs.advancedAnalytics.tabLabel",
+};
+
+/** "draft" selects the live-editable row itself; a number selects a past immutable snapshot. */
+type SelectedVersion = "draft" | number;
+
+export function AgentBuilder({
+  agent: initialAgent,
+  onStatusChange,
+  mode = "edit",
+}: {
+  agent: Agent;
+  onStatusChange?: (status: AgentStatus) => void;
+  mode?: "create" | "edit";
+}) {
+  const t = useT();
+  const router = useRouter();
+  const agentList = useAgentListToggle();
+  const isCreate = mode === "create";
+  const [agent, setAgent] = useState<Agent>(initialAgent);
+  // Last state the server confirmed. In create mode this starts as the pristine draft, so an
+  // untouched builder is not considered dirty.
+  const [savedAgent, setSavedAgent] = useState<Agent>(initialAgent);
+  // Status is changed from outside the builder (Unpublish, the status dropdown, Publish) and arrives
+  // as a new prop. The builder keeps its own editable copy, so carry the new status across —
+  // otherwise the header keeps showing the old status and the Publish/Unpublish button never flips.
+  const [seenStatus, setSeenStatus] = useState(initialAgent.status);
+  if (initialAgent.status !== seenStatus) {
+    setSeenStatus(initialAgent.status);
+    setAgent((prev) => ({ ...prev, status: initialAgent.status }));
+    setSavedAgent((prev) => ({ ...prev, status: initialAgent.status }));
+  }
+  const [activeTab, setActiveTab] = useState<InternalTab>("Basic Settings");
+  // A brand-new agent opens with the name + category editor showing; existing ones via the pencil.
+  const [nameEditing, setNameEditing] = useState(isCreate);
+  // What the name/category were when editing began, so Cancel can put them back.
+  const editSnapshot = useRef<{ name: string; industry: string | null }>({ name: initialAgent.name, industry: initialAgent.industry });
+
+  function startEditing() {
+    editSnapshot.current = { name: agent.name, industry: agent.industry };
+    setNameEditing(true);
+  }
+
+  function cancelEditing() {
+    // A draft nobody has saved yet: cancelling abandons it. Otherwise undo this edit session's changes.
+    if (isCreate) {
+      router.push("/agent-studio/agents");
+      return;
+    }
+    patchAgent(editSnapshot.current);
+    setNameEditing(false);
+  }
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const [versions, setVersions] = useState<AgentVersionSummary[]>([]);
+  const [selectedVersion, setSelectedVersion] = useState<SelectedVersion>("draft");
+  const [showPublishModal, setShowPublishModal] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [reverting, setReverting] = useState(false);
+  const [showTestAgent, setShowTestAgent] = useState(false);
+
+  // Nothing reaches the API until the debounced autosave below runs — every tab edits local
+  // state only, same as before, just without a manual Save button to trigger it.
+  function patchAgent(patch: Partial<Agent>) {
+    setAgent((prev) => ({ ...prev, ...patch }));
+  }
+
+  const dirty = hasUnsavedChanges(agent, savedAgent);
+
+  // Surface autosave progress in the page header (beside the section tabs).
+  const reportSaveState = useSaveStateReporter();
+  useEffect(() => {
+    if (saving) reportSaveState({ kind: "saving" });
+    else if (saveError) reportSaveState({ kind: "error", message: saveError });
+    else if (dirty) reportSaveState({ kind: "unsaved" });
+    else if (isCreate) reportSaveState(null);
+    else reportSaveState({ kind: "saved", at: savedAgent.updatedAt });
+    return () => reportSaveState(null);
+  }, [saving, saveError, dirty, isCreate, savedAgent.updatedAt, reportSaveState]);
+  // Name is the only hard requirement — `client` became optional when Basic Settings was
+  // reduced to the prompt editor and stopped offering anywhere to enter one.
+  const missingField = !agent.name.trim()
+    ? t("agentStudio.builder.nameRequired", "Name is required")
+    : undefined;
+
+  async function loadVersions(agentId: string) {
+    try {
+      const res = await listAgentVersions(agentId);
+      setVersions(res.versions);
+    } catch {
+      // Non-fatal — the version dropdown just stays empty; the builder itself still works.
+    }
+  }
+
+  useEffect(() => {
+    if (!isCreate && agent.id) loadVersions(agent.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCreate, initialAgent.id]);
+
+  // Debounced autosave: creates the draft on first edit (create mode) or PATCHes it (edit mode).
+  // Replaces the old explicit "Save" button — builder edits always persist to the draft row,
+  // but never affect a live call until Publish snapshots them into a new version.
+  useEffect(() => {
+    if (!dirty || missingField) return;
+    const timeout = setTimeout(async () => {
+      setSaving(true);
+      setSaveError(null);
+      try {
+        if (isCreate) {
+          const created = await createAgent(toWritablePayload(agent));
+          setSavedAgent(created);
+          setAgent(created);
+          window.dispatchEvent(new Event("agents:changed"));
+          // replace, not push, so Back doesn't land on the now-stale draft route.
+          router.replace(`/agent-studio/agents/${created.id}`);
+        } else {
+          const updated = await updateAgent(agent.id, toWritablePayload(agent));
+          setSavedAgent(updated);
+          window.dispatchEvent(new Event("agents:changed"));
+        }
+      } catch {
+        setSaveError(t("agentStudio.builder.saveFailed", "Failed to save — check the connection and try again."));
+      } finally {
+        setSaving(false);
+      }
+    }, 700);
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agent, dirty, missingField, isCreate]);
+
+  // Catches reloads and tab closes. Next's App Router has no supported hook for blocking soft
+  // in-app navigation, so the header's "Unsaved changes" indicator covers that case.
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = ""; // Safari/Firefox still need the legacy form to show the prompt.
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
+  async function handlePublish(notes: string) {
+    setPublishing(true);
+    setPublishError(null);
+    try {
+      await publishAgentVersion(agent.id, notes.trim() || null);
+      const updated = await getAgent(agent.id);
+      setAgent(updated);
+      setSavedAgent(updated);
+      onStatusChange?.("active");
+      window.dispatchEvent(new Event("agents:changed"));
+      await loadVersions(agent.id);
+      setSelectedVersion(updated.liveVersion);
+      setShowPublishModal(false);
+    } catch {
+      setPublishError(t("agentStudio.builder.createVersion.failed", "Failed to publish — check the connection and try again."));
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  async function handleRevert(versionNumber: number) {
+    if (reverting) return;
+    setReverting(true);
+    try {
+      const reverted = await revertAgentVersion(agent.id, versionNumber);
+      setAgent(reverted);
+      setSavedAgent(reverted);
+      await loadVersions(agent.id);
+      setSelectedVersion(versionNumber);
+    } catch {
+      setSaveError(t("agentStudio.builder.revertFailed", "Failed to revert — check the connection and try again."));
+    } finally {
+      setReverting(false);
+    }
+  }
+
+  const selectedVersionSummary =
+    selectedVersion === "draft" ? undefined : versions.find((v) => v.versionNumber === selectedVersion);
+
+  const TypeIcon = agent.type === "inbound" ? PhoneIncoming : PhoneOutgoing;
+  const category = findCategory(agent.industry);
+  // Live = status active. Unpublishing sets it to "paused", which the UI calls Inactive.
+  const isPublished = !isCreate && Boolean(onStatusChange) && agent.status === "active";
+
+  return (
+    <div className="glass-card flex min-h-0 flex-1 flex-col">
+      {/* Builder header */}
+      {/* 18px on top, like the All Agents header beside it, so the "+" button and this row start on the same line. */}
+      <div className="flex shrink-0 flex-wrap items-start gap-x-3 gap-y-4 px-[22px] pb-4 pt-[18px]">
+        {/* Hides or shows the All Agents list: a plain blue double arrow, pointing the way the list will move. */}
+        {agentList && (
+          <button
+            type="button"
+            onClick={() => agentList.setCollapsed(!agentList.collapsed)}
+            aria-controls="agents-list-panel"
+            aria-expanded={!agentList.collapsed}
+            aria-label={agentList.collapsed ? t("agentStudio.builder.showAgentList", "Show agents list") : t("agentStudio.builder.hideAgentList", "Hide agents list")}
+            title={agentList.collapsed ? t("agentStudio.builder.showAgentList", "Show agents list") : t("agentStudio.builder.hideAgentList", "Hide agents list")}
+            className={cn(
+              // Just an arrow: no box, fill or shadow. The click area stays as tall as the agent icon so the header lines up as before.
+              "flex h-[60px] w-8 shrink-0 items-center justify-center self-center rounded-lg text-accent-violet-500 transition-[color,transform] duration-200 hover:text-accent-violet-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-violet-500/60",
+              agentList.collapsed ? "hover:translate-x-0.5" : "hover:-translate-x-0.5"
+            )}
+          >
+            {agentList.collapsed ? <ChevronsRight size={28} strokeWidth={2.4} /> : <ChevronsLeft size={28} strokeWidth={2.4} />}
+          </button>
+        )}
+        <span
+          className={cn(
+            "flex h-[60px] w-[60px] shrink-0 items-center justify-center self-center rounded-[18px] text-white transition-all duration-300",
+            category
+              ? tintStyles[category.tint].solid
+              : "bg-[linear-gradient(145deg,#2caf6f,#297b55)] shadow-[0_12px_24px_rgba(41,123,85,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]"
+          )}
+        >
+          {category ? <category.icon size={28} /> : <TypeIcon size={28} />}
+        </span>
+
+        {/* basis-4: the name column keeps a small minimum, so the action buttons wrap below it instead of squeezing the name to nothing.
+            The arrow, the icon and this column are all centred on the same line, so the left part sits exactly in the middle of this one. */}
+        <div className="flex min-w-0 grow basis-4 flex-col gap-1.5 self-center">
+          {/* Name + edit/done */}
+          <div className="flex min-h-9 flex-wrap items-center gap-2.5">
+            {nameEditing ? (
+              <input
+                autoFocus
+                value={agent.name}
+                onChange={(e) => patchAgent({ name: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") setNameEditing(false);
+                  else if (e.key === "Escape") cancelEditing();
+                }}
+                placeholder={t("agentStudio.builder.untitledAgent", "Untitled Agent")}
+                style={{ width: `${Math.max(agent.name.length, 14) + 2}ch` }}
+                className="-ml-[11px] h-9 min-w-0 max-w-full rounded-[10px] border border-accent-violet-500/40 bg-white/80 px-2.5 py-0 font-display text-[20px] leading-none font-bold tracking-[-0.02em] text-ink outline-none placeholder:font-semibold placeholder:text-ink-muted/60 focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
+              />
+            ) : (
+              <h2 className="min-w-0 max-w-full truncate font-display text-[21px] font-bold leading-9 tracking-[-0.02em] text-ink">
+                {agent.name || t("agentStudio.builder.untitledAgent", "Untitled Agent")}
+              </h2>
+            )}
+            {/* Done / Cancel sit right after the name while editing; Edit lives in the ⋮ menu */}
+            {nameEditing && (
+              <button
+                type="button"
+                onClick={() => setNameEditing(false)}
+                aria-label={t("agentStudio.builder.doneEditing", "Done")}
+                title={t("agentStudio.builder.doneEditing", "Done")}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[linear-gradient(145deg,#4ade80,#16a34a)] text-white shadow-[0_6px_14px_rgba(22,163,74,0.35)] transition-all duration-200 hover:brightness-105 active:scale-95"
+              >
+                <Check size={16} strokeWidth={2.6} />
+              </button>
+            )}
+            {nameEditing && (
+              <button
+                type="button"
+                onClick={cancelEditing}
+                aria-label={t("agentStudio.builder.cancelEditing", "Cancel")}
+                title={t("agentStudio.builder.cancelEditing", "Cancel")}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[linear-gradient(145deg,#ff8a8a,#ef4444)] text-white shadow-[0_6px_14px_rgba(239,68,68,0.35)] transition-all duration-200 hover:brightness-105 active:scale-95"
+              >
+                <X size={16} strokeWidth={2.6} />
+              </button>
+            )}
+            {/* Status is a server-side field, so it only applies once the agent exists. */}
+            {onStatusChange && !isCreate && <AgentStatusDropdown status={agent.status} onChange={onStatusChange} />}
+          </div>
+
+          {/* Category — a dropdown while editing, a coloured badge otherwise */}
+          {nameEditing ? (
+            <CategorySelect value={agent.industry} onChange={(label) => patchAgent({ industry: label })} />
+          ) : (
+            agent.industry && <CategoryBadge label={agent.industry} className="self-start" />
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2.5 self-start">
+          {!isCreate && (
+            <VersionSelector
+              versions={versions}
+              liveVersion={agent.liveVersion}
+              selected={selectedVersion}
+              onSelect={setSelectedVersion}
+            />
+          )}
+          <BlueButton
+            variant="outline"
+            className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px]"
+            onClick={() => setShowTestAgent(true)}
+            disabled={isCreate || !agent.currentPublishedVersion}
+            title={
+              isCreate
+                ? t("agentStudio.builder.publishBlockedUnsaved", "Save the agent before publishing")
+                : !agent.currentPublishedVersion
+                  ? t("agentStudio.builder.testAgent.needsPublish", "Publish a version before testing")
+                  : undefined
+            }
+          >
+            <Play size={15} /> {t("agentStudio.builder.testAgent.button", "Test Agent")}
+          </BlueButton>
+          {isPublished ? (
+            <BlueButton
+              variant="danger"
+              className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px]"
+              onClick={() => onStatusChange?.("paused")}
+              title={t("agentStudio.builder.unpublishHint", "Take this agent offline — its status becomes Inactive")}
+            >
+              <BotOffCircleIcon size={21} /> {t("agentStudio.builder.unpublishAgent", "Unpublish")}
+            </BlueButton>
+          ) : (
+            <BlueButton
+              className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px]"
+              onClick={() => setShowPublishModal(true)}
+              disabled={isCreate || dirty}
+              title={
+                isCreate
+                  ? t("agentStudio.builder.publishBlockedUnsaved", "Save the agent before publishing")
+                  : dirty
+                    ? t("agentStudio.builder.publishBlockedDirty", "Waiting for autosave to finish…")
+                    : undefined
+              }
+            >
+              <Rocket size={16} /> {t("agentStudio.builder.publishVersion", "Publish Agent")}
+            </BlueButton>
+          )}
+          <MoreMenu
+            label={t("agentStudio.builder.moreOptions", "More options")}
+            editLabel={t("agentStudio.builder.editDetails", "Edit")}
+            onEdit={startEditing}
+            deleteLabel={t("agentStudio.agents.list.rowActions.delete", "Delete agent")}
+            onDelete={
+              isCreate
+                ? undefined
+                : async () => {
+                    if (!window.confirm(`${t("agentStudio.agents.list.rowActions.delete", "Delete agent")}: ${agent.name || t("agentStudio.builder.untitledAgent", "Untitled Agent")}?`)) return;
+                    try {
+                      await deleteAgent(agent.id);
+                      window.dispatchEvent(new Event("agents:changed"));
+                      router.replace("/agent-studio/agents");
+                    } catch {
+                      setSaveError(t("agentStudio.builder.deleteFailed", "Failed to delete — check the connection and try again."));
+                    }
+                  }
+            }
+          />
+        </div>
+      </div>
+
+      {selectedVersionSummary && (
+        <div className="flex items-start justify-between gap-4 border-y border-white/70 bg-accent-violet-50/70 px-[22px] py-2.5">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-ink">
+              v{selectedVersionSummary.versionNumber} {t("agentStudio.builder.versionNotesLabel", "Notes")}
+            </p>
+            <p className="truncate text-xs text-ink-muted">
+              {selectedVersionSummary.notes || t("agentStudio.builder.versionNoNotes", "No notes for this version.")}
+            </p>
+          </div>
+          {!selectedVersionSummary.isLive && (
+            <button
+              onClick={() => handleRevert(selectedVersionSummary.versionNumber)}
+              disabled={reverting}
+              className="flex shrink-0 items-center gap-1.5 rounded-[10px] bg-gradient-accent px-3 py-1.5 text-xs font-semibold text-white hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RotateCcw size={12} />
+              {reverting
+                ? t("agentStudio.builder.reverting", "Reverting…")
+                : t("agentStudio.builder.revertToVersion", "Revert to this version")}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Internal tab bar — underline tabs */}
+      <div className="scrollbar-none flex shrink-0 items-stretch gap-[22px] overflow-x-auto border-b border-accent-violet-500/15 px-[22px]">
+        {internalTabs.map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            className={cn(
+              "relative -mb-px shrink-0 whitespace-nowrap border-b-2 pb-[13px] pt-2.5 text-[13.5px] transition-colors",
+              activeTab === tab
+                ? "border-accent-violet-500 font-semibold text-accent-violet-500"
+                : "border-transparent text-ink-muted hover:text-ink"
+            )}
+          >
+            {t(internalTabKeys[tab], tab)}
+          </button>
+        ))}
+      </div>
+
+      {/* Inner content region — the scroll region for every tab, Basic Settings included (its prompt box keeps its own scrollbar for very long prompts) */}
+      <div className="builder-scope scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+        {activeTab === "Basic Settings" && <BasicSettingsTab agent={agent} onChange={patchAgent} />}
+        {activeTab === "Voice & Models" && <VoiceModelsTab agent={agent} onChange={patchAgent} />}
+        {activeTab === "Tools" &&
+          (isCreate ? (
+            <SaveFirstNotice message={t("agentStudio.builder.saveFirst.tools", "Save this agent first to attach tools and knowledge bases.")} />
+          ) : (
+            <ToolsCombinedTab agentId={agent.id} agent={agent} onChange={patchAgent} />
+          ))}
+        {activeTab === "Transfers" &&
+          (isCreate ? (
+            <SaveFirstNotice message={t("agentStudio.builder.saveFirst.transfers", "Save this agent first to configure transfers.")} />
+          ) : (
+            <TransfersTab agent={agent} onChange={patchAgent} />
+          ))}
+        {activeTab === "Advanced Settings" && <AdvancedSettingsTab agent={agent} onChange={patchAgent} />}
+        {activeTab === "Background Audio" && <BackgroundAudioTab agent={agent} onChange={patchAgent} />}
+        {activeTab === "Post-Call Analysis" && <PostCallAnalysisTab agent={agent} onChange={patchAgent} />}
+        {activeTab === "Advanced Analytics" &&
+          (isCreate ? (
+            <SaveFirstNotice message={t("agentStudio.builder.saveFirst.analytics", "Save this agent first to see its call analytics.")} />
+          ) : (
+            <AdvancedAnalyticsTab agentId={agent.id} agent={agent} onChange={patchAgent} />
+          ))}
+      </div>
+
+      {showPublishModal && (
+        <CreateVersionModal
+          onCancel={() => {
+            setShowPublishModal(false);
+            setPublishError(null);
+          }}
+          onCreate={handlePublish}
+          submitting={publishing}
+          error={publishError}
+        />
+      )}
+
+      {showTestAgent && <TestAgentModal agentId={agent.id} onClose={() => setShowTestAgent(false)} />}
+    </div>
+  );
+}
+
+/** These tabs talk to the API keyed by agent id, which a draft doesn't have yet. */
+function SaveFirstNotice({ message }: { message: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+      <Pencil className="text-ink-muted" size={26} />
+      <p className="text-sm text-ink-muted">{message}</p>
+    </div>
+  );
+}
+
+function VersionSelector({
+  versions,
+  liveVersion,
+  selected,
+  onSelect,
+}: {
+  versions: AgentVersionSummary[];
+  liveVersion: number;
+  selected: SelectedVersion;
+  onSelect: (v: SelectedVersion) => void;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const selectedLabel = selected === "draft" ? t("agentStudio.builder.draftLabel", "Draft") : `v${selected}`;
+  const selectedIsLive = selected !== "draft" && selected === liveVersion;
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-[42px] items-center gap-2.5 rounded-[14px] border border-white bg-white/90 px-4 text-[14px] font-bold leading-none text-ink shadow-[0_4px_12px_rgba(41,123,85,0.08),inset_0_1px_0_#fff] transition-all hover:bg-white hover:shadow-[0_8px_20px_rgba(41,123,85,0.14)]"
+      >
+        <span>{selectedLabel}</span>
+        {selectedIsLive && (
+          <span className="rounded-full bg-accent-violet-500 px-1.5 py-0.5 text-[9px] font-semibold text-white">{t("agentStudio.builder.liveBadge", "LIVE")}</span>
+        )}
+        <ChevronDown size={13} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 top-full z-20 mt-1.5 w-64 overflow-hidden rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl">
+            <button
+              onClick={() => {
+                onSelect("draft");
+                setOpen(false);
+              }}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-ink hover:bg-ink/5"
+            >
+              {selected === "draft" && <Check size={13} className="text-accent-violet-600" />}
+              <span className="font-mono">{t("agentStudio.builder.draftLabel", "Draft")}</span>
+            </button>
+            {versions.length === 0 && (
+              <p className="px-3 py-2 text-xs text-ink-muted">
+                {t("agentStudio.builder.noVersionsYet", "No versions published yet")}
+              </p>
+            )}
+            {versions.map((v) => (
+              <button
+                key={v.id}
+                onClick={() => {
+                  onSelect(v.versionNumber);
+                  setOpen(false);
+                }}
+                className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-ink hover:bg-ink/5"
+              >
+                <span className="flex items-center gap-2 font-mono">
+                  {selected === v.versionNumber && <Check size={13} className="text-accent-violet-600" />}
+                  v{v.versionNumber}
+                  {v.isLive && (
+                    <span className="rounded-full bg-accent-violet-500 px-1.5 py-0.5 text-[9px] font-semibold text-white">{t("agentStudio.builder.liveBadge", "LIVE")}</span>
+                  )}
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The ⋮ overflow menu beside Publish. */
+function MoreMenu({
+  label,
+  editLabel,
+  onEdit,
+  deleteLabel,
+  onDelete,
+}: {
+  label: string;
+  editLabel: string;
+  onEdit: () => void;
+  deleteLabel: string;
+  onDelete?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const itemCls =
+    "flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] transition-colors";
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-[42px] w-9 items-center justify-center rounded-[12px] text-[#345746] transition-colors hover:bg-white/70"
+      >
+        <EllipsisVertical size={18} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <ul
+            role="menu"
+            className="absolute right-0 top-full z-20 mt-1.5 min-w-[170px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl"
+          >
+            <li role="none">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  onEdit();
+                }}
+                className={cn(itemCls, "text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600")}
+              >
+                <Pencil size={14} />
+                {editLabel}
+              </button>
+            </li>
+            {onDelete && (
+              <li role="none">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    onDelete();
+                  }}
+                  className={cn(itemCls, "text-status-danger-text hover:bg-status-danger-bg")}
+                >
+                  <Trash2 size={14} />
+                  {deleteLabel}
+                </button>
+              </li>
+            )}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}

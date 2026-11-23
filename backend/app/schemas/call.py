@@ -24,9 +24,28 @@ class CallOut(CamelModel):
     breach_tags: list[str]
     recording_url: str | None
     transcript: list[dict[str, Any]] | None
+    # Multi-lane Recording timeline data (Audio/Agent/Delay/User/Events) — see
+    # app/models/call.py's own comment for the real event shape. None for calls placed before
+    # this shipped, or for calls where no events happened to fire (e.g. a near-instant hangup).
+    session_events: list[dict[str, Any]] | None = None
     stt_provider: str | None
     llm_provider: str | None
     tts_provider: str | None
+    # { fieldName: value, ... } for exactly the fields declared in the agent's Post-Call
+    # Analysis tab — see app/services/post_call_analysis.py. None until the call ends and (if
+    # the agent has an extraction schema) the extraction pass has run.
+    extracted_data: dict[str, Any] | None = None
+    # Real quality-rubric grading result — see app/services/evaluation.py. None until the call
+    # ends and (if the agent has a default Evaluator attached and auto-evaluate enabled) the
+    # grading pass has run.
+    evaluation_result: dict[str, Any] | None = None
+    # Campaign calls only: hot / warm / cold, why, who decided ("ai" | "manual"), and whether the lead
+    # was later marked as a real sale/booking. See app/services/lead_scoring.py.
+    lead_temperature: str | None = None
+    lead_reason: str | None = None
+    lead_source: str | None = None
+    lead_converted: bool = False
+    campaign_id: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -41,10 +60,31 @@ class CallOut(CamelModel):
     has_recording: bool
     has_transcript: bool
 
+    # Derived, not stored — true only while a real call is still actively in progress right now
+    # (disposition == "in_progress" is set at call start, worker.py, and cleared once the call
+    # finalizes). Powers the Dashboard's Recent Conversations "Live" status badge.
+    is_live: bool = False
+    # Derived, not stored — true when an in_progress call is already older than
+    # settings.max_call_age_minutes, the same threshold app/services/call_guard.py's
+    # reap_stale_active_call uses to auto-fail a stuck call. There is no live/zombie signal beyond
+    # this age heuristic anywhere in this system (confirmed — no LiveKit room-liveness check is
+    # performed here) — surfaced so the Calls History UI can visually distinguish "likely safe to
+    # force-end" from "may still be a real, live call" before someone force-ends it.
+    is_stale: bool = False
+
 
 class CallListResponse(CamelModel):
     calls: list[CallOut]
     total: int
+
+
+class ForceEndCallResponse(CamelModel):
+    ended: bool
+    was_stale: bool
+
+
+class DispositionListResponse(CamelModel):
+    dispositions: list[str]
 
 
 class CallCreate(CamelModel):

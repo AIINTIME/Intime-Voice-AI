@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ARRAY, DateTime, ForeignKey, String, func, text
+from sqlalchemy import ARRAY, JSON, DateTime, ForeignKey, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -16,12 +16,18 @@ class Contact(Base):
     )
     name: Mapped[str] = mapped_column(String, nullable=False)
     phone: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    email: Mapped[str | None] = mapped_column(String, nullable=True)
     source: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Free-form per-person values (whatsapp number, plan, ...) an agent prompt reads as {{context.<key>}} and Tools
+    # send to n8n as callContext. Keys/values are validated by app/services/call_context.py::clean_custom_fields.
+    custom_fields: Mapped[dict] = mapped_column(JSON, server_default=text("'{}'"), nullable=False, default=dict)
     tags: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)
     dnd_status: Mapped[str] = mapped_column(String, server_default="clear", nullable=False)
     consent_status: Mapped[str] = mapped_column(String, server_default="pending", nullable=False)
     consent_captured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    client: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    # No longer required — contacts aren't scoped to a single client (see migration
+    # c9f1a2b3d4e5, which drops the NOT NULL constraint this column used to have).
+    client: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

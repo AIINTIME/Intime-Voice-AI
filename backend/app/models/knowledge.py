@@ -1,7 +1,6 @@
 import uuid
 from datetime import datetime
 
-from pgvector.sqlalchemy import Vector
 from sqlalchemy import DateTime, ForeignKey, Integer, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -9,8 +8,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
 
-class KnowledgeCollection(Base):
-    __tablename__ = "knowledge_collections"
+class KnowledgeBase(Base):
+    __tablename__ = "knowledge_bases"
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
@@ -32,7 +31,7 @@ class KnowledgeDocument(Base):
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
     )
     collection_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("knowledge_collections.id"), nullable=False
+        UUID(as_uuid=True), ForeignKey("knowledge_bases.id"), nullable=False
     )
     filename: Mapped[str] = mapped_column(String, nullable=False)
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -43,32 +42,16 @@ class KnowledgeDocument(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
-    collection: Mapped["KnowledgeCollection"] = relationship(back_populates="documents")
-    chunks: Mapped[list["KnowledgeChunk"]] = relationship(back_populates="document")
+    collection: Mapped["KnowledgeBase"] = relationship(back_populates="documents")
+    # No chunk relationship by design: chunks exist only in Pinecone, keyed by an id derived from
+    # this document (see routers/knowledge.py::_chunk_id_prefix). The knowledge_chunks table that
+    # used to mirror them was dropped once it no longer held content or embeddings.
 
 
-class KnowledgeChunk(Base):
-    __tablename__ = "knowledge_chunks"
-
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
-    )
-    document_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("knowledge_documents.id"), nullable=False
-    )
-    content: Mapped[str] = mapped_column(String, nullable=False)
-    page: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # 1536-dim embedding (OpenAI text-embedding-3-small); adjust to match the chosen embeddings model.
-    embedding = mapped_column(Vector(1536), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-    document: Mapped["KnowledgeDocument"] = relationship(back_populates="chunks")
-
-
-class AgentKnowledgeCollection(Base):
-    __tablename__ = "agent_knowledge_collections"
+class AgentKnowledgeBase(Base):
+    __tablename__ = "agent_knowledge_bases"
 
     agent_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("agents.id"), primary_key=True)
     collection_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("knowledge_collections.id"), primary_key=True
+        UUID(as_uuid=True), ForeignKey("knowledge_bases.id"), primary_key=True
     )

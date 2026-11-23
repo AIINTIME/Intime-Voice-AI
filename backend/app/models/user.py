@@ -1,0 +1,126 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, func, text
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.database import Base
+
+# The three roles. Stored as plain strings (not a Postgres enum) so adding a role later is a one-line
+# constraint change instead of an ALTER TYPE. Keep in sync with ck_users_role and app/services/auth.py.
+ROLE_SUPER_ADMIN = "super_admin"
+ROLE_ADMIN = "admin"
+ROLE_USER = "user"
+ROLES = (ROLE_SUPER_ADMIN, ROLE_ADMIN, ROLE_USER)
+
+
+class User(Base):
+    """One person = one row, however they sign in.
+
+    `email` (stored lower-cased, unique) is what makes a person the same account whether they log in with
+    a password or with Google: both paths resolve to the row with that email. The password and each
+    external login (see AuthIdentity) are just *ways in* to this one row."""
+
+    __tablename__ = "users"
+    __table_args__ = (CheckConstraint("role in ('super_admin', 'admin', 'user')", name="ck_users_role"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
+    )
+    email: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)  # always lower-cased
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    avatar_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    # NULL for an account that has only ever signed in with an external provider (e.g. Google).
+    password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
+    role: Mapped[str] = mapped_column(String, nullable=False, server_default=ROLE_USER)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    # Dashboard access switch, turned on by a super admin. Super admins always have the dashboard; Admin and User accounts only
+    # once this is on (until then the site shows them "View Profile" instead of "Get Started"). Off by default.
+    subscribed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    # Set once a provider (Google) has vouched that the owner controls this email.
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class AuthIdentity(Base):
+    """A login method other than the password, linked to a User ("Sign in with Google", later others).
+
+    `provider_subject` is the provider's own stable id for the person (Google's `sub`) — never the
+    email, because emails can change. Looked up by (provider, provider_subject) first; only if that is
+    new do we fall back to matching the User by verified email, which is how a Google login lands on the
+    same account as the person's email+password one."""
+
+    __tablename__ = "auth_identities"
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_subject", name="uq_auth_identities_provider_subject"),
+        UniqueConstraint("user_id", "provider", name="uq_auth_identities_user_provider"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    provider: Mapped[str] = mapped_column(String, nullable=False)  # "google"
+    provider_subject: Mapped[str] = mapped_column(String, nullable=False)
+    email: Mapped[str | None] = mapped_column(String, nullable=True)  # the email the provider reported, for reference
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RefreshToken(Base):
+    """Server-side record of an issued refresh token (the JWT carries this row's id as its `jti`).
+
+    Having a row is what makes a refresh token revocable (logout, password change) and rotatable: each
+    refresh revokes the used row and issues a new one in the same `family_id`. If an already-used token
+    is presented again, the whole family is revoked (token theft signal)."""
+
+    __tablename__ = "refresh_tokens"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    replaced_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String, nullable=True)
+    ip: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# The agreement every signed-in person has to accept before using the app ("Corporate / Business User Consent &
+# Declaration"). Bump CONSENT_VERSION when its text changes materially: everyone is then asked to accept again.
+CONSENT_VERSION = "2026-11-07"
+CONSENT_ACCEPTED = "accepted"
+CONSENT_WITHDRAWN = "withdrawn"
+
+
+class UserConsent(Base):
+    """Append-only record of the business-user agreement: one row each time a person accepts it or withdraws it.
+
+    The newest row for a user is their current state; older rows are the history (what was agreed, for which
+    organisation, in which role, when and from where), so nothing is ever overwritten. `email` is a snapshot of the
+    account's email at that moment."""
+
+    __tablename__ = "user_consents"
+    __table_args__ = (
+        CheckConstraint("action in ('accepted', 'withdrawn')", name="ck_user_consents_action"),
+        Index("ix_user_consents_user_created", "user_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    version: Mapped[str] = mapped_column(String, nullable=False)  # which text of the agreement
+    action: Mapped[str] = mapped_column(String, nullable=False)  # "accepted" | "withdrawn"
+    organisation_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    designation: Mapped[str | None] = mapped_column(String, nullable=True)  # the person's role in that organisation
+    email: Mapped[str] = mapped_column(String, nullable=False)
+    ip: Mapped[str | None] = mapped_column(String, nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

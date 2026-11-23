@@ -1,0 +1,103 @@
+"""The contract every carrier adapter fulfils, so the "Buy Phone Numbers" pop-up never has to know
+which carrier is behind it. To support a new carrier: add a module with a NumberProvider subclass
+and register it in number_providers/__init__.py — nothing in the router or the UI changes.
+"""
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+
+import httpx
+
+
+class NumberProviderError(Exception):
+    """A carrier call failed or was refused. `message` is safe to show to the user."""
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message
+
+
+class ProviderNotConfigured(NumberProviderError):
+    """The active carrier's credentials aren't set on the server."""
+
+
+@dataclass
+class Country:
+    code: str  # ISO 3166-1 alpha-2, e.g. "IN"
+    name: str
+
+
+@dataclass
+class AvailableNumber:
+    number: str  # E.164, e.g. "+14155550100"
+    country: str  # ISO code
+    region: str | None = None
+    locality: str | None = None
+    number_type: str | None = None  # "local" | "mobile" | "toll free" ...
+    monthly_fee: float | None = None
+    setup_fee: float | None = None
+    currency: str | None = None
+    # True when the carrier needs an address/identity on file before the number activates.
+    needs_verification: bool = False
+
+
+@dataclass
+class PurchaseResult:
+    number: str
+    provider_ref: str | None = None
+    # Set when the number was bought but a follow-up step (attaching it to the SIP trunk) failed.
+    warning: str | None = None
+
+
+class NumberProvider(ABC):
+    key: str
+    label: str
+
+    @abstractmethod
+    def missing_config(self) -> list[str]:
+        """Names of the settings still unset; empty when the carrier is ready to use."""
+
+    @abstractmethod
+    async def list_countries(self) -> list[Country]: ...
+
+    @abstractmethod
+    async def search(self, country: str, query: str | None, limit: int) -> list[AvailableNumber]: ...
+
+    @abstractmethod
+    async def purchase(self, number: str) -> PurchaseResult: ...
+
+    async def attach_inbound(self, number: str) -> str | None:
+        """Makes sure the carrier sends calls for `number` to LiveKit (used when the number is mapped for inbound
+        calls, so numbers bought earlier or added by hand work too). Safe to repeat. Returns a short warning for the
+        user when it could not be confirmed, else None. Carriers with nothing to do keep this default."""
+        return None
+
+    def require_config(self) -> None:
+        missing = self.missing_config()
+        if missing:
+            raise ProviderNotConfigured(
+                f"{self.label} isn't configured — set {', '.join(missing)} in the backend .env."
+            )
+
+
+def to_float(value: object) -> float | None:
+    try:
+        return float(value) if value is not None and value != "" else None
+    except (TypeError, ValueError):
+        return None
+
+
+def error_message(response: httpx.Response, fallback: str) -> str:
+    """Best-effort human message out of a carrier's error body (each uses a different shape)."""
+    try:
+        body = response.json()
+    except ValueError:
+        return f"{fallback} (HTTP {response.status_code})"
+    if isinstance(body, dict):
+        for key in ("message", "detail", "error", "error_message"):
+            value = body.get(key)
+            if isinstance(value, str) and value:
+                return value
+            if isinstance(value, dict) and isinstance(value.get("message"), str):
+                return value["message"]
+    return f"{fallback} (HTTP {response.status_code})"

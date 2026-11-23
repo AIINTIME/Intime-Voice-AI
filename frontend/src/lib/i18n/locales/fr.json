@@ -1,0 +1,155 @@
+{
+  "common": {
+    "save": "Enregistrer les modifications",
+    "saved": "Enregistré",
+    "cancel": "Annuler",
+    "add": "Ajouter",
+    "remove": "Retirer",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "search": "Rechercher",
+    "loading": "Chargement…"
+  },
+  "settings": {
+    "personalization": {
+      "title": "Personnalisation",
+      "description": "Comportement de l'espace de travail, apparence et langue — propre à vous.",
+      "landingTab": "Groupe d'onglets d'accueil par défaut",
+      "landingTabHint": "Où vous arrivez après connexion.",
+      "density": "Densité de tableau par défaut",
+      "densityHint": "S'applique à toute la plateforme pour cet utilisateur.",
+      "savedFilters": "Filtres par défaut enregistrés",
+      "savedFiltersHint": "Défini comme vue par défaut à l'ouverture d'une page.",
+      "newFilterPlaceholder": "Nommez un filtre enregistré…",
+      "language": "Langue",
+      "languageHint": "S'applique immédiatement à toute la plateforme.",
+      "dateFormat": "Format de date",
+      "timeFormat": "Format d'heure"
+    }
+  },
+  "dashboard": {
+    "title": "Tableau de bord exécutif",
+    "subtitle": "Aperçu des opérations d'IA vocale, des résultats de campagne et de l'état de la plateforme.",
+    "createCampaign": "Créer une campagne",
+    "agent": {
+      "all": "Tous les agents",
+      "label": "Agent"
+    },
+    "date": {
+      "today": "Aujourd'hui",
+      "last7": "7 derniers jours",
+      "last30": "30 derniers jours",
+      "allTime": "Tout l'historique",
+      "custom": "Période personnalisée"
+    },
+    "lang": {
+      "filterActive": "Langue : {language}",
+      "clear": "Afficher toutes les langues"
+    },
+    "kpi": {
+      "callsToday": "Appels du jour",
+      "totalCalls": "Total des appels",
+      "connected": "Appels connectés",
+      "qualified": "Leads qualifiés",
+      "appointments": "Rendez-vous",
+      "revenue": "Chiffre d'affaires",
+      "conversion": "Taux de conversion",
+      "vsYesterday": "vs. hier",
+      "rangeTotal": "Total de la période sélectionnée"
+    },
+    "chart": {
+      "title": "Appels et résultats",
+      "sub": "Tendances de volume et de conversion sur la période sélectionnée",
+      "total": "Total des appels",
+      "connected": "Appels connectés",
+      "qualified": "Leads qualifiés",
+      "daily": "Totaux quotidiens affichés",
+      "weekly": "Totaux hebdomadaires affichés",
+      "monthly": "Totaux mensuels affichés",
+      "weekOf": "Semaine du {date}",
+      "aria": "Graphique des appels et des résultats"
+    },
+    "funnel": {
+      "title": "Entonnoir de campagne",
+      "sub": "Des contacts importés aux clients convertis",
+      "thisWeek": "Cette semaine",
+      "uploaded": "Contacts importés",
+      "attempted": "Appels tentés",
+      "connected": "Connectés",
+      "qualified": "Qualifiés",
+      "appointments": "Rendez-vous",
+      "converted": "Convertis"
+    },
+    "langDist": {
+      "title": "Répartition des langues",
+      "sub": "Part des appels par langue de l'agent",
+      "empty": "Aucun appel sur cette période pour le moment.",
+      "notSet": "Non défini",
+      "other": "Autres"
+    },
+    "recent": {
+      "title": "Conversations récentes",
+      "sub": "Dernières interactions terminées et en cours",
+      "viewAll": "Tout voir",
+      "contact": "Contact",
+      "agent": "Agent",
+      "language": "Langue",
+      "duration": "Durée",
+      "outcome": "Résultat",
+      "status": "Statut",
+      "live": "En direct",
+      "pending": "En attente",
+      "completed": "Terminé",
+      "loading": "Chargement…",
+      "none": "Aucun appel pour le moment."
+    },
+    "top": {
+      "title": "Meilleures performances des agents",
+      "qualified": "Leads qualifiés",
+      "connect": "Taux de connexion",
+      "empty": "Aucun appel sortant pour les filtres sélectionnés.",
+      "dials": "{n} appels"
+    },
+    "alerts": {
+      "title": "Alertes et exceptions",
+      "sub": "Problèmes opérationnels nécessitant une attention.",
+      "viewAll": "Tout voir",
+      "empty": "Tout va bien : aucun problème opérationnel actuellement.",
+      "dialogTitle": "Toutes les alertes",
+      "close": "Fermer",
+      "high": "Élevée",
+      "medium": "Moyenne",
+      "low": "Faible",
+      "failed_rate_recent": {
+        "title": "Taux d'appels échoués élevé",
+        "detail": "{rate} % des appels ont échoué ces 60 dernières minutes ({failed} sur {total})."
+      },
+      "failed_rate_day": {
+        "title": "Taux d'appels échoués en hausse",
+        "detail": "{rate} % des appels ont échoué ces dernières 24 heures ({failed} sur {total})."
+      },
+      "no_answer_rate": {
+        "title": "Beaucoup d'appels sans réponse",
+        "detail": "{rate} % des appels des dernières 24 heures sont restés sans réponse ({count} sur {total})."
+      },
+      "low_connect_agent": {
+        "title": "Faible taux de connexion",
+        "detail": "L'agent « {agent} » n'a connecté que {rate} % de ses {dials} appels sortants ces 7 derniers jours."
+      },
+      "eval_failures": {
+        "title": "Appels non conformes à l'évaluation",
+        "detail": "{count} appel(s) évalué(s) ces dernières 24 heures n'ont pas réussi leur évaluation."
+      },
+      "qualified_leads": {
+        "title": "Nouveaux leads qualifiés",
+        "detail": "{count} lead(s) qualifié(s) ces dernières 24 heures."
+      }
+    },
+    "time": {
+      "now": "à l'instant",
+      "min": "il y a {n} min",
+      "hour": "il y a {n} h",
+      "day": "il y a {n} j"
+    }
+  }
+}

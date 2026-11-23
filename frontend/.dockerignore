@@ -1,0 +1,7 @@
+node_modules
+.next
+Intime-Voice-AI
+frontend
+.env
+.env.local
+.git

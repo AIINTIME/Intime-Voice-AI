@@ -1,0 +1,480 @@
+"""LiveKit Agents worker entrypoint — runs as its own container/process (the `livekit-worker`
+service in docker-compose.yml, sharing the same image as the `backend` service via a `command:`
+override — not run inside the FastAPI process itself). Registers with LiveKit and is dispatched
+one job per room.
+
+Two ways a job's Call/Agent row is recovered, no separate job-metadata channel needed for the
+first: outbound (app/services/livekit_dispatch.py names the room "call-{call_id}" when it
+originates the call, and the Call row already exists) vs. inbound (app/services/
+livekit_inbound.py's dispatch rule embeds `{"phone_number_id": ...}` as real LiveKit job
+metadata — confirmed via inspecting the installed package that `ctx.job.metadata` carries
+whatever a SIPDispatchRule's `room_config.agents[].metadata` set — and no Call row exists yet
+until this entrypoint creates one on the spot, since nobody on our side dialed out).
+
+Run with: python -m app.livekit.worker dev   (or `start` for production; see LiveKit's own
+`agents.cli.run_app` docs for the full subcommand list — unchanged from stock LiveKit usage).
+
+This is now the platform's only calling engine — the previous "custom" Vobiz REST+VoiceXML+WS
+engine has been removed after being fully verified and migrated off of.
+"""
+
+import asyncio
+import contextlib
+import json
+import logging
+import re
+import uuid
+from datetime import datetime, timezone
+
+from livekit import agents, rtc
+from livekit.plugins import silero
+from sqlalchemy.orm import Session
+
+from app.config import LIVEKIT_AGENT_NAME, settings
+from app.database import SessionLocal
+from app.livekit.agent_session import (
+    attach_call_diagnostics,
+    build_agent,
+    build_background_audio,
+    build_noise_cancellation,
+    build_session,
+    prepare_opening_greeting,
+    record_conversation_transcript,
+    speak_protected_greeting,
+    watch_caller_silence,
+)
+from app.livekit import greeting_audio
+from app.livekit.call_finalizer import finalize_livekit_call
+from app.models.agent import Agent as AgentModel
+from app.models.agent_routing_rule import AgentRoutingRule
+from app.models.call import Call
+from app.models.contact import Contact
+from app.models.phone_number import PhoneNumber
+from app.services import agent_versions
+from app.services.livekit_dispatch import start_call_recording, stop_call_recording
+from app.services.prompt_context import get_agent_kb_collection_ids
+from app.services.s3_storage import recording_object_key as s3_recording_object_key
+
+logger = logging.getLogger("livekit_worker")
+
+
+def prewarm(proc: agents.JobProcess) -> None:
+    """Runs once per worker process, before any job is dispatched to it — LiveKit's documented
+    place for loading expensive models exactly once instead of paying that cost on every call.
+    Confirmed necessary directly from production: the previous per-call silero.VAD.load() call
+    was caught by LiveKit's own event-loop watchdog as real, multi-hundred-ms-to-1.6s+ blocking
+    with substantial real CPU time consumed, across multiple worker processes in the same short
+    window.
+
+    Also warms the Pinecone client KB retrieval depends on
+    (app/services/vector_store.py lazily creates a global singleton client on first real use;
+    Pinecone embeds the query itself, so no embeddings client is involved) — measured directly
+    (when an OpenAI embeddings client was also created here): a genuinely cold first KB search took
+    ~7.5s versus ~1.4s for a real, different-query search once the clients were already warm. Without this,
+    that cold-start cost lands on whichever caller's turn happens to be the first KB-grounded
+    turn a freshly-dispatched process ever handles, instead of during idle startup. Goes through
+    the same _cached_kb_search_texts() real calls use, so this is the exact same code path, not
+    a separate warm-up mechanism that could drift from it."""
+    proc.userdata["vad"] = silero.VAD.load()
+    try:
+        # _cached_kb_search_texts() now needs real collection ids (each collection is its own Pinecone namespace), so the
+        # old `_cached_kb_search_texts("__prewarm__", 1)` raised TypeError on every start. Without a real collection there is
+        # nothing to search, so just build the Pinecone client a first KB search would otherwise create (no network call).
+        from app.services import vector_store
+
+        vector_store._get_index()
+    except Exception:
+        logger.exception("LIVEKIT_KB_PREWARM_FAILED — first real KB search on this process will pay the cold-start cost instead")
+
+
+def is_bridge_human(participant) -> bool:
+    """True for the SIP participant a bridge transfer dials into the room ("transfer-<call id>", see
+    livekit_dispatch.build_transfer_dial_request): the human colleague, not the caller."""
+    return str(getattr(participant, "identity", "") or "").startswith("transfer-")
+
+
+def _call_id_from_room_name(room_name: str) -> uuid.UUID | None:
+    """Outbound rooms only — app/services/livekit_dispatch.py names them "call-{call_id}".
+    Inbound rooms are named "call-in-{random}" by the dispatch rule's room_prefix
+    (app/services/livekit_inbound.py), which this deliberately does NOT match, since an inbound
+    room has no pre-existing Call row to recover this way at all (see _phone_number_id_from_job_
+    metadata instead)."""
+    if not room_name.startswith("call-") or room_name.startswith("call-in-"):
+        return None
+    try:
+        return uuid.UUID(room_name.removeprefix("call-"))
+    except ValueError:
+        return None
+
+
+def _test_agent_id_from_job_metadata(metadata: str | None) -> uuid.UUID | None:
+    """Real-time VOICE test sessions (app/routers/agents.py::create_test_call_token) — a browser
+    joins a real LiveKit room over WebRTC, no phone/SIP leg involved at all. The room is created
+    with `{"test_agent_id": ...}` embedded directly in its agent dispatch metadata (same
+    `RoomAgentDispatch.metadata` mechanism inbound SIP dispatch rules use), so this is the exact
+    same real, confirmed `ctx.job.metadata` pass-through already relied on for
+    `_routing_rule_id_from_job_metadata` — just a different key, since a test session names the
+    Agent directly rather than going through a Telephony Agent Mapping rule at all."""
+    if not metadata:
+        return None
+    try:
+        return uuid.UUID(json.loads(metadata)["test_agent_id"])
+    except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+        return None
+
+
+def _routing_rule_id_from_job_metadata(metadata: str | None) -> uuid.UUID | None:
+    """Real LiveKit job metadata for an inbound call — set by app/services/livekit_inbound.py's
+    dispatch rule (`room_config.agents[].metadata`) at provisioning time, confirmed via
+    inspecting the installed package that `JobContext.job.metadata` carries this through
+    unchanged to the dispatched worker. This is the only routing signal used for inbound — no
+    guessing from the room name or SIP headers. Identifies the specific AgentRoutingRule (not
+    just the phone number) since a number can now have rules for multiple agents — see
+    app/models/agent_routing_rule.py."""
+    if not metadata:
+        return None
+    try:
+        return uuid.UUID(json.loads(metadata)["routing_rule_id"])
+    except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+        return None
+
+
+def _caller_phone_from_room(room: rtc.Room) -> str | None:
+    """Best-effort: `sip.phoneNumber` is the real SIP participant attribute LiveKit populates for
+    the caller's own number on an inbound call — confirmed directly against the installed
+    livekit-agents package (voice/agent_session.py checks this exact key). Never raises; a
+    missing attribute (e.g. no SIP participant yet, or a non-telephony test room) must not fail
+    call setup, so this returns None rather than propagating."""
+    for participant in room.remote_participants.values():
+        phone = participant.attributes.get("sip.phoneNumber")
+        if phone:
+            return phone
+    return None
+
+
+def _find_contact_by_phone(db, caller_phone: str | None) -> Contact | None:
+    """Matches an inbound caller's number against the existing Contacts list, so a known caller
+    is recognized the same way an outbound Contact already is (see worker.py's outbound branch,
+    which loads Contact straight from Call.contact_id). Tries an exact match first (the common
+    case — both sides use E.164), then falls back to comparing the last 10 digits so small
+    formatting differences (missing "+", a different/missing country code) don't hide a real
+    match. Returns None (not a KeyError/exception) for no match or no caller_phone at all — an
+    unrecognized inbound caller is a completely normal, expected case, not an error."""
+    if not caller_phone:
+        return None
+    exact = db.query(Contact).filter(Contact.phone == caller_phone, Contact.deleted_at.is_(None)).first()
+    if exact:
+        return exact
+    digits = re.sub(r"\D", "", caller_phone)
+    if len(digits) < 10:
+        return None
+    last10 = digits[-10:]
+    return (
+        db.query(Contact)
+        .filter(Contact.phone.like(f"%{last10}"), Contact.deleted_at.is_(None))
+        .first()
+    )
+
+
+def _create_inbound_call(db, routing_rule_id: uuid.UUID, caller_phone: str | None) -> tuple[uuid.UUID, AgentModel] | None:
+    """No Call row exists yet for an inbound call — nobody on our side dialed out — so this
+    creates one on the spot, resolving which Agent to use from the specific Telephony "Agent
+    Mapping" rule (app/models/agent_routing_rule.py::AgentRoutingRule) the dispatch rule's
+    embedded metadata points at. Returns None (logged, caller hangs up gracefully by the
+    entrypoint returning) if that rule was disabled/deleted, or its number/agent was, after the
+    dispatch rule was created but before this particular call landed."""
+    rule = db.get(AgentRoutingRule, routing_rule_id)
+    if not rule or not rule.enabled or rule.direction != "inbound":
+        logger.warning("LIVEKIT_INBOUND_RULE_MISSING routing_rule_id=%s", routing_rule_id)
+        return None
+    phone = db.get(PhoneNumber, rule.phone_number_id)
+    if not phone or not phone.enabled:
+        logger.warning("[rule=%s] LIVEKIT_INBOUND_NUMBER_DISABLED", routing_rule_id)
+        return None
+    agent_row = db.get(AgentModel, rule.agent_id)
+    if not agent_row or agent_row.deleted_at is not None:
+        logger.warning("[phone=%s] LIVEKIT_INBOUND_AGENT_MISSING agent_id=%s", phone.number, rule.agent_id)
+        return None
+
+    contact = _find_contact_by_phone(db, caller_phone)
+    call = Call(
+        contact_id=contact.id if contact else None,
+        agent_id=agent_row.id,
+        direction="inbound",
+        started_at=datetime.now(timezone.utc),
+        disposition="in_progress",
+    )
+    db.add(call)
+    db.commit()
+    db.refresh(call)
+    logger.info(
+        "[call=%s] LIVEKIT_INBOUND_CALL_CREATED phone=%s agent=%s caller=%s contact=%s",
+        call.id, phone.number, agent_row.name, caller_phone, contact.name if contact else None,
+    )
+    return call.id, agent_row
+
+
+def _resolve_call_setup(
+    ctx: agents.JobContext, call_id: uuid.UUID | None
+) -> tuple[Session, uuid.UUID | None, AgentModel | None, str | None, bool, str | None]:
+    """All the synchronous DB/room lookups needed before a call can start — split out so
+    entrypoint() can run it via asyncio.to_thread instead of directly on the async event loop.
+    Confirmed necessary from real production evidence (2026-09-30): a freshly-spawned worker
+    process's very first database connection incurs a real, synchronous round trip to Neon
+    (SQLAlchemy's own one-time `first_connect` dialect-init hook) — measured at 2050ms in
+    production — and every db.get() after that still costs real network time to a remote DB.
+    All of this used to run directly inside entrypoint()'s coroutine, freezing live call audio
+    for however long each query took. Returns (db, call_id, agent_row, caller_phone, is_test,
+    caller_name); call_id/agent_row are None on any resolution failure — callers already handle
+    that as "nothing to run", same as before this was split out."""
+    db = SessionLocal()
+    agent_row: AgentModel | None = None
+    caller_phone: str | None = None
+    caller_name: str | None = None
+    is_test = False
+    try:
+        if call_id is not None:
+            # Outbound — the Call row already exists (created before we dialed out).
+            call = db.get(Call, call_id)
+            agent_row = db.get(AgentModel, call.agent_id) if call and call.agent_id else None
+            # Used for Call Transfers (app/livekit/agent_session.py::build_transfer_tools) and for greeting the caller by
+            # name (apply_known_context_vars). A missing/deleted Contact must not fail call setup,
+            # so this is resolved separately from agent_row above. Falls back to the Call row's
+            # own ad_hoc_caller_name/ad_hoc_caller_phone for Bulk Call from CSV rows, which
+            # deliberately have no Contact (contact_id stays None by design).
+            contact = db.get(Contact, call.contact_id) if call and call.contact_id else None
+            caller_phone = contact.phone if contact else (call.ad_hoc_caller_phone if call else None)
+            caller_name = contact.name if contact else (call.ad_hoc_caller_name if call else None)
+        else:
+            # No pre-existing Call row — either a real-time voice test session (browser, no
+            # phone/SIP leg) or a real inbound call. Tried first since both are resolved purely
+            # from job metadata with no room-name signal to distinguish them otherwise.
+            test_agent_id = _test_agent_id_from_job_metadata(ctx.job.metadata)
+            if test_agent_id is not None:
+                agent_row = db.get(AgentModel, test_agent_id)
+                if not agent_row or agent_row.deleted_at is not None:
+                    logger.warning("LIVEKIT_TEST_CALL_AGENT_MISSING agent_id=%s", test_agent_id)
+                    return db, None, None, None, False, None
+                # Same "test the published version, not unsaved draft edits" behavior as the
+                # text-only Test Agent chat (app/routers/agents.py::test_chat).
+                agent_versions.resolve_effective_agent(db, agent_row)
+                call_id = uuid.uuid4()  # local id for logging only — never persisted as a Call row
+                is_test = True
+                logger.info(
+                    "[call=%s] LIVEKIT_TEST_CALL_STARTED room=%s agent=%s", call_id, ctx.room.name, agent_row.name
+                )
+            else:
+                # Inbound — no pre-existing Call row; resolve which agent answers from the
+                # dispatch rule's job metadata and create the Call row now.
+                routing_rule_id = _routing_rule_id_from_job_metadata(ctx.job.metadata)
+                logger.info("LIVEKIT_INBOUND_JOB_RECEIVED room=%s routing_rule_id=%s", ctx.room.name, routing_rule_id)
+                if routing_rule_id is None:
+                    logger.warning(
+                        "LIVEKIT_JOB_UNRECOGNIZED_ROOM room=%s — not one of our calls, skipping", ctx.room.name
+                    )
+                    return db, None, None, None, False, None
+                caller_phone = _caller_phone_from_room(ctx.room)
+                resolved = _create_inbound_call(db, routing_rule_id, caller_phone)
+                if resolved is None:
+                    return db, None, None, None, False, None
+                call_id, agent_row = resolved
+    except Exception:
+        # Previously uncaught: a failure here (DB hiccup, connection pool issue, etc.) used
+        # to propagate all the way out of entrypoint() with zero logging from our code —
+        # found by re-reading this function after a real test call left absolutely no trace
+        # anywhere in this worker's logs, not even a failure. Every path through this
+        # function must now log something, so a silent call can never happen again.
+        logger.exception("[call=%s] LIVEKIT_JOB_SETUP_FAILED — could not load Call/Agent rows", call_id)
+        return db, None, None, None, False, None
+    return db, call_id, agent_row, caller_phone, is_test, caller_name
+
+
+async def entrypoint(ctx: agents.JobContext) -> None:
+    await ctx.connect()
+
+    call_id = _call_id_from_room_name(ctx.room.name)
+    outbound = call_id is not None
+    db, call_id, agent_row, caller_phone, is_test, caller_name = await asyncio.to_thread(
+        _resolve_call_setup, ctx, call_id
+    )
+    direction = "outbound" if outbound else ("test" if is_test else "inbound")
+    try:
+        if not agent_row:
+            logger.warning("[call=%s] LIVEKIT_JOB_NO_AGENT — nothing to run", call_id)
+            return
+
+        logger.info("[call=%s] LIVEKIT_JOB_STARTED room=%s direction=%s", call_id, ctx.room.name, direction)
+
+        transcript_log: list[dict] = []
+        events_log: list[dict] = []
+        force_failed = False
+        background_audio = None
+        recording_egress_id: str | None = None
+        recording_object_key: str | None = None
+        try:
+            session = build_session(agent_row, ctx.proc.userdata["vad"])
+            # events_log skipped for test sessions (no Call row to store it on) — same
+            # "test the voice, don't bother persisting" posture as recording/finalize below.
+            attach_call_diagnostics(session, call_id, events_log=None if is_test else events_log)
+            kb_collection_ids = await asyncio.to_thread(get_agent_kb_collection_ids, agent_row.id)
+            # build_agent() itself runs a real, synchronous DB query when the agent has any
+            # Tools-tab webhook tools attached (agent_session.py::build_custom_tools) — same
+            # off-the-event-loop treatment as the call/agent lookups above, for the same reason.
+            agent = await asyncio.to_thread(
+                build_agent,
+                agent_row,
+                kb_collection_ids=kb_collection_ids,
+                vad=ctx.proc.userdata["vad"],
+                db=db,
+                session=session,
+                room=ctx.room,
+                call_id=call_id,
+                caller_phone=caller_phone,
+                caller_name=caller_name,
+            )
+            noise_cancellation = build_noise_cancellation(agent_row)
+            if noise_cancellation is not None:
+                await session.start(
+                    agent,
+                    room=ctx.room,
+                    room_input_options=agents.RoomInputOptions(noise_cancellation=noise_cancellation),
+                )
+            else:
+                await session.start(agent, room=ctx.room)
+
+            # Real call recording (Calls tab "Recording" panel) — a LiveKit Room Composite
+            # Egress uploading directly to S3 (app/services/livekit_dispatch.py::
+            # start_call_recording); the object's key is deterministic
+            # (app/services/s3_storage.py::recording_object_key), computed here and stored on
+            # the Call row immediately rather than waiting for the egress to finish uploading —
+            # a presigned URL is generated fresh from that key whenever the recording is
+            # actually requested (app/routers/calls.py), never stored as a fixed URL. None
+            # (recording_object_key stays None) if S3 isn't configured or starting the egress
+            # failed — same "real enhancement, never breaks the call" posture as noise
+            # cancellation and background audio. Skipped entirely for test sessions — there's
+            # no Call row to attach a recording to, and a user iterating on a prompt doesn't
+            # need every test take saved to S3.
+            if not is_test:
+                recording_egress_id = await start_call_recording(ctx.room.name, call_id)
+                recording_object_key = s3_recording_object_key(str(call_id)) if recording_egress_id else None
+
+            background_audio = build_background_audio(agent_row)
+            if background_audio is not None:
+                await background_audio.start(room=ctx.room, agent_session=session)
+
+            # Real, full transcript capture — every caller and agent turn for the whole call, not
+            # just the greeting (see record_conversation_transcript's own docstring for the real
+            # gap this closes). Registered before the greeting is spoken so the greeting itself
+            # is captured through this same path, not hand-appended separately.
+            record_conversation_transcript(session, transcript_log)
+
+            # Instant pickup (PRD §3.43). Outbound: the opening line is synthesized while the phone is
+            # still ringing and played the moment the callee answers. Inbound: only a static
+            # greeting is looked up in the cache (a short grace wait; never a live synthesis).
+            # Every step fails open to today's behaviour (speak normally right now).
+            greeting_prep: asyncio.Task | None = None
+            greeting_grace_s = 0.0
+            try:
+                static_greeting = greeting_audio.is_static_greeting(agent_row.welcome_message)
+                if outbound and settings.greeting_presynth_enabled:
+                    greeting_prep = asyncio.create_task(prepare_opening_greeting(agent, agent_row, call_id))
+                elif (not outbound) and settings.greeting_cache_enabled and static_greeting:
+                    greeting_prep = asyncio.create_task(prepare_opening_greeting(agent, agent_row, call_id))
+                    greeting_grace_s = 0.3
+                if outbound and settings.greeting_presynth_enabled:
+                    await greeting_audio.wait_for_callee_answer(ctx.room, settings.greeting_answer_wait_s)
+            except Exception:
+                logger.exception("[call=%s] LIVEKIT_GREETING_PRESYNTH_FALLBACK setup failed", call_id)
+            await speak_protected_greeting(
+                session, agent_row, call_id, prepared=greeting_prep, prepared_grace_s=greeting_grace_s
+            )
+
+            # Real, confirmed bug fixed here (2026-09-30): `ctx.wait_for_participant()` returns
+            # IMMEDIATELY if the participant has already joined (confirmed via its own docstring
+            # and via production evidence — every single call's Call.duration_sec/transcript
+            # showed only ~13-19s / one entry, the time to speak the greeting, regardless of how
+            # long the real conversation in LiveKit's own dashboard actually ran). By the time this
+            # entrypoint runs, the caller's SIP participant is already in the room for both
+            # inbound and outbound calls, so that call was resolving on the spot and finalizing
+            # the call right after the greeting — while the real audio/LLM conversation kept
+            # going in LiveKit, invisible to our own Call row from that point on. Fixed by
+            # actually waiting for the call to end: either the caller's participant leaves
+            # ("participant_disconnected", confirmed real event name via the installed livekit
+            # rtc package) or the room itself disconnects ("disconnected" — fires when
+            # watch_caller_silence's own room.disconnect() ends the call, or an end_call tool
+            # deletes the room).
+            call_ended = asyncio.Event()
+            def _on_participant_left(participant=None, *_a) -> None:
+                # The human of a bridge transfer hanging up must NOT end the call: the caller is still here and the AI
+                # resumes (agent_session._make_transfer_tool). Anyone else leaving ends it.
+                if is_bridge_human(participant):
+                    return
+                call_ended.set()
+
+            ctx.room.on("participant_disconnected", _on_participant_left)
+            ctx.room.on("disconnected", lambda *_a: call_ended.set())
+
+            silence_watchdog = asyncio.create_task(
+                watch_caller_silence(
+                    session, ctx.room, call_id, agent_row.caller_silence_timeout_s, bridge=getattr(agent, "bridge", None)
+                )
+            )
+            try:
+                await call_ended.wait()
+            finally:
+                silence_watchdog.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await silence_watchdog
+        except Exception:
+            logger.exception("[call=%s] LIVEKIT_JOB_FAILED", call_id)
+            force_failed = True
+        finally:
+            if background_audio is not None:
+                with contextlib.suppress(Exception):
+                    await background_audio.aclose()
+            if recording_egress_id is not None:
+                with contextlib.suppress(Exception):
+                    await stop_call_recording(recording_egress_id, call_id)
+            # Test sessions have no Call row (call_id is a local-only uuid4, never persisted) —
+            # nothing to finalize. The real production Call lifecycle (duration, transcript,
+            # disposition, post-call extraction) only applies to actual phone calls.
+            if not is_test:
+                await asyncio.to_thread(
+                    finalize_livekit_call,
+                    call_id,
+                    transcript_log,
+                    session_events=events_log,
+                    recording_object_key=recording_object_key,
+                    force_failed=force_failed,
+                    llm_provider=agent_row.llm_primary,
+                    stt_provider=agent_row.stt_primary,
+                    tts_provider=agent_row.tts_primary_voice,
+                    agent=agent_row,
+                )
+            else:
+                logger.info("[call=%s] LIVEKIT_TEST_CALL_ENDED agent=%s", call_id, agent_row.name)
+    finally:
+        db.close()
+
+
+def run() -> None:
+    agents.cli.run_app(
+        agents.WorkerOptions(
+            entrypoint_fnc=entrypoint,
+            prewarm_fnc=prewarm,
+            agent_name=LIVEKIT_AGENT_NAME,
+            # Defaults to 4 in production mode. Reduced to 1 for the current solo-testing phase —
+            # real production evidence showed one prewarm process (pid 42) timing out and being
+            # auto-killed/replaced while 4 processes warmed up simultaneously, on top of two
+            # earlier findings of event-loop contention under this same 4-process load. Revisit
+            # once call volume justifies more than one warm process standing by.
+            num_idle_processes=1,
+            ws_url=settings.livekit_url,
+            api_key=settings.livekit_api_key,
+            api_secret=settings.livekit_api_secret,
+        )
+    )
+
+
+if __name__ == "__main__":
+    run()
