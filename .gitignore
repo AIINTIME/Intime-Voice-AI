@@ -12,3 +12,4 @@ tsconfig.tsbuildinfo
 next-env.d.ts
 voiceAI.pem
 dev_related_docs/
+.env.dev.deploy
