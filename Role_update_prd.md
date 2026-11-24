@@ -213,6 +213,7 @@ Status: backend suite 1,224 passed (3 deselected as in CI); route sweep covers t
 - [TO CONFIRM] Router to page map in Phase 4.
 - [TO CONFIRM] Postgres in CI or mocked sessions for isolation tests.
 - [TO CONFIRM] No external callers of the open routes.
+- [DECISION DEFERRED 2026-11-24, until the User screens are redone] A User who is given an agent sees that agent's calls, including the linked contact's name and phone number (`contactName`, `contactPhone` in the call list and call detail), even when the contact is not assigned to them and they have no Contacts page. Measured on PostgreSQL (the contact's email is not shown; the contact record itself and the contacts list stay refused or empty). Within one company only. Options: accept it (call history shows who was called; the Admin limits it by choosing which agents a User gets), or hide the name and phone from a User who cannot see the contact (note: the call's transcript and recording are part of the same record, so hiding only the label does not fully hide the person). Recommendation made: accept.
 - Not legal or tax advice. DPDP review of tenant data separation is a separate step.
 
 ## 8. Super Admin application and the shared database contract
