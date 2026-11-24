@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.models.tenant import CreatedByMixin, TenantMixin
 
 
-class Contact(Base):
+class Contact(TenantMixin, CreatedByMixin, Base):
     __tablename__ = "contacts"
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -38,7 +39,7 @@ class Contact(Base):
     audit_logs: Mapped[list["ContactAuditLog"]] = relationship(back_populates="contact")
 
 
-class ContactAuditLog(Base):
+class ContactAuditLog(TenantMixin, Base):
     __tablename__ = "contact_audit_logs"
 
     id: Mapped[uuid.UUID] = mapped_column(

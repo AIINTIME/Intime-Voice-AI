@@ -1,10 +1,10 @@
-import asyncio
 import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.config import settings
 from app.routers import (
     agent_routing_rules,
     agents,
@@ -34,9 +34,6 @@ from app.routers import (
     tts,
 )
 from app.mcp_server.server import mcp, mcp_app
-from app.services.campaign_runner import run_campaign_loop
-from app.services.integration_events import run_integration_delivery_loop
-from app.services.scheduler import run_scheduler_loop
 
 # Without this, every module's logging.getLogger("telephony")/("conversation_turn")/etc. call has
 # no handler attached — Python's default root logger sits at WARNING with no output configured,
@@ -50,22 +47,20 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    scheduler_task = asyncio.create_task(run_scheduler_loop())
-    integration_task = asyncio.create_task(run_integration_delivery_loop())
-    campaign_task = asyncio.create_task(run_campaign_loop())
+    # The scheduler/campaign/integration-delivery ticks used to run in-process here as
+    # asyncio.create_task background loops. They now run as Celery Beat periodic tasks instead
+    # (see app/celery_app.py, app/tasks.py) — a Celery worker must be running alongside this API
+    # for scheduled calls, campaigns and webhook deliveries to actually fire.
     # The MCP server (mounted at /mcp below) needs its session manager running for as long as the app is.
     async with mcp.session_manager.run():
         yield
-    scheduler_task.cancel()
-    integration_task.cancel()
-    campaign_task.cancel()
 
 
 app = FastAPI(title="voiceops-backend", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # tighten before Phase 1 goes live
+    allow_origins=settings.cors_allow_origins,  # "*" by default (local dev); real origins in production — see app/config.py
     allow_methods=["*"],
     allow_headers=["*"],
 )

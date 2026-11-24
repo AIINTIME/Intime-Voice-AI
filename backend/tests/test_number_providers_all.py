@@ -15,6 +15,8 @@ from app.services.number_providers.base import (
     PurchaseResult,
 )
 
+pytestmark = pytest.mark.usefixtures("legacy_tenancy")
+
 
 def _fake(key, label, *, numbers=(), countries=(), missing=(), fail=None):
     class Fake(NumberProvider):

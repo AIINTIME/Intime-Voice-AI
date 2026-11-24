@@ -22,6 +22,8 @@ from app.providers.errors import ProviderNotConfigured
 from app.routers import knowledge as kb
 from app.services import vector_store
 
+pytestmark = pytest.mark.usefixtures("legacy_tenancy")
+
 
 def _index():
     return create_autospec(Index, instance=True)

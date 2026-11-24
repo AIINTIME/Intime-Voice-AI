@@ -12,8 +12,8 @@ import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
 import {
   addComment,
-  attachmentUrl,
   formatBytes,
+  openAttachment,
   updateTicket,
   uploadAttachments,
   type TicketAttachment,
@@ -39,18 +39,21 @@ const label = "mb-1.5 block text-xs font-medium text-ink-muted";
 const sectionTitle = "mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted";
 
 function AttachmentChip({ a }: { a: TicketAttachment }) {
+  const [failed, setFailed] = useState(false);
   return (
-    <a
-      href={attachmentUrl(a.id)}
-      target="_blank"
-      rel="noopener noreferrer"
+    <button
+      type="button"
+      onClick={() => {
+        setFailed(false);
+        openAttachment(a.id, a.filename).catch(() => setFailed(true));
+      }}
       className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-ink/5 px-2.5 py-1.5 text-xs text-ink transition-colors hover:bg-ink/10"
-      title={a.filename}
+      title={failed ? "Could not open this file. Try again." : a.filename}
     >
       <Download size={12} className="shrink-0" />
       <span className="truncate">{a.filename}</span>
-      <span className="shrink-0 text-ink-muted">{formatBytes(a.sizeBytes)}</span>
-    </a>
+      <span className="shrink-0 text-ink-muted">{failed ? "failed, retry" : formatBytes(a.sizeBytes)}</span>
+    </button>
   );
 }
 

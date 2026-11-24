@@ -1,4 +1,4 @@
-import { apiRequest } from "@/lib/api/client";
+import { apiRequest, authFetch } from "@/lib/api/client";
 
 import { API_BASE_URL } from "@/lib/api/base-url";
 
@@ -44,7 +44,7 @@ export async function validateBulkCallCsv(file: File, country: string): Promise<
   const formData = new FormData();
   formData.append("file", file);
   formData.append("country", country);
-  const res = await fetch(`${API_BASE_URL}/api/outbound/bulk-validate`, { method: "POST", body: formData });
+  const res = await authFetch(`${API_BASE_URL}/api/outbound/bulk-validate`, { method: "POST", body: formData });
   if (!res.ok) throw new Error(errorMessageFromBody(await res.text()));
   return res.json();
 }
@@ -75,7 +75,7 @@ export async function placeBulkCalls(file: File, country: string, agentId: strin
   // alias conversion), individual multipart Form() fields are matched by literal name with no
   // translation, so a camelCase/snake_case mismatch here fails with a 422, not a clean 400.
   formData.append("agent_id", agentId);
-  const res = await fetch(`${API_BASE_URL}/api/outbound/bulk-call`, { method: "POST", body: formData });
+  const res = await authFetch(`${API_BASE_URL}/api/outbound/bulk-call`, { method: "POST", body: formData });
   if (!res.ok) {
     const body = await res.text();
     let message = body;

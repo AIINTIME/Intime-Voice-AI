@@ -36,9 +36,17 @@ from app.schemas.playground_session import (
     PlaygroundSessionSummary,
 )
 from app.services import agent_versions, livekit_dispatch
+from app.models.access import PAGE_KEYS
+from app.services.tenancy import Context, get_context, get_scoped, require_any_page, require_page, scope, stamp_new
 from app.services.test_reply import generate_test_reply
 
-router = APIRouter(prefix="/api/agents", tags=["agents"])
+# Every route needs a login and only touches this tenant's agents (a User: only the agents assigned to or created by
+# them). Changing or testing an agent needs the Agent Studio page. Reading the agent list or one agent is allowed with
+# ANY page, because the Telephony, Dashboard, Campaigns and other screens fill their dropdowns from it. The public
+# landing-page demo reuses build_test_call_token, not these routes.
+router = APIRouter(prefix="/api/agents", tags=["agents"], dependencies=[Depends(get_context)])
+_STUDIO = [Depends(require_page("agent_studio"))]
+_ANY_PAGE = [Depends(require_any_page(*PAGE_KEYS))]
 
 
 def _auto_select_realtime_engine(stt_primary: str | None, stt_fallback: str | None) -> str:
@@ -64,16 +72,16 @@ def _to_agent_out(db: Session, agent: Agent) -> AgentOut:
     return out
 
 
-@router.get("", response_model=AgentListResponse)
+@router.get("", response_model=AgentListResponse, dependencies=_ANY_PAGE)
 def list_agents(
     search: str | None = None,
     client: str | None = None,
     status: str | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
-    stmt = select(Agent).where(Agent.deleted_at.is_(None))
+    stmt = scope(select(Agent), Agent, ctx).where(Agent.deleted_at.is_(None))
     if client:
         stmt = stmt.where(Agent.client == client)
     if status:
@@ -93,23 +101,23 @@ def list_agents(
     )
 
 
-@router.get("/languages", response_model=list[str])
-def list_agent_languages(db: Session = Depends(get_db)):
+@router.get("/languages", response_model=list[str], dependencies=_ANY_PAGE)
+def list_agent_languages(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Real, distinct Agent.primary_language values actually set by someone in the builder —
     powers the Executive Dashboard's language filter dropdown. Returns an empty list until at
     least one agent has a language configured (see basic-settings-tab.tsx's Primary Language
     field); never a hardcoded guess at what languages "should" exist."""
     values = db.scalars(
-        select(Agent.primary_language)
+        scope(select(Agent.primary_language), Agent, ctx)
         .where(Agent.deleted_at.is_(None), Agent.primary_language.is_not(None))
         .distinct()
     ).all()
     return sorted(values)
 
 
-@router.get("/{agent_id}", response_model=AgentOut)
-def get_agent(agent_id: uuid.UUID, db: Session = Depends(get_db)):
-    agent = db.get(Agent, agent_id)
+@router.get("/{agent_id}", response_model=AgentOut, dependencies=_ANY_PAGE)
+def get_agent(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent or agent.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Agent not found")
     return _to_agent_out(db, agent)
@@ -126,24 +134,24 @@ def _dump_call_transfers(call_transfers: list | None) -> list[dict] | None:
     return [ct.model_dump(by_alias=True) for ct in call_transfers]
 
 
-@router.post("", response_model=AgentOut, status_code=201)
-def create_agent(payload: AgentCreate, db: Session = Depends(get_db)):
+@router.post("", response_model=AgentOut, status_code=201, dependencies=_STUDIO)
+def create_agent(payload: AgentCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     data = payload.model_dump()
     data["call_transfers"] = _dump_call_transfers(payload.call_transfers)
     data["realtime_engine"] = _auto_select_realtime_engine(data.get("stt_primary"), data.get("stt_fallback"))
-    agent = Agent(**data)
+    agent = stamp_new(ctx, Agent(**data))
     db.add(agent)
     db.commit()
     db.refresh(agent)
     return _to_agent_out(db, agent)
 
 
-@router.patch("/{agent_id}", response_model=AgentOut)
-def update_agent(agent_id: uuid.UUID, payload: AgentUpdate, db: Session = Depends(get_db)):
+@router.patch("/{agent_id}", response_model=AgentOut, dependencies=_STUDIO)
+def update_agent(agent_id: uuid.UUID, payload: AgentUpdate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Every builder tab calls this with just the fields it owns — e.g. the LLM tab PATCHes
     only llmPrimary/llmFallback/temperature/maxTokens, replacing the old local-useState-only
     editing where every tab's changes vanished on refresh."""
-    agent = db.get(Agent, agent_id)
+    agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
 
@@ -162,9 +170,9 @@ def update_agent(agent_id: uuid.UUID, payload: AgentUpdate, db: Session = Depend
     return _to_agent_out(db, agent)
 
 
-@router.patch("/{agent_id}/status", response_model=AgentOut)
-def update_agent_status(agent_id: uuid.UUID, payload: AgentStatusUpdate, db: Session = Depends(get_db)):
-    agent = db.get(Agent, agent_id)
+@router.patch("/{agent_id}/status", response_model=AgentOut, dependencies=_STUDIO)
+def update_agent_status(agent_id: uuid.UUID, payload: AgentStatusUpdate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
 
@@ -174,9 +182,9 @@ def update_agent_status(agent_id: uuid.UUID, payload: AgentStatusUpdate, db: Ses
     return _to_agent_out(db, agent)
 
 
-@router.get("/{agent_id}/analytics", response_model=AgentAnalyticsOut)
-def get_agent_analytics(agent_id: uuid.UUID, db: Session = Depends(get_db)):
-    agent = db.get(Agent, agent_id)
+@router.get("/{agent_id}/analytics", response_model=AgentAnalyticsOut, dependencies=_STUDIO)
+def get_agent_analytics(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
 
@@ -201,15 +209,15 @@ def get_agent_analytics(agent_id: uuid.UUID, db: Session = Depends(get_db)):
     )
 
 
-@router.delete("/{agent_id}", status_code=204)
-def delete_agent(agent_id: uuid.UUID, db: Session = Depends(get_db)):
+@router.delete("/{agent_id}", status_code=204, dependencies=_STUDIO)
+def delete_agent(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Soft delete, not a real row delete — agents.id is referenced by agent_versions and
     agent_knowledge_collections (no ondelete, so a real DELETE would 500 on Postgres's FK
     constraint the moment either has a row for this agent, which every real/test agent does) and
     by calls/scheduled_calls, whose history should keep showing the agent's real name (see
     app/routers/calls.py::_to_call_out), not lose it to a nulled-out foreign key. list_agents
     filters deleted_at IS NULL; get_agent 404s once this is set."""
-    agent = db.get(Agent, agent_id)
+    agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent or agent.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Agent not found")
 
@@ -218,9 +226,9 @@ def delete_agent(agent_id: uuid.UUID, db: Session = Depends(get_db)):
     return None
 
 
-@router.get("/{agent_id}/knowledge-collections", response_model=list[uuid.UUID])
-def list_agent_knowledge_collections(agent_id: uuid.UUID, db: Session = Depends(get_db)):
-    agent = db.get(Agent, agent_id)
+@router.get("/{agent_id}/knowledge-collections", response_model=list[uuid.UUID], dependencies=_STUDIO)
+def list_agent_knowledge_collections(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
     return list(
@@ -228,14 +236,14 @@ def list_agent_knowledge_collections(agent_id: uuid.UUID, db: Session = Depends(
     )
 
 
-@router.post("/{agent_id}/knowledge-collections/{collection_id}", status_code=204)
-def attach_knowledge_collection(agent_id: uuid.UUID, collection_id: uuid.UUID, db: Session = Depends(get_db)):
+@router.post("/{agent_id}/knowledge-collections/{collection_id}", status_code=204, dependencies=_STUDIO)
+def attach_knowledge_collection(agent_id: uuid.UUID, collection_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Persists which Knowledge Base collections an agent uses on a live call — previously the
     Knowledge tab's attach toggle was local UI state only and reset on every page refresh."""
-    agent = db.get(Agent, agent_id)
+    agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
-    collection = db.get(KnowledgeBase, collection_id)
+    collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
@@ -245,8 +253,10 @@ def attach_knowledge_collection(agent_id: uuid.UUID, collection_id: uuid.UUID, d
     return None
 
 
-@router.delete("/{agent_id}/knowledge-collections/{collection_id}", status_code=204)
-def detach_knowledge_collection(agent_id: uuid.UUID, collection_id: uuid.UUID, db: Session = Depends(get_db)):
+@router.delete("/{agent_id}/knowledge-collections/{collection_id}", status_code=204, dependencies=_STUDIO)
+def detach_knowledge_collection(agent_id: uuid.UUID, collection_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    if not get_scoped(db, Agent, agent_id, ctx):
+        raise HTTPException(status_code=404, detail="Agent not found")
     link = db.get(AgentKnowledgeBase, (agent_id, collection_id))
     if link:
         db.delete(link)
@@ -264,18 +274,18 @@ def _to_version_summary(version, live_version: int | None) -> AgentVersionSummar
     )
 
 
-@router.get("/{agent_id}/versions", response_model=AgentVersionListResponse)
-def list_versions(agent_id: uuid.UUID, db: Session = Depends(get_db)):
-    agent = db.get(Agent, agent_id)
+@router.get("/{agent_id}/versions", response_model=AgentVersionListResponse, dependencies=_STUDIO)
+def list_versions(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
     versions = agent_versions.list_versions(db, agent_id)
     return AgentVersionListResponse(versions=[_to_version_summary(v, agent.live_version) for v in versions])
 
 
-@router.get("/{agent_id}/versions/{version_number}", response_model=AgentVersionDetail)
-def get_version(agent_id: uuid.UUID, version_number: int, db: Session = Depends(get_db)):
-    agent = db.get(Agent, agent_id)
+@router.get("/{agent_id}/versions/{version_number}", response_model=AgentVersionDetail, dependencies=_STUDIO)
+def get_version(agent_id: uuid.UUID, version_number: int, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
     version = agent_versions.get_version(db, agent_id, version_number)
@@ -287,13 +297,13 @@ def get_version(agent_id: uuid.UUID, version_number: int, db: Session = Depends(
     )
 
 
-@router.post("/{agent_id}/versions", response_model=AgentVersionSummary, status_code=201)
-def publish_version(agent_id: uuid.UUID, payload: PublishVersionRequest, db: Session = Depends(get_db)):
+@router.post("/{agent_id}/versions", response_model=AgentVersionSummary, status_code=201, dependencies=_STUDIO)
+def publish_version(agent_id: uuid.UUID, payload: PublishVersionRequest, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Snapshots the agent's current draft state (everything the builder tabs have autosaved
     so far) as a new immutable version and makes it the one real calls / Test Agent use — see
     app/services/agent_versions.py for why edits alone don't affect live behavior until this
     is called."""
-    agent = db.get(Agent, agent_id)
+    agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
 
@@ -305,11 +315,11 @@ def publish_version(agent_id: uuid.UUID, payload: PublishVersionRequest, db: Ses
     return _to_version_summary(version, agent.live_version)
 
 
-@router.post("/{agent_id}/versions/{version_number}/revert", response_model=AgentOut)
-def revert_to_version(agent_id: uuid.UUID, version_number: int, db: Session = Depends(get_db)):
+@router.post("/{agent_id}/versions/{version_number}/revert", response_model=AgentOut, dependencies=_STUDIO)
+def revert_to_version(agent_id: uuid.UUID, version_number: int, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Restores a past version's config onto the live draft row and makes it the published
     version again — both the builder and real calls go back to exactly that state."""
-    agent = db.get(Agent, agent_id)
+    agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
 
@@ -322,8 +332,8 @@ def revert_to_version(agent_id: uuid.UUID, version_number: int, db: Session = De
     return _to_agent_out(db, agent)
 
 
-@router.post("/{agent_id}/test-chat", response_model=TestChatResponse)
-def test_chat(agent_id: uuid.UUID, payload: TestChatRequest, db: Session = Depends(get_db)):
+@router.post("/{agent_id}/test-chat", response_model=TestChatResponse, dependencies=_STUDIO)
+def test_chat(agent_id: uuid.UUID, payload: TestChatRequest, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Text-only sanity check of the agent's *published* configuration (prompt, LLM, Knowledge
     Base) without placing a real phone call — app/services/test_reply.py::generate_test_reply,
     driven by typed messages instead of transcribed speech, with no TTS/audio involved.
@@ -333,7 +343,7 @@ def test_chat(agent_id: uuid.UUID, payload: TestChatRequest, db: Session = Depen
     with the full accumulated history on every call rather than appended to, since the client
     already resends the whole history each turn — overwriting sidesteps any duplicate-append risk
     entirely."""
-    agent = db.get(Agent, agent_id)
+    agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
 
@@ -349,7 +359,7 @@ def test_chat(agent_id: uuid.UUID, payload: TestChatRequest, db: Session = Depen
         if not session or session.agent_id != agent_id:
             raise HTTPException(status_code=404, detail="Playground session not found")
     else:
-        session = PlaygroundSession(agent_id=agent_id, messages=[])
+        session = stamp_new(ctx, PlaygroundSession(agent_id=agent_id, messages=[]))
         db.add(session)
 
     session.messages = history + [{"role": "assistant", "content": reply}]
@@ -366,8 +376,10 @@ def _session_preview(messages: list[dict]) -> str:
     return first_user[:80]
 
 
-@router.get("/{agent_id}/playground-sessions", response_model=PlaygroundSessionListResponse)
-def list_playground_sessions(agent_id: uuid.UUID, db: Session = Depends(get_db)):
+@router.get("/{agent_id}/playground-sessions", response_model=PlaygroundSessionListResponse, dependencies=_STUDIO)
+def list_playground_sessions(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    if not get_scoped(db, Agent, agent_id, ctx):
+        raise HTTPException(status_code=404, detail="Agent not found")
     sessions = db.scalars(
         select(PlaygroundSession)
         .where(PlaygroundSession.agent_id == agent_id)
@@ -388,8 +400,10 @@ def list_playground_sessions(agent_id: uuid.UUID, db: Session = Depends(get_db))
     )
 
 
-@router.get("/{agent_id}/playground-sessions/{session_id}", response_model=PlaygroundSessionOut)
-def get_playground_session(agent_id: uuid.UUID, session_id: uuid.UUID, db: Session = Depends(get_db)):
+@router.get("/{agent_id}/playground-sessions/{session_id}", response_model=PlaygroundSessionOut, dependencies=_STUDIO)
+def get_playground_session(agent_id: uuid.UUID, session_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    if not get_scoped(db, Agent, agent_id, ctx):
+        raise HTTPException(status_code=404, detail="Agent not found")
     session = db.get(PlaygroundSession, session_id)
     if not session or session.agent_id != agent_id:
         raise HTTPException(status_code=404, detail="Playground session not found")
@@ -403,8 +417,10 @@ def get_playground_session(agent_id: uuid.UUID, session_id: uuid.UUID, db: Sessi
     )
 
 
-@router.delete("/{agent_id}/playground-sessions/{session_id}", status_code=204)
-def delete_playground_session(agent_id: uuid.UUID, session_id: uuid.UUID, db: Session = Depends(get_db)):
+@router.delete("/{agent_id}/playground-sessions/{session_id}", status_code=204, dependencies=_STUDIO)
+def delete_playground_session(agent_id: uuid.UUID, session_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    if not get_scoped(db, Agent, agent_id, ctx):
+        raise HTTPException(status_code=404, detail="Agent not found")
     session = db.get(PlaygroundSession, session_id)
     if not session or session.agent_id != agent_id:
         raise HTTPException(status_code=404, detail="Playground session not found")
@@ -456,8 +472,8 @@ async def build_test_call_token(
     return TestCallTokenResponse(url=settings.livekit_url, token=builder.to_jwt(), room_name=room_name)
 
 
-@router.post("/{agent_id}/test-call/token", response_model=TestCallTokenResponse)
-async def create_test_call_token(agent_id: uuid.UUID, db: Session = Depends(get_db)):
+@router.post("/{agent_id}/test-call/token", response_model=TestCallTokenResponse, dependencies=_STUDIO)
+async def create_test_call_token(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Real-time VOICE sanity check of the agent's *published* configuration — unlike
     `test-chat` (text only), this dispatches the exact same production worker
     (app/livekit/worker.py::entrypoint) into a real LiveKit room that the browser joins over
@@ -471,7 +487,7 @@ async def create_test_call_token(agent_id: uuid.UUID, db: Session = Depends(get_
     exactly as) the browser connects rather than racing a separate dispatch call against the
     client's own join. `empty_timeout` ensures a token that's generated but never used by the
     browser doesn't leave an orphaned room running the agent indefinitely."""
-    agent = db.get(Agent, agent_id)
+    agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
     return await build_test_call_token(agent_id)

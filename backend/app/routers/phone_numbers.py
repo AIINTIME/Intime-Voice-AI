@@ -4,7 +4,8 @@ import re
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -26,12 +27,22 @@ from app.schemas.phone_number import (
 from app.services.livekit_inbound import register_outbound_number, unregister_outbound_number
 from app.services.number_providers import NumberProvider, NumberProviderError, get_enabled_providers, get_provider
 from app.services.number_providers.base import ProviderNotConfigured
+from app.services.tenancy import Context, get_context, get_scoped, require_admin, require_page, scope, stamp_new
 
 logger = logging.getLogger("phone_numbers")
 
-router = APIRouter(prefix="/api/phone-numbers", tags=["phone-numbers"])
+# Telephony page. Every route needs a login and the page; numbers are this tenant's (a User: only those assigned to or
+# created by them). Buying a number spends real money on the shared carrier account, so only an Admin may do that.
+router = APIRouter(prefix="/api/phone-numbers", tags=["phone-numbers"], dependencies=[Depends(require_page("telephony"))])
 
 E164 = re.compile(r"^\+[1-9]\d{6,14}$")
+
+
+def _number_taken(db: Session, number: str) -> bool:
+    """A phone number is unique across the WHOLE platform (one carrier, one number), so a duplicate held by another
+    tenant must be refused as well. Raw SQL on purpose: the tenant safety net would hide the other tenants' rows. Only
+    a yes or no leaves this function, never whose number it is."""
+    return db.execute(text("select 1 from phone_numbers where number = :n limit 1"), {"n": number}).first() is not None
 
 
 def _to_out(phone: PhoneNumber) -> PhoneNumberOut:
@@ -46,22 +57,26 @@ def _to_out(phone: PhoneNumber) -> PhoneNumberOut:
 
 
 @router.get("", response_model=PhoneNumberListResponse)
-def list_phone_numbers(db: Session = Depends(get_db)):
-    numbers = db.scalars(select(PhoneNumber).order_by(PhoneNumber.created_at.desc())).all()
+def list_phone_numbers(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    numbers = db.scalars(scope(select(PhoneNumber), PhoneNumber, ctx).order_by(PhoneNumber.created_at.desc())).all()
     return PhoneNumberListResponse(numbers=[_to_out(n) for n in numbers])
 
 
 @router.post("", response_model=PhoneNumberOut, status_code=201)
-def create_phone_number(payload: PhoneNumberCreate, db: Session = Depends(get_db)):
+def create_phone_number(payload: PhoneNumberCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Just registers the number as one this account owns — assigning it to an agent (and any
     real LiveKit provisioning that requires) happens separately, via
     app/routers/agent_routing_rules.py's "Agent Mapping" rules, not here."""
-    if db.scalar(select(PhoneNumber).where(PhoneNumber.number == payload.number)):
+    if _number_taken(db, payload.number):
         raise HTTPException(status_code=409, detail="This phone number is already added")
 
-    phone = PhoneNumber(number=payload.number, label=payload.label)
+    phone = stamp_new(ctx, PhoneNumber(number=payload.number, label=payload.label))
     db.add(phone)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # someone added the same number a moment ago
+        db.rollback()
+        raise HTTPException(status_code=409, detail="This phone number is already added")
     db.refresh(phone)
     return _to_out(phone)
 
@@ -164,15 +179,15 @@ async def search_available_numbers(
     return AvailableNumbersResponse(numbers=numbers, errors=errors)
 
 
-@router.post("/purchase", response_model=PurchaseResponse, status_code=201)
-async def purchase_phone_number(payload: PurchaseRequest, db: Session = Depends(get_db)):
+@router.post("/purchase", response_model=PurchaseResponse, status_code=201, dependencies=[Depends(require_admin)])
+async def purchase_phone_number(payload: PurchaseRequest, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Buys the number from the carrier the user picked (this spends real money) and adds it to this
     account's Phone Numbers — from there, mapping it to an agent works exactly like any other
     number. Checks for a duplicate BEFORE buying so a repeat click can never charge twice."""
     number = payload.number.strip()
     if not E164.match(number):
         raise HTTPException(status_code=422, detail="Number must be in international format, e.g. +14155550100.")
-    if db.scalar(select(PhoneNumber).where(PhoneNumber.number == number)):
+    if _number_taken(db, number):
         raise HTTPException(status_code=409, detail="This phone number is already added")
 
     try:
@@ -185,7 +200,7 @@ async def purchase_phone_number(payload: PurchaseRequest, db: Session = Depends(
         raise _provider_error(e) from e
 
     try:
-        phone = PhoneNumber(number=number, label=payload.label, provider=provider.key)
+        phone = stamp_new(ctx, PhoneNumber(number=number, label=payload.label, provider=provider.key))
         db.add(phone)
         db.commit()
         db.refresh(phone)
@@ -208,8 +223,8 @@ async def purchase_phone_number(payload: PurchaseRequest, db: Session = Depends(
 
 
 @router.patch("/{phone_id}", response_model=PhoneNumberOut)
-def update_phone_number(phone_id: uuid.UUID, payload: PhoneNumberUpdate, db: Session = Depends(get_db)):
-    phone = db.get(PhoneNumber, phone_id)
+def update_phone_number(phone_id: uuid.UUID, payload: PhoneNumberUpdate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    phone = get_scoped(db, PhoneNumber, phone_id, ctx)
     if not phone:
         raise HTTPException(status_code=404, detail="Phone number not found")
 
@@ -221,8 +236,8 @@ def update_phone_number(phone_id: uuid.UUID, payload: PhoneNumberUpdate, db: Ses
 
 
 @router.delete("/{phone_id}", status_code=204)
-async def delete_phone_number(phone_id: uuid.UUID, db: Session = Depends(get_db)):
-    phone = db.get(PhoneNumber, phone_id)
+async def delete_phone_number(phone_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    phone = get_scoped(db, PhoneNumber, phone_id, ctx)
     if not phone:
         raise HTTPException(status_code=404, detail="Phone number not found")
 

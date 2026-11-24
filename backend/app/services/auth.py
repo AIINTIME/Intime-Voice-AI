@@ -25,14 +25,15 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.models.user import ROLE_ADMIN, ROLE_SUPER_ADMIN, ROLE_USER, ROLES, AuthIdentity, RefreshToken, User
+from app.models.tenant import TENANT_STATUS_ACTIVE, Tenant
+from app.models.user import ROLE_ADMIN, ROLE_USER, ROLES, AuthIdentity, RefreshToken, User
 
-ROLE_LABELS = {ROLE_SUPER_ADMIN: "Super Admin", ROLE_ADMIN: "Admin", ROLE_USER: "User"}
+ROLE_LABELS = {ROLE_ADMIN: "Admin", ROLE_USER: "User"}
 
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 128  # scrypt cost grows with input; also stops absurd payloads
@@ -188,7 +189,7 @@ def rotate_refresh_token(db: Session, refresh_token: str, request: Request | Non
         raise AuthError("Your session has expired. Please log in again.")
 
     user = db.get(User, row.user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or not tenant_is_active(db.get(Tenant, user.tenant_id)):
         raise AuthError("Your session has expired. Please log in again.")
 
     pair = issue_tokens(db, user, family_id=row.family_id, request=request)
@@ -225,12 +226,15 @@ def get_user_by_email(db: Session, email: str) -> User | None:
 
 
 def _default_role_for_new_user() -> str:
-    # Every new account (sign-up form or first Google login) is a plain User. Admin accounts (the tenant dashboard)
-    # and Super Admins are set by hand for now: scripts/create_user.py, or an update on users.role.
+    # Every new account (sign-up form or first Google login) is a plain User. Admin accounts are created by hand
+    # (scripts/create_user.py) or by the separate Super Admin application.
     return ROLE_USER
 
 
-def create_password_user(db: Session, *, email: str, name: str, password: str, role: str | None = None) -> User:
+def create_password_user(
+    db: Session, *, email: str, name: str, password: str, role: str | None = None, tenant_id: uuid.UUID | None = None
+) -> User:
+    """`tenant_id` None leaves the database default (the default tenant)."""
     email = normalize_email(email)
     if not is_valid_email(email):
         raise AuthError("Enter a valid email address.")
@@ -242,19 +246,53 @@ def create_password_user(db: Session, *, email: str, name: str, password: str, r
     if get_user_by_email(db, email) is not None:
         raise AuthError("An account with this email already exists.")
     user = User(email=email, name=name.strip(), password_hash=hash_password(password), role=role or _default_role_for_new_user())
+    if tenant_id is not None:
+        user.tenant_id = tenant_id
     db.add(user)
     db.flush()
     return user
 
 
-def authenticate_password(db: Session, email: str, password: str) -> User:
-    """Return the user for a correct email+password, else raise the same generic error for every failure."""
+def _slugify(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def resolve_tenant(db: Session, text: str | None) -> Tenant | None:
+    """The tenant a person typed on the login or sign-up form: its slug, or its name (any case, spaces fine).
+    "Intime IT Services" and "intime-it-services" both find the same tenant. Returns None if nothing, or more than
+    one tenant, matches. The caller must still check the tenant is active."""
+    wanted = " ".join((text or "").split()).lower()
+    if not wanted:
+        return None
+    tenant = db.scalar(select(Tenant).where(Tenant.slug.in_({wanted, _slugify(wanted)})))
+    if tenant is not None:
+        return tenant
+    by_name = db.scalars(select(Tenant).where(func.lower(Tenant.name) == wanted).limit(2)).all()
+    return by_name[0] if len(by_name) == 1 else None
+
+
+def tenant_is_active(tenant: Tenant | None) -> bool:
+    """Only an `active` tenant can log in or use the API (`onboarding` and `suspended` cannot)."""
+    return tenant is not None and tenant.status == TENANT_STATUS_ACTIVE
+
+
+def authenticate_password(db: Session, email: str, password: str, tenant: str | None) -> User:
+    """Return the user for a correct tenant + email + password, else raise the same generic error for every failure:
+    unknown tenant, inactive tenant, unknown email, an email that belongs to another tenant, a wrong password, a
+    disabled account. Nobody can tell which part was wrong, or whether a tenant name exists."""
+    found = resolve_tenant(db, tenant)
     user = get_user_by_email(db, email)
-    if user is None or not user.password_hash:
+    belongs = (
+        user is not None
+        and user.password_hash
+        and tenant_is_active(found)
+        and user.tenant_id == found.id
+    )
+    if not belongs:
         burn_password_check(password)
-        raise AuthError("Invalid email or password.")
+        raise AuthError("Invalid tenant, email or password.")
     if not verify_password(password, user.password_hash) or not user.is_active:
-        raise AuthError("Invalid email or password.")
+        raise AuthError("Invalid tenant, email or password.")
     return user
 
 
@@ -348,16 +386,13 @@ def get_current_user(
         user = db.get(User, uuid.UUID(claims["sub"]))
     except (AuthError, ValueError) as e:
         raise _unauthorized(str(e) if isinstance(e, AuthError) else "Invalid token.")
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or not tenant_is_active(db.get(Tenant, user.tenant_id)):
         raise _unauthorized("Not authenticated.")
     return user
 
 
 def require_roles(*allowed: str):
-    """Dependency factory for role-restricted endpoints:  Depends(require_roles("super_admin", "admin")).
-
-    Nothing uses it yet — every role currently has full access. It is here so tightening a route later is
-    one line, with the three roles already stored on every user."""
+    """Dependency factory for role-restricted endpoints:  Depends(require_roles("admin"))."""
 
     def dependency(user: User = Depends(get_current_user)) -> User:
         if user.role not in allowed:

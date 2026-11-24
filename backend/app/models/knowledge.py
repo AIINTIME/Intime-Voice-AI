@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.models.tenant import CreatedByMixin, TenantMixin
 
 
-class KnowledgeBase(Base):
+class KnowledgeBase(TenantMixin, CreatedByMixin, Base):
     __tablename__ = "knowledge_bases"
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -24,7 +25,7 @@ class KnowledgeBase(Base):
     documents: Mapped[list["KnowledgeDocument"]] = relationship(back_populates="collection")
 
 
-class KnowledgeDocument(Base):
+class KnowledgeDocument(TenantMixin, Base):
     __tablename__ = "knowledge_documents"
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -48,7 +49,7 @@ class KnowledgeDocument(Base):
     # used to mirror them was dropped once it no longer held content or embeddings.
 
 
-class AgentKnowledgeBase(Base):
+class AgentKnowledgeBase(TenantMixin, Base):
     __tablename__ = "agent_knowledge_bases"
 
     agent_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("agents.id"), primary_key=True)

@@ -29,10 +29,12 @@ app/services/livekit_dispatch.py's docstring) — only verified at the "does it 
 without raising" level, which is as far as verification can go without live LiveKit/SIP credentials.
 """
 
+import logging
+
 from livekit.agents import llm as lk_llm
 from livekit.agents import stt as lk_stt
 from livekit.agents import tts as lk_tts
-from app.livekit import elevenlabs_compat
+from app.livekit import elevenlabs_compat, model_router
 from app.providers.tts import models
 from livekit.plugins import anthropic, cartesia, deepgram, elevenlabs, fishaudio, google, inworld, openai, sarvam, silero, soniox
 
@@ -40,6 +42,8 @@ from app.config import settings
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+
+logger = logging.getLogger("livekit_provider_mapping")
 
 
 class UnmappedProvider(Exception):
@@ -380,6 +384,80 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
     raise UnmappedProvider("tts", provider_id)
 
 
+# Blended routing (app/livekit/model_router.py): the light model of the SAME family as the agent's chosen model. The chosen
+# model itself is always the "standard" tier, so with routing off, or in shadow mode, nothing changes for callers.
+# A chosen model that is already the lightest of its family (gpt-4o-mini, haiku, gpt-oss-20b) has no entry: there is
+# nothing lighter to route to. Gemini and OpenRouter take their light model from settings (see _build_light_leaf).
+_LIGHT_TIER_FOR = {
+    "openai-gpt-4o": "openai-gpt-4o-mini",
+    "claude-sonnet-5": "claude-haiku-4-5",
+    "claude-opus-5": "claude-sonnet-5",
+    "groq-gpt-oss-120b": "groq-gpt-oss-20b",
+}
+
+
+def _build_light_leaf(primary_id: str, *, temperature: float | None, max_tokens: int | None) -> lk_llm.LLM | None:
+    """The light-tier model for this agent's family, or None when the family has none configured."""
+    if primary_id == "gemini-2.5-flash":
+        if not settings.gemini_light_model:
+            return None
+        return google.LLM(
+            model=settings.gemini_light_model, api_key=settings.gemini_api_key, **_google_llm_kwargs(temperature, max_tokens)
+        )
+    if primary_id == "openrouter":
+        if not settings.openrouter_light_model:
+            return None
+        return openai.LLM(
+            model=settings.openrouter_light_model,
+            api_key=settings.openrouter_api_key,
+            base_url=OPENROUTER_BASE_URL,
+            **_openai_llm_kwargs(temperature, max_tokens),
+        )
+    light_id = _LIGHT_TIER_FOR.get(primary_id)
+    if light_id is None:
+        return None
+    return _build_llm_leaf(light_id, temperature=temperature, max_tokens=max_tokens)
+
+
+def effective_routing_mode(mode: str | None) -> str:
+    """The mode that is really used: the agent's setting, unless the master switch is off or the value is unknown."""
+    if not settings.llm_routing_enabled or mode not in model_router.MODES:
+        return "off"
+    return mode
+
+
+def _wrap_with_routing(
+    primary_id: str,
+    primary: lk_llm.LLM,
+    *,
+    mode: str,
+    agent_id: object,
+    temperature: float | None,
+    max_tokens: int | None,
+) -> lk_llm.LLM:
+    light: lk_llm.LLM | None = None
+    try:
+        light = _build_light_leaf(primary_id, temperature=temperature, max_tokens=max_tokens)
+        if light is not None:
+            # a light call that fails (wrong model name, quota) falls back to the agent's own model: a SEPARATE instance of
+            # it, so the same object is not wired to two adapters (its metrics would be counted twice)
+            light = lk_llm.FallbackAdapter(
+                [light, _build_llm_leaf(primary_id, temperature=temperature, max_tokens=max_tokens)]
+            )
+    except Exception:
+        logger.exception("[agent=%s] LIVEKIT_ROUTE_LIGHT_UNAVAILABLE primary=%s", agent_id, primary_id)
+        light = None
+    if light is None:
+        logger.info("[agent=%s] LIVEKIT_ROUTE_NO_LIGHT_MODEL primary=%s: turns are classified and logged only", agent_id, primary_id)
+    return model_router.RoutingLLM(
+        standard=primary,
+        light=light,
+        mode=mode,
+        agent_id=agent_id,
+        light_max_words=settings.llm_routing_light_max_words,
+    )
+
+
 def build_llm(
     primary_id: str | None,
     fallback_id: str | None,
@@ -388,10 +466,17 @@ def build_llm(
     max_tokens: int | None = None,
     fallback_temperature: float | None = None,
     fallback_max_tokens: int | None = None,
+    routing_mode: str | None = "off",
+    agent_id: object = None,
 ) -> lk_llm.LLM:
     if not primary_id:
         raise UnmappedProvider("llm", "<none configured>")
     primary = _build_llm_leaf(primary_id, temperature=temperature, max_tokens=max_tokens)
+    mode = effective_routing_mode(routing_mode)
+    if mode != "off":
+        primary = _wrap_with_routing(
+            primary_id, primary, mode=mode, agent_id=agent_id, temperature=temperature, max_tokens=max_tokens
+        )
     if not fallback_id:
         return primary
     try:

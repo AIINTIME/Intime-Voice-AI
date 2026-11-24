@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.tenant import TenantMixin
 
 
-class McpConnection(Base):
+class McpConnection(TenantMixin, Base):
     """A named connection to the MCP server (Developers → MCP). Each has its own bearer token (only the
     SHA-256 hash is stored) and its own allowed tool groups, so access can be given, narrowed and revoked
     per person/tool. New connections start with no groups."""

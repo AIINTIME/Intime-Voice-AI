@@ -16,6 +16,8 @@ from app.routers import outbound, public_v1
 from app.services import api_calls as ac
 from app.services import api_keys as ak
 
+pytestmark = pytest.mark.usefixtures("legacy_tenancy")
+
 AGENT_ID = uuid.uuid4()
 KEY = ApiKey()
 KEY.id = uuid.uuid4()
@@ -366,7 +368,7 @@ def _request():
 
 def test_old_call_route_is_now_guarded():
     route = next(r for r in outbound.router.routes if r.path.endswith("/call") and "POST" in r.methods)
-    assert ak.require_call_access in [d.dependency for d in route.dependencies]
+    assert ak.require_call_access in [d.call for d in route.dependant.dependencies]
 
 
 def test_old_route_without_any_token_is_401():
@@ -379,8 +381,10 @@ def test_old_route_accepts_an_api_key_with_write_calls():
     db = MagicMock()
     key = ApiKey()
     key.id, key.name, key.scopes, key.last_used_at, key.revoked_at = uuid.uuid4(), "n8n", ["write:calls"], None, None
+    key.tenant_id = uuid.uuid4()
     db.scalar.return_value = key
-    assert ak.require_call_access(_request(), db, "Bearer vops_live_abc", None) is None
+    caller = ak.require_call_access(_request(), db, "Bearer vops_live_abc", None)
+    assert caller == ak.CallCaller(tenant_id=key.tenant_id)  # an API key acts in its own tenant, with no user
 
 
 def test_old_route_refuses_an_api_key_without_write_calls():
@@ -397,9 +401,16 @@ def test_old_route_accepts_a_valid_login_token(monkeypatch):
     from app.services import auth
 
     seen = {}
-    monkeypatch.setattr(auth, "get_current_user", lambda creds, db: seen.setdefault("token", creds.credentials))
-    assert ak.require_call_access(_request(), MagicMock(), "Bearer some.login.jwt", None) is None
+    user = SimpleNamespace(id=uuid.uuid4(), tenant_id=uuid.uuid4())
+
+    def fake_current_user(creds, db):
+        seen["token"] = creds.credentials
+        return user
+
+    monkeypatch.setattr(auth, "get_current_user", fake_current_user)
+    caller = ak.require_call_access(_request(), MagicMock(), "Bearer some.login.jwt", None)
     assert seen["token"] == "some.login.jwt"
+    assert caller == ak.CallCaller(tenant_id=user.tenant_id, user_id=user.id)  # a signed-in user acts in their own tenant
 
 
 def test_old_route_refuses_a_bad_login_token(monkeypatch):

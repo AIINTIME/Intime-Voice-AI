@@ -1,34 +1,31 @@
 """Login API: register, log in, refresh, log out, and the logged-in user's own profile.
 
-New accounts are Users; only Admin accounts (the tenant dashboard) get the app UI right now, and the frontend shows
-everyone else a "coming soon" page. The Super Admin dashboard is not built yet. Nothing on the API restricts by role yet — `get_current_user` and `require_roles`
-(app/services/auth.py) are what to put on routes when that changes."""
-
-import uuid
+Everyone belongs to a tenant (a company). Login and sign-up both take the tenant's name; the account must belong to
+that tenant and the tenant must be active. New accounts are Users with no pages until an Admin switches pages on.
+The tenant-aware helpers for the rest of the API (`get_context`, `require_page`, ...) are in app/services/tenancy.py."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.models.user import ROLE_SUPER_ADMIN, User
+from app.models.tenant import Tenant
+from app.models.user import User
 from app.schemas.auth import (
-    AccountAccessOut,
     AuthResponse,
     ChangePasswordRequest,
     ConsentRequest,
     LoginRequest,
     RefreshRequest,
     RegisterRequest,
-    SubscriptionRequest,
     UpdateProfileRequest,
     UserOut,
     user_out,
 )
 from app.services import auth as auth_service
 from app.services import consent as consent_service
-from app.services.auth import ROLE_LABELS, AuthError, get_current_user, require_roles
+from app.services import access as access_service
+from app.services.auth import AuthError, get_current_user
 from app.services.consent import ConsentStorageMissing
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -36,7 +33,13 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 def _user(db: Session, user: User) -> UserOut:
     """The person as the app sees them: profile, linked logins, and where they stand on the business-user agreement."""
-    return user_out(user, auth_service.linked_providers(db, user.id), consent_service.current_state(db, user.id))
+    return user_out(
+        user,
+        auth_service.linked_providers(db, user.id),
+        consent_service.current_state(db, user.id),
+        tenant=db.get(Tenant, user.tenant_id),
+        pages=access_service.pages_for(db, user),
+    )
 
 
 def _response(db: Session, user: User, pair: auth_service.TokenPair) -> AuthResponse:
@@ -52,8 +55,14 @@ def _response(db: Session, user: User, pair: auth_service.TokenPair) -> AuthResp
 def register(body: RegisterRequest, request: Request, db: Session = Depends(get_db)):
     if not settings.allow_signup:
         raise HTTPException(status_code=403, detail="Sign-up is disabled.")
+    tenant = auth_service.resolve_tenant(db, body.tenant)
+    if not auth_service.tenant_is_active(tenant):
+        # Same answer for an unknown and an inactive tenant: nobody can probe which tenant names exist.
+        raise HTTPException(status_code=422, detail="We could not create the account. Check the details and try again.")
     try:
-        user = auth_service.create_password_user(db, email=body.email, name=body.name, password=body.password)
+        user = auth_service.create_password_user(
+            db, email=body.email, name=body.name, password=body.password, tenant_id=tenant.id
+        )
     except AuthError as e:
         raise HTTPException(status_code=409 if "already exists" in str(e) else 422, detail=str(e))
     user.last_login_at = auth_service.utcnow()
@@ -65,7 +74,7 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
 @router.post("/login", response_model=AuthResponse)
 def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
     try:
-        user = auth_service.authenticate_password(db, body.email, body.password)
+        user = auth_service.authenticate_password(db, body.email, body.password, body.tenant)
     except AuthError as e:
         raise HTTPException(status_code=401, detail=str(e))
     user.last_login_at = auth_service.utcnow()
@@ -155,44 +164,3 @@ def withdraw_consent(request: Request, user: User = Depends(get_current_user), d
         raise HTTPException(status_code=503, detail=CONSENT_STORAGE_MISSING)
     db.commit()
     return _user(db, user)
-
-
-# ---------- dashboard access (super admin only) ----------
-
-
-def _account(user: User) -> AccountAccessOut:
-    return AccountAccessOut(
-        id=user.id,
-        email=user.email,
-        name=user.name,
-        role=user.role,
-        role_label=ROLE_LABELS.get(user.role, user.role),
-        is_active=user.is_active,
-        subscribed=user.subscribed,
-        last_login_at=user.last_login_at,
-        created_at=user.created_at,
-    )
-
-
-@router.get("/users", response_model=list[AccountAccessOut])
-def list_accounts(_: User = Depends(require_roles(ROLE_SUPER_ADMIN)), db: Session = Depends(get_db)):
-    """Every account with its dashboard-access switch, for a super admin to manage. Oldest first."""
-    return [_account(u) for u in db.scalars(select(User).order_by(User.created_at, User.email)).all()]
-
-
-@router.patch("/users/{user_id}/subscription", response_model=AccountAccessOut)
-def set_subscription(
-    user_id: uuid.UUID,
-    body: SubscriptionRequest,
-    _: User = Depends(require_roles(ROLE_SUPER_ADMIN)),
-    db: Session = Depends(get_db),
-):
-    """Turns dashboard access on or off for an Admin or User account. Super admins always have it, so theirs can't be changed."""
-    target = db.get(User, user_id)
-    if target is None:
-        raise HTTPException(status_code=404, detail="Account not found.")
-    if target.role == ROLE_SUPER_ADMIN:
-        raise HTTPException(status_code=400, detail="Super admins always have dashboard access.")
-    target.subscribed = body.subscribed
-    db.commit()
-    return _account(target)

@@ -9,7 +9,7 @@ import jwt
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import MetaData, create_engine, select
+from sqlalchemy import DefaultClause, text, MetaData, create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -18,6 +18,8 @@ os.environ.setdefault("DATABASE_URL", "postgresql://u:p@localhost:5432/test")
 from app.config import settings  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.models.user import AuthIdentity, RefreshToken, User  # noqa: E402
+from app.models.access import UserPageAccess  # noqa: E402
+from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
 from app.routers import auth as auth_router  # noqa: E402
 from app.services import auth as svc  # noqa: E402
 
@@ -36,13 +38,19 @@ def db():
     # SQLite can't take Postgres' `DEFAULT gen_random_uuid()` in DDL (the ORM supplies ids itself), so build
     # the three tables from copies with that server default removed.
     md = MetaData()
-    for table in (User.__table__, AuthIdentity.__table__, RefreshToken.__table__):
+    for table in (Tenant.__table__, User.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__):
         copy = table.to_metadata(md)
         for col in copy.columns:
-            if col.server_default is not None and "gen_random_uuid" in str(col.server_default.arg):
-                col.server_default = None
+            if col.server_default is not None:
+                arg = str(col.server_default.arg)
+                if "gen_random_uuid" in arg:
+                    col.server_default = None
+                elif "::uuid" in arg:  # keep the default (users.tenant_id needs it), minus Postgres' cast
+                    col.server_default = DefaultClause(text(arg.replace("::uuid", "")))
     md.create_all(engine)
     with sessionmaker(bind=engine)() as session:
+        session.add(Tenant(id=DEFAULT_TENANT_ID, name="Intime IT Services", slug="intime-it-services"))
+        session.commit()
         yield session
 
 
@@ -55,7 +63,7 @@ def client(db):
 
 
 def _register(client, email="Ann@Example.com", password="correct horse", name="Ann"):
-    return client.post("/api/auth/register", json={"name": name, "email": email, "password": password})
+    return client.post("/api/auth/register", json={"tenant": "intime-it-services", "name": name, "email": email, "password": password})
 
 
 # ---------- passwords ----------
@@ -84,23 +92,24 @@ def test_google_created_accounts_are_users_too(db):
     assert g.role == "user"
 
 
-def test_admin_and_super_admin_are_only_set_explicitly(db):
+def test_admin_is_only_set_explicitly_and_there_is_no_super_admin_role(db):
     admin = svc.create_password_user(db, email="admin@x.com", name="Admin", password="correct horse", role="admin")
-    boss = svc.create_password_user(db, email="boss@x.com", name="Boss", password="correct horse", role="super_admin")
-    assert admin.role == "admin" and boss.role == "super_admin"
+    assert admin.role == "admin"
+    with pytest.raises(svc.AuthError):  # the platform Super Admin is a separate application: not a role here
+        svc.create_password_user(db, email="boss@x.com", name="Boss", password="correct horse", role="super_admin")
 
 
 def test_email_is_case_insensitive_and_unique(client):
     assert _register(client, "Ann@Example.com").status_code == 201
     assert _register(client, " ann@example.COM ").status_code == 409
-    ok = client.post("/api/auth/login", json={"email": "ANN@example.com", "password": "correct horse"})
+    ok = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ANN@example.com", "password": "correct horse"})
     assert ok.status_code == 200 and ok.json()["user"]["email"] == "ann@example.com"
 
 
 def test_login_failures_are_generic(client):
     _register(client)
-    wrong_pw = client.post("/api/auth/login", json={"email": "ann@example.com", "password": "nope nope nope"})
-    no_user = client.post("/api/auth/login", json={"email": "ghost@example.com", "password": "nope nope nope"})
+    wrong_pw = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "nope nope nope"})
+    no_user = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ghost@example.com", "password": "nope nope nope"})
     assert wrong_pw.status_code == no_user.status_code == 401
     assert wrong_pw.json()["detail"] == no_user.json()["detail"]
 
@@ -116,7 +125,7 @@ def test_inactive_user_cannot_log_in_or_refresh(client, db):
     tokens = _register(client).json()
     db.scalar(select(User)).is_active = False
     db.commit()
-    assert client.post("/api/auth/login", json={"email": "ann@example.com", "password": "correct horse"}).status_code == 401
+    assert client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "correct horse"}).status_code == 401
     assert client.post("/api/auth/refresh", json={"refreshToken": tokens["refreshToken"]}).status_code == 401
     assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {tokens['accessToken']}"}).status_code == 401
 
@@ -200,7 +209,7 @@ def test_change_password(client):
     assert ok.status_code == 200
     assert client.post("/api/auth/refresh", json={"refreshToken": body["refreshToken"]}).status_code == 401  # other devices out
     assert client.post("/api/auth/refresh", json={"refreshToken": ok.json()["refreshToken"]}).status_code == 200  # this one stays in
-    assert client.post("/api/auth/login", json={"email": "ann@example.com", "password": "brand new pass"}).status_code == 200
+    assert client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "brand new pass"}).status_code == 200
 
 
 def test_update_profile_name(client):
@@ -229,7 +238,7 @@ def test_google_signup_then_password_register_is_blocked_as_duplicate(client, db
     db.commit()
     assert g.password_hash is None and g.email_verified_at is not None
     assert _register(client, "bob@x.com").status_code == 409  # can't plant a password on a Google-only account
-    assert client.post("/api/auth/login", json={"email": "bob@x.com", "password": "anything goes"}).status_code == 401
+    assert client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "bob@x.com", "password": "anything goes"}).status_code == 401
 
 
 def test_unverified_provider_email_is_never_trusted(db):
@@ -246,7 +255,7 @@ def test_provider_login_defuses_a_preplanted_password(client, db):
     # ...the real owner then signs in with Google and lands on that account, which must no longer accept it.
     svc.resolve_user_for_identity(db, provider="google", subject="real-owner", email="victim@x.com", email_verified=True)
     db.commit()
-    assert client.post("/api/auth/login", json={"email": "victim@x.com", "password": "attacker knows this"}).status_code == 401
+    assert client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "victim@x.com", "password": "attacker knows this"}).status_code == 401
     assert client.post("/api/auth/refresh", json={"refreshToken": planted["refreshToken"]}).status_code == 401
 
 
