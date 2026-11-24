@@ -9,6 +9,7 @@ import { deleteTool, listTools, type ToolRecord } from "@/features/agent-studio/
 import { useT } from "@/lib/i18n/language-provider";
 import { PageLoader } from "@/components/ui/loader";
 import { TighteningWrench } from "@/components/ui/tightening-wrench";
+import { EditOnly } from "@/lib/auth/use-access";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -81,11 +82,13 @@ export default function ToolsPage() {
             {filtered.length} {filtered.length === 1 ? "tool" : "tools"}
           </span>
         )}
-        <div className="ml-auto">
-          <BlueButton onClick={openNew} className="h-11 !rounded-2xl !px-5">
-            <Plus size={16} /> {t("agentStudio.tools.newTool", "New Tool")}
-          </BlueButton>
-        </div>
+        <EditOnly sub="agent_studio.tools">
+          <div className="ml-auto">
+            <BlueButton onClick={openNew} className="h-11 !rounded-2xl !px-5">
+              <Plus size={16} /> {t("agentStudio.tools.newTool", "New Tool")}
+            </BlueButton>
+          </div>
+        </EditOnly>
       </ToolbarRow>
 
       <ContentRegion className="p-[22px]">
@@ -143,9 +146,11 @@ function EmptyTools({ onCreate }: { onCreate: () => void }) {
         {t("agentStudio.tools.empty.body", "Create a tool to let your voice agents securely call APIs and perform actions during conversations.")}
       </p>
 
-      <BlueButton onClick={onCreate} className="mt-6 h-12 !rounded-2xl !px-7 !text-[14.5px]">
-        <Plus size={17} /> {t("agentStudio.tools.empty.cta", "Create your first tool")}
-      </BlueButton>
+      <EditOnly sub="agent_studio.tools">
+        <BlueButton onClick={onCreate} className="mt-6 h-12 !rounded-2xl !px-7 !text-[14.5px]">
+          <Plus size={17} /> {t("agentStudio.tools.empty.cta", "Create your first tool")}
+        </BlueButton>
+      </EditOnly>
 
       <div className="mt-6 flex w-[340px] max-w-full items-center gap-3 text-[13px] text-ink-muted">
         <span className="h-px flex-1 bg-accent-violet-500/20" />
@@ -175,6 +180,7 @@ function ToolCard({ tool, onEdit, onDelete }: { tool: ToolRecord; onEdit: () => 
           </span>
           <p className="min-w-0 truncate font-display text-base font-bold text-ink">{tool.name}</p>
         </div>
+        <EditOnly sub="agent_studio.tools">
         <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
           <button
             onClick={() => setMenuOpen((v) => !v)}
@@ -209,6 +215,7 @@ function ToolCard({ tool, onEdit, onDelete }: { tool: ToolRecord; onEdit: () => 
             </>
           )}
         </div>
+        </EditOnly>
       </div>
 
       <div className="flex items-center gap-2">

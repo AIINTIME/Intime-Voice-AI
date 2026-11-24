@@ -12,6 +12,7 @@ import { updateCallBreach, type CallRecord } from "@/features/calls/api/calls";
 import { leadTemperatureLabel, leadTemperatureTone } from "@/features/calls/api/campaign-results";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
+import { useAccess } from "@/lib/auth/use-access";
 
 type Tab = "conversation" | "analysis" | "details";
 
@@ -155,6 +156,7 @@ export function CallDetailDrawer({
   onUpdated: (call: CallRecord) => void;
 }) {
   const t = useT();
+  const canEditCalls = useAccess().canEdit("call_history.calls");
   const [tab, setTab] = useState<Tab>("conversation");
   const [editingBreach, setEditingBreach] = useState(false);
   const [tags, setTags] = useState<string[]>(call?.breachTags ?? []);
@@ -408,7 +410,7 @@ export function CallDetailDrawer({
               <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 {t("calls.detailDrawer.breachTags", "Breach Tags")}
               </h3>
-              {call.disposition !== "scheduled" && (
+              {call.disposition !== "scheduled" && canEditCalls && (
                 <button
                   onClick={() => setEditingBreach((e) => !e)}
                   className="text-[11px] font-medium text-accent-blue-600 hover:underline"

@@ -43,6 +43,7 @@ import {
 } from "@mock/second-brain/second-brain";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
+import { EditOnly, ReadOnlyScope } from "@/lib/auth/use-access";
 import { useAuth } from "@/lib/auth/auth-context";
 
 const PAGE_SIZE = 6;
@@ -373,6 +374,7 @@ export default function PromptBuilderPage() {
               </select>
               <ChevronDown size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted" />
             </div>
+            <EditOnly sub="second_brain.prompt_builder">
             <button
               type="button"
               onClick={() => startNew()}
@@ -380,6 +382,7 @@ export default function PromptBuilderPage() {
             >
               <Plus size={16} /> {t("secondBrain.promptBuilder.newComponent", "New Component")}
             </button>
+            </EditOnly>
           </div>
 
           <label className="glass-pill flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
@@ -450,14 +453,16 @@ export default function PromptBuilderPage() {
                         {t("secondBrain.promptBuilder.edited", "Edited")} {fmtRelative(c.updatedAt)}
                       </p>
                     </div>
-                    <Menu
-                      label={t("secondBrain.promptBuilder.moreOptions", "More options")}
-                      items={[
-                        { label: t("common.edit", "Edit"), icon: FileText, onSelect: () => select(c) },
-                        { label: t("secondBrain.promptBuilder.pushToAgent", "Push to Agent"), icon: Send, onSelect: () => openPush(c) },
-                        { label: t("common.delete", "Delete"), icon: Trash2, danger: true, onSelect: () => handleDelete(c.id) },
-                      ]}
-                    />
+                    <EditOnly sub="second_brain.prompt_builder">
+                      <Menu
+                        label={t("secondBrain.promptBuilder.moreOptions", "More options")}
+                        items={[
+                          { label: t("common.edit", "Edit"), icon: FileText, onSelect: () => select(c) },
+                          { label: t("secondBrain.promptBuilder.pushToAgent", "Push to Agent"), icon: Send, onSelect: () => openPush(c) },
+                          { label: t("common.delete", "Delete"), icon: Trash2, danger: true, onSelect: () => handleDelete(c.id) },
+                        ]}
+                      />
+                    </EditOnly>
                   </div>
                 </li>
               );
@@ -510,6 +515,7 @@ export default function PromptBuilderPage() {
         {/* ---- editor ---- */}
         <section className="glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {selectedId ? (
+            <ReadOnlyScope sub="second_brain.prompt_builder">
             <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
               <header className="flex flex-wrap items-center gap-4">
                 <span className={cn("flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[18px] border border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]", tintStyles[typeLook[draftType].tint].soft)}>
@@ -703,12 +709,14 @@ export default function PromptBuilderPage() {
                 )}
               </div>
             </div>
+            </ReadOnlyScope>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
               <span className="glass-tile flex h-16 w-16 items-center justify-center rounded-[20px]">
                 <Sparkles size={28} />
               </span>
               <p className="text-[15px] font-semibold text-ink">{t("secondBrain.promptBuilder.noneSelected", "No component selected")}</p>
+              <EditOnly sub="second_brain.prompt_builder">
               <button
                 type="button"
                 onClick={() => startNew()}
@@ -716,6 +724,7 @@ export default function PromptBuilderPage() {
               >
                 <Plus size={16} /> {t("secondBrain.promptBuilder.newComponent", "New Component")}
               </button>
+              </EditOnly>
             </div>
           )}
         </section>

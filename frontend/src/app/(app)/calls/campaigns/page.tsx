@@ -23,6 +23,7 @@ import {
   type CampaignStatus,
 } from "@/features/calls/api/campaigns";
 import { useT } from "@/lib/i18n/language-provider";
+import { useAccess } from "@/lib/auth/use-access";
 import { cn } from "@/lib/utils";
 
 type View = { mode: "list" } | { mode: "create" } | { mode: "detail"; id: string };
@@ -42,6 +43,7 @@ const iconBtnCls =
 
 export default function CampaignsPage() {
   const t = useT();
+  const canEditCampaigns = useAccess().canEdit("outbound_campaigns.main");
   const [view, setView] = useState<View>({ mode: "list" });
   const [all, setAll] = useState<Campaign[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -182,9 +184,11 @@ export default function CampaignsPage() {
         subtitle={t("calls.campaigns.subtitle", "Create and manage outbound calling campaigns, track performance, and reach your contacts at scale.")}
         icon={<Megaphone size={24} />}
         actions={
-          <button type="button" onClick={() => setView({ mode: "create" })} className={cn(headerPrimaryButtonCls, "h-11 px-5 text-[13.5px]")}>
-            <Plus size={16} /> {t("calls.campaigns.createCampaign", "Create Campaign")}
-          </button>
+          canEditCampaigns ? (
+            <button type="button" onClick={() => setView({ mode: "create" })} className={cn(headerPrimaryButtonCls, "h-11 px-5 text-[13.5px]")}>
+              <Plus size={16} /> {t("calls.campaigns.createCampaign", "Create Campaign")}
+            </button>
+          ) : undefined
         }
       />
 
@@ -257,7 +261,9 @@ export default function CampaignsPage() {
                 <Megaphone className="text-ink-muted" size={28} />
                 <p className="text-sm text-ink-muted">
                   {(all ?? []).length === 0
-                    ? t("calls.campaigns.noneYet", "No campaigns yet. Click Create Campaign to set up your first one.")
+                    ? canEditCampaigns
+                      ? t("calls.campaigns.noneYet", "No campaigns yet. Click Create Campaign to set up your first one.")
+                      : t("calls.campaigns.noneYetView", "No campaigns yet.")
                     : t("calls.campaigns.noMatches", "No campaigns match these filters.")}
                 </p>
               </div>
@@ -317,12 +323,12 @@ export default function CampaignsPage() {
                     </span>
 
                     <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                      {c.status === "running" && (
+                      {canEditCampaigns && c.status === "running" && (
                         <button type="button" onClick={() => act(() => pauseCampaign(c.id))} aria-label={t("calls.campaigns.actions.pause", "Pause")} title={t("calls.campaigns.actions.pause", "Pause")} className={iconBtnCls}>
                           <Pause size={15} />
                         </button>
                       )}
-                      {c.status === "paused" && (
+                      {canEditCampaigns && c.status === "paused" && (
                         <button type="button" onClick={() => act(() => resumeCampaign(c.id))} aria-label={t("calls.campaigns.actions.resume", "Resume")} title={t("calls.campaigns.actions.resume", "Resume")} className={iconBtnCls}>
                           <Play size={15} />
                         </button>
@@ -330,7 +336,7 @@ export default function CampaignsPage() {
                       <button type="button" onClick={open} aria-label={t("calls.campaigns.actions.view", "View")} title={t("calls.campaigns.actions.view", "View")} className={iconBtnCls}>
                         <Eye size={15} />
                       </button>
-                      {canDelete(c.status) && (
+                      {canEditCampaigns && canDelete(c.status) && (
                         <button
                           type="button"
                           onClick={() => remove(c)}

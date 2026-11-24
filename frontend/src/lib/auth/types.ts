@@ -27,6 +27,9 @@ export interface AuthUser {
   tenant: { id: string; name: string; slug: string };
   /** The page keys this person may open (an Admin: all of them), e.g. "dashboard", "agent_studio". */
   pages: string[];
+  /** What this person may do on each sub-page ("agent_studio.tools": "view" | "edit"); a missing sub-page means No access.
+   *  An Admin gets every sub-page at "edit". Absent when talking to an older backend. */
+  access?: Record<string, "view" | "edit">;
   subscribed: boolean;
   isActive: boolean;
   emailVerified: boolean;

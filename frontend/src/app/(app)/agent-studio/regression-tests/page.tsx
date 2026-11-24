@@ -10,6 +10,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { GlassCard } from "@/components/ui/glass-card";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
+import { EditOnly } from "@/lib/auth/use-access";
 import { NewScenarioModal } from "@/features/agent-studio/components/new-scenario-modal";
 import { listAgents, type AgentRecord } from "@/features/agent-studio/api/agents";
 import {
@@ -157,14 +158,16 @@ export default function RegressionTestsPage() {
                 {t("agentStudio.regressionTests.testSuitesHint", "Manage and run regression test scenarios")}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setNewScenarioOpen(true)}
-              disabled={!agentFilter}
-              className="flex h-11 shrink-0 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
-            >
-              <Plus size={16} /> {t("agentStudio.regressionTests.newScenario", "New Scenario")}
-            </button>
+            <EditOnly sub="agent_studio.regression_tests">
+              <button
+                type="button"
+                onClick={() => setNewScenarioOpen(true)}
+                disabled={!agentFilter}
+                className="flex h-11 shrink-0 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
+              >
+                <Plus size={16} /> {t("agentStudio.regressionTests.newScenario", "New Scenario")}
+              </button>
+            </EditOnly>
           </div>
 
           <label className="glass-pill flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
@@ -259,16 +262,18 @@ export default function RegressionTestsPage() {
                   >
                     <CalendarClock size={17} /> {t("agentStudio.regressionTests.runHistory", "Run History")}
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleRunAll}
-                    disabled={runningAll || scenarios.length === 0}
-                    title={scenarios.length === 0 ? t("agentStudio.regressionTests.addFirst", "Add a scenario first") : undefined}
-                    className="flex h-11 items-center gap-2.5 rounded-[14px] border border-white/35 bg-gradient-accent px-5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    {runningAll ? <Spinner size={16} className="!border-white/30 !border-t-white" /> : <Play size={16} />}
-                    {runningAll ? t("agentStudio.regressionTests.running", "Running…") : t("agentStudio.regressionTests.runSuite", "Run Suite")}
-                  </button>
+                  <EditOnly sub="agent_studio.regression_tests">
+                    <button
+                      type="button"
+                      onClick={handleRunAll}
+                      disabled={runningAll || scenarios.length === 0}
+                      title={scenarios.length === 0 ? t("agentStudio.regressionTests.addFirst", "Add a scenario first") : undefined}
+                      className="flex h-11 items-center gap-2.5 rounded-[14px] border border-white/35 bg-gradient-accent px-5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
+                    >
+                      {runningAll ? <Spinner size={16} className="!border-white/30 !border-t-white" /> : <Play size={16} />}
+                      {runningAll ? t("agentStudio.regressionTests.running", "Running…") : t("agentStudio.regressionTests.runSuite", "Run Suite")}
+                    </button>
+                  </EditOnly>
                 </div>
               </header>
 
@@ -402,13 +407,15 @@ function ScenarioList({
         <p className="mt-2 max-w-[460px] text-[14.5px] leading-relaxed text-ink-muted">
           {t("agentStudio.regressionTests.emptyBody", "Create test scenarios to validate agent behaviour. Each scenario can simulate user inputs and verify the expected responses.")}
         </p>
-        <button
-          type="button"
-          onClick={onAdd}
-          className="mt-6 flex h-12 items-center gap-2.5 rounded-2xl border border-white/35 bg-gradient-accent px-7 text-[14.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105"
-        >
-          <Plus size={17} /> {t("agentStudio.regressionTests.addScenario", "Add Scenario")}
-        </button>
+        <EditOnly sub="agent_studio.regression_tests">
+          <button
+            type="button"
+            onClick={onAdd}
+            className="mt-6 flex h-12 items-center gap-2.5 rounded-2xl border border-white/35 bg-gradient-accent px-7 text-[14.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105"
+          >
+            <Plus size={17} /> {t("agentStudio.regressionTests.addScenario", "Add Scenario")}
+          </button>
+        </EditOnly>
       </div>
     );
   }
@@ -423,6 +430,7 @@ function ScenarioList({
               </span>
               <p className="truncate font-display text-base font-bold text-ink">{s.name}</p>
             </div>
+            <EditOnly sub="agent_studio.regression_tests">
             <div className="flex shrink-0 items-center gap-1">
               <button
                 onClick={(e) => {
@@ -448,6 +456,7 @@ function ScenarioList({
                 <Trash2 size={14} />
               </button>
             </div>
+            </EditOnly>
           </div>
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#345746]">

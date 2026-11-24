@@ -15,6 +15,7 @@ import {
   type HistoryEntry, type Message, type Persona, type Session as SessionData, type Tone,
 } from "@mock/simulation/simulation";
 import { cn } from "@/lib/utils";
+import { EditOnly, ReadOnlyScope } from "@/lib/auth/use-access";
 import "@/features/simulation/simulation.css";
 
 const toSeconds = (t: string) => {
@@ -652,17 +653,19 @@ export default function SimulationPage() {
             <button type="button" className={cn(headerButtonCls, "cursor-not-allowed")} disabled title="Coming soon">
               <GitCompare size={16} /> Compare Versions
             </button>
-            <button type="button" className={cn(headerPrimaryButtonCls, "disabled:opacity-60")} onClick={run} disabled={running}>
-              {running ? (
-                <>
-                  <Loader size={16} className="animate-spin" /> Running…
-                </>
-              ) : (
-                <>
-                  <Play size={16} /> Run Simulation
-                </>
-              )}
-            </button>
+            <EditOnly sub="simulation.main">
+              <button type="button" className={cn(headerPrimaryButtonCls, "disabled:opacity-60")} onClick={run} disabled={running}>
+                {running ? (
+                  <>
+                    <Loader size={16} className="animate-spin" /> Running…
+                  </>
+                ) : (
+                  <>
+                    <Play size={16} /> Run Simulation
+                  </>
+                )}
+              </button>
+            </EditOnly>
           </>
         }
       />
@@ -679,9 +682,11 @@ export default function SimulationPage() {
                 <Search size={15} />
                 <input type="search" placeholder="Search scenarios..." value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" />
               </label>
-              <button type="button" className="btn btn-outline" onClick={() => setCreating(true)}>
-                <Plus size={16} /> Create Custom Scenario
-              </button>
+              <EditOnly sub="simulation.main">
+                <button type="button" className="btn btn-outline" onClick={() => setCreating(true)}>
+                  <Plus size={16} /> Create Custom Scenario
+                </button>
+              </EditOnly>
             </div>
           </div>
           <PersonaScroller itemCount={filtered.length}>
@@ -693,9 +698,13 @@ export default function SimulationPage() {
         </section>
 
         <div className="sim-layout">
-          <SessionPanel key={persona.id} persona={persona} session={session} autoEval={autoEval} onAutoEval={setAutoEval} />
+          <ReadOnlyScope sub="simulation.main">
+            <SessionPanel key={persona.id} persona={persona} session={session} autoEval={autoEval} onAutoEval={setAutoEval} />
+          </ReadOnlyScope>
           <div className="side-col">
-            <ConfigPanel personas={personas} selectedId={persona.id} onSelectScenario={setSelectedId} config={config} setConfig={setConfig} />
+            <ReadOnlyScope sub="simulation.main">
+              <ConfigPanel personas={personas} selectedId={persona.id} onSelectScenario={setSelectedId} config={config} setConfig={setConfig} />
+            </ReadOnlyScope>
             <History history={history} onSelect={setSelectedId} />
           </div>
         </div>

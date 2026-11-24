@@ -39,6 +39,7 @@ import {
   type CampaignTargetStage,
 } from "@mock/campaigns/campaigns";
 import { useT } from "@/lib/i18n/language-provider";
+import { EditOnly, useCanEdit } from "@/lib/auth/use-access";
 
 type ViewMode = "kanban" | "list";
 type Priority = CampaignTarget["priority"];
@@ -112,6 +113,7 @@ function Chip({ className, children }: { className?: string; children: React.Rea
 
 export function CampaignKanban() {
   const t = useT();
+  const canEdit = useCanEdit("campaign_management.main");
   const [targets, setTargets] = useState<CampaignTarget[]>(campaignTargets);
   const [view, setView] = useState<ViewMode>("kanban");
   const [search, setSearch] = useState("");
@@ -309,9 +311,11 @@ export function CampaignKanban() {
                 </>
               )}
             </PopoverMenu>
-            <button type="button" onClick={() => openNew()} className={cn(headerPrimaryButtonCls, "h-11 px-5 text-[13.5px]")}>
-              <Plus size={16} /> {t("campaigns.kanban.newTicket", "New Ticket")}
-            </button>
+            <EditOnly sub="campaign_management.main">
+              <button type="button" onClick={() => openNew()} className={cn(headerPrimaryButtonCls, "h-11 px-5 text-[13.5px]")}>
+                <Plus size={16} /> {t("campaigns.kanban.newTicket", "New Ticket")}
+              </button>
+            </EditOnly>
           </div>
         </div>
 
@@ -334,7 +338,7 @@ export function CampaignKanban() {
                   onDragLeave={() => setDragOverStage((s) => (s === stage ? null : s))}
                   onDrop={(e) => {
                     e.preventDefault();
-                    if (draggingId) moveTarget(draggingId, stage);
+                    if (canEdit && draggingId) moveTarget(draggingId, stage);
                     setDraggingId(null);
                     setDragOverStage(null);
                   }}
@@ -348,33 +352,35 @@ export function CampaignKanban() {
                     <StageIcon size={18} className={style.iconCls} />
                     <h4 className="font-display text-[15px] font-bold text-ink">{stage}</h4>
                     <span className="ml-auto flex h-7 min-w-7 items-center justify-center rounded-full bg-white/90 px-2 text-[12.5px] font-bold text-ink">{stageTargets.length}</span>
-                    <PopoverMenu
-                      align="right"
-                      panelClassName="w-44"
-                      trigger={({ toggle }) => (
-                        <button
-                          type="button"
-                          onClick={toggle}
-                          aria-label={t("campaigns.kanban.columnOptions", "Column options")}
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/60"
-                        >
-                          <EllipsisVertical size={16} />
-                        </button>
-                      )}
-                    >
-                      {(close) => (
-                        <MenuItem
-                          onClick={() => {
-                            close();
-                            openNew(stage);
-                          }}
-                        >
-                          <span className="flex items-center gap-2">
-                            <Plus size={14} /> {t("campaigns.kanban.addTicketHere", "Add ticket here")}
-                          </span>
-                        </MenuItem>
-                      )}
-                    </PopoverMenu>
+                    {canEdit && (
+                      <PopoverMenu
+                        align="right"
+                        panelClassName="w-44"
+                        trigger={({ toggle }) => (
+                          <button
+                            type="button"
+                            onClick={toggle}
+                            aria-label={t("campaigns.kanban.columnOptions", "Column options")}
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/60"
+                          >
+                            <EllipsisVertical size={16} />
+                          </button>
+                        )}
+                      >
+                        {(close) => (
+                          <MenuItem
+                            onClick={() => {
+                              close();
+                              openNew(stage);
+                            }}
+                          >
+                            <span className="flex items-center gap-2">
+                              <Plus size={14} /> {t("campaigns.kanban.addTicketHere", "Add ticket here")}
+                            </span>
+                          </MenuItem>
+                        )}
+                      </PopoverMenu>
+                    )}
                   </div>
 
                   <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
@@ -383,7 +389,7 @@ export function CampaignKanban() {
                       return (
                         <div
                           key={target.id}
-                          draggable
+                          draggable={canEdit}
                           onDragStart={() => setDraggingId(target.id)}
                           onDragEnd={() => {
                             setDraggingId(null);
@@ -396,7 +402,7 @@ export function CampaignKanban() {
                         >
                           <div className="flex items-start justify-between gap-2">
                             <p className="text-[14.5px] font-bold leading-snug text-ink">{target.title}</p>
-                            {ticketMenu(target)}
+                            {canEdit && ticketMenu(target)}
                           </div>
                           <Chip className={cn("mt-2", priorityStyles[target.priority])}>{target.priority}</Chip>
                           <div className="mt-3 flex flex-col gap-2 text-[13px] text-ink-muted">
@@ -470,7 +476,7 @@ export function CampaignKanban() {
                       <span className="truncate text-[13.5px] text-ink-muted">{target.campaign}</span>
                       <span className="truncate text-[13.5px] text-ink-muted">{target.owner}</span>
                       <span className="text-[13.5px] text-ink-muted">{target.dueDate}</span>
-                      <div className="flex justify-end">{ticketMenu(target)}</div>
+                      <div className="flex justify-end">{canEdit && ticketMenu(target)}</div>
                     </div>
                   );
                 })

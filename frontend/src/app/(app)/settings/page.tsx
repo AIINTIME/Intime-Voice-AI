@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { TopBar } from "@/components/layout/top-bar";
 import { SettingsTabs } from "@/features/settings/components/settings-tabs";
 import { ProfileTab } from "@/features/settings/components/tabs/profile-tab";
@@ -13,13 +14,19 @@ import { ModelAiTab } from "@/features/settings/components/tabs/model-ai-tab";
 import { ConnectorsPluginsTab } from "@/features/settings/components/tabs/connectors-plugins-tab";
 import { BillingUsageTab } from "@/features/settings/components/tabs/billing-usage-tab";
 import { UsersAccessTab } from "@/features/settings/components/tabs/users-access-tab";
-import { useAuth } from "@/lib/auth/auth-context";
-import { isAdmin } from "@/lib/auth/roles";
+import { ReadOnlyScope, useAccess } from "@/lib/auth/use-access";
 import { useT } from "@/lib/i18n/language-provider";
 
 export default function SettingsPage() {
   const t = useT();
-  const { user } = useAuth();
+  const { isAdmin, canView } = useAccess();
+
+  // Profile (name, password) is open to everyone. Every other tab needs its own access from the Admin; Database Setup and
+  // Users & Access are the Admin's alone. A tab a person may only View has its controls switched off (these tabs are mock or
+  // local only today, so the permission only shows or hides them; the server refuses the rest).
+  const gated = (sub: string, label: string, content: ReactNode) =>
+    canView(sub) ? [{ label, content: <ReadOnlyScope sub={sub}>{content}</ReadOnlyScope> }] : [];
+
   return (
     <>
       <TopBar
@@ -30,17 +37,17 @@ export default function SettingsPage() {
         <SettingsTabs
           tabs={[
             { label: t("settings.tabs.profile", "Profile"), content: <ProfileTab /> },
-            { label: t("settings.tabs.organization", "Organization"), content: <OrganizationTab /> },
-            { label: t("settings.tabs.databaseSetup", "Database Setup"), content: <DatabaseSetupTab /> },
+            ...gated("settings.organization", t("settings.tabs.organization", "Organization"), <OrganizationTab />),
+            ...(isAdmin ? [{ label: t("settings.tabs.databaseSetup", "Database Setup"), content: <DatabaseSetupTab /> }] : []),
             // Only an Admin manages people. The server refuses everyone else too.
-            ...(isAdmin(user) ? [{ label: t("settings.tabs.usersAccess", "Users & Access"), content: <UsersAccessTab /> }] : []),
-            { label: t("settings.tabs.security", "Security"), content: <SecurityTab /> },
-            { label: t("settings.tabs.dataCompliance", "Data Compliance"), content: <DataComplianceTab /> },
-            { label: t("settings.tabs.notifications", "Notifications"), content: <NotificationsTab /> },
-            { label: t("settings.tabs.personalization", "Personalization"), content: <PersonalizationTab /> },
-            { label: t("settings.tabs.modelAi", "Model & AI Preferences"), content: <ModelAiTab /> },
-            { label: t("settings.tabs.connectorsPlugins", "Connectors & Plugins"), content: <ConnectorsPluginsTab /> },
-            { label: t("settings.tabs.billingUsage", "Billing & Usage"), content: <BillingUsageTab /> },
+            ...(isAdmin ? [{ label: t("settings.tabs.usersAccess", "Users & Access"), content: <UsersAccessTab /> }] : []),
+            ...gated("settings.security", t("settings.tabs.security", "Security"), <SecurityTab />),
+            ...gated("settings.data_compliance", t("settings.tabs.dataCompliance", "Data Compliance"), <DataComplianceTab />),
+            ...gated("settings.notifications", t("settings.tabs.notifications", "Notifications"), <NotificationsTab />),
+            ...gated("settings.personalization", t("settings.tabs.personalization", "Personalization"), <PersonalizationTab />),
+            ...gated("settings.model_ai", t("settings.tabs.modelAi", "Model & AI Preferences"), <ModelAiTab />),
+            ...gated("settings.connectors_plugins", t("settings.tabs.connectorsPlugins", "Connectors & Plugins"), <ConnectorsPluginsTab />),
+            ...gated("settings.billing_usage", t("settings.tabs.billingUsage", "Billing & Usage"), <BillingUsageTab />),
           ]}
         />
       </div>
