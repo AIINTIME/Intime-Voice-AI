@@ -1,0 +1,147 @@
+name: Rollback — Redeploy a previous commit
+
+# Manual only (workflow_dispatch) — this is a deliberate human action, not something that should
+# ever fire on a push. Mirrors ci-cd.yml's own "deploy" job almost exactly, with one real
+# difference: it checks out the given ref instead of whatever was just pushed, and it actually
+# fails the run on a bad smoke test (ci-cd.yml's own deploy job only logs diagnostics — this one
+# exists specifically to answer "did the rollback work", so it has to be able to say no).
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "git SHA (or tag/branch) to redeploy — e.g. the last known-good commit"
+        required: true
+      deploy_path:
+        description: "Override the VPS deploy directory (optional — defaults to the same one ci-cd.yml uses)"
+        required: false
+
+jobs:
+  rollback:
+    name: Rollback — Deploy ${{ github.event.inputs.ref }} to VPS
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout the target ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref }}
+
+      - name: Prepare release archive
+        run: git archive --format=tar.gz --output=release.tar.gz HEAD
+
+      - name: Setup SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Upload release archive to VPS
+        run: |
+          for attempt in 1 2 3; do
+            if scp -P "${{ secrets.VPS_PORT }}" \
+                -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+                release.tar.gz "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/tmp/intime-voice-ai-release.tar.gz"; then
+              exit 0
+            fi
+            echo "scp attempt ${attempt} failed; retrying in 15s..."
+            sleep 15
+          done
+          echo "scp failed after 3 attempts"
+          exit 1
+
+      - name: Prepare release on VPS
+        env:
+          DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets.VPS_APP_DIR || '/root/intime-voice-ai' }}
+          BACKEND_ENV_FILE: ${{ secrets.BACKEND_ENV_FILE }}
+        run: |
+          ENV_B64=$(printf "%s" "$BACKEND_ENV_FILE" | base64 -w 0)
+
+          ssh -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << EOF
+            set -e
+
+            mkdir -p "${DEPLOY_PATH}"
+            cd "${DEPLOY_PATH}"
+
+            # Same reasoning as ci-cd.yml's own deploy job: tar never deletes files that were
+            # removed/renamed between the currently-deployed commit and the rollback target, so
+            # the directory is wiped first rather than letting stale files mix into the build.
+            find . -mindepth 1 -delete
+
+            tar -xzf /tmp/intime-voice-ai-release.tar.gz
+            rm -f /tmp/intime-voice-ai-release.tar.gz
+
+            printf '%s' "${ENV_B64}" | base64 -d > .env
+
+            if ! docker compose version >/dev/null 2>&1; then
+              mkdir -p /usr/local/lib/docker/cli-plugins
+              curl -fsSL https://github.com/docker/compose/releases/download/v2.24.6/docker-compose-linux-x86_64 \
+                -o /usr/local/lib/docker/cli-plugins/docker-compose
+              chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+            fi
+          EOF
+
+      - name: Build images on VPS
+        env:
+          DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets.VPS_APP_DIR || '/root/intime-voice-ai' }}
+        run: |
+          ssh -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << EOF
+            set -e
+            cd "${DEPLOY_PATH}"
+            docker compose build --no-cache
+          EOF
+
+      - name: Start containers
+        env:
+          DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets.VPS_APP_DIR || '/root/intime-voice-ai' }}
+        run: |
+          ssh -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << EOF
+            set -e
+            cd "${DEPLOY_PATH}"
+
+            docker compose up -d --force-recreate
+            docker image prune -f
+
+            echo "Rollback to ${{ github.event.inputs.ref }} deployed. Waiting for backend startup..."
+            sleep 15
+
+            echo "--- container status ---"
+            docker ps -a --filter "name=intime_voice_ai" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+          EOF
+
+      - name: Smoke test — must pass or this run fails
+        env:
+          DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets.VPS_APP_DIR || '/root/intime-voice-ai' }}
+        run: |
+          # Unquoted heredoc, like every other step — ${DEPLOY_PATH} is interpolated by THIS
+          # (runner-side) shell before the script text is sent over SSH, same as elsewhere in this
+          # workflow. Every variable meant to be evaluated on the REMOTE side instead (the loop's
+          # \$name/\$status) is backslash-escaped so this shell leaves it alone — without the
+          # escape, this shell would expand them to empty strings locally before they ever reach
+          # the VPS, since they don't exist here.
+          ssh -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << EOF
+            set -e
+            cd "${DEPLOY_PATH}"
+
+            echo "--- /health (liveness) ---"
+            curl -sf --max-time 10 http://localhost:8065/health
+
+            echo
+            echo "--- /ready (DB connectivity) ---"
+            curl -sf --max-time 10 http://localhost:8065/ready
+
+            echo
+            echo "--- container status, every container must be Up, not Restarting ---"
+            for name in intime_voice_ai_bcontainer intime_voice_ai_lkworker intime_voice_ai_celery; do
+              status=\$(docker ps --filter "name=\${name}" --format "{{.Status}}")
+              echo "\${name}: \${status}"
+              case "\$status" in
+                Up*) ;;
+                *) echo "FAILED: \${name} is not Up"; exit 1 ;;
+              esac
+            done
+
+            echo
+            echo "--- WebRTC dispatch round-trip (scripts/smoke_test.py) ---"
+            docker compose run --rm --entrypoint python backend scripts/smoke_test.py
+          EOF

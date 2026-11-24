@@ -288,3 +288,25 @@ jobs:
             echo "--- celery-worker logs (last 100 lines) ---"
             docker compose logs celery-worker --tail=100
           EOF
+
+      - name: Smoke test (diagnostic — does not fail this job)
+        # Same real signal as .github/workflows/rollback.yml's own smoke test (/health, /ready,
+        # container status, scripts/smoke_test.py's WebRTC dispatch round-trip), but reporting
+        # only here, not gating — every other step in this job already follows that pattern
+        # (`|| true`, logs rather than fails). Turning a routine automatic deploy into a hard
+        # failure on every push is a bigger behavior change than this task's scope; the gated,
+        # fails-for-real version lives in the manual rollback workflow instead.
+        env:
+          DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets.VPS_APP_DIR || '/root/intime-voice-ai' }}
+        run: |
+          ssh -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << EOF || true
+            cd "${DEPLOY_PATH}"
+            echo "--- /health ---"
+            curl -sf --max-time 10 http://localhost:8065/health || echo "FAILED"
+            echo
+            echo "--- /ready ---"
+            curl -sf --max-time 10 http://localhost:8065/ready || echo "FAILED"
+            echo
+            echo "--- WebRTC dispatch round-trip ---"
+            docker compose run --rm --entrypoint python backend scripts/smoke_test.py || echo "FAILED"
+          EOF
