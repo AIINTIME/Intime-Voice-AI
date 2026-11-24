@@ -4,3 +4,7 @@ __pycache__
 venv
 .env
 .git
+# Local Celery beat scheduler state (matches .gitignore) — confirmed leaking into a real built
+# image via COPY . . otherwise: a stray celerybeat-schedule.bak from local dev testing was found
+# baked into intime_voice_ai_bimg_test, dated before this build, not created by it.
+celerybeat-schedule*

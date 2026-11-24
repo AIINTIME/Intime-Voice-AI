@@ -5,6 +5,11 @@ living product/engineering doc) for full context, architecture, and change histo
 
 ## Setup
 
+**Python 3.10** — the Docker image (`FROM python:3.10.22-slim-bookworm`), CI (`actions/setup-python`
+pinned to `3.10.22`), and the deployed VPS all run 3.10; create `venv/` with a 3.10 interpreter too,
+not whatever `python`/`py` resolves to by default. A 3.11 venv ran for a while without anyone
+noticing — it mostly works, but it's untested against what's actually deployed, so don't rely on it.
+
 ```bash
 # from Development/ (reuses the existing empty venv/)
 venv/Scripts/python.exe -m pip install -r backend/requirements.txt

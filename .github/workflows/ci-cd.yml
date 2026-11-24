@@ -63,7 +63,11 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          # Pinned to the exact patch backend/Dockerfile uses (python:3.10.22-slim-bookworm) so
+          # CI, the deployed image, and local dev venvs can't drift onto different 3.10.x patches
+          # or, worse, a different minor version — confirmed as a real split before this pin
+          # (Docker/CI ran 3.10, a locally created venv ran 3.11).
+          python-version: "3.10.22"
 
       - name: Install Python dependencies
         # requirements-dev.txt pulls in requirements.txt itself, plus pytest/pytest-asyncio — the
@@ -246,4 +250,13 @@ jobs:
             docker ps -a --filter "name=intime_voice_ai_lkworker" --format "table {{.Names}}\t{{.Status}}"
             echo "--- livekit-worker logs (last 100 lines) ---"
             docker compose logs livekit-worker --tail=100
+            # celery-worker runs the scheduler/campaign/integration-delivery ticks (app/celery_app.py)
+            # — added after a real incident where this container crash-looped on deploy
+            # (kombu.exceptions.VersionMismatch) with no visibility in this workflow's output at
+            # all; the only earlier sign was demo calls silently not placing. A restart loop here
+            # now shows up in every deploy's own log, not just a report from whoever notices later.
+            echo "--- celery-worker container status ---"
+            docker ps -a --filter "name=intime_voice_ai_celery" --format "table {{.Names}}\t{{.Status}}"
+            echo "--- celery-worker logs (last 100 lines) ---"
+            docker compose logs celery-worker --tail=100
           EOF

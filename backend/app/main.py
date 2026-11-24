@@ -1,10 +1,12 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
 from app.config import settings
+from app.database import SessionLocal
 from app.routers import (
     agent_routing_rules,
     agents,
@@ -95,7 +97,26 @@ app.include_router(campaigns.router)
 
 @app.get("/health")
 def health():
+    """Liveness only — the process is up and answering HTTP. No dependency checks, so it stays
+    green even when the database is unreachable; use /ready for that."""
     return {"ok": True}
+
+
+@app.get("/ready")
+def ready(response: Response):
+    """Readiness — confirms the database is actually reachable, not just that the process started.
+    A deploy's 'containers are Up' status doesn't mean traffic will succeed (confirmed for real:
+    the celery-worker container showed Up/Restarting correctly, but backend's own Up status alone
+    never would have revealed a broker-connectivity problem like that one). `SELECT 1` is enough to
+    prove the connection and credentials both work, no app tables involved."""
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+    except Exception:
+        logging.getLogger("health").exception("READINESS_DB_CHECK_FAILED")
+        response.status_code = 503
+        return {"ok": False, "database": "unreachable"}
+    return {"ok": True, "database": "reachable"}
 
 
 # Must stay LAST: a mount at "/" would otherwise swallow routes registered after it. It only answers /mcp

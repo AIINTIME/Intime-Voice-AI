@@ -1,5 +1,5 @@
 # Python & virtualenv
-venv/
+venv*
 __pycache__/
 *.pyc
 .env
