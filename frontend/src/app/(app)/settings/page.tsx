@@ -4,6 +4,7 @@ import { TopBar } from "@/components/layout/top-bar";
 import { SettingsTabs } from "@/features/settings/components/settings-tabs";
 import { ProfileTab } from "@/features/settings/components/tabs/profile-tab";
 import { OrganizationTab } from "@/features/settings/components/tabs/organization-tab";
+import { DatabaseSetupTab } from "@/features/settings/components/tabs/database-setup-tab";
 import { SecurityTab } from "@/features/settings/components/tabs/security-tab";
 import { DataComplianceTab } from "@/features/settings/components/tabs/data-compliance-tab";
 import { NotificationsTab } from "@/features/settings/components/tabs/notifications-tab";
@@ -30,6 +31,7 @@ export default function SettingsPage() {
           tabs={[
             { label: t("settings.tabs.profile", "Profile"), content: <ProfileTab /> },
             { label: t("settings.tabs.organization", "Organization"), content: <OrganizationTab /> },
+            { label: t("settings.tabs.databaseSetup", "Database Setup"), content: <DatabaseSetupTab /> },
             // Only an Admin manages people. The server refuses everyone else too.
             ...(isAdmin(user) ? [{ label: t("settings.tabs.usersAccess", "Users & Access"), content: <UsersAccessTab /> }] : []),
             { label: t("settings.tabs.security", "Security"), content: <SecurityTab /> },
