@@ -33,6 +33,7 @@ from app.services import auth as svc  # noqa: E402
 PUBLIC = [
     (r"^/api/background-audio/clips/\{name\}$", "the platform's bundled sound-effect files, played by a browser <audio> tag that cannot send a token (a fixed catalog)"),
     (r"^/health$", "the container health check: answers 200 with no data"),
+    (r"^/ready$", "the container readiness check: answers 200/503 based on DB connectivity, no login involved"),
     (r"^/api/auth/", "the login API itself: register, login, refresh, logout, and the signed-in user's own profile (own checks)"),
     (r"^/api/public/", "the website's landing-page demo (public by design, bound to the default tenant)"),
     (r"^/api/v1/", "the public API, guarded by an API key (tests/test_developer_api.py proves every route needs one)"),
