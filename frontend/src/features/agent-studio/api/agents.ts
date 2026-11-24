@@ -4,6 +4,8 @@ export type AgentType = "inbound" | "outbound";
 export type AgentStatus = "draft" | "active" | "paused";
 export type RegressionBadge = "pass" | "fail" | "never-run";
 export type ThinkingLevel = "low" | "medium" | "high";
+/** Blended model routing (backend app/livekit/model_router.py): off | shadow | on. */
+export type LlmRoutingMode = "off" | "shadow" | "on";
 export type SttMode = "transcribe" | "translate" | "verbatim" | "translit" | "codemix";
 export type TurnDetectionModel = "none" | "english_vad" | "multilingual_vad" | "vad_only" | "stt_only";
 export type NoiseCancellationType = "none" | "ai_coustics_voice_focus" | "rnnoise";
@@ -118,6 +120,7 @@ export interface AgentRecord {
   llmFallbackTemperature: number;
   llmFallbackMaxTokens: number;
   llmFallbackReasoningEffort: ThinkingLevel;
+  llmRoutingMode: LlmRoutingMode;
 
   // STT tab
   sttPrimary: string | null;
@@ -316,6 +319,7 @@ export const WRITABLE_AGENT_KEYS = [
   "llmFallbackTemperature",
   "llmFallbackMaxTokens",
   "llmFallbackReasoningEffort",
+  "llmRoutingMode",
   "sttPrimary",
   "sttFallback",
   "sttLanguage",
@@ -445,6 +449,7 @@ export function draftAgent(): AgentRecord {
     llmFallbackTemperature: 0.5,
     llmFallbackMaxTokens: 2048,
     llmFallbackReasoningEffort: "low",
+    llmRoutingMode: "off",
 
     sttPrimary: null,
     sttFallback: null,

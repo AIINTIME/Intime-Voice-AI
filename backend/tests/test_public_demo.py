@@ -186,3 +186,96 @@ def test_agent_names_match_despite_invisible_differences(stored):
 def test_curly_apostrophe_and_no_match():
     assert pd.match_agent_name(["Women's Safety"], [_A("Women\u2019s Safety")]) is not None
     assert pd.match_agent_name(["Sahosh"], [_A("Sahosh Two")]) is None
+
+
+# ---------- "Get a Call from Ola": the call is placed as a caller inside the demo agent's tenant ----------
+# Regression (2026-11-23): after multi-tenancy, trigger_outbound_call needs a `caller`. This public route called it without one,
+# so it read FastAPI's Depends placeholder and every visitor got HTTP 500. No test ran the route itself, so CI stayed green.
+
+import inspect  # noqa: E402
+import uuid  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+from fastapi import HTTPException  # noqa: E402
+
+
+def _demo_setup(monkeypatch, trigger, tenant="has-tenant"):
+    tenant_id, agent_id = uuid.uuid4(), uuid.uuid4()
+
+    async def countries(now=None):
+        return [("IN", "India")]
+
+    monkeypatch.setattr(pd, "supported_countries", countries)
+    monkeypatch.setattr(pd, "_resolve_demo_agent_id", lambda: agent_id)
+    monkeypatch.setattr(pd, "_agent_tenant_id", lambda _id: tenant_id if tenant == "has-tenant" else None)
+    monkeypatch.setattr(pd, "trigger_outbound_call", trigger)
+    pd._hits.clear()
+    return tenant_id, agent_id
+
+
+def _get_a_call():
+    request = SimpleNamespace(headers={}, client=SimpleNamespace(host="1.2.3.4"))
+    return asyncio.run(pd.place_demo_call(pd.DemoCallRequest.model_validate({"mobileNumber": "9876543210"}), request))
+
+
+def test_get_a_call_places_the_call_as_a_caller_in_the_demo_agents_tenant(monkeypatch):
+    seen = {}
+
+    async def fake_trigger(payload, caller):  # same shape as the real route: no default, so a missing caller is a TypeError
+        seen["payload"], seen["caller"] = payload, caller
+
+    tenant_id, agent_id = _demo_setup(monkeypatch, fake_trigger)
+    assert _get_a_call().message == "Calling you now. Please pick up your phone."
+    assert seen["caller"].tenant_id == tenant_id and seen["caller"].user_id is None
+    assert seen["payload"].to == "+919876543210" and seen["payload"].agent_id == str(agent_id)
+
+
+def test_the_real_route_accepts_exactly_the_arguments_the_demo_passes():
+    """Offline guard: bind the demo's call to the REAL function signature, so a rename or a new required argument fails here."""
+    from app.routers import outbound
+    from app.schemas.telephony import PlaceCallRequest
+    from app.services.api_keys import CallCaller
+
+    inspect.signature(outbound.trigger_outbound_call).bind(
+        PlaceCallRequest(to="+919876543210", agent_id=str(uuid.uuid4())), caller=CallCaller(tenant_id=uuid.uuid4())
+    )
+
+
+def test_an_unexpected_error_gives_the_friendly_503_not_a_500(monkeypatch):
+    async def boom(payload, caller):
+        raise RuntimeError("something nobody expected")
+
+    _demo_setup(monkeypatch, boom)
+    with pytest.raises(HTTPException) as err:
+        _get_a_call()
+    assert err.value.status_code == 503 and "couldn't place the call" in err.value.detail
+
+
+def test_a_busy_agent_and_a_refused_call_keep_their_messages(monkeypatch):
+    async def busy(payload, caller):
+        raise HTTPException(status_code=409, detail="Another outbound call is currently active.")
+
+    _demo_setup(monkeypatch, busy)
+    with pytest.raises(HTTPException) as err:
+        _get_a_call()
+    assert err.value.status_code == 409 and "busy" in err.value.detail
+
+    async def refused(payload, caller):
+        raise HTTPException(status_code=400, detail="This agent has no outbound phone number assigned.")
+
+    _demo_setup(monkeypatch, refused)
+    with pytest.raises(HTTPException) as err:
+        _get_a_call()
+    assert err.value.status_code == 503 and "outbound phone number" not in err.value.detail  # the real reason stays in the log
+
+
+def test_an_agent_with_no_tenant_is_not_called(monkeypatch):
+    called = []
+
+    async def never(payload, caller):
+        called.append(1)
+
+    _demo_setup(monkeypatch, never, tenant=None)
+    with pytest.raises(HTTPException) as err:
+        _get_a_call()
+    assert err.value.status_code == 503 and not called

@@ -919,6 +919,8 @@ def build_agent(
             max_tokens=agent_row.max_tokens,
             fallback_temperature=agent_row.llm_fallback_temperature,
             fallback_max_tokens=agent_row.llm_fallback_max_tokens,
+            routing_mode=getattr(agent_row, "llm_routing_mode", "off"),
+            agent_id=agent_row.id,
         ),
         tts=provider_mapping.build_tts(
             agent_row.tts_primary_voice,
