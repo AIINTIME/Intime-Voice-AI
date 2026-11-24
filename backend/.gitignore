@@ -1,6 +1,10 @@
 __pycache__/
 *.pyc
 .env
+# Per-environment env files (e.g. .env.dev.deploy) hold live keys: never commit them.
+# The template stays tracked.
+.env.*
+!.env.example
 .venv/
 storage/
 _tmp_*.json

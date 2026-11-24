@@ -35,7 +35,23 @@ Development/                          (monorepo root, git repo: AIINTIME/Intime-
 │                                      the secret names still say VPS_*; docker compose
 │                                      build --no-cache && up -d --force-recreate) — the real,
 │                                      only deploy mechanism; writes the BACKEND_ENV_FILE secret
-│                                      to the VPS's .env on every run (§9.4)
+│                                      to the VPS's .env on every run (§9.4). Secret set is chosen
+│                                      per branch: DEV-FINAL reads DEV_VPS_HOST/PORT/USER/SSH_KEY/
+│                                      APP_DIR + DEV_BACKEND_ENV_FILE, every other branch (main)
+│                                      reads the plain VPS_* names; no fallback from DEV_ to plain,
+│                                      a first "Validate secrets" step fails if a secret is empty.
+│                                      DEV-FINAL also gets its own stack: dev_ image/container
+│                                      names (dev_intime_voice_ai_*), compose project
+│                                      dev_intime_voice_ai, host ports 8050 (backend) / 8051
+│                                      (frontend). docker-compose.yml reads NAME_PREFIX /
+│                                      BACKEND_PORT / FRONTEND_PORT (empty = unchanged names and
+│                                      8065 / 8066); the workflow appends them to the VPS .env
+│                                      on DEV-FINAL only. 8050/8051 are localhost-only: reaching
+│                                      them needs a dev nginx block (not set up). Dev frontend URLs
+│                                      come from DEV_BACKEND_ENV_FILE: FRONTEND_API_URL=<dev https
+│                                      host>, FRONTEND_SITE_URL= and FRONTEND_APP_URL= left EMPTY
+│                                      (compose uses `-` not `:-` for those two, so empty stays
+│                                      empty and the two-host split stays off on dev)
 ├── docker-compose.yml                 backend (127.0.0.1:8065) + livekit-worker (same image) + frontend
 │                                      (127.0.0.1:8066), 3 services; nginx on the host is the only public entry
 ├── deploy/nginx/                      nginx configs for hiandhello.ai and app.hiandhello.ai (§3.62); applied by
