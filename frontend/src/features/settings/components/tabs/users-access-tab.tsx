@@ -218,7 +218,8 @@ function MemberDetail({ member, onChanged }: { member: TeamMember; onChanged: ()
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    // The Drawer does not pad its content (each screen adds its own), so this wrapper does.
+    <div className="flex flex-col gap-6 px-6 py-5">
       {note && <Banner tone={note.tone}>{note.text}</Banner>}
 
       <section className="flex items-center justify-between gap-4">
