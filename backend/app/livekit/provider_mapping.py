@@ -434,6 +434,7 @@ def _wrap_with_routing(
     agent_id: object,
     temperature: float | None,
     max_tokens: int | None,
+    escalation: object = None,
 ) -> lk_llm.LLM:
     light: lk_llm.LLM | None = None
     try:
@@ -455,6 +456,7 @@ def _wrap_with_routing(
         mode=mode,
         agent_id=agent_id,
         light_max_words=settings.llm_routing_light_max_words,
+        escalation=escalation,
     )
 
 
@@ -468,6 +470,7 @@ def build_llm(
     fallback_max_tokens: int | None = None,
     routing_mode: str | None = "off",
     agent_id: object = None,
+    escalation: object = None,
 ) -> lk_llm.LLM:
     if not primary_id:
         raise UnmappedProvider("llm", "<none configured>")
@@ -475,7 +478,8 @@ def build_llm(
     mode = effective_routing_mode(routing_mode)
     if mode != "off":
         primary = _wrap_with_routing(
-            primary_id, primary, mode=mode, agent_id=agent_id, temperature=temperature, max_tokens=max_tokens
+            primary_id, primary, mode=mode, agent_id=agent_id, temperature=temperature, max_tokens=max_tokens,
+            escalation=escalation,
         )
     if not fallback_id:
         return primary

@@ -246,7 +246,7 @@ class Settings(BaseSettings):
     kb_max_upload_mb: int = 20
 
     # --- Blended model routing (app/livekit/model_router.py) ---
-    # Per agent (Agent Studio > LLM > "Blended routing"): off | shadow | on. Shadow only LOGS the tier each caller turn would
+    # Per agent (agents.llm_routing_mode column, set by engineering; there is no screen for it): off | shadow | on. Shadow only LOGS the tier each caller turn would
     # get; "on" sends greetings to a canned reply, simple turns to the family's light model, the rest to the agent's own model.
     # This is the master switch: false forces every agent to "off" without touching the database (kill switch).
     llm_routing_enabled: bool = True
@@ -257,6 +257,31 @@ class Settings(BaseSettings):
     # default: it is a router over many vendors, so routing stays off for it until a model slug is set here.
     gemini_light_model: str = "gemini-flash-lite-latest"
     openrouter_light_model: str = ""
+
+    # --- Struggle signals, escalation and human handoff (app/livekit/escalation.py) ---
+    # Runs only for agents whose llm_routing_mode is "shadow" or "on". In this phase everything is shadow: each caller turn
+    # is scored and LOGGED (LIVEKIT_ESCALATION), nothing is injected, no model is forced, no transfer is started.
+    # All numbers below are starting values [TO CONFIRM]; tune them on labelled shadow calls.
+    # Points added to a call's trouble score when a signal is seen (a clean turn takes 1 point off, floor 0).
+    llm_routing_weight_repeat: int = 2
+    llm_routing_weight_frustration: int = 3
+    llm_routing_weight_hedge: int = 2
+    llm_routing_weight_tool_failure: int = 2
+    llm_routing_weight_kb_empty: int = 1
+    llm_routing_weight_interruptions: int = 1
+    # Score at which the call would move to the agent's own (bigger) model, and for how many following turns it stays.
+    llm_routing_escalate_score: int = 2
+    llm_routing_sticky_turns: int = 3
+    # Score at which a human would be offered (only after the bigger model has answered at least once).
+    llm_routing_handoff_score: int = 5
+    llm_routing_handoff_cooldown_turns: int = 3
+    # "offer" asks the caller first; "now" transfers straight away. An explicit "get me a human" always transfers at once.
+    llm_routing_handoff_style: str = "offer"
+    # off | shadow | on. "off" (default) hides handoff decisions entirely. "shadow" logs what would happen. "on" is held at
+    # "shadow" unless the agent id is listed in llm_routing_handoff_agent_ids (comma separated). Acting on a handoff is a
+    # later phase; until then "on" behaves like "shadow".
+    llm_routing_handoff_mode: str = "off"
+    llm_routing_handoff_agent_ids: str = ""
 
     # Sample rate for outbound TTS audio sent to Vobiz's playAudio (both greeting and per-turn
     # replies). Was hardcoded at 24000 — Vobiz's own docs warn a 24kHz payload isn't guaranteed to

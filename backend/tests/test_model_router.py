@@ -436,3 +436,51 @@ def test_summary_is_empty_before_any_turn_and_the_router_is_found_inside_a_fallb
     adapter = lk_llm.FallbackAdapter([router, _FakeLLM("other")])
     assert mr.find_router(adapter) is router
     assert mr.find_router(_FakeLLM("plain")) is None
+
+
+# ---------------------------------------------------------------------------------------------
+# struggle signals (app/livekit/escalation.py): Phase 2 only READS the state, it never changes who serves a turn
+# ---------------------------------------------------------------------------------------------
+
+
+def _router_with_state(mode="on", light=True):
+    from app.livekit import escalation as esc
+
+    state = esc.EscalationState()
+    standard, light_llm = _FakeLLM("big"), (_FakeLLM("small") if light else None)
+    router = mr.RoutingLLM(standard=standard, light=light_llm, mode=mode, agent_id="a1", escalation=state)
+    return router, state, standard, light_llm
+
+
+def test_the_router_tells_the_state_whether_a_lighter_model_exists():
+    _, with_light, _, _ = _router_with_state(light=True)
+    _, without_light, _, _ = _router_with_state(light=False)
+    assert with_light.has_light_model is True and without_light.has_light_model is False
+
+
+async def test_a_forced_standard_flag_is_recorded_but_does_not_change_which_model_serves_the_turn():
+    router, state, big, small = _router_with_state("on")
+    state.force_standard = True  # what a struggle would set
+    assert await _read(router.chat(chat_ctx=SIMPLE)) == "from small"  # still the light model: Phase 2 is log-only
+    assert router.decisions[0]["esc_force"] is True and not big.calls
+
+
+async def test_a_router_without_a_state_behaves_as_before_and_decisions_carry_a_timestamp():
+    router, _, _ = _router("on")
+    await _read(router.chat(chat_ctx=SIMPLE))
+    assert router.decisions[0]["esc_force"] is False and isinstance(router.decisions[0]["t"], float)
+
+
+def test_routing_decisions_become_timeline_events_without_the_timestamp_field():
+    import itertools
+
+    router, _, _ = _router("shadow")
+    router.decisions.append({"tier": "light", "reason": "simple_turn", "served": "standard", "mode": "shadow", "esc_force": False, "t": 105.0})
+    ids = itertools.count()
+    events = mr.audit_events(router, 100.0, lambda: f"e{next(ids)}")
+    assert events == [
+        {
+            "id": "e0", "type": "routing_decision", "lane": "events", "start": 5.0,
+            "data": {"tier": "light", "reason": "simple_turn", "served": "standard", "mode": "shadow", "esc_force": False},
+        }
+    ]
