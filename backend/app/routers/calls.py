@@ -20,7 +20,7 @@ from app.schemas.campaign_results import LeadUpdate
 from app.services import lead_scoring, livekit_dispatch
 from app.services.date_filters import ist_day_range_to_utc
 from app.services.integration_events import emit_call_ended, emit_disposition_change
-from app.services.s3_storage import presigned_recording_url
+from app.services.s3_storage import stream_recording
 from app.services.tenancy import Context, get_context, get_scoped, require_any_page, scope, stamp_new
 
 logger = logging.getLogger("calls_router")
@@ -46,13 +46,11 @@ def _recording_download_filename(call: Call, contact: Contact | None) -> str:
 
 def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> CallOut:
     # call.recording_url actually holds the S3 object key (private bucket — see the model's own
-    # docstring); a fresh, short-lived presigned URL is generated here on every request rather
-    # than ever being stored, so a leaked/cached link can't grant standing access to call audio.
-    recording_playback_url = (
-        presigned_recording_url(call.recording_url, download_filename=_recording_download_filename(call, contact))
-        if call.recording_url
-        else None
-    )
+    # docstring). The value handed to the frontend is this app's own /recording route, not an S3
+    # URL of any kind (not even a short-lived presigned one, which is what this used to return) —
+    # the browser gets a real line to this backend, authenticated the same way every other
+    # request is, and never a direct line to the bucket. See get_call_recording below.
+    recording_playback_url = f"/api/calls/{call.id}/recording" if call.recording_url else None
     return CallOut(
         id=call.id,
         direction=call.direction,
@@ -317,6 +315,35 @@ def get_call(call_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = D
     contact = db.get(Contact, call.contact_id) if call.contact_id else None
     agent = db.get(Agent, call.agent_id) if call.agent_id else None
     return _to_call_out(call, contact, agent)
+
+
+@router.get("/{call_id}/recording", dependencies=_READ)
+def get_call_recording(call_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Streams the recording through this backend instead of ever returning an S3 URL of any kind
+    — the security decision behind CallOut.recording_url pointing here now (see _to_call_out).
+    Guarded by the same auth + tenant scoping as every other call route (get_scoped), not a
+    separate check: a request for someone else's call's recording 404s exactly like a request for
+    the call itself would.
+
+    The frontend fetches this with the usual Authorization header and plays/downloads it from the
+    resulting blob — a bare <a href>/<audio src> can't carry that header, so neither of those talk
+    to this route directly."""
+    call = get_scoped(db, Call, call_id, ctx)
+    if not call or not call.recording_url:
+        raise HTTPException(status_code=404, detail="Recording not found")
+
+    result = stream_recording(call.recording_url)
+    if not result:
+        raise HTTPException(status_code=404, detail="Recording not found")
+    body, content_length, content_type = result
+
+    contact = db.get(Contact, call.contact_id) if call.contact_id else None
+    filename = _recording_download_filename(call, contact)
+    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    if content_length is not None:
+        headers["Content-Length"] = str(content_length)
+
+    return StreamingResponse(body.iter_chunks(64 * 1024), media_type=content_type, headers=headers)
 
 
 @router.patch("/{call_id}", response_model=CallOut, dependencies=_CALL_EDIT)

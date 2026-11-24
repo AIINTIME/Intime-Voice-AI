@@ -47,6 +47,19 @@ export function apiUrl(path: string): string {
   return `${API_BASE_URL}${path}`;
 }
 
+/** Fetches a file response and returns a `blob:` object URL for it — for in-page playback (an
+ *  `<audio>`/wavesurfer.js source) of an endpoint that needs the Authorization header, which a
+ *  bare `<audio src>`/`<a href>` can never send. The caller must `URL.revokeObjectURL(...)` it
+ *  (e.g. on unmount) once done, or the blob leaks for the life of the page. */
+export async function apiBlobUrl(path: string): Promise<string> {
+  const res = await authFetch(`${API_BASE_URL}${path}`);
+  if (!res.ok) {
+    throw new ApiError(res.status, await res.text());
+  }
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}
+
 /** multipart/form-data POST (file uploads). Deliberately sets NO Content-Type: the browser must add it
  *  itself so the multipart boundary is included — `apiRequest` would force application/json. */
 export async function apiUpload<T>(path: string, body: FormData): Promise<T> {
