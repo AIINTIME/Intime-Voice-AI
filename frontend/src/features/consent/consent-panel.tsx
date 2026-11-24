@@ -73,13 +73,15 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
         </span>
       </div>
       <p className={`mt-1.5 max-w-[640px] text-[14px] leading-relaxed ${soft}`}>
-        You accepted the {AGREEMENT_TITLE} for your organisation. You can read it again or withdraw your consent at any time.
+        {consent.coveredByOrganisation
+          ? `Your organisation's Admin accepted the ${AGREEMENT_TITLE} for your organisation, and it covers your account. You can read it again, or withdraw your consent, at any time; you will then be asked to accept it yourself.`
+          : `You accepted the ${AGREEMENT_TITLE} for your organisation. You can read it again or withdraw your consent at any time.`}
       </p>
 
       <dl className={`mt-5 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 ${strong}`}>
         <Detail label="Organisation" muted={muted}>{consent.organisationName ?? "—"}</Detail>
-        <Detail label="Designation" muted={muted}>{consent.designation ?? "—"}</Detail>
-        <Detail label="Accepted on" muted={muted}>{fmt(consent.acceptedAt)}</Detail>
+        {!consent.coveredByOrganisation && <Detail label="Designation" muted={muted}>{consent.designation ?? "—"}</Detail>}
+        <Detail label={consent.coveredByOrganisation ? "Accepted by your Admin on" : "Accepted on"} muted={muted}>{fmt(consent.acceptedAt)}</Detail>
         <Detail label="Agreement version" muted={muted}>{consent.version}</Detail>
       </dl>
 

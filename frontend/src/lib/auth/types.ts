@@ -11,6 +11,9 @@ export interface ConsentState {
   /** From the last acceptance (kept after a withdrawal, to pre-fill the form). */
   organisationName: string | null;
   designation: string | null;
+  /** True when this person has not signed it themselves: their organisation's Admin accepted it and it covers their account
+   *  (a User added by an Admin), so they are not shown the form. */
+  coveredByOrganisation?: boolean;
 }
 
 /** The signed-in person, as returned by the backend (`/api/auth/me`). */
@@ -42,7 +45,7 @@ export interface AuthUser {
   consent?: ConsentState | null;
 }
 
-/** Body of login / register / refresh / change-password responses. */
+/** Body of login / refresh / change-password responses. */
 export interface AuthResponse {
   accessToken: string;
   refreshToken: string;

@@ -5,8 +5,8 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Building2, Eye, EyeOff, Lock, Mail, User, X } from "lucide-react";
-import { authErrorMessage } from "@/lib/auth/api";
+import { ArrowRight, Building2, Eye, EyeOff, Lock, Mail, ShieldCheck, User, X } from "lucide-react";
+import { authErrorMessage, registerCompany, type RegisterResult } from "@/lib/auth/api";
 import { useAuth } from "@/lib/auth/auth-context";
 import { homePathFor } from "@/lib/auth/roles";
 import { LoginBackdrop } from "./login-backdrop";
@@ -41,10 +41,13 @@ function destination(): string {
 }
 
 /** The login and sign-up screen. `/login` and `/signup` render it in the matching mode, so each has its own page
- *  and address; the link at the bottom swaps between them (keeping `?next=`). */
+ *  and address; the link at the bottom swaps between them (keeping `?next=`).
+ *  Sign-up is for a COMPANY: it creates the company and its first account, an Admin. The company then waits "on
+ *  verification" until the Super Admin activates it, so sign-up ends on a confirmation, not in the app. */
 export function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
-  const { status, user, login, register } = useAuth();
+  const { status, user, login } = useAuth();
+  const [done, setDone] = useState<RegisterResult | null>(null);
   const [tenant, setTenant] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -75,7 +78,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!tenant.trim()) {
-      setError("Enter your tenant name.");
+      setError(signup ? "Enter your company name." : "Enter your tenant name.");
       return;
     }
     if (signup && !name.trim()) {
@@ -97,9 +100,12 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
     setError(null);
     setSubmitting(true);
     try {
-      const me = signup
-        ? await register(tenant.trim(), name.trim(), email.trim(), password)
-        : await login(tenant.trim(), email.trim(), password);
+      if (signup) {
+        setDone(await registerCompany(tenant.trim(), name.trim(), email.trim(), password));
+        setSubmitting(false);
+        return;
+      }
+      const me = await login(tenant.trim(), email.trim(), password);
       router.replace(homePathFor(me, destination()));
     } catch (err) {
       setError(authErrorMessage(err));
@@ -157,22 +163,40 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
             <Image src="/brand/hi-hello-logo-nav.png" alt="Hi & Hello" fill sizes="150px" className="object-contain object-left" priority />
           </Link>
 
+          {done ? (
+            <div role="status" className="py-6">
+              <ShieldCheck className="h-10 w-10 text-[#1c7a4b]" aria-hidden="true" />
+              <h1 className="mt-4 text-[30px] font-extrabold leading-tight tracking-tight text-[#0b1739]">Your company is on verification</h1>
+              <p className="mt-3 text-[15px] leading-relaxed text-slate-500">
+                We have registered <strong className="font-bold text-[#0b1739]">{done.company}</strong>. You can log in once it has been activated. You will log in as its
+                Admin and add your team from there.
+              </p>
+              <Link
+                href={`/login${typeof window !== "undefined" ? window.location.search : ""}`}
+                className="mt-7 flex h-[54px] w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-br from-[#1d7a4e] to-[#125a38] text-[16px] font-bold text-white shadow-[0_10px_24px_rgba(18,90,56,0.26)] transition hover:brightness-110"
+              >
+                Back to log in
+                <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />
+              </Link>
+            </div>
+          ) : (
+          <>
           <h1 className="text-[34px] font-extrabold leading-tight tracking-tight text-[#0b1739]">
-            {signup ? "Create your account" : "Welcome back"} <span aria-hidden="true">👋</span>
+            {signup ? "Register your company" : "Welcome back"} <span aria-hidden="true">👋</span>
           </h1>
           <p className="mt-1.5 text-[15px] text-slate-500">
-            {signup ? "Sign up to start using Hi & Hello." : "Log in to your Hi & Hello account."}
+            {signup ? "You become the Admin. We verify your company before you can log in." : "Log in to your Hi & Hello account."}
           </p>
 
           <form method="post" onSubmit={handleSubmit} noValidate className="mt-8 space-y-4">
-            <Field label="Tenant" htmlFor="tenant">
+            <Field label={signup ? "Company name" : "Tenant"} htmlFor="tenant">
               <Building2 className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <input
                 id="tenant"
                 name="tenant"
                 type="text"
                 autoComplete="organization"
-                placeholder="Your company name"
+                placeholder={signup ? "Your company's registered name" : "Your company name"}
                 value={tenant}
                 onChange={(e) => setTenant(e.target.value)}
                 className={inputCls}
@@ -180,14 +204,14 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
             </Field>
 
             {signup && (
-              <Field label="Name" htmlFor="name">
+              <Field label="Your name" htmlFor="name">
                 <User className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />
                 <input
                   id="name"
                   name="name"
                   type="text"
                   autoComplete="name"
-                  placeholder="Your full name"
+                  placeholder="Your full name (you will be the Admin)"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className={inputCls}
@@ -260,13 +284,13 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
               disabled={submitting || !ready}
               className="flex h-[54px] w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-br from-[#1d7a4e] to-[#125a38] text-[16px] font-bold text-white shadow-[0_10px_24px_rgba(18,90,56,0.26)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {submitting ? (signup ? "Creating account…" : "Logging in…") : signup ? "Create account" : "Log in"}
+              {submitting ? (signup ? "Registering…" : "Logging in…") : signup ? "Register company" : "Log in"}
               {!submitting && <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />}
             </button>
           </form>
 
           <p className="mt-6 text-center text-[14.5px] text-slate-500">
-            {signup ? "Already have an account?" : "Don't have an account?"}{" "}
+            {signup ? "Already registered?" : "New company?"}{" "}
             <button
               type="button"
               onClick={switchMode}
@@ -275,6 +299,8 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
               {signup ? "Log in" : "Sign up"}
             </button>
           </p>
+          </>
+          )}
         </section>
       </div>
     </main>

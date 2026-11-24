@@ -18,8 +18,6 @@ interface AuthContextValue {
   status: AuthStatus;
   user: AuthUser | null;
   login: (tenant: string, email: string, password: string) => Promise<AuthUser>;
-  /** Creates an account and signs in as it. */
-  register: (tenant: string, name: string, email: string, password: string) => Promise<AuthUser>;
   /** Signs out and goes to the landing page. */
   logout: () => void;
   /** Replace the cached user after an edit (profile name, password change, ...). */
@@ -87,13 +85,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return me;
   }, []);
 
-  const register = useCallback(async (tenant: string, name: string, email: string, password: string) => {
-    const me = await authApi.register(tenant, name, email, password);
-    setUserState(me);
-    setStatus("authenticated");
-    return me;
-  }, []);
-
   const logout = useCallback(() => {
     loggingOut.current = true;
     authApi.logout();
@@ -112,8 +103,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user, login, register, logout, setUser, reload }),
-    [status, user, login, register, logout, setUser, reload],
+    () => ({ status, user, login, logout, setUser, reload }),
+    [status, user, login, logout, setUser, reload],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
