@@ -3,7 +3,13 @@
 Every signed-in person has to accept it before using the app, and can withdraw it from their profile; after a
 withdrawal it is asked for again at the next sign-in. History lives in `user_consents` (append-only, see the model):
 the newest row is the current state. Accepting an older text of the agreement (see CONSENT_VERSION) no longer counts
-once the version is bumped."""
+once the version is bumped.
+
+The agreement is signed "on behalf of the organisation" by its authorised representative, which is the Admin. A User of
+that organisation is therefore covered by the Admin's acceptance and is not shown the form: no row is written for them
+(nothing is recorded in their name), and the cover lasts only while an active Admin of the same tenant has the current
+version accepted. A User's own record always wins: if they withdraw, the form is asked for again at their next sign-in,
+and when they accept it themselves their own acceptance counts."""
 
 import logging
 from dataclasses import dataclass
@@ -14,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
-from app.models.user import CONSENT_ACCEPTED, CONSENT_VERSION, CONSENT_WITHDRAWN, User, UserConsent
+from app.models.user import CONSENT_ACCEPTED, CONSENT_VERSION, CONSENT_WITHDRAWN, ROLE_ADMIN, ROLE_USER, User, UserConsent
 from app.services.auth import utcnow
 
 log = logging.getLogger("consent")
@@ -36,6 +42,8 @@ class ConsentState:
     # From the person's last acceptance (kept after a withdrawal, to pre-fill the form when they accept again).
     organisation_name: str | None = None
     designation: str | None = None
+    # True when this person has not signed it themselves and is covered by their organisation's Admin having accepted it.
+    covered_by_organisation: bool = False
 
 
 def _newest(db: Session, user_id, action: str | None = None) -> UserConsent | None:
@@ -45,14 +53,45 @@ def _newest(db: Session, user_id, action: str | None = None) -> UserConsent | No
     return db.execute(stmt.order_by(UserConsent.created_at.desc()).limit(1)).scalar_one_or_none()
 
 
-def current_state(db: Session, user_id) -> ConsentState:
+def _organisation_cover(db: Session, user: User | None) -> UserConsent | None:
+    """The newest acceptance of the current version by an active Admin of this User's tenant, or None. Only a User (role
+    `user`) can be covered: an Admin signs it for the organisation."""
+    if user is None or user.role != ROLE_USER:
+        return None
+    admins = db.execute(select(User.id, User.is_active).where(User.tenant_id == user.tenant_id, User.role == ROLE_ADMIN)).all()
+    best: UserConsent | None = None
+    for admin_id, active in admins:
+        if not active:  # filtered here, not in SQL: the same on PostgreSQL and on the SQLite the tests use
+            continue
+        latest = _newest(db, admin_id)
+        if latest is not None and latest.action == CONSENT_ACCEPTED and latest.version == CONSENT_VERSION:
+            if best is None or latest.created_at > best.created_at:
+                best = latest
+    return best
+
+
+def current_state(db: Session, user_id, user: User | None = None) -> ConsentState:
+    cover: UserConsent | None = None
     try:
         latest = _newest(db, user_id)
         last_accepted = latest if latest is not None and latest.action == CONSENT_ACCEPTED else _newest(db, user_id, CONSENT_ACCEPTED)
+        own_accepted = latest is not None and latest.action == CONSENT_ACCEPTED and latest.version == CONSENT_VERSION
+        withdrew = latest is not None and latest.action == CONSENT_WITHDRAWN
+        if not own_accepted and not withdrew:  # never signed, or signed an older text: the organisation's acceptance can cover them
+            cover = _organisation_cover(db, user if user is not None else db.get(User, user_id))
     except (ProgrammingError, OperationalError):
         db.rollback()  # the failed statement aborted the transaction
         log.warning("user_consents table is missing - run `alembic upgrade head`. Consent is not being enforced.")
         return ConsentState(enabled=False, accepted=False, version=CONSENT_VERSION)
+    if cover is not None:
+        return ConsentState(
+            enabled=True,
+            accepted=True,
+            version=CONSENT_VERSION,
+            accepted_at=cover.created_at,
+            organisation_name=cover.organisation_name,
+            covered_by_organisation=True,
+        )
     accepted = latest is not None and latest.action == CONSENT_ACCEPTED and latest.version == CONSENT_VERSION
     return ConsentState(
         enabled=True,
@@ -93,7 +132,7 @@ def accept(db: Session, user: User, organisation_name: str, designation: str, re
 
 def withdraw(db: Session, user: User, request: Request | None = None) -> bool:
     """Withdraws consent. Returns False (and records nothing) if there was nothing to withdraw. Caller commits."""
-    state = current_state(db, user.id)
+    state = current_state(db, user.id, user)
     if not state.enabled:
         raise ConsentStorageMissing()
     if not state.accepted:

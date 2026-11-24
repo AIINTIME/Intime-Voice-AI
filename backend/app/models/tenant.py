@@ -19,11 +19,8 @@ TENANT_STATUS_ACTIVE = "active"
 TENANT_STATUS_SUSPENDED = "suspended"
 TENANT_STATUSES = (TENANT_STATUS_ONBOARDING, TENANT_STATUS_ACTIVE, TENANT_STATUS_SUSPENDED)
 
-# `DEFAULT '<id>'::uuid` on every tenant_id column. It keeps code that does not set a tenant yet (and the separate
-# service that writes the hh_ tables) working: such a row lands in the default tenant. Drop these defaults, table by
-# table, once the code sets the tenant explicitly and before a second real tenant is onboarded, so that a forgotten
-# tenant can never be silently filed under the wrong company.
-DEFAULT_TENANT_SQL = f"'{DEFAULT_TENANT_ID}'::uuid"
+# There is NO database default on any tenant_id column (migration d4b8e1f6a307 dropped them): a row that does not say which
+# company it belongs to is refused, never silently filed under the default tenant.
 
 
 class Tenant(Base):
@@ -67,5 +64,4 @@ class TenantMixin:
             ForeignKey("tenants.id", ondelete="RESTRICT"),
             nullable=False,
             index=True,
-            server_default=text(DEFAULT_TENANT_SQL),
         )

@@ -13,15 +13,16 @@ For every entry:
 
 | Date | Change | Type | Migration | Status |
 |---|---|---|---|---|
-| 2026-11-24 | pages | New table | c5f1a7d93e28 | BUILT. Not applied to any real database |
-| 2026-11-24 | sub_pages | New table | c5f1a7d93e28 | BUILT. Not applied to any real database |
-| 2026-11-24 | user_page_access: sub_page_id, level added, page_key now optional | Changed table | c5f1a7d93e28 | BUILT. Not applied to any real database |
+| 2026-11-24 | pages | New table | c5f1a7d93e28 | APPLIED to `voice_ai_db_develop` on 2026-11-24 |
+| 2026-11-24 | sub_pages | New table | c5f1a7d93e28 | APPLIED to `voice_ai_db_develop` on 2026-11-24 |
+| 2026-11-24 | user_page_access: sub_page_id, level added, page_key now optional | Changed table | c5f1a7d93e28 | APPLIED to `voice_ai_db_develop` on 2026-11-24 |
+| 2026-11-24 | tenant_id: the default tenant dropped on 30 tables | Changed columns | d4b8e1f6a307 | APPLIED to `voice_ai_db_develop` on 2026-11-24 |
 
-Context: per-page and per-sub-page access levels (No access, View, Edit). One migration, `backend/alembic/versions/c5f1a7d93e28_pages_sub_pages_access_level.py`, revises `b30c2efd9711` (the head before it). Rehearsed on a throwaway PostgreSQL (build at the old head, write old-style grants, upgrade, check every User's access, check the constraints, downgrade, upgrade again): all checks pass. Applying it to `voice_ai_db_develop` needs explicit approval.
+Context: per-page and per-sub-page access levels (No access, View, Edit). One migration, `backend/alembic/versions/c5f1a7d93e28_pages_sub_pages_access_level.py`, revises `b30c2efd9711` (the head before it). Rehearsed on a throwaway PostgreSQL (build at the old head, write old-style grants, upgrade, check every User's access, check the constraints, downgrade, upgrade again): all checks pass. Applied to `voice_ai_db_develop` on 2026-11-24 at the user's request (no snapshot was confirmed): `alembic upgrade head` from `b30c2efd9711` to `c5f1a7d93e28` in one transaction with a 15 second lock timeout, after checks that the database name, the old version and the absence of the new tables were as expected and that no transaction had been open for more than 60 seconds. It took under a few seconds. Checked afterwards: version `c5f1a7d93e28`; `pages` 15 rows and `sub_pages` 36 rows; `user_page_access` has `sub_page_id` and `level` with the foreign key, unique and level check constraints; the row counts of 16 key tables are unchanged; and, through the real API on a read-only connection, the Admin list, the access catalogue and 15 screen calls answer 200, Users with nothing given get 403, and `dev-tenant` sees only its own two people. Undo, if ever needed: `alembic downgrade -1` (tested on a throwaway database).
 
 ## 1. pages (new table)
 
-Status: BUILT. Not created in any real database.
+Status: APPLIED to `voice_ai_db_develop` on 2026-11-24 (15 rows).
 
 Usage:
 - The platform-wide list of sidebar pages an Admin can give access to.
@@ -50,7 +51,7 @@ Rollback: dropped by `alembic downgrade -1`, after user_page_access is put back.
 
 ## 2. sub_pages (new table)
 
-Status: BUILT. Not created in any real database.
+Status: APPLIED to `voice_ai_db_develop` on 2026-11-24 (36 rows).
 
 Usage:
 - The tabs and sub-pages inside each page. This is the unit an Admin grants access to, and the unit route guards name.
@@ -92,7 +93,7 @@ Rollback: dropped by `alembic downgrade -1`, after user_page_access is put back.
 
 ## 3. user_page_access (existing table, changed)
 
-Status: BUILT. The table exists today in `voice_ai_db_develop` (migration 99b038a9c6c3). The change is not applied there.
+Status: APPLIED to `voice_ai_db_develop` on 2026-11-24. The table was created by migration 99b038a9c6c3; this migration changed it. It had 0 rows, so nothing was converted.
 
 Usage:
 - Unchanged: the access an Admin gave to one User. An Admin has no rows, because an Admin gets everything from users.role. A sub-page added later is therefore an Admin's at once.
@@ -127,3 +128,25 @@ Rollback (`alembic downgrade -1`):
 - Rebuilds one old-style row per User and page from the sub-page rows, then drops the new columns, constraints, index and the two new tables.
 - Only pages where the User has at least one sub-page at edit come back. A view-only grant has no old equivalent and is dropped. This is the safe direction (less access, never more).
 - Verified on the rehearsal database, including upgrade, downgrade, upgrade again with identical grants.
+
+## 4. tenant_id on 30 existing tables: the default tenant is dropped (changed columns)
+
+Status: APPLIED to `voice_ai_db_develop` on 2026-11-24 (rehearsed first on a throwaway PostgreSQL). Migration `d4b8e1f6a307`, revises `c5f1a7d93e28`.
+
+Applied to `voice_ai_db_develop` on 2026-11-24 at the user's request (no snapshot was confirmed): `alembic upgrade head` from `c5f1a7d93e28` to `d4b8e1f6a307` in one transaction with a 15 second lock timeout, after checks that the database name and version were as expected, that 33 `tenant_id` columns carried the default, and that no transaction had been open for more than 60 seconds. Checked afterwards: version `d4b8e1f6a307`; only `hh_events`, `hh_leads` and `hh_settings` still carry the default (32 `tenant_id` columns have none, 35 are NOT NULL); the row counts of 23 tables, including the three `hh_` tables, were identical before and after; and through the real API on a read-only connection the Admin list, the access catalogue and 15 screen calls answer 200. The migration changed no data.
+
+Usage:
+- The first tenant migration (6641fc7290ca) gave every `tenant_id` column `DEFAULT '<Intime IT Services>'::uuid`, so code that named no company kept working. A row that forgot its company was silently filed under Intime.
+- Company sign-up now creates real second companies, so that safety net is a hazard. After this change a row that does not name its company is REFUSED by the database (NOT NULL violation).
+
+What changes (no row, constraint or index is touched): `ALTER TABLE <t> ALTER COLUMN tenant_id DROP DEFAULT` on: agent_knowledge_bases, agent_routing_rules, agent_versions, agents, api_audit_log, api_idempotency_keys, api_keys, calls, campaign_contacts, campaigns, contact_audit_logs, contacts, evaluators, integration_deliveries, integrations, knowledge_bases, knowledge_documents, mcp_connections, phone_numbers, playground_sessions, regression_run_results, regression_runs, regression_scenarios, scheduled_calls, support_ticket_attachments, support_ticket_comments, support_ticket_events, support_tickets, tools, and `users` (30 tables). Online it also drops the default on any other table that still carries it. `resource_assignments` and `user_page_access` never had one.
+
+NOT changed: `hh_events`, `hh_leads`, `hh_settings` (3 tables). A separate service (the website's lead and event capture, not in this repository) writes them without naming a company and relies on the default; live data shows rows as recent as 2026-11-17. Dropping it would make its inserts fail. Drop those three in a later revision once that service names a company.
+
+Schema after: `tenant_id UUID NOT NULL` (foreign key to `tenants.id`, ON DELETE RESTRICT, indexed) with NO default, on every table above. The models no longer declare a default either (`TenantMixin`, `users.tenant_id`), and `DEFAULT_TENANT_SQL` was removed from `app/models/tenant.py`. `create_password_user(...)` now requires `tenant_id`.
+
+Checked on the throwaway database: 33 tables had the default before (30 plus the 3 `hh_` tables created for the test); after, only the 3 `hh_` tables keep it; no row count changed; a row naming no company is refused on contacts, tools, agents and users; an `hh_` insert naming no company still works; a row that names its company is accepted; the offline SQL renders only `DROP DEFAULT`; downgrade puts the default back on the same 33 tables; upgrade again gives the same result. Real code paths that relied on the default were also looked for by running every end-to-end suite on a database built from the real migrations; one was found and fixed (a refused MCP call wrote its audit row with no company).
+
+Rollback: `alembic downgrade -1` puts the default back on the same tables.
+
+Related, no database change: company sign-up stores a new `tenants` row with the EXISTING status `onboarding` (shown as "On verification"). The allowed statuses stay `onboarding`, `active`, `suspended`.

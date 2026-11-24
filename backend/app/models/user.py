@@ -6,7 +6,6 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
-from app.models.tenant import DEFAULT_TENANT_SQL
 
 # The two roles in this application: an Admin runs a tenant, a User is a member of one. (The platform's own Super Admin
 # is a separate application and does not exist here.) Stored as plain strings (not a Postgres enum) so adding a role
@@ -36,7 +35,6 @@ class User(Base):
         ForeignKey("tenants.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
-        server_default=text(DEFAULT_TENANT_SQL),
     )
     email: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)  # always lower-cased
     name: Mapped[str] = mapped_column(String, nullable=False)

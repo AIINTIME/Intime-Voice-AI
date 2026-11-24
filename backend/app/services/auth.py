@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.models.tenant import TENANT_STATUS_ACTIVE, Tenant
+from app.models.tenant import TENANT_STATUS_ACTIVE, TENANT_STATUS_ONBOARDING, TENANT_STATUS_SUSPENDED, Tenant
 from app.models.user import ROLE_ADMIN, ROLE_USER, ROLES, AuthIdentity, RefreshToken, User
 
 ROLE_LABELS = {ROLE_ADMIN: "Admin", ROLE_USER: "User"}
@@ -46,6 +46,26 @@ _EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 class AuthError(Exception):
     """A login-flow failure whose message is safe to show the user."""
+
+
+# What a person is told when their password is right but their company cannot log in yet (or any more). Only someone who
+# proves they know the password ever sees this, so nobody can probe which company names exist.
+TENANT_NOT_ACTIVE_MESSAGES = {
+    TENANT_STATUS_ONBOARDING: "Your organization is on verification. You can log in once it has been activated.",
+    TENANT_STATUS_SUSPENDED: "Your organization is inactive. Please contact support.",
+}
+
+
+class TenantNotActive(AuthError):
+    """The credentials are right but the company's status does not allow a login (on verification, or inactive)."""
+
+    def __init__(self, status: str):
+        self.status = status
+        super().__init__(TENANT_NOT_ACTIVE_MESSAGES.get(status, "Your organization cannot log in right now."))
+
+
+class SignupConflict(AuthError):
+    """The company name or the email is already registered (answered with 409)."""
 
 
 def utcnow() -> datetime:
@@ -226,15 +246,16 @@ def get_user_by_email(db: Session, email: str) -> User | None:
 
 
 def _default_role_for_new_user() -> str:
-    # Every new account (sign-up form or first Google login) is a plain User. Admin accounts are created by hand
-    # (scripts/create_user.py) or by the separate Super Admin application.
+    # An account added to a company is a plain User (the Admin adds people in Users & Access). The first account of a
+    # company, an Admin, is made by company sign-up (register_company below), by hand (scripts/create_user.py) or by the
+    # separate Super Admin application.
     return ROLE_USER
 
 
 def create_password_user(
-    db: Session, *, email: str, name: str, password: str, role: str | None = None, tenant_id: uuid.UUID | None = None
+    db: Session, *, email: str, name: str, password: str, tenant_id: uuid.UUID, role: str | None = None
 ) -> User:
-    """`tenant_id` None leaves the database default (the default tenant)."""
+    """`tenant_id` is required: the database has no default tenant, so every account says which company it belongs to."""
     email = normalize_email(email)
     if not is_valid_email(email):
         raise AuthError("Enter a valid email address.")
@@ -245,9 +266,9 @@ def create_password_user(
         raise AuthError(f"Unknown role '{role}'.")
     if get_user_by_email(db, email) is not None:
         raise AuthError("An account with this email already exists.")
-    user = User(email=email, name=name.strip(), password_hash=hash_password(password), role=role or _default_role_for_new_user())
-    if tenant_id is not None:
-        user.tenant_id = tenant_id
+    user = User(
+        email=email, name=name.strip(), password_hash=hash_password(password), role=role or _default_role_for_new_user(), tenant_id=tenant_id
+    )
     db.add(user)
     db.flush()
     return user
@@ -278,22 +299,46 @@ def tenant_is_active(tenant: Tenant | None) -> bool:
 
 def authenticate_password(db: Session, email: str, password: str, tenant: str | None) -> User:
     """Return the user for a correct tenant + email + password, else raise the same generic error for every failure:
-    unknown tenant, inactive tenant, unknown email, an email that belongs to another tenant, a wrong password, a
-    disabled account. Nobody can tell which part was wrong, or whether a tenant name exists."""
+    unknown tenant, unknown email, an email that belongs to another tenant, a wrong password, a disabled account.
+    Nobody can tell which part was wrong, or whether a tenant name exists.
+
+    Only when the tenant, the email and the password are ALL right, and the company is not active (on verification, or
+    inactive), is the reason given (`TenantNotActive`): that person already knows the company exists."""
     found = resolve_tenant(db, tenant)
     user = get_user_by_email(db, email)
-    belongs = (
-        user is not None
-        and user.password_hash
-        and tenant_is_active(found)
-        and user.tenant_id == found.id
-    )
+    belongs = user is not None and user.password_hash and found is not None and user.tenant_id == found.id
     if not belongs:
         burn_password_check(password)
         raise AuthError("Invalid tenant, email or password.")
     if not verify_password(password, user.password_hash) or not user.is_active:
         raise AuthError("Invalid tenant, email or password.")
+    if not tenant_is_active(found):
+        raise TenantNotActive(found.status)
     return user
+
+
+def register_company(db: Session, *, company_name: str, name: str, email: str, password: str) -> tuple[Tenant, User]:
+    """Company sign-up: a new tenant in the `onboarding` state ("on verification") and its first account, an Admin.
+    Nobody can log in until the Super Admin sets the tenant to `active`. Raises SignupConflict if the company name or the
+    email is already registered, AuthError for anything else wrong. The caller commits (all or nothing)."""
+    company = " ".join((company_name or "").split())
+    if len(company) < 2:
+        raise AuthError("Enter your company name.")
+    slug = _slugify(company)
+    if not slug:
+        raise AuthError("Enter a company name with letters or numbers.")
+    # Checked before anything is created, so a refused sign-up leaves nothing behind.
+    email = normalize_email(email)
+    if is_valid_email(email) and get_user_by_email(db, email) is not None:
+        raise SignupConflict("An account with this email already exists.")
+    taken = db.scalar(select(Tenant.id).where((Tenant.slug == slug) | (func.lower(Tenant.name) == company.lower())).limit(1))
+    if taken is not None:
+        raise SignupConflict("A company with this name is already registered. If it is yours, ask its Admin to add you.")
+    tenant = Tenant(name=company, slug=slug, status=TENANT_STATUS_ONBOARDING)
+    db.add(tenant)
+    db.flush()
+    user = create_password_user(db, email=email, name=name, password=password, role=ROLE_ADMIN, tenant_id=tenant.id)
+    return tenant, user
 
 
 def resolve_user_for_identity(
@@ -305,6 +350,7 @@ def resolve_user_for_identity(
     email_verified: bool,
     name: str | None = None,
     avatar_url: str | None = None,
+    tenant_id: uuid.UUID | None = None,
 ) -> User:
     """Find or create the account for a provider login (the entry point for "Sign in with Google").
 
@@ -314,7 +360,7 @@ def resolve_user_for_identity(
          anyone's, and trusting it would let a stranger sign in to someone else's account.
       3. A user with that email already exists (e.g. signed up with a password) -> link to THAT account.
          This is the "same email = same account" rule.
-      4. Otherwise create a new, password-less user.
+      4. Otherwise create a new, password-less user in `tenant_id` (required: there is no default company).
     """
     email = normalize_email(email)
 
@@ -345,12 +391,15 @@ def resolve_user_for_identity(
         if not user.avatar_url and avatar_url:
             user.avatar_url = avatar_url
     else:
+        if tenant_id is None:
+            raise AuthError("A new account needs a company to belong to.")
         user = User(
             email=email,
             name=(name or email.split("@")[0]).strip(),
             avatar_url=avatar_url,
             password_hash=None,
             role=_default_role_for_new_user(),
+            tenant_id=tenant_id,
             email_verified_at=utcnow(),
         )
         db.add(user)

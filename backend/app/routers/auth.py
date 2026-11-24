@@ -1,14 +1,17 @@
-"""Login API: register, log in, refresh, log out, and the logged-in user's own profile.
+"""Login API: company sign-up, log in, refresh, log out, and the logged-in user's own profile.
 
-Everyone belongs to a tenant (a company). Login and sign-up both take the tenant's name; the account must belong to
-that tenant and the tenant must be active. New accounts are Users with no pages until an Admin switches pages on.
+Everyone belongs to a tenant (a company). Login takes the tenant's name; the account must belong to that tenant and the
+tenant must be active. Sign-up is for a COMPANY: it creates the tenant (status `onboarding`, shown as "On verification")
+and its first account, an Admin; nobody can log in until the Super Admin sets the tenant to `active`. Every other person
+is added by that Admin (POST /api/users, app/routers/users.py) as a User with no pages until the Admin gives them some.
 The tenant-aware helpers for the rest of the API (`get_context`, `require_page`, ...) are in app/services/tenancy.py."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.config import settings
 from app.database import get_db
+from app.config import settings
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.schemas.auth import (
@@ -18,14 +21,16 @@ from app.schemas.auth import (
     LoginRequest,
     RefreshRequest,
     RegisterRequest,
+    RegisterResponse,
     UpdateProfileRequest,
     UserOut,
     user_out,
 )
 from app.services import auth as auth_service
 from app.services import consent as consent_service
+from app.services import signup_limits
 from app.services import access as access_service
-from app.services.auth import AuthError, get_current_user
+from app.services.auth import AuthError, SignupConflict, TenantNotActive, get_current_user
 from app.services.consent import ConsentStorageMissing
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -37,7 +42,7 @@ def _user(db: Session, user: User) -> UserOut:
     return user_out(
         user,
         auth_service.linked_providers(db, user.id),
-        consent_service.current_state(db, user.id),
+        consent_service.current_state(db, user.id, user),
         tenant=db.get(Tenant, user.tenant_id),
         pages=access_service.pages_from(levels),
         access=levels,
@@ -53,30 +58,49 @@ def _response(db: Session, user: User, pair: auth_service.TokenPair) -> AuthResp
     )
 
 
-@router.post("/register", response_model=AuthResponse, status_code=201)
+def _client_ip(request: Request) -> str:
+    # nginx terminates TLS in front of the backend; the real client is the first X-Forwarded-For hop.
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+@router.post("/register", response_model=RegisterResponse, status_code=201)
 def register(body: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+    """Company sign-up. Creates the tenant as `onboarding` ("on verification") and its first Admin. Issues no tokens."""
     if not settings.allow_signup:
         raise HTTPException(status_code=403, detail="Sign-up is disabled.")
-    tenant = auth_service.resolve_tenant(db, body.tenant)
-    if not auth_service.tenant_is_active(tenant):
-        # Same answer for an unknown and an inactive tenant: nobody can probe which tenant names exist.
-        raise HTTPException(status_code=422, detail="We could not create the account. Check the details and try again.")
+    blocked = signup_limits.check_and_record(_client_ip(request))
+    if blocked:
+        raise HTTPException(status_code=429, detail=blocked)
     try:
-        user = auth_service.create_password_user(
-            db, email=body.email, name=body.name, password=body.password, tenant_id=tenant.id
+        tenant, _admin = auth_service.register_company(
+            db, company_name=body.company_name, name=body.name, email=body.email, password=body.password
         )
+        db.commit()
+    except SignupConflict as e:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(e))
     except AuthError as e:
-        raise HTTPException(status_code=409 if "already exists" in str(e) else 422, detail=str(e))
-    user.last_login_at = auth_service.utcnow()
-    pair = auth_service.issue_tokens(db, user, request=request)
-    db.commit()
-    return _response(db, user, pair)
+        db.rollback()
+        raise HTTPException(status_code=422, detail=str(e))
+    except IntegrityError:  # two sign-ups with the same name or email at the same moment
+        db.rollback()
+        raise HTTPException(status_code=409, detail="This company name or email is already registered.")
+    return RegisterResponse(
+        status=tenant.status,
+        company=tenant.name,
+        message="Your company is on verification. You can log in once it has been activated.",
+    )
 
 
 @router.post("/login", response_model=AuthResponse)
 def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
     try:
         user = auth_service.authenticate_password(db, body.email, body.password, body.tenant)
+    except TenantNotActive as e:  # right credentials, company on verification or inactive: say so
+        raise HTTPException(status_code=403, detail=str(e))
     except AuthError as e:
         raise HTTPException(status_code=401, detail=str(e))
     user.last_login_at = auth_service.utcnow()

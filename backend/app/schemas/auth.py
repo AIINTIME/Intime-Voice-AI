@@ -8,7 +8,9 @@ from app.services.auth import MAX_PASSWORD_LENGTH, ROLE_LABELS, normalize_email
 
 
 class RegisterRequest(CamelModel):
-    tenant: str = Field(min_length=1, max_length=120)  # the company's name (or slug) the person is joining
+    """Company sign-up: the company, and the person who becomes its first Admin."""
+
+    company_name: str = Field(min_length=2, max_length=120)
     name: str = Field(min_length=1, max_length=120)
     email: str = Field(max_length=254)
     password: str = Field(max_length=MAX_PASSWORD_LENGTH)
@@ -17,6 +19,14 @@ class RegisterRequest(CamelModel):
     @classmethod
     def _norm(cls, v: str) -> str:
         return normalize_email(v)
+
+
+class RegisterResponse(CamelModel):
+    """The company is created but cannot be used yet: no login tokens are issued."""
+
+    status: str  # the tenant's status: "onboarding" (shown as "On verification")
+    company: str
+    message: str
 
 
 class LoginRequest(CamelModel):
@@ -53,6 +63,8 @@ class ConsentOut(CamelModel):
     withdrawn_at: datetime | None = None
     organisation_name: str | None = None  # from the last acceptance
     designation: str | None = None
+    # True: not signed by this person, covered by their organisation's Admin having accepted it (a User added by an Admin)
+    covered_by_organisation: bool = False
 
 
 class ConsentRequest(CamelModel):
@@ -123,6 +135,7 @@ def user_out(user, providers: list[str], consent=None, *, tenant, pages: list[st
             withdrawn_at=consent.withdrawn_at,
             organisation_name=consent.organisation_name,
             designation=consent.designation,
+            covered_by_organisation=getattr(consent, "covered_by_organisation", False),
         )
         if consent is not None
         else None,

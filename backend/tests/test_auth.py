@@ -29,7 +29,6 @@ SECRET = "x" * 48
 @pytest.fixture(autouse=True)
 def _secret(monkeypatch):
     monkeypatch.setattr(settings, "jwt_secret", SECRET)
-    monkeypatch.setattr(settings, "allow_signup", True)
 
 
 @pytest.fixture()
@@ -63,7 +62,12 @@ def client(db):
 
 
 def _register(client, email="Ann@Example.com", password="correct horse", name="Ann"):
-    return client.post("/api/auth/register", json={"tenant": "intime-it-services", "name": name, "email": email, "password": password})
+    """A signed-in person for the tests. There is no public sign-up (an Admin adds each person), so the account is created
+    directly and then logged in through the real login route; the answer is the login response."""
+    db = client.app.dependency_overrides[get_db]()
+    svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email=email, name=name, password=password)
+    db.commit()
+    return client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": email, "password": password})
 
 
 # ---------- passwords ----------
@@ -77,9 +81,9 @@ def test_password_hash_roundtrip_and_salting():
     assert not svc.verify_password("x", "garbage")
 
 
-# ---------- register / login / roles ----------
+# ---------- accounts / login / roles ----------
 
-def test_every_new_sign_up_is_a_user_even_the_first(client):
+def test_every_new_account_is_a_user_even_the_first(client):
     first = _register(client, "a@x.com").json()
     second = _register(client, "b@x.com").json()
     assert first["user"]["role"] == "user" and first["user"]["roleLabel"] == "User"
@@ -87,21 +91,22 @@ def test_every_new_sign_up_is_a_user_even_the_first(client):
 
 
 def test_google_created_accounts_are_users_too(db):
-    svc.create_password_user(db, email="owner@x.com", name="Owner", password="correct horse")
-    g = svc.resolve_user_for_identity(db, provider="google", subject="g-new", email="new@x.com", email_verified=True)
+    svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email="owner@x.com", name="Owner", password="correct horse")
+    g = svc.resolve_user_for_identity(db, tenant_id=DEFAULT_TENANT_ID, provider="google", subject="g-new", email="new@x.com", email_verified=True)
     assert g.role == "user"
 
 
 def test_admin_is_only_set_explicitly_and_there_is_no_super_admin_role(db):
-    admin = svc.create_password_user(db, email="admin@x.com", name="Admin", password="correct horse", role="admin")
+    admin = svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email="admin@x.com", name="Admin", password="correct horse", role="admin")
     assert admin.role == "admin"
     with pytest.raises(svc.AuthError):  # the platform Super Admin is a separate application: not a role here
-        svc.create_password_user(db, email="boss@x.com", name="Boss", password="correct horse", role="super_admin")
+        svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email="boss@x.com", name="Boss", password="correct horse", role="super_admin")
 
 
-def test_email_is_case_insensitive_and_unique(client):
-    assert _register(client, "Ann@Example.com").status_code == 201
-    assert _register(client, " ann@example.COM ").status_code == 409
+def test_email_is_case_insensitive_and_unique(client, db):
+    assert _register(client, "Ann@Example.com").status_code == 200
+    with pytest.raises(svc.AuthError, match="already exists"):
+        svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email=" ann@example.COM ", name="Ann again", password="correct horse")
     ok = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ANN@example.com", "password": "correct horse"})
     assert ok.status_code == 200 and ok.json()["user"]["email"] == "ann@example.com"
 
@@ -114,11 +119,12 @@ def test_login_failures_are_generic(client):
     assert wrong_pw.json()["detail"] == no_user.json()["detail"]
 
 
-def test_register_validation_and_signup_switch(client, monkeypatch):
-    assert _register(client, "not-an-email").status_code == 422
-    assert _register(client, "a@x.com", password="short").status_code == 422
-    monkeypatch.setattr(settings, "allow_signup", False)
-    assert _register(client, "b@x.com").status_code == 403
+def test_an_account_has_to_be_valid_and_belong_to_a_company(db):
+    # (company sign-up itself is in test_company_signup.py)
+    with pytest.raises(svc.AuthError):
+        svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email="not-an-email", name="A", password="correct horse")
+    with pytest.raises(svc.AuthError):
+        svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email="a@x.com", name="A", password="short")
 
 
 def test_inactive_user_cannot_log_in_or_refresh(client, db):
@@ -222,47 +228,48 @@ def test_update_profile_name(client):
 
 def test_google_login_with_same_email_lands_on_the_password_account(client, db):
     body = _register(client, "ann@example.com").json()
-    user = svc.resolve_user_for_identity(db, provider="google", subject="g-123", email="Ann@Example.com", email_verified=True, name="Ann G")
+    user = svc.resolve_user_for_identity(db, tenant_id=DEFAULT_TENANT_ID, provider="google", subject="g-123", email="Ann@Example.com", email_verified=True, name="Ann G")
     db.commit()
     assert str(user.id) == body["user"]["id"]
     assert db.scalar(select(User.id).where(User.email == "ann@example.com")) == user.id
     assert len(db.scalars(select(User)).all()) == 1  # no second account
     assert svc.linked_providers(db, user.id) == ["google"]
     # and the next Google login (even if Google's email changed) still finds it by subject
-    again = svc.resolve_user_for_identity(db, provider="google", subject="g-123", email="new@elsewhere.com", email_verified=True)
+    again = svc.resolve_user_for_identity(db, tenant_id=DEFAULT_TENANT_ID, provider="google", subject="g-123", email="new@elsewhere.com", email_verified=True)
     assert again.id == user.id
 
 
-def test_google_signup_then_password_register_is_blocked_as_duplicate(client, db):
-    g = svc.resolve_user_for_identity(db, provider="google", subject="g-9", email="bob@x.com", email_verified=True, name="Bob")
+def test_a_password_cannot_be_planted_on_a_google_only_account(client, db):
+    g = svc.resolve_user_for_identity(db, tenant_id=DEFAULT_TENANT_ID, provider="google", subject="g-9", email="bob@x.com", email_verified=True, name="Bob")
     db.commit()
     assert g.password_hash is None and g.email_verified_at is not None
-    assert _register(client, "bob@x.com").status_code == 409  # can't plant a password on a Google-only account
+    with pytest.raises(svc.AuthError, match="already exists"):  # can't plant a password on a Google-only account
+        svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email="bob@x.com", name="Bob", password="correct horse")
     assert client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "bob@x.com", "password": "anything goes"}).status_code == 401
 
 
 def test_unverified_provider_email_is_never_trusted(db):
-    svc.create_password_user(db, email="victim@x.com", name="V", password="correct horse")
+    svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email="victim@x.com", name="V", password="correct horse")
     db.commit()
     with pytest.raises(svc.AuthError):
-        svc.resolve_user_for_identity(db, provider="google", subject="evil", email="victim@x.com", email_verified=False)
+        svc.resolve_user_for_identity(db, tenant_id=DEFAULT_TENANT_ID, provider="google", subject="evil", email="victim@x.com", email_verified=False)
     assert db.scalars(select(AuthIdentity)).all() == []
 
 
 def test_provider_login_defuses_a_preplanted_password(client, db):
-    # An attacker registers the victim's email with a password they know (email never verified)...
+    # A password account exists for the victim's email with a password someone else knows (email never verified)...
     planted = _register(client, "victim@x.com", password="attacker knows this").json()
     # ...the real owner then signs in with Google and lands on that account, which must no longer accept it.
-    svc.resolve_user_for_identity(db, provider="google", subject="real-owner", email="victim@x.com", email_verified=True)
+    svc.resolve_user_for_identity(db, tenant_id=DEFAULT_TENANT_ID, provider="google", subject="real-owner", email="victim@x.com", email_verified=True)
     db.commit()
     assert client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "victim@x.com", "password": "attacker knows this"}).status_code == 401
     assert client.post("/api/auth/refresh", json={"refreshToken": planted["refreshToken"]}).status_code == 401
 
 
 def test_one_google_account_cannot_attach_to_two_users(db):
-    svc.resolve_user_for_identity(db, provider="google", subject="g-1", email="a@x.com", email_verified=True)
-    other = svc.create_password_user(db, email="b@x.com", name="B", password="correct horse")
+    svc.resolve_user_for_identity(db, tenant_id=DEFAULT_TENANT_ID, provider="google", subject="g-1", email="a@x.com", email_verified=True)
+    other = svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email="b@x.com", name="B", password="correct horse")
     db.commit()
     # g-1 is already linked to a@x.com, so it resolves there even if it now claims b@x.com
-    user = svc.resolve_user_for_identity(db, provider="google", subject="g-1", email="b@x.com", email_verified=True)
+    user = svc.resolve_user_for_identity(db, tenant_id=DEFAULT_TENANT_ID, provider="google", subject="g-1", email="b@x.com", email_verified=True)
     assert user.email == "a@x.com" and user.id != other.id

@@ -35,7 +35,6 @@ GENERIC = "Invalid tenant, email or password."
 @pytest.fixture(autouse=True)
 def _secret(monkeypatch):
     monkeypatch.setattr(settings, "jwt_secret", "x" * 48)
-    monkeypatch.setattr(settings, "allow_signup", True)
 
 
 def _user(db, email, tenant_id, role="user"):
@@ -174,8 +173,8 @@ def test_every_kind_of_login_failure_gives_the_same_answer(client):
     attempts = [
         _login(client, "ann@x.com", tenant="no-such-company"),  # unknown tenant
         _login(client, "ann@x.com", tenant="acme-corp"),  # a real tenant, but not this person's
-        _login(client, "cat@x.com", tenant="onboarding-co"),  # tenant is onboarding
-        _login(client, "dan@x.com", tenant="suspended-co"),  # tenant is suspended
+        _login(client, "cat@x.com", tenant="onboarding-co", password="wrong password"),  # tenant is onboarding, wrong password
+        _login(client, "dan@x.com", tenant="suspended-co", password="wrong password"),  # tenant is suspended, wrong password
         _login(client, "ann@x.com", password="wrong password"),
         _login(client, "ghost@x.com"),
     ]
@@ -184,8 +183,12 @@ def test_every_kind_of_login_failure_gives_the_same_answer(client):
 
 
 def test_a_tenant_that_is_not_active_cannot_log_in_even_with_the_right_password(client):
-    assert _login(client, "cat@x.com", "onboarding-co").status_code == 401
-    assert _login(client, "dan@x.com", "suspended-co").status_code == 401
+    # the right password proves they know the company exists, so they are told why (and get no session)
+    on_verification = _login(client, "cat@x.com", "onboarding-co")
+    assert on_verification.status_code == 403 and "on verification" in on_verification.json()["detail"]
+    inactive = _login(client, "dan@x.com", "suspended-co")
+    assert inactive.status_code == 403 and "inactive" in inactive.json()["detail"]
+    assert "accessToken" not in on_verification.json() and "accessToken" not in inactive.json()
 
 
 def test_the_tenant_field_is_required(client):
@@ -210,22 +213,14 @@ def test_an_open_session_ends_when_the_tenant_is_suspended(client, db):
     assert client.get("/api/auth/me", headers=headers).status_code == 200
 
 
-# ---------- sign-up ----------
+# ---------- people are added to a company by its Admin ----------
 
-def test_sign_up_joins_the_named_tenant_as_a_user_with_no_pages(client, db):
-    r = client.post("/api/auth/register", json={"tenant": "Acme Corp", "name": "New", "email": "new@x.com", "password": PW})
-    assert r.status_code == 201
-    user = r.json()["user"]
+def test_a_person_added_for_a_tenant_joins_it_as_a_user_with_no_pages(client, db):
+    _user(db, "new@x.com", B)  # what Users & Access does for an Admin of tenant B
+    db.commit()
+    user = _login(client, "new@x.com", "Acme Corp").json()["user"]
     assert user["role"] == "user" and user["tenant"]["slug"] == "acme-corp" and user["pages"] == []
     assert db.scalar(select(User.tenant_id).where(User.email == "new@x.com")) == B
-
-
-@pytest.mark.parametrize("tenant", ["no-such-company", "Onboarding Co", "suspended-co"])
-def test_sign_up_into_an_unknown_or_inactive_tenant_is_refused_the_same_way(client, db, tenant):
-    r = client.post("/api/auth/register", json={"tenant": tenant, "name": "New", "email": "new@x.com", "password": PW})
-    assert r.status_code == 422
-    assert r.json()["detail"] == "We could not create the account. Check the details and try again."
-    assert db.scalar(select(User).where(User.email == "new@x.com")) is None
 
 
 # ---------- /me and pages ----------

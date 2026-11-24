@@ -27,7 +27,6 @@ CONSENT_BODY = {"organisationName": "Acme Pvt Ltd", "designation": "Director", "
 @pytest.fixture(autouse=True)
 def _secret(monkeypatch):
     monkeypatch.setattr(settings, "jwt_secret", SECRET)
-    monkeypatch.setattr(settings, "allow_signup", True)
 
 
 def _session(tables):
@@ -74,8 +73,15 @@ def client(db):
 
 
 def _register(client, email="ann@example.com", name="Ann"):
-    r = client.post("/api/auth/register", json={"tenant": "intime-it-services", "name": name, "email": email, "password": "correct horse"})
-    assert r.status_code == 201, r.text
+    """A User added to the tenant and signed in. There is no public sign-up (an Admin adds each person), so the account is
+    created directly and then logged in through the real login route."""
+    from app.services import auth as auth_service
+
+    db = client.app.dependency_overrides[get_db]()
+    auth_service.create_password_user(db, email=email, name=name, password="correct horse", tenant_id=DEFAULT_TENANT_ID)
+    db.commit()
+    r = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": email, "password": "correct horse"})
+    assert r.status_code == 200, r.text
     return r.json()
 
 
@@ -95,6 +101,7 @@ def test_new_account_has_not_accepted_yet(client):
     assert consent == {
         "enabled": True, "accepted": False, "version": CONSENT_VERSION,
         "acceptedAt": None, "withdrawnAt": None, "organisationName": None, "designation": None,
+        "coveredByOrganisation": False,
     }
 
 
@@ -233,3 +240,99 @@ def test_without_the_table_saving_says_why(db_without_consent_table):
         r = call()
         assert r.status_code == 503 and "migration" in r.json()["detail"]
     assert client.get("/api/auth/me", headers=_auth(s)).status_code == 200  # the session is still healthy afterwards
+
+
+# ---------- a User added by an Admin is covered by the organisation's acceptance ----------
+
+def _admin(db, email="admin@example.com", tenant_id=DEFAULT_TENANT_ID, accept=True, active=True):
+    from app.services import auth as auth_service
+
+    admin = auth_service.create_password_user(db, email=email, name="Admin", password="correct horse", role="admin", tenant_id=tenant_id)
+    admin.is_active = active
+    if accept:
+        consent_service.accept(db, admin, "Acme Pvt Ltd", "Director")
+    db.commit()
+    return admin
+
+
+def _me(client, s):
+    return client.get("/api/auth/me", headers=_auth(s)).json()["consent"]
+
+
+def test_a_user_is_covered_once_an_admin_of_the_tenant_accepted(client, db):
+    _admin(db)
+    s = _register(client)
+    consent = s["user"]["consent"]
+    assert consent["accepted"] is True and consent["coveredByOrganisation"] is True
+    assert consent["organisationName"] == "Acme Pvt Ltd" and consent["designation"] is None and consent["acceptedAt"]
+    assert _rows(db, "ann@example.com") == []  # nothing is recorded in the User's name
+    assert _me(client, s)["accepted"] is True
+    login = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "correct horse"}).json()
+    assert login["user"]["consent"]["accepted"] is True  # first sign-in: no form
+
+
+def test_no_cover_while_no_admin_has_accepted(client, db):
+    _admin(db, accept=False)
+    s = _register(client)
+    assert s["user"]["consent"]["accepted"] is False and s["user"]["consent"]["coveredByOrganisation"] is False
+
+
+def test_an_admin_is_never_covered_by_another_admin(client, db):
+    _admin(db, "a1@example.com", accept=True)
+    second = _admin(db, "a2@example.com", accept=False)
+    from app.services.consent import current_state
+
+    assert current_state(db, second.id, second).accepted is False
+
+
+def test_an_admin_in_another_tenant_does_not_cover(client, db):
+    import uuid
+
+    other = uuid.uuid4()
+    db.add(Tenant(id=other, name="Other Co", slug="other-co"))
+    db.commit()
+    _admin(db, "other.admin@example.com", tenant_id=other)
+    s = _register(client)  # a User of the default tenant
+    assert s["user"]["consent"]["accepted"] is False
+
+
+def test_an_inactive_admin_does_not_cover(client, db):
+    _admin(db, active=False)
+    assert _register(client)["user"]["consent"]["accepted"] is False
+
+
+def test_the_cover_ends_when_the_admin_withdraws(client, db):
+    admin = _admin(db)
+    s = _register(client)
+    assert _me(client, s)["accepted"] is True
+    consent_service.withdraw(db, admin)
+    db.commit()
+    assert _me(client, s)["accepted"] is False  # the form is asked for again
+
+
+def test_a_new_version_needs_the_admin_to_accept_again(client, db, monkeypatch):
+    _admin(db)
+    s = _register(client)
+    assert _me(client, s)["accepted"] is True
+    monkeypatch.setattr(consent_service, "CONSENT_VERSION", "2099-01-01")
+    assert _me(client, s)["accepted"] is False
+
+
+def test_a_covered_user_who_withdraws_must_sign_it_themselves(client, db):
+    _admin(db)
+    s = _register(client)
+    r = client.post("/api/auth/consent/withdraw", headers=_auth(s))
+    assert r.status_code == 200 and r.json()["consent"]["accepted"] is False and r.json()["consent"]["coveredByOrganisation"] is False
+    assert [x.action for x in _rows(db, "ann@example.com")] == ["withdrawn"]
+    login = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "correct horse"}).json()
+    assert login["user"]["consent"]["accepted"] is False  # their own withdrawal wins over the cover
+    again = client.post("/api/auth/consent", json=CONSENT_BODY, headers=_auth(login))
+    assert again.json()["consent"]["accepted"] is True and again.json()["consent"]["coveredByOrganisation"] is False
+
+
+def test_a_user_can_still_sign_it_themselves_before_any_admin_has(client, db):
+    s = _register(client)
+    client.post("/api/auth/consent", json=CONSENT_BODY, headers=_auth(s))
+    _admin(db, accept=False)
+    consent = _me(client, s)
+    assert consent["accepted"] is True and consent["coveredByOrganisation"] is False and consent["designation"] == "Director"
