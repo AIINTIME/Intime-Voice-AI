@@ -7,6 +7,7 @@ Two files, used in order. Both pass `nginx -t` on nginx 1.18 (the server's versi
 | `1-hiandhello_ai-http-only.conf` | Temporary. Port 80 only, so Let's Encrypt can verify the names. |
 | `2-hiandhello_ai.conf` | Final. Port 80 (ACME and redirect), https for `www` (redirects to the apex), and https for `hiandhello.ai` and `app.hiandhello.ai`. |
 
+
 ## Steps (on the server, as root or with sudo)
 
 ```bash
