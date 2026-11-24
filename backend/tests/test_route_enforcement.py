@@ -24,7 +24,9 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.database import get_db  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models.access import PAGE_KEYS, UserPageAccess  # noqa: E402
+from app.models.access import Page, SubPage, UserPageAccess  # noqa: E402
+from app.models.catalogue import GRANTABLE_SUB_PAGES, sub_page_id  # noqa: E402
+from app.services.catalogue import seed_catalogue  # noqa: E402
 from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
 from app.models.user import AuthIdentity, RefreshToken, User  # noqa: E402
 from app.services import auth as svc  # noqa: E402
@@ -82,7 +84,7 @@ def _secret(monkeypatch):
 def env():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     md = MetaData()
-    for table in (Tenant.__table__, User.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__):
+    for table in (Tenant.__table__, User.__table__, Page.__table__, SubPage.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__):
         copy = table.to_metadata(md)
         for col in copy.columns:
             if col.server_default is not None:
@@ -95,13 +97,14 @@ def env():
     maker = sessionmaker(bind=engine)
 
     with maker() as s:
+        seed_catalogue(s)
         s.add(Tenant(id=DEFAULT_TENANT_ID, name="Intime IT Services", slug="intime-it-services", status="active"))
         s.commit()
         admin = svc.create_password_user(s, email="admin@x.com", name="Admin", password=PW, role="admin", tenant_id=DEFAULT_TENANT_ID)
         nobody = svc.create_password_user(s, email="nobody@x.com", name="Nobody", password=PW, tenant_id=DEFAULT_TENANT_ID)
         everything = svc.create_password_user(s, email="everything@x.com", name="Everything", password=PW, tenant_id=DEFAULT_TENANT_ID)
-        for key in PAGE_KEYS:
-            s.add(UserPageAccess(tenant_id=DEFAULT_TENANT_ID, user_id=everything.id, page_key=key))
+        for key in GRANTABLE_SUB_PAGES:  # every sub-page an Admin can give, at Edit (the Admin-only ones can never be given)
+            s.add(UserPageAccess(tenant_id=DEFAULT_TENANT_ID, user_id=everything.id, sub_page_id=sub_page_id(key), level="edit"))
         s.commit()
         tokens = {name: svc.issue_tokens(s, u).access_token for name, u in (("admin", admin), ("nobody", nobody), ("everything", everything))}
         s.commit()

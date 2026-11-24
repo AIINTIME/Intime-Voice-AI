@@ -22,7 +22,7 @@ from app.services.regression_testing import resolve_effective_agent_for_testing,
 from app.services.tenancy import Context, get_context, get_scoped, require_page, scope, stamp_new
 
 # Agent Studio page (the Regression Tests tab). The agent must be visible to the caller for every route that names one.
-router = APIRouter(prefix="/api/regression", tags=["regression"], dependencies=[Depends(require_page("agent_studio"))])
+router = APIRouter(prefix="/api/regression", tags=["regression"], dependencies=[Depends(require_page("agent_studio.regression_tests"))])
 
 
 @router.get("/scenarios", response_model=RegressionScenarioListResponse)

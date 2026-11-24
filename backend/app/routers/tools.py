@@ -7,12 +7,12 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.tool import Tool
 from app.schemas.tool import ToolCreate, ToolListResponse, ToolOut, ToolTestRequest, ToolTestResponse, ToolUpdate
-from app.services.tenancy import Context, get_context, get_scoped, require_page, scope, stamp_new
+from app.services.tenancy import Context, get_context, get_scoped, require_access, scope, stamp_new
 from app.services.tool_webhook import call_tool_webhook
 
 # Agent Studio page; every route needs a login, the page, and only touches this tenant's tools (and, for a User, only
 # the tools assigned to or created by them).
-router = APIRouter(prefix="/api/tools", tags=["tools"], dependencies=[Depends(require_page("agent_studio"))])
+router = APIRouter(prefix="/api/tools", tags=["tools"], dependencies=[Depends(require_access(read=("agent_studio.tools", "agent_studio.agents"), write=("agent_studio.tools",)))])
 
 
 @router.get("", response_model=ToolListResponse)

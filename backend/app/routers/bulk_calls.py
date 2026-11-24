@@ -30,7 +30,7 @@ from app.services.tenancy import Context, get_context, get_scoped, require_any_p
 router = APIRouter(
     prefix="/api/outbound",
     tags=["bulk-calls"],
-    dependencies=[Depends(get_context), Depends(require_any_page("call_history"))],
+    dependencies=[Depends(get_context), Depends(require_any_page("call_history.bulk_and_scheduled"))],
 )
 
 

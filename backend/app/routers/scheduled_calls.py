@@ -30,7 +30,7 @@ CPS_SPACING_SECONDS = 1.1
 router = APIRouter(
     prefix="/api/scheduled-calls",
     tags=["scheduled-calls"],
-    dependencies=[Depends(get_context), Depends(require_any_page("call_history"))],
+    dependencies=[Depends(get_context), Depends(require_any_page("call_history.bulk_and_scheduled"))],
 )
 
 

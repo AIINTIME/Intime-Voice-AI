@@ -6,7 +6,7 @@ from app.schemas.provider import STTTranscribeResponse
 from app.services.tenancy import require_page
 
 # Agent Studio page: these call paid providers on the platform's keys, so they need a login and the page.
-router = APIRouter(prefix="/api/stt", tags=["stt"], dependencies=[Depends(require_page("agent_studio"))])
+router = APIRouter(prefix="/api/stt", tags=["stt"], dependencies=[Depends(require_page("agent_studio.agents"))])
 
 
 @router.post("/transcribe", response_model=STTTranscribeResponse)

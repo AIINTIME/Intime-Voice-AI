@@ -15,7 +15,9 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from app.config import settings  # noqa: E402
 from app.database import get_db  # noqa: E402
-from app.models.access import PAGE_KEYS, ResourceAssignment, UserPageAccess  # noqa: E402
+from app.models.access import PAGE_KEYS, Page, ResourceAssignment, SubPage, UserPageAccess  # noqa: E402
+from app.models.catalogue import sub_page_id  # noqa: E402
+from app.services.catalogue import seed_catalogue  # noqa: E402
 from app.models.api_key import ApiKey  # noqa: E402
 from app.models.call import Call  # noqa: E402
 from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
@@ -44,7 +46,7 @@ def _user(db, email, tenant_id, role="user"):
 def db():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     md = MetaData()
-    for table in (Tenant.__table__, User.__table__, UserPageAccess.__table__, ResourceAssignment.__table__,
+    for table in (Tenant.__table__, User.__table__, Page.__table__, SubPage.__table__, UserPageAccess.__table__, ResourceAssignment.__table__,
                   AuthIdentity.__table__, RefreshToken.__table__, Tool.__table__):
         copy = table.to_metadata(md)
         for col in copy.columns:
@@ -56,6 +58,7 @@ def db():
                     col.server_default = DefaultClause(text(arg.replace("::uuid", "")))
     md.create_all(engine)
     with sessionmaker(bind=engine)() as s:
+        seed_catalogue(s)
         s.add_all([
             Tenant(id=A, name="Intime IT Services", slug="intime-it-services", status="active"),
             Tenant(id=B, name="Acme Corp", slug="acme-corp", status="active"),
@@ -234,11 +237,13 @@ def test_an_admin_has_every_page(client):
 
 def test_a_user_has_only_the_pages_an_admin_switched_on_in_sidebar_order(client, db):
     ann = _uid(db, "ann@x.com")
-    for key in ("settings", "contacts", "dashboard", "no_such_page"):
-        db.add(UserPageAccess(tenant_id=A, user_id=ann, page_key=key))
+    for key in ("settings.billing_usage", "contacts.main", "dashboard.main", "developers.api_keys"):
+        db.add(UserPageAccess(tenant_id=A, user_id=ann, sub_page_id=sub_page_id(key), level="edit"))
     db.commit()
     me = client.get("/api/auth/me", headers=_headers(client, "ann@x.com")).json()
-    assert me["pages"] == ["dashboard", "contacts", "settings"]  # sidebar order; the unknown key is dropped
+    # sidebar order; the Admin-only Developers sub-page can never be given, even by a row that was written by hand
+    assert me["pages"] == ["dashboard", "contacts", "settings"]
+    assert me["access"] == {"settings.billing_usage": "edit", "contacts.main": "edit", "dashboard.main": "edit"}
     assert client.get("/api/auth/me", headers=_headers(client, "bob@x.com")).json()["pages"] == []
 
 
@@ -247,7 +252,7 @@ def test_a_user_has_only_the_pages_an_admin_switched_on_in_sidebar_order(client,
 def test_a_page_route_needs_a_login_and_the_page(client, db):
     assert client.get("/t/contacts-page").status_code == 401
     assert client.get("/t/contacts-page", headers=_headers(client, "ann@x.com")).status_code == 403
-    db.add(UserPageAccess(tenant_id=A, user_id=_uid(db, "ann@x.com"), page_key="contacts"))
+    db.add(UserPageAccess(tenant_id=A, user_id=_uid(db, "ann@x.com"), sub_page_id=sub_page_id("contacts.main"), level="edit"))
     db.commit()
     assert client.get("/t/contacts-page", headers=_headers(client, "ann@x.com")).json() == {"tenant": "intime-it-services"}
     assert client.get("/t/contacts-page", headers=_headers(client, "admin.a@x.com")).status_code == 200

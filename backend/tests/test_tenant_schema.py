@@ -28,6 +28,8 @@ NO_TENANT = {
     "refresh_tokens",  # follow user_id
     "user_consents",  # follow user_id
     "developer_settings",  # platform key/value, unused
+    "pages",  # the platform-wide list of pages, shared by every tenant; only a migration changes it
+    "sub_pages",  # the platform-wide list of tabs and sub-pages, same
 }
 
 

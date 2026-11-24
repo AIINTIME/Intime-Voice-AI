@@ -16,7 +16,8 @@ class TeamMemberOut(CamelModel):
     role: str
     role_label: str
     is_active: bool
-    pages: list[str]  # the page keys switched on for this person (an Admin: all of them)
+    pages: list[str]  # the page keys that have at least one sub-page open for this person (an Admin: all of them)
+    access: dict[str, str] = {}  # {sub_page_key: "view" | "edit"} (an Admin: every sub-page at edit)
     assigned_count: int  # records assigned to them (a User only)
     last_login_at: datetime | None = None
     created_at: datetime
@@ -32,7 +33,8 @@ class TeamMemberCreate(CamelModel):
     name: str = Field(min_length=1, max_length=120)
     email: str = Field(max_length=254)
     password: str = Field(max_length=MAX_PASSWORD_LENGTH)
-    pages: list[str] = Field(default_factory=list)
+    pages: list[str] = Field(default_factory=list)  # older form: pages, each at edit
+    access: dict[str, str] | None = None  # {sub_page_key or page_key: "view" | "edit"}; used instead of `pages` when given
 
     @field_validator("email")
     @classmethod
@@ -50,12 +52,37 @@ class PasswordReset(CamelModel):
 
 
 class PagesBody(CamelModel):
-    pages: list[str]
+    """Either `access` ({sub_page_key or page_key: "view" | "edit"}) or the older `pages` (each at edit). `access` wins."""
+
+    pages: list[str] | None = None
+    access: dict[str, str] | None = None
 
 
 class PagesOut(CamelModel):
-    pages: list[str]
+    pages: list[str]  # page keys with at least one sub-page open
     available: list[str]  # every page an Admin may switch on for a User
+    access: dict[str, str] = {}  # {sub_page_key: "view" | "edit"}
+    available_sub_pages: list[str] = []  # every sub-page an Admin may give a User
+
+
+class SubPageDefOut(CamelModel):
+    key: str
+    name: str
+    admin_only: bool  # only an Admin can use it; it cannot be given to a User
+    server_enforced: bool  # False: the screen is mock or local only, so the permission only shows or hides it
+
+
+class PageDefOut(CamelModel):
+    key: str
+    name: str
+    admin_only: bool
+    sub_pages: list[SubPageDefOut]
+
+
+class AccessCatalogueOut(CamelModel):
+    """The pages and sub-pages an Admin can give access to (backend/app/models/catalogue.py)."""
+
+    pages: list[PageDefOut]
 
 
 class AssignedRecordOut(CamelModel):

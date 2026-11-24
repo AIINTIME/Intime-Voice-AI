@@ -26,8 +26,10 @@ from app.services.tenancy import Context, get_context, get_scoped, require_any_p
 # Reading the list is also allowed from Agent Studio (the agent builder picks a default evaluator); everything else needs
 # the Evaluations page.
 router = APIRouter(prefix="/api/evaluators", tags=["evaluators"], dependencies=[Depends(get_context)])
-_EVALUATIONS = [Depends(require_any_page("evaluations"))]
-_READ = [Depends(require_any_page("evaluations", "agent_studio"))]
+_EVALUATIONS = [Depends(require_any_page("evaluations.evaluators"))]
+_EVAL_RESULTS = [Depends(require_any_page("evaluations.results"))]
+# The list of evaluators is also read by the Results tab and by the agent builder (to pick evaluators).
+_READ = [Depends(require_any_page("evaluations.evaluators", "evaluations.results", "agent_studio.agents"))]
 
 
 def _assign_criterion_ids(criteria: list[dict]) -> list[dict]:
@@ -114,7 +116,7 @@ def grade_call_now(evaluator_id: uuid.UUID, call_id: uuid.UUID, db: Session = De
     return GradeCallResponse(call_id=call.id, result=result)
 
 
-@router.get("/results", response_model=EvaluationResultsResponse, dependencies=_EVALUATIONS)
+@router.get("/results", response_model=EvaluationResultsResponse, dependencies=_EVAL_RESULTS)
 def list_results(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Recent graded calls for one agent — the real "Results" view, replacing the old mock
     Quality & Analysis dashboard."""

@@ -33,7 +33,7 @@ logger = logging.getLogger("phone_numbers")
 
 # Telephony page. Every route needs a login and the page; numbers are this tenant's (a User: only those assigned to or
 # created by them). Buying a number spends real money on the shared carrier account, so only an Admin may do that.
-router = APIRouter(prefix="/api/phone-numbers", tags=["phone-numbers"], dependencies=[Depends(require_page("telephony"))])
+router = APIRouter(prefix="/api/phone-numbers", tags=["phone-numbers"], dependencies=[Depends(require_page("telephony.phone_numbers"))])
 
 E164 = re.compile(r"^\+[1-9]\d{6,14}$")
 

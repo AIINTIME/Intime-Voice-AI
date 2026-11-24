@@ -15,7 +15,7 @@ os.environ.setdefault("DATABASE_URL", "postgresql://u:p@localhost:5432/test")
 from app.config import settings  # noqa: E402
 from app.database import get_db  # noqa: E402
 from app.models.user import CONSENT_VERSION, AuthIdentity, RefreshToken, User, UserConsent  # noqa: E402
-from app.models.access import UserPageAccess  # noqa: E402
+from app.models.access import Page, SubPage, UserPageAccess  # noqa: E402
 from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
 from app.routers import auth as auth_router  # noqa: E402
 from app.services import consent as consent_service  # noqa: E402
@@ -51,13 +51,13 @@ def _session(tables):
 
 @pytest.fixture()
 def db():
-    with _session((Tenant.__table__, User.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__, UserConsent.__table__)) as s:
+    with _session((Tenant.__table__, User.__table__, Page.__table__, SubPage.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__, UserConsent.__table__)) as s:
         yield s
 
 
 @pytest.fixture()
 def db_without_consent_table():
-    with _session((Tenant.__table__, User.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__)) as s:
+    with _session((Tenant.__table__, User.__table__, Page.__table__, SubPage.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__)) as s:
         yield s
 
 

@@ -13,7 +13,15 @@ import uuid
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.models.access import PAGE_KEYS, ResourceAssignment, UserPageAccess
+from app.models.access import ResourceAssignment, SubPage, UserPageAccess
+from app.models.catalogue import (
+    ADMIN_ONLY_SUB_PAGES,
+    LEVEL_EDIT,
+    LEVELS,
+    PAGE_KEYS,
+    SUB_PAGE_KEYS,
+    effective_levels,
+)
 from app.models.user import ROLE_ADMIN, User
 
 # Which `resource_assignments.resource_type` a record table is assigned under.
@@ -62,12 +70,29 @@ def _model_for_table(table_name: str):
     raise ValueError(f"no model for table {table_name}")
 
 
-def pages_for(db: Session, user: User) -> list[str]:
-    """The page keys this person may open, in sidebar order. An Admin gets all of them."""
+def access_for(db: Session, user: User) -> dict[str, str]:
+    """What this person may do on each sub-page: {sub_page_key: "view" | "edit"}. A sub-page that is missing means No
+    access. An Admin gets every sub-page at edit (no rows are stored for an Admin, so a sub-page added later is theirs at
+    once). A User gets what their rows say, except sub-pages that are Admin-only, which a row can never give."""
     if user.role == ROLE_ADMIN:
-        return list(PAGE_KEYS)
-    granted = set(db.scalars(select(UserPageAccess.page_key).where(UserPageAccess.user_id == user.id)))
-    return [key for key in PAGE_KEYS if key in granted]  # drops any key that is no longer a real page
+        return {key: LEVEL_EDIT for key in SUB_PAGE_KEYS}
+    rows = db.execute(
+        select(SubPage.key, UserPageAccess.level)
+        .join(SubPage, SubPage.id == UserPageAccess.sub_page_id)
+        .where(UserPageAccess.user_id == user.id)
+    ).all()
+    return {key: level for key, level in rows if key in SUB_PAGE_KEYS and key not in ADMIN_ONLY_SUB_PAGES and level in LEVELS}
+
+
+def pages_from(sub_levels: dict[str, str]) -> list[str]:
+    """The page keys that have at least one sub-page open, in sidebar order."""
+    levels = effective_levels(sub_levels)
+    return [key for key in PAGE_KEYS if key in levels]
+
+
+def pages_for(db: Session, user: User) -> list[str]:
+    """The page keys this person may open (at least one sub-page at view), in sidebar order. An Admin gets all of them."""
+    return pages_from(access_for(db, user))
 
 
 def assigned_ids(db: Session, user_id: uuid.UUID, resource_type: str) -> list[uuid.UUID]:

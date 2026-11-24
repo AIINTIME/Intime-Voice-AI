@@ -33,12 +33,14 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 def _user(db: Session, user: User) -> UserOut:
     """The person as the app sees them: profile, linked logins, and where they stand on the business-user agreement."""
+    levels = access_service.access_for(db, user)
     return user_out(
         user,
         auth_service.linked_providers(db, user.id),
         consent_service.current_state(db, user.id),
         tenant=db.get(Tenant, user.tenant_id),
-        pages=access_service.pages_for(db, user),
+        pages=access_service.pages_from(levels),
+        access=levels,
     )
 
 

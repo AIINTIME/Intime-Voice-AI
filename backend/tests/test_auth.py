@@ -18,7 +18,7 @@ os.environ.setdefault("DATABASE_URL", "postgresql://u:p@localhost:5432/test")
 from app.config import settings  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.models.user import AuthIdentity, RefreshToken, User  # noqa: E402
-from app.models.access import UserPageAccess  # noqa: E402
+from app.models.access import Page, SubPage, UserPageAccess  # noqa: E402
 from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
 from app.routers import auth as auth_router  # noqa: E402
 from app.services import auth as svc  # noqa: E402
@@ -38,7 +38,7 @@ def db():
     # SQLite can't take Postgres' `DEFAULT gen_random_uuid()` in DDL (the ORM supplies ids itself), so build
     # the three tables from copies with that server default removed.
     md = MetaData()
-    for table in (Tenant.__table__, User.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__):
+    for table in (Tenant.__table__, User.__table__, Page.__table__, SubPage.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__):
         copy = table.to_metadata(md)
         for col in copy.columns:
             if col.server_default is not None:

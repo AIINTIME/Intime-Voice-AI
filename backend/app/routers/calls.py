@@ -30,9 +30,10 @@ logger = logging.getLogger("calls_router")
 # evaluations and Agent Studio fill their lists and drawers from these routes); changing a call needs the Call History page.
 router = APIRouter(prefix="/api/calls", tags=["calls"], dependencies=[Depends(get_context)])
 _READ = [Depends(require_any_page("call_history", "customer_support", "dashboard", "agent_studio", "outbound_campaigns", "campaign_results", "evaluations"))]
-_CALL_HISTORY = [Depends(require_any_page("call_history"))]
-_CALL_EDIT = [Depends(require_any_page("call_history", "outbound_campaigns", "campaign_results"))]
-_LEAD_EDIT = [Depends(require_any_page("campaign_results", "call_history"))]
+_CALL_HISTORY = [Depends(require_any_page("call_history.calls"))]
+_CALL_EXPORT = [Depends(require_any_page("call_history.export"))]
+_CALL_EDIT = [Depends(require_any_page("call_history.calls", "outbound_campaigns.main", "campaign_results.main"))]
+_LEAD_EDIT = [Depends(require_any_page("campaign_results.main", "call_history.calls"))]
 
 
 def _recording_download_filename(call: Call, contact: Contact | None) -> str:
@@ -226,7 +227,7 @@ def list_dispositions(db: Session = Depends(get_db), ctx: Context = Depends(get_
     return DispositionListResponse(dispositions=sorted({r for r in rows if r}))
 
 
-@router.get("/export", dependencies=_CALL_HISTORY)
+@router.get("/export", dependencies=_CALL_EXPORT)
 def export_calls_csv(
     connected_only: bool = Query(default=False, description="Completed calls only, vs every call regardless of outcome"),
     since_days: int | None = Query(default=None, ge=1),
