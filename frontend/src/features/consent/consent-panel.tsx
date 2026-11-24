@@ -5,6 +5,7 @@ import { FileText, ShieldCheck } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { authErrorMessage, withdrawConsent } from "@/lib/auth/api";
 import { useAuth } from "@/lib/auth/auth-context";
+import { isAdmin } from "@/lib/auth/roles";
 import { AGREEMENT_TITLE, AgreementText } from "./agreement-content";
 
 function fmt(iso: string | null | undefined): string {
@@ -37,6 +38,8 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
   const consent = user?.consent;
   if (!user || !consent?.enabled || !consent.accepted) return null;
 
+  const covered = !!consent.coveredByOrganisation;
+  const canWithdraw = isAdmin(user); // only the Admin signs the agreement for the organisation, so only the Admin can take it back
   const glass = variant === "glass";
   const muted = glass ? "text-slate-400" : "text-ink-muted";
   const strong = glass ? "text-[#0c1c15]" : "text-ink";
@@ -72,10 +75,29 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
           Accepted
         </span>
       </div>
-      <p className={`mt-1.5 max-w-[640px] text-[14px] leading-relaxed ${soft}`}>
-        {consent.coveredByOrganisation
-          ? `Your organisation's Admin accepted the ${AGREEMENT_TITLE} for your organisation, and it covers your account. You can read it again, or withdraw your consent, at any time; you will then be asked to accept it yourself.`
-          : `You accepted the ${AGREEMENT_TITLE} for your organisation. You can read it again or withdraw your consent at any time.`}
+      {/* The buttons sit right under the title so they are never below the fold of the Settings card. */}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button type="button" onClick={() => setViewOpen(true)} className={secondaryBtn}>
+          <FileText className="h-4 w-4" aria-hidden="true" />
+          View agreement
+        </button>
+        {canWithdraw && (
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setWithdrawOpen(true);
+            }}
+            className={dangerBtn}
+          >
+            Withdraw consent
+          </button>
+        )}
+      </div>
+      <p className={`mt-3 max-w-[640px] text-[14px] leading-relaxed ${soft}`}>
+        {covered
+          ? `Your organisation's Admin accepted the ${AGREEMENT_TITLE} for your organisation, and it covers your account. Only an Admin can withdraw it.`
+          : `You accepted the ${AGREEMENT_TITLE} for your organisation. You can read it again or withdraw your consent at any time. If you withdraw it, your team cannot use the app until an Admin accepts it again.`}
       </p>
 
       <dl className={`mt-5 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 ${strong}`}>
@@ -84,23 +106,6 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
         <Detail label={consent.coveredByOrganisation ? "Accepted by your Admin on" : "Accepted on"} muted={muted}>{fmt(consent.acceptedAt)}</Detail>
         <Detail label="Agreement version" muted={muted}>{consent.version}</Detail>
       </dl>
-
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => setViewOpen(true)} className={secondaryBtn}>
-          <FileText className="h-4 w-4" aria-hidden="true" />
-          View agreement
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setError(null);
-            setWithdrawOpen(true);
-          }}
-          className={dangerBtn}
-        >
-          Withdraw consent
-        </button>
-      </div>
 
       <Modal
         open={viewOpen}
@@ -148,6 +153,10 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
           <p>
             Without your consent you can’t use Hi &amp; Hello. The agreement will be shown again the next time you sign in, and
             you’ll need to accept it again to continue.
+          </p>
+          <p>
+            Everyone in your organisation is affected: your team will not be able to log in or use the app until an Admin accepts
+            the agreement again.
           </p>
           <p>We keep a record that you withdrew your consent. To ask for your data to be exported or deleted, email support@intimeinc.co.in.</p>
           {error && (

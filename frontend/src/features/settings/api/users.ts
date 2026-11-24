@@ -71,6 +71,8 @@ export interface OrganizationInfo {
   status: string;
   userCount: number;
   adminCount: number;
+  /** The domain(s) a User's email must be at (the company's Admins' domains). Empty: any address may be added. */
+  emailDomains: string[];
 }
 
 /** The kinds of record that can be assigned, in the order the screen lists them. Keys match the backend's RESOURCE_TYPES. */

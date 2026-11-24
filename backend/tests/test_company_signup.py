@@ -224,17 +224,19 @@ def test_a_user_added_by_the_admin_is_not_shown_the_consent_form(client, db):
     _signup(client)
     _activate(db)
     admin_tokens = _login(client).json()
-    # before the Admin has accepted, nobody in the company is covered
     admin = db.scalar(select(User).where(User.role == "admin"))
     tenant_id = admin.tenant_id
     svc.create_password_user(db, email="ravi@acme.example", name="Ravi", password=PW, tenant_id=tenant_id)  # what Users & Access does
     db.commit()
-    before = _login(client, email="ravi@acme.example").json()["user"]
-    assert before["role"] == "user" and before["consent"]["accepted"] is False
+    # before the Admin has signed the form nobody else in the company can log in (a User never signs it)
+    before = _login(client, email="ravi@acme.example")
+    assert before.status_code == 403 and "Admin has not accepted the agreement" in before.json()["detail"]
     # the Admin signs the form for the organisation
     client.post("/api/auth/consent", json=CONSENT_BODY, headers={"Authorization": f"Bearer {admin_tokens['accessToken']}"})
-    after = _login(client, email="ravi@acme.example").json()["user"]["consent"]
-    assert after["accepted"] is True and after["coveredByOrganisation"] is True
+    after = _login(client, email="ravi@acme.example")
+    assert after.status_code == 200
+    consent = after.json()["user"]["consent"]
+    assert consent["accepted"] is True and consent["coveredByOrganisation"] is True
     assert db.scalars(select(UserConsent).where(UserConsent.user_id == db.scalar(select(User.id).where(User.email == "ravi@acme.example")))).all() == []
 
 
@@ -248,6 +250,6 @@ def test_the_cover_never_crosses_companies(client, db):
     beta_tenant = db.scalar(select(Tenant).where(Tenant.slug == "beta-works-ltd")).id
     svc.create_password_user(db, email="u@beta.example", name="U", password=PW, tenant_id=beta_tenant)
     db.commit()
-    other = _login(client, tenant="beta-works-ltd", email="u@beta.example").json()["user"]["consent"]
-    assert other["accepted"] is False  # Acme's Admin accepted for Acme only
+    other = _login(client, tenant="beta-works-ltd", email="u@beta.example")
+    assert other.status_code == 403  # Acme's Admin accepted for Acme only; Beta's Admin has not signed
     assert consent_service.current_state(db, db.scalar(select(User.id).where(User.email == "u@beta.example"))).accepted is False

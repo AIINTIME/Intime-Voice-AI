@@ -65,6 +65,8 @@ class ConsentOut(CamelModel):
     designation: str | None = None
     # True: not signed by this person, covered by their organisation's Admin having accepted it (a User added by an Admin)
     covered_by_organisation: bool = False
+    # True: a User who is not covered; the company's Admin has to accept the agreement before this person can use the app
+    waiting_for_admin: bool = False
 
 
 class ConsentRequest(CamelModel):
@@ -136,6 +138,7 @@ def user_out(user, providers: list[str], consent=None, *, tenant, pages: list[st
             organisation_name=consent.organisation_name,
             designation=consent.designation,
             covered_by_organisation=getattr(consent, "covered_by_organisation", False),
+            waiting_for_admin=getattr(consent, "waiting_for_admin", False),
         )
         if consent is not None
         else None,

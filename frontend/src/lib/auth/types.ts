@@ -14,6 +14,8 @@ export interface ConsentState {
   /** True when this person has not signed it themselves: their organisation's Admin accepted it and it covers their account
    *  (a User added by an Admin), so they are not shown the form. */
   coveredByOrganisation?: boolean;
+  /** True for a User who is NOT covered: the company's Admin has to accept the agreement before this person can use the app. */
+  waitingForAdmin?: boolean;
 }
 
 /** The signed-in person, as returned by the backend (`/api/auth/me`). */

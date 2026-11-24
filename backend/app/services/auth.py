@@ -68,6 +68,23 @@ class SignupConflict(AuthError):
     """The company name or the email is already registered (answered with 409)."""
 
 
+class ConsentRequired(AuthError):
+    """The person is a User of a company whose Admin has not accepted the agreement (answered with 403). A User never signs
+    it; the Admin has to."""
+
+    def __init__(self):
+        from app.services.consent import CONSENT_REQUIRED_MESSAGE  # imported here: consent.py imports this module
+
+        super().__init__(CONSENT_REQUIRED_MESSAGE)
+
+
+def _user_may_use_app(db: Session, user: User) -> bool:
+    """False for a User whose company's Admin has not accepted the current agreement (see app/services/consent.py)."""
+    from app.services.consent import organisation_consent_ok  # imported here: consent.py imports this module
+
+    return organisation_consent_ok(db, user)
+
+
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -211,6 +228,8 @@ def rotate_refresh_token(db: Session, refresh_token: str, request: Request | Non
     user = db.get(User, row.user_id)
     if user is None or not user.is_active or not tenant_is_active(db.get(Tenant, user.tenant_id)):
         raise AuthError("Your session has expired. Please log in again.")
+    if not _user_may_use_app(db, user):
+        raise ConsentRequired()
 
     pair = issue_tokens(db, user, family_id=row.family_id, request=request)
     row.revoked_at = now
@@ -242,7 +261,12 @@ def revoke_refresh_token(db: Session, refresh_token: str) -> None:
 # ---------- users ----------
 
 def get_user_by_email(db: Session, email: str) -> User | None:
-    return db.scalar(select(User).where(User.email == normalize_email(email)))
+    """The account with this email, whichever company it belongs to: an email is unique across ALL companies, so this lookup must
+    not be limited to the caller's own company (a session bound to a tenant would otherwise miss another company's account and
+    the database would reject the insert instead)."""
+    from app.tenant_guard import PLATFORM_WIDE
+
+    return db.scalar(select(User).where(User.email == normalize_email(email)).execution_options(**PLATFORM_WIDE))
 
 
 def _default_role_for_new_user() -> str:
@@ -314,6 +338,8 @@ def authenticate_password(db: Session, email: str, password: str, tenant: str | 
         raise AuthError("Invalid tenant, email or password.")
     if not tenant_is_active(found):
         raise TenantNotActive(found.status)
+    if not _user_may_use_app(db, user):
+        raise ConsentRequired()
     return user
 
 
@@ -423,11 +449,8 @@ def _unauthorized(detail: str) -> HTTPException:
     return HTTPException(status_code=401, detail=detail, headers={"WWW-Authenticate": "Bearer"})
 
 
-def get_current_user(
-    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
-    db: Session = Depends(get_db),
-) -> User:
-    """Dependency: the logged-in user from the `Authorization: Bearer <access token>` header, or 401."""
+def _user_from_token(creds: HTTPAuthorizationCredentials | None, db: Session) -> User:
+    """The logged-in user from the `Authorization: Bearer <access token>` header, or 401."""
     if creds is None:
         raise _unauthorized("Not authenticated.")
     try:
@@ -438,6 +461,27 @@ def get_current_user(
     if user is None or not user.is_active or not tenant_is_active(db.get(Tenant, user.tenant_id)):
         raise _unauthorized("Not authenticated.")
     return user
+
+
+def get_current_user(
+    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: Session = Depends(get_db),
+) -> User:
+    """Dependency: the logged-in user, or 401. A User whose company's Admin has not accepted the agreement is refused here on
+    EVERY request (403, code `consent_required`): one small check per request, none for an Admin."""
+    user = _user_from_token(creds, db)
+    if not _user_may_use_app(db, user):
+        raise HTTPException(status_code=403, detail={"code": "consent_required", "message": ConsentRequired().args[0]})
+    return user
+
+
+def get_current_user_even_if_blocked(
+    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: Session = Depends(get_db),
+) -> User:
+    """Like get_current_user but without the agreement check. Only for GET /api/auth/me: the app reads it to learn WHY a User is
+    waiting ("waiting for your Admin") and to show that screen instead of treating the person as signed out."""
+    return _user_from_token(creds, db)
 
 
 def require_roles(*allowed: str):

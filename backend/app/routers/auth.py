@@ -30,8 +30,8 @@ from app.services import auth as auth_service
 from app.services import consent as consent_service
 from app.services import signup_limits
 from app.services import access as access_service
-from app.services.auth import AuthError, SignupConflict, TenantNotActive, get_current_user
-from app.services.consent import ConsentStorageMissing
+from app.services.auth import AuthError, ConsentRequired, SignupConflict, TenantNotActive, get_current_user, get_current_user_even_if_blocked
+from app.services.consent import ConsentNotAllowed, ConsentStorageMissing
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -99,7 +99,7 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
 def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
     try:
         user = auth_service.authenticate_password(db, body.email, body.password, body.tenant)
-    except TenantNotActive as e:  # right credentials, company on verification or inactive: say so
+    except (TenantNotActive, ConsentRequired) as e:  # right credentials, but the company cannot be used yet: say why
         raise HTTPException(status_code=403, detail=str(e))
     except AuthError as e:
         raise HTTPException(status_code=401, detail=str(e))
@@ -113,6 +113,8 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
 def refresh(body: RefreshRequest, request: Request, db: Session = Depends(get_db)):
     try:
         user, pair = auth_service.rotate_refresh_token(db, body.refresh_token, request=request)
+    except ConsentRequired as e:
+        raise HTTPException(status_code=403, detail=str(e))
     except AuthError as e:
         raise HTTPException(status_code=401, detail=str(e))
     db.commit()
@@ -127,7 +129,7 @@ def logout(body: RefreshRequest, db: Session = Depends(get_db)):
 
 
 @router.get("/me", response_model=UserOut)
-def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def me(user: User = Depends(get_current_user_even_if_blocked), db: Session = Depends(get_db)):
     return _user(db, user)
 
 
@@ -175,6 +177,8 @@ def accept_consent(body: ConsentRequest, request: Request, user: User = Depends(
         raise HTTPException(status_code=422, detail="Enter your designation (your role in the organisation).")
     try:
         consent_service.accept(db, user, organisation, designation, request)
+    except ConsentNotAllowed:
+        raise HTTPException(status_code=403, detail="Only an Admin can accept the agreement for the organisation.")
     except ConsentStorageMissing:
         raise HTTPException(status_code=503, detail=CONSENT_STORAGE_MISSING)
     db.commit()
@@ -183,9 +187,12 @@ def accept_consent(body: ConsentRequest, request: Request, user: User = Depends(
 
 @router.post("/consent/withdraw", response_model=UserOut)
 def withdraw_consent(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Withdraws the agreement. The app asks for it again at the next sign-in (the frontend signs the person out)."""
+    """Withdraws the agreement (an Admin only). The app asks the Admin for it again at the next sign-in (the frontend signs them
+    out), and the company's Users are not allowed in until an Admin accepts again."""
     try:
         consent_service.withdraw(db, user, request)
+    except ConsentNotAllowed:
+        raise HTTPException(status_code=403, detail="Only an Admin can withdraw the agreement for the organisation.")
     except ConsentStorageMissing:
         raise HTTPException(status_code=503, detail=CONSENT_STORAGE_MISSING)
     db.commit()

@@ -30,13 +30,46 @@ from app.models.phone_number import PhoneNumber
 from app.models.regression import RegressionScenario
 from app.models.support_ticket import SupportTicket
 from app.models.tool import Tool
-from app.models.user import ROLE_USER, User
+from app.models.user import ROLE_ADMIN, ROLE_USER, User
 from app.services.tenancy import Context
 
 # GRANTABLE_PAGES / GRANTABLE_SUB_PAGES (app/models/catalogue.py) are what an Admin may give a User. The Developers page
 # (API Keys, MCP), Users & Access and the Audit Logs tab are for Admins only, so no grant can ever include them.
 
 OPTIONS_LIMIT = 500  # records listed per type in the assignment picker
+
+# Free and personal mail providers. An address at one of these says nothing about a company, so it is never a company's
+# domain: a company whose Admins all use one has no email rule (it cannot be enforced) and its Admin may add any address.
+FREE_MAIL_DOMAINS = frozenset(
+    {
+        "gmail.com", "googlemail.com", "yahoo.com", "yahoo.in", "yahoo.co.in", "yahoo.co.uk", "ymail.com", "rocketmail.com",
+        "outlook.com", "hotmail.com", "live.com", "msn.com", "icloud.com", "me.com", "mac.com", "aol.com", "proton.me",
+        "protonmail.com", "pm.me", "zoho.com", "rediffmail.com", "mail.com", "gmx.com", "yandex.com", "tutanota.com",
+    }
+)
+
+
+def email_domain(email: str) -> str:
+    """The part after the last @, lower-cased ("" if there is no @)."""
+    return email.rsplit("@", 1)[1].strip().lower() if "@" in email else ""
+
+
+def allowed_email_domains(db: Session, tenant_id: uuid.UUID) -> list[str]:
+    """The domains a User of this company's email must be at: the domains of its active Admins' own addresses, without free
+    mail providers. An empty list means no rule (every Admin uses free mail, so no company domain can be enforced)."""
+    rows = db.execute(select(User.email, User.is_active).where(User.tenant_id == tenant_id, User.role == ROLE_ADMIN)).all()
+    domains = {email_domain(email) for email, active in rows if active}  # filtered here: same on PostgreSQL and the SQLite of the tests
+    return sorted(d for d in domains if d and d not in FREE_MAIL_DOMAINS)
+
+
+def check_member_email(db: Session, tenant_id: uuid.UUID, email: str) -> None:
+    """422 unless the new User's email is at the company's domain (see allowed_email_domains). An address with no @ is left to
+    the normal email validation."""
+    domain = email_domain(email)
+    allowed = allowed_email_domains(db, tenant_id)
+    if domain and allowed and domain not in allowed:
+        shown = " or ".join("@" + d for d in allowed)
+        raise HTTPException(status_code=422, detail=f"Use an email address at your company's domain: {shown}.")
 
 # resource type -> (model, column shown as the record's name). Agents and contacts are soft-deleted: deleted ones are hidden.
 _SIMPLE = {

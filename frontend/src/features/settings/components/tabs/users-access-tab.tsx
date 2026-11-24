@@ -15,6 +15,7 @@ import {
   errorMessage,
   getAccessCatalogue,
   getMemberPages,
+  getOrganization,
   listMembers,
   listRecordOptions,
   resetMemberPassword,
@@ -44,7 +45,7 @@ function Banner({ tone, children }: { tone: "error" | "ok"; children: React.Reac
   );
 }
 
-function AddUserModal({ open, onClose, onCreated, catalogue }: { open: boolean; onClose: () => void; onCreated: () => void; catalogue: AccessCatalogue | null }) {
+function AddUserModal({ open, onClose, onCreated, catalogue, emailDomains }: { open: boolean; onClose: () => void; onCreated: () => void; catalogue: AccessCatalogue | null; emailDomains: string[] }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -98,7 +99,7 @@ function AddUserModal({ open, onClose, onCreated, catalogue }: { open: boolean; 
         <FormField label="Name">
           <TextInput value={name} onChange={setName} />
         </FormField>
-        <FormField label="Email">
+        <FormField label="Email" hint={emailDomains.length ? `Their own address, at your company's domain: ${emailDomains.map((d) => "@" + d).join(" or ")}.` : "Their own address. Each person needs a different email."}>
           <TextInput value={email} onChange={setEmail} type="email" />
         </FormField>
         <FormField label="Temporary password" hint="At least 8 characters. Share it with them yourself; they can change it after signing in.">
@@ -275,6 +276,7 @@ function MemberDetail({ member, onChanged, catalogue }: { member: TeamMember; on
 export function UsersAccessTab() {
   const [members, setMembers] = useState<TeamMember[] | null>(null);
   const [catalogue, setCatalogue] = useState<AccessCatalogue | null>(null);
+  const [emailDomains, setEmailDomains] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -296,6 +298,9 @@ export function UsersAccessTab() {
     getAccessCatalogue()
       .then((c) => alive && setCatalogue(c))
       .catch((err) => alive && setError(errorMessage(err, "Could not load the list of pages.")));
+    getOrganization()
+      .then((o) => alive && setEmailDomains(o.emailDomains ?? []))
+      .catch(() => undefined); // the hint is optional: the server still refuses a wrong address
     return () => {
       alive = false;
     };
@@ -359,7 +364,7 @@ export function UsersAccessTab() {
         </SettingsTable>
       )}
 
-      <AddUserModal open={adding} onClose={() => setAdding(false)} onCreated={reload} catalogue={catalogue} />
+      <AddUserModal open={adding} onClose={() => setAdding(false)} onCreated={reload} catalogue={catalogue} emailDomains={emailDomains} />
       <MemberDrawer member={open} onClose={() => setOpenId(null)} onChanged={reload} catalogue={catalogue} />
     </SettingsSection>
   );

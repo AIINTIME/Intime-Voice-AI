@@ -92,7 +92,8 @@ def list_members(ctx: Context = Depends(require_admin), db: Session = Depends(ge
 @router.post("", response_model=TeamMemberOut, status_code=201)
 def create_member(body: TeamMemberCreate, ctx: Context = Depends(require_admin), db: Session = Depends(get_db)):
     """Add a User to this tenant. Always role `user`: an Admin is made by the platform, not here."""
-    # Check the grants before anything is created, so a bad key leaves nothing behind.
+    # Check the email and the grants before anything is created, so a bad value leaves nothing behind.
+    team.check_member_email(db, ctx.tenant_id, body.email)
     access = team.validate_access(body.access) if body.access is not None else team.validate_access({p: LEVEL_EDIT for p in team.validate_pages(body.pages)})
     try:
         user = auth_service.create_password_user(
@@ -173,4 +174,5 @@ def organization(ctx: Context = Depends(require_admin), db: Session = Depends(ge
         status=ctx.tenant.status,
         user_count=rows.get(ROLE_USER, 0),
         admin_count=rows.get(ROLE_ADMIN, 0),
+        email_domains=team.allowed_email_domains(db, ctx.tenant_id),
     )

@@ -125,3 +125,5 @@ class TenantInfoOut(CamelModel):
     status: str
     user_count: int
     admin_count: int
+    # The domain(s) a User's email must be at (the company's Admins' domains). Empty: no rule, any address may be added.
+    email_domains: list[str] = []
