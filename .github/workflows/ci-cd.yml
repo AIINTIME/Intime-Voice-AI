@@ -4,10 +4,6 @@ on:
   push:
     branches:
       - main
-      - dev_swap
-      - dev_parna
-      - dev_swap_updated
-      - latest_UI_with_Backend
   # pull_request:
   #   branches:
   #     - main
