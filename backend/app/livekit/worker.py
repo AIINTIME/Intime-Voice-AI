@@ -47,6 +47,7 @@ from app.livekit.agent_session import (
 )
 from app.livekit import greeting_audio
 from app.livekit.call_finalizer import finalize_livekit_call
+from app.livekit.llm_cache_stats import LlmCacheStats
 from app.models.agent import Agent as AgentModel
 from app.models.agent_routing_rule import AgentRoutingRule
 from app.models.call import Call
@@ -323,12 +324,15 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         background_audio = None
         recording_egress_id: str | None = None
         recording_object_key: str | None = None
+        cache_stats = None  # cached-token logging (app/livekit/llm_cache_stats.py), created below when switched on
         try:
             session = build_session(agent_row, ctx.proc.userdata["vad"])
             # events_log skipped for test sessions (no Call row to store it on) — same
             # "test the voice, don't bother persisting" posture as recording/finalize below.
             diag_t0 = time.monotonic()  # same clock origin as the call's events_log (attach_call_diagnostics starts it here)
-            attach_call_diagnostics(session, call_id, events_log=None if is_test else events_log)
+            if settings.llm_cache_logging_enabled:
+                cache_stats = LlmCacheStats()
+            attach_call_diagnostics(session, call_id, events_log=None if is_test else events_log, cache_stats=cache_stats)
             kb_collection_ids = await asyncio.to_thread(get_agent_kb_collection_ids, agent_row.id)
             # build_agent() itself runs a real, synchronous DB query when the agent has any
             # Tools-tab webhook tools attached (agent_session.py::build_custom_tools) — same
@@ -463,6 +467,10 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                         events_log.extend(model_router.audit_events(router, diag_t0, new_id))
                     if esc_state is not None and esc_state.history:
                         events_log.extend(escalation_mod.audit_events(esc_state, diag_t0, new_id))
+            with contextlib.suppress(Exception):  # cached-token summary: one line per model, then a total (never affects the call)
+                if cache_stats is not None:
+                    for line in cache_stats.summary_lines(call_id):
+                        logger.info(line)
             if recording_egress_id is not None:
                 with contextlib.suppress(Exception):
                     await stop_call_recording(recording_egress_id, call_id)

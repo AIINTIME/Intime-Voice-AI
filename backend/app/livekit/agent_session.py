@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.livekit import escalation as escalation_mod
 from app.livekit import expressive, kb_gate, provider_mapping, thinking_phrases, tts_normalizer
+from app.livekit.llm_cache_stats import LlmCacheStats
 from app.models.agent import Agent as AgentModel
 from app.models.call import Call as CallModel
 from app.models.contact import Contact as ContactModel
@@ -508,8 +509,12 @@ def build_custom_tools(
         return []
     # Only tools of the agent's own tenant: a tool id saved on the agent that belongs to another tenant is dropped, never called
     # (a Tool carries a webhook URL and its headers, which are secrets).
+    # Ordered by name then id so the tool list is the same on every call. The tools are part of the prefix a provider caches,
+    # so an order the database chooses at random would break the cache (and made the unique tool names depend on that order).
     rows = db.scalars(
-        select(ToolModel).where(ToolModel.id.in_(messages_by_id.keys()), ToolModel.tenant_id == agent_row.tenant_id)
+        select(ToolModel)
+        .where(ToolModel.id.in_(messages_by_id.keys()), ToolModel.tenant_id == agent_row.tenant_id)
+        .order_by(ToolModel.name, ToolModel.id)
     ).all()
     extra = {"call_context": call_context} if call_context is not None else {}
     used: set[str] = set()
@@ -1367,7 +1372,12 @@ def attach_error_diagnostics(session: agents.AgentSession, call_id: uuid.UUID) -
             logger.exception("[call=%s] LIVEKIT_SESSION_ERROR_HANDLER_FAILED", call_id)
 
 
-def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID, events_log: list[dict] | None = None) -> None:
+def attach_call_diagnostics(
+    session: agents.AgentSession,
+    call_id: uuid.UUID,
+    events_log: list[dict] | None = None,
+    cache_stats: "LlmCacheStats | None" = None,
+) -> None:
     """Logs LiveKit's own real per-stage timing and interruption-decision events for one call —
     the LiveKit-engine equivalent of the custom engine's TurnTiming (conversation_turn.py). Not
     guessed at: every event name and field here was confirmed by introspecting the real, installed
@@ -1421,6 +1431,22 @@ def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID, ev
         elif kind == "llm_metrics":
             logger.info("[call=%s] LIVEKIT_METRIC llm ttft=%.3fs duration=%.3fs tokens_per_second=%.1f", call_id, m.ttft, m.duration, m.tokens_per_second)
             data = {"ttft": m.ttft, "duration": m.duration, "tokens_per_second": m.tokens_per_second}
+            if cache_stats is not None:
+                # Cached-token logging (docs: h11-prompt-caching-implementation-plan). Additive: the three keys above are
+                # unchanged, and a failure here must never stop the existing metric handling.
+                try:
+                    info = cache_stats.record_metrics(m)
+                    logger.info(cache_stats.turn_line(call_id, info))
+                    data.update(
+                        {
+                            "model": info["model"],
+                            "prompt_tokens": info["prompt_tokens"],
+                            "cached_tokens": info["cached_tokens"],
+                            "cache_creation_tokens": info["cache_creation_tokens"],
+                        }
+                    )
+                except Exception:
+                    logger.exception("[call=%s] LIVEKIT_LLM_CACHE_FAILED", call_id)
         elif kind == "tts_metrics":
             logger.info("[call=%s] LIVEKIT_METRIC tts ttfb=%.3fs duration=%.3fs audio_duration=%.3fs", call_id, m.ttfb, m.duration, m.audio_duration)
             data = {"ttfb": m.ttfb, "duration": m.duration, "audio_duration": m.audio_duration}
