@@ -11,8 +11,10 @@ from app.config import LIVEKIT_AGENT_NAME, settings
 from app.database import get_db
 from app.models.agent import Agent
 from app.models.call import Call
+from app.models.evaluator import Evaluator
 from app.models.knowledge import AgentKnowledgeBase, KnowledgeBase
 from app.models.playground_session import PlaygroundSession
+from app.models.tool import Tool
 from app.schemas.agent import (
     AgentAnalyticsOut,
     AgentCreate,
@@ -123,6 +125,35 @@ def get_agent(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context =
     return _to_agent_out(db, agent)
 
 
+def _check_references(db: Session, ctx: Context, data: dict) -> None:
+    """An agent stores the ids of its default evaluator, its tools and its knowledge collections. Each one must be a record
+    the caller can see in their own tenant: otherwise a User could save another company's tool id (a webhook URL and its
+    secret headers) on their agent and the voice worker would call it. 404 for anything else, like every other lookup."""
+    evaluator_id = data.get("default_evaluator_id")
+    if evaluator_id and not get_scoped(db, Evaluator, evaluator_id, ctx):
+        raise HTTPException(status_code=404, detail="Evaluator not found")
+    for config in data.get("tool_configs") or []:
+        raw = config.get("toolId") if isinstance(config, dict) else None
+        if not raw:
+            continue
+        try:
+            tool_id = uuid.UUID(str(raw))
+        except ValueError:
+            raise HTTPException(status_code=422, detail="A tool id is not valid")
+        if not get_scoped(db, Tool, tool_id, ctx):
+            raise HTTPException(status_code=404, detail="Tool not found")
+    for config in data.get("kb_tools") or []:
+        raw = config.get("collectionId") if isinstance(config, dict) else None
+        if not raw:
+            continue
+        try:
+            collection_id = uuid.UUID(str(raw))
+        except ValueError:
+            raise HTTPException(status_code=422, detail="A knowledge collection id is not valid")
+        if not get_scoped(db, KnowledgeBase, collection_id, ctx):
+            raise HTTPException(status_code=404, detail="Collection not found")
+
+
 def _dump_call_transfers(call_transfers: list | None) -> list[dict] | None:
     """`AgentCreate`/`AgentUpdate.model_dump()` (no by_alias) would otherwise store this JSON
     column's nested objects with snake_case keys, silently diverging from every other JSON column
@@ -139,6 +170,7 @@ def create_agent(payload: AgentCreate, db: Session = Depends(get_db), ctx: Conte
     data = payload.model_dump()
     data["call_transfers"] = _dump_call_transfers(payload.call_transfers)
     data["realtime_engine"] = _auto_select_realtime_engine(data.get("stt_primary"), data.get("stt_fallback"))
+    _check_references(db, ctx, data)
     agent = stamp_new(ctx, Agent(**data))
     db.add(agent)
     db.commit()
@@ -157,6 +189,7 @@ def update_agent(agent_id: uuid.UUID, payload: AgentUpdate, db: Session = Depend
 
     updates = payload.model_dump(exclude_unset=True)
     updates.pop("realtime_engine", None)  # not a client-settable field — always derived below
+    _check_references(db, ctx, updates)
     if "call_transfers" in updates:
         updates["call_transfers"] = _dump_call_transfers(payload.call_transfers)
 

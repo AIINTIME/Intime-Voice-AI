@@ -7,6 +7,7 @@ import { FormField, TextInput } from "@/features/settings/components/form-field"
 import { SettingsSection, SaveButton } from "@/features/settings/components/settings-section";
 import { useSettings } from "@/features/settings/context/settings-context";
 import type { IndustryType, OrgStatus } from "@mock/settings/settings";
+import { useAuth } from "@/lib/auth/auth-context";
 import { useT } from "@/lib/i18n/language-provider";
 
 const statusVariant: Record<OrgStatus, "success" | "warning" | "neutral"> = {
@@ -18,8 +19,11 @@ const statusVariant: Record<OrgStatus, "success" | "warning" | "neutral"> = {
 export function OrganizationTab() {
   const t = useT();
   const { activeOrg, setActiveOrgIndustry } = useSettings();
+  // The organization the person actually belongs to. Only an active organization can sign in, so its status is Active.
+  const { user } = useAuth();
+  const orgName = user?.tenant.name ?? activeOrg.name;
 
-  const [name, setName] = useState(activeOrg.name);
+  const [name, setName] = useState(orgName);
   const [industry, setIndustry] = useState<string>(activeOrg.industryType ?? "");
   const [timezone, setTimezone] = useState(activeOrg.timezone);
   const [registrationNo, setRegistrationNo] = useState(activeOrg.registrationNo);
@@ -63,7 +67,7 @@ export function OrganizationTab() {
 
         <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5">
           <FormField label={t("settings.organization.firmName", "Firm name")} className="col-span-2">
-            <TextInput value={name} onChange={setName} />
+            <TextInput value={name} onChange={setName} disabled />
           </FormField>
 
           <FormField label={t("settings.organization.registrationNo", "Firm registration no. (FRN)")}>
@@ -102,8 +106,8 @@ export function OrganizationTab() {
 
           <FormField label={t("settings.organization.status", "Status")}>
             <div>
-              <StatusPill status={statusVariant[activeOrg.status]}>
-                {t(`settings.organization.statusValue.${activeOrg.status}`, activeOrg.status)}
+              <StatusPill status={statusVariant.active}>
+                {t("settings.organization.statusValue.active", "active")}
               </StatusPill>
             </div>
           </FormField>

@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 
 from app.config import LIVEKIT_AGENT_NAME, settings
 from app.database import SessionLocal
+from app.tenant_guard import bind_session
 from app.livekit.agent_session import (
     attach_call_diagnostics,
     build_agent,
@@ -152,7 +153,7 @@ def _caller_phone_from_room(room: rtc.Room) -> str | None:
     return None
 
 
-def _find_contact_by_phone(db, caller_phone: str | None) -> Contact | None:
+def _find_contact_by_phone(db, caller_phone: str | None, tenant_id: uuid.UUID | None = None) -> Contact | None:
     """Matches an inbound caller's number against the existing Contacts list, so a known caller
     is recognized the same way an outbound Contact already is (see worker.py's outbound branch,
     which loads Contact straight from Call.contact_id). Tries an exact match first (the common
@@ -162,7 +163,10 @@ def _find_contact_by_phone(db, caller_phone: str | None) -> Contact | None:
     unrecognized inbound caller is a completely normal, expected case, not an error."""
     if not caller_phone:
         return None
-    exact = db.query(Contact).filter(Contact.phone == caller_phone, Contact.deleted_at.is_(None)).first()
+    # Only the contacts of the tenant that owns the number the caller dialed: a caller to one company must never be matched
+    # (and greeted by name) from another company's contact list.
+    in_tenant = [Contact.tenant_id == tenant_id] if tenant_id is not None else []
+    exact = db.query(Contact).filter(Contact.phone == caller_phone, Contact.deleted_at.is_(None), *in_tenant).first()
     if exact:
         return exact
     digits = re.sub(r"\D", "", caller_phone)
@@ -171,7 +175,7 @@ def _find_contact_by_phone(db, caller_phone: str | None) -> Contact | None:
     last10 = digits[-10:]
     return (
         db.query(Contact)
-        .filter(Contact.phone.like(f"%{last10}"), Contact.deleted_at.is_(None))
+        .filter(Contact.phone.like(f"%{last10}"), Contact.deleted_at.is_(None), *in_tenant)
         .first()
     )
 
@@ -187,6 +191,9 @@ def _create_inbound_call(db, routing_rule_id: uuid.UUID, caller_phone: str | Non
     if not rule or not rule.enabled or rule.direction != "inbound":
         logger.warning("LIVEKIT_INBOUND_RULE_MISSING routing_rule_id=%s", routing_rule_id)
         return None
+    # Everything below is read from, and created in, the tenant that owns this mapping: its number, its agent, its contacts.
+    # A number or agent that belongs to another tenant simply does not resolve (and the call is refused as "missing").
+    bind_session(db, rule.tenant_id)
     phone = db.get(PhoneNumber, rule.phone_number_id)
     if not phone or not phone.enabled:
         logger.warning("[rule=%s] LIVEKIT_INBOUND_NUMBER_DISABLED", routing_rule_id)
@@ -196,8 +203,9 @@ def _create_inbound_call(db, routing_rule_id: uuid.UUID, caller_phone: str | Non
         logger.warning("[phone=%s] LIVEKIT_INBOUND_AGENT_MISSING agent_id=%s", phone.number, rule.agent_id)
         return None
 
-    contact = _find_contact_by_phone(db, caller_phone)
+    contact = _find_contact_by_phone(db, caller_phone, rule.tenant_id)
     call = Call(
+        tenant_id=rule.tenant_id,
         contact_id=contact.id if contact else None,
         agent_id=agent_row.id,
         direction="inbound",
@@ -236,6 +244,8 @@ def _resolve_call_setup(
         if call_id is not None:
             # Outbound — the Call row already exists (created before we dialed out).
             call = db.get(Call, call_id)
+            if call is not None:
+                bind_session(db, call.tenant_id)  # the agent and contact below are read from the call's own tenant
             agent_row = db.get(AgentModel, call.agent_id) if call and call.agent_id else None
             # Used for Call Transfers (app/livekit/agent_session.py::build_transfer_tools) and for greeting the caller by
             # name (apply_known_context_vars). A missing/deleted Contact must not fail call setup,
@@ -255,6 +265,7 @@ def _resolve_call_setup(
                 if not agent_row or agent_row.deleted_at is not None:
                     logger.warning("LIVEKIT_TEST_CALL_AGENT_MISSING agent_id=%s", test_agent_id)
                     return db, None, None, None, False, None
+                bind_session(db, agent_row.tenant_id)  # a test session works inside the agent's own tenant
                 # Same "test the published version, not unsaved draft edits" behavior as the
                 # text-only Test Agent chat (app/routers/agents.py::test_chat).
                 agent_versions.resolve_effective_agent(db, agent_row)

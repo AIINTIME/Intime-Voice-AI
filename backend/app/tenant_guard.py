@@ -23,6 +23,7 @@ Limits to remember
 """
 
 import uuid
+from contextlib import contextmanager
 
 from sqlalchemy import event
 from sqlalchemy.orm import Session, with_loader_criteria
@@ -55,6 +56,38 @@ def bind_session(session: Session, tenant_id: uuid.UUID, actor_user_id: uuid.UUI
     session.info[TENANT_KEY] = tenant_id
     if actor_user_id is not None:
         session.info[ACTOR_KEY] = actor_user_id
+
+
+def unbind_session(session: Session) -> None:
+    """Forget the tenant (for a long-lived session that moves on to the next row)."""
+    session.info.pop(TENANT_KEY, None)
+    session.info.pop(ACTOR_KEY, None)
+
+
+@contextmanager
+def bound_to(session: Session, tenant_id: uuid.UUID | None, actor_user_id: uuid.UUID | None = None):
+    """Bind `session` to a tenant for one unit of work, then put it back exactly as it was.
+
+    Background code (the scheduler, the campaign runner, the voice worker) works through rows of every tenant with one
+    session. Wrap the handling of each row in this so that, inside it, everything the code reads stays in that row's tenant
+    and everything it creates is stamped with it:
+
+        for sc in due_calls:
+            with bound_to(db, sc.tenant_id):
+                ...place the call...
+
+    A tenant of None changes nothing (the row predates tenants, or the caller has no tenant)."""
+    previous = {key: session.info.get(key) for key in (TENANT_KEY, ACTOR_KEY)}
+    if tenant_id is not None:
+        bind_session(session, tenant_id, actor_user_id)
+    try:
+        yield session
+    finally:
+        for key, value in previous.items():
+            if value is None:
+                session.info.pop(key, None)
+            else:
+                session.info[key] = value
 
 
 @event.listens_for(Session, "do_orm_execute")

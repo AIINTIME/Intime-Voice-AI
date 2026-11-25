@@ -192,7 +192,12 @@ def matching_integrations(db: Session, call: Call, event_type: str) -> list[Inte
     (an empty `agent_ids` list means every agent, mirroring the Integrations page)."""
     agent_key = str(call.agent_id) if call.agent_id else None
     matched = []
-    for integration in db.scalars(select(Integration).where(Integration.enabled.is_(True))).all():
+    # Only the call's OWN tenant's integrations. An integration with no agents listed means "every agent of this tenant",
+    # never every agent of the platform: without this filter one tenant's finished call would be delivered to another
+    # tenant's webhook. (This runs from background code with a session that is not tied to a tenant, so the filter is explicit.)
+    for integration in db.scalars(
+        select(Integration).where(Integration.enabled.is_(True), Integration.tenant_id == call.tenant_id)
+    ).all():
         if event_type not in (integration.events or []):
             continue
         scoped = integration.agent_ids or []
@@ -223,6 +228,7 @@ def emit_call_event(
                 stmt = (
                     pg_insert(IntegrationDelivery)
                     .values(
+                        tenant_id=integration.tenant_id,  # a raw insert is not stamped by the session: say it
                         integration_id=integration.id,
                         event_type=event_type,
                         call_id=call.id,
@@ -242,17 +248,28 @@ def emit_call_event(
         return 0
 
 
-def emit_ticket_event(db: Session, event_type: str, data: dict) -> int:
-    """Queues a ticket.* event for every enabled WEBHOOK integration subscribed to it. Same contract as
+def emit_ticket_event(db: Session, event_type: str, data: dict, tenant_id: uuid.UUID) -> int:
+    """Queues a ticket.* event for every enabled WEBHOOK integration of `tenant_id` (the ticket's tenant) subscribed to it. Same contract as
     emit_call_event: runs in a SAVEPOINT, never commits, never raises (support must work even if a webhook
     setup is broken). Internal notes must never be put in `data` by the caller."""
     try:
         with db.begin_nested():
             queued = 0
-            for integration in db.scalars(select(Integration).where(Integration.enabled.is_(True), Integration.kind == "webhook")).all():
+            for integration in db.scalars(
+                select(Integration).where(
+                    Integration.enabled.is_(True), Integration.kind == "webhook", Integration.tenant_id == tenant_id
+                )
+            ).all():
                 if event_type not in (integration.events or []):
                     continue
-                db.add(IntegrationDelivery(integration_id=integration.id, event_type=event_type, payload=build_envelope(event_type, data)))
+                db.add(
+                    IntegrationDelivery(
+                        tenant_id=integration.tenant_id,
+                        integration_id=integration.id,
+                        event_type=event_type,
+                        payload=build_envelope(event_type, data),
+                    )
+                )
                 queued += 1
             return queued
     except Exception:

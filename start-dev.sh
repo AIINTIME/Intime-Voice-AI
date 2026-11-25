@@ -11,11 +11,29 @@
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-VENV_PY="venv/Scripts/python.exe"
-VENV_CELERY="venv/Scripts/celery.exe"
+# Use the Python environment that is already active in this shell; if none is active, fall back to ./venv.
+# The backend targets Python 3.10 (see backend/README.md).
+#   standard venv -> VIRTUAL_ENV is set; python.exe is in <env>/Scripts
+#   conda         -> CONDA_PREFIX is set; python.exe is in <env> itself (celery.exe is still in <env>/Scripts)
+if [ -n "${VIRTUAL_ENV:-}" ]; then
+  VENV_DIR="$VIRTUAL_ENV"
+elif [ -n "${CONDA_PREFIX:-}" ]; then
+  VENV_DIR="$CONDA_PREFIX"
+else
+  VENV_DIR="$PWD/venv"
+fi
+# Git Bash wants /c/... paths; the variables above may hold C:\... paths.
+command -v cygpath >/dev/null 2>&1 && VENV_DIR="$(cygpath -u "$VENV_DIR")"
+VENV_PY="$VENV_DIR/Scripts/python.exe"
+if [ ! -x "$VENV_PY" ] && [ -x "$VENV_DIR/python.exe" ]; then VENV_PY="$VENV_DIR/python.exe"; fi
+VENV_CELERY="$VENV_DIR/Scripts/celery.exe"
 
 if [ ! -x "$VENV_PY" ]; then
-  echo "Missing $VENV_PY — create the venv first: py -3.11 -m venv venv && venv/Scripts/python.exe -m pip install -r backend/requirements.txt" >&2
+  echo "Missing $VENV_PY - activate your Python 3.10 environment (venv or conda) first, or create one: py -3.10 -m venv venv && venv/Scripts/python.exe -m pip install -r backend/requirements.txt" >&2
+  exit 1
+fi
+if [ ! -x "$VENV_CELERY" ]; then
+  echo "Missing $VENV_CELERY - install the backend requirements into that environment: $VENV_PY -m pip install -r backend/requirements.txt" >&2
   exit 1
 fi
 if [ ! -d "frontend/node_modules" ]; then
@@ -42,17 +60,17 @@ trap cleanup INT TERM EXIT
 
 # Celery worker. --pool=solo: Celery's default (prefork) pool needs os.fork(), which Windows has
 # no equivalent of — confirmed directly (prefork fails immediately on this machine).
-( cd backend && "../$VENV_CELERY" -A app.celery_app worker --pool=solo --loglevel=info 2>&1 | sed -u 's/^/[celery-worker] /' ) &
+( cd backend && "$VENV_CELERY" -A app.celery_app worker --pool=solo --loglevel=info 2>&1 | sed -u 's/^/[celery-worker] /' ) &
 PIDS+=($!)
 
 # Celery beat, as its own process. Windows also refuses `-B` embedded beat outright ("-B option
 # does not work on Windows") — confirmed directly — so worker and beat run separately here even
 # though docker-compose.yml's Linux containers use the simpler embedded `-B` in production.
-( cd backend && "../$VENV_CELERY" -A app.celery_app beat --loglevel=info 2>&1 | sed -u 's/^/[celery-beat]   /' ) &
+( cd backend && "$VENV_CELERY" -A app.celery_app beat --loglevel=info 2>&1 | sed -u 's/^/[celery-beat]   /' ) &
 PIDS+=($!)
 
 # Backend (FastAPI/uvicorn), reload on.
-( cd backend && "../$VENV_PY" -m uvicorn app.main:app --reload --port 8000 2>&1 | sed -u 's/^/[backend]       /' ) &
+( cd backend && "$VENV_PY" -m uvicorn app.main:app --reload --port 8000 2>&1 | sed -u 's/^/[backend]       /' ) &
 PIDS+=($!)
 
 # Frontend (Next.js). Not `npm run dev` directly: that script's TMPDIR="$PWD/.tmp" assignment is

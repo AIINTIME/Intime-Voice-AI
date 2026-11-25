@@ -1,6 +1,6 @@
 # Role Update PRD: Tenants, Roles, Page Access and Assignments
 
-Status (2026-11-23): Phase 0 read-only checks done. Phase 1, first part, is DONE and applied to the live database on 2026-11-23 (rehearsed first on a throwaway local database, verified afterwards): the `tenants` table, the default tenant, and `tenant_id` on 33 tables (migration `6641fc7290ca`, see PRD.md section 3.58). The rest of Phase 1 (page access and assignment tables, `created_by_user_id`, one-super-admin index) is DONE: migration `99b038a9c6c3`, rehearsed, applied to the live database on 2026-11-23 and verified. Phase 1 is complete. Phase 2 (Super Admin from env) was built and then REMOVED the same day: this application has only the Admin and User roles, and the Super Admin is a separate application (PRD.md 3.59, 3.60, and section 8 below). The Super Admin role was then removed from the code (backend and frontend). The database part, migration `e87b3bca6200`, was APPLIED to the live database on 2026-11-23 after a snapshot was confirmed: it deleted the one `super_admin` user and its 60 login sessions, and the checks afterwards passed. Phase 3 (login with a tenant) is BUILT and tested, backend and the Tenant field on the login and signup forms (PRD.md 3.60). Phase 4 (every business route locked to a login, a page and a tenant) is BUILT and tested (PRD.md 3.61): 134 route and method pairs, a session-level tenant safety net, per-route visibility for Users, and the frontend calls that needed the login token. Neither is deployed; no database change is pending (migrations are all applied). Until deployed, the running app is the old code on the new schema. Still to do: Phases 5 to 8.
+Status (2026-11-23): Phase 0 read-only checks done. Phase 1, first part, is DONE and applied to the live database on 2026-11-23 (rehearsed first on a throwaway local database, verified afterwards): the `tenants` table, the default tenant, and `tenant_id` on 33 tables (migration `6641fc7290ca`, see PRD.md section 3.58). The rest of Phase 1 (page access and assignment tables, `created_by_user_id`, one-super-admin index) is DONE: migration `99b038a9c6c3`, rehearsed, applied to the live database on 2026-11-23 and verified. Phase 1 is complete. Phase 2 (Super Admin from env) was built and then REMOVED the same day: this application has only the Admin and User roles, and the Super Admin is a separate application (PRD.md 3.59, 3.60, and section 8 below). The Super Admin role was then removed from the code (backend and frontend). The database part, migration `e87b3bca6200`, was APPLIED to the live database on 2026-11-23 after a snapshot was confirmed: it deleted the one `super_admin` user and its 60 login sessions, and the checks afterwards passed. Phase 3 (login with a tenant) is BUILT and tested, backend and the Tenant field on the login and signup forms (PRD.md 3.60). Phase 4 (every business route locked to a login, a page and a tenant) is BUILT and tested, and was pushed to `latest_UI_with_Backend` on 2026-11-23 (commit bfe4cac) to deploy; that the live site is actually running it is NOT yet confirmed (PRD.md 3.61). Phase 5 (background work and the voice runtime stay inside their tenant) is BUILT and tested (PRD.md 3.62). Phase 6 (Admin APIs for users, pages and record assignment) and Phase 7 (the screens: page-based sidebar and gate, Settings > Users & Access, real organization name) are BUILT and tested, including a 38-check browser run on a throwaway database (PRD.md 3.63). Phase 8 (tests and docs) is done in this pass. Nothing from Phases 5 to 8 is pushed or deployed: the plan is to push once, to `dev-parna` only, after all phases. Still to do: a decision on dropping the `tenant_id` database defaults before a second real tenant, and the deploy (your step, on a database you have checked).
 
 Decision (2026-11-23): only Admin and User exist in this application. The Super Admin (the INTIME platform team) is a separate application that reads and writes the tenant tables directly.
 
@@ -155,8 +155,9 @@ Per batch: add `require_page`, swap every `db.get(Model, id)` for the scoped get
 
 Exit: sweep test passes for the batch: no token 401, no page 403, other tenant or unassigned 404.
 
-### Phase 5: Background work and voice runtime
+### Phase 5: Background work and voice runtime (BUILT 2026-11-23, PRD.md 3.62)
 Goal: nothing that runs without a user can cross tenants.
+Status: built and tested (10 unit tests, 24 end-to-end checks on PostgreSQL). Real leaks found and closed: integration events delivered to another tenant's webhook, calls created in the default tenant by the scheduler, campaigns and the worker, inbound callers matched to another tenant's contacts, cross-tenant Do-Not-Disturb checks, and agents referencing another tenant's tools or evaluators. API keys and MCP connections were also confined to their own tenant (a small step beyond your deferral). Not deployed.
 - `scheduler.py`, `campaign_runner.py`, `integration_events.py` read tenant from the row. Filter `matching_integrations` and `emit_ticket_event` by tenant. Add a tenant filter next to the `client` filter in `campaign_runner.audience_query`.
 - LiveKit worker (`worker.py`, `agent_session.py`, `call_finalizer.py`): take tenant from the Agent or Call row, not from the room name. Set tenant in `_create_inbound_call`. Filter `_find_contact_by_phone` by tenant.
 - `services/api_calls.py:129`: scope the agent lookup.
@@ -165,15 +166,17 @@ Goal: nothing that runs without a user can cross tenants.
 
 Exit: test inbound and outbound calls carry the right tenant. Cross tenant webhook test fails as expected.
 
-### Phase 6: Management APIs
+### Phase 6: Management APIs (BUILT 2026-11-23, PRD.md 3.63)
 Goal: the Admin can run their tenant.
+Status: built. `/api/users`, `/api/organization`, `/api/assignments` (Admin only, own tenant). 16 unit tests, the route sweep, and a 91-check run on PostgreSQL. "Review new signups" is not a separate screen: a signup joins as a User with no pages and appears in the Users & Access list, where the Admin switches pages on. The tenant-blind `/api/auth/users` and `/subscription` endpoints no longer exist (removed with the Super Admin code).
 - Admin: users (list, create, update, deactivate), page access per user, assign and unassign records, review new signups. All inside own tenant.
 - Super Admin APIs (tenants list, create, suspend; first admin) are NOT built here: they belong to the separate Super Admin application (section 8). The tenant-blind `/api/auth/users` and `/subscription` endpoints still need a decision: make them tenant aware, or retire them once the separate app exists [TO CONFIRM].
 
 Exit: API tests for each endpoint and for admin versus user permissions.
 
-### Phase 7: Frontend
-Goal: screens match the rules. Read `node_modules/next/dist/docs/` first.
+### Phase 7: Frontend (BUILT 2026-11-23, PRD.md 3.63)
+Goal: screens match the rules.
+Status: built; type-check, lint on touched files and `npm run build` pass; browser-tested 2026-11-23 (38 checks; three bugs found and fixed, see PRD.md 3.63). Done differently from the list below: page keys live in `lib/auth/pages.ts` (path to page, longest match) instead of a `page` field on every nav item; the Users & Access tab is one screen with a per-person drawer (record assignment is done there, by type, instead of an "Assign to" control on each page); the Organization tab shows the real name and status read only. `features/agent-studio/api/tts.ts` was done in Phase 3. No new top level route was added, so `APP_PATH_PREFIXES` is unchanged. Read `node_modules/next/dist/docs/` first.
 - Login and signup: Tenant field on top (BUILT in Phase 3). Files: `src/app/login/auth-page.tsx`, `lib/auth/api.ts`, `lib/auth/types.ts`.
 - `AuthUser`: add tenant, pages, subscribed. Replace `canUseApp` and `APP_ACCESS_ROLES` with a page check. Keep `homePathFor`.
 - `config/nav.ts` items get a `page` key. `components/layout/sidebar.tsx` filters by it. `auth-gate.tsx` blocks direct URLs.
@@ -185,7 +188,8 @@ Goal: screens match the rules. Read `node_modules/next/dist/docs/` first.
 
 Exit: `npm run build` passes. Each role walked through manually.
 
-### Phase 8: Tests, docs, Release 2
+### Phase 8: Tests, docs, Release 2 (tests and docs DONE 2026-11-23; release NOT done)
+Status: backend suite 1,224 passed (3 deselected as in CI); route sweep covers the new routes; PRD.md 3.58 to 3.63 and this file updated. The manual two-tenant run through a browser is done (a few paths are not covered, see PRD.md 3.63). Not done: CI running Postgres (the end-to-end scripts are local, in the session scratchpad, not in the repo), telling users about the Tenant field, and the deploy.
 - Update `test_subscription.py`. Extend auth tests. Extend `test_developer_api.py`.
 - Isolation sweep over every router. Auth tests use SQLite, which cannot create ARRAY columns, so use Postgres in CI or mocked sessions [TO CONFIRM]. Add a pytest step to CI.
 - Update PRD.md: new section 3.58, section 4 rows, section 5 env, section 6 gap "API not protected", Status date. No duplicate entries.
@@ -209,6 +213,7 @@ Exit: `npm run build` passes. Each role walked through manually.
 - [TO CONFIRM] Router to page map in Phase 4.
 - [TO CONFIRM] Postgres in CI or mocked sessions for isolation tests.
 - [TO CONFIRM] No external callers of the open routes.
+- [DECISION DEFERRED 2026-11-24, until the User screens are redone] A User who is given an agent sees that agent's calls, including the linked contact's name and phone number (`contactName`, `contactPhone` in the call list and call detail), even when the contact is not assigned to them and they have no Contacts page. Measured on PostgreSQL (the contact's email is not shown; the contact record itself and the contacts list stay refused or empty). Within one company only. Options: accept it (call history shows who was called; the Admin limits it by choosing which agents a User gets), or hide the name and phone from a User who cannot see the contact (note: the call's transcript and recording are part of the same record, so hiding only the label does not fully hide the person). Recommendation made: accept.
 - Not legal or tax advice. DPDP review of tenant data separation is a separate step.
 
 ## 8. Super Admin application and the shared database contract

@@ -10,6 +10,7 @@ from app.database import SessionLocal
 from app.routers import (
     agent_routing_rules,
     agents,
+    assignments,
     auth,
     background_audio,
     bulk_calls,
@@ -34,6 +35,7 @@ from app.routers import (
     support_tickets,
     tools,
     tts,
+    users,
 )
 from app.mcp_server.server import mcp, mcp_app
 
@@ -93,6 +95,9 @@ app.include_router(public_v1.router)
 app.include_router(public_demo.router)
 app.include_router(support_tickets.router)
 app.include_router(campaigns.router)
+app.include_router(users.router)
+app.include_router(users.organization_router)
+app.include_router(assignments.router)
 
 
 @app.get("/health")

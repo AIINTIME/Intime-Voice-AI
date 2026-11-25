@@ -22,9 +22,13 @@ from app.services.webhook_security import WebhookUrlError, validate_webhook_url
 # ---------------------------------------------------------------- helpers
 
 
+TENANT = uuid.uuid4()
+
+
 def _integration(**kw):
     defaults = dict(
         id=uuid.uuid4(),
+        tenant_id=TENANT,
         enabled=True,
         events=list(ie.EVENT_TYPES),
         agent_ids=[],
@@ -38,6 +42,7 @@ def _integration(**kw):
 def _call(**kw):
     defaults = dict(
         id=uuid.uuid4(),
+        tenant_id=TENANT,
         agent_id=uuid.uuid4(),
         contact_id=None,
         direction="outbound",

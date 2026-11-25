@@ -16,6 +16,8 @@ from app.database import SessionLocal
 from app.services.call_context import apply_context_placeholders, sanitize_value
 from app.models.knowledge import AgentKnowledgeBase
 from app.services import vector_store
+from app.models.agent import Agent
+from app.tenant_guard import bind_session
 
 logger = logging.getLogger("prompt_context")
 
@@ -77,6 +79,9 @@ def get_agent_kb_collection_ids(agent_id: uuid.UUID, call_id: uuid.UUID | None =
     on every single turn otherwise."""
     db = SessionLocal()
     try:
+        agent = db.get(Agent, agent_id)
+        if agent is not None:
+            bind_session(db, agent.tenant_id)  # only the collections of the agent's own tenant
         return list(
             db.scalars(select(AgentKnowledgeBase.collection_id).where(AgentKnowledgeBase.agent_id == agent_id)).all()
         )

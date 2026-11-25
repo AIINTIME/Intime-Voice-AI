@@ -98,6 +98,7 @@ def test_build_custom_tools_threads_message_from_tool_configs(monkeypatch):
             return _FakeScalars([tool_row])
 
     agent_row = SimpleNamespace(
+        tenant_id=uuid.uuid4(),
         tool_configs=[
             {"toolId": str(tool_row.id), "messageBeforeToolRuns": "Hang on a second.", "enabled": True}
         ]

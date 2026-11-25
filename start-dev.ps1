@@ -16,15 +16,27 @@
 Set-Location $PSScriptRoot
 $root = $PSScriptRoot
 
-$venvPython = Join-Path $root "venv\Scripts\python.exe"
-$venvCelery = Join-Path $root "venv\Scripts\celery.exe"
+# Use the Python environment that is already active in this shell; if none is active, fall back to <repo>\venv.
+# The backend targets Python 3.10 (see backend/README.md).
+#   - a standard venv sets VIRTUAL_ENV            -> python.exe is in <env>\Scripts
+#   - a conda environment sets CONDA_PREFIX       -> python.exe is in <env> itself (celery.exe is still in <env>\Scripts)
+$venvDir = if ($env:VIRTUAL_ENV) { $env:VIRTUAL_ENV } elseif ($env:CONDA_PREFIX) { $env:CONDA_PREFIX } else { Join-Path $root "venv" }
+$venvPython = Join-Path $venvDir "Scripts\python.exe"
+if (-not (Test-Path $venvPython) -and (Test-Path (Join-Path $venvDir "python.exe"))) { $venvPython = Join-Path $venvDir "python.exe" }
+$venvCelery = Join-Path $venvDir "Scripts\celery.exe"
 
+# Keep the text of these messages plain ASCII: Windows PowerShell 5.1 reads a UTF-8 file without a BOM as ANSI,
+# and a long dash there turns into a curly quote that breaks the string (that hid the real error before).
 if (-not (Test-Path $venvPython)) {
-    Write-Error "Missing $venvPython — create the venv first: py -3.11 -m venv venv; venv\Scripts\python.exe -m pip install -r backend\requirements.txt"
+    Write-Error "Missing $venvPython - activate your Python 3.10 environment (venv or conda) first, or create one: py -3.10 -m venv venv; venv\Scripts\python.exe -m pip install -r backend\requirements.txt"
+    exit 1
+}
+if (-not (Test-Path $venvCelery)) {
+    Write-Error "Missing $venvCelery - install the backend requirements into that environment: $venvPython -m pip install -r backend\requirements.txt"
     exit 1
 }
 if (-not (Test-Path (Join-Path $root "frontend\node_modules"))) {
-    Write-Error "Missing frontend\node_modules — run: cd frontend; npm install"
+    Write-Error "Missing frontend\node_modules - run: cd frontend; npm install"
     exit 1
 }
 

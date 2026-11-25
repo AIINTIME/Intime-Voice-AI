@@ -53,6 +53,8 @@ export interface AuthResponse {
 export interface StoredSession {
   /** Cached for the public site's CTA label; app access is checked separately. */
   role?: string;
+  /** Whether this person can use the app at all (an Admin, or a User with at least one page); for the website's button. */
+  app?: boolean;
   accessToken: string;
   refreshToken: string;
   /** When the access token expires (ms since epoch). */

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, LogOut, Settings } from "lucide-react";
 import { initials, useAuth } from "@/lib/auth/auth-context";
-import { canUseApp } from "@/lib/auth/roles";
+import { canOpenPage } from "@/lib/auth/roles";
 
 /** The avatar + name button in the top bar, with a menu to open Settings or log out. Shows the signed-in user. */
 export function AccountMenu() {
@@ -58,8 +58,8 @@ export function AccountMenu() {
             <p className="truncate text-[13.5px] font-semibold text-ink">{user.name}</p>
             <p className="truncate text-[12px] text-ink-muted">{user.email}</p>
           </div>
-          {/* Settings belongs to the tenant app */}
-          {canUseApp(user) && (
+          {/* Settings only for people who have that page */}
+          {canOpenPage(user, "settings") && (
             <button
               type="button"
               role="menuitem"

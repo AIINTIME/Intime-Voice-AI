@@ -98,7 +98,7 @@ def ticket_event_data(ticket: SupportTicket, **extra) -> dict:
 
 
 def emit(db: Session, event_type: str, ticket: SupportTicket, **extra) -> None:
-    ie.emit_ticket_event(db, event_type, ticket_event_data(ticket, **extra))
+    ie.emit_ticket_event(db, event_type, ticket_event_data(ticket, **extra), ticket.tenant_id)
 
 
 def new_id() -> uuid.UUID:

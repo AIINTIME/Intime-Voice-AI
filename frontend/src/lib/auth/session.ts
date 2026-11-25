@@ -1,6 +1,7 @@
 import { API_BASE_URL } from "@/lib/api/base-url";
 import { COOKIE_DOMAIN, SPLIT_HOSTS } from "@/lib/hosts";
 import type { AuthResponse, StoredSession } from "@/lib/auth/types";
+import { canUseApp } from "@/lib/auth/roles";
 
 /**
  * Browser-side session: the access token (30 min) + refresh token, kept in localStorage so a reload or a
@@ -38,6 +39,7 @@ export function readSession(): StoredSession | null {
 export function sessionFromResponse(res: Pick<AuthResponse, "accessToken" | "refreshToken" | "expiresIn" | "user">): StoredSession {
   return {
     role: res.user.role,
+    app: canUseApp(res.user),
     accessToken: res.accessToken,
     refreshToken: res.refreshToken,
     accessExpiresAt: Date.now() + res.expiresIn * 1000,
@@ -50,13 +52,13 @@ export function sessionFromResponse(res: Pick<AuthResponse, "accessToken" | "ref
  * "Get Started" instead of "Log in" on the website. Cleared with the session.
  */
 const HINT_COOKIE = "hh_auth_hint";
-function setHint(role: string | null) {
+function setHint(role: string | null, app?: boolean) {
   if (!SPLIT_HOSTS || typeof document === "undefined") return;
   const base = `${HINT_COOKIE}=`;
   const attrs = `; path=/${COOKIE_DOMAIN ? `; domain=${COOKIE_DOMAIN}` : ""}; SameSite=Lax${window.location.protocol === "https:" ? "; Secure" : ""}`;
   document.cookie = role === null
     ? `${base}; max-age=0${attrs}`
-    : `${base}${encodeURIComponent(JSON.stringify({ role }))}; max-age=2592000${attrs}`;
+    : `${base}${encodeURIComponent(JSON.stringify({ role, app }))}; max-age=2592000${attrs}`;
 }
 
 export function saveSession(session: StoredSession) {
@@ -65,7 +67,7 @@ export function saveSession(session: StoredSession) {
   } catch {
     /* storage blocked (private mode) — the session then lasts until the page closes only */
   }
-  setHint(session.role ?? null);
+  setHint(session.role ?? null, session.app);
   emit();
 }
 

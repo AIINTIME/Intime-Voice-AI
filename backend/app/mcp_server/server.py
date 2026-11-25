@@ -26,6 +26,7 @@ from app.database import SessionLocal
 from app.mcp_server.groups import find_active_connection, touch_last_used, valid_groups
 from app.services import public_data
 from app.services.api_keys import write_audit
+from app.tenant_guard import bind_session
 
 logger = logging.getLogger("mcp_server")
 
@@ -93,6 +94,7 @@ async def _run(group: str, tool: str, ctx: Context | None, fn: Callable[[Session
                 write_audit(db, actor_type="mcp", actor_id=None, label=client, action=tool, status="denied", detail="connection revoked or unknown")
                 db.commit()
                 raise ValueError("This MCP connection is no longer valid. Create a new one in Developers → MCP.")
+            bind_session(db, conn.tenant_id)  # the tool reads only this connection's tenant (app/tenant_guard.py)
             label = f"{conn.name} · {client}"
             actor_id = str(conn.id)
             touch_last_used(conn)

@@ -47,6 +47,8 @@ ADMIN_ONLY = [
     ("PATCH", r"^/api/developer/"),
     ("POST", r"^/api/phone-numbers/purchase$"),
     ("DELETE", r"^/api/scheduled-calls$"),
+    # Users & Access: managing people, page grants and record assignments is the Admin's job alone.
+    *[(m, r"^/api/(users|assignments|organization)") for m in ("GET", "POST", "PATCH", "PUT", "DELETE")],
 ]
 
 PW = "correct horse"

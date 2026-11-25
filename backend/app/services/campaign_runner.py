@@ -37,6 +37,7 @@ from app.services import call_context, campaign_csv, livekit_dispatch
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot, within_outbound_window
 from app.services.integration_events import emit_call_ended
 from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
+from app.tenant_guard import bind_session, unbind_session
 
 logger = logging.getLogger("campaign_runner")
 
@@ -430,6 +431,7 @@ def dial_for_campaign(db: Session, c: Campaign, now: datetime) -> int:
                 continue
 
         call = Call(
+            tenant_id=c.tenant_id,
             contact_id=cc.contact_id,
             agent_id=agent.id,
             campaign_id=c.id,
@@ -499,10 +501,15 @@ def tick(only: set[uuid.UUID] | None = None) -> dict:
             running = running.where(Campaign.id.in_(only))
         for c in db.scalars(running).all():
             try:
+                # Each campaign is dialed inside ITS tenant: its contacts, its agent's numbers, its Do-Not-Disturb list and the
+                # Call rows it creates never mix with another tenant's (app/tenant_guard.py).
+                bind_session(db, c.tenant_id)
                 dialed += dial_for_campaign(db, c, now)
             except Exception:
                 db.rollback()
                 logger.exception("[campaign=%s] CAMPAIGN_TICK_FAILED", c.id)  # one bad campaign never stalls the others
+            finally:
+                unbind_session(db)
         completed = complete_finished(db, _now(), only)
         return {"reconciled": reconciled, "activated": activated, "dialed": dialed, "completed": completed}
     finally:

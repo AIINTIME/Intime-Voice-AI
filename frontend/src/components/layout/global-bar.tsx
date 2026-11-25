@@ -7,6 +7,8 @@ import { AccountMenu } from "@/components/layout/account-menu";
 import { languageOptions, localeLabels } from "@/lib/i18n/config";
 import { useLanguage } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth/auth-context";
+import { canOpenPage } from "@/lib/auth/roles";
 import { listAgents, type AgentRecord } from "@/features/agent-studio/api/agents";
 import { listContacts } from "@/features/calls/api/contacts";
 import type { Contact } from "@/features/calls/api/contacts";
@@ -74,6 +76,8 @@ type SearchResults = { agents: AgentRecord[]; contacts: Contact[] };
 
 function GlobalSearch() {
   const router = useRouter();
+  const { user } = useAuth();
+  const canSearchContacts = canOpenPage(user, "contacts"); // a User without the Contacts page is not offered contact results
   const searchRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
@@ -114,14 +118,16 @@ function GlobalSearch() {
     const timer = setTimeout(() => {
       Promise.all([
         listAgents({ search: trimmed, pageSize: 5 }).catch(() => ({ agents: [] as AgentRecord[] })),
-        listContacts({ search: trimmed, pageSize: 5 }).catch(() => ({ contacts: [] as Contact[] })),
+        canSearchContacts
+          ? listContacts({ search: trimmed, pageSize: 5 }).catch(() => ({ contacts: [] as Contact[] }))
+          : Promise.resolve({ contacts: [] as Contact[] }),
       ]).then(([a, c]) => {
         setResults({ agents: a.agents, contacts: c.contacts });
         setLoading(false);
       });
     }, 250);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, canSearchContacts]);
 
   const hasResults = results.agents.length > 0 || results.contacts.length > 0;
 

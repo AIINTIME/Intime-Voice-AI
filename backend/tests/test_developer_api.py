@@ -378,7 +378,7 @@ def mcp_env(monkeypatch):
     db = MagicMock()
     monkeypatch.setattr(mcp_srv, "SessionLocal", lambda: db)
     monkeypatch.setattr(mcp_srv, "write_audit", lambda db_, **kw: audits.append(kw))
-    conn = SimpleNamespace(id=uuid.uuid4(), name="Cursor", groups=[], last_used_at=None)
+    conn = SimpleNamespace(id=uuid.uuid4(), name="Cursor", groups=[], last_used_at=None, tenant_id=uuid.uuid4())
     state = {"conn": conn}
     monkeypatch.setattr(mcp_srv, "_bearer_token", lambda ctx: "tok")
     monkeypatch.setattr(mcp_srv, "find_active_connection", lambda db_, raw: state["conn"] if raw == "tok" else None)

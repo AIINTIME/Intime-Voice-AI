@@ -70,5 +70,5 @@ export interface GradedCallSummary {
 }
 
 export function listEvaluationResults(agentId: string) {
-  return apiRequest<{ results: GradedCallSummary[] }>(`/api/evaluators/results?agentId=${agentId}`);
+  return apiRequest<{ results: GradedCallSummary[] }>(`/api/evaluators/results?agent_id=${encodeURIComponent(agentId)}`);
 }
