@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 import uuid
 from dataclasses import dataclass
 from typing import Any
@@ -280,6 +281,23 @@ def summary_line(call_id: Any, router: "RoutingLLM") -> str | None:
     )
 
 
+def audit_events(router: "RoutingLLM", call_t0: float, new_event_id) -> list[dict]:
+    """The call's per-turn routing decisions as events_log entries (the Calls tab timeline). Tier, reason and which
+    model class served the turn. No caller words."""
+    out: list[dict] = []
+    for item in router.decisions:
+        out.append(
+            {
+                "id": new_event_id(),
+                "type": "routing_decision",
+                "lane": "events",
+                "start": max(0.0, item.get("t", call_t0) - call_t0),
+                "data": {k: v for k, v in item.items() if k != "t"},
+            }
+        )
+    return out
+
+
 class _CannedStream(lk_llm.LLMStream):
     """Streams one fixed reply, as if a model had written it. No network call."""
 
@@ -308,12 +326,18 @@ class RoutingLLM(lk_llm.LLM):
         agent_id: Any = None,
         tools_offered: int = 0,
         light_max_words: int = 20,
+        escalation: Any = None,
     ) -> None:
         super().__init__()
         if mode not in ("shadow", "on"):
             raise ValueError(f"RoutingLLM mode must be 'shadow' or 'on', got {mode!r}")
         self._standard = standard
         self._light = light
+        # The call's EscalationState (app/livekit/escalation.py), or None. Phase 2 only READS it, to log what it would
+        # force; it does not change which model serves a turn.
+        self._escalation = escalation
+        if escalation is not None:
+            escalation.has_light_model = light is not None
         self._mode = mode
         self._agent_id = agent_id
         self._tools_offered = tools_offered
@@ -386,11 +410,18 @@ class RoutingLLM(lk_llm.LLM):
                 target = self._light
                 served = "light"
 
-        self.decisions.append({"tier": TIER_NAMES[decision.tier], "reason": decision.reason, "served": served, "mode": self._mode})
+        esc_force = bool(getattr(self._escalation, "force_standard", False)) and user_text is not None
+        self.decisions.append(
+            {
+                "tier": TIER_NAMES[decision.tier], "reason": decision.reason, "served": served, "mode": self._mode,
+                "esc_force": esc_force, "t": time.monotonic(),
+            }
+        )
         logger.info(
-            "[agent=%s] LIVEKIT_ROUTE mode=%s tier=%s reason=%s served=%s words=%d model=%s light=%s",
+            "[agent=%s] LIVEKIT_ROUTE mode=%s tier=%s reason=%s served=%s words=%d model=%s light=%s esc_force=%s",
             self._agent_id, self._mode, TIER_NAMES[decision.tier], decision.reason, served, decision.words,
             (target.model if served != "canned" else "-"), (self._light.model if self._light is not None else "none"),
+            esc_force,
         )
 
         if served == "canned":

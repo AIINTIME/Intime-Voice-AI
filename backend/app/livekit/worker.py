@@ -23,6 +23,7 @@ import contextlib
 import json
 import logging
 import re
+import time
 import uuid
 from datetime import datetime, timezone
 
@@ -339,6 +340,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             session = build_session(agent_row, ctx.proc.userdata["vad"])
             # events_log skipped for test sessions (no Call row to store it on) — same
             # "test the voice, don't bother persisting" posture as recording/finalize below.
+            diag_t0 = time.monotonic()  # same clock origin as the call's events_log (attach_call_diagnostics starts it here)
             attach_call_diagnostics(session, call_id, events_log=None if is_test else events_log)
             kb_collection_ids = await asyncio.to_thread(get_agent_kb_collection_ids, agent_row.id)
             # build_agent() itself runs a real, synchronous DB query when the agent has any
@@ -457,12 +459,23 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                 with contextlib.suppress(Exception):
                     await background_audio.aclose()
             with contextlib.suppress(Exception):  # blended routing: one summary line per call (never affects the call)
-                from app.livekit import model_router
+                from app.livekit import escalation as escalation_mod, model_router
 
                 router = model_router.find_router(session.llm)
                 line = model_router.summary_line(call_id, router) if router is not None else None
                 if line:
                     logger.info(line)
+                # Struggle signals (shadow): one summary line, and the decisions added to the call's audit trail.
+                # Signal names and numbers only, never the caller's words.
+                esc_state = getattr(agent, "escalation", None)
+                if esc_state is not None and esc_state.history:
+                    logger.info("[call=%s] LIVEKIT_ESCALATION_SUMMARY %s", call_id, escalation_mod.summary_fragment(esc_state))
+                if not is_test:
+                    new_id = lambda: f"evt_{uuid.uuid4().hex[:12]}"  # noqa: E731 (same id shape as agent_session._new_event_id)
+                    if router is not None and router.decisions:
+                        events_log.extend(model_router.audit_events(router, diag_t0, new_id))
+                    if esc_state is not None and esc_state.history:
+                        events_log.extend(escalation_mod.audit_events(esc_state, diag_t0, new_id))
             if recording_egress_id is not None:
                 with contextlib.suppress(Exception):
                     await stop_call_recording(recording_egress_id, call_id)
