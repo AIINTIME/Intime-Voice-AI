@@ -37,11 +37,16 @@ class Call(TenantMixin, Base):
     breach_tags: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)
     # Despite the name, this holds the S3 OBJECT KEY the recording is stored at
     # (app/services/s3_storage.py::recording_object_key), not a directly playable URL — the
-    # bucket is private (real recordings are sensitive candidate/customer audio), so
-    # app/routers/calls.py generates a fresh, short-lived presigned URL from this key on every
-    # request instead. Column name kept as-is (not renamed) since this is the exact field the
+    # bucket is private (real recordings are sensitive candidate/customer audio). This app's own
+    # frontend never gets any S3 URL from this key, presigned or otherwise (2026-11-24) — instead
+    # app/routers/calls.py::get_call_recording streams the object through this backend on every
+    # request (CallOut.recording_url is that route's own path, not derived from this key
+    # directly). Column name kept as-is (not renamed) since this is the exact field the
     # pre-LiveKit "custom" engine used for a real playable URL, and every existing consumer
-    # (dashboard, exports) already expects this name.
+    # (dashboard, exports) already expects this name. The public /api/v1 API and webhook
+    # deliveries (app/services/public_data.py, integration_events.py) are a different trust
+    # boundary — those genuinely external consumers still get a short-lived presigned URL from
+    # this key directly, since they can't carry this app's own session auth.
     recording_url: Mapped[str | None] = mapped_column(String, nullable=True)
     # Vobiz's own call identifier (place_call()'s response, e.g. request_uuid) — needed to hang
     # up a call programmatically via DELETE /Account/{auth_id}/Call/{call_uuid}/ (see

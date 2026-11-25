@@ -19,6 +19,8 @@ For every entry:
 | 2026-11-24 | tenant_id: the default tenant dropped on 30 tables | Changed columns | d4b8e1f6a307 | APPLIED to `voice_ai_db_develop` on 2026-11-24 |
 | 2026-11-25 | sa_auth_sessions, sa_support_tickets: Super Admin tables, migrations kept here unchanged | New tables (owned by the Super Admin backend) | b5e2a8c1d647, b6f3a9d2e758 | APPLIED to `voice_ai_db_develop` by the Super Admin backend; no change from this repository |
 | 2026-11-25 | tenants.gstin (optional, unique when present) | Changed table | e2a7c4f9b613 | APPLIED to `voice_ai_db_develop` on 2026-11-25 |
+| 2026-11-25 | contacts.pii_encrypted flag; two merge revisions | Changed table, no-op merges | b2b890864ec8, abd46ddcff74, ad6555d6d681 | APPLIED to `voice_ai_db_develop` by the other team (dev_subha); no change from this repository |
+| 2026-11-25 | sa_audit_log: Super Admin audit table, migration kept here unchanged | New table (owned by the Super Admin backend) | c8d1f4a7e925 | APPLIED to `voice_ai_db_develop` on 2026-11-25 |
 
 Context: per-page and per-sub-page access levels (No access, View, Edit). One migration, `backend/alembic/versions/c5f1a7d93e28_pages_sub_pages_access_level.py`, revises `b30c2efd9711` (the head before it). Rehearsed on a throwaway PostgreSQL (build at the old head, write old-style grants, upgrade, check every User's access, check the constraints, downgrade, upgrade again): all checks pass. Applied to `voice_ai_db_develop` on 2026-11-24 at the user's request (no snapshot was confirmed): `alembic upgrade head` from `b30c2efd9711` to `c5f1a7d93e28` in one transaction with a 15 second lock timeout, after checks that the database name, the old version and the absence of the new tables were as expected and that no transaction had been open for more than 60 seconds. It took under a few seconds. Checked afterwards: version `c5f1a7d93e28`; `pages` 15 rows and `sub_pages` 36 rows; `user_page_access` has `sub_page_id` and `level` with the foreign key, unique and level check constraints; the row counts of 16 key tables are unchanged; and, through the real API on a read-only connection, the Admin list, the access catalogue and 15 screen calls answer 200, Users with nothing given get 403, and `dev-tenant` sees only its own two people. Undo, if ever needed: `alembic downgrade -1` (tested on a throwaway database).
 
@@ -186,3 +188,15 @@ Rehearsal (throwaway PostgreSQL built at `b6f3a9d2e758` with two companies and a
 Rollback: `alembic downgrade -1` (drops the index, then the column; any GSTINs entered are lost).
 
 To apply to any other database: only with the user's explicit yes, `alembic upgrade head` in one transaction with a lock timeout, after checking the database name and that its version is `b6f3a9d2e758`, with row counts before and after.
+
+## 7. sa_audit_log (Super Admin table; migration kept here, not ours)
+
+Status: APPLIED to `voice_ai_db_develop` on 2026-11-25 at the user's explicit yes. Migration `c8d1f4a7e925`, revises `ad6555d6d681`. The file is copied byte for byte from `Voice-AI-Super-Admin/backend/alembic/versions`; do not edit it here.
+
+Why it was needed: the Super Admin's "Generate password" call writes an audit row and commits. The table did not exist, so the commit failed and the call returned 500. The password update and the audit row share one transaction, so nothing was stored.
+
+Applied: `alembic upgrade head` from `ad6555d6d681` in one transaction with a 15 second lock timeout, after checks of the database name, the version, the absence of the table and no transaction open longer than 60 seconds. Afterwards: version `c8d1f4a7e925`; the table has 0 rows and 3 indexes (primary key, tenant_id, created_at); row counts of 25 tables and every company row are unchanged; the other `sa_*` tables are untouched.
+
+What one row means: one action the Super Admin took on a company (password generated, password regenerated, status changed). Never holds a password. Columns: `id` varchar(36) primary key; `actor_email` varchar(320); `action` varchar(32) with a check (`password_generated`, `password_regenerated`, `status_changed`); `tenant_id` varchar(36), no foreign key; `old_value`, `new_value` varchar(64) null; `created_at` bigint (epoch). Rollback: `alembic downgrade -1` (drops the table and its history).
+
+Also noted: `b2b890864ec8` (contacts.pii_encrypted) and the two merge revisions came from the dev_subha branch and were already applied to this database before this repository had the files.

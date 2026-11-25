@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import WaveSurfer from "wavesurfer.js";
 import { Activity, Bot, Clock, Pause, Play, User as UserIcon, Volume2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { apiBlobUrl } from "@/lib/api/client";
 import type { CallSessionEvent } from "@/features/calls/api/calls";
 import { useT } from "@/lib/i18n/language-provider";
 
@@ -67,29 +68,45 @@ export function CallTimeline({
   const [duration, setDuration] = useState(durationSec || 0);
   const [selected, setSelected] = useState<CallSessionEvent | null>(null);
 
+  // `url` is this app's own backend path (/api/calls/{id}/recording), not a bare S3 link
+  // (2026-11-24) — fetched here with the usual Authorization header via apiBlobUrl, since a plain
+  // `url:` option on WaveSurfer.create would issue a request with no auth header and 401.
   useEffect(() => {
     if (!waveContainerRef.current) return;
-    const wave = WaveSurfer.create({
-      container: waveContainerRef.current,
-      url,
-      height: 32,
-      barWidth: 2,
-      barGap: 2,
-      barRadius: 2,
-      cursorWidth: 0,
-      waveColor: "rgba(98, 120, 109, 0.35)",
-      progressColor: "#2c9764",
-      normalize: true,
+    let cancelled = false;
+    let blobUrl: string | null = null;
+
+    apiBlobUrl(url).then((resolvedUrl) => {
+      if (cancelled || !waveContainerRef.current) {
+        URL.revokeObjectURL(resolvedUrl);
+        return;
+      }
+      blobUrl = resolvedUrl;
+      const wave = WaveSurfer.create({
+        container: waveContainerRef.current,
+        url: resolvedUrl,
+        height: 32,
+        barWidth: 2,
+        barGap: 2,
+        barRadius: 2,
+        cursorWidth: 0,
+        waveColor: "rgba(98, 120, 109, 0.35)",
+        progressColor: "#2c9764",
+        normalize: true,
+      });
+      waveRef.current = wave;
+      wave.on("ready", (d) => setDuration(d));
+      wave.on("play", () => setPlaying(true));
+      wave.on("pause", () => setPlaying(false));
+      wave.on("finish", () => setPlaying(false));
+      wave.on("timeupdate", (time) => setCurrentTime(time));
     });
-    waveRef.current = wave;
-    wave.on("ready", (d) => setDuration(d));
-    wave.on("play", () => setPlaying(true));
-    wave.on("pause", () => setPlaying(false));
-    wave.on("finish", () => setPlaying(false));
-    wave.on("timeupdate", (time) => setCurrentTime(time));
+
     return () => {
-      wave.destroy();
+      cancelled = true;
+      waveRef.current?.destroy();
       waveRef.current = null;
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);

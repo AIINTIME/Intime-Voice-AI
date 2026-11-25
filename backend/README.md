@@ -18,6 +18,8 @@ cd backend
 cp .env.example .env   # then fill in DATABASE_URL at minimum — see PRD.md §5 for what each var does
 ```
 
+One-time, from the repo root: `pre-commit install` — activates the gitleaks secret-scan hook (`../.pre-commit-config.yaml`) so a real credential can't be committed by accident. Needs `pip install pre-commit` and Docker Desktop running (the hook scans via a Docker image, not a local gitleaks binary).
+
 ## Run
 
 ```bash

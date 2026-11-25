@@ -19,6 +19,7 @@ from app.schemas.evaluator import (
     GradeCallResponse,
     GradedCallSummary,
 )
+from app.services import contact_pii
 from app.services.evaluation import grade_call
 from app.services.tenancy import Context, get_context, get_scoped, require_any_page, scope, stamp_new
 
@@ -139,7 +140,7 @@ def list_results(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Contex
             GradedCallSummary(
                 call_id=call.id,
                 started_at=call.started_at,
-                contact_name=contact.name if contact else None,
+                contact_name=contact_pii.plain_name(contact) if contact else None,
                 overall_pass=bool(evaluation.get("overallPass")),
                 pass_count=int(evaluation.get("passCount") or 0),
                 fail_count=int(evaluation.get("failCount") or 0),

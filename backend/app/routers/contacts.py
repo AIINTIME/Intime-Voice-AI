@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -10,7 +10,10 @@ from app.models.call import Call
 from app.models.contact import Contact, ContactAuditLog
 from app.schemas.contact import ContactCreate, ContactDeleteRequest, ContactListResponse, ContactOut, ContactUpdate
 from app.schemas.contact_detail import ContactDetailOut
+from app.services import pii_crypto
 from app.services.tenancy import Context, get_context, require_any_page, scope, stamp_new
+
+PII_FIELDS = ("name", "phone", "email")
 
 # Every route needs a login and only touches this tenant's contacts (a User: only those assigned to or created by them).
 # Reading contacts is allowed from the screens that show them (calls, campaigns, support); changing them needs the
@@ -45,8 +48,39 @@ def _last_call_map(db: Session, contact_ids: list[uuid.UUID], ctx: Context) -> d
     return {row.contact_id: (row.started_at, row.disposition) for row in rows}
 
 
+def _decrypt_pii_onto(contact: Contact, out: ContactOut) -> None:
+    """The response always shows the real value, regardless of how it's stored."""
+    if not contact.pii_encrypted:
+        return
+    out.name = pii_crypto.decrypt(contact.tenant_id, contact.name)
+    out.phone = pii_crypto.decrypt(contact.tenant_id, contact.phone)
+    out.email = pii_crypto.decrypt(contact.tenant_id, contact.email) if contact.email else None
+
+
+def _reencrypt_pii(contact: Contact, changed_fields: set[str]) -> None:
+    """Keeps pii_encrypted's contract: name/phone/email are either all plain or all ciphertext on
+    a given row, never mixed — a reader only checks the one flag. Call after the new plain values
+    (from a create or update payload) are already set via setattr/the model constructor.
+
+    A row not yet encrypted that has ANY of these fields touched moves ALL THREE together (even
+    the ones this particular write didn't change), since a field this write left alone is still
+    plain text — leaving it that way under pii_encrypted=True would make a future read try to
+    Fernet-decrypt a value that was never encrypted. A row already encrypted only re-encrypts the
+    field(s) this write actually changed; the rest are already correct ciphertext."""
+    touched = changed_fields & set(PII_FIELDS)
+    if not touched:
+        return
+    fields_to_encrypt = set(PII_FIELDS) if not contact.pii_encrypted else touched
+    contact.pii_encrypted = True
+    for field in fields_to_encrypt:
+        value = getattr(contact, field)
+        if value is not None:
+            setattr(contact, field, pii_crypto.encrypt(contact.tenant_id, value))
+
+
 def _to_contact_out(contact: Contact, last_call: tuple[datetime, str] | None) -> ContactOut:
     out = ContactOut.model_validate(contact)
+    _decrypt_pii_onto(contact, out)
     if last_call:
         out.last_call_at, out.last_call_disposition = last_call
     return out
@@ -67,14 +101,30 @@ def list_contacts(
         stmt = stmt.where(Contact.client == client)
     if tag:
         stmt = stmt.where(Contact.tags.any(tag))
+
     if search:
-        like = f"%{search}%"
-        stmt = stmt.where(or_(Contact.name.ilike(like), Contact.phone.ilike(like)))
-
-    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-
-    stmt = stmt.order_by(Contact.updated_at.desc()).offset((page - 1) * page_size).limit(page_size)
-    contacts = db.scalars(stmt).all()
+        # Can't ILIKE name/phone in SQL any more — an encrypted row stores ciphertext there, which
+        # has no relationship to the plaintext search term. Every row this tenant's OTHER (non-PII)
+        # filters already narrowed down to gets decrypted here and filtered in Python instead, then
+        # the filtered list is paginated in memory. Real cost: every filter-matching row is
+        # decrypted on every search request, not just the page shown — fine at today's per-tenant
+        # contact counts; revisit (e.g. a dedicated search index) if a tenant's list gets very large.
+        stmt = stmt.order_by(Contact.updated_at.desc())
+        candidates = db.scalars(stmt).all()
+        needle = search.lower()
+        matching = [
+            c
+            for c in candidates
+            if needle in pii_crypto.decrypt_if_needed(c.tenant_id, c.name, c.pii_encrypted).lower()
+            or needle in pii_crypto.decrypt_if_needed(c.tenant_id, c.phone, c.pii_encrypted).lower()
+        ]
+        total = len(matching)
+        start = (page - 1) * page_size
+        contacts = matching[start : start + page_size]
+    else:
+        total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+        stmt = stmt.order_by(Contact.updated_at.desc()).offset((page - 1) * page_size).limit(page_size)
+        contacts = db.scalars(stmt).all()
 
     last_calls = _last_call_map(db, [c.id for c in contacts], ctx)
 
@@ -97,6 +147,7 @@ def get_contact(contact_id: uuid.UUID, db: Session = Depends(get_db), ctx: Conte
     ).all()
 
     detail = ContactDetailOut.model_validate(contact)
+    _decrypt_pii_onto(contact, detail)
     detail.calls = list(recent_calls)  # type: ignore[assignment]
     return detail
 
@@ -104,10 +155,11 @@ def get_contact(contact_id: uuid.UUID, db: Session = Depends(get_db), ctx: Conte
 @router.post("", response_model=ContactOut, status_code=201, dependencies=_CONTACTS)
 def create_contact(payload: ContactCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     contact = stamp_new(ctx, Contact(**payload.model_dump()))
+    _reencrypt_pii(contact, changed_fields=set(PII_FIELDS))
     db.add(contact)
     db.commit()
     db.refresh(contact)
-    return contact
+    return _to_contact_out(contact, None)
 
 
 @router.patch("/{contact_id}", response_model=ContactOut, dependencies=_CONTACTS)
@@ -116,14 +168,16 @@ def update_contact(contact_id: uuid.UUID, payload: ContactUpdate, db: Session = 
     if not contact:
         raise HTTPException(status_code=404, detail="Contact not found")
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
         if field == "custom_fields" and value is None:
             continue  # the column is NOT NULL; send {} to clear every custom field
         setattr(contact, field, value)
+    _reencrypt_pii(contact, changed_fields=set(updates.keys()))
 
     db.commit()
     db.refresh(contact)
-    return contact
+    return _to_contact_out(contact, None)
 
 
 @router.delete("/{contact_id}", status_code=204, dependencies=_CONTACTS)
