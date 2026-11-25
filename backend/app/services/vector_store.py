@@ -18,20 +18,37 @@ API verified against the installed `pinecone` package (v9.1.0) source, not assum
 """
 
 import logging
+import threading
+import uuid
 
 from pinecone import Pinecone
 
 from app.config import settings
 from app.providers.errors import ProviderNotConfigured
+from app.services import tenant_storage
 
 logger = logging.getLogger("vector_store")
 
 _client: Pinecone | None = None
 _index = None
 
+# One connection per tenant-owned index, keyed by (api key, host) so a changed key or host builds a fresh one.
+_tenant_indexes: dict[tuple[str, str], object] = {}
+_tenant_indexes_lock = threading.Lock()
 
-def _get_index():
+
+def _get_index(tenant_id: uuid.UUID | None = None):
+    """The platform index, or the tenant's own index when that tenant chose its own storage (Settings > Database
+    Setup). A tenant that chose its own storage never falls back to the platform index: if its settings cannot be
+    read, tenant_storage raises TenantStorageError."""
     global _client, _index
+    custom = tenant_storage.get_custom_storage(tenant_id)
+    if custom is not None:
+        key = (custom.pinecone_api_key, custom.pinecone_host)
+        with _tenant_indexes_lock:
+            if key not in _tenant_indexes:
+                _tenant_indexes[key] = Pinecone(api_key=custom.pinecone_api_key).Index(host=custom.pinecone_host)
+            return _tenant_indexes[key]
     if not settings.pinecone_api_key or not settings.pinecone_index_host:
         raise ProviderNotConfigured("pinecone")
     if _index is None:
@@ -40,18 +57,28 @@ def _get_index():
     return _index
 
 
+def _namespace(namespace: str | None, tenant_id: uuid.UUID | None) -> str:
+    """The namespace to use. A tenant's own optional namespace is put in front of the collection's, so the tenant can
+    keep Hi & Hello data apart from anything else in their index."""
+    base = namespace or settings.pinecone_namespace
+    custom = tenant_storage.get_custom_storage(tenant_id)
+    if custom is not None and custom.pinecone_namespace:
+        return f"{custom.pinecone_namespace}-{base}"
+    return base
+
+
 # Pinecone accepts at most 96 text records per upsert_records request when it embeds them itself.
 _UPSERT_BATCH_SIZE = 96
 
 
-def upsert(records: list[dict], namespace: str | None = None) -> None:
+def upsert(records: list[dict], namespace: str | None = None, tenant_id: uuid.UUID | None = None) -> None:
     """Each record must have an `_id` plus a `text` field (and any extra metadata fields, e.g.
     `source`, `chunk_index`, `page`). `text` is renamed to the index's text field and Pinecone
     embeds it server-side. Batches into groups of `_UPSERT_BATCH_SIZE` automatically."""
     if not records:
         return
-    index = _get_index()
-    ns = namespace or settings.pinecone_namespace
+    index = _get_index(tenant_id)
+    ns = _namespace(namespace, tenant_id)
     text_field = settings.pinecone_text_field
     payload = []
     for r in records:
@@ -66,16 +93,16 @@ def upsert(records: list[dict], namespace: str | None = None) -> None:
 _DELETE_BATCH_SIZE = 1000
 
 
-def delete(ids: list[str], namespace: str | None = None) -> None:
+def delete(ids: list[str], namespace: str | None = None, tenant_id: uuid.UUID | None = None) -> None:
     if not ids:
         return
-    index = _get_index()
-    ns = namespace or settings.pinecone_namespace
+    index = _get_index(tenant_id)
+    ns = _namespace(namespace, tenant_id)
     for i in range(0, len(ids), _DELETE_BATCH_SIZE):
         index.delete(ids=ids[i : i + _DELETE_BATCH_SIZE], namespace=ns)
 
 
-def delete_by_prefix(prefix: str, namespace: str | None = None) -> None:
+def delete_by_prefix(prefix: str, namespace: str | None = None, tenant_id: uuid.UUID | None = None) -> None:
     """Delete every record whose id starts with `prefix`.
 
     Chunk ids are derived from the document that owns them (`{document_id}#{chunk_index}` — see
@@ -87,24 +114,26 @@ def delete_by_prefix(prefix: str, namespace: str | None = None) -> None:
     Ids are collected fully before any delete is issued — deleting while still paginating the
     listing would shift the pages underneath us and silently skip chunks.
     """
-    index = _get_index()
-    ns = namespace or settings.pinecone_namespace
+    index = _get_index(tenant_id)
+    ns = _namespace(namespace, tenant_id)
     ids = [vector.id for page in index.list(prefix=prefix, namespace=ns) for vector in page.vectors]
     if not ids:
         return
     logger.info("pinecone.index: deleting %d record(s) with prefix %s", len(ids), prefix)
-    delete(ids, namespace=ns)
+    # `ns` is already the final namespace here, so hand it on as the base without the tenant prefix being applied twice.
+    for i in range(0, len(ids), _DELETE_BATCH_SIZE):
+        index.delete(ids=ids[i : i + _DELETE_BATCH_SIZE], namespace=ns)
 
 
-def search(query: str, top_k: int, namespace: str | None = None) -> list[dict]:
+def search(query: str, top_k: int, namespace: str | None = None, tenant_id: uuid.UUID | None = None) -> list[dict]:
     """Returns [{id, text, source, score}, ...], best match first. Empty for a blank query."""
     if not query.strip():
         return []
 
-    index = _get_index()
+    index = _get_index(tenant_id)
     text_field = settings.pinecone_text_field
     response = index.search(
-        namespace=namespace or settings.pinecone_namespace,
+        namespace=_namespace(namespace, tenant_id),
         top_k=top_k,
         inputs={"text": query},
         fields=[text_field, "source"],

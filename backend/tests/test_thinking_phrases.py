@@ -107,7 +107,7 @@ def _run_search(agent, search_seconds, delay=0.05):
     events: list[str] = []
     session.say.side_effect = lambda *a, **k: events.append("say")
 
-    def fake_search(query, top_k, collection_ids):
+    def fake_search(query, top_k, collection_ids, tenant_id=None):
         time.sleep(search_seconds)
         events.append("search_done")
         return ("kb text",)
@@ -164,7 +164,7 @@ def test_failing_say_does_not_break_the_turn():
     session.say.side_effect = RuntimeError("tts down")
 
     async def go():
-        with patch.object(agent_session, "_cached_kb_search_texts", lambda q, k, c: (time.sleep(0.3) or ("ok",))), \
+        with patch.object(agent_session, "_cached_kb_search_texts", lambda q, k, c, t=None: (time.sleep(0.3) or ("ok",))), \
              patch.object(agent_session.settings, "thinking_phrase_delay_s", 0.05), \
              patch.object(agent_session.settings, "kb_timeout_s", 5.0), \
              patch.object(agent_session.OmniBoundAgent, "session", new_callable=PropertyMock, return_value=session):

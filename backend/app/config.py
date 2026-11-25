@@ -242,6 +242,14 @@ class Settings(BaseSettings):
     pinecone_namespace: str = "__default__"
     # The index's text field (shown on the index's Schema tab in the Pinecone console). Must match it exactly.
     pinecone_text_field: str = "chunk_text"
+
+    # --- Per-tenant storage (Settings > Database Setup, app/services/tenant_storage.py) ---
+    # OFF by default. While off, every Knowledge Base file and search uses the platform S3 bucket and Pinecone index
+    # above, exactly as before, and the Database Setup endpoints refuse changes. Turn on only after the migration has
+    # run and INTEGRATIONS_ENCRYPTION_KEY is set. Turning it off again sends everyone back to the platform storage.
+    tenant_storage_enabled: bool = False
+    # How long the voice worker (a separate process) may keep a tenant's storage settings before reading them again.
+    tenant_storage_cache_seconds: int = 60
     # Largest Knowledge Base file accepted, in MB. Keep it at or below nginx's client_max_body_size for /api/.
     kb_max_upload_mb: int = 20
 

@@ -93,7 +93,7 @@ def get_agent_kb_collection_ids(agent_id: uuid.UUID, call_id: uuid.UUID | None =
 
 
 def retrieve_kb_context(
-    query: str, collection_ids: list[uuid.UUID], call_id: uuid.UUID | None = None
+    query: str, collection_ids: list[uuid.UUID], call_id: uuid.UUID | None = None, tenant_id: uuid.UUID | None = None
 ) -> tuple[str, int]:
     """Returns (prompt_context, chunk_count). Assumes the caller has already resolved (and
     cached, per-call) which collections the agent has attached — see get_agent_kb_collection_ids
@@ -110,7 +110,9 @@ def retrieve_kb_context(
     results: list[dict] = []
     for collection_id in collection_ids:
         try:
-            results.extend(vector_store.search(query, top_k=KB_MAX_CHUNKS_IN_PROMPT, namespace=str(collection_id)))
+            results.extend(
+                vector_store.search(query, top_k=KB_MAX_CHUNKS_IN_PROMPT, namespace=str(collection_id), tenant_id=tenant_id)
+            )
         except Exception:
             logger.exception("[call=%s] KB retrieval failed for collection %s", call_id, collection_id)
 
@@ -121,10 +123,20 @@ def retrieve_kb_context(
     return "Relevant context from the knowledge base:\n" + "\n---\n".join(chunks), len(chunks)
 
 
+def _agent_tenant_id(agent_id: uuid.UUID) -> uuid.UUID | None:
+    """The agent's tenant, so a tenant that chose its own Pinecone index (Settings > Database Setup) is searched there."""
+    db = SessionLocal()
+    try:
+        agent = db.get(Agent, agent_id)
+        return agent.tenant_id if agent is not None else None
+    finally:
+        db.close()
+
+
 def retrieve_kb_context_for_agent(agent_id: uuid.UUID, query: str, call_id: uuid.UUID | None = None) -> tuple[str, int]:
     """Convenience wrapper for single-shot, non-latency-critical callers (e.g. the Test Agent
     chat) that have no per-call CallSession.has_kb to reuse — resolves + retrieves in one call."""
     collection_ids = get_agent_kb_collection_ids(agent_id, call_id)
     if not collection_ids:
         return "", 0
-    return retrieve_kb_context(query, collection_ids, call_id)
+    return retrieve_kb_context(query, collection_ids, call_id, tenant_id=_agent_tenant_id(agent_id))

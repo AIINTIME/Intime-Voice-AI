@@ -40,7 +40,7 @@ def test_save_kb_document_uploads_to_s3_when_configured():
         result = storage.save_kb_document(doc_id, "brochure.pdf", b"file bytes")
 
     mock_key.assert_called_once_with(doc_id, "brochure.pdf")
-    mock_upload.assert_called_once_with("voiceai-kb-documents/key.pdf", b"file bytes")
+    mock_upload.assert_called_once_with("voiceai-kb-documents/key.pdf", b"file bytes", tenant_id=None)
     assert result == "voiceai-kb-documents/key.pdf"
 
 
@@ -58,7 +58,7 @@ def test_delete_kb_document_routes_s3_keys_to_s3(monkeypatch):
     monkeypatch.setattr(storage.settings, "s3_kb_documents_prefix", "voiceai-kb-documents")
     with patch.object(storage.s3_storage, "delete_kb_object") as mock_delete:
         storage.delete_kb_document("voiceai-kb-documents/abc_file.pdf")
-    mock_delete.assert_called_once_with("voiceai-kb-documents/abc_file.pdf")
+    mock_delete.assert_called_once_with("voiceai-kb-documents/abc_file.pdf", tenant_id=None)
 
 
 def test_delete_kb_document_routes_local_paths_to_disk(tmp_path, monkeypatch):

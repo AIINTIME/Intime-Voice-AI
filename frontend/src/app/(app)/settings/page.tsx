@@ -20,6 +20,7 @@ import { useT } from "@/lib/i18n/language-provider";
 export default function SettingsPage() {
   const t = useT();
   const { user } = useAuth();
+  const admin = isAdmin(user);
   return (
     <>
       <TopBar
@@ -31,7 +32,8 @@ export default function SettingsPage() {
           tabs={[
             { label: t("settings.tabs.profile", "Profile"), content: <ProfileTab /> },
             { label: t("settings.tabs.organization", "Organization"), content: <OrganizationTab /> },
-            { label: t("settings.tabs.databaseSetup", "Database Setup"), content: <DatabaseSetupTab /> },
+            // Admin only.
+            ...(admin ? [{ label: t("settings.tabs.databaseSetup", "Database Setup"), content: <DatabaseSetupTab /> }] : []),
             // Only an Admin manages people. The server refuses everyone else too.
             ...(isAdmin(user) ? [{ label: t("settings.tabs.usersAccess", "Users & Access"), content: <UsersAccessTab /> }] : []),
             { label: t("settings.tabs.security", "Security"), content: <SecurityTab /> },
