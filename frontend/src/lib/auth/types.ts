@@ -11,6 +11,11 @@ export interface ConsentState {
   /** From the last acceptance (kept after a withdrawal, to pre-fill the form). */
   organisationName: string | null;
   designation: string | null;
+  /** True when this person has not signed it themselves: their organisation's Admin accepted it and it covers their account
+   *  (a User added by an Admin), so they are not shown the form. */
+  coveredByOrganisation?: boolean;
+  /** True for a User who is NOT covered: the company's Admin has to accept the agreement before this person can use the app. */
+  waitingForAdmin?: boolean;
 }
 
 /** The signed-in person, as returned by the backend (`/api/auth/me`). */
@@ -27,6 +32,9 @@ export interface AuthUser {
   tenant: { id: string; name: string; slug: string };
   /** The page keys this person may open (an Admin: all of them), e.g. "dashboard", "agent_studio". */
   pages: string[];
+  /** What this person may do on each sub-page ("agent_studio.tools": "view" | "edit"); a missing sub-page means No access.
+   *  An Admin gets every sub-page at "edit". Absent when talking to an older backend. */
+  access?: Record<string, "view" | "edit">;
   subscribed: boolean;
   isActive: boolean;
   emailVerified: boolean;
@@ -39,7 +47,7 @@ export interface AuthUser {
   consent?: ConsentState | null;
 }
 
-/** Body of login / register / refresh / change-password responses. */
+/** Body of login / refresh / change-password responses. */
 export interface AuthResponse {
   accessToken: string;
   refreshToken: string;

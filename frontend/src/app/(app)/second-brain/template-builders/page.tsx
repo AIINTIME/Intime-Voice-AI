@@ -25,6 +25,7 @@ import {
   type FlowTemplateCategory,
 } from "@mock/second-brain/second-brain";
 import { useT } from "@/lib/i18n/language-provider";
+import { EditOnly } from "@/lib/auth/use-access";
 
 const categoryLabelMeta: Record<FlowTemplateCategory, { key: string; fallback: string }> = {
   "inbound-admissions": { key: "secondBrain.templateBuilders.category.inboundAdmissions", fallback: "Inbound Admissions" },
@@ -94,11 +95,13 @@ export default function TemplateBuildersPage() {
             <ArrowLeft size={15} /> {t("secondBrain.templateBuilders.backToList", "Back to Template Builders")}
           </button>
           <StatusPill status="neutral">{t(categoryLabelMeta[detail.category].key, categoryLabelMeta[detail.category].fallback)}</StatusPill>
-          <div className="ml-auto">
-            <FuchsiaButton onClick={() => openCreate(detail)} className="text-[15px] px-5 py-2.5 shadow-lg">
-              <Sparkles size={15} /> {t("secondBrain.templateBuilders.createAgentFromTemplate", "Create Agent from Template")}
-            </FuchsiaButton>
-          </div>
+          <EditOnly sub="second_brain.template_builders">
+            <div className="ml-auto">
+              <FuchsiaButton onClick={() => openCreate(detail)} className="text-[15px] px-5 py-2.5 shadow-lg">
+                <Sparkles size={15} /> {t("secondBrain.templateBuilders.createAgentFromTemplate", "Create Agent from Template")}
+              </FuchsiaButton>
+            </div>
+          </EditOnly>
         </ToolbarRow>
 
         {/* Named 100vh exception: the flow canvas owns its own overflow-hidden region, not the outer scroll. */}
@@ -135,11 +138,13 @@ export default function TemplateBuildersPage() {
           onChange={(v) => setCategoryFilter(v as FlowTemplateCategory | "all")}
           options={[{ label: t("secondBrain.templateBuilders.allCategories", "All categories"), value: "all" }, ...flowTemplateCategories.map((c) => ({ label: c.label, value: c.value }))]}
         />
-        <div className="ml-auto">
-          <FuchsiaButton onClick={() => {}}>
-            <Plus size={14} /> {t("secondBrain.templateBuilders.newTemplate", "New Template")}
-          </FuchsiaButton>
-        </div>
+        <EditOnly sub="second_brain.template_builders">
+          <div className="ml-auto">
+            <FuchsiaButton onClick={() => {}}>
+              <Plus size={14} /> {t("secondBrain.templateBuilders.newTemplate", "New Template")}
+            </FuchsiaButton>
+          </div>
+        </EditOnly>
       </ToolbarRow>
 
       <ContentRegion className="px-6 py-4">
@@ -178,16 +183,18 @@ export default function TemplateBuildersPage() {
                 </td>
                 <td className="truncate px-3 py-2.5 text-ink-muted">{fmtRelative(tpl.updatedAt)}</td>
                 <td className="px-3 py-2.5 text-right">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDetail(tpl);
-                      openCreate(tpl);
-                    }}
-                    className="rounded-lg px-2 py-1 text-xs font-medium text-accent-violet-700 transition-colors hover:bg-accent-violet-50"
-                  >
-                    {t("secondBrain.templateBuilders.createAgent", "Create Agent")}
-                  </button>
+                  <EditOnly sub="second_brain.template_builders">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDetail(tpl);
+                        openCreate(tpl);
+                      }}
+                      className="rounded-lg px-2 py-1 text-xs font-medium text-accent-violet-700 transition-colors hover:bg-accent-violet-50"
+                    >
+                      {t("secondBrain.templateBuilders.createAgent", "Create Agent")}
+                    </button>
+                  </EditOnly>
                 </td>
               </tr>
             ))}

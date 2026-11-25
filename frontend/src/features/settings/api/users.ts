@@ -10,16 +10,46 @@ export interface TeamMember {
   role: string;
   roleLabel: string;
   isActive: boolean;
+  /** The page keys that have at least one sub-page open for this person. */
   pages: string[];
+  /** What they may do on each sub-page. An Admin: every sub-page at "edit". */
+  access: AccessMap;
   assignedCount: number;
   lastLoginAt: string | null;
   createdAt: string;
 }
 
+/** {sub_page_key: "view" | "edit"}. A sub-page that is missing means No access. */
+export type AccessMap = Record<string, "view" | "edit">;
+
 export interface PagesInfo {
   pages: string[];
   /** Every page an Admin may switch on for a User. */
   available: string[];
+  access: AccessMap;
+  /** Every sub-page an Admin may give a User. */
+  availableSubPages: string[];
+}
+
+export interface CatalogueSubPage {
+  key: string;
+  name: string;
+  /** Only an Admin can use it; it cannot be given to a User. */
+  adminOnly: boolean;
+  /** False: the screen is mock or local only, so the choice only shows or hides it. */
+  serverEnforced: boolean;
+}
+
+export interface CataloguePage {
+  key: string;
+  name: string;
+  adminOnly: boolean;
+  subPages: CatalogueSubPage[];
+}
+
+/** Every page and sub-page an Admin can give access to (backend: GET /api/users/access-catalogue). */
+export interface AccessCatalogue {
+  pages: CataloguePage[];
 }
 
 export interface AssignedRecord {
@@ -41,6 +71,8 @@ export interface OrganizationInfo {
   status: string;
   userCount: number;
   adminCount: number;
+  /** The domain(s) a User's email must be at (the company's Admins' domains). Empty: any address may be added. */
+  emailDomains: string[];
 }
 
 /** The kinds of record that can be assigned, in the order the screen lists them. Keys match the backend's RESOURCE_TYPES. */
@@ -83,7 +115,7 @@ export async function listMembers(): Promise<TeamMember[]> {
   return (await apiRequest<{ users: TeamMember[] }>("/api/users")).users;
 }
 
-export function createMember(body: { name: string; email: string; password: string; pages: string[] }): Promise<TeamMember> {
+export function createMember(body: { name: string; email: string; password: string; access: AccessMap }): Promise<TeamMember> {
   return apiRequest<TeamMember>("/api/users", json("POST", body));
 }
 
@@ -99,8 +131,13 @@ export function getMemberPages(id: string): Promise<PagesInfo> {
   return apiRequest<PagesInfo>(`/api/users/${id}/pages`);
 }
 
-export function setMemberPages(id: string, pages: string[]): Promise<PagesInfo> {
-  return apiRequest<PagesInfo>(`/api/users/${id}/pages`, json("PUT", { pages }));
+/** Gives the person exactly this access: View or Edit per sub-page; anything left out is No access. */
+export function setMemberAccess(id: string, access: AccessMap): Promise<PagesInfo> {
+  return apiRequest<PagesInfo>(`/api/users/${id}/pages`, json("PUT", { access }));
+}
+
+export function getAccessCatalogue(): Promise<AccessCatalogue> {
+  return apiRequest<AccessCatalogue>("/api/users/access-catalogue");
 }
 
 export async function getMemberAssignments(id: string): Promise<AssignedRecord[]> {

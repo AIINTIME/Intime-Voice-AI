@@ -20,7 +20,7 @@ PII_FIELDS = ("name", "phone", "email")
 # Contacts page.
 router = APIRouter(prefix="/api/contacts", tags=["contacts"], dependencies=[Depends(get_context)])
 _READ = [Depends(require_any_page("contacts", "call_history", "outbound_campaigns", "campaign_results", "customer_support"))]
-_CONTACTS = [Depends(require_any_page("contacts"))]
+_CONTACTS = [Depends(require_any_page("contacts.main"))]
 
 
 def _last_call_map(db: Session, contact_ids: list[uuid.UUID], ctx: Context) -> dict[uuid.UUID, tuple[datetime, str]]:

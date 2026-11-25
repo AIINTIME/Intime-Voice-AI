@@ -52,6 +52,7 @@ import {
   type CampaignContact,
 } from "@/features/calls/api/campaigns";
 import { useT } from "@/lib/i18n/language-provider";
+import { EditOnly, ReadOnlyScope, useAccess } from "@/lib/auth/use-access";
 import { cn } from "@/lib/utils";
 
 const tabs = ["Overview", "Contacts", "Call Log", "Settings"] as const;
@@ -97,6 +98,7 @@ export function CampaignDetailView({
   onDeleted?: (id: string) => void;
 }) {
   const t = useT();
+  const canEditCampaigns = useAccess().canEdit("outbound_campaigns.main");
   const [tab, setTab] = useState<Tab>("Overview");
   const [c, setC] = useState<Campaign>(campaign);
   const [calls, setCalls] = useState<CallRecord[]>([]);
@@ -218,12 +220,12 @@ export function CampaignDetailView({
             <Download size={16} /> {t("calls.campaignDetail.export", "Export CSV")}
           </button>
         )}
-        {c.status === "draft" && (
+        {canEditCampaigns && c.status === "draft" && (
           <button type="button" disabled={busy} onClick={() => run(() => startCampaign(c.id), t("calls.campaignDetail.startFailed", "Couldn't start the campaign."))} className={primaryButtonCls}>
             <Play size={16} /> {t("calls.campaignDetail.start", "Start campaign")}
           </button>
         )}
-        {c.status === "running" && (
+        {canEditCampaigns && c.status === "running" && (
           <button
             type="button"
             disabled={busy}
@@ -233,12 +235,12 @@ export function CampaignDetailView({
             <Pause size={16} /> {t("calls.campaignDetail.pause", "Pause")}
           </button>
         )}
-        {c.status === "paused" && (
+        {canEditCampaigns && c.status === "paused" && (
           <button type="button" disabled={busy} onClick={() => run(() => resumeCampaign(c.id), t("calls.campaignDetail.resumeFailed", "Couldn't resume."))} className={primaryButtonCls}>
             <Play size={16} /> {t("calls.campaignDetail.resume", "Resume")}
           </button>
         )}
-        {(c.status === "running" || c.status === "paused" || c.status === "scheduled") && (
+        {canEditCampaigns && (c.status === "running" || c.status === "paused" || c.status === "scheduled") && (
           <button
             type="button"
             disabled={busy}
@@ -248,7 +250,7 @@ export function CampaignDetailView({
             <Square size={15} /> {t("calls.campaignDetail.stop", "Stop")}
           </button>
         )}
-        {canDelete(c.status) && (
+        {canEditCampaigns && canDelete(c.status) && (
           <button
             type="button"
             disabled={busy}
@@ -598,6 +600,7 @@ function SettingsTab({ c, onSaved }: { c: Campaign; onSaved: (c: Campaign) => vo
       <SettingRow label={t("calls.campaignDetail.timezone", "Timezone")} value={c.timezone} last={!editable} />
 
       {editable ? (
+        <ReadOnlyScope sub="outbound_campaigns.main">
         <div className="flex flex-col gap-3 border-t border-accent-violet-500/10 py-4">
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-[13.5px] text-ink-muted">
@@ -621,17 +624,20 @@ function SettingsTab({ c, onSaved }: { c: Campaign; onSaved: (c: Campaign) => vo
               <input type="number" min={1} value={delay} onChange={(e) => setDelay(Number(e.target.value) || 1)} className={cn(inputCls, "w-24")} />
             </label>
           </div>
-          <div className="flex items-center gap-3">
-            <button type="button" disabled={saving} onClick={save} className={primaryButtonCls}>
-              {saving ? t("common.saving", "Saving…") : t("common.save", "Save")}
-            </button>
-            {msg && (
-              <span role="status" className={cn("text-[13px]", msg.ok ? "text-status-success-text" : "text-status-danger-text")}>
-                {msg.text}
-              </span>
-            )}
-          </div>
+          <EditOnly sub="outbound_campaigns.main">
+            <div className="flex items-center gap-3">
+              <button type="button" disabled={saving} onClick={save} className={primaryButtonCls}>
+                {saving ? t("common.saving", "Saving…") : t("common.save", "Save")}
+              </button>
+              {msg && (
+                <span role="status" className={cn("text-[13px]", msg.ok ? "text-status-success-text" : "text-status-danger-text")}>
+                  {msg.text}
+                </span>
+              )}
+            </div>
+          </EditOnly>
         </div>
+        </ReadOnlyScope>
       ) : (
         <>
           <SettingRow label={t("calls.campaignDetail.callingHoursSetting", "Calling Hours")} value={`${c.windowStart} – ${c.windowEnd}`} />

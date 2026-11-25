@@ -19,7 +19,7 @@ export function authErrorMessage(e: unknown, fallback = "Something went wrong. P
   return fallback;
 }
 
-/** Login / register aren't authenticated yet, so they bypass `apiRequest` (no token to attach, no refresh-on-401). */
+/** Login and sign-up aren't authenticated yet, so they bypass `apiRequest` (no token to attach, no refresh-on-401). */
 async function post<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     method: "POST",
@@ -36,10 +36,17 @@ export async function login(tenant: string, email: string, password: string): Pr
   return res.user;
 }
 
-export async function register(tenant: string, name: string, email: string, password: string): Promise<AuthUser> {
-  const res = await post<AuthResponse>("/api/auth/register", { tenant, name, email, password });
-  saveSession(sessionFromResponse(res));
-  return res.user;
+/** What company sign-up answers: the company exists but is on verification, so there is no session. */
+export interface RegisterResult {
+  /** The company's status: "onboarding" (shown as "On verification"). */
+  status: string;
+  company: string;
+  message: string;
+}
+
+/** Signs up a company and its first account, an Admin. Nobody can log in until the Super Admin activates the company. */
+export async function registerCompany(companyName: string, name: string, email: string, password: string): Promise<RegisterResult> {
+  return post<RegisterResult>("/api/auth/register", { companyName, name, email, password });
 }
 
 /** Signs out on this device at once, and tells the server to revoke the refresh token in the background

@@ -1,6 +1,20 @@
 import { API_BASE_URL } from "@/lib/api/base-url";
 import { getAccessToken, refreshSession } from "@/lib/auth/session";
 
+/** Sent on `window` when the server refuses a request because the company's Admin has not accepted the agreement. */
+export const CONSENT_REQUIRED_EVENT = "hh:consent-required";
+
+function announceIfConsentRequired(res: Response): void {
+  if (res.status !== 403 || typeof window === "undefined") return;
+  res
+    .clone()
+    .json()
+    .then((body: { detail?: { code?: string } }) => {
+      if (body?.detail?.code === "consent_required") window.dispatchEvent(new Event(CONSENT_REQUIRED_EVENT));
+    })
+    .catch(() => undefined); // not JSON: an ordinary 403
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -24,6 +38,7 @@ export async function authFetch(url: string, init: RequestInit = {}): Promise<Re
     const fresh = await refreshSession();
     if (fresh) res = await send(fresh.accessToken);
   }
+  announceIfConsentRequired(res);
   return res;
 }
 

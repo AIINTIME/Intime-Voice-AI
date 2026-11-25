@@ -26,6 +26,7 @@ import { fmtDateTime } from "@mock/calls/calls";
 import { listContacts, deleteContact, type Contact } from "@/features/calls/api/contacts";
 import { PageLoader } from "@/components/ui/loader";
 import { useT } from "@/lib/i18n/language-provider";
+import { useAccess } from "@/lib/auth/use-access";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 10;
@@ -56,6 +57,10 @@ async function fetchAllContacts(): Promise<Contact[]> {
 
 export default function ContactsPage() {
   const t = useT();
+  const { canEdit } = useAccess();
+  const canEditContacts = canEdit("contacts.main");
+  // Schedule Calls posts to the scheduled-calls route, so it needs Edit on both sub-pages. Row selection only exists for it.
+  const canSchedule = canEditContacts && canEdit("call_history.bulk_and_scheduled");
   const [search, setSearch] = useState("");
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -178,14 +183,16 @@ export default function ContactsPage() {
         subtitle={t("calls.contacts.subtitle", "Manage your contacts and view their call history.")}
         icon={<ContactIcon size={24} />}
         actions={
-          <>
-            <button type="button" onClick={() => setImportOpen(true)} className={cn(headerButtonCls, "h-11 px-4 text-[13.5px]")}>
-              <UploadCloud size={16} /> {t("calls.contacts.importCsv", "Import CSV")}
-            </button>
-            <button type="button" onClick={() => setAddContactOpen(true)} className={cn(headerPrimaryButtonCls, "h-11 px-5 text-[13.5px]")}>
-              <UserPlus size={16} /> {t("calls.contacts.addContact", "Add Contact")}
-            </button>
-          </>
+          canEditContacts ? (
+            <>
+              <button type="button" onClick={() => setImportOpen(true)} className={cn(headerButtonCls, "h-11 px-4 text-[13.5px]")}>
+                <UploadCloud size={16} /> {t("calls.contacts.importCsv", "Import CSV")}
+              </button>
+              <button type="button" onClick={() => setAddContactOpen(true)} className={cn(headerPrimaryButtonCls, "h-11 px-5 text-[13.5px]")}>
+                <UserPlus size={16} /> {t("calls.contacts.addContact", "Add Contact")}
+              </button>
+            </>
+          ) : undefined
         }
       />
 
@@ -214,7 +221,7 @@ export default function ContactsPage() {
             />
           </div>
 
-          {selectedIds.length > 0 && (
+          {canSchedule && selectedIds.length > 0 && (
             <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-[14px] border border-accent-violet-500/25 bg-accent-violet-500/10 px-4 py-2.5">
               <span className="text-[13.5px] font-semibold text-accent-violet-600">
                 {selectedIds.length} {t("calls.contacts.selected", "selected")}
@@ -253,13 +260,17 @@ export default function ContactsPage() {
                   className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#345746]"
                   style={{ gridTemplateColumns: cols }}
                 >
-                  <input
-                    type="checkbox"
-                    checked={allChecked}
-                    onChange={toggleAllOnPage}
-                    aria-label={t("calls.contacts.selectAll", "Select all on this page")}
-                    className="h-4 w-4 rounded accent-accent-blue-500"
-                  />
+                  {canSchedule ? (
+                    <input
+                      type="checkbox"
+                      checked={allChecked}
+                      onChange={toggleAllOnPage}
+                      aria-label={t("calls.contacts.selectAll", "Select all on this page")}
+                      className="h-4 w-4 rounded accent-accent-blue-500"
+                    />
+                  ) : (
+                    <span />
+                  )}
                   <span className="pl-[52px]">{t("calls.contacts.columns.name", "Name")}</span>
                   <span>{t("calls.contacts.columns.phone", "Phone")}</span>
                   <span>{t("calls.contacts.columns.tags", "Tags")}</span>
@@ -282,13 +293,17 @@ export default function ContactsPage() {
                           className="grid items-center gap-3 border-b border-accent-violet-500/[0.07] px-4 py-3 transition-colors hover:bg-white/55"
                           style={{ gridTemplateColumns: cols }}
                         >
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.includes(c.id)}
-                            onChange={() => toggleOne(c.id)}
-                            aria-label={`${t("calls.contacts.select", "Select")} ${c.name}`}
-                            className="h-4 w-4 rounded accent-accent-blue-500"
-                          />
+                          {canSchedule ? (
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.includes(c.id)}
+                              onChange={() => toggleOne(c.id)}
+                              aria-label={`${t("calls.contacts.select", "Select")} ${c.name}`}
+                              className="h-4 w-4 rounded accent-accent-blue-500"
+                            />
+                          ) : (
+                            <span />
+                          )}
                           <button type="button" onClick={() => setActiveContact(c)} className="flex min-w-0 items-center gap-3 text-left">
                             <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-bold", avatarTone(c.name))}>{initials(c.name)}</span>
                             <span className="truncate text-[14px] font-bold text-ink" title={c.name}>
@@ -310,24 +325,28 @@ export default function ContactsPage() {
                           </div>
                           <span className="truncate text-[13.5px] text-ink-muted">{c.lastCallAt ? fmtDateTime(c.lastCallAt) : "—"}</span>
                           <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setEditContact(c)}
-                              aria-label={t("common.edit", "Edit")}
-                              title={t("common.edit", "Edit")}
-                              className={cn(rowIconButtonCls, "border-accent-violet-500/25 bg-accent-violet-500/10 text-accent-violet-600 hover:bg-accent-violet-500/20")}
-                            >
-                              <Pencil size={15} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(c)}
-                              aria-label={t("common.delete", "Delete")}
-                              title={t("common.delete", "Delete")}
-                              className={cn(rowIconButtonCls, "border-[#ef4444]/55 bg-[#ef4444]/10 text-[#dc2626] hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white hover:shadow-[0_8px_18px_rgba(239,68,68,0.32)]")}
-                            >
-                              <Trash2 size={15} />
-                            </button>
+                            {canEditContacts && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditContact(c)}
+                                  aria-label={t("common.edit", "Edit")}
+                                  title={t("common.edit", "Edit")}
+                                  className={cn(rowIconButtonCls, "border-accent-violet-500/25 bg-accent-violet-500/10 text-accent-violet-600 hover:bg-accent-violet-500/20")}
+                                >
+                                  <Pencil size={15} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(c)}
+                                  aria-label={t("common.delete", "Delete")}
+                                  title={t("common.delete", "Delete")}
+                                  className={cn(rowIconButtonCls, "border-[#ef4444]/55 bg-[#ef4444]/10 text-[#dc2626] hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white hover:shadow-[0_8px_18px_rgba(239,68,68,0.32)]")}
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>

@@ -24,14 +24,14 @@ from app.schemas.knowledge import (
 from app.services import storage, vector_store
 from app.services.chunking import chunk_text
 from app.services.kb_retrieval import search_collection
-from app.services.tenancy import Context, get_context, get_scoped, require_page, scope, stamp_new
+from app.services.tenancy import Context, get_context, get_scoped, require_access, scope, stamp_new
 from app.services.text_extraction import UnreadableFile, UnsupportedFileType, extract_pages
 
 logger = logging.getLogger("knowledge")
 
 # Agent Studio page. Every route needs a login and the page; collections and their documents are this tenant's, and a
 # User only gets the collections assigned to or created by them (documents follow their collection).
-router = APIRouter(prefix="/api/kb", tags=["knowledge-base"], dependencies=[Depends(require_page("agent_studio"))])
+router = APIRouter(prefix="/api/kb", tags=["knowledge-base"], dependencies=[Depends(require_access(read=("agent_studio.knowledge_base", "agent_studio.agents"), write=("agent_studio.knowledge_base",)))])
 
 
 def _store_error(action: str, exc: Exception) -> HTTPException:

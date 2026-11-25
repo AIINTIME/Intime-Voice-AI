@@ -13,6 +13,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { NewTicketModal, type RelatedOption } from "@/features/support/components/new-ticket-modal";
 import { TicketDetailView } from "@/features/support/components/ticket-detail";
 import { useT } from "@/lib/i18n/language-provider";
+import { EditOnly } from "@/lib/auth/use-access";
 import { listCalls } from "@/features/calls/api/calls";
 import { listAgents } from "@/features/agent-studio/api/agents";
 import { getTicket, listTickets, type TicketDetail, type TicketListResponse } from "@/features/support/api/support";
@@ -230,11 +231,13 @@ export default function CustomerSupportPage() {
           options={[{ label: t("campaigns.customerSupport.filters.allAssignees", "All Assignees"), value: "all" }, ...assignees.map((m) => ({ label: m, value: m }))]}
         />
         <ToolbarSearch value={search} onChange={setSearch} placeholder={t("campaigns.customerSupport.searchPlaceholder", "Search subject or #number…")} />
-        <div className="ml-auto">
-          <SlateButton onClick={openNew}>
-            <Plus size={15} /> {t("campaigns.customerSupport.newTicket", "New Ticket")}
-          </SlateButton>
-        </div>
+        <EditOnly sub="customer_support.main">
+          <div className="ml-auto">
+            <SlateButton onClick={openNew}>
+              <Plus size={15} /> {t("campaigns.customerSupport.newTicket", "New Ticket")}
+            </SlateButton>
+          </div>
+        </EditOnly>
       </ToolbarRow>
 
       {notice && (

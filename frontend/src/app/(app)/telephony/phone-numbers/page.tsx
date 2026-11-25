@@ -31,11 +31,16 @@ import {
 import { PageLoader } from "@/components/ui/loader";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
+import { EditOnly, useAccess } from "@/lib/auth/use-access";
 
 type StatusFilter = "all" | "enabled" | "disabled";
 
 export default function PhoneNumbersPage() {
   const t = useT();
+  const { canView, canEdit } = useAccess();
+  const canViewMapping = canView("telephony.agent_mapping");
+  const canEditMapping = canEdit("telephony.agent_mapping");
+  const canEditNumbers = canEdit("telephony.phone_numbers");
   const [numbers, setNumbers] = useState<PhoneNumberRecord[]>([]);
   const [rules, setRules] = useState<AgentRoutingRuleRecord[]>([]);
   const [agents, setAgents] = useState<AgentRecord[]>([]);
@@ -56,11 +61,15 @@ export default function PhoneNumbersPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   function reload() {
-    return Promise.all([listPhoneNumbers(), listAgentRoutingRules(), listAgents({ pageSize: 100 })])
-      .then(([nums, rls, agentsRes]) => {
+    return Promise.all([
+      listPhoneNumbers(),
+      canViewMapping ? listAgentRoutingRules() : Promise.resolve([] as AgentRoutingRuleRecord[]),
+      canEditMapping ? listAgents({ pageSize: 100 }).then((res) => res.agents) : Promise.resolve([] as AgentRecord[]),
+    ])
+      .then(([nums, rls, agentList]) => {
         setNumbers(nums);
         setRules(rls);
-        setAgents(agentsRes.agents);
+        setAgents(agentList);
         setLoadError(null);
       })
       .catch(() => {
@@ -72,7 +81,9 @@ export default function PhoneNumbersPage() {
 
   useEffect(() => {
     void reload();
-  }, []);
+    // reload only needs to run again when what this person may see changes (the mapping fetches depend on it)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canViewMapping, canEditMapping]);
 
   /** The agent a number is "assigned to": its enabled inbound handler, else any mapped agent. */
   const assignedAgent = (numberId: string) => {
@@ -208,12 +219,14 @@ export default function PhoneNumbersPage() {
               </div>
             </div>
 
-            <button type="button" onClick={() => setAddOpen(true)} className={cn(primaryButtonCls, "h-12 w-full")}>
-              <Plus size={16} /> {t("telephony.phoneNumbers.addNumber", "Add Phone Number")}
-            </button>
-            <button type="button" onClick={() => setBuyOpen(true)} className={cn(glassButtonCls, "h-12 w-full")}>
-              <ShoppingCart size={16} /> {t("telephony.phoneNumbers.buyNumbers", "Buy Phone Numbers")}
-            </button>
+            <EditOnly sub="telephony.phone_numbers">
+              <button type="button" onClick={() => setAddOpen(true)} className={cn(primaryButtonCls, "h-12 w-full")}>
+                <Plus size={16} /> {t("telephony.phoneNumbers.addNumber", "Add Phone Number")}
+              </button>
+              <button type="button" onClick={() => setBuyOpen(true)} className={cn(glassButtonCls, "h-12 w-full")}>
+                <ShoppingCart size={16} /> {t("telephony.phoneNumbers.buyNumbers", "Buy Phone Numbers")}
+              </button>
+            </EditOnly>
             {buyWarning && (
               <p role="status" className="rounded-[12px] border border-status-warning/30 bg-status-warning/10 px-3 py-2 text-[12.5px] text-status-warning-text">
                 {buyWarning}
@@ -292,22 +305,24 @@ export default function PhoneNumbersPage() {
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
-                    <button type="button" onClick={() => setEditOpen(true)} className={glassButtonCls}>
-                      <Pencil size={15} /> {t("common.edit", "Edit")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteOpen(true)}
-                      aria-label={t("common.delete", "Delete")}
-                      title={t("common.delete", "Delete")}
-                      className={dangerIconButtonCls}
-                    >
-                      <Trash2 size={17} />
-                    </button>
+                    <EditOnly sub="telephony.phone_numbers">
+                      <button type="button" onClick={() => setEditOpen(true)} className={glassButtonCls}>
+                        <Pencil size={15} /> {t("common.edit", "Edit")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteOpen(true)}
+                        aria-label={t("common.delete", "Delete")}
+                        title={t("common.delete", "Delete")}
+                        className={dangerIconButtonCls}
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    </EditOnly>
                     <div className="flex items-center gap-2.5">
                       <Switch
                         checked={selected.enabled}
-                        disabled={togglingId === selected.id}
+                        disabled={togglingId === selected.id || !canEditNumbers}
                         onChange={(v) => handleToggle(selected, v)}
                         label={t("telephony.phoneNumbers.active", "Active")}
                       />
@@ -318,48 +333,54 @@ export default function PhoneNumbersPage() {
                   </div>
                 </header>
 
-                <nav className="flex flex-wrap items-center gap-2" role="tablist">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected="true"
-                    className="flex h-10 items-center rounded-xl border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_10px_22px_rgba(41,123,85,0.32)]"
-                  >
-                    {t("telephony.phoneNumbers.tabMapping", "Agent Mapping")}
-                  </button>
-                </nav>
+                {canViewMapping && (
+                  <>
+                  <nav className="flex flex-wrap items-center gap-2" role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected="true"
+                      className="flex h-10 items-center rounded-xl border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_10px_22px_rgba(41,123,85,0.32)]"
+                    >
+                      {t("telephony.phoneNumbers.tabMapping", "Agent Mapping")}
+                    </button>
+                  </nav>
 
-                <div className="flex min-h-0 flex-1 flex-col gap-4 rounded-[18px] border border-white bg-white/35 p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <h3 className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink">
-                          {t("telephony.phoneNumbers.mappedAgents", "Mapped Agents")}
-                        </h3>
-                        <p className="mt-0.5 text-[13px] text-ink-muted">
-                          {t("telephony.phoneNumbers.mappedHint", "Assign this phone number to agents for inbound or outbound calls.")}
-                        </p>
+                  <div className="flex min-h-0 flex-1 flex-col gap-4 rounded-[18px] border border-white bg-white/35 p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <h3 className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink">
+                            {t("telephony.phoneNumbers.mappedAgents", "Mapped Agents")}
+                          </h3>
+                          <p className="mt-0.5 text-[13px] text-ink-muted">
+                            {t("telephony.phoneNumbers.mappedHint", "Assign this phone number to agents for inbound or outbound calls.")}
+                          </p>
+                        </div>
+                        <EditOnly sub="telephony.agent_mapping">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingRule(null);
+                              setRuleModalOpen(true);
+                            }}
+                            className={primaryButtonCls}
+                          >
+                            <Plus size={16} /> {t("telephony.phoneNumbers.addMapping", "Add Mapping")}
+                          </button>
+                        </EditOnly>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingRule(null);
+                      <MappingTable
+                        rules={selectedRules}
+                        emptyHint={t("telephony.phoneNumbers.noMappings", "No agents are mapped to this number yet — add a mapping to let an agent handle its calls.")}
+                        onEdit={(rule) => {
+                          setEditingRule(rule);
                           setRuleModalOpen(true);
                         }}
-                        className={primaryButtonCls}
-                      >
-                        <Plus size={16} /> {t("telephony.phoneNumbers.addMapping", "Add Mapping")}
-                      </button>
-                    </div>
-                    <MappingTable
-                      rules={selectedRules}
-                      emptyHint={t("telephony.phoneNumbers.noMappings", "No agents are mapped to this number yet — add a mapping to let an agent handle its calls.")}
-                      onEdit={(rule) => {
-                        setEditingRule(rule);
-                        setRuleModalOpen(true);
-                      }}
-                      onDelete={handleDeleteRule}
-                    />
-                </div>
+                        onDelete={handleDeleteRule}
+                      />
+                  </div>
+                  </>
+                )}
               </>
             ) : (
               <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">

@@ -8,24 +8,25 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { FormField, Select, TextInput, Toggle } from "@/features/settings/components/form-field";
 import { SaveButton, SettingsSection } from "@/features/settings/components/settings-section";
 import { SettingsTable, SettingsTableCell, SettingsTableRow } from "@/features/settings/components/settings-table";
+import { AccessTree } from "@/features/settings/components/access-tree";
 import {
-  PAGE_LABELS,
   RESOURCE_TYPES,
   createMember,
   errorMessage,
+  getAccessCatalogue,
   getMemberPages,
+  getOrganization,
   listMembers,
   listRecordOptions,
   resetMemberPassword,
-  setMemberPages,
+  setMemberAccess,
   setRecordAssignees,
   updateMember,
+  type AccessCatalogue,
+  type AccessMap,
   type RecordOption,
   type TeamMember,
 } from "@/features/settings/api/users";
-
-/** The pages an Admin can switch on for a User (everything except Developers), in sidebar order. */
-const GRANTABLE = Object.keys(PAGE_LABELS).filter((k) => k !== "developers");
 
 const COLUMNS = [
   { key: "name", label: "Person", width: "30%" },
@@ -36,21 +37,6 @@ const COLUMNS = [
   { key: "login", label: "Last sign-in", width: "20%" },
 ];
 
-function PageChecks({ selected, onChange }: { selected: string[]; onChange: (pages: string[]) => void }) {
-  const toggle = (key: string) =>
-    onChange(selected.includes(key) ? selected.filter((k) => k !== key) : GRANTABLE.filter((k) => k === key || selected.includes(k)));
-  return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-      {GRANTABLE.map((key) => (
-        <label key={key} className="flex cursor-pointer items-center gap-2 text-sm text-ink">
-          <input type="checkbox" checked={selected.includes(key)} onChange={() => toggle(key)} className="h-4 w-4 accent-[#1b4d35]" />
-          {PAGE_LABELS[key]}
-        </label>
-      ))}
-    </div>
-  );
-}
-
 function Banner({ tone, children }: { tone: "error" | "ok"; children: React.ReactNode }) {
   return (
     <p className={`rounded-lg px-3 py-2 text-xs ${tone === "error" ? "bg-status-danger-bg text-status-danger-text" : "bg-status-success-bg text-status-success-text"}`}>
@@ -59,11 +45,11 @@ function Banner({ tone, children }: { tone: "error" | "ok"; children: React.Reac
   );
 }
 
-function AddUserModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
+function AddUserModal({ open, onClose, onCreated, catalogue, emailDomains }: { open: boolean; onClose: () => void; onCreated: () => void; catalogue: AccessCatalogue | null; emailDomains: string[] }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [pages, setPages] = useState<string[]>([]);
+  const [access, setAccess] = useState<AccessMap>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,11 +57,11 @@ function AddUserModal({ open, onClose, onCreated }: { open: boolean; onClose: ()
     setBusy(true);
     setError(null);
     try {
-      await createMember({ name, email, password, pages });
+      await createMember({ name, email, password, access });
       setName("");
       setEmail("");
       setPassword("");
-      setPages([]);
+      setAccess({});
       onCreated();
       onClose();
     } catch (err) {
@@ -113,31 +99,31 @@ function AddUserModal({ open, onClose, onCreated }: { open: boolean; onClose: ()
         <FormField label="Name">
           <TextInput value={name} onChange={setName} />
         </FormField>
-        <FormField label="Email">
+        <FormField label="Email" hint={emailDomains.length ? `Their own address, at your company's domain: ${emailDomains.map((d) => "@" + d).join(" or ")}.` : "Their own address. Each person needs a different email."}>
           <TextInput value={email} onChange={setEmail} type="email" />
         </FormField>
         <FormField label="Temporary password" hint="At least 8 characters. Share it with them yourself; they can change it after signing in.">
           <TextInput value={password} onChange={setPassword} type="password" />
         </FormField>
-        <FormField label="Pages they can open" hint="You can change this at any time. Records are assigned separately, after you add them.">
-          <PageChecks selected={pages} onChange={setPages} />
+        <FormField label="What they can do" hint="No access, View or Edit for each page. You can change this at any time. Records are assigned separately, after you add them.">
+          <AccessTree catalogue={catalogue} value={access} onChange={setAccess} />
         </FormField>
       </div>
     </Modal>
   );
 }
 
-function MemberDrawer({ member, onClose, onChanged }: { member: TeamMember | null; onClose: () => void; onChanged: () => void }) {
+function MemberDrawer({ member, onClose, onChanged, catalogue }: { member: TeamMember | null; onClose: () => void; onChanged: () => void; catalogue: AccessCatalogue | null }) {
   return (
     <Drawer open={!!member} onClose={onClose} title={member?.name ?? ""} subtitle={member?.email} width="w-[560px]">
       {/* keyed so the form state resets for each person */}
-      {member && <MemberDetail key={member.id} member={member} onChanged={onChanged} />}
+      {member && <MemberDetail key={member.id} member={member} onChanged={onChanged} catalogue={catalogue} />}
     </Drawer>
   );
 }
 
-function MemberDetail({ member, onChanged }: { member: TeamMember; onChanged: () => void }) {
-  const [pages, setPages] = useState<string[]>(member.pages);
+function MemberDetail({ member, onChanged, catalogue }: { member: TeamMember; onChanged: () => void; catalogue: AccessCatalogue | null }) {
+  const [access, setAccess] = useState<AccessMap>(member.access ?? {});
   const [active, setActive] = useState(member.isActive);
   const [password, setPassword] = useState("");
   const [note, setNote] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
@@ -151,7 +137,7 @@ function MemberDetail({ member, onChanged }: { member: TeamMember; onChanged: ()
   useEffect(() => {
     let alive = true;
     getMemberPages(member.id)
-      .then((info) => alive && setPages(info.pages))
+      .then((info) => alive && setAccess(info.access))
       .catch(() => undefined);
     return () => {
       alive = false;
@@ -174,8 +160,8 @@ function MemberDetail({ member, onChanged }: { member: TeamMember; onChanged: ()
 
   const savePages = async () => {
     try {
-      const info = await setMemberPages(member.id, pages);
-      setPages(info.pages);
+      const info = await setMemberAccess(member.id, access);
+      setAccess(info.access);
       setSavedPages(true);
       setTimeout(() => setSavedPages(false), 2500);
       onChanged();
@@ -248,14 +234,16 @@ function MemberDetail({ member, onChanged }: { member: TeamMember; onChanged: ()
       </section>
 
       <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h4 className="text-sm font-semibold text-ink">Pages</h4>
-            <p className="text-xs text-ink-muted">The pages they can open.</p>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h4 className="text-sm font-semibold text-ink">Access</h4>
+            <p className="text-xs text-ink-muted">No access, View or Edit for each page. Edit includes View and running things (calls, campaigns, tests).</p>
           </div>
-          <SaveButton onClick={savePages} saved={savedPages} label="Save pages" savedLabel="Saved" />
+          <div className="shrink-0 [&_button]:whitespace-nowrap">
+            <SaveButton onClick={savePages} saved={savedPages} label="Save access" savedLabel="Saved" />
+          </div>
         </div>
-        <PageChecks selected={pages} onChange={setPages} />
+        <AccessTree catalogue={catalogue} value={access} onChange={setAccess} />
       </section>
 
       <section className="flex flex-col gap-3">
@@ -287,6 +275,8 @@ function MemberDetail({ member, onChanged }: { member: TeamMember; onChanged: ()
 
 export function UsersAccessTab() {
   const [members, setMembers] = useState<TeamMember[] | null>(null);
+  const [catalogue, setCatalogue] = useState<AccessCatalogue | null>(null);
+  const [emailDomains, setEmailDomains] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -305,6 +295,12 @@ export function UsersAccessTab() {
     listMembers()
       .then((list) => alive && setMembers(list))
       .catch((err) => alive && setError(errorMessage(err, "Could not load the users.")));
+    getAccessCatalogue()
+      .then((c) => alive && setCatalogue(c))
+      .catch((err) => alive && setError(errorMessage(err, "Could not load the list of pages.")));
+    getOrganization()
+      .then((o) => alive && setEmailDomains(o.emailDomains ?? []))
+      .catch(() => undefined); // the hint is optional: the server still refuses a wrong address
     return () => {
       alive = false;
     };
@@ -315,7 +311,7 @@ export function UsersAccessTab() {
   return (
     <SettingsSection
       title="Users & Access"
-      description="Add people to your organization, choose the pages they can open, and give them the records they work on."
+      description="Add people to your organization, choose what they can do on each page (No access, View or Edit), and give them the records they work on."
       action={
         <button
           type="button"
@@ -350,7 +346,7 @@ export function UsersAccessTab() {
                   </button>
                 </SettingsTableCell>
                 <SettingsTableCell>{m.roleLabel}</SettingsTableCell>
-                <SettingsTableCell muted>{isAdmin ? "All" : `${m.pages.length} of ${GRANTABLE.length}`}</SettingsTableCell>
+                <SettingsTableCell muted>{isAdmin ? "All" : m.pages.length === 1 ? "1 page" : `${m.pages.length} pages`}</SettingsTableCell>
                 <SettingsTableCell muted>{isAdmin ? "All" : m.assignedCount}</SettingsTableCell>
                 <SettingsTableCell>
                   <StatusPill status={m.isActive ? "success" : "neutral"}>
@@ -368,8 +364,8 @@ export function UsersAccessTab() {
         </SettingsTable>
       )}
 
-      <AddUserModal open={adding} onClose={() => setAdding(false)} onCreated={reload} />
-      <MemberDrawer member={open} onClose={() => setOpenId(null)} onChanged={reload} />
+      <AddUserModal open={adding} onClose={() => setAdding(false)} onCreated={reload} catalogue={catalogue} emailDomains={emailDomains} />
+      <MemberDrawer member={open} onClose={() => setOpenId(null)} onChanged={reload} catalogue={catalogue} />
     </SettingsSection>
   );
 }

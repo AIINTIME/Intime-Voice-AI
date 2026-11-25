@@ -16,3 +16,6 @@ dev_related_docs/
 # Local ad-hoc gitleaks scans (`gitleaks detect ... --report-path=...`) — CI runs its own
 # incremental scan on every push (see .github/workflows/ci-cd.yml), this is just scratch output.
 .gitleaks-report.json
+
+# Holds live credentials for a dev-branch deploy — never committed.
+.env.dev.deploy

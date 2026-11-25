@@ -38,7 +38,7 @@ from app.services.tenancy import Context, get_context, require_any_page, scope
 # sees the whole tenant, a User only the calls of agents assigned to or created by them. The notification feed in the top bar
 # is shown on every screen, so it only needs a login and any page.
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"], dependencies=[Depends(get_context)])
-_DASHBOARD = [Depends(require_any_page("dashboard"))]
+_DASHBOARD = [Depends(require_any_page("dashboard.main"))]
 _ANY_PAGE = [Depends(require_any_page(*PAGE_KEYS))]
 
 

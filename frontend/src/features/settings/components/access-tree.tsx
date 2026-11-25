@@ -1,0 +1,148 @@
+"use client";
+
+import { useState } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import type { AccessCatalogue, AccessMap, CataloguePage } from "@/features/settings/api/users";
+import { cn } from "@/lib/utils";
+
+type Choice = "none" | "view" | "edit";
+
+const CHOICES: { value: Choice; label: string }[] = [
+  { value: "none", label: "No access" },
+  { value: "view", label: "View" },
+  { value: "edit", label: "Edit" },
+];
+
+/** Three choices for one page or sub-page. Edit includes View (and the actions: placing calls, starting campaigns, tests). */
+function Segmented({
+  value,
+  onChange,
+  label,
+}: {
+  /** null = the sub-pages differ (only for a page with several). */
+  value: Choice | null;
+  onChange: (next: Choice) => void;
+  label: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex shrink-0 overflow-hidden rounded-lg bg-base shadow-neu-pressed">
+      {CHOICES.map((c) => {
+        const on = value === c.value;
+        return (
+          <button
+            key={c.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(c.value)}
+            className={cn(
+              "px-2.5 py-1 text-xs font-medium transition-colors",
+              on ? (c.value === "none" ? "bg-ink/10 text-ink" : "bg-gradient-settings text-white shadow-neu-raised-sm") : "text-ink-muted hover:text-ink",
+            )}
+          >
+            {c.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const levelOf = (value: AccessMap, key: string): Choice => value[key] ?? "none";
+
+function withLevel(value: AccessMap, keys: string[], next: Choice): AccessMap {
+  const out = { ...value };
+  for (const key of keys) {
+    if (next === "none") delete out[key];
+    else out[key] = next;
+  }
+  return out;
+}
+
+function PageRow({ page, value, onChange }: { page: CataloguePage; value: AccessMap; onChange: (next: AccessMap) => void }) {
+  const subs = page.subPages.filter((s) => !s.adminOnly);
+  const [open, setOpen] = useState(false);
+  if (subs.length === 0) return null;
+  const keys = subs.map((s) => s.key);
+  const levels = new Set(keys.map((k) => levelOf(value, k)));
+  const shared: Choice | null = levels.size === 1 ? [...levels][0] : null;
+
+  // A page with a single sub-page is one row with one control.
+  if (subs.length === 1) {
+    const sub = subs[0];
+    return (
+      <li className="flex items-center justify-between gap-3 py-1.5">
+        <span className="min-w-0 truncate text-sm text-ink">
+          {page.name}
+          {!sub.serverEnforced && <ScreenOnly />}
+        </span>
+        <Segmented value={levelOf(value, sub.key)} onChange={(next) => onChange(withLevel(value, keys, next))} label={page.name} />
+      </li>
+    );
+  }
+
+  return (
+    <li className="py-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="flex min-w-0 items-center gap-1 text-left text-sm text-ink"
+        >
+          {open ? <ChevronDown size={14} className="shrink-0" /> : <ChevronRight size={14} className="shrink-0" />}
+          <span className="truncate">{page.name}</span>
+          {shared === null && <span className="ml-1 shrink-0 rounded bg-ink/10 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">Custom</span>}
+        </button>
+        <Segmented value={shared} onChange={(next) => onChange(withLevel(value, keys, next))} label={`${page.name}: all`} />
+      </div>
+      {open && (
+        <ul className="ml-5 mt-1 flex flex-col gap-0.5 border-l border-ink/10 pl-3">
+          {subs.map((sub) => (
+            <li key={sub.key} className="flex items-center justify-between gap-3 py-1">
+              <span className="min-w-0 truncate text-sm text-ink-muted">
+                {sub.name}
+                {!sub.serverEnforced && <ScreenOnly />}
+              </span>
+              <Segmented value={levelOf(value, sub.key)} onChange={(next) => onChange(withLevel(value, [sub.key], next))} label={`${page.name}: ${sub.name}`} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+function ScreenOnly() {
+  return (
+    <span
+      className="ml-1.5 rounded bg-ink/5 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted"
+      title="This screen has no server data yet, so the choice only shows or hides it."
+    >
+      screen only
+    </span>
+  );
+}
+
+/** What an Admin can give a User: No access, View or Edit per page, and per sub-page inside the pages that have several.
+ *  Choosing on a page sets all its sub-pages; a sub-page can then be changed on its own. Admin-only areas are not listed. */
+export function AccessTree({
+  catalogue,
+  value,
+  onChange,
+}: {
+  catalogue: AccessCatalogue | null;
+  value: AccessMap;
+  onChange: (next: AccessMap) => void;
+}) {
+  if (!catalogue) return <p className="text-xs text-ink-muted">Loading...</p>;
+  return (
+    <ul className="flex max-h-[26rem] flex-col divide-y divide-ink/5 overflow-y-auto pr-1 scrollbar-thin">
+      {catalogue.pages
+        .filter((p) => !p.adminOnly)
+        .map((page) => (
+          <PageRow key={page.key} page={page} value={value} onChange={onChange} />
+        ))}
+    </ul>
+  );
+}

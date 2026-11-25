@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, CONSENT_REQUIRED_EVENT } from "@/lib/api/client";
 import * as authApi from "@/lib/auth/api";
 import { onSessionChange, readSession } from "@/lib/auth/session";
 import type { AuthUser } from "@/lib/auth/types";
@@ -18,8 +18,6 @@ interface AuthContextValue {
   status: AuthStatus;
   user: AuthUser | null;
   login: (tenant: string, email: string, password: string) => Promise<AuthUser>;
-  /** Creates an account and signs in as it. */
-  register: (tenant: string, name: string, email: string, password: string) => Promise<AuthUser>;
   /** Signs out and goes to the landing page. */
   logout: () => void;
   /** Replace the cached user after an edit (profile name, password change, ...). */
@@ -68,6 +66,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [attempt]);
 
+  // The server refused a request because the company's Admin has not accepted the agreement: read who this person is again, so the
+  // app shows the "waiting for your Admin" screen. (At most once every few seconds, however many requests were refused.)
+  const lastConsentCheck = useRef(0);
+  useEffect(() => {
+    const onConsentRequired = () => {
+      const now = Date.now();
+      if (now - lastConsentCheck.current < 5000) return;
+      lastConsentCheck.current = now;
+      setStatus("loading");
+      setAttempt((n) => n + 1);
+    };
+    window.addEventListener(CONSENT_REQUIRED_EVENT, onConsentRequired);
+    return () => window.removeEventListener(CONSENT_REQUIRED_EVENT, onConsentRequired);
+  }, []);
+
   // Signed out elsewhere (another tab, or the refresh token was rejected): drop to the login page.
   useEffect(
     () =>
@@ -82,13 +95,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (tenant: string, email: string, password: string) => {
     const me = await authApi.login(tenant, email, password);
-    setUserState(me);
-    setStatus("authenticated");
-    return me;
-  }, []);
-
-  const register = useCallback(async (tenant: string, name: string, email: string, password: string) => {
-    const me = await authApi.register(tenant, name, email, password);
     setUserState(me);
     setStatus("authenticated");
     return me;
@@ -112,8 +118,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user, login, register, logout, setUser, reload }),
-    [status, user, login, register, logout, setUser, reload],
+    () => ({ status, user, login, logout, setUser, reload }),
+    [status, user, login, logout, setUser, reload],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

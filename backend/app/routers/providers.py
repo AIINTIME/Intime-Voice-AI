@@ -12,7 +12,7 @@ from app.services.tenancy import require_page
 logger = logging.getLogger("providers")
 
 # Agent Studio page: these call paid providers on the platform's keys, so they need a login and the page.
-router = APIRouter(prefix="/api/providers", tags=["providers"], dependencies=[Depends(require_page("agent_studio"))])
+router = APIRouter(prefix="/api/providers", tags=["providers"], dependencies=[Depends(require_page("agent_studio.agents"))])
 
 
 @router.get("", response_model=ProviderCatalogResponse)

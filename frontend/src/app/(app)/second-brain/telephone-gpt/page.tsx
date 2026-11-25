@@ -16,6 +16,7 @@ import {
 } from "@mock/second-brain/second-brain";
 import { useT } from "@/lib/i18n/language-provider";
 import { useAuth } from "@/lib/auth/auth-context";
+import { EditOnly, ReadOnlyScope } from "@/lib/auth/use-access";
 
 const citationIcon: Record<CitationSourceType, typeof FileText> = {
   "kb-doc": FileText,
@@ -94,6 +95,7 @@ function PatchProposalCard({
         </div>
       </div>
       {patch.status === "pending" && (
+        <ReadOnlyScope sub="second_brain.telephone_gpt">
         <div className="mt-3.5 flex items-center gap-2.5">
           <button
             onClick={() => onSend(message.id)}
@@ -108,6 +110,7 @@ function PatchProposalCard({
             {t("secondBrain.telephoneGpt.discard", "Discard")}
           </button>
         </div>
+        </ReadOnlyScope>
       )}
     </div>
   );
@@ -295,6 +298,7 @@ export default function TelephoneGptPage() {
               <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">
                 {t("secondBrain.telephoneGpt.conversations", "Conversations")}
               </h2>
+              <EditOnly sub="second_brain.telephone_gpt">
               <button
                 type="button"
                 onClick={handleNewChat}
@@ -302,6 +306,7 @@ export default function TelephoneGptPage() {
               >
                 <Plus size={16} /> {t("secondBrain.telephoneGpt.newChat", "New Chat")}
               </button>
+              </EditOnly>
             </div>
 
             <label className="glass-pill flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
@@ -359,11 +364,13 @@ export default function TelephoneGptPage() {
                               </div>
                               <p className="mt-0.5 truncate text-[12.5px] text-ink-muted">{preview(th)}</p>
                             </div>
-                            <ThreadMenu
-                              label={t("secondBrain.telephoneGpt.moreOptions", "More options")}
-                              deleteLabel={t("secondBrain.telephoneGpt.deleteChat", "Delete chat")}
-                              onDelete={() => handleDeleteThread(th.id)}
-                            />
+                            <EditOnly sub="second_brain.telephone_gpt">
+                              <ThreadMenu
+                                label={t("secondBrain.telephoneGpt.moreOptions", "More options")}
+                                deleteLabel={t("secondBrain.telephoneGpt.deleteChat", "Delete chat")}
+                                onDelete={() => handleDeleteThread(th.id)}
+                              />
+                            </EditOnly>
                           </div>
                         </li>
                       );
@@ -440,6 +447,7 @@ export default function TelephoneGptPage() {
             </div>
 
             {/* ---- composer (lives in the chat column) ---- */}
+        <ReadOnlyScope sub="second_brain.telephone_gpt">
         <div className="flex shrink-0 items-center gap-3 border-t border-accent-violet-500/10 p-3">
           <input
             value={draft}
@@ -459,6 +467,7 @@ export default function TelephoneGptPage() {
             <Send size={19} />
           </button>
         </div>
+        </ReadOnlyScope>
           </section>
       </div>
 

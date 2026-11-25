@@ -15,7 +15,9 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from app.config import settings  # noqa: E402
 from app.database import get_db  # noqa: E402
-from app.models.access import PAGE_KEYS, ResourceAssignment, UserPageAccess  # noqa: E402
+from app.models.access import PAGE_KEYS, Page, ResourceAssignment, SubPage, UserPageAccess  # noqa: E402
+from app.models.catalogue import sub_page_id  # noqa: E402
+from app.services.catalogue import seed_catalogue  # noqa: E402
 from app.models.api_key import ApiKey  # noqa: E402
 from app.models.call import Call  # noqa: E402
 from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
@@ -33,7 +35,6 @@ GENERIC = "Invalid tenant, email or password."
 @pytest.fixture(autouse=True)
 def _secret(monkeypatch):
     monkeypatch.setattr(settings, "jwt_secret", "x" * 48)
-    monkeypatch.setattr(settings, "allow_signup", True)
 
 
 def _user(db, email, tenant_id, role="user"):
@@ -44,7 +45,7 @@ def _user(db, email, tenant_id, role="user"):
 def db():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     md = MetaData()
-    for table in (Tenant.__table__, User.__table__, UserPageAccess.__table__, ResourceAssignment.__table__,
+    for table in (Tenant.__table__, User.__table__, Page.__table__, SubPage.__table__, UserPageAccess.__table__, ResourceAssignment.__table__,
                   AuthIdentity.__table__, RefreshToken.__table__, Tool.__table__):
         copy = table.to_metadata(md)
         for col in copy.columns:
@@ -56,6 +57,7 @@ def db():
                     col.server_default = DefaultClause(text(arg.replace("::uuid", "")))
     md.create_all(engine)
     with sessionmaker(bind=engine)() as s:
+        seed_catalogue(s)
         s.add_all([
             Tenant(id=A, name="Intime IT Services", slug="intime-it-services", status="active"),
             Tenant(id=B, name="Acme Corp", slug="acme-corp", status="active"),
@@ -171,8 +173,8 @@ def test_every_kind_of_login_failure_gives_the_same_answer(client):
     attempts = [
         _login(client, "ann@x.com", tenant="no-such-company"),  # unknown tenant
         _login(client, "ann@x.com", tenant="acme-corp"),  # a real tenant, but not this person's
-        _login(client, "cat@x.com", tenant="onboarding-co"),  # tenant is onboarding
-        _login(client, "dan@x.com", tenant="suspended-co"),  # tenant is suspended
+        _login(client, "cat@x.com", tenant="onboarding-co", password="wrong password"),  # tenant is onboarding, wrong password
+        _login(client, "dan@x.com", tenant="suspended-co", password="wrong password"),  # tenant is suspended, wrong password
         _login(client, "ann@x.com", password="wrong password"),
         _login(client, "ghost@x.com"),
     ]
@@ -181,8 +183,12 @@ def test_every_kind_of_login_failure_gives_the_same_answer(client):
 
 
 def test_a_tenant_that_is_not_active_cannot_log_in_even_with_the_right_password(client):
-    assert _login(client, "cat@x.com", "onboarding-co").status_code == 401
-    assert _login(client, "dan@x.com", "suspended-co").status_code == 401
+    # the right password proves they know the company exists, so they are told why (and get no session)
+    on_verification = _login(client, "cat@x.com", "onboarding-co")
+    assert on_verification.status_code == 403 and "on verification" in on_verification.json()["detail"]
+    inactive = _login(client, "dan@x.com", "suspended-co")
+    assert inactive.status_code == 403 and "inactive" in inactive.json()["detail"]
+    assert "accessToken" not in on_verification.json() and "accessToken" not in inactive.json()
 
 
 def test_the_tenant_field_is_required(client):
@@ -207,22 +213,14 @@ def test_an_open_session_ends_when_the_tenant_is_suspended(client, db):
     assert client.get("/api/auth/me", headers=headers).status_code == 200
 
 
-# ---------- sign-up ----------
+# ---------- people are added to a company by its Admin ----------
 
-def test_sign_up_joins_the_named_tenant_as_a_user_with_no_pages(client, db):
-    r = client.post("/api/auth/register", json={"tenant": "Acme Corp", "name": "New", "email": "new@x.com", "password": PW})
-    assert r.status_code == 201
-    user = r.json()["user"]
+def test_a_person_added_for_a_tenant_joins_it_as_a_user_with_no_pages(client, db):
+    _user(db, "new@x.com", B)  # what Users & Access does for an Admin of tenant B
+    db.commit()
+    user = _login(client, "new@x.com", "Acme Corp").json()["user"]
     assert user["role"] == "user" and user["tenant"]["slug"] == "acme-corp" and user["pages"] == []
     assert db.scalar(select(User.tenant_id).where(User.email == "new@x.com")) == B
-
-
-@pytest.mark.parametrize("tenant", ["no-such-company", "Onboarding Co", "suspended-co"])
-def test_sign_up_into_an_unknown_or_inactive_tenant_is_refused_the_same_way(client, db, tenant):
-    r = client.post("/api/auth/register", json={"tenant": tenant, "name": "New", "email": "new@x.com", "password": PW})
-    assert r.status_code == 422
-    assert r.json()["detail"] == "We could not create the account. Check the details and try again."
-    assert db.scalar(select(User).where(User.email == "new@x.com")) is None
 
 
 # ---------- /me and pages ----------
@@ -234,11 +232,13 @@ def test_an_admin_has_every_page(client):
 
 def test_a_user_has_only_the_pages_an_admin_switched_on_in_sidebar_order(client, db):
     ann = _uid(db, "ann@x.com")
-    for key in ("settings", "contacts", "dashboard", "no_such_page"):
-        db.add(UserPageAccess(tenant_id=A, user_id=ann, page_key=key))
+    for key in ("settings.billing_usage", "contacts.main", "dashboard.main", "developers.api_keys"):
+        db.add(UserPageAccess(tenant_id=A, user_id=ann, sub_page_id=sub_page_id(key), level="edit"))
     db.commit()
     me = client.get("/api/auth/me", headers=_headers(client, "ann@x.com")).json()
-    assert me["pages"] == ["dashboard", "contacts", "settings"]  # sidebar order; the unknown key is dropped
+    # sidebar order; the Admin-only Developers sub-page can never be given, even by a row that was written by hand
+    assert me["pages"] == ["dashboard", "contacts", "settings"]
+    assert me["access"] == {"settings.billing_usage": "edit", "contacts.main": "edit", "dashboard.main": "edit"}
     assert client.get("/api/auth/me", headers=_headers(client, "bob@x.com")).json()["pages"] == []
 
 
@@ -247,7 +247,7 @@ def test_a_user_has_only_the_pages_an_admin_switched_on_in_sidebar_order(client,
 def test_a_page_route_needs_a_login_and_the_page(client, db):
     assert client.get("/t/contacts-page").status_code == 401
     assert client.get("/t/contacts-page", headers=_headers(client, "ann@x.com")).status_code == 403
-    db.add(UserPageAccess(tenant_id=A, user_id=_uid(db, "ann@x.com"), page_key="contacts"))
+    db.add(UserPageAccess(tenant_id=A, user_id=_uid(db, "ann@x.com"), sub_page_id=sub_page_id("contacts.main"), level="edit"))
     db.commit()
     assert client.get("/t/contacts-page", headers=_headers(client, "ann@x.com")).json() == {"tenant": "intime-it-services"}
     assert client.get("/t/contacts-page", headers=_headers(client, "admin.a@x.com")).status_code == 200

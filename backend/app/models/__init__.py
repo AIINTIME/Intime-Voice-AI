@@ -1,5 +1,5 @@
 from app.models.tenant import Tenant
-from app.models.access import ResourceAssignment, UserPageAccess
+from app.models.access import Page, ResourceAssignment, SubPage, UserPageAccess
 from app.models.contact import Contact, ContactAuditLog
 from app.models.agent import Agent
 from app.models.agent_routing_rule import AgentRoutingRule
@@ -26,6 +26,8 @@ from app import tenant_guard  # noqa: E402,F401  (registers the tenant safety ne
 
 __all__ = [
     "Tenant",
+    "Page",
+    "SubPage",
     "UserPageAccess",
     "ResourceAssignment",
     "AgentRoutingRule",

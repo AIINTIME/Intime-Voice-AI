@@ -29,6 +29,7 @@ import {
 import { extractErrorDetail } from "@/features/telephony/components/telephony-ui";
 import { PageLoader } from "@/components/ui/loader";
 import { cn } from "@/lib/utils";
+import { EditOnly, ReadOnlyScope } from "@/lib/auth/use-access";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
@@ -291,11 +292,13 @@ export default function IntegrationsPage() {
       />
 
       <ToolbarRow>
-        <div className="ml-auto">
-          <BlueButton onClick={openNew}>
-            <Plus size={15} /> {t("integrations.page.connectExternal", "Connect External")}
-          </BlueButton>
-        </div>
+        <EditOnly sub="integrations.main">
+          <div className="ml-auto">
+            <BlueButton onClick={openNew}>
+              <Plus size={15} /> {t("integrations.page.connectExternal", "Connect External")}
+            </BlueButton>
+          </div>
+        </EditOnly>
       </ToolbarRow>
 
       <ContentRegion className="p-6">
@@ -353,21 +356,23 @@ export default function IntegrationsPage() {
                         >
                           <History size={13} />
                         </button>
-                        <button
-                          onClick={() => handleTest(i.id)}
-                          disabled={testingId === i.id}
-                          title={t("integrations.page.test", "Send test event")}
-                          className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600"
-                        >
-                          <RefreshCw size={13} className={testingId === i.id ? "animate-spin" : ""} />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(i.id)}
-                          title={t("common.delete", "Delete")}
-                          className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text"
-                        >
-                          <Trash2 size={13} />
-                        </button>
+                        <EditOnly sub="integrations.main">
+                          <button
+                            onClick={() => handleTest(i.id)}
+                            disabled={testingId === i.id}
+                            title={t("integrations.page.test", "Send test event")}
+                            className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600"
+                          >
+                            <RefreshCw size={13} className={testingId === i.id ? "animate-spin" : ""} />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(i.id)}
+                            title={t("common.delete", "Delete")}
+                            className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </EditOnly>
                       </div>
                       {testResult?.id === i.id && (
                         <p className={`mt-1 text-xs ${testResult.ok ? "text-status-success-text" : "text-status-danger-text"}`}>
@@ -402,12 +407,15 @@ export default function IntegrationsPage() {
             >
               {t("common.cancel", "Cancel")}
             </button>
-            <BlueButton disabled={!canSave || saving} onClick={handleSave}>
-              {saving ? t("common.saving", "Saving...") : t("common.save", "Save")}
-            </BlueButton>
+            <EditOnly sub="integrations.main">
+              <BlueButton disabled={!canSave || saving} onClick={handleSave}>
+                {saving ? t("common.saving", "Saving...") : t("common.save", "Save")}
+              </BlueButton>
+            </EditOnly>
           </>
         }
       >
+        <ReadOnlyScope sub="integrations.main">
         <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3.5 md:grid-cols-2 lg:grid-cols-3">
           <Field
             label={t("integrations.page.type", "Type")}
@@ -529,39 +537,41 @@ export default function IntegrationsPage() {
           </Field>
 
           {isWebhook && editingRecord?.signingSecret && (
-            <Field
-              className="md:col-span-2 lg:col-span-3"
-              label={t("integrations.page.signingSecret", "Signing secret")}
-              hint={t(
-                "integrations.page.signingSecretHint",
-                "Every request carries an X-Omnibound-Signature header (HMAC-SHA256 of the timestamp and body with this secret). Verify it so only we can trigger your workflow."
-              )}
-            >
-              <div className="flex items-center gap-2">
-                <input
-                  readOnly
-                  value={secretVisible ? editingRecord.signingSecret : "•".repeat(24)}
-                  className={cn(inputCls, "flex-1 font-mono text-xs")}
-                  onFocus={(e) => e.currentTarget.select()}
-                />
-                <button
-                  type="button"
-                  onClick={() => setSecretVisible((v) => !v)}
-                  title={secretVisible ? t("integrations.page.hideSecret", "Hide") : t("integrations.page.revealSecret", "Reveal")}
-                  className="rounded-lg p-2 text-ink-muted hover:bg-ink/5"
-                >
-                  {secretVisible ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => copySecret(editingRecord.signingSecret ?? "")}
-                  title={t("integrations.page.copySecret", "Copy")}
-                  className="rounded-lg p-2 text-ink-muted hover:bg-ink/5"
-                >
-                  {copied ? <Check size={15} className="text-status-success" /> : <Copy size={15} />}
-                </button>
-              </div>
-            </Field>
+            <EditOnly sub="integrations.main">
+              <Field
+                className="md:col-span-2 lg:col-span-3"
+                label={t("integrations.page.signingSecret", "Signing secret")}
+                hint={t(
+                  "integrations.page.signingSecretHint",
+                  "Every request carries an X-Omnibound-Signature header (HMAC-SHA256 of the timestamp and body with this secret). Verify it so only we can trigger your workflow."
+                )}
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    readOnly
+                    value={secretVisible ? editingRecord.signingSecret : "•".repeat(24)}
+                    className={cn(inputCls, "flex-1 font-mono text-xs")}
+                    onFocus={(e) => e.currentTarget.select()}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setSecretVisible((v) => !v)}
+                    title={secretVisible ? t("integrations.page.hideSecret", "Hide") : t("integrations.page.revealSecret", "Reveal")}
+                    className="rounded-lg p-2 text-ink-muted hover:bg-ink/5"
+                  >
+                    {secretVisible ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => copySecret(editingRecord.signingSecret ?? "")}
+                    title={t("integrations.page.copySecret", "Copy")}
+                    className="rounded-lg p-2 text-ink-muted hover:bg-ink/5"
+                  >
+                    {copied ? <Check size={15} className="text-status-success" /> : <Copy size={15} />}
+                  </button>
+                </div>
+              </Field>
+            </EditOnly>
           )}
 
           {saveError && (
@@ -570,6 +580,7 @@ export default function IntegrationsPage() {
             </p>
           )}
         </div>
+        </ReadOnlyScope>
       </Modal>
 
       {/* ---- delivery log ---- */}
@@ -605,6 +616,7 @@ export default function IntegrationsPage() {
                     <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", STATUS_STYLES[d.status])}>{d.status}</span>
                     <span className="ml-auto text-[11.5px] text-ink-muted">{fmtDate(d.createdAt)} UTC</span>
                     {d.status !== "success" && (
+                      <EditOnly sub="integrations.main">
                       <button
                         onClick={() => handleRetry(d.id)}
                         disabled={retryingId === d.id}
@@ -613,6 +625,7 @@ export default function IntegrationsPage() {
                       >
                         <RotateCcw size={13} className={retryingId === d.id ? "animate-spin" : ""} />
                       </button>
+                      </EditOnly>
                     )}
                   </div>
                   <p className="mt-1 text-xs text-ink-muted">

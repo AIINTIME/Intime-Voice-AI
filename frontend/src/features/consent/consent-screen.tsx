@@ -33,7 +33,7 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor: string; c
  */
 export function ConsentScreen() {
   const { user, setUser, logout } = useAuth();
-  const [organisation, setOrganisation] = useState(user?.consent?.organisationName ?? "");
+  const [organisation, setOrganisation] = useState(user?.consent?.organisationName ?? user?.tenant?.name ?? "");
   const [designation, setDesignation] = useState(user?.consent?.designation ?? "");
   const [agree, setAgree] = useState(false);
   const [submitting, setSubmitting] = useState(false);

@@ -4,19 +4,19 @@ import { cn } from "@/lib/utils";
 import { TopBar } from "@/components/layout/top-bar";
 import { SectionTabs } from "@/components/layout/section-tabs";
 import { useT } from "@/lib/i18n/language-provider";
+import { useAccess } from "@/lib/auth/use-access";
 
 export function SecondBrainSubTabs() {
   const t = useT();
-  return (
-    <SectionTabs
-      tabs={[
-        { label: t("secondBrain.shell.tabs.telephoneGpt", "Telephone GPT"), href: "/second-brain/telephone-gpt" },
-        { label: t("secondBrain.shell.tabs.promptBuilder", "Prompt Builder"), href: "/second-brain/prompt-builder" },
-        { label: t("secondBrain.shell.tabs.personaBuilder", "Persona Builder"), href: "/second-brain/persona-builder" },
-        { label: t("secondBrain.shell.tabs.templateBuilders", "Template Builders"), href: "/second-brain/template-builders" },
-      ]}
-    />
-  );
+  const { canView } = useAccess();
+  // Each tab is a sub-page an Admin gives access to; only the ones this person may open are shown.
+  const tabs = [
+    { sub: "second_brain.telephone_gpt", label: t("secondBrain.shell.tabs.telephoneGpt", "Telephone GPT"), href: "/second-brain/telephone-gpt" },
+    { sub: "second_brain.prompt_builder", label: t("secondBrain.shell.tabs.promptBuilder", "Prompt Builder"), href: "/second-brain/prompt-builder" },
+    { sub: "second_brain.persona_builder", label: t("secondBrain.shell.tabs.personaBuilder", "Persona Builder"), href: "/second-brain/persona-builder" },
+    { sub: "second_brain.template_builders", label: t("secondBrain.shell.tabs.templateBuilders", "Template Builders"), href: "/second-brain/template-builders" },
+  ].filter((tab) => canView(tab.sub));
+  return <SectionTabs tabs={tabs.map(({ label, href }) => ({ label, href }))} />;
 }
 
 export function SecondBrainPageHeader({
