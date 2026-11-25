@@ -18,6 +18,7 @@ import uuid
 import boto3
 
 from app.config import settings
+from app.services import tenant_storage
 
 logger = logging.getLogger("s3_storage")
 
@@ -53,20 +54,37 @@ def kb_document_object_key(document_id: uuid.UUID, filename: str) -> str:
     return f"{settings.s3_kb_documents_prefix}/{document_id}_{safe_name}"
 
 
-def upload_kb_document(object_key: str, data: bytes) -> None:
+def kb_uses_tenant_storage(tenant_id: uuid.UUID | None) -> bool:
+    """True when this tenant chose its own AWS bucket (Settings > Database Setup). Knowledge Base files only: recordings,
+    ticket attachments and the greeting cache always stay on the platform bucket."""
+    return tenant_storage.get_custom_storage(tenant_id) is not None
+
+
+def _kb_client_and_bucket(tenant_id: uuid.UUID | None):
+    custom = tenant_storage.get_custom_storage(tenant_id)
+    if custom is not None:
+        return tenant_storage._s3_client(custom), custom.s3_bucket
+    return _client(), settings.s3_bucket
+
+
+def upload_kb_document(object_key: str, data: bytes, *, tenant_id: uuid.UUID | None = None) -> None:
     """Raises on failure (unlike the recording/presign helpers below) — a KB upload's caller
     (app/routers/knowledge.py::upload_document) already wraps extraction/chunking/embedding in its
     own try/except that marks the document "failed" and re-raises, so letting this propagate
-    reuses that same real error handling instead of silently pretending the upload succeeded."""
-    _client().put_object(Bucket=settings.s3_bucket, Key=object_key, Body=data)
+    reuses that same real error handling instead of silently pretending the upload succeeded.
+
+    With a tenant that chose its own storage, the file goes to the tenant's bucket, never ours."""
+    client, bucket = _kb_client_and_bucket(tenant_id)
+    client.put_object(Bucket=bucket, Key=object_key, Body=data)
 
 
-def delete_kb_object(object_key: str) -> None:
+def delete_kb_object(object_key: str, *, tenant_id: uuid.UUID | None = None) -> None:
     """Best-effort — matches the "log and continue, never fail the request" posture already used
     for this same document's Pinecone-side delete, right next to every call site of this
     function (app/routers/knowledge.py)."""
     try:
-        _client().delete_object(Bucket=settings.s3_bucket, Key=object_key)
+        client, bucket = _kb_client_and_bucket(tenant_id)
+        client.delete_object(Bucket=bucket, Key=object_key)
     except Exception:
         logger.exception("S3_KB_DOCUMENT_DELETE_FAILED key=%s", object_key)
 

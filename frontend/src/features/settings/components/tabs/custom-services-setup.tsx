@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import {
   Check,
   CheckCircle2,
   ChevronDown,
+  CircleAlert,
   Cylinder,
   Eye,
   EyeOff,
@@ -22,6 +23,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
+import { saveCustomStorage, testStorage, type CustomStorageInput, type ServiceCheck, type StorageSettings } from "@/features/settings/api/storage";
+import { errorMessage } from "@/features/settings/api/users";
 import styles from "./custom-services-setup.module.css";
 
 export interface CustomServicesConfiguration {
@@ -141,33 +144,50 @@ function ConfigurationField({
   );
 }
 
-export function CustomServicesSetup({ value, onChange }: {
+/** Which secret each form field is, as the backend names them in `secretFieldsSet`. */
+const SECRET_NAMES: Partial<Record<FieldName, string>> = {
+  accessKeyId: "aws_access_key_id",
+  secretAccessKey: "aws_secret_access_key",
+  apiKey: "pinecone_api_key",
+};
+
+type Checks = { aws: ServiceCheck | null; pinecone: ServiceCheck | null };
+type Notice = { kind: "ok" | "error"; text: string } | null;
+
+export function CustomServicesSetup({ value, onChange, enabled, saved: savedSettings, onSaved }: {
   value: CustomServicesConfiguration;
   onChange: (configuration: CustomServicesConfiguration) => void;
+  /** False while the server switch is off: the form is shown but cannot be used. */
+  enabled: boolean;
+  /** What the server already holds (never the secrets), or null before it has loaded. */
+  saved: StorageSettings | null;
+  onSaved: (settings: StorageSettings) => void;
 }) {
   const t = useT();
   const formRef = useRef<HTMLFormElement>(null);
-  const actionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState<"test" | "save" | null>(null);
   const [saved, setSaved] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<Notice>(null);
+  const [checks, setChecks] = useState<Checks>({ aws: null, pinecone: null });
 
-  useEffect(() => () => {
-    if (actionTimer.current !== null) clearTimeout(actionTimer.current);
-  }, []);
+  const isSaved = (name: FieldName) => {
+    const secret = SECRET_NAMES[name];
+    return Boolean(secret && savedSettings?.secretFieldsSet.includes(secret));
+  };
 
   const changeField = (name: FieldName, next: string) => {
     onChange({ ...value, [name]: next });
     setErrors((current) => ({ ...current, [name]: undefined }));
     setSaved(false);
-    setNotice("");
+    setNotice(null);
+    setChecks({ aws: null, pinecone: null });
   };
 
   const validate = () => {
     const nextErrors: FieldErrors = {};
     for (const name of Object.keys(value) as FieldName[]) {
-      if (name !== "namespace" && !value[name].trim()) {
+      if (name !== "namespace" && !value[name].trim() && !isSaved(name)) {
         nextErrors[name] = t("settings.customServices.required", "This field is required.");
       }
     }
@@ -185,38 +205,98 @@ export function CustomServicesSetup({ value, onChange }: {
     const firstError = (Object.keys(nextErrors) as FieldName[])[0];
     if (firstError) {
       (formRef.current?.elements.namedItem(firstError) as HTMLElement | null)?.focus();
-      setNotice("");
+      setNotice(null);
       return false;
     }
     return true;
   };
 
-  const runAction = (action: "test" | "save") => {
-    if (busy || !validate()) return;
+  const toInput = (): CustomStorageInput => ({
+    awsAccessKeyId: value.accessKeyId.trim(),
+    awsSecretAccessKey: value.secretAccessKey.trim(),
+    awsRegion: value.region,
+    s3Bucket: value.bucketName.trim(),
+    pineconeApiKey: value.apiKey.trim(),
+    pineconeHost: value.host.trim(),
+    pineconeIndexName: value.indexName.trim(),
+    pineconeNamespace: value.namespace.trim() || null,
+  });
+
+  const runAction = async (action: "test" | "save") => {
+    if (busy || !enabled || !validate()) return;
     setBusy(action);
-    setNotice("");
-    // Frontend preview only: no credentials are sent or persisted to browser storage.
-    actionTimer.current = setTimeout(() => {
-      setBusy(null);
-      if (action === "save") {
-        setSaved(true);
-        setNotice(t("settings.customServices.saved", "Changes saved for this session."));
+    setNotice(null);
+    try {
+      if (action === "test") {
+        // Really connects to AWS and Pinecone with these details. Nothing is saved.
+        const result = await testStorage(toInput());
+        setChecks(result);
+        setNotice(
+          result.aws.ok && result.pinecone.ok
+            ? { kind: "ok", text: t("settings.customServices.testPassed", "Both connections work. Press Save Changes to use them.") }
+            : { kind: "error", text: t("settings.customServices.testFailed", "A connection failed. Nothing was saved.") },
+        );
       } else {
-        setNotice(t("settings.customServices.validated", "Configuration validated. Live connections have not been tested."));
+        // The server tests again and saves only if both connections work, so "Saved" always means "connected".
+        const result = await saveCustomStorage(toInput());
+        onSaved(result);
+        setChecks({ aws: { ok: true, message: "" }, pinecone: { ok: true, message: "" } });
+        setSaved(true);
+        // The secret keys are not kept in the browser after saving. A blank field means "keep the saved key".
+        onChange({ ...value, accessKeyId: "", secretAccessKey: "", apiKey: "" });
+        setNotice({ kind: "ok", text: t("settings.customServices.savedLive", "Saved. New files and searches now use your own AWS and Pinecone.") });
       }
-      actionTimer.current = null;
-    }, action === "test" ? 900 : 650);
+    } catch (err) {
+      setNotice({ kind: "error", text: errorMessage(err, t("settings.customServices.requestFailed", "Could not reach the server. Try again.")) });
+    } finally {
+      setBusy(null);
+    }
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    runAction("save");
+    void runAction("save");
   };
 
-  const common = { onChange: changeField, disabled: busy !== null };
-  const field = (name: FieldName, label: string, placeholder: string, icon: LucideIcon, secret = false, optional = false) => (
-    <ConfigurationField key={name} {...common} name={name} label={label} placeholder={placeholder} icon={icon} value={value[name]} error={errors[name]} secret={secret} optional={optional} />
-  );
+  const common = { onChange: changeField, disabled: busy !== null || !enabled };
+  const field = (name: FieldName, label: string, placeholder: string, icon: LucideIcon, secret = false, optional = false) => {
+    const keep = isSaved(name);
+    return (
+      <ConfigurationField
+        key={name}
+        {...common}
+        name={name}
+        label={label}
+        placeholder={keep ? t("settings.customServices.keepSaved", "Saved. Leave blank to keep it.") : placeholder}
+        icon={icon}
+        value={value[name]}
+        error={errors[name]}
+        secret={secret}
+        optional={optional || keep}
+      />
+    );
+  };
+
+  const badge = (check: ServiceCheck | null) => {
+    if (busy !== null) return { className: styles.checking, label: t("settings.customServices.checking", "Checking fields") };
+    if (check) {
+      return check.ok
+        ? { className: styles.connected, label: t("settings.customServices.connected", "Connected") }
+        : { className: styles.failed, label: t("settings.customServices.failedBadge", "Failed") };
+    }
+    return savedSettings?.mode === "custom"
+      ? { className: styles.connected, label: t("settings.customServices.connected", "Connected") }
+      : { className: undefined, label: t("settings.customServices.notConnected", "Not Connected") };
+  };
+  const awsBadge = badge(checks.aws);
+  const pineconeBadge = badge(checks.pinecone);
+  const detail = (check: ServiceCheck | null) =>
+    check && check.message ? (
+      <p className={cn(styles.notice, !check.ok && styles.noticeError)} role={check.ok ? "status" : "alert"}>
+        {check.ok ? <CheckCircle2 size={16} aria-hidden="true" /> : <CircleAlert size={16} aria-hidden="true" />}
+        <span>{check.message}</span>
+      </p>
+    ) : null;
 
   return (
     <form ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={busy !== null}>
@@ -230,9 +310,9 @@ export function CustomServicesSetup({ value, onChange }: {
               <h4 id="database-aws-title" className={styles.panelTitle}>{t("settings.customServices.awsTitle", "AWS Configuration")}</h4>
               <p className={styles.panelDescription}>{t("settings.customServices.awsDescription", "Connect your AWS account to use S3 for file storage.")}</p>
             </div>
-            <span className={cn(styles.connectionStatus, busy === "test" && styles.checking)}>
+            <span className={cn(styles.connectionStatus, awsBadge.className)}>
               <span className={styles.statusDot} aria-hidden="true" />
-              {busy === "test" ? t("settings.customServices.checking", "Checking fields") : t("settings.customServices.notConnected", "Not Connected")}
+              {awsBadge.label}
             </span>
           </header>
           <div className={styles.fields}>
@@ -240,6 +320,7 @@ export function CustomServicesSetup({ value, onChange }: {
             {field("secretAccessKey", t("settings.customServices.secretAccessKey", "Secret Access Key"), t("settings.customServices.secretKeyPlaceholder", "Enter AWS Secret Access Key"), LockKeyhole, true)}
             {field("region", t("settings.customServices.region", "Region"), t("settings.customServices.regionPlaceholder", "Select AWS Region"), MapPin)}
             {field("bucketName", t("settings.customServices.bucketName", "S3 Bucket Name"), t("settings.customServices.bucketPlaceholder", "Enter S3 Bucket Name"), Cylinder)}
+            {detail(checks.aws)}
           </div>
         </section>
 
@@ -252,9 +333,9 @@ export function CustomServicesSetup({ value, onChange }: {
               <h4 id="database-pinecone-title" className={styles.panelTitle}>{t("settings.customServices.pineconeTitle", "Pinecone Configuration")}</h4>
               <p className={styles.panelDescription}>{t("settings.customServices.pineconeDescription", "Connect your Pinecone account for vector search.")}</p>
             </div>
-            <span className={cn(styles.connectionStatus, busy === "test" && styles.checking)}>
+            <span className={cn(styles.connectionStatus, pineconeBadge.className)}>
               <span className={styles.statusDot} aria-hidden="true" />
-              {busy === "test" ? t("settings.customServices.checking", "Checking fields") : t("settings.customServices.notConnected", "Not Connected")}
+              {pineconeBadge.label}
             </span>
           </header>
           <div className={styles.fields}>
@@ -262,19 +343,25 @@ export function CustomServicesSetup({ value, onChange }: {
             {field("host", t("settings.customServices.host", "Environment / Host"), t("settings.customServices.hostPlaceholder", "e.g., your-project.svc.pinecone.io"), Server)}
             {field("indexName", t("settings.customServices.indexName", "Index Name"), t("settings.customServices.indexPlaceholder", "Enter Index Name"), Layers)}
             {field("namespace", t("settings.customServices.namespace", "Namespace (Optional)"), t("settings.customServices.namespacePlaceholder", "Enter Namespace (e.g., default)"), Folder, false, true)}
+            {detail(checks.pinecone)}
           </div>
         </section>
       </div>
 
       <div className={styles.actions}>
-        <button type="button" className={cn(styles.actionButton, styles.testButton)} disabled={busy !== null} onClick={() => runAction("test")}>
+        <button type="button" className={cn(styles.actionButton, styles.testButton)} disabled={busy !== null || !enabled} onClick={() => void runAction("test")}>
           {busy === "test" ? <LoaderCircle size={16} className={styles.spinner} aria-hidden="true" /> : <RefreshCw size={16} aria-hidden="true" />}
           {busy === "test" ? t("settings.customServices.testing", "Checking...") : t("settings.customServices.test", "Test Connections")}
         </button>
         <div className={styles.feedback} role="status" aria-live="polite" aria-atomic="true">
-          {notice && <p className={styles.notice}><CheckCircle2 size={16} aria-hidden="true" /><span>{notice}</span></p>}
+          {notice && (
+            <p className={cn(styles.notice, notice.kind === "error" && styles.noticeError)}>
+              {notice.kind === "ok" ? <CheckCircle2 size={16} aria-hidden="true" /> : <CircleAlert size={16} aria-hidden="true" />}
+              <span>{notice.text}</span>
+            </p>
+          )}
         </div>
-        <button type="submit" className={cn(styles.actionButton, styles.saveButton)} disabled={busy !== null}>
+        <button type="submit" className={cn(styles.actionButton, styles.saveButton)} disabled={busy !== null || !enabled}>
           {busy === "save" ? <LoaderCircle size={16} className={styles.spinner} aria-hidden="true" /> : saved ? <Check size={16} aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}
           {busy === "save" ? t("settings.customServices.saving", "Saving...") : saved ? t("settings.customServices.savedButton", "Saved") : t("settings.customServices.save", "Save Changes")}
         </button>

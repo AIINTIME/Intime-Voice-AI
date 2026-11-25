@@ -422,3 +422,22 @@
     transition: none;
   }
 }
+
+/* Real connection results (Test Connections and Save Changes call the backend). */
+.connected {
+  background: #e3f7ed;
+  color: #167c53;
+}
+.connected .statusDot {
+  background: #1eaa75;
+}
+.failed {
+  background: #fdeaea;
+  color: #a32626;
+}
+.failed .statusDot {
+  background: #d64545;
+}
+.noticeError {
+  color: #a32626;
+}

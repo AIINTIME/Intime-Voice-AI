@@ -41,7 +41,7 @@ class Env:
             patch.object(agent_session.settings, "thinking_phrase_delay_s", 0.05),
         ]
 
-    def fake(self, query, top_k, collection_ids):
+    def fake(self, query, top_k, collection_ids, tenant_id=None):
         self.calls.append((query, collection_ids))
         time.sleep(self.seconds)
         return self.result
@@ -171,7 +171,7 @@ def test_collection_ids_are_part_of_every_search():
 
 def test_cache_key_still_includes_collection_ids():
     agent_session._cached_kb_search_texts.cache_clear()
-    with patch.object(agent_session.kb_retrieval, "search_collection", side_effect=lambda db, c, q, k: [{"text": str(c), "score": 1}]):
+    with patch.object(agent_session.kb_retrieval, "search_collection", side_effect=lambda db, c, q, k, tenant_id=None: [{"text": str(c), "score": 1}]):
         a = agent_session._cached_kb_search_texts("same", 5, COLL)
         b = agent_session._cached_kb_search_texts("same", 5, (uuid.uuid4(),))
     assert a != b
@@ -227,7 +227,7 @@ def test_failed_speculation_falls_back_to_a_fresh_search():
     class Flaky(Env):
         n = 0
 
-        def fake(self, query, top_k, collection_ids):
+        def fake(self, query, top_k, collection_ids, tenant_id=None):
             Flaky.n += 1
             if Flaky.n == 1:
                 raise RuntimeError("pinecone down")

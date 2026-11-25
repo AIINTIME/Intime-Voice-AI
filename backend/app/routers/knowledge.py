@@ -25,6 +25,7 @@ from app.services import storage, vector_store
 from app.services.chunking import chunk_text
 from app.services.kb_retrieval import search_collection
 from app.services.tenancy import Context, get_context, get_scoped, require_access, scope, stamp_new
+from app.services.tenant_storage import TenantStorageError
 from app.services.text_extraction import UnreadableFile, UnsupportedFileType, extract_pages
 
 logger = logging.getLogger("knowledge")
@@ -36,6 +37,8 @@ router = APIRouter(prefix="/api/kb", tags=["knowledge-base"], dependencies=[Depe
 
 def _store_error(action: str, exc: Exception) -> HTTPException:
     """A readable error for a Pinecone / vector-store failure, instead of a bare 500 with no reason."""
+    if isinstance(exc, TenantStorageError):
+        return HTTPException(status_code=409, detail=str(exc))
     if isinstance(exc, ProviderNotConfigured):
         return HTTPException(status_code=503, detail="The knowledge base search service (Pinecone) is not configured on the server.")
     reason = " ".join(str(exc).split())[:200] or type(exc).__name__
@@ -137,14 +140,14 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), c
         # so a partial failure can't wipe more than the specific document it failed on.
         for doc in docs:
             try:
-                vector_store.delete_by_prefix(_chunk_id_prefix(doc.id), namespace=str(collection_id))
+                vector_store.delete_by_prefix(_chunk_id_prefix(doc.id), namespace=str(collection_id), tenant_id=ctx.tenant_id)
             except Exception:
                 logger.exception(
                     "Pinecone delete failed for document %s in collection %s — Postgres rows still removed",
                     doc.id,
                     collection_id,
                 )
-            storage.delete_kb_document(doc.storage_url)
+            storage.delete_kb_document(doc.storage_url, tenant_id=ctx.tenant_id)
         db.query(KnowledgeDocument).filter(KnowledgeDocument.id.in_([d.id for d in docs])).delete(synchronize_session=False)
     try:
         db.delete(collection)
@@ -195,7 +198,7 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
     db.refresh(document)
 
     try:
-        document.storage_url = storage.save_kb_document(document.id, filename, data)
+        document.storage_url = storage.save_kb_document(document.id, filename, data, tenant_id=ctx.tenant_id)
     except Exception as exc:
         logger.exception("KB_UPLOAD_STORAGE_FAILED document=%s file=%s", document.id, filename)
         document.status = "failed"
@@ -228,7 +231,9 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
                 pinecone_records.append(record)
             # Namespaced per collection so one client's documents are never visible to a search
             # scoped to a different collection (see vector_store.py's namespace support).
-            await asyncio.to_thread(vector_store.upsert, pinecone_records, namespace=str(collection_id))
+            await asyncio.to_thread(
+                vector_store.upsert, pinecone_records, namespace=str(collection_id), tenant_id=ctx.tenant_id
+            )
 
         document.status = "indexed"
         db.commit()
@@ -249,10 +254,12 @@ def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db), ctx: 
         raise HTTPException(status_code=404, detail="Document not found")
 
     try:
-        vector_store.delete_by_prefix(_chunk_id_prefix(document_id), namespace=str(document.collection_id))
+        vector_store.delete_by_prefix(
+            _chunk_id_prefix(document_id), namespace=str(document.collection_id), tenant_id=ctx.tenant_id
+        )
     except Exception:
         logger.exception("Pinecone delete failed for document %s — Postgres rows still removed", document_id)
-    storage.delete_kb_document(document.storage_url)
+    storage.delete_kb_document(document.storage_url, tenant_id=ctx.tenant_id)
     db.delete(document)
     db.commit()
     return None
@@ -267,7 +274,7 @@ def retrieve(collection_id: uuid.UUID, payload: RetrievalRequest, db: Session = 
         raise HTTPException(status_code=404, detail="Collection not found")
 
     try:
-        results = search_collection(db, collection_id, payload.query, top_k=payload.top_k)
+        results = search_collection(db, collection_id, payload.query, top_k=payload.top_k, tenant_id=ctx.tenant_id)
     except Exception as exc:
         logger.exception("KB_RETRIEVE_FAILED collection=%s", collection_id)
         raise _store_error("search", exc) from exc

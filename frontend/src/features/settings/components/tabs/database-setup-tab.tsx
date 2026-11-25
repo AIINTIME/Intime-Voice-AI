@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
+import { chooseManagedStorage, getStorageSettings, type StorageSettings } from "@/features/settings/api/storage";
+import { errorMessage } from "@/features/settings/api/users";
 import { CustomServiceIllustration, ManagedServiceIllustration } from "./database-service-illustrations";
 import { CustomServicesSetup, EMPTY_CUSTOM_CONFIGURATION } from "./custom-services-setup";
 import styles from "./database-setup-tab.module.css";
@@ -61,9 +63,54 @@ export function DatabaseSetupTab() {
   const [view, setView] = useState<SetupView>("choices");
   const [nextView, setNextView] = useState<SetupView | null>(null);
   const [customConfiguration, setCustomConfiguration] = useState(EMPTY_CUSTOM_CONFIGURATION);
+  // What the server holds (never any secret). null until loaded, or if it could not be loaded.
+  const [storage, setStorage] = useState<StorageSettings | null>(null);
+  const [managedBusy, setManagedBusy] = useState(false);
+  const [managedError, setManagedError] = useState("");
   const headingRef = useRef<HTMLHeadingElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const hasNavigated = useRef(false);
+  // Until the server says it is switched on, this whole screen stays a preview and nothing is sent.
+  const enabled = storage?.enabled === true;
+
+  useEffect(() => {
+    let cancelled = false;
+    getStorageSettings()
+      .then((settings) => {
+        if (cancelled) return;
+        setStorage(settings);
+        if (settings.mode === "custom") {
+          setCustomConfiguration((current) => ({
+            ...current,
+            region: settings.awsRegion ?? "",
+            bucketName: settings.s3Bucket ?? "",
+            host: settings.pineconeHost ?? "",
+            indexName: settings.pineconeIndexName ?? "",
+            namespace: settings.pineconeNamespace ?? "",
+          }));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setStorage(null); // stays a preview: the buttons that talk to the server stay off
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const acceptManaged = async () => {
+    if (!enabled || managedBusy) return;
+    setManagedBusy(true);
+    setManagedError("");
+    try {
+      setStorage(await chooseManagedStorage());
+      router.push("/integrations");
+    } catch (err) {
+      setManagedError(errorMessage(err, t("settings.managedServices.failed", "Could not save your choice. Try again.")));
+    } finally {
+      setManagedBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!hasNavigated.current) return;
@@ -121,8 +168,40 @@ export function DatabaseSetupTab() {
         </div>
       </div>
 
+      {enabled ? (
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-white/60 bg-white/50 px-4 py-3 text-xs text-ink">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            {storage?.mode === "custom"
+              ? t("settings.databaseSetup.usingCustom", "Using your own services: S3 bucket {bucket} and Pinecone index {index}.")
+                  .replace("{bucket}", storage.s3Bucket ?? "")
+                  .replace("{index}", storage.pineconeIndexName ?? "")
+              : storage?.mode === "managed"
+                ? t("settings.databaseSetup.usingManaged", "Using Hi & Hello Managed Services. Accepted by {who} on {when}.")
+                    .replace("{who}", storage.consent?.acceptedByEmail ?? "an Admin")
+                    .replace("{when}", storage.consent?.acceptedAt ? new Date(storage.consent.acceptedAt).toLocaleString() : "")
+                : t("settings.databaseSetup.usingDefault", "No choice saved yet. Your files and search data use the Hi & Hello platform storage.")}
+            {storage?.hasDocuments ? (
+              <>
+                {" "}
+                {t(
+                  "settings.databaseSetup.hasDocuments",
+                  "Your organisation already has Knowledge Base files, so the location cannot be changed until they are deleted."
+                )}
+              </>
+            ) : null}
+          </span>
+        </div>
+      ) : null}
+
       {view === "custom" ? (
-        <CustomServicesSetup value={customConfiguration} onChange={setCustomConfiguration} />
+        <CustomServicesSetup
+          value={customConfiguration}
+          onChange={setCustomConfiguration}
+          enabled={enabled && !storage?.hasDocuments}
+          saved={storage}
+          onSaved={setStorage}
+        />
       ) : view === "managed" ? (
         <section className="flex flex-col gap-5 rounded-2xl border border-white/70 bg-white/70 p-6 shadow-neu-raised-sm" aria-labelledby="managed-consent-title">
           <div className="flex items-center gap-3">
@@ -166,6 +245,9 @@ export function DatabaseSetupTab() {
               )}
             </span>
           </label>
+          {managedError ? (
+            <p role="alert" className="text-xs font-medium text-red-700">{managedError}</p>
+          ) : null}
           <div className="flex items-center justify-between">
             <button
               type="button"
@@ -177,8 +259,8 @@ export function DatabaseSetupTab() {
             </button>
             <button
               type="button"
-              disabled={!consent}
-              onClick={() => router.push("/integrations")}
+              disabled={!consent || !enabled || managedBusy}
+              onClick={() => void acceptManaged()}
               className="inline-flex items-center gap-2 rounded-xl bg-gradient-settings px-5 py-2.5 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft disabled:cursor-not-allowed disabled:opacity-50"
             >
               {t("settings.managedServices.continue", "Accept and continue")}

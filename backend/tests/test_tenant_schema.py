@@ -60,7 +60,9 @@ def test_every_table_decides_about_tenant_id():
 
 
 def test_models_and_migrations_cover_the_same_tables(migration):
-    assert _tables_with_tenant_id() == set(migration.TENANT_TABLES) | {"users", "user_page_access", "resource_assignments"}
+    # Tables added after the first tenant migration carry tenant_id from the start (their own migration creates it).
+    later = {"tenant_storage_settings", "tenant_storage_consents"}
+    assert _tables_with_tenant_id() == set(migration.TENANT_TABLES) | {"users", "user_page_access", "resource_assignments"} | later
 
 
 def test_tenant_id_is_a_required_restricted_indexed_foreign_key(migration):
