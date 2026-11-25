@@ -21,7 +21,7 @@ For every entry:
 | 2026-11-25 | tenants.gstin (optional, unique when present) | Changed table | e2a7c4f9b613 | APPLIED to `voice_ai_db_develop` on 2026-11-25 |
 | 2026-11-25 | contacts.pii_encrypted flag; two merge revisions | Changed table, no-op merges | b2b890864ec8, abd46ddcff74, ad6555d6d681 | APPLIED to `voice_ai_db_develop` by the other team (dev_subha); no change from this repository |
 | 2026-11-25 | sa_audit_log: Super Admin audit table, migration kept here unchanged | New table (owned by the Super Admin backend) | c8d1f4a7e925 | APPLIED to `voice_ai_db_develop` on 2026-11-25 |
-| 2026-11-25 | tenant_storage_settings, tenant_storage_consents | New tables | c5e8a1d3f742 (merge revision f4a9c2e7b153) | BUILT, from dev_swapnanil; not applied by this branch [TO CONFIRM] |
+| 2026-11-25 | tenant_storage_settings, tenant_storage_consents | New tables; default tenant dropped on tenant_id | c5e8a1d3f742, f4a9c2e7b153 | BUILT, from dev_swapnanil; c5e8a1d3f742 believed applied to `voice_ai_db_develop` [TO CONFIRM]; f4a9c2e7b153 not applied |
 
 Context: per-page and per-sub-page access levels (No access, View, Edit). One migration, `backend/alembic/versions/c5f1a7d93e28_pages_sub_pages_access_level.py`, revises `b30c2efd9711` (the head before it). Rehearsed on a throwaway PostgreSQL (build at the old head, write old-style grants, upgrade, check every User's access, check the constraints, downgrade, upgrade again): all checks pass. Applied to `voice_ai_db_develop` on 2026-11-24 at the user's request (no snapshot was confirmed): `alembic upgrade head` from `b30c2efd9711` to `c5f1a7d93e28` in one transaction with a 15 second lock timeout, after checks that the database name, the old version and the absence of the new tables were as expected and that no transaction had been open for more than 60 seconds. It took under a few seconds. Checked afterwards: version `c5f1a7d93e28`; `pages` 15 rows and `sub_pages` 36 rows; `user_page_access` has `sub_page_id` and `level` with the foreign key, unique and level check constraints; the row counts of 16 key tables are unchanged; and, through the real API on a read-only connection, the Admin list, the access catalogue and 15 screen calls answer 200, Users with nothing given get 403, and `dev-tenant` sees only its own two people. Undo, if ever needed: `alembic downgrade -1` (tested on a throwaway database).
 
@@ -204,7 +204,7 @@ Also noted: `b2b890864ec8` (contacts.pii_encrypted) and the two merge revisions 
 
 ## 8. tenant_storage_settings and tenant_storage_consents (new tables, from dev_swapnanil)
 
-Status: BUILT. Migration `c5e8a1d3f742` (written on dev_swapnanil), revises `b30c2efd9711`. Merged into dev-parna on 2026-11-25 with the empty merge revision `f4a9c2e7b153`, which joins it with `c8d1f4a7e925`. Not applied to any database from this branch [TO CONFIRM whether the dev_swapnanil author applied it to `voice_ai_db_develop`].
+Status: BUILT. Migration `c5e8a1d3f742` (written on dev_swapnanil), revises `b30c2efd9711`. Merged into dev-parna on 2026-11-25. Revision `f4a9c2e7b153` joins it with `c8d1f4a7e925` and drops the default tenant on both tables (see Schema). `c5e8a1d3f742` is believed to be applied to `voice_ai_db_develop` by its author [TO CONFIRM with `SELECT version_num FROM alembic_version`]. `f4a9c2e7b153` is not applied to any database.
 
 Usage:
 - Lets a company keep its Knowledge Base files (S3) and vectors (Pinecone) in its own accounts instead of the platform's managed ones. Set in Settings, Database Setup (Admin only).
@@ -217,6 +217,6 @@ What one row means:
 Schema:
 - `tenant_storage_settings`: `id` uuid PK; `tenant_id` uuid, required, FK to `tenants.id` RESTRICT, UNIQUE; `mode` text, default `managed`, check in (`managed`, `custom`); `aws_region`, `s3_bucket`, `pinecone_host`, `pinecone_index_name`, `pinecone_namespace` text, nullable; `secrets_enc` text, nullable (encrypted keys; never shown); `updated_by_user_id` uuid FK to `users.id` SET NULL; `created_at`, `updated_at` timestamptz default now(). Index on `tenant_id`.
 - `tenant_storage_consents`: `id` uuid PK; `tenant_id` uuid required FK RESTRICT; `user_id` uuid FK to `users.id` SET NULL; `email` text; `action` text check in (`accepted`, `withdrawn`); `version`, `wording` text; `ip`, `user_agent` text nullable; `created_at` timestamptz default now(). Indexes on `tenant_id` and (`tenant_id`, `created_at`).
-- Both `tenant_id` columns carry a server default of the old default tenant in this migration, as written by its author. Item 4 above removed that default elsewhere; whether to drop it here too is [TO CONFIRM].
+- `tenant_id` on both tables: `c5e8a1d3f742` created it with a server default of the old default tenant. `f4a9c2e7b153` drops that default (as item 4 did elsewhere). The column stays NOT NULL, so a save without a tenant fails. The code always sets it from the logged-in user's company.
 
-Rollback: `alembic downgrade` drops both tables (stored settings and consent history are lost). The merge revision `f4a9c2e7b153` is empty; it changes no schema.
+Rollback: `alembic downgrade -1` on `f4a9c2e7b153` puts the default tenant back on both columns, no data change. Downgrading `c5e8a1d3f742` drops both tables (stored settings and consent history are lost).
