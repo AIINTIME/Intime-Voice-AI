@@ -1,7 +1,9 @@
 """Company sign-up, the "on verification" wait, and the Admin's first login.
 
-  * sign-up creates a company (status `onboarding`, shown as "on verification") and its first account, an Admin
-  * no tokens are issued, and nobody can log in until the Super Admin sets the company to `active`
+  * sign-up asks for the company, the person and an optional GSTIN. There is NO password field
+  * it creates a company (status `onboarding`, shown as "on verification") and its first account, an Admin, with no password
+  * no tokens are issued; nobody can log in until the Super Admin sets the company `active` AND gives the Admin a password
+  * the GSTIN is stored upper-case and is unique across companies (empty is allowed, many companies may omit it)
   * a right password on a company that is not active is told why; any other failure gives the same generic answer
   * the Admin's first login meets the consent form; a User the Admin adds does not (the Admin's acceptance covers them)
   * a refused sign-up leaves nothing behind; one address cannot flood the table
@@ -30,7 +32,8 @@ from app.services import consent as consent_service  # noqa: E402
 from app.services import signup_limits  # noqa: E402
 
 PW = "correct horse"
-SIGNUP = {"companyName": "Acme Test Pvt Ltd", "name": "Asha Rao", "email": "Asha@Acme.example", "password": PW}
+SIGNUP = {"companyName": "Acme Test Pvt Ltd", "name": "Asha Rao", "email": "Asha@Acme.example"}
+GSTIN = "29ABCDE1234F1Z5"  # a well-formed GSTIN (format only)
 CONSENT_BODY = {"organisationName": "Acme Test Pvt Ltd", "designation": "Director", "agree": True}
 
 
@@ -82,6 +85,12 @@ def _activate(db, slug="acme-test-pvt-ltd", status=TENANT_STATUS_ACTIVE):
     db.commit()
 
 
+def _set_password(db, email="asha@acme.example", password=PW):
+    """What the Super Admin application will do after verifying the company: give the Admin a first password."""
+    db.scalar(select(User).where(User.email == email)).password_hash = svc.hash_password(password)
+    db.commit()
+
+
 def _counts(db):
     return db.scalar(select(func.count()).select_from(Tenant)), db.scalar(select(func.count()).select_from(User))
 
@@ -92,12 +101,13 @@ def test_signup_creates_a_company_on_verification_and_its_first_admin(client, db
     r = _signup(client)
     assert r.status_code == 201
     body = r.json()
-    assert body["status"] == TENANT_STATUS_ONBOARDING and body["company"] == "Acme Test Pvt Ltd" and "on verification" in body["message"]
+    assert body["status"] == TENANT_STATUS_ONBOARDING and body["company"] == "Acme Test Pvt Ltd" and body["message"] == "The team will contact you shortly."
     assert "accessToken" not in body and "refreshToken" not in body  # no session
     tenant = db.scalar(select(Tenant).where(Tenant.slug == "acme-test-pvt-ltd"))
     assert tenant.name == "Acme Test Pvt Ltd" and tenant.status == TENANT_STATUS_ONBOARDING
     admin = db.scalar(select(User).where(User.email == "asha@acme.example"))  # the email is stored lower-cased
     assert admin.role == "admin" and admin.tenant_id == tenant.id and admin.name == "Asha Rao" and admin.is_active
+    assert admin.password_hash is None and tenant.gstin is None  # no password yet, and no GSTIN was given
     assert db.scalars(select(RefreshToken)).all() == []  # nothing was signed in
 
 
@@ -127,7 +137,8 @@ def test_a_role_or_company_id_in_the_request_is_ignored(client, db):
         ({"companyName": "!!!"}, 422, "letters or numbers"),
         ({"name": ""}, 422, None),
         ({"email": "not-an-email"}, 422, "valid email"),
-        ({"password": "short"}, 422, None),
+        ({"gstin": "123"}, 422, "GSTIN"),
+        ({"gstin": "29ABCDE1234F1X5"}, 422, "GSTIN"),  # the 14th character must be Z
     ],
 )
 def test_a_bad_signup_is_refused_and_leaves_nothing_behind(client, db, over, status, text_part):
@@ -173,6 +184,7 @@ def test_one_address_cannot_flood_sign_ups(client, db):
 
 def test_nobody_can_log_in_while_the_company_is_on_verification_and_the_right_password_says_why(client, db):
     _signup(client)
+    _set_password(db)  # the Super Admin has given the Admin a password, but has not activated the company yet
     r = _login(client)
     assert r.status_code == 403 and "on verification" in r.json()["detail"]
     assert "accessToken" not in r.json()
@@ -185,6 +197,7 @@ def test_nobody_can_log_in_while_the_company_is_on_verification_and_the_right_pa
 
 def test_once_the_super_admin_activates_the_company_the_admin_can_log_in(client, db):
     _signup(client)
+    _set_password(db)
     assert _login(client).status_code == 403
     _activate(db)  # what the Super Admin application will do
     r = _login(client)
@@ -195,6 +208,7 @@ def test_once_the_super_admin_activates_the_company_the_admin_can_log_in(client,
 
 def test_an_inactive_company_is_told_so_and_an_open_session_stops(client, db):
     _signup(client)
+    _set_password(db)
     _activate(db)
     tokens = _login(client).json()
     headers = {"Authorization": f"Bearer {tokens['accessToken']}"}
@@ -209,6 +223,7 @@ def test_an_inactive_company_is_told_so_and_an_open_session_stops(client, db):
 
 def test_the_admins_first_login_meets_the_consent_form_and_continues_after_accepting(client, db):
     _signup(client)
+    _set_password(db)
     _activate(db)
     first = _login(client).json()
     consent = first["user"]["consent"]
@@ -222,6 +237,7 @@ def test_the_admins_first_login_meets_the_consent_form_and_continues_after_accep
 
 def test_a_user_added_by_the_admin_is_not_shown_the_consent_form(client, db):
     _signup(client)
+    _set_password(db)
     _activate(db)
     admin_tokens = _login(client).json()
     admin = db.scalar(select(User).where(User.role == "admin"))
@@ -242,10 +258,12 @@ def test_a_user_added_by_the_admin_is_not_shown_the_consent_form(client, db):
 
 def test_the_cover_never_crosses_companies(client, db):
     _signup(client)
+    _set_password(db)
     _activate(db)
     admin_tokens = _login(client).json()
     client.post("/api/auth/consent", json=CONSENT_BODY, headers={"Authorization": f"Bearer {admin_tokens['accessToken']}"})
     _signup(client, companyName="Beta Works Ltd", name="Bala", email="bala@beta.example")
+    _set_password(db, "bala@beta.example")
     _activate(db, "beta-works-ltd")
     beta_tenant = db.scalar(select(Tenant).where(Tenant.slug == "beta-works-ltd")).id
     svc.create_password_user(db, email="u@beta.example", name="U", password=PW, tenant_id=beta_tenant)
@@ -253,3 +271,59 @@ def test_the_cover_never_crosses_companies(client, db):
     other = _login(client, tenant="beta-works-ltd", email="u@beta.example")
     assert other.status_code == 403  # Acme's Admin accepted for Acme only; Beta's Admin has not signed
     assert consent_service.current_state(db, db.scalar(select(User.id).where(User.email == "u@beta.example"))).accepted is False
+
+
+# ---------------------------------------------------------------- no password at sign-up, and the GSTIN
+
+def test_a_password_sent_at_sign_up_is_ignored_and_the_admin_cannot_log_in_without_one(client, db):
+    assert _signup(client, password=PW).status_code == 201  # an old client that still sends one
+    assert db.scalar(select(User)).password_hash is None
+    _activate(db)  # even an active company: no password, no login, and the answer is the generic one
+    r = _login(client)
+    assert r.status_code == 401 and r.json()["detail"] == "Invalid tenant, email or password."
+
+
+def test_the_admin_logs_in_with_the_password_the_super_admin_gave_then_changes_it(client, db):
+    _signup(client)
+    _set_password(db, password="temporary pass 1")
+    _activate(db)
+    first = _login(client, password="temporary pass 1")
+    assert first.status_code == 200
+    headers = {"Authorization": f"Bearer {first.json()['accessToken']}"}
+    assert first.json()["user"]["hasPassword"] is True  # the Profile screen shows Change password
+    changed = client.post("/api/auth/change-password", json={"currentPassword": "temporary pass 1", "newPassword": "my own new pass 2"}, headers=headers)
+    assert changed.status_code == 200
+    assert _login(client, password="temporary pass 1").status_code == 401
+    assert _login(client, password="my own new pass 2").status_code == 200
+
+
+def test_the_gstin_is_optional_and_stored_upper_case_without_spaces(client, db):
+    assert _signup(client, gstin=" 29abcde 1234f1z5 ").status_code == 201
+    assert db.scalar(select(Tenant.gstin)) == GSTIN
+    # empty, blank or missing all mean "none", and any number of companies may have none
+    assert _signup(client, companyName="Beta Works Ltd", email="b@beta.example", gstin="").status_code == 201
+    assert _signup(client, companyName="Gamma Ltd", email="g@gamma.example", gstin="   ").status_code == 201
+    assert _signup(client, companyName="Delta Ltd", email="d@delta.example").status_code == 201
+    assert sorted(db.scalars(select(Tenant.gstin)).all(), key=lambda v: v or "") == [None, None, None, GSTIN]
+
+
+def test_a_gstin_already_registered_is_refused_and_nothing_is_created(client, db):
+    assert _signup(client, gstin=GSTIN).status_code == 201
+    for given in (GSTIN, GSTIN.lower(), " 29ABCDE 1234F1Z5 "):
+        r = _signup(client, companyName="Another Company Ltd", email="other@another.example", gstin=given)
+        assert r.status_code == 409 and r.json()["detail"] == "This GSTIN is already registered. Please contact support."
+    assert _counts(db) == (1, 1)  # no orphan company or account
+    assert _signup(client, companyName="Another Company Ltd", email="other@another.example", gstin="27ABCDE1234F1Z8").status_code == 201
+
+
+def test_the_database_itself_refuses_two_companies_with_the_same_gstin(db):
+    from sqlalchemy.exc import IntegrityError
+
+    db.add(Tenant(name="One", slug="one", status=TENANT_STATUS_ONBOARDING, gstin=GSTIN))
+    db.add(Tenant(name="Two", slug="two", status=TENANT_STATUS_ONBOARDING, gstin=None))
+    db.add(Tenant(name="Three", slug="three", status=TENANT_STATUS_ONBOARDING, gstin=None))  # empty is fine many times
+    db.commit()
+    db.add(Tenant(name="Four", slug="four", status=TENANT_STATUS_ONBOARDING, gstin=GSTIN))
+    with pytest.raises(IntegrityError):
+        db.commit()
+    db.rollback()

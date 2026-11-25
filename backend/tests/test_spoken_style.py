@@ -55,7 +55,9 @@ def test_migration_is_the_single_head_and_defaults_off():
 
     cfg = Config("alembic.ini")
     heads = ScriptDirectory.from_config(cfg).get_heads()
-    assert heads == ["e9b3d6f2a851"]
+    assert len(heads) == 1  # one linear chain, shared with the Super Admin backend (it pinned an old head id before)
+    ancestors = {r.revision for r in ScriptDirectory.from_config(cfg).walk_revisions()}
+    assert "e9b3d6f2a851" in ancestors
 
 
 def test_model_and_schema_default_to_off():

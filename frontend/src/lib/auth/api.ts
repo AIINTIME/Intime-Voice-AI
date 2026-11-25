@@ -44,9 +44,10 @@ export interface RegisterResult {
   message: string;
 }
 
-/** Signs up a company and its first account, an Admin. Nobody can log in until the Super Admin activates the company. */
-export async function registerCompany(companyName: string, name: string, email: string, password: string): Promise<RegisterResult> {
-  return post<RegisterResult>("/api/auth/register", { companyName, name, email, password });
+/** Signs up a company and its first account, an Admin, with NO password: the Super Admin verifies the company, sets the
+ *  first password and shares it. `gstin` is optional. Nobody can log in until then. */
+export async function registerCompany(companyName: string, name: string, email: string, gstin: string): Promise<RegisterResult> {
+  return post<RegisterResult>("/api/auth/register", { companyName, name, email, gstin: gstin.trim() || null });
 }
 
 /** Signs out on this device at once, and tells the server to revoke the refresh token in the background

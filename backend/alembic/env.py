@@ -15,12 +15,17 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
+# Tables written by other services on this database: never modelled here, never dropped by autogenerate.
+EXTERNAL_TABLE_PREFIXES = ("hh_", "sa_")
+
 
 def include_object(obj, name, type_, reflected, compare_to):
     """Keep `alembic revision --autogenerate` away from tables this app does not own. The hh_* tables (lead and
     demo funnel) are written by a separate service and have no model here, so without this filter autogenerate
-    would propose dropping them."""
-    if type_ == "table" and reflected and name.startswith("hh_"):
+    would propose dropping them. The same goes for the sa_* tables (Super Admin sessions and support tickets): they are
+    owned by the Super Admin backend, whose two migrations (b5e2a8c1d647, b6f3a9d2e758) are kept here, unchanged, only so
+    the one shared alembic_version chain stays linear."""
+    if type_ == "table" and reflected and name.startswith(EXTERNAL_TABLE_PREFIXES):
         return False
     return True
 

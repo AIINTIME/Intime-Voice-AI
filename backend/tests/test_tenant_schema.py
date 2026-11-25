@@ -113,6 +113,19 @@ def test_migration_chain_has_a_single_head_after_the_previous_one(migration, mig
     assert migration.down_revision == "f3d7b1a9c582"
 
 
+def test_super_admin_migrations_sit_on_our_head_in_one_chain_and_their_tables_are_not_modelled():
+    """The Super Admin backend shares this database and the same alembic_version table, so its two migrations live here
+    unchanged and the chain stays linear: d4b8e1f6a307 -> b5e2a8c1d647 -> b6f3a9d2e758. Their sa_* tables have no model."""
+    scripts = ScriptDirectory.from_config(Config(str(BACKEND / "alembic.ini")))
+    sessions, tickets = scripts.get_revision("b5e2a8c1d647"), scripts.get_revision("b6f3a9d2e758")
+    assert sessions.down_revision == "d4b8e1f6a307"
+    assert tickets.down_revision == "b5e2a8c1d647"
+    assert len(scripts.get_heads()) == 1
+    assert not [t for t in Base.metadata.tables if t.startswith("sa_")]
+    env_source = (BACKEND / "alembic" / "env.py").read_text(encoding="utf-8")
+    assert '("hh_", "sa_")' in env_source  # autogenerate leaves both external families alone
+
+
 # ---------- page access, assignments, creator, one super admin ----------
 
 def test_created_by_is_on_exactly_the_assignable_root_tables(migration2):

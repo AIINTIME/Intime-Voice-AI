@@ -17,6 +17,8 @@ For every entry:
 | 2026-11-24 | sub_pages | New table | c5f1a7d93e28 | APPLIED to `voice_ai_db_develop` on 2026-11-24 |
 | 2026-11-24 | user_page_access: sub_page_id, level added, page_key now optional | Changed table | c5f1a7d93e28 | APPLIED to `voice_ai_db_develop` on 2026-11-24 |
 | 2026-11-24 | tenant_id: the default tenant dropped on 30 tables | Changed columns | d4b8e1f6a307 | APPLIED to `voice_ai_db_develop` on 2026-11-24 |
+| 2026-11-25 | sa_auth_sessions, sa_support_tickets: Super Admin tables, migrations kept here unchanged | New tables (owned by the Super Admin backend) | b5e2a8c1d647, b6f3a9d2e758 | APPLIED to `voice_ai_db_develop` by the Super Admin backend; no change from this repository |
+| 2026-11-25 | tenants.gstin (optional, unique when present) | Changed table | e2a7c4f9b613 | APPLIED to `voice_ai_db_develop` on 2026-11-25 |
 
 Context: per-page and per-sub-page access levels (No access, View, Edit). One migration, `backend/alembic/versions/c5f1a7d93e28_pages_sub_pages_access_level.py`, revises `b30c2efd9711` (the head before it). Rehearsed on a throwaway PostgreSQL (build at the old head, write old-style grants, upgrade, check every User's access, check the constraints, downgrade, upgrade again): all checks pass. Applied to `voice_ai_db_develop` on 2026-11-24 at the user's request (no snapshot was confirmed): `alembic upgrade head` from `b30c2efd9711` to `c5f1a7d93e28` in one transaction with a 15 second lock timeout, after checks that the database name, the old version and the absence of the new tables were as expected and that no transaction had been open for more than 60 seconds. It took under a few seconds. Checked afterwards: version `c5f1a7d93e28`; `pages` 15 rows and `sub_pages` 36 rows; `user_page_access` has `sub_page_id` and `level` with the foreign key, unique and level check constraints; the row counts of 16 key tables are unchanged; and, through the real API on a read-only connection, the Admin list, the access catalogue and 15 screen calls answer 200, Users with nothing given get 403, and `dev-tenant` sees only its own two people. Undo, if ever needed: `alembic downgrade -1` (tested on a throwaway database).
 
@@ -150,3 +152,37 @@ Checked on the throwaway database: 33 tables had the default before (30 plus the
 Rollback: `alembic downgrade -1` puts the default back on the same tables.
 
 Related, no database change: company sign-up stores a new `tenants` row with the EXISTING status `onboarding` (shown as "On verification"). The allowed statuses stay `onboarding`, `active`, `suspended`.
+
+## 5. sa_auth_sessions and sa_support_tickets (Super Admin tables; migrations kept here, not ours)
+
+Status: APPLIED to `voice_ai_db_develop` by the Super Admin backend (found there on 2026-11-25, `alembic_version` = `b6f3a9d2e758`). This repository only holds a copy of the two migration files so the chain stays linear. No change is made to the database from here.
+
+Why they are here: the Super Admin backend (a separate application, `Voice-AI-Super-Admin`) uses the SAME database and the SAME `alembic_version` table as this application. Alembic keeps one version in that table, so both applications must follow ONE linear chain: `d4b8e1f6a307` (ours) then `b5e2a8c1d647` then `b6f3a9d2e758` (the Super Admin's two), then anything new from either side. The two files are copied byte for byte from `Voice-AI-Super-Admin/backend/alembic/versions` (a comparison of the two folders shows no other difference at that time). Do not edit them here. Rule agreed with the user: before any schema change, bring in the other application's new migrations first.
+
+Effect: any database that deploys from this branch (the Dockerfile runs `alembic upgrade head` at start-up) also gets these two tables. The application code here never reads or writes them, and `alembic/env.py` makes autogenerate ignore every `sa_*` table (like `hh_*`) so it never proposes dropping them.
+
+Tables (owned by the Super Admin backend, no foreign keys to our tables, no `tenant_id`):
+- `sa_auth_sessions` (migration `b5e2a8c1d647`, revises `d4b8e1f6a307`): one row is one Super Admin login session. Columns: `id` varchar(36) primary key; `user_email` varchar(320) not null; `refresh_token_hash` varchar(64) not null, unique; `created_at`, `last_activity_at`, `expires_at` bigint not null (epoch); `revoked_at` bigint null. Indexes on `refresh_token_hash` and `user_email`. Rollback: drop the table.
+- `sa_support_tickets` (migration `b6f3a9d2e758`, revises `b5e2a8c1d647`): one row is one support ticket raised for a Super Admin. Columns: `id` varchar(36) primary key; `number` integer identity, unique; `subject` varchar(200); `problem` text; `admin_id` varchar(64); `category`, `priority`, `status` with check constraints; `created_at`, `updated_at` bigint not null; `resolved_at` bigint null. Indexes on `status`, `admin_id`, `created_at`. Rollback: drop the table.
+
+## 6. tenants.gstin (existing table, changed)
+
+Status: APPLIED to `voice_ai_db_develop` on 2026-11-25 (rehearsed first on a throwaway PostgreSQL). Migration `e2a7c4f9b613`, revises `b6f3a9d2e758` (the Super Admin's last revision, section 5).
+
+Applied on 2026-11-25 at the user's explicit yes (no snapshot was confirmed): `alembic upgrade head` from `b6f3a9d2e758` to `e2a7c4f9b613` in one transaction with a 15 second lock timeout, after checks that the database name was `voice_ai_db_develop`, the version was `b6f3a9d2e758`, `tenants` had no `gstin` column, and no transaction had been open for more than 60 seconds. Checked afterwards: version `e2a7c4f9b613`; `tenants` has `gstin`; the partial unique index `uq_tenants_gstin` exists; the row counts of 25 tables (including `sa_auth_sessions` and `sa_support_tickets`) and every company row are identical to before; no company has a GSTIN yet; the two Super Admin tables are untouched.
+
+Usage: company sign-up now asks for an optional GSTIN (the company's GST number). It is stored on the company, so the Super Admin can verify it, and no two companies can register the same one.
+
+What one row means (unchanged): one company using the platform. The new column holds that company's GSTIN, or NULL when none was given.
+
+Added:
+- `gstin` TEXT, nullable, no default. Stored upper-case without spaces; the application checks the 15-character format only.
+- `uq_tenants_gstin`: UNIQUE index on `tenants (gstin) WHERE gstin IS NOT NULL` (partial), so many companies may have no GSTIN but two cannot share one.
+
+Not changed: every other column, index and constraint of `tenants`; no row is rewritten (existing companies get NULL). No other table is touched, including `sa_*` and `alembic_version` beyond the normal version bump.
+
+Rehearsal (throwaway PostgreSQL built at `b6f3a9d2e758` with two companies and a Super Admin session row): offline SQL shows only ADD COLUMN and CREATE UNIQUE INDEX; upgrade; the column is nullable text; existing companies unchanged with no GSTIN; a company with a GSTIN is accepted, the same GSTIN for another company is refused by the database, many companies with NULL are accepted; the Super Admin table and row untouched; downgrade removes the column and the index and leaves everything else as it was; upgrade again gives the same result. 22 checks pass.
+
+Rollback: `alembic downgrade -1` (drops the index, then the column; any GSTINs entered are lost).
+
+To apply to any other database: only with the user's explicit yes, `alembic upgrade head` in one transaction with a lock timeout, after checking the database name and that its version is `b6f3a9d2e758`, with row counts before and after.

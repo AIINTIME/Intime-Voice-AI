@@ -68,7 +68,8 @@ def _client_ip(request: Request) -> str:
 
 @router.post("/register", response_model=RegisterResponse, status_code=201)
 def register(body: RegisterRequest, request: Request, db: Session = Depends(get_db)):
-    """Company sign-up. Creates the tenant as `onboarding` ("on verification") and its first Admin. Issues no tokens."""
+    """Company sign-up. Creates the tenant as `onboarding` ("on verification") and its first Admin, who has no password
+    yet (the Super Admin sets it). Issues no tokens."""
     if not settings.allow_signup:
         raise HTTPException(status_code=403, detail="Sign-up is disabled.")
     blocked = signup_limits.check_and_record(_client_ip(request))
@@ -76,7 +77,7 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
         raise HTTPException(status_code=429, detail=blocked)
     try:
         tenant, _admin = auth_service.register_company(
-            db, company_name=body.company_name, name=body.name, email=body.email, password=body.password
+            db, company_name=body.company_name, name=body.name, email=body.email, gstin=body.gstin
         )
         db.commit()
     except SignupConflict as e:
@@ -87,12 +88,8 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
         raise HTTPException(status_code=422, detail=str(e))
     except IntegrityError:  # two sign-ups with the same name or email at the same moment
         db.rollback()
-        raise HTTPException(status_code=409, detail="This company name or email is already registered.")
-    return RegisterResponse(
-        status=tenant.status,
-        company=tenant.name,
-        message="Your company is on verification. You can log in once it has been activated.",
-    )
+        raise HTTPException(status_code=409, detail="This company name, email or GSTIN is already registered.")
+    return RegisterResponse(status=tenant.status, company=tenant.name, message="The team will contact you shortly.")
 
 
 @router.post("/login", response_model=AuthResponse)
