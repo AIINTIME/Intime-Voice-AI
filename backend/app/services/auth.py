@@ -65,7 +65,10 @@ class TenantNotActive(AuthError):
 
 
 class SignupConflict(AuthError):
-    """The company name or the email is already registered (answered with 409)."""
+    """The company name, the email or the GSTIN is already registered (answered with 409)."""
+
+
+GSTIN_TAKEN_MESSAGE = "This GSTIN is already registered. Please contact support."
 
 
 class ConsentRequired(AuthError):
@@ -102,6 +105,21 @@ def normalize_email(email: str) -> str:
 
 def is_valid_email(email: str) -> bool:
     return bool(_EMAIL_RE.match(email)) and len(email) <= 254
+
+
+# A GSTIN is 15 characters: 2-digit state code, the 10-character PAN (5 letters, 4 digits, 1 letter), an entity digit or
+# letter, the letter Z, and a check character. Only the FORMAT is checked here, never the check digit or the register.
+_GSTIN_RE = re.compile(r"^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
+
+
+def normalize_gstin(gstin: str | None) -> str | None:
+    """The GSTIN as stored: spaces removed, upper-case; None when nothing was given. Raises AuthError for a wrong format."""
+    cleaned = "".join((gstin or "").split()).upper()
+    if not cleaned:
+        return None
+    if not _GSTIN_RE.match(cleaned):
+        raise AuthError("Enter a valid 15-character GSTIN, or leave it empty.")
+    return cleaned
 
 
 def check_password_strength(password: str) -> None:
@@ -277,21 +295,27 @@ def _default_role_for_new_user() -> str:
 
 
 def create_password_user(
-    db: Session, *, email: str, name: str, password: str, tenant_id: uuid.UUID, role: str | None = None
+    db: Session, *, email: str, name: str, password: str | None, tenant_id: uuid.UUID, role: str | None = None
 ) -> User:
-    """`tenant_id` is required: the database has no default tenant, so every account says which company it belongs to."""
+    """`tenant_id` is required: the database has no default tenant, so every account says which company it belongs to.
+    `password=None` makes an account that cannot log in yet (company sign-up: the Super Admin sets the first password)."""
     email = normalize_email(email)
     if not is_valid_email(email):
         raise AuthError("Enter a valid email address.")
     if not name.strip():
         raise AuthError("Enter your name.")
-    check_password_strength(password)
+    if password is not None:
+        check_password_strength(password)
     if role is not None and role not in ROLES:
         raise AuthError(f"Unknown role '{role}'.")
     if get_user_by_email(db, email) is not None:
         raise AuthError("An account with this email already exists.")
     user = User(
-        email=email, name=name.strip(), password_hash=hash_password(password), role=role or _default_role_for_new_user(), tenant_id=tenant_id
+        email=email,
+        name=name.strip(),
+        password_hash=hash_password(password) if password is not None else None,
+        role=role or _default_role_for_new_user(),
+        tenant_id=tenant_id,
     )
     db.add(user)
     db.flush()
@@ -343,10 +367,11 @@ def authenticate_password(db: Session, email: str, password: str, tenant: str | 
     return user
 
 
-def register_company(db: Session, *, company_name: str, name: str, email: str, password: str) -> tuple[Tenant, User]:
-    """Company sign-up: a new tenant in the `onboarding` state ("on verification") and its first account, an Admin.
-    Nobody can log in until the Super Admin sets the tenant to `active`. Raises SignupConflict if the company name or the
-    email is already registered, AuthError for anything else wrong. The caller commits (all or nothing)."""
+def register_company(db: Session, *, company_name: str, name: str, email: str, gstin: str | None = None) -> tuple[Tenant, User]:
+    """Company sign-up: a new tenant in the `onboarding` state ("on verification") and its first account, an Admin, with NO
+    password. Nobody can log in until the Super Admin sets the tenant to `active` and gives the Admin a password; the Admin
+    then changes it in Settings > Profile. Raises SignupConflict if the company name, the email or the GSTIN is already
+    registered, AuthError for anything else wrong. The caller commits (all or nothing)."""
     company = " ".join((company_name or "").split())
     if len(company) < 2:
         raise AuthError("Enter your company name.")
@@ -360,10 +385,13 @@ def register_company(db: Session, *, company_name: str, name: str, email: str, p
     taken = db.scalar(select(Tenant.id).where((Tenant.slug == slug) | (func.lower(Tenant.name) == company.lower())).limit(1))
     if taken is not None:
         raise SignupConflict("A company with this name is already registered. If it is yours, ask its Admin to add you.")
-    tenant = Tenant(name=company, slug=slug, status=TENANT_STATUS_ONBOARDING)
+    gstin = normalize_gstin(gstin)
+    if gstin is not None and db.scalar(select(Tenant.id).where(Tenant.gstin == gstin).limit(1)) is not None:
+        raise SignupConflict(GSTIN_TAKEN_MESSAGE)
+    tenant = Tenant(name=company, slug=slug, status=TENANT_STATUS_ONBOARDING, gstin=gstin)
     db.add(tenant)
     db.flush()
-    user = create_password_user(db, email=email, name=name, password=password, role=ROLE_ADMIN, tenant_id=tenant.id)
+    user = create_password_user(db, email=email, name=name, password=None, role=ROLE_ADMIN, tenant_id=tenant.id)
     return tenant, user
 
 

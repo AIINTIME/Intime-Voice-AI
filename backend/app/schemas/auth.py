@@ -8,12 +8,13 @@ from app.services.auth import MAX_PASSWORD_LENGTH, ROLE_LABELS, normalize_email
 
 
 class RegisterRequest(CamelModel):
-    """Company sign-up: the company, and the person who becomes its first Admin."""
+    """Company sign-up: the company, and the person who becomes its first Admin. There is no password: the Super Admin
+    sets the first one after verifying the company."""
 
     company_name: str = Field(min_length=2, max_length=120)
     name: str = Field(min_length=1, max_length=120)
     email: str = Field(max_length=254)
-    password: str = Field(max_length=MAX_PASSWORD_LENGTH)
+    gstin: str | None = Field(default=None, max_length=40)  # optional; format-checked in the service
 
     @field_validator("email")
     @classmethod
