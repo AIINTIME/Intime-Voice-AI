@@ -124,6 +124,14 @@ class Settings(BaseSettings):
     # Losing it makes saved credentials unreadable (they'd have to be re-entered), so back it up.
     integrations_encryption_key: str | None = None
 
+    # Root secret for Contact PII encryption (name/phone/email) — see app/services/pii_crypto.py.
+    # Not used directly: each tenant's actual key is derived from this one via HKDF, keyed by
+    # tenant_id, so no per-tenant key is ever stored anywhere (no "lost the key" failure mode
+    # beyond losing this one secret). No cloud KMS — generate it the same way as the key above:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # Losing or changing it makes every encrypted contact unreadable — back it up.
+    pii_encryption_master_key: str | None = None
+
     # --- "Buy Phone Numbers" (app/services/number_providers/) ---
     # Which carriers the Telephony page's "Buy Phone Numbers" pop-up searches and buys from: "all"
     # (default), a comma list ("vobiz,twilio"), or one key of number_providers.PROVIDERS

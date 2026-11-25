@@ -143,6 +143,10 @@ def test_recording_download_filename_uses_contact_name_and_sanitizes_it():
     call = _fake_call(recording_url="voiceai-recordings/call-1.mp3")
     contact = MagicMock()
     contact.name = "Keshav Choudhary!"  # MagicMock(name=...) sets the mock's own repr name, not an attribute
+    # Explicitly plain, not a (truthy) MagicMock auto-attribute — _recording_download_filename now
+    # reads the name through app/services/contact_pii.py (Contact PII encryption), which would
+    # otherwise treat this mock as "encrypted" and try to Fernet-decrypt a plain test string.
+    contact.pii_encrypted = False
     filename = calls_router._recording_download_filename(call, contact)
     assert filename.startswith("Keshav_Choudhary-")
     assert filename.endswith(".mp3")

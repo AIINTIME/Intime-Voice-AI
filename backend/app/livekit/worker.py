@@ -51,7 +51,7 @@ from app.models.agent_routing_rule import AgentRoutingRule
 from app.models.call import Call
 from app.models.contact import Contact
 from app.models.phone_number import PhoneNumber
-from app.services import agent_versions
+from app.services import agent_versions, contact_pii
 from app.services.livekit_dispatch import start_call_recording, stop_call_recording
 from app.services.prompt_context import get_agent_kb_collection_ids
 from app.services.s3_storage import recording_object_key as s3_recording_object_key
@@ -160,24 +160,37 @@ def _find_contact_by_phone(db, caller_phone: str | None, tenant_id: uuid.UUID | 
     case — both sides use E.164), then falls back to comparing the last 10 digits so small
     formatting differences (missing "+", a different/missing country code) don't hide a real
     match. Returns None (not a KeyError/exception) for no match or no caller_phone at all — an
-    unrecognized inbound caller is a completely normal, expected case, not an error."""
+    unrecognized inbound caller is a completely normal, expected case, not an error.
+
+    pii_encrypted contacts can't be matched by an indexed SQL predicate (their phone column is
+    ciphertext) — those are decrypted and compared in Python instead, but only that (normally
+    small, growing only as rows are individually edited) subset, not every contact. This file's
+    own docstrings document how latency-sensitive call setup is (a 2050ms freeze was a real
+    production incident), so the fast, indexed path for plain-text contacts — the overwhelming
+    majority, at least for a long while after this shipped — stays exactly as it was."""
     if not caller_phone:
         return None
     # Only the contacts of the tenant that owns the number the caller dialed: a caller to one company must never be matched
     # (and greeted by name) from another company's contact list.
     in_tenant = [Contact.tenant_id == tenant_id] if tenant_id is not None else []
-    exact = db.query(Contact).filter(Contact.phone == caller_phone, Contact.deleted_at.is_(None), *in_tenant).first()
+    base = db.query(Contact).filter(Contact.deleted_at.is_(None), *in_tenant)
+
+    exact = base.filter(Contact.pii_encrypted.is_(False), Contact.phone == caller_phone).first()
     if exact:
         return exact
+
     digits = re.sub(r"\D", "", caller_phone)
-    if len(digits) < 10:
-        return None
-    last10 = digits[-10:]
-    return (
-        db.query(Contact)
-        .filter(Contact.phone.like(f"%{last10}"), Contact.deleted_at.is_(None), *in_tenant)
-        .first()
-    )
+    last10 = digits[-10:] if len(digits) >= 10 else None
+    if last10:
+        suffix_match = base.filter(Contact.pii_encrypted.is_(False), Contact.phone.like(f"%{last10}")).first()
+        if suffix_match:
+            return suffix_match
+
+    for contact in base.filter(Contact.pii_encrypted.is_(True)).all():
+        plain = contact_pii.plain_phone(contact)
+        if plain == caller_phone or (last10 and plain and plain.endswith(last10)):
+            return contact
+    return None
 
 
 def _create_inbound_call(db, routing_rule_id: uuid.UUID, caller_phone: str | None) -> tuple[uuid.UUID, AgentModel] | None:
@@ -217,7 +230,7 @@ def _create_inbound_call(db, routing_rule_id: uuid.UUID, caller_phone: str | Non
     db.refresh(call)
     logger.info(
         "[call=%s] LIVEKIT_INBOUND_CALL_CREATED phone=%s agent=%s caller=%s contact=%s",
-        call.id, phone.number, agent_row.name, caller_phone, contact.name if contact else None,
+        call.id, phone.number, agent_row.name, caller_phone, contact_pii.plain_name(contact) if contact else None,
     )
     return call.id, agent_row
 
@@ -253,8 +266,8 @@ def _resolve_call_setup(
             # own ad_hoc_caller_name/ad_hoc_caller_phone for Bulk Call from CSV rows, which
             # deliberately have no Contact (contact_id stays None by design).
             contact = db.get(Contact, call.contact_id) if call and call.contact_id else None
-            caller_phone = contact.phone if contact else (call.ad_hoc_caller_phone if call else None)
-            caller_name = contact.name if contact else (call.ad_hoc_caller_name if call else None)
+            caller_phone = contact_pii.plain_phone(contact) if contact else (call.ad_hoc_caller_phone if call else None)
+            caller_name = contact_pii.plain_name(contact) if contact else (call.ad_hoc_caller_name if call else None)
         else:
             # No pre-existing Call row — either a real-time voice test session (browser, no
             # phone/SIP leg) or a real inbound call. Tried first since both are resolved purely
