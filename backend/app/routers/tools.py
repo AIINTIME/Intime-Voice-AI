@@ -9,6 +9,7 @@ from app.models.tool import Tool
 from app.schemas.tool import ToolCreate, ToolListResponse, ToolOut, ToolTestRequest, ToolTestResponse, ToolUpdate
 from app.services.tenancy import Context, get_context, get_scoped, require_access, scope, stamp_new
 from app.services.tool_webhook import call_tool_webhook
+from app.services.webhook_security import WebhookUrlError, validate_webhook_url
 
 # Agent Studio page; every route needs a login, the page, and only touches this tenant's tools (and, for a User, only
 # the tools assigned to or created by them).
@@ -31,6 +32,10 @@ def get_tool(tool_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = D
 
 @router.post("", response_model=ToolOut, status_code=201)
 def create_tool(payload: ToolCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    try:
+        validate_webhook_url(payload.url)
+    except WebhookUrlError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     tool = stamp_new(ctx, Tool(**payload.model_dump()))
     db.add(tool)
     db.commit()
@@ -44,7 +49,15 @@ def update_tool(tool_id: uuid.UUID, payload: ToolUpdate, db: Session = Depends(g
     if not tool:
         raise HTTPException(status_code=404, detail="Tool not found")
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    fields = payload.model_dump(exclude_unset=True)
+    new_url = fields.get("url", tool.url)
+    if new_url != tool.url:
+        try:
+            validate_webhook_url(new_url)
+        except WebhookUrlError as e:
+            raise HTTPException(status_code=422, detail=str(e))
+
+    for field, value in fields.items():
         setattr(tool, field, value)
 
     db.commit()

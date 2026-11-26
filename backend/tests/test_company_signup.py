@@ -29,7 +29,7 @@ from app.models.user import AuthIdentity, RefreshToken, User, UserConsent  # noq
 from app.routers import auth as auth_router  # noqa: E402
 from app.services import auth as svc  # noqa: E402
 from app.services import consent as consent_service  # noqa: E402
-from app.services import signup_limits  # noqa: E402
+from app.services import login_limits, signup_limits  # noqa: E402
 
 PW = "correct horse"
 SIGNUP = {"companyName": "Acme Test Pvt Ltd", "name": "Asha Rao", "email": "Asha@Acme.example"}
@@ -42,8 +42,10 @@ def _setup(monkeypatch):
     monkeypatch.setattr(settings, "jwt_secret", "x" * 48)
     monkeypatch.setattr(settings, "allow_signup", True)
     signup_limits.reset()
+    login_limits.reset()
     yield
     signup_limits.reset()
+    login_limits.reset()
 
 
 @pytest.fixture()
@@ -109,6 +111,17 @@ def test_signup_creates_a_company_on_verification_and_its_first_admin(client, db
     assert admin.role == "admin" and admin.tenant_id == tenant.id and admin.name == "Asha Rao" and admin.is_active
     assert admin.password_hash is None and tenant.gstin is None  # no password yet, and no GSTIN was given
     assert db.scalars(select(RefreshToken)).all() == []  # nothing was signed in
+
+
+def test_signup_emails_the_new_admin_a_welcome_notice(client, monkeypatch):
+    sent = []
+    monkeypatch.setattr(auth_router.email_service, "send_admin_welcome_email", lambda **kw: sent.append(kw) or True)
+
+    r = _signup(client)
+
+    assert r.status_code == 201
+    assert len(sent) == 1
+    assert sent[0]["to_email"] == "asha@acme.example" and sent[0]["to_name"] == "Asha Rao" and sent[0]["company_name"] == "Acme Test Pvt Ltd"
 
 
 def test_signup_always_makes_a_new_company_never_joins_an_existing_one(client, db):

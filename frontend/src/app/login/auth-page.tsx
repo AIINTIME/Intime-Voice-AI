@@ -260,9 +260,9 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
               label="Password"
               htmlFor="password"
               aside={
-                <button type="button" className="text-[13px] font-bold text-[#1b6f45] transition hover:text-[#14573a]">
+                <Link href="/forgot-password" className="text-[13px] font-bold text-[#1b6f45] transition hover:text-[#14573a]">
                   Forgot password?
-                </button>
+                </Link>
               }
             >
               <Lock className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />

@@ -24,6 +24,7 @@ from app.schemas.user_admin import (
 )
 from app.services import access as access_service
 from app.services import auth as auth_service
+from app.services import email_service
 from app.services import team
 from app.services.tenancy import Context, require_admin
 
@@ -103,6 +104,9 @@ def create_member(body: TeamMemberCreate, ctx: Context = Depends(require_admin),
         raise HTTPException(status_code=409 if "already exists" in str(e) else 422, detail=str(e))
     team.set_access(db, ctx, user, access)
     db.commit()
+    # Best-effort: a flaky email provider must not undo an already-committed account creation, and
+    # the Admin already has the password to hand to this person directly if the email never arrives.
+    email_service.send_new_account_email(to_email=user.email, to_name=user.name, tenant_name=ctx.tenant.name)
     return _one(db, ctx, user)
 
 

@@ -54,6 +54,20 @@ class ChangePasswordRequest(CamelModel):
     new_password: str = Field(max_length=MAX_PASSWORD_LENGTH)
 
 
+class ForgotPasswordRequest(CamelModel):
+    email: str = Field(max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def _norm(cls, v: str) -> str:
+        return normalize_email(v)
+
+
+class ResetPasswordRequest(CamelModel):
+    token: str = Field(min_length=1, max_length=2048)
+    new_password: str = Field(max_length=MAX_PASSWORD_LENGTH)
+
+
 class ConsentOut(CamelModel):
     """Where this person stands on the business-user agreement."""
 

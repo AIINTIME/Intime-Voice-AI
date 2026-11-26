@@ -243,6 +243,7 @@ jobs:
             rm -f /tmp/intime-voice-ai-release.tar.gz
 
             printf '%s' "${ENV_B64}" | base64 -d > .env
+            chmod 600 .env  # this file holds every real credential (DB, JWT, provider keys) — don't leave it at the account's default umask
 
             # DEV-FINAL only: separate image/container names, compose project and host ports so
             # the dev stack never touches the main one. Appended last, so these win over the same
