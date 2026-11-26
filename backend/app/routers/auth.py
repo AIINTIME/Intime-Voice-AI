@@ -18,17 +18,20 @@ from app.schemas.auth import (
     AuthResponse,
     ChangePasswordRequest,
     ConsentRequest,
+    ForgotPasswordRequest,
     LoginRequest,
     RefreshRequest,
     RegisterRequest,
     RegisterResponse,
+    ResetPasswordRequest,
     UpdateProfileRequest,
     UserOut,
     user_out,
 )
 from app.services import auth as auth_service
 from app.services import consent as consent_service
-from app.services import signup_limits
+from app.services import email_service
+from app.services import login_limits, signup_limits
 from app.services import access as access_service
 from app.services.auth import AuthError, ConsentRequired, SignupConflict, TenantNotActive, get_current_user, get_current_user_even_if_blocked
 from app.services.consent import ConsentNotAllowed, ConsentStorageMissing
@@ -69,14 +72,15 @@ def _client_ip(request: Request) -> str:
 @router.post("/register", response_model=RegisterResponse, status_code=201)
 def register(body: RegisterRequest, request: Request, db: Session = Depends(get_db)):
     """Company sign-up. Creates the tenant as `onboarding` ("on verification") and its first Admin, who has no password
-    yet (the Super Admin sets it). Issues no tokens."""
+    yet — a separate application (the Super Admin) activates the tenant and delivers that password, outside this
+    codebase. Issues no tokens. The welcome email sent below is unrelated to that password delivery."""
     if not settings.allow_signup:
         raise HTTPException(status_code=403, detail="Sign-up is disabled.")
     blocked = signup_limits.check_and_record(_client_ip(request))
     if blocked:
         raise HTTPException(status_code=429, detail=blocked)
     try:
-        tenant, _admin = auth_service.register_company(
+        tenant, admin = auth_service.register_company(
             db, company_name=body.company_name, name=body.name, email=body.email, gstin=body.gstin
         )
         db.commit()
@@ -89,17 +93,27 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
     except IntegrityError:  # two sign-ups with the same name or email at the same moment
         db.rollback()
         raise HTTPException(status_code=409, detail="This company name, email or GSTIN is already registered.")
+    # Best-effort, same reasoning as create_member's new-account email: the tenant is already committed, a
+    # flaky email provider must not undo it.
+    email_service.send_admin_welcome_email(to_email=admin.email, to_name=admin.name, company_name=tenant.name)
     return RegisterResponse(status=tenant.status, company=tenant.name, message="The team will contact you shortly.")
 
 
 @router.post("/login", response_model=AuthResponse)
 def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    email = auth_service.normalize_email(body.email)
+    ip = _client_ip(request)
+    blocked = login_limits.check_allowed(email, ip)
+    if blocked:
+        raise HTTPException(status_code=429, detail=blocked)
     try:
         user = auth_service.authenticate_password(db, body.email, body.password, body.tenant)
     except (TenantNotActive, ConsentRequired) as e:  # right credentials, but the company cannot be used yet: say why
         raise HTTPException(status_code=403, detail=str(e))
     except AuthError as e:
+        login_limits.record_failure(email, ip)
         raise HTTPException(status_code=401, detail=str(e))
+    login_limits.record_success(email)
     user.last_login_at = auth_service.utcnow()
     pair = auth_service.issue_tokens(db, user, request=request)
     db.commit()
@@ -149,6 +163,49 @@ def change_password(body: ChangePasswordRequest, request: Request, user: User = 
         auth_service.check_password_strength(body.new_password)
     except AuthError as e:
         raise HTTPException(status_code=422, detail=str(e))
+    user.password_hash = auth_service.hash_password(body.new_password)
+    auth_service.revoke_all_for_user(db, user.id)
+    pair = auth_service.issue_tokens(db, user, request=request)
+    db.commit()
+    return _response(db, user, pair)
+
+
+FORGOT_PASSWORD_GENERIC_MESSAGE = "If an account exists for that email, a password reset link has been sent."
+
+
+@router.post("/forgot-password", status_code=202)
+def forgot_password(body: ForgotPasswordRequest, request: Request, db: Session = Depends(get_db)):
+    """Self-service reset is Admin-only by design: a User's password is reset by their Admin
+    (`POST /api/users/{id}/password`), not by themselves. Always answers the same way regardless of
+    whether the email belongs to an account, whether that account is an Admin, whether it has a
+    password to reset (a Google-only account doesn't), or whether the email actually sent — the whole
+    point of self-service reset is that none of that is discoverable from the response."""
+    ip = _client_ip(request)
+    blocked = login_limits.check_forgot_password_allowed(ip)
+    if not blocked:
+        login_limits.record_forgot_password_attempt(ip)
+        user = auth_service.get_user_by_email(db, body.email)
+        if user is not None and user.is_active and user.password_hash is not None and user.role == auth_service.ROLE_ADMIN:
+            token = auth_service.create_password_reset_token(db, user)
+            db.commit()
+            email_service.send_password_reset_email(to_email=user.email, to_name=user.name, token=token)
+    return {"message": FORGOT_PASSWORD_GENERIC_MESSAGE}
+
+
+@router.post("/reset-password", response_model=AuthResponse)
+def reset_password(body: ResetPasswordRequest, request: Request, db: Session = Depends(get_db)):
+    """Consumes a one-time reset link (app/services/auth.py::consume_password_reset_token), sets the
+    new password, and — like change-password — signs out every other session and returns a fresh
+    pair so the device that just reset the password is immediately logged in."""
+    try:
+        auth_service.check_password_strength(body.new_password)
+    except AuthError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    try:
+        user = auth_service.consume_password_reset_token(db, body.token)
+    except AuthError as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
     user.password_hash = auth_service.hash_password(body.new_password)
     auth_service.revoke_all_for_user(db, user.id)
     pair = auth_service.issue_tokens(db, user, request=request)

@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.models.tenant import TENANT_STATUS_ACTIVE, TENANT_STATUS_ONBOARDING, TENANT_STATUS_SUSPENDED, Tenant
-from app.models.user import ROLE_ADMIN, ROLE_USER, ROLES, AuthIdentity, RefreshToken, User
+from app.models.user import ROLE_ADMIN, ROLE_USER, ROLES, AuthIdentity, PasswordResetToken, RefreshToken, User
 
 ROLE_LABELS = {ROLE_ADMIN: "Admin", ROLE_USER: "User"}
 
@@ -274,6 +274,52 @@ def revoke_refresh_token(db: Session, refresh_token: str) -> None:
         return
     if row is not None:
         revoke_family(db, row.family_id)
+
+
+# ---------- self-service password reset ----------
+
+RESET_TOKEN_GENERIC_ERROR = "This reset link is invalid or has expired. Please request a new one."
+
+
+def _hash_reset_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def create_password_reset_token(db: Session, user: User) -> str:
+    """Issues a fresh one-time reset token for `user` and invalidates any still-open ones for them
+    (an old, forwarded link stops working the moment a new one is requested). Returns the RAW token —
+    it is never stored, only its hash is (app/models/user.py::PasswordResetToken); the caller emails
+    it (app/services/email_service.py) and must not log or persist it anywhere else."""
+    db.execute(
+        update(PasswordResetToken)
+        .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))
+        .values(used_at=utcnow())
+    )
+    raw = secrets.token_urlsafe(32)
+    db.add(
+        PasswordResetToken(
+            user_id=user.id,
+            token_hash=_hash_reset_token(raw),
+            expires_at=utcnow() + timedelta(hours=settings.password_reset_token_hours),
+        )
+    )
+    return raw
+
+
+def consume_password_reset_token(db: Session, token: str) -> User:
+    """Validates a reset token (exists, unused, unexpired) and marks it used in the same step — a
+    token can only ever succeed once, even if two requests race. Raises AuthError (safe to show) for
+    every kind of failure with the SAME message, so nobody can tell a wrong token from an expired or
+    already-used one."""
+    row = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == _hash_reset_token(token)))
+    now = utcnow()
+    if row is None or row.used_at is not None or _aware(row.expires_at) <= now:
+        raise AuthError(RESET_TOKEN_GENERIC_ERROR)
+    user = db.get(User, row.user_id)
+    if user is None or not user.is_active:
+        raise AuthError(RESET_TOKEN_GENERIC_ERROR)
+    row.used_at = now
+    return user
 
 
 # ---------- users ----------

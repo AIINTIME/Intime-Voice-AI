@@ -117,6 +117,20 @@ class Settings(BaseSettings):
     refresh_token_days: int = 7
     # Whether POST /api/auth/register is open. Every sign-up is a plain User, never an Admin.
     allow_signup: bool = True
+    # How long a self-service password-reset link stays usable (app/routers/auth.py forgot-password/reset-password).
+    password_reset_token_hours: int = 1
+
+    # --- Email (app/services/email_service.py) — every outbound email (new-user notice, password reset, ...)
+    # goes through Mailtrap's Sending API (https://mailtrap.io), so there is exactly one place that knows how
+    # to send one. MAILTRAP_HOST/MAILTRAP_API_TOKEN are already in the real .env; mail_from_* and
+    # frontend_base_url have working local defaults but production must set its own (the sending address needs
+    # to be a domain verified in Mailtrap, and the link in an email must point at the real app, not localhost).
+    mailtrap_host: str = "send.api.mailtrap.io"
+    mailtrap_api_token: str | None = None
+    mail_from_email: str = "no-reply@hiandhello.ai"
+    mail_from_name: str = "Hi & Hello"
+    # Base URL of the frontend app a password-reset or new-account email links back to (no trailing slash).
+    frontend_base_url: str = "http://localhost:3000"
 
     # Fernet key that encrypts connector credentials (Salesforce / Microsoft 365 / Google Drive /
     # SQL passwords and keys) at rest. Generate one with:

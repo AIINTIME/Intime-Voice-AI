@@ -26,6 +26,7 @@ NO_TENANT = {
     "tenants",  # is the tenant
     "auth_identities",  # follow user_id
     "refresh_tokens",  # follow user_id
+    "password_reset_tokens",  # follow user_id
     "user_consents",  # follow user_id
     "developer_settings",  # platform key/value, unused
     "pages",  # the platform-wide list of pages, shared by every tenant; only a migration changes it

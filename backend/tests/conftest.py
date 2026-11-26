@@ -12,6 +12,31 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
+@pytest.fixture(autouse=True)
+def _no_real_email(monkeypatch):
+    """app/services/email_service.py sends through Mailtrap's real API, and backend/.env (loaded by
+    Settings' own env_file=".env") carries a real MAILTRAP_API_TOKEN for local dev — without this, any
+    test that creates a user or requests a password reset would make a real outbound network call.
+    Forced off by default here; a test that wants to verify a send fires re-enables it itself
+    (monkeypatch.setattr(settings, "mailtrap_api_token", ...), same as tests/test_email_service.py)."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "mailtrap_api_token", None)
+
+
+@pytest.fixture(autouse=True)
+def _reset_login_limits():
+    """login_limits (app/services/login_limits.py) is a module-global in-memory counter, so without
+    this every test file hitting POST /api/auth/login shares one process-wide failure count — several
+    files' tests would otherwise accumulate towards the same IP bucket and start seeing a spurious 429
+    partway through an unrelated test. Cheap and harmless for tests that never touch login."""
+    from app.services import login_limits
+
+    login_limits.reset()
+    yield
+    login_limits.reset()
+
+
 @pytest.fixture()
 def legacy_tenancy(monkeypatch):
     """For the older unit tests that call a route function DIRECTLY with a mock session and no signed-in caller.

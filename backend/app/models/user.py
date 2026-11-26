@@ -99,6 +99,24 @@ class RefreshToken(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class PasswordResetToken(Base):
+    """A one-time, expiring link for self-service password reset (POST /api/auth/forgot-password,
+    then /reset-password), emailed via app/services/email_service.py. Only the token's SHA-256 hash
+    is stored (same reasoning as an API key, app/services/api_keys.py) — a stolen row can't be
+    replayed to reset anyone's password; the raw token exists only in the email itself."""
+
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 # The agreement every signed-in person has to accept before using the app ("Corporate / Business User Consent &
 # Declaration"). Bump CONSENT_VERSION when its text changes materially: everyone is then asked to accept again.
 CONSENT_VERSION = "2026-11-07"

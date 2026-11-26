@@ -17,11 +17,12 @@ os.environ.setdefault("DATABASE_URL", "postgresql://u:p@localhost:5432/test")
 
 from app.config import settings  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
-from app.models.user import AuthIdentity, RefreshToken, User  # noqa: E402
+from app.models.user import AuthIdentity, PasswordResetToken, RefreshToken, User  # noqa: E402
 from app.models.access import Page, SubPage, UserPageAccess  # noqa: E402
 from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
 from app.routers import auth as auth_router  # noqa: E402
 from app.services import auth as svc  # noqa: E402
+from app.services import login_limits  # noqa: E402
 
 SECRET = "x" * 48
 
@@ -29,6 +30,9 @@ SECRET = "x" * 48
 @pytest.fixture(autouse=True)
 def _secret(monkeypatch):
     monkeypatch.setattr(settings, "jwt_secret", SECRET)
+    login_limits.reset()
+    yield
+    login_limits.reset()
 
 
 @pytest.fixture()
@@ -37,7 +41,7 @@ def db():
     # SQLite can't take Postgres' `DEFAULT gen_random_uuid()` in DDL (the ORM supplies ids itself), so build
     # the three tables from copies with that server default removed.
     md = MetaData()
-    for table in (Tenant.__table__, User.__table__, Page.__table__, SubPage.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__):
+    for table in (Tenant.__table__, User.__table__, Page.__table__, SubPage.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__, PasswordResetToken.__table__):
         copy = table.to_metadata(md)
         for col in copy.columns:
             if col.server_default is not None:
@@ -61,11 +65,11 @@ def client(db):
     return TestClient(app)
 
 
-def _register(client, email="Ann@Example.com", password="correct horse", name="Ann"):
+def _register(client, email="Ann@Example.com", password="correct horse", name="Ann", role=None):
     """A signed-in person for the tests. There is no public sign-up (an Admin adds each person), so the account is created
     directly and then logged in through the real login route; the answer is the login response."""
     db = client.app.dependency_overrides[get_db]()
-    svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email=email, name=name, password=password)
+    svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email=email, name=name, password=password, role=role)
     db.commit()
     return client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": email, "password": password})
 
@@ -273,3 +277,87 @@ def test_one_google_account_cannot_attach_to_two_users(db):
     # g-1 is already linked to a@x.com, so it resolves there even if it now claims b@x.com
     user = svc.resolve_user_for_identity(db, tenant_id=DEFAULT_TENANT_ID, provider="google", subject="g-1", email="b@x.com", email_verified=True)
     assert user.email == "a@x.com" and user.id != other.id
+
+
+# ---------- login brute-force protection (dev_related_docs/security-checklist.md §1.2) ----------
+
+
+def test_login_is_rate_limited_after_repeated_failures(client):
+    _register(client)
+    for _ in range(login_limits.EMAIL_LIMIT[0]):
+        client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "wrong"})
+    blocked = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "wrong"})
+    assert blocked.status_code == 429
+    # even the right password is refused once the account is paused
+    assert client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "correct horse"}).status_code == 429
+
+
+def test_a_correct_login_clears_that_accounts_failure_count(client):
+    _register(client)
+    for _ in range(login_limits.EMAIL_LIMIT[0] - 1):
+        client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "wrong"})
+    assert client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "correct horse"}).status_code == 200
+    # the slate is clean again — one more wrong guess doesn't trip the limit it would have without the reset
+    assert client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "wrong"}).status_code == 401
+
+
+# ---------- self-service password reset — Admin only (dev_related_docs/security-checklist.md) ----------
+# Self-service reset is restricted to Admins by business rule: a User's password is reset by their
+# own Admin (POST /api/users/{id}/password), never by the User themselves.
+
+
+def test_forgot_password_answers_the_same_whether_or_not_the_email_exists(client, monkeypatch):
+    _register(client, role="admin")
+    sent = []
+    monkeypatch.setattr(auth_router.email_service, "send_password_reset_email", lambda **kw: sent.append(kw) or True)
+
+    real = client.post("/api/auth/forgot-password", json={"email": "ann@example.com"})
+    ghost = client.post("/api/auth/forgot-password", json={"email": "ghost@example.com"})
+
+    assert real.status_code == ghost.status_code == 202
+    assert real.json() == ghost.json()
+    assert len(sent) == 1 and sent[0]["to_email"] == "ann@example.com"  # only the real account actually got one
+
+
+def test_forgot_password_does_nothing_for_a_plain_user(client, monkeypatch):
+    _register(client)  # default role: user
+    sent = []
+    monkeypatch.setattr(auth_router.email_service, "send_password_reset_email", lambda **kw: sent.append(kw) or True)
+
+    r = client.post("/api/auth/forgot-password", json={"email": "ann@example.com"})
+
+    assert r.status_code == 202
+    assert r.json()["message"] == auth_router.FORGOT_PASSWORD_GENERIC_MESSAGE  # same answer as any other email
+    assert sent == []  # no email, no token — an Admin has to reset this account's password instead
+
+
+def test_reset_password_token_works_once_and_signs_out_every_other_session(client, monkeypatch):
+    tokens = _register(client, role="admin").json()
+    captured = {}
+    monkeypatch.setattr(auth_router.email_service, "send_password_reset_email", lambda **kw: captured.update(kw) or True)
+    client.post("/api/auth/forgot-password", json={"email": "ann@example.com"})
+    token = captured["token"]
+
+    reset = client.post("/api/auth/reset-password", json={"token": token, "newPassword": "a brand new pass"})
+    assert reset.status_code == 200
+
+    assert client.post("/api/auth/refresh", json={"refreshToken": tokens["refreshToken"]}).status_code == 401  # the old session is dead
+    assert client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "correct horse"}).status_code == 401
+    assert client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "a brand new pass"}).status_code == 200
+    assert client.post("/api/auth/reset-password", json={"token": token, "newPassword": "yet another pass"}).status_code == 400  # can't be replayed
+
+
+def test_reset_password_refuses_a_bad_token(client):
+    assert client.post("/api/auth/reset-password", json={"token": "not-a-real-token", "newPassword": "a brand new pass"}).status_code == 400
+
+
+def test_reset_password_checks_strength_before_touching_the_token(client, monkeypatch):
+    _register(client, role="admin")
+    captured = {}
+    monkeypatch.setattr(auth_router.email_service, "send_password_reset_email", lambda **kw: captured.update(kw) or True)
+    client.post("/api/auth/forgot-password", json={"email": "ann@example.com"})
+    token = captured["token"]
+
+    assert client.post("/api/auth/reset-password", json={"token": token, "newPassword": "short"}).status_code == 422
+    # a weak-password attempt must not burn the token — it's still good right after
+    assert client.post("/api/auth/reset-password", json={"token": token, "newPassword": "a brand new pass"}).status_code == 200

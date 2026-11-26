@@ -61,7 +61,11 @@ $jobs += Start-Job -Name "celery-beat" -ScriptBlock {
 $jobs += Start-Job -Name "backend" -ScriptBlock {
     param($root, $venvPython)
     Set-Location (Join-Path $root "backend")
-    & $venvPython -m uvicorn app.main:app --reload --port 8000
+    # --host explicit, not relying on uvicorn's default: confirmed on this machine that "localhost" can
+    # resolve to ::1 in the browser first, whose connection then fails before any response (CORS headers
+    # included) is ever sent — Chrome reports that as "blocked by CORS policy", not a network error. The
+    # frontend's own API_BASE_URL (frontend/.env) points at this same literal for the same reason.
+    & $venvPython -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 } -ArgumentList $root, $venvPython
 
 $jobs += Start-Job -Name "frontend" -ScriptBlock {

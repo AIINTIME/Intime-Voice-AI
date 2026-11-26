@@ -220,3 +220,15 @@ Schema:
 - `tenant_id` on both tables: `c5e8a1d3f742` created it with a server default of the old default tenant. `f4a9c2e7b153` drops that default (as item 4 did elsewhere). The column stays NOT NULL, so a save without a tenant fails. The code always sets it from the logged-in user's company.
 
 Rollback: `alembic downgrade -1` on `f4a9c2e7b153` puts the default tenant back on both columns, no data change. Downgrading `c5e8a1d3f742` drops both tables (stored settings and consent history are lost).
+
+## 9. password_reset_tokens (new table, self-service password reset)
+
+Status: **APPLIED** to `voice_ai_db_develop` — `alembic upgrade head`, run by the user. Migration `4f02aafadd32`, revises `f4a9c2e7b153`. Checked after: `alembic_version` reads `4f02aafadd32`, `password_reset_tokens` exists.
+
+Why it was needed: self-service password reset (dev_related_docs/security-checklist.md) — until now the only way to reset a password was an Admin setting one directly (`POST /api/users/{id}/password`).
+
+What one row means: one issued reset link. `used_at` set the moment it is redeemed (or superseded by a newer request for the same user) — a row is never deleted, so the table is also a complete history of reset attempts per user.
+
+Schema: `id` uuid PK; `user_id` uuid, required, FK to `users.id` CASCADE; `token_hash` text, required, UNIQUE (SHA-256 of the raw token — only the hash is ever stored, same reasoning as an API key); `expires_at` timestamptz, required; `used_at` timestamptz, nullable; `created_at` timestamptz default now(). Indexes on `token_hash` (unique) and `user_id`.
+
+Rollback: `alembic downgrade -1` drops the table; no other table is affected.
