@@ -12,7 +12,7 @@ export interface TeamMember {
   isActive: boolean;
   /** The page keys that have at least one sub-page open for this person. */
   pages: string[];
-  /** What they may do on each sub-page. An Admin: every sub-page at "edit". */
+  /** What they may do on each sub-page, inside what the company has. An Admin: every sub-page the company has, at the company's level. */
   access: AccessMap;
   assignedCount: number;
   lastLoginAt: string | null;
@@ -38,12 +38,17 @@ export interface CatalogueSubPage {
   adminOnly: boolean;
   /** False: the screen is mock or local only, so the choice only shows or hides it. */
   serverEnforced: boolean;
+  /** What the platform switched on for THIS company: "view", "edit", or null when it is not enabled (nobody can be given it).
+   *  Undefined when talking to an older backend (treated as "edit"). */
+  companyLevel?: "view" | "edit" | null;
 }
 
 export interface CataloguePage {
   key: string;
   name: string;
   adminOnly: boolean;
+  /** The best level the company has on this page; null = the page is not enabled for the company. */
+  companyLevel?: "view" | "edit" | null;
   subPages: CatalogueSubPage[];
 }
 

@@ -9,14 +9,15 @@ import { PageLoader } from "@/components/ui/loader";
 import { ConsentGate } from "@/features/consent/consent-gate";
 import { ConsentPanel } from "@/features/consent/consent-panel";
 import { useAuth } from "@/lib/auth/auth-context";
-import { COMING_SOON_PATH, homePathFor } from "@/lib/auth/roles";
+import { COMING_SOON_PATH, homePathFor, isAdmin, settingsOpen } from "@/lib/auth/roles";
 import { LoginBackdrop } from "../login/login-backdrop";
 import { ProfileCard } from "./profile-card";
 
 /**
- * "Access not granted": where a User lands after signing in until their Admin gives them access to at least one page
- * (see lib/auth/roles.ts). They see their profile and the agreement, and can still update their profile and change their
- * password in Settings. The route keeps its old name because the website and the host list refer to it.
+ * "Access not granted": where a person lands after signing in while they have no page to open (see lib/auth/roles.ts).
+ * A User: their Admin has not given them access yet. An Admin: the platform has not switched any page on for the company.
+ * They see their profile and the agreement, and, if the company has the Settings page, can still update their profile and
+ * change their password there. The route keeps its old name because the website and the host list refer to it.
  */
 export default function AccessNotGrantedPage() {
   const router = useRouter();
@@ -71,16 +72,20 @@ export default function AccessNotGrantedPage() {
               Access not granted
             </h1>
             <p className="mx-auto mt-3 max-w-[560px] text-[16px] leading-snug text-slate-500">
-              Your organization&apos;s Admin has not given you access to any page yet. Ask your Admin to give you access. You can
-              still update your profile and change your password.
+              {isAdmin(user)
+                ? "No pages have been switched on for your organization yet. Please contact support to have them enabled."
+                : "Your organization\u2019s Admin has not given you access to any page yet. Ask your Admin to give you access."}
+              {settingsOpen(user) && " You can still update your profile and change your password."}
             </p>
-            <Link
-              href="/settings"
-              className="mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[#cfe8dc] bg-white/80 px-6 text-[14.5px] font-semibold text-[#1b4d35] transition hover:bg-white"
-            >
-              <Settings className="h-[17px] w-[17px]" aria-hidden="true" />
-              Profile and password
-            </Link>
+            {settingsOpen(user) && (
+              <Link
+                href="/settings"
+                className="mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[#cfe8dc] bg-white/80 px-6 text-[14.5px] font-semibold text-[#1b4d35] transition hover:bg-white"
+              >
+                <Settings className="h-[17px] w-[17px]" aria-hidden="true" />
+                Profile and password
+              </Link>
+            )}
           </section>
 
           <div className="mt-6">

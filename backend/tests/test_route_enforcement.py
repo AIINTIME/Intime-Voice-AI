@@ -27,6 +27,7 @@ from app.main import app  # noqa: E402
 from app.models.access import Page, SubPage, UserPageAccess  # noqa: E402
 from app.models.catalogue import GRANTABLE_SUB_PAGES, sub_page_id  # noqa: E402
 from app.services.catalogue import seed_catalogue  # noqa: E402
+from app.models.access import TenantPageAccess  # noqa: E402
 from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
 from app.models.user import AuthIdentity, RefreshToken, User  # noqa: E402
 from app.services import auth as svc  # noqa: E402
@@ -84,7 +85,7 @@ def _secret(monkeypatch):
 def env():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     md = MetaData()
-    for table in (Tenant.__table__, User.__table__, Page.__table__, SubPage.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__):
+    for table in (Tenant.__table__, User.__table__, Page.__table__, TenantPageAccess.__table__, SubPage.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__):
         copy = table.to_metadata(md)
         for col in copy.columns:
             if col.server_default is not None:

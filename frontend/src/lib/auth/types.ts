@@ -30,11 +30,14 @@ export interface AuthUser {
   roleLabel: string;
   /** The company this person belongs to. */
   tenant: { id: string; name: string; slug: string };
-  /** The page keys this person may open (an Admin: all of them), e.g. "dashboard", "agent_studio". */
+  /** The page keys this person may open (inside what the company has), e.g. "dashboard", "agent_studio". */
   pages: string[];
   /** What this person may do on each sub-page ("agent_studio.tools": "view" | "edit"); a missing sub-page means No access.
-   *  An Admin gets every sub-page at "edit". Absent when talking to an older backend. */
+   *  An Admin gets every sub-page the company has, at the company's level. Absent when talking to an older backend. */
   access?: Record<string, "view" | "edit">;
+  /** What the platform switched on for this person's company, per sub-page: the ceiling for everyone in it (Admin included).
+   *  Empty: the company has no pages, so nobody can open anything. Absent when talking to an older backend. */
+  companyAccess?: Record<string, "view" | "edit">;
   subscribed: boolean;
   isActive: boolean;
   emailVerified: boolean;

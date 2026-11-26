@@ -35,11 +35,11 @@ from app.schemas.tenant_storage import (
     StorageTestOut,
 )
 from app.services import secret_box, tenant_storage
-from app.services.tenancy import Context, get_context, require_admin
+from app.services.tenancy import Context, get_context, require_admin_page
 
 logger = logging.getLogger("organization_storage")
 
-router = APIRouter(prefix="/api/organization/storage", tags=["organization-storage"], dependencies=[Depends(require_admin)])
+router = APIRouter(prefix="/api/organization/storage", tags=["organization-storage"], dependencies=[Depends(require_admin_page("settings.database_setup"))])
 
 _SECRET_LABELS = {
     "aws_access_key_id": "the AWS access key ID",

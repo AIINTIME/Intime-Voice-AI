@@ -12,11 +12,13 @@ from sqlalchemy.orm import Session
 from app.models.access import RESOURCE_TYPES, ResourceAssignment, SubPage, UserPageAccess
 from app.models.catalogue import (
     ADMIN_ONLY_SUB_PAGES,
+    CATALOGUE,
     CHILDREN,
     GRANTABLE_PAGES,
     GRANTABLE_SUB_PAGES,
     LEVELS,
     SUB_PAGE_KEYS,
+    level_at_least,
     sub_page_id,
 )
 from app.models.agent import Agent
@@ -31,6 +33,7 @@ from app.models.regression import RegressionScenario
 from app.models.support_ticket import SupportTicket
 from app.models.tool import Tool
 from app.models.user import ROLE_ADMIN, ROLE_USER, User
+from app.services import access as access_service
 from app.services.tenancy import Context
 
 # GRANTABLE_PAGES / GRANTABLE_SUB_PAGES (app/models/catalogue.py) are what an Admin may give a User. The Developers page
@@ -144,22 +147,60 @@ def get_managed_user(db: Session, ctx: Context, user_id: uuid.UUID) -> User:
 
 def set_access(db: Session, ctx: Context, user: User, access: dict[str, str]) -> dict[str, str]:
     """Replace what `user` may do with exactly `access` ({sub_page_key: "view" | "edit"}; a sub-page that is left out has
-    no access). Returns the cleaned map that was stored."""
+    no access). Returns the cleaned map that was stored.
+
+    The company is the ceiling: a sub-page the company does not have, or a level above the company's, is refused (422). A
+    grant that is already stored for a sub-page the company does not have is left exactly as it is: it does nothing now, and
+    it works again if the platform switches the page back on."""
+    company = access_service.company_levels(db, ctx.tenant_id)
     wanted = validate_access(access)
     rows = db.execute(
         select(UserPageAccess, SubPage.key).join(SubPage, SubPage.id == UserPageAccess.sub_page_id).where(UserPageAccess.user_id == user.id)
     ).all()
     existing = {key: row for row, key in rows}
+    refuse_above_company(company, wanted, {key: row.level for key, row in existing.items()})
     for key, row in existing.items():
+        if key not in company:
+            continue  # closed page: leave the stored grant alone
         if key not in wanted:
             db.delete(row)
         elif row.level != wanted[key]:
             row.level = wanted[key]
     for key, level in wanted.items():
-        if key not in existing:
+        if key not in existing and key in company:
             db.add(UserPageAccess(tenant_id=ctx.tenant_id, user_id=user.id, sub_page_id=sub_page_id(key), level=level, granted_by=ctx.user.id))
     db.flush()
+    return {key: level for key, level in wanted.items() if key in company}
+
+
+def refuse_above_company(company: dict[str, str], wanted: dict[str, str], existing: dict[str, str]) -> None:
+    """422 if `wanted` gives a sub-page the company does not have, or a level above the company's. `existing` is what is
+    already stored for this person: a grant on a closed page that comes back unchanged is not refused."""
+    for key, level in wanted.items():
+        if key not in company:
+            if existing.get(key) == level:
+                continue
+            raise HTTPException(status_code=422, detail=f"{_label(key)} is not enabled for your organization. Contact support to have it switched on.")
+        if not level_at_least(company[key], level):
+            raise HTTPException(status_code=422, detail=f"{_label(key)} is enabled for your organization at View only, so Edit cannot be given.")
+
+
+def check_new_access(db: Session, ctx: Context, access: dict[str, str]) -> dict[str, str]:
+    """The cleaned `access` for a person who has nothing stored yet (a new User), or 422 if it goes past the company."""
+    wanted = validate_access(access)
+    refuse_above_company(access_service.company_levels(db, ctx.tenant_id), wanted, {})
     return wanted
+
+
+def _label(key: str) -> str:
+    """A readable name for a page or sub-page key, for an error message."""
+    for page in CATALOGUE:
+        if page.key == key:
+            return f"The {page.name} page"
+        for sub in page.sub_pages:
+            if sub.key == key:
+                return sub.name if len(page.sub_pages) == 1 else f"{page.name}, {sub.name}"
+    return key
 
 
 def set_pages(db: Session, ctx: Context, user: User, pages: list[str]) -> list[str]:

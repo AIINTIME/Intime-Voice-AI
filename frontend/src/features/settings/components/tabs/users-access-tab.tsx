@@ -339,14 +339,14 @@ export function UsersAccessTab() {
                     disabled={isAdmin}
                     onClick={() => setOpenId(m.id)}
                     className="text-left disabled:cursor-default"
-                    title={isAdmin ? "Admins can open every page and see every record." : "Manage access"}
+                    title={isAdmin ? "Admins can open every page your organization has and see every record." : "Manage access"}
                   >
                     <span className="block truncate font-medium text-ink">{m.name}</span>
                     <span className="block truncate text-xs text-ink-muted">{m.email}</span>
                   </button>
                 </SettingsTableCell>
                 <SettingsTableCell>{m.roleLabel}</SettingsTableCell>
-                <SettingsTableCell muted>{isAdmin ? "All" : m.pages.length === 1 ? "1 page" : `${m.pages.length} pages`}</SettingsTableCell>
+                <SettingsTableCell muted>{m.pages.length === 1 ? "1 page" : `${m.pages.length} pages`}</SettingsTableCell>
                 <SettingsTableCell muted>{isAdmin ? "All" : m.assignedCount}</SettingsTableCell>
                 <SettingsTableCell>
                   <StatusPill status={m.isActive ? "success" : "neutral"}>

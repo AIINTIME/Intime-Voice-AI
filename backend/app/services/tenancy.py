@@ -142,6 +142,20 @@ def require_admin(ctx: Context = Depends(get_context)) -> Context:
     return ctx
 
 
+def require_admin_page(*keys: str):
+    """Dependency factory for Admin-only screens: an Admin, AND the company has at least one of these pages or sub-pages
+    (the platform switches pages on per company). An Admin of a company that does not have the page gets 403 like anyone
+    else: being an Admin never opens a page the company does not have. Reading needs View, changing needs Edit."""
+
+    def dependency(request: Request, ctx: Context = Depends(require_admin)) -> Context:
+        need = level_needed(request)
+        if not any(ctx.allows(key, need) for key in keys):
+            raise HTTPException(status_code=403, detail=NO_ACCESS)
+        return ctx
+
+    return dependency
+
+
 def scope(stmt: Select, model, ctx: Context) -> Select:
     """Restrict a SELECT of `model` to what this person may see."""
     return stmt.where(access.visibility_clause(model, ctx.user))

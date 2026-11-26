@@ -62,7 +62,7 @@ def test_every_table_decides_about_tenant_id():
 
 def test_models_and_migrations_cover_the_same_tables(migration):
     # Tables added after the first tenant migration carry tenant_id from the start (their own migration creates it).
-    later = {"tenant_storage_settings", "tenant_storage_consents"}
+    later = {"tenant_storage_settings", "tenant_storage_consents", "sa_tenant_page_access"}  # the last one is the Super Admin's table, read only here
     assert _tables_with_tenant_id() == set(migration.TENANT_TABLES) | {"users", "user_page_access", "resource_assignments"} | later
 
 
@@ -124,7 +124,9 @@ def test_super_admin_migrations_sit_on_our_head_in_one_chain_and_their_tables_ar
     assert sessions.down_revision == "d4b8e1f6a307"
     assert tickets.down_revision == "b5e2a8c1d647"
     assert len(scripts.get_heads()) == 1
-    assert not [t for t in Base.metadata.tables if t.startswith("sa_")]
+    # Their tables have no model here, with ONE exception: sa_tenant_page_access, which this application only READS to know
+    # which pages the platform switched on for a company (app/models/access.py::TenantPageAccess).
+    assert [t for t in Base.metadata.tables if t.startswith("sa_")] == ["sa_tenant_page_access"]
     env_source = (BACKEND / "alembic" / "env.py").read_text(encoding="utf-8")
     assert '("hh_", "sa_")' in env_source  # autogenerate leaves both external families alone
 

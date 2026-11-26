@@ -107,6 +107,9 @@ class UserOut(CamelModel):
     pages: list[str]  # the page keys this person may open (an Admin: all of them)
     # What they may do on each sub-page: {"agent_studio.tools": "view" | "edit"}. A missing sub-page means No access.
     access: dict[str, str] = {}
+    # What the platform switched on for this person's company: {sub_page_key: "view" | "edit"}. The ceiling for everyone in it.
+    # Empty = the company has no pages (nobody can open anything, not even Settings).
+    company_access: dict[str, str] = {}
     is_active: bool
     subscribed: bool
     email_verified: bool
@@ -125,7 +128,9 @@ class AuthResponse(CamelModel):
     user: UserOut
 
 
-def user_out(user, providers: list[str], consent=None, *, tenant, pages: list[str], access: dict[str, str] | None = None) -> UserOut:
+def user_out(
+    user, providers: list[str], consent=None, *, tenant, pages: list[str], access: dict[str, str] | None = None, company_access: dict[str, str] | None = None
+) -> UserOut:
     """`consent` is a services.consent.ConsentState (duck-typed here, so the schemas don't import the services)."""
     return UserOut(
         id=user.id,
@@ -137,6 +142,7 @@ def user_out(user, providers: list[str], consent=None, *, tenant, pages: list[st
         tenant=TenantOut(id=tenant.id, name=tenant.name, slug=tenant.slug),
         pages=pages,
         access=access or {},
+        company_access=company_access or {},
         is_active=user.is_active,
         subscribed=user.subscribed,
         email_verified=user.email_verified_at is not None,

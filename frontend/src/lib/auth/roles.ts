@@ -2,13 +2,15 @@ import type { AuthUser } from "@/lib/auth/types";
 import { SUB_PAGE_ROUTES, pageForPath, pageOfSub, subPageForPath, type AccessLevel, type PageKey } from "@/lib/auth/pages";
 
 /**
- * This application has two roles. An Admin runs a tenant and has every page and sub-page at Edit. A User has what an Admin
- * gave them: per page and sub-page, No access, View or Edit (`user.access`, from /api/auth/me; Edit includes View).
- * A User with no access at all sees the "Access not granted" screen. Profile and change-password (in Settings) are open to
- * everyone. (The platform's Super Admin is a separate application.)
+ * This application has two roles, and a company ceiling above both. The platform (the Super Admin application) switches pages
+ * on per company: a page the company does not have is closed for everyone in it, the Admin included (`user.companyAccess`).
+ * An Admin runs the company and has every sub-page the company has, at the company's level. A User has what an Admin gave
+ * them, inside that: per page and sub-page, No access, View or Edit (`user.access`, from /api/auth/me; Edit includes View).
+ * Anyone with no access at all sees the "Access not granted" screen. Settings (its Profile tab) is open to everyone whose
+ * company has the Settings page. (The platform's Super Admin is a separate application.)
  * This only decides what to show: the server refuses the rest.
  */
-type Access = Pick<AuthUser, "role" | "pages"> & Partial<Pick<AuthUser, "access">>;
+type Access = Pick<AuthUser, "role" | "pages"> & Partial<Pick<AuthUser, "access" | "companyAccess">>;
 
 /** The "Access not granted" screen (the route keeps its old name: the website and the host list refer to it). */
 export const COMING_SOON_PATH = "/coming-soon";
@@ -22,10 +24,10 @@ const RANK: Record<AccessLevel, number> = { view: 1, edit: 2 };
 /** What this person may do on a page ("agent_studio": the best of its sub-pages) or a sub-page ("agent_studio.tools"); null = No access. */
 export function levelFor(user: Access | null | undefined, key: string): AccessLevel | null {
   if (!user) return null;
-  if (isAdmin(user)) return "edit";
   const access = user.access;
   if (access === undefined) {
-    // An older backend that sends only page keys: a listed page is open at Edit, with every sub-page.
+    // An older backend that sends only page keys: an Admin has everything, a listed page is open at Edit, with every sub-page.
+    if (isAdmin(user)) return "edit";
     return (user.pages ?? []).includes(pageOfSub(key)) ? "edit" : null;
   }
   const direct = access[key];
@@ -46,26 +48,34 @@ export function canEditSub(user: Access | null | undefined, sub: string): boolea
   return levelFor(user, sub) === "edit";
 }
 
-/** Can this person open this page (at least one of its sub-pages). Settings is open to everyone: Profile is always on. */
+/** Does the person's company have the Settings page? Then Settings is open to everyone in it (the Profile tab is always on);
+ *  if the platform has not switched Settings on for the company, it is closed for everyone, the Admin included. */
+export function settingsOpen(user: Access | null | undefined): boolean {
+  if (!user) return false;
+  if (user.companyAccess === undefined) return true; // an older backend: Settings was always open
+  return Object.keys(user.companyAccess).some((key) => key.startsWith("settings."));
+}
+
+/** Can this person open this page (at least one of its sub-pages). */
 export function canOpenPage(user: Access | null | undefined, page: PageKey): boolean {
   if (!user) return false;
-  if (page === "settings") return true;
+  if (page === "settings") return settingsOpen(user);
   return levelFor(user, page) !== null;
 }
 
-/** Can this person use the tenant app at all: an Admin, or a User with at least one sub-page. */
+/** Can this person use the tenant app at all: at least one sub-page open (an Admin only if the company has pages). */
 export function canUseApp(user: Access | null | undefined): boolean {
   if (!user) return false;
-  if (isAdmin(user)) return true;
   if (user.access !== undefined) return Object.keys(user.access).length > 0;
+  if (isAdmin(user)) return true; // an older backend
   return (user.pages ?? []).length > 0;
 }
 
-/** Can this person open this path. Settings is open to every signed-in person (its Profile tab is always on). A path that
- *  belongs to no sub-page (the widgets demos) is open to anyone who can use the app. */
+/** Can this person open this path. Settings is open to every signed-in person whose company has it (its Profile tab is always
+ *  on). A path that belongs to no sub-page (the widgets demos) is open to anyone who can use the app. */
 export function canOpenPath(user: Access | null | undefined, pathname: string | null | undefined): boolean {
   if (!user) return false;
-  if (pageForPath(pathname) === "settings") return true;
+  if (pageForPath(pathname) === "settings") return settingsOpen(user);
   if (!canUseApp(user)) return false;
   const sub = subPageForPath(pathname);
   return sub === null || canOpenSub(user, sub);
@@ -73,7 +83,7 @@ export function canOpenPath(user: Access | null | undefined, pathname: string | 
 
 /** Where a page opens for this person: the first of its sub-pages they may open (null if none). */
 export function pageHome(user: Access | null | undefined, page: PageKey): string | null {
-  if (page === "settings") return user ? "/settings" : null;
+  if (page === "settings") return settingsOpen(user) ? "/settings" : null;
   const route = SUB_PAGE_ROUTES.find((r) => r.home && pageOfSub(r.sub) === page && canOpenSub(user, r.sub));
   return route?.home ?? null;
 }

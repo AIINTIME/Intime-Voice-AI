@@ -49,6 +49,7 @@ def _user(db: Session, user: User) -> UserOut:
         tenant=db.get(Tenant, user.tenant_id),
         pages=access_service.pages_from(levels),
         access=levels,
+        company_access=access_service.company_levels(db, user.tenant_id),
     )
 
 

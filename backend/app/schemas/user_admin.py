@@ -70,12 +70,14 @@ class SubPageDefOut(CamelModel):
     name: str
     admin_only: bool  # only an Admin can use it; it cannot be given to a User
     server_enforced: bool  # False: the screen is mock or local only, so the permission only shows or hides it
+    company_level: str | None = None  # what the platform switched on for THIS company: "view", "edit" or None (not enabled)
 
 
 class PageDefOut(CamelModel):
     key: str
     name: str
     admin_only: bool
+    company_level: str | None = None  # the best level among the page's sub-pages for THIS company; None = the page is not enabled
     sub_pages: list[SubPageDefOut]
 
 

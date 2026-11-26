@@ -19,11 +19,12 @@ import { useT } from "@/lib/i18n/language-provider";
 
 export default function SettingsPage() {
   const t = useT();
-  const { isAdmin, canView } = useAccess();
+  const { canView } = useAccess();
 
-  // Profile (name, password) is open to everyone. Every other tab needs its own access from the Admin; Database Setup and
-  // Users & Access are the Admin's alone. A tab a person may only View has its controls switched off (these tabs are mock or
-  // local only today, so the permission only shows or hides them; the server refuses the rest).
+  // Profile (name, password) is open to everyone in a company that has the Settings page. Every other tab needs its own
+  // access: an Admin has every tab the company has (Database Setup and Users & Access are the Admin's alone), a User has what
+  // their Admin gave them. A tab a person may only View has its controls switched off (these tabs are mock or local only
+  // today, so the permission only shows or hides them; the server refuses the rest).
   const gated = (sub: string, label: string, content: ReactNode) =>
     canView(sub) ? [{ label, content: <ReadOnlyScope sub={sub}>{content}</ReadOnlyScope> }] : [];
 
@@ -38,9 +39,9 @@ export default function SettingsPage() {
           tabs={[
             { label: t("settings.tabs.profile", "Profile"), content: <ProfileTab /> },
             ...gated("settings.organization", t("settings.tabs.organization", "Organization"), <OrganizationTab />),
-            ...(isAdmin ? [{ label: t("settings.tabs.databaseSetup", "Database Setup"), content: <DatabaseSetupTab /> }] : []),
-            // Only an Admin manages people. The server refuses everyone else too.
-            ...(isAdmin ? [{ label: t("settings.tabs.usersAccess", "Users & Access"), content: <UsersAccessTab /> }] : []),
+            ...(canView("settings.database_setup") ? [{ label: t("settings.tabs.databaseSetup", "Database Setup"), content: <DatabaseSetupTab /> }] : []),
+            // Only an Admin manages people, and only if the company has the Settings page. The server refuses everyone else too.
+            ...(canView("settings.users_access") ? [{ label: t("settings.tabs.usersAccess", "Users & Access"), content: <UsersAccessTab /> }] : []),
             ...gated("settings.security", t("settings.tabs.security", "Security"), <SecurityTab />),
             ...gated("settings.data_compliance", t("settings.tabs.dataCompliance", "Data Compliance"), <DataComplianceTab />),
             ...gated("settings.notifications", t("settings.tabs.notifications", "Notifications"), <NotificationsTab />),

@@ -24,6 +24,7 @@ os.environ.setdefault("DATABASE_URL", "postgresql://u:p@localhost:5432/test")
 from app.config import settings  # noqa: E402
 from app.database import get_db  # noqa: E402
 from app.models.access import Page, SubPage, UserPageAccess  # noqa: E402
+from app.models.access import TenantPageAccess  # noqa: E402
 from app.models.tenant import TENANT_STATUS_ACTIVE, TENANT_STATUS_ONBOARDING, TENANT_STATUS_SUSPENDED, Tenant  # noqa: E402
 from app.models.user import AuthIdentity, RefreshToken, User, UserConsent  # noqa: E402
 from app.routers import auth as auth_router  # noqa: E402
@@ -52,7 +53,7 @@ def _setup(monkeypatch):
 def db():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     md = MetaData()
-    for table in (Tenant.__table__, User.__table__, Page.__table__, SubPage.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__, UserConsent.__table__):
+    for table in (Tenant.__table__, User.__table__, Page.__table__, TenantPageAccess.__table__, SubPage.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__, UserConsent.__table__):
         copy = table.to_metadata(md)
         for col in copy.columns:
             if col.server_default is not None:

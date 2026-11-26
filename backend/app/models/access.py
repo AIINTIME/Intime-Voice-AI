@@ -62,6 +62,28 @@ class SubPage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class TenantPageAccess(Base):
+    """One row = the platform (the Super Admin application) switched this page on for this company, at view or edit. No row =
+    the company does not have the page: nobody in it can open it, not even the Admin. Turning a page on turns on all of its
+    sub-pages; the Admin then hands them out to Users (UserPageAccess). The level is a ceiling: a company on view can never
+    give or use edit on that page.
+
+    The table belongs to the Super Admin backend (migration 8d3b6f1a4c27, an `sa_` table). This application only READS it:
+    it never inserts, updates or deletes a row."""
+
+    __tablename__ = "sa_tenant_page_access"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    page_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pages.id", ondelete="RESTRICT"), nullable=False)
+    level: Mapped[str] = mapped_column(String, nullable=False, default="edit", server_default=text("'edit'"))
+    granted_by: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class UserPageAccess(Base):
     """One row = the Admin gave this User this level (view or edit) on this sub-page. No row = no access to it. The page
     is found through sub_pages.page_id. An Admin has no rows: an Admin has everything."""

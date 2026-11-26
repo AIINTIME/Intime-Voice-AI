@@ -232,3 +232,14 @@ What one row means: one issued reset link. `used_at` set the moment it is redeem
 Schema: `id` uuid PK; `user_id` uuid, required, FK to `users.id` CASCADE; `token_hash` text, required, UNIQUE (SHA-256 of the raw token — only the hash is ever stored, same reasoning as an API key); `expires_at` timestamptz, required; `used_at` timestamptz, nullable; `created_at` timestamptz default now(). Indexes on `token_hash` (unique) and `user_id`.
 
 Rollback: `alembic downgrade -1` drops the table; no other table is affected.
+
+## 10. sa_tenant_page_access (Super Admin table; migration kept here, READ by this application)
+
+Status: APPLIED to `voice_ai_db_develop` by the Super Admin backend (live version `8d3b6f1a4c27` on 2026-11-26, revises `4f02aafadd32`). This repository holds a copy of the migration file, byte for byte; do not edit it. No database change is made from here.
+
+What one row means: the platform (the Super Admin application) switched one page on for one company, at `view` or `edit`. No row means the company does not have the page: nobody in it can open it, the Admin included. A page row stands for all of its sub-pages. Columns: `id` uuid primary key; `tenant_id` uuid, FK to `tenants.id` (ON DELETE CASCADE); `page_id` uuid, FK to `pages.id` (ON DELETE RESTRICT); `level` text, `view` or `edit` (check), default `edit`; `granted_by` varchar(320) null; `created_at`, `updated_at`. Unique (`tenant_id`, `page_id`); index on `tenant_id`. The same migration adds `sa_audit_log.snapshot` (JSONB, null) and lets `sa_audit_log.action` also be `page_enabled` or `page_disabled`.
+
+Usage in this application: `app/services/access.py::company_levels` READS it (model `TenantPageAccess`) to cap what the Admin and every User can open (PRD 3.73). This application never inserts, updates or deletes a row. It is the only `sa_` table with a model here; `alembic/env.py` still ignores `sa_*` for autogenerate.
+
+Live data seen on 2026-11-26 (read only): 29 rows. Intime IT Services 15 pages, intime-dev 14; ABC, dev-tenant and CORS Debug Test Co 0, so their people see "Access not granted" until the Super Admin switches pages on.
+

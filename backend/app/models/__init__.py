@@ -1,5 +1,5 @@
 from app.models.tenant import Tenant
-from app.models.access import Page, ResourceAssignment, SubPage, UserPageAccess
+from app.models.access import Page, ResourceAssignment, SubPage, TenantPageAccess, UserPageAccess
 from app.models.contact import Contact, ContactAuditLog
 from app.models.agent import Agent
 from app.models.agent_routing_rule import AgentRoutingRule
@@ -30,6 +30,7 @@ __all__ = [
     "Page",
     "SubPage",
     "UserPageAccess",
+    "TenantPageAccess",
     "ResourceAssignment",
     "AgentRoutingRule",
     "PhoneNumber",

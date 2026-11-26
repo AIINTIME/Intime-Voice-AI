@@ -13,20 +13,36 @@ const CHOICES: { value: Choice; label: string }[] = [
   { value: "edit", label: "Edit" },
 ];
 
-/** Three choices for one page or sub-page. Edit includes View (and the actions: placing calls, starting campaigns, tests). */
+/** What the company has on a page or sub-page: "view", "edit", null (not enabled) or undefined (an older backend: everything). */
+type Company = "view" | "edit" | null | undefined;
+
+/** What the company has on a page or sub-page, as a choice. Undefined (an older backend) means everything. */
+const ceiling = (level: Company): Choice => (level === undefined ? "edit" : level === null ? "none" : level);
+
+/** Is this choice above what the company has? ("No access" never is.) */
+function pastCompany(choice: Choice, company: Company): boolean {
+  const rank = { none: 0, view: 1, edit: 2 } as const;
+  return rank[choice] > rank[ceiling(company)];
+}
+
+/** Up to three choices for one page or sub-page. Edit includes View (and the actions: placing calls, starting campaigns, tests).
+ *  A choice above what the company has is not shown at all (a page the company has at View only offers No access and View). */
 function Segmented({
   value,
   onChange,
   label,
+  company,
 }: {
   /** null = the sub-pages differ (only for a page with several). */
   value: Choice | null;
   onChange: (next: Choice) => void;
   label: string;
+  /** What the company has: choices above it are not shown. */
+  company?: Company;
 }) {
   return (
     <div role="radiogroup" aria-label={label} className="inline-flex shrink-0 overflow-hidden rounded-lg bg-base shadow-neu-pressed">
-      {CHOICES.map((c) => {
+      {CHOICES.filter((c) => !pastCompany(c.value, company)).map((c) => {
         const on = value === c.value;
         return (
           <button
@@ -60,7 +76,8 @@ function withLevel(value: AccessMap, keys: string[], next: Choice): AccessMap {
 }
 
 function PageRow({ page, value, onChange }: { page: CataloguePage; value: AccessMap; onChange: (next: AccessMap) => void }) {
-  const subs = page.subPages.filter((s) => !s.adminOnly);
+  // Only what the company has: a sub-page the platform has not switched on is not listed (the page then vanishes if none is left).
+  const subs = page.subPages.filter((s) => !s.adminOnly && s.companyLevel !== null);
   const [open, setOpen] = useState(false);
   if (subs.length === 0) return null;
   const keys = subs.map((s) => s.key);
@@ -76,7 +93,7 @@ function PageRow({ page, value, onChange }: { page: CataloguePage; value: Access
           {page.name}
           {!sub.serverEnforced && <ScreenOnly />}
         </span>
-        <Segmented value={levelOf(value, sub.key)} onChange={(next) => onChange(withLevel(value, keys, next))} label={page.name} />
+        <Segmented value={levelOf(value, sub.key)} onChange={(next) => onChange(withLevel(value, keys, next))} label={page.name} company={sub.companyLevel} />
       </li>
     );
   }
@@ -94,7 +111,7 @@ function PageRow({ page, value, onChange }: { page: CataloguePage; value: Access
           <span className="truncate">{page.name}</span>
           {shared === null && <span className="ml-1 shrink-0 rounded bg-ink/10 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">Custom</span>}
         </button>
-        <Segmented value={shared} onChange={(next) => onChange(withLevel(value, keys, next))} label={`${page.name}: all`} />
+        <Segmented value={shared} onChange={(next) => onChange(withLevel(value, keys, next))} label={`${page.name}: all`} company={page.companyLevel} />
       </div>
       {open && (
         <ul className="ml-5 mt-1 flex flex-col gap-0.5 border-l border-ink/10 pl-3">
@@ -104,7 +121,7 @@ function PageRow({ page, value, onChange }: { page: CataloguePage; value: Access
                 {sub.name}
                 {!sub.serverEnforced && <ScreenOnly />}
               </span>
-              <Segmented value={levelOf(value, sub.key)} onChange={(next) => onChange(withLevel(value, [sub.key], next))} label={`${page.name}: ${sub.name}`} />
+              <Segmented value={levelOf(value, sub.key)} onChange={(next) => onChange(withLevel(value, [sub.key], next))} label={`${page.name}: ${sub.name}`} company={sub.companyLevel} />
             </li>
           ))}
         </ul>
@@ -125,7 +142,9 @@ function ScreenOnly() {
 }
 
 /** What an Admin can give a User: No access, View or Edit per page, and per sub-page inside the pages that have several.
- *  Choosing on a page sets all its sub-pages; a sub-page can then be changed on its own. Admin-only areas are not listed. */
+ *  Choosing on a page sets all its sub-pages; a sub-page can then be changed on its own. Admin-only areas are not listed.
+ *  The company is the ceiling: a page the platform has not switched on for it is not listed at all, and a page it has at View
+ *  only offers No access and View (no Edit). */
 export function AccessTree({
   catalogue,
   value,
