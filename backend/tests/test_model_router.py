@@ -297,7 +297,7 @@ async def test_it_works_inside_livekits_fallback_adapter():
 def fake_leaves(monkeypatch):
     built = []
 
-    def leaf(provider_id, *, temperature=None, max_tokens=None):
+    def leaf(provider_id, *, temperature=None, max_tokens=None, prompt_cache=False):
         built.append(provider_id)
         return _FakeLLM(provider_id)
 

@@ -204,6 +204,13 @@ class Settings(BaseSettings):
     greeting_cache_enabled: bool = True
     greeting_presynth_enabled: bool = True
     s3_greeting_cache_prefix: str = "voiceai-greeting-cache"
+    # Shared Redis tier for static greeting audio (lookup order: in-process LRU, Redis, S3). Uses redis_url. Fails open:
+    # a short timeout per command and a 60s cool-down after any failure. Keys carry a hash only, never greeting text.
+    greeting_redis_cache_enabled: bool = True
+    greeting_redis_prefix: str = "voiceai:greeting"
+    greeting_redis_ttl_s: int = 7 * 24 * 3600
+    greeting_redis_timeout_s: float = 0.25
+    greeting_redis_max_bytes: int = 1_500_000  # a longer greeting stays in S3 only
     # How long an outbound call may ring before the greeting plays anyway (fail-open bound).
     greeting_answer_wait_s: float = 60.0
     # Text-to-speech normalizer (numbers, currency, abbreviations, URLs -> speakable text).
@@ -298,6 +305,19 @@ class Settings(BaseSettings):
     # later phase; until then "on" behaves like "shadow".
     llm_routing_handoff_mode: str = "off"
     llm_routing_handoff_agent_ids: str = ""
+
+    # --- Prompt caching (docs: h11-prompt-caching-implementation-plan) ---
+    # Cached-token logging: after every LLM turn, one LIVEKIT_LLM_CACHE log line (prompt, cached and cache-write tokens, the
+    # model that served the turn, time to first token) and one LIVEKIT_LLM_CACHE_SUMMARY line per model at call end. Numbers
+    # only, never caller words. It changes nothing about the call; false switches it off.
+    llm_cache_logging_enabled: bool = True
+    # Provider prompt caching. Today only Claude needs a switch (caching="ephemeral"); OpenAI and Gemini cache on their own.
+    # On for every agent (decision: platform-wide, no per-agent pilot). A Claude cache WRITE costs more than a normal read, so
+    # watch the LIVEKIT_LLM_CACHE_SUMMARY lines for short-call agents; LLM_PROMPT_CACHE_ENABLED=false in the env switches it off.
+    llm_prompt_cache_enabled: bool = True
+    # "light": with blended routing "on", only the light model is cached (it serves most turns); the bigger model is not.
+    # "all": every Claude model the call can use is cached. Without routing, the agent's own model is always cached.
+    llm_prompt_cache_scope: str = "light"
 
     # Sample rate for outbound TTS audio sent to Vobiz's playAudio (both greeting and per-turn
     # replies). Was hardcoded at 24000 — Vobiz's own docs warn a 24kHz payload isn't guaranteed to

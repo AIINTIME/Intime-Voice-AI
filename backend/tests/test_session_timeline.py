@@ -113,3 +113,62 @@ def test_none_events_log_disables_capture_without_error():
     session.emit("user_state_changed", old_state="listening", new_state="speaking")
     m = _metrics("stt_metrics", duration=0.1, audio_duration=1.0)
     session.emit("metrics_collected", metrics=m)
+
+
+# ---------------------------------------------------------------------------------------------
+# cached-token logging in the metrics handler (docs: h11-prompt-caching-implementation-plan)
+# ---------------------------------------------------------------------------------------------
+
+
+def _llm_metrics(**fields):
+    base = dict(ttft=0.4, duration=1.0, tokens_per_second=30.0)
+    base.update(fields)
+    return _metrics("llm_metrics", **base)
+
+
+def _cache_metadata(name="gpt-4o", provider="openai"):
+    return type("Meta", (), {"model_name": name, "model_provider": provider})()
+
+
+def test_llm_metrics_without_cache_stats_keep_exactly_the_old_timeline_entry():
+    session = _FakeSession()
+    events_log: list[dict] = []
+    agent_session.attach_call_diagnostics(session, uuid.uuid4(), events_log=events_log)
+    session.emit("metrics_collected", metrics=_llm_metrics())
+    assert events_log[0]["data"] == {"ttft": 0.4, "duration": 1.0, "tokens_per_second": 30.0}
+
+
+def test_llm_metrics_with_cache_stats_add_the_cached_token_numbers_and_keep_the_old_ones(caplog):
+    import logging
+
+    from app.livekit.llm_cache_stats import LlmCacheStats
+
+    session = _FakeSession()
+    events_log: list[dict] = []
+    stats = LlmCacheStats()
+    agent_session.attach_call_diagnostics(session, uuid.uuid4(), events_log=events_log, cache_stats=stats)
+    m = _llm_metrics(
+        prompt_tokens=2000, prompt_cached_tokens=1500, cache_creation_tokens=0, completion_tokens=40,
+        cancelled=False, metadata=_cache_metadata(),
+    )
+    with caplog.at_level(logging.INFO, logger="livekit_agent_session"):
+        session.emit("metrics_collected", metrics=m)
+    data = events_log[0]["data"]
+    assert data["ttft"] == 0.4 and data["duration"] == 1.0  # the old keys are unchanged
+    assert data["model"] == "gpt-4o" and data["prompt_tokens"] == 2000 and data["cached_tokens"] == 1500
+    assert any("LIVEKIT_LLM_CACHE " in r.getMessage() and "share=75.0%" in r.getMessage() for r in caplog.records)
+    assert any("LIVEKIT_METRIC llm" in r.getMessage() for r in caplog.records)  # the old line is still written
+    assert stats.summary_lines("c")[-1].startswith("[call=c] LIVEKIT_LLM_CACHE_SUMMARY model=ALL")
+
+
+def test_a_failing_cache_stats_never_stops_the_existing_metric_handling():
+    session = _FakeSession()
+    events_log: list[dict] = []
+
+    class Boom:
+        def record_metrics(self, m):
+            raise RuntimeError("boom")
+
+    agent_session.attach_call_diagnostics(session, uuid.uuid4(), events_log=events_log, cache_stats=Boom())
+    session.emit("metrics_collected", metrics=_llm_metrics())
+    assert events_log[0]["data"] == {"ttft": 0.4, "duration": 1.0, "tokens_per_second": 30.0}
