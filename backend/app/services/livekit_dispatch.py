@@ -21,6 +21,7 @@ open question entirely rather than trying to explain it.
 
 import asyncio
 import logging
+import re
 import uuid
 from datetime import timedelta
 
@@ -30,6 +31,42 @@ from app.config import LIVEKIT_AGENT_NAME, settings
 from app.schemas.call_transfer import CallTransfer
 
 logger = logging.getLogger("livekit_dispatch")
+
+# A bare 10-digit Indian mobile (starts 6-9) or the same with a leading 91, no "+". Contacts are
+# very often saved this way (no country code entered) and this trunk's default market is India.
+_BARE_INDIAN_MOBILE = re.compile(r"^[6-9]\d{9}$")
+_INDIA_PREFIXED = re.compile(r"^91[6-9]\d{9}$")
+_E164_RE = re.compile(r"^\+[1-9]\d{6,14}$")
+
+
+def normalize_dial_number(raw: str) -> str:
+    """Returns `raw` as a full E.164 number LiveKit/Vobiz can actually route, or raises ValueError.
+
+    A number with no country code looks, to the SIP trunk, like a different (often invalid)
+    destination — it gets rejected at the carrier before the real phone ever rings, while
+    place_call() itself still reports success (it only confirms the INVITE was accepted, see this
+    module's docstring), so the failure was invisible until logs were checked by hand (seen for
+    real 2026-11-27: a contact saved as "9330415895" dialed clean, was never received, and the SIP
+    leg came back `USER_REJECTED` ~20s later).
+
+    Tolerates spaces, dashes, brackets and a leading "00" the same way
+    app/routers/public_demo.py::normalize_indian_number does; a bare/91-prefixed Indian mobile is
+    normalized to +91XXXXXXXXXX, anything else must already carry its own + country code (so a
+    Dhaka or Dubai number already in E.164 is passed through unchanged, not assumed Indian).
+    """
+    cleaned = re.sub(r"[\s\-().]", "", raw or "")
+    if cleaned.startswith("00"):
+        cleaned = "+" + cleaned[2:]
+    if _BARE_INDIAN_MOBILE.fullmatch(cleaned):
+        cleaned = "+91" + cleaned
+    elif _INDIA_PREFIXED.fullmatch(cleaned):
+        cleaned = "+" + cleaned
+    if not _E164_RE.fullmatch(cleaned):
+        raise ValueError(
+            f"'{raw}' is not a dialable number — use full international format such as "
+            "+919876543210, or a bare 10-digit Indian mobile."
+        )
+    return cleaned
 
 
 class LiveKitNotConfigured(Exception):
@@ -82,7 +119,12 @@ async def place_call(
     one matching the carrier the `from_number` was bought from (see
     app/services/livekit_inbound.py::resolve_outbound_trunk_id), since a number can only be
     presented over its own carrier's trunk. None uses the default Vobiz trunk, as before.
+
+    Raises ValueError (via normalize_dial_number) if `to` cannot be made into a real E.164 number —
+    every caller already wraps this in a broad `except Exception` that marks the Call row failed
+    with the message, so this surfaces as a clear, visible failure instead of a silent SIP reject.
     """
+    to = normalize_dial_number(to)
     room_name = f"call-{call_id}"
     lk_api = build_lk_api()
     try:
