@@ -612,6 +612,16 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                         events_log.extend(model_router.audit_events(router, diag_t0, new_id))
                     if esc_state is not None and esc_state.history:
                         events_log.extend(escalation_mod.audit_events(esc_state, diag_t0, new_id))
+            with contextlib.suppress(Exception):  # H19 tool guard and price guard: one summary line and the audit events (never affects the call)
+                from app.guard import events as guard_events
+
+                guard_state = getattr(agent, "guard", None)
+                if guard_state is not None and guard_state.events:
+                    logger.info("[call=%s] LIVEKIT_GUARD_SUMMARY mode=%s %s", call_id, guard_state.mode, guard_events.summary_fragment(guard_state))
+                    if not is_test:
+                        events_log.extend(
+                            guard_events.audit_events(guard_state, diag_t0, lambda: f"evt_{uuid.uuid4().hex[:12]}")
+                        )
             with contextlib.suppress(Exception):  # cached-token summary: one line per model, then a total (never affects the call)
                 if cache_stats is not None:
                     for line in cache_stats.summary_lines(call_id):

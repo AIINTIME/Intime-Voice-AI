@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy.exc import OperationalError
 
 from app import database
-from app.config import settings
+from app.config import Settings, settings
 from app.services import prompt_context
 
 
@@ -166,7 +166,9 @@ agent_session = pytest.importorskip("app.livekit.agent_session")
 
 
 def test_warm_database_is_off_by_default(monkeypatch):
-    assert settings.db_warmup_enabled is False
+    # The code default is checked on the class, so a local .env that switches warm-up on cannot affect this test.
+    assert Settings.model_fields["db_warmup_enabled"].default is False
+    monkeypatch.setattr(settings, "db_warmup_enabled", False)
     with patch.object(worker.database, "warm_connections") as warm:
         assert worker.warm_database() == 0
     warm.assert_not_called()
@@ -506,6 +508,8 @@ async def test_a_recording_start_that_raises_is_settled_as_no_recording(monkeypa
 
 
 def test_parallel_start_and_warmup_are_off_by_default():
-    assert settings.call_start_parallel_enabled is False
-    assert settings.db_warmup_enabled is False
-    assert settings.recording_start_max_wait_s == 0.5
+    # Code defaults, read from the class so a local .env cannot change the result.
+    fields = Settings.model_fields
+    assert fields["call_start_parallel_enabled"].default is False
+    assert fields["db_warmup_enabled"].default is False
+    assert fields["recording_start_max_wait_s"].default == 0.5
