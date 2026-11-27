@@ -243,3 +243,15 @@ Usage in this application: `app/services/access.py::company_levels` READS it (mo
 
 Live data seen on 2026-11-26 (read only): 29 rows. Intime IT Services 15 pages, intime-dev 14; ABC, dev-tenant and CORS Debug Test Co 0, so their people see "Access not granted" until the Super Admin switches pages on.
 
+## 11. sa_audit_log: LLM registry hard-delete actions (Super Admin table; migration kept here, not ours)
+
+Status: APPLIED to `voice_ai_db_develop` by the Super Admin backend before this repository had the file. Migration `d3e7b1f5a924`, revises `c9a4e2d7f136`. The file is copied byte for byte from `Voice-AI-Super-Admin/backend/alembic/versions`; do not edit it here.
+
+Found missing here on 2026-11-27: the dev backend container (`dev_intime_voice_ai_bcontainer`) crash-looped on startup with `alembic.util.messaging: Can't locate revision identified by 'd3e7b1f5a924'` — `voice_ai_db_develop`'s `alembic_version` was already stamped at this revision by the Super Admin backend, but this repository's migration chain had never been given the file, so `alembic upgrade head` failed before the API could ever start. Added here from a teammate's copy so the chain is complete again; no change was made to `voice_ai_db_develop` itself (it was already at this revision).
+
+What it does: the Super Admin can now hard-delete an LLM provider (and its models/allocations); `sa_audit_log.action`'s check constraint is widened to also allow `llm_provider_deleted`, `llm_model_deleted`, `llm_alloc_deleted`. Additive only — no column, table or SaaS-side schema changes.
+
+Rollback: `alembic downgrade -1` (deletes any rows with the three new actions first, since the old check would otherwise reject them on the way back down).
+
+Also noted: `b3f9d1a7c852` (sa_llm_registry: sa_llm_providers, sa_llm_models, sa_tenant_llm_allocations) and `c9a4e2d7f136` (sa_llm_key_status) came from the Super Admin backend the same way and are already in `alembic/versions` here, but have no entry above this one — [TO CONFIRM] with whoever added them whether that was an oversight.
+
