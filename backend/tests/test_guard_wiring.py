@@ -361,9 +361,8 @@ def test_the_migration_is_a_single_head_that_adds_both_columns():
     cfg = Config(str(root / "alembic.ini"))
     cfg.set_main_option("script_location", str(root / "alembic"))
     script = ScriptDirectory.from_config(cfg)
-    heads = script.get_heads()
-    assert len(heads) == 1
-    rev = script.get_revision(heads[0])
+    assert len(script.get_heads()) == 1  # sibling migrations (e.g. sa_llm's view drop) must be merged, not left forked
+    rev = script.get_revision("b3f7c1d9a642")
     source = Path(rev.path).read_text(encoding="utf-8")
     assert "guard_mode" in source and "requires_confirmation" in source
     assert rev.down_revision == "e5a1c8d2f937"
