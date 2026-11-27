@@ -1693,6 +1693,7 @@ async def speak_protected_greeting(
     *,
     prepared: "asyncio.Task | None" = None,
     prepared_grace_s: float = 0.0,
+    on_started=None,
 ) -> str:
     """Plays the agent's greeting with allow_interruptions=False — the LiveKit-engine equivalent
     of the custom engine's CallSession.greeting_in_progress flag (app/routers/telephony.py),
@@ -1706,7 +1707,11 @@ async def speak_protected_greeting(
     `prepared` (PRD §3.43) is an already-running `prepare_opening_greeting` task. If it has finished
     (optionally after waiting at most `prepared_grace_s`, used only for cache lookups) its audio is
     played directly via `session.say(text, audio=...)`; if not, we speak normally — the pickup path
-    NEVER waits on a slow synthesis."""
+    NEVER waits on a slow synthesis.
+
+    `on_started` (optional, no arguments) is called right before the greeting is handed to the session to play, the moment
+    the worker's own part of call start is over. The worker uses it to log how long call start took (LIVEKIT_CALL_START_MS).
+    An error inside it is logged and never affects the call."""
     from app.livekit import greeting_audio
 
     greeting_text: str | None = None
@@ -1731,6 +1736,11 @@ async def speak_protected_greeting(
     if greeting_text is None:
         greeting_text = await resolve_greeting_text(agent_row)
     logger.info("[call=%s] LIVEKIT_GREETING_STARTED", call_id)
+    if on_started is not None:
+        try:
+            on_started()
+        except Exception:
+            logger.exception("[call=%s] LIVEKIT_GREETING_ON_STARTED_FAILED", call_id)
     if frames:
         try:
             handle = session.say(

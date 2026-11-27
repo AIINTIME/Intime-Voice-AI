@@ -205,6 +205,32 @@ class Settings(BaseSettings):
     greeting_redis_max_bytes: int = 1_500_000  # a longer greeting stays in S3 only
     # How long an outbound call may ring before the greeting plays anyway (fail-open bound).
     greeting_answer_wait_s: float = 60.0
+
+    # --- Call-start latency (docs: step 1 of the call-start latency plan) ---
+    # Database pool. The first three keep SQLAlchemy's own defaults so nothing changes until you tune them. A LiveKit worker
+    # holds one connection per live call, so size it from: worker processes x (pool_size + max_overflow) must stay well under
+    # the database's max_connections (run `SHOW max_connections;` in Adminer). For the worker try DB_POOL_SIZE=3,
+    # DB_POOL_MAX_OVERFLOW=2, DB_POOL_TIMEOUT_S=5 (a full pool then fails fast with a log line instead of hanging).
+    db_pool_size: int = 5
+    db_pool_max_overflow: int = 10
+    db_pool_timeout_s: float = 30.0
+    # Replace a connection older than this before the network or the server drops it quietly. 0 = never.
+    db_pool_recycle_s: int = 1800
+    # TCP keepalives, so a firewall or NAT does not silently drop an idle connection (libpq keepalives_* parameters).
+    db_tcp_keepalives_enabled: bool = True
+    # Open DB connections when a worker process starts (prewarm), before any call arrives, and keep them warm while idle.
+    # Off by default: switch on with DB_WARMUP_ENABLED=true. Fails open: a failed warm-up never stops the worker.
+    db_warmup_enabled: bool = False
+    db_warmup_connections: int = 2
+    db_warmup_timeout_s: float = 6.0  # prewarm never waits longer than this for the warm-up (a worker's prewarm has its own limit)
+    db_keepwarm_interval_s: int = 240  # one SELECT 1 per warmed connection this often while idle; 0 = no keep-warm thread
+    # Parallel call start. On: the greeting audio is prepared right after the agent is built (in parallel with the session
+    # start), call recording starts in the background instead of blocking the greeting, and the KB lookup reuses the call's
+    # DB session. Off by default: switch on with CALL_START_PARALLEL_ENABLED=true, try one internal agent first.
+    call_start_parallel_enabled: bool = False
+    # With parallel start on, the greeting waits for the recording to start for at most this long, then speaks anyway. Keeps
+    # most of the first seconds on the recording without bringing the old delay back. 0 = never wait.
+    recording_start_max_wait_s: float = 0.5
     # Text-to-speech normalizer (numbers, currency, abbreviations, URLs -> speakable text).
     tts_normalize_enabled: bool = True
     # Speculative KB retrieval: start the search on the live (interim) transcript.
