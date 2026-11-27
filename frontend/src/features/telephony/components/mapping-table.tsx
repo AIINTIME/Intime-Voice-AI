@@ -6,6 +6,7 @@ import type { AgentRoutingRuleRecord } from "@/features/telephony/api/agent-rout
 import { GlassSelect, rowIconButtonCls } from "@/features/telephony/components/telephony-ui";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
+import { EditOnly } from "@/lib/auth/use-access";
 
 const PAGE_SIZES = [10, 25, 50];
 
@@ -172,24 +173,26 @@ export function MappingTable({
                   </span>
 
                   <div className="flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onEdit(rule)}
-                      aria-label={t("common.edit", "Edit")}
-                      title={t("common.edit", "Edit")}
-                      className={cn(rowIconButtonCls, "border-accent-violet-500/25 bg-accent-violet-500/10 text-accent-violet-600 hover:bg-accent-violet-500/20")}
-                    >
-                      <Pencil size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDelete(rule)}
-                      aria-label={t("common.delete", "Delete")}
-                      title={t("common.delete", "Delete")}
-                      className={cn(rowIconButtonCls, "border-[#ef4444]/55 bg-[#ef4444]/10 text-[#dc2626] hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white hover:shadow-[0_8px_18px_rgba(239,68,68,0.32)]")}
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                    <EditOnly sub="telephony.agent_mapping">
+                      <button
+                        type="button"
+                        onClick={() => onEdit(rule)}
+                        aria-label={t("common.edit", "Edit")}
+                        title={t("common.edit", "Edit")}
+                        className={cn(rowIconButtonCls, "border-accent-violet-500/25 bg-accent-violet-500/10 text-accent-violet-600 hover:bg-accent-violet-500/20")}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDelete(rule)}
+                        aria-label={t("common.delete", "Delete")}
+                        title={t("common.delete", "Delete")}
+                        className={cn(rowIconButtonCls, "border-[#ef4444]/55 bg-[#ef4444]/10 text-[#dc2626] hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white hover:shadow-[0_8px_18px_rgba(239,68,68,0.32)]")}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </EditOnly>
                   </div>
                 </div>
               );

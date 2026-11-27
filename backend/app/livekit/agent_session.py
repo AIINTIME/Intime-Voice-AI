@@ -133,7 +133,9 @@ def _apply_spoken_style(system_prompt: str, agent: AgentModel) -> str:
 
 
 @functools.lru_cache(maxsize=256)
-def _cached_kb_search_texts(query: str, top_k: int, collection_ids: tuple[uuid.UUID, ...]) -> tuple[str, ...]:
+def _cached_kb_search_texts(
+    query: str, top_k: int, collection_ids: tuple[uuid.UUID, ...], tenant_id: uuid.UUID | None = None
+) -> tuple[str, ...]:
     """Exact-text KB cache — safe by construction: a cache miss (any query not seen verbatim
     before) always falls through to the real Pinecone search below, so a different question can
     never be answered from a stale/wrong cache entry. Only helps when the exact same question
@@ -147,11 +149,14 @@ def _cached_kb_search_texts(query: str, top_k: int, collection_ids: tuple[uuid.U
     served the same cached answer, or one collection's content would silently leak into another's
     conversation through the cache. Each collection is searched in its own namespace and merged
     by score, same approach as prompt_context.py::retrieve_kb_context.
+
+    `tenant_id` is part of the cache key too: a tenant that chose its own Pinecone index (Settings > Database
+    Setup) is searched there, and its answers must never be served from, or into, another tenant's entry.
     Thread-safe: functools.lru_cache serializes concurrent access internally, and this is called
     via asyncio.to_thread, possibly from more than one in-flight call at once."""
     results: list[dict] = []
     for collection_id in collection_ids:
-        results.extend(kb_retrieval.search_collection(None, collection_id, query, top_k))
+        results.extend(kb_retrieval.search_collection(None, collection_id, query, top_k, tenant_id=tenant_id))
     results.sort(key=lambda r: r.get("score", 0), reverse=True)
     return tuple(r["text"] for r in results[:top_k] if r.get("text"))
 
@@ -219,7 +224,13 @@ class OmniBoundAgent(agents.Agent):
 
     def _kb_search_task(self, query: str) -> "asyncio.Future[tuple[str, ...]]":
         task = asyncio.ensure_future(
-            asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT, self._kb_collection_ids)
+            asyncio.to_thread(
+                _cached_kb_search_texts,
+                query,
+                KB_MAX_CHUNKS_IN_PROMPT,
+                self._kb_collection_ids,
+                getattr(self._agent_row, "tenant_id", None),
+            )
         )
         # Retrieve the exception of a task nobody awaits (a discarded speculation), so asyncio
         # never logs "exception was never retrieved".

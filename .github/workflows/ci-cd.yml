@@ -6,6 +6,7 @@ on:
       - main
       - dev_swap_updated
       - latest_UI_with_Backend
+      - DEV-FINAL
   # pull_request:
   #   branches:
   #     - main
@@ -22,6 +23,34 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Full history (not the default shallow fetch-depth 1) — the Gitleaks step below scans
+          # this push's new commits via github.event.before..github.sha, which needs that history
+          # actually present locally to resolve.
+          fetch-depth: 0
+
+      # ── Secrets ──────────────────────────────────────────────────────────
+      - name: Gitleaks secret scan
+        # Plain gitleaks CLI via a pinned Docker image, not the gitleaks/gitleaks-action wrapper —
+        # that wrapper requires a paid/trial GITLEAKS_LICENSE secret for organization-owned repos
+        # (confirmed against its own README), which this repo is (AIINTIME/Intime-Voice-AI). The
+        # underlying tool itself has no such requirement.
+        #
+        # Scans only the commits THIS push introduces, not the repo's full history on every run —
+        # a real secret was found in an old, already-reviewed/documented commit during the first
+        # full-history audit (2026-11-24, see dev_related_docs/doables.md §3 row 21); re-scanning
+        # all of history on every future push would fail CI forever over something already
+        # handled, not catch anything new. github.event.before is the all-zero sentinel on a
+        # branch's first-ever push, handled by falling back to just the pushed commit itself.
+        run: |
+          BEFORE="${{ github.event.before }}"
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            LOG_OPTS="-1 ${{ github.sha }}"
+          else
+            LOG_OPTS="$BEFORE..${{ github.sha }}"
+          fi
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 detect \
+            --source=/repo --log-opts="$LOG_OPTS" --redact -v
 
       # ── Next.js ──────────────────────────────────────────────────────────
       - name: Setup Node.js
@@ -61,7 +90,11 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          # Pinned to the exact patch backend/Dockerfile uses (python:3.10.22-slim-bookworm) so
+          # CI, the deployed image, and local dev venvs can't drift onto different 3.10.x patches
+          # or, worse, a different minor version — confirmed as a real split before this pin
+          # (Docker/CI ran 3.10, a locally created venv ran 3.11).
+          python-version: "3.10.22"
 
       - name: Install Python dependencies
         # requirements-dev.txt pulls in requirements.txt itself, plus pytest/pytest-asyncio — the
@@ -117,7 +150,48 @@ jobs:
     needs: ci
     if: github.event_name != 'pull_request'
 
+    # Secret set per branch. DEV-FINAL reads DEV_VPS_HOST, DEV_VPS_PORT, ... Every other branch
+    # (main and the rest) reads the plain VPS_HOST, VPS_PORT, ... There is deliberately NO
+    # fallback from a DEV_ secret to the plain one: a missing or misspelled DEV_ secret must
+    # fail the "Validate secrets" step below, never deploy a dev branch to the main server.
+    # Names are case-insensitive for secrets; the branch name in the condition is case-sensitive.
+    env:
+      SECRET_PREFIX: ${{ github.ref_name == 'DEV-FINAL' && 'DEV_' || '' }}
+      VPS_HOST: ${{ secrets[format('{0}VPS_HOST', github.ref_name == 'DEV-FINAL' && 'DEV_' || '')] }}
+      VPS_PORT: ${{ secrets[format('{0}VPS_PORT', github.ref_name == 'DEV-FINAL' && 'DEV_' || '')] }}
+      VPS_USER: ${{ secrets[format('{0}VPS_USER', github.ref_name == 'DEV-FINAL' && 'DEV_' || '')] }}
+      VPS_SSH_KEY: ${{ secrets[format('{0}VPS_SSH_KEY', github.ref_name == 'DEV-FINAL' && 'DEV_' || '')] }}
+      BACKEND_ENV_FILE: ${{ secrets[format('{0}BACKEND_ENV_FILE', github.ref_name == 'DEV-FINAL' && 'DEV_' || '')] }}
+      VPS_APP_DIR: ${{ secrets[format('{0}VPS_APP_DIR', github.ref_name == 'DEV-FINAL' && 'DEV_' || '')] }}
+      DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets[format('{0}VPS_APP_DIR', github.ref_name == 'DEV-FINAL' && 'DEV_' || '')] || '/root/intime-voice-ai' }}
+      # Dev stack naming. DEV-FINAL gets dev_ image/container names and host ports 8050 (backend)
+      # and 8051 (frontend); every other branch leaves these empty so docker-compose.yml keeps
+      # its normal names and ports (8065 / 8066). Written into the VPS .env in "Prepare release".
+      NAME_PREFIX: ${{ github.ref_name == 'DEV-FINAL' && 'dev_' || '' }}
+      BACKEND_PORT: ${{ github.ref_name == 'DEV-FINAL' && '8050' || '' }}
+      FRONTEND_PORT: ${{ github.ref_name == 'DEV-FINAL' && '8051' || '' }}
+
     steps:
+      - name: Validate secrets for this branch
+        run: |
+          # Prints the prefix only, never a secret value.
+          echo "Deploying branch '${{ github.ref_name }}' using ${SECRET_PREFIX:-default (no prefix)} secrets"
+          missing=0
+          for name in VPS_HOST VPS_PORT VPS_USER VPS_SSH_KEY BACKEND_ENV_FILE; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing or empty repository secret ${SECRET_PREFIX}${name}"
+              missing=1
+            fi
+          done
+          # VPS_APP_DIR keeps its old default for the plain set. A DEV_ deploy must set its own,
+          # otherwise it would fall back to the same default path and could overwrite main's
+          # release when both run on the same host.
+          if [ -n "${SECRET_PREFIX}" ] && [ -z "${VPS_APP_DIR}" ] && [ -z "${{ github.event.inputs.deploy_path }}" ]; then
+            echo "::error::Missing or empty repository secret ${SECRET_PREFIX}VPS_APP_DIR"
+            missing=1
+          fi
+          exit "${missing}"
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -128,18 +202,18 @@ jobs:
       - name: Setup SSH key
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_rsa
+          echo "${{ env.VPS_SSH_KEY }}" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+          ssh-keyscan -p "${{ env.VPS_PORT }}" "${{ env.VPS_HOST }}" >> ~/.ssh/known_hosts
 
       - name: Upload release archive to VPS
         run: |
           # Keepalives + timeout so a stalled connection fails fast, and retry because the VPS
           # (sshd MaxStartups / fail2ban / network) can drop a single session.
           for attempt in 1 2 3; do
-            if scp -P "${{ secrets.VPS_PORT }}" \
+            if scp -P "${{ env.VPS_PORT }}" \
                 -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
-                release.tar.gz "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/tmp/intime-voice-ai-release.tar.gz"; then
+                release.tar.gz "${{ env.VPS_USER }}@${{ env.VPS_HOST }}:/tmp/intime-voice-ai-release.tar.gz"; then
               exit 0
             fi
             echo "scp attempt ${attempt} failed; retrying in 15s..."
@@ -149,13 +223,10 @@ jobs:
           exit 1
 
       - name: Prepare release on VPS
-        env:
-          DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets.VPS_APP_DIR || '/root/intime-voice-ai' }}
-          BACKEND_ENV_FILE: ${{ secrets.BACKEND_ENV_FILE }}
         run: |
           ENV_B64=$(printf "%s" "$BACKEND_ENV_FILE" | base64 -w 0)
 
-          ssh -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << EOF
+          ssh -p "${{ env.VPS_PORT }}" "${{ env.VPS_USER }}@${{ env.VPS_HOST }}" << EOF
             set -e
 
             mkdir -p "${DEPLOY_PATH}"
@@ -172,6 +243,20 @@ jobs:
             rm -f /tmp/intime-voice-ai-release.tar.gz
 
             printf '%s' "${ENV_B64}" | base64 -d > .env
+            chmod 600 .env  # this file holds every real credential (DB, JWT, provider keys) — don't leave it at the account's default umask
+
+            # DEV-FINAL only: separate image/container names, compose project and host ports so
+            # the dev stack never touches the main one. Appended last, so these win over the same
+            # keys if they are also in the env secret. A normal deploy skips this block entirely.
+            # COMPOSE_PROJECT_NAME matters because compose identifies containers by project name
+            # (default: the deploy folder's name); without it, a dev folder with the same last
+            # name as main's could recreate main's containers.
+            if [ -n "${NAME_PREFIX}" ]; then
+              printf '\nNAME_PREFIX=%s\n' "${NAME_PREFIX}" >> .env
+              printf 'COMPOSE_PROJECT_NAME=%sintime_voice_ai\n' "${NAME_PREFIX}" >> .env
+              printf 'BACKEND_PORT=%s\n' "${BACKEND_PORT}" >> .env
+              printf 'FRONTEND_PORT=%s\n' "${FRONTEND_PORT}" >> .env
+            fi
 
             # Install docker compose v2 plugin if missing
             if ! docker compose version >/dev/null 2>&1; then
@@ -183,10 +268,8 @@ jobs:
           EOF
 
       - name: Build images on VPS
-        env:
-          DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets.VPS_APP_DIR || '/root/intime-voice-ai' }}
         run: |
-          ssh -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << EOF
+          ssh -p "${{ env.VPS_PORT }}" "${{ env.VPS_USER }}@${{ env.VPS_HOST }}" << EOF
             set -e
             cd "${DEPLOY_PATH}"
             # --no-cache: avoid Docker reusing any image layers built from a stale/mixed source
@@ -195,20 +278,16 @@ jobs:
           EOF
 
       - name: DB introspection (read-only diagnostic)
-        env:
-          DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets.VPS_APP_DIR || '/root/intime-voice-ai' }}
         run: |
-          ssh -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << EOF
+          ssh -p "${{ env.VPS_PORT }}" "${{ env.VPS_USER }}@${{ env.VPS_HOST }}" << EOF
             set -e
             cd "${DEPLOY_PATH}"
             docker compose run --rm --entrypoint python backend scripts/db_introspect.py || true
           EOF
 
       - name: Start containers and show status
-        env:
-          DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets.VPS_APP_DIR || '/root/intime-voice-ai' }}
         run: |
-          ssh -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << EOF
+          ssh -p "${{ env.VPS_PORT }}" "${{ env.VPS_USER }}@${{ env.VPS_HOST }}" << EOF
             set -e
             cd "${DEPLOY_PATH}"
 
@@ -220,10 +299,8 @@ jobs:
           EOF
 
       - name: Backend container status and logs
-        env:
-          DEPLOY_PATH: ${{ github.event.inputs.deploy_path || secrets.VPS_APP_DIR || '/root/intime-voice-ai' }}
         run: |
-          ssh -p "${{ secrets.VPS_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" << EOF
+          ssh -p "${{ env.VPS_PORT }}" "${{ env.VPS_USER }}@${{ env.VPS_HOST }}" << EOF
             set -e
             cd "${DEPLOY_PATH}"
 
@@ -232,11 +309,47 @@ jobs:
             # not whether it then crashed/restart-looped afterward.
             sleep 10
             echo "--- backend container status ---"
-            docker ps -a --filter "name=intime_voice_ai_bcontainer" --format "table {{.Names}}\t{{.Status}}"
+            docker ps -a --filter "name=${NAME_PREFIX}intime_voice_ai_bcontainer" --format "table {{.Names}}\t{{.Status}}"
             echo "--- backend logs (last 100 lines) ---"
             docker compose logs backend --tail=100
             echo "--- livekit-worker container status ---"
-            docker ps -a --filter "name=intime_voice_ai_lkworker" --format "table {{.Names}}\t{{.Status}}"
+            docker ps -a --filter "name=${NAME_PREFIX}intime_voice_ai_lkworker" --format "table {{.Names}}\t{{.Status}}"
             echo "--- livekit-worker logs (last 100 lines) ---"
             docker compose logs livekit-worker --tail=100
+            # celery-worker runs the scheduler/campaign/integration-delivery ticks (app/celery_app.py)
+            # — added after a real incident where this container crash-looped on deploy
+            # (kombu.exceptions.VersionMismatch) with no visibility in this workflow's output at
+            # all; the only earlier sign was demo calls silently not placing. A restart loop here
+            # now shows up in every deploy's own log, not just a report from whoever notices later.
+            echo "--- celery-worker container status ---"
+            docker ps -a --filter "name=${NAME_PREFIX}intime_voice_ai_celery" --format "table {{.Names}}\t{{.Status}}"
+            echo "--- celery-worker logs (last 100 lines) ---"
+            docker compose logs celery-worker --tail=100
+          EOF
+
+      - name: Smoke test (diagnostic — does not fail this job)
+        # Same real signal as .github/workflows/rollback.yml's own smoke test (/health, /ready,
+        # container status, scripts/smoke_test.py's WebRTC dispatch round-trip), but reporting
+        # only here, not gating — every other step in this job already follows that pattern
+        # (`|| true`, logs rather than fails). Turning a routine automatic deploy into a hard
+        # failure on every push is a bigger behavior change than this task's scope; the gated,
+        # fails-for-real version lives in the manual rollback workflow instead.
+        #
+        # Uses the job's own env.VPS_* / env.DEPLOY_PATH (not a step-level override reading plain
+        # secrets.VPS_*) and ${BACKEND_PORT:-8065} for the curl target — DEV-FINAL deploys to its
+        # own dev VPS on host port 8050, not the shared default 8065 (see this job's env: block);
+        # hardcoding 8065 here would have hit whatever else is listening on that port on a
+        # DEV-FINAL run, possibly production if both share a host.
+        run: |
+          ssh -p "${{ env.VPS_PORT }}" "${{ env.VPS_USER }}@${{ env.VPS_HOST }}" << EOF || true
+            cd "${DEPLOY_PATH}"
+            PORT="${BACKEND_PORT:-8065}"
+            echo "--- /health ---"
+            curl -sf --max-time 10 "http://localhost:\${PORT}/health" || echo "FAILED"
+            echo
+            echo "--- /ready ---"
+            curl -sf --max-time 10 "http://localhost:\${PORT}/ready" || echo "FAILED"
+            echo
+            echo "--- WebRTC dispatch round-trip ---"
+            docker compose run --rm --entrypoint python backend scripts/smoke_test.py || echo "FAILED"
           EOF

@@ -5,6 +5,7 @@ import { Braces, ChevronDown, Database, FileText, Link2, Loader2, PlayCircle, Pl
 import { Portal } from "@/components/ui/portal";
 import { createTool, testTool, updateTool, type ToolInput, type ToolParameter, type ToolRecord } from "@/features/agent-studio/api/tools";
 import { useT } from "@/lib/i18n/language-provider";
+import { ReadOnlyScope, useCanEdit } from "@/lib/auth/use-access";
 import { cn } from "@/lib/utils";
 
 const METHOD_OPTIONS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -180,6 +181,7 @@ export function ToolEditorDrawer({
   onSaved: (tool: ToolRecord) => void;
 }) {
   const t = useT();
+  const canEdit = useCanEdit("agent_studio.tools");
   const [form, setForm] = useState<ToolInput>(tool ?? EMPTY_TOOL);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -212,6 +214,7 @@ export function ToolEditorDrawer({
     update({ parameters: form.parameters.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
 
   async function handleSave() {
+    if (!canEdit) return;
     if (!form.name.trim() || !form.url.trim()) {
       setError(t("agentStudio.tools.editor.requiredError", "Name and URL are required."));
       return;
@@ -282,6 +285,7 @@ export function ToolEditorDrawer({
           </div>
 
           {/* body */}
+          <ReadOnlyScope sub="agent_studio.tools">
           <div className="scrollbar-thin grid min-h-0 flex-1 grid-cols-1 content-start gap-3.5 overflow-y-auto p-5 lg:grid-cols-2 lg:items-stretch">
             <div className="flex flex-col gap-3.5">
               <SectionCard
@@ -450,7 +454,7 @@ export function ToolEditorDrawer({
                 )}
               </SectionCard>
 
-              {isEdit && (
+              {isEdit && canEdit && (
                 <SectionCard
                   icon={PlayCircle}
                   title={t("agentStudio.tools.editor.testTitle", "Test Tool")}
@@ -478,6 +482,7 @@ export function ToolEditorDrawer({
               )}
             </div>
           </div>
+          </ReadOnlyScope>
 
           {/* footer */}
           <div className="flex shrink-0 items-center gap-3 border-t border-accent-violet-500/10 px-6 py-3">
@@ -490,6 +495,7 @@ export function ToolEditorDrawer({
               >
                 {t("common.cancel", "Cancel")}
               </button>
+              {canEdit && (
               <button
                 type="button"
                 onClick={handleSave}
@@ -503,6 +509,7 @@ export function ToolEditorDrawer({
                     ? t("agentStudio.tools.editor.saveChanges", "Save Changes")
                     : t("agentStudio.tools.editor.createTool", "Create Tool")}
               </button>
+              )}
             </div>
           </div>
         </div>

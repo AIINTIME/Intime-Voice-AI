@@ -23,6 +23,7 @@ import {
 import { campaignStatusLabel, campaignStatusTone, type CampaignStatus } from "@/features/calls/api/campaigns";
 import { fmtDateTime, fmtDuration } from "@mock/calls/calls";
 import { useT } from "@/lib/i18n/language-provider";
+import { EditOnly, ReadOnlyScope, useAccess } from "@/lib/auth/use-access";
 import { cn } from "@/lib/utils";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -108,6 +109,7 @@ function Buckets({ data, label }: { data: TimeBucket[]; label: (b: number) => st
 
 export default function CampaignResultsPage() {
   const t = useT();
+  const canEditResults = useAccess().canEdit("campaign_results.main");
   const [items, setItems] = useState<CampaignResults[] | null>(null);
   const [minAnswered, setMinAnswered] = useState(30);
   const [error, setError] = useState<string | null>(null);
@@ -256,9 +258,11 @@ export default function CampaignResultsPage() {
                     {selected.unscored > 0 && (
                       <div className="rounded-[12px] border border-[#f59e0b]/30 bg-[#f59e0b]/10 p-3 text-[12.5px] text-ink">
                         {selected.unscored} answered call{selected.unscored === 1 ? " has" : "s have"} no rating yet (made before rating existed, or nobody spoke).
-                        <button type="button" disabled={busy} onClick={() => scoreNow(selected)} className={cn(primaryButtonCls, "ml-3 h-8 px-3 text-[12px]")}>
-                          <Sparkles size={13} /> Rate them now
-                        </button>
+                        <EditOnly sub="campaign_results.main">
+                          <button type="button" disabled={busy} onClick={() => scoreNow(selected)} className={cn(primaryButtonCls, "ml-3 h-8 px-3 text-[12px]")}>
+                            <Sparkles size={13} /> Rate them now
+                          </button>
+                        </EditOnly>
                       </div>
                     )}
                   </section>
@@ -301,20 +305,26 @@ export default function CampaignResultsPage() {
                             <td className="px-3">
                               <div className="flex items-center gap-2">
                                 <StatusPill status={leadTemperatureTone[l.temperature]}>{leadTemperatureLabel[l.temperature]}</StatusPill>
-                                <GlassSelect
-                                  className="w-[104px]"
-                                  ariaLabel="Change rating"
-                                  value={l.temperature}
-                                  onChange={(v) => v !== l.temperature && rate(l, v as LeadTemperature)}
-                                  options={TEMPS.map((k) => ({ value: k, label: leadTemperatureLabel[k] }))}
-                                />
+                                {canEditResults && (
+                                  <GlassSelect
+                                    className="w-[104px]"
+                                    ariaLabel="Change rating"
+                                    value={l.temperature}
+                                    onChange={(v) => v !== l.temperature && rate(l, v as LeadTemperature)}
+                                    options={TEMPS.map((k) => ({ value: k, label: leadTemperatureLabel[k] }))}
+                                  />
+                                )}
                               </div>
                               <span className="mt-1 block text-[11px] text-ink-muted">{l.source === "manual" ? "Set by a person" : "Set by AI"}</span>
                             </td>
                             <td className="px-3 text-ink">{l.reason ?? "—"}</td>
                             <td className="px-3 whitespace-nowrap text-ink-muted">{fmtDateTime(l.calledAt)}</td>
                             <td className="pl-3 text-center">
-                              <input type="checkbox" aria-label="Converted" checked={l.converted} disabled={busy} onChange={(e) => convert(l, e.target.checked)} className="h-4 w-4 accent-[#16a34a]" />
+                              {canEditResults ? (
+                                <input type="checkbox" aria-label="Converted" checked={l.converted} disabled={busy} onChange={(e) => convert(l, e.target.checked)} className="h-4 w-4 accent-[#16a34a]" />
+                              ) : (
+                                <span className="text-ink">{l.converted ? "Yes" : "No"}</span>
+                              )}
                             </td>
                           </tr>
                         ))}
@@ -328,22 +338,26 @@ export default function CampaignResultsPage() {
                   <p className="mb-2 text-[12.5px] text-ink-muted">
                     Optional. Write your own rules in plain words, for example “Hot only if they agree to visit the campus.” Leave empty to use the standard rules. It applies to calls rated from now on.
                   </p>
-                  <textarea
-                    value={rubric?.id === selected.campaignId ? rubric.text : (selected.leadRubric ?? "")}
-                    onChange={(e) => setRubric({ id: selected.campaignId, text: e.target.value })}
-                    maxLength={2000}
-                    rows={3}
-                    placeholder="Standard rules are used when this is empty."
-                    className="w-full rounded-[12px] border border-ink/15 bg-white/70 p-3 text-[13px] text-ink outline-none focus:border-accent-violet-500"
-                  />
-                  <button
-                    type="button"
-                    disabled={busy || rubric?.id !== selected.campaignId}
-                    onClick={() => run(() => saveLeadRubric(selected.campaignId, rubric?.text ?? ""), "Saved. New calls will be rated with these rules.")}
-                    className={cn(primaryButtonCls, "mt-2 h-9 px-4 text-[12.5px]")}
-                  >
-                    Save rules
-                  </button>
+                  <ReadOnlyScope sub="campaign_results.main">
+                    <textarea
+                      value={rubric?.id === selected.campaignId ? rubric.text : (selected.leadRubric ?? "")}
+                      onChange={(e) => setRubric({ id: selected.campaignId, text: e.target.value })}
+                      maxLength={2000}
+                      rows={3}
+                      placeholder="Standard rules are used when this is empty."
+                      className="w-full rounded-[12px] border border-ink/15 bg-white/70 p-3 text-[13px] text-ink outline-none focus:border-accent-violet-500"
+                    />
+                  </ReadOnlyScope>
+                  <EditOnly sub="campaign_results.main">
+                    <button
+                      type="button"
+                      disabled={busy || rubric?.id !== selected.campaignId}
+                      onClick={() => run(() => saveLeadRubric(selected.campaignId, rubric?.text ?? ""), "Saved. New calls will be rated with these rules.")}
+                      className={cn(primaryButtonCls, "mt-2 h-9 px-4 text-[12.5px]")}
+                    >
+                      Save rules
+                    </button>
+                  </EditOnly>
                 </section>
               </>
             )}

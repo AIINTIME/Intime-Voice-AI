@@ -9,7 +9,7 @@ from app.schemas.base import CamelModel
 from app.services.tenancy import require_page
 
 # Agent Studio page: these call paid providers on the platform's keys, so they need a login and the page.
-router = APIRouter(prefix="/api/tts", tags=["tts"], dependencies=[Depends(require_page("agent_studio"))])
+router = APIRouter(prefix="/api/tts", tags=["tts"], dependencies=[Depends(require_page("agent_studio.agents"))])
 
 
 class TTSSynthesizeRequest(CamelModel):

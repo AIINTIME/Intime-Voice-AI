@@ -111,6 +111,11 @@ class _Query:
     def first(self):
         return None
 
+    def all(self):
+        # Contact PII encryption: _find_contact_by_phone falls back to this for the
+        # pii_encrypted=True subset once both indexed-SQL lookups (via .first() above) miss.
+        return []
+
 
 def _contact_filters(tenant_id):
     q = _Query()

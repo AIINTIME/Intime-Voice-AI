@@ -19,7 +19,7 @@ export function authErrorMessage(e: unknown, fallback = "Something went wrong. P
   return fallback;
 }
 
-/** Login / register aren't authenticated yet, so they bypass `apiRequest` (no token to attach, no refresh-on-401). */
+/** Login and sign-up aren't authenticated yet, so they bypass `apiRequest` (no token to attach, no refresh-on-401). */
 async function post<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     method: "POST",
@@ -36,8 +36,36 @@ export async function login(tenant: string, email: string, password: string): Pr
   return res.user;
 }
 
-export async function register(tenant: string, name: string, email: string, password: string): Promise<AuthUser> {
-  const res = await post<AuthResponse>("/api/auth/register", { tenant, name, email, password });
+/** What company sign-up answers: the company exists but is on verification, so there is no session. */
+export interface RegisterResult {
+  /** The company's status: "onboarding" (shown as "On verification"). */
+  status: string;
+  company: string;
+  message: string;
+}
+
+/** Signs up a company and its first account, an Admin, with NO password: the Super Admin verifies the company, sets the
+ *  first password and shares it. `gstin` is optional. Nobody can log in until then. */
+export async function registerCompany(companyName: string, name: string, email: string, gstin: string): Promise<RegisterResult> {
+  return post<RegisterResult>("/api/auth/register", { companyName, name, email, gstin: gstin.trim() || null });
+}
+
+/** What forgot-password answers: always the same message, whether or not the email belongs to an account. */
+export interface ForgotPasswordResult {
+  message: string;
+}
+
+/** Requests a password-reset email. Never reveals whether the address is registered — see
+ *  backend/app/routers/auth.py::forgot_password. Issues no session. */
+export async function forgotPassword(email: string): Promise<ForgotPasswordResult> {
+  return post<ForgotPasswordResult>("/api/auth/forgot-password", { email });
+}
+
+/** Consumes a one-time reset link (the `token` from its URL) and sets a new password. Every other
+ *  session is signed out; this device gets a fresh one, which we store — reached before being signed
+ *  in at all, unlike changePassword below. */
+export async function resetPassword(token: string, newPassword: string): Promise<AuthUser> {
+  const res = await post<AuthResponse>("/api/auth/reset-password", { token, newPassword });
   saveSession(sessionFromResponse(res));
   return res.user;
 }

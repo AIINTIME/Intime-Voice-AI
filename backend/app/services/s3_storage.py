@@ -1,9 +1,15 @@
 """S3 access for call recordings — LiveKit's own Egress uploads the recording file directly to
 this bucket (app/services/livekit_dispatch.py::start_call_recording); this module only ever reads
-it back, by generating short-lived presigned GET URLs for playback in the frontend. The bucket is
-kept private (no public read access) per the real security decision made when scoping this
-feature (2026-09-30) — call audio is sensitive candidate/customer data — so a presigned URL,
-generated fresh on each request rather than stored, is the only way the browser can play it back.
+it back. The bucket is kept private (no public read access) per the real security decision made
+when scoping this feature (2026-09-30) — call audio is sensitive candidate/customer data.
+
+Two different read paths, for two different trust boundaries: stream_recording() streams the
+object straight through this app's own backend for the frontend (2026-11-24 — the browser never
+gets any S3 URL, not even a short-lived presigned one, since that's still a direct line to the
+bucket for however long it's valid). presigned_recording_url() still hands out a short-lived
+presigned GET URL, but only to genuinely external consumers that can't carry this app's own
+session auth — the public /api/v1 API and webhook deliveries (app/services/public_data.py,
+app/services/integration_events.py) — not to this app's own frontend any more.
 """
 
 import logging
@@ -12,6 +18,7 @@ import uuid
 import boto3
 
 from app.config import settings
+from app.services import tenant_storage
 
 logger = logging.getLogger("s3_storage")
 
@@ -47,20 +54,37 @@ def kb_document_object_key(document_id: uuid.UUID, filename: str) -> str:
     return f"{settings.s3_kb_documents_prefix}/{document_id}_{safe_name}"
 
 
-def upload_kb_document(object_key: str, data: bytes) -> None:
+def kb_uses_tenant_storage(tenant_id: uuid.UUID | None) -> bool:
+    """True when this tenant chose its own AWS bucket (Settings > Database Setup). Knowledge Base files only: recordings,
+    ticket attachments and the greeting cache always stay on the platform bucket."""
+    return tenant_storage.get_custom_storage(tenant_id) is not None
+
+
+def _kb_client_and_bucket(tenant_id: uuid.UUID | None):
+    custom = tenant_storage.get_custom_storage(tenant_id)
+    if custom is not None:
+        return tenant_storage._s3_client(custom), custom.s3_bucket
+    return _client(), settings.s3_bucket
+
+
+def upload_kb_document(object_key: str, data: bytes, *, tenant_id: uuid.UUID | None = None) -> None:
     """Raises on failure (unlike the recording/presign helpers below) — a KB upload's caller
     (app/routers/knowledge.py::upload_document) already wraps extraction/chunking/embedding in its
     own try/except that marks the document "failed" and re-raises, so letting this propagate
-    reuses that same real error handling instead of silently pretending the upload succeeded."""
-    _client().put_object(Bucket=settings.s3_bucket, Key=object_key, Body=data)
+    reuses that same real error handling instead of silently pretending the upload succeeded.
+
+    With a tenant that chose its own storage, the file goes to the tenant's bucket, never ours."""
+    client, bucket = _kb_client_and_bucket(tenant_id)
+    client.put_object(Bucket=bucket, Key=object_key, Body=data)
 
 
-def delete_kb_object(object_key: str) -> None:
+def delete_kb_object(object_key: str, *, tenant_id: uuid.UUID | None = None) -> None:
     """Best-effort — matches the "log and continue, never fail the request" posture already used
     for this same document's Pinecone-side delete, right next to every call site of this
     function (app/routers/knowledge.py)."""
     try:
-        _client().delete_object(Bucket=settings.s3_bucket, Key=object_key)
+        client, bucket = _kb_client_and_bucket(tenant_id)
+        client.delete_object(Bucket=bucket, Key=object_key)
     except Exception:
         logger.exception("S3_KB_DOCUMENT_DELETE_FAILED key=%s", object_key)
 
@@ -82,16 +106,14 @@ def delete_ticket_object(object_key: str) -> None:
 
 
 def presigned_recording_url(object_key: str, *, download_filename: str | None = None) -> str | None:
-    """Returns None (not a raised exception) on any failure — a missing/misconfigured bucket, or
-    an object that doesn't exist yet (e.g. Egress hasn't finished uploading), must not break
-    loading the rest of a call's details. Logged, not raised.
+    """For genuinely external consumers only (the public /api/v1 API, webhook deliveries) — this
+    app's own frontend uses stream_recording() instead (see this module's own docstring). Returns
+    None (not a raised exception) on any failure — a missing/misconfigured bucket, or an object
+    that doesn't exist yet (e.g. Egress hasn't finished uploading), must not break the caller.
+    Logged, not raised.
 
     download_filename, when given, asks S3 to echo back a Content-Disposition: attachment header
-    naming this file — what makes the frontend's Download button actually save a file with a real
-    name instead of just opening/streaming the audio inline. Safe to set on the same URL used for
-    in-page playback too: the waveform player (wavesurfer.js, via a native <audio> element) and any
-    other resource-level fetch of this URL ignore Content-Disposition entirely — only a direct
-    top-level navigation (clicking a link) honors it, which is exactly the one case this is for."""
+    naming this file, for a consumer that saves it directly rather than just streaming/playing it."""
     if not is_configured():
         return None
     try:
@@ -101,6 +123,28 @@ def presigned_recording_url(object_key: str, *, download_filename: str | None = 
         return _client().generate_presigned_url("get_object", Params=params, ExpiresIn=_PRESIGNED_URL_EXPIRY_SECONDS)
     except Exception:
         logger.exception("S3_PRESIGN_FAILED key=%s", object_key)
+        return None
+
+
+def stream_recording(object_key: str):
+    """Streams a call recording straight from S3 through this backend, instead of ever handing the
+    browser an S3 URL — even a short-lived presigned one (presigned_recording_url above). Real
+    security decision (2026-11-24): the browser never gets a direct line to the bucket, at the cost
+    of recording bandwidth now flowing through this server instead of S3 serving it directly.
+
+    Returns None (not a raised exception) on any failure — same convention as
+    presigned_recording_url: a missing object or a misconfigured bucket must not crash the caller,
+    which turns None into a 404.
+
+    Returns (body, content_length, content_type): `body` is boto3's StreamingBody, a real
+    streaming iterator (`.iter_chunks()`) — never the whole file read into memory first."""
+    if not is_configured():
+        return None
+    try:
+        obj = _client().get_object(Bucket=settings.s3_bucket, Key=object_key)
+        return obj["Body"], obj.get("ContentLength"), obj.get("ContentType") or "audio/mpeg"
+    except Exception:
+        logger.exception("S3_RECORDING_STREAM_FAILED key=%s", object_key)
         return None
 
 

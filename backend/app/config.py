@@ -1,3 +1,5 @@
+import os
+
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -7,7 +9,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # without livekit_dispatch.py (used inside the main backend) needing the heavy livekit-agents SDK
 # the worker depends on. See livekit_dispatch.py's docstring for why explicit dispatch is used
 # instead of relying on LiveKit's "automatic dispatch" default.
-LIVEKIT_AGENT_NAME = "omnibound-agent"
+#
+# Prefixed with NAME_PREFIX (set by the CI deploy, e.g. "dev_" for the DEV-FINAL stack, empty for
+# main) so dev and prod workers register under different agent names on the same shared LiveKit
+# Cloud project. Without this, both stacks' workers compete for the same "omnibound-agent" jobs,
+# and LiveKit can hand a dev-originated call to the prod worker (or vice versa) — that worker then
+# can't find the Call row in its own database, logs LIVEKIT_JOB_NO_AGENT, and the caller gets a
+# connected call with no voice at all. Read directly from os.environ (not Settings) for the same
+# reason this stayed a plain constant: no heavy pydantic/livekit-agents coupling required.
+LIVEKIT_AGENT_NAME = f"{os.environ.get('NAME_PREFIX', '')}omnibound-agent"
 
 
 class Settings(BaseSettings):
@@ -117,12 +127,34 @@ class Settings(BaseSettings):
     refresh_token_days: int = 7
     # Whether POST /api/auth/register is open. Every sign-up is a plain User, never an Admin.
     allow_signup: bool = True
+    # How long a self-service password-reset link stays usable (app/routers/auth.py forgot-password/reset-password).
+    password_reset_token_hours: int = 1
+
+    # --- Email (app/services/email_service.py) — every outbound email (new-user notice, password reset, ...)
+    # goes through Mailtrap's Sending API (https://mailtrap.io), so there is exactly one place that knows how
+    # to send one. MAILTRAP_HOST/MAILTRAP_API_TOKEN are already in the real .env; mail_from_* and
+    # frontend_base_url have working local defaults but production must set its own (the sending address needs
+    # to be a domain verified in Mailtrap, and the link in an email must point at the real app, not localhost).
+    mailtrap_host: str = "send.api.mailtrap.io"
+    mailtrap_api_token: str | None = None
+    mail_from_email: str = "no-reply@hiandhello.ai"
+    mail_from_name: str = "Hi & Hello"
+    # Base URL of the frontend app a password-reset or new-account email links back to (no trailing slash).
+    frontend_base_url: str = "http://localhost:3000"
 
     # Fernet key that encrypts connector credentials (Salesforce / Microsoft 365 / Google Drive /
     # SQL passwords and keys) at rest. Generate one with:
     #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
     # Losing it makes saved credentials unreadable (they'd have to be re-entered), so back it up.
     integrations_encryption_key: str | None = None
+
+    # Root secret for Contact PII encryption (name/phone/email) — see app/services/pii_crypto.py.
+    # Not used directly: each tenant's actual key is derived from this one via HKDF, keyed by
+    # tenant_id, so no per-tenant key is ever stored anywhere (no "lost the key" failure mode
+    # beyond losing this one secret). No cloud KMS — generate it the same way as the key above:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # Losing or changing it makes every encrypted contact unreadable — back it up.
+    pii_encryption_master_key: str | None = None
 
     # --- "Buy Phone Numbers" (app/services/number_providers/) ---
     # Which carriers the Telephony page's "Buy Phone Numbers" pop-up searches and buys from: "all"
@@ -275,6 +307,14 @@ class Settings(BaseSettings):
     pinecone_namespace: str = "__default__"
     # The index's text field (shown on the index's Schema tab in the Pinecone console). Must match it exactly.
     pinecone_text_field: str = "chunk_text"
+
+    # --- Per-tenant storage (Settings > Database Setup, app/services/tenant_storage.py) ---
+    # OFF by default. While off, every Knowledge Base file and search uses the platform S3 bucket and Pinecone index
+    # above, exactly as before, and the Database Setup endpoints refuse changes. Turn on only after the migration has
+    # run and INTEGRATIONS_ENCRYPTION_KEY is set. Turning it off again sends everyone back to the platform storage.
+    tenant_storage_enabled: bool = False
+    # How long the voice worker (a separate process) may keep a tenant's storage settings before reading them again.
+    tenant_storage_cache_seconds: int = 60
     # Largest Knowledge Base file accepted, in MB. Keep it at or below nginx's client_max_body_size for /api/.
     kb_max_upload_mb: int = 20
 

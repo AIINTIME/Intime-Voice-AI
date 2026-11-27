@@ -24,6 +24,10 @@ export interface CallRecord {
   durationSec: number | null;
   disposition: string;
   breachTags: string[];
+  /** This app's own backend path (`/api/calls/{id}/recording`), not an S3 link of any kind —
+   *  2026-11-24, the real security decision behind this field never being a presigned URL any
+   *  more. Needs the usual Authorization header, so it's fetched via apiBlobUrl/apiDownload, not
+   *  a bare `<a href>`/`<audio src>`. */
   recordingUrl: string | null;
   transcript: Record<string, unknown>[] | null;
   sessionEvents: CallSessionEvent[] | null;

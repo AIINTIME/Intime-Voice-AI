@@ -12,6 +12,68 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
+@pytest.fixture(autouse=True)
+def _no_real_email(monkeypatch):
+    """app/services/email_service.py sends through Mailtrap's real API, and backend/.env (loaded by
+    Settings' own env_file=".env") carries a real MAILTRAP_API_TOKEN for local dev — without this, any
+    test that creates a user or requests a password reset would make a real outbound network call.
+    Forced off by default here; a test that wants to verify a send fires re-enables it itself
+    (monkeypatch.setattr(settings, "mailtrap_api_token", ...), same as tests/test_email_service.py)."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "mailtrap_api_token", None)
+
+
+@pytest.fixture(autouse=True)
+def _every_new_test_company_has_every_page():
+    """A company has only the pages the platform (the Super Admin application) switched on for it, in `sa_tenant_page_access`
+    (app/services/access.py::company_levels). Without a row a page is closed for everyone in the company, the Admin too.
+
+    Almost every test is about something else (tenancy, consent, sign-in, records) and just needs a company that works, so
+    each Tenant a test creates gets all pages at Edit, written to the real table when the session flushes. A test about the
+    page ceiling itself changes that with `set_company_pages` (tests/company_pages.py)."""
+    from sqlalchemy import event, inspect
+    from sqlalchemy.orm import Session
+
+    from app.models.access import Page, TenantPageAccess
+    from app.models.catalogue import CATALOGUE, page_id
+    from app.models.tenant import Tenant
+
+    def before_flush(session, flush_context, instances):
+        pending_pages = {o.key for o in session.new if isinstance(o, Page)}
+        for obj in list(session.new):
+            if not isinstance(obj, Tenant):
+                continue
+            tables = inspect(session.connection()).get_table_names()  # the session's own connection: a second one would roll its transaction back on a shared SQLite connection
+            if "pages" not in tables or "sa_tenant_page_access" not in tables:
+                continue  # a test that builds only a few tables and never asks which pages anyone has
+            if obj.id is None:
+                obj.id = uuid.uuid4()
+            with session.no_autoflush:
+                for order, page in enumerate(CATALOGUE):
+                    if page.key not in pending_pages and session.get(Page, page_id(page.key)) is None:
+                        session.add(Page(id=page_id(page.key), key=page.key, name=page.name, sort_order=order, admin_only=page.admin_only))
+                        pending_pages.add(page.key)
+                    session.add(TenantPageAccess(tenant_id=obj.id, page_id=page_id(page.key), level="edit", granted_by="tests"))
+
+    event.listen(Session, "before_flush", before_flush)
+    yield
+    event.remove(Session, "before_flush", before_flush)
+
+
+@pytest.fixture(autouse=True)
+def _reset_login_limits():
+    """login_limits (app/services/login_limits.py) is a module-global in-memory counter, so without
+    this every test file hitting POST /api/auth/login shares one process-wide failure count — several
+    files' tests would otherwise accumulate towards the same IP bucket and start seeing a spurious 429
+    partway through an unrelated test. Cheap and harmless for tests that never touch login."""
+    from app.services import login_limits
+
+    login_limits.reset()
+    yield
+    login_limits.reset()
+
+
 @pytest.fixture()
 def legacy_tenancy(monkeypatch):
     """For the older unit tests that call a route function DIRECTLY with a mock session and no signed-in caller.

@@ -24,7 +24,7 @@ logger = logging.getLogger("agent_routing_rules")
 
 # Telephony page (Agent Mapping). Every route needs a login and the page. A mapping can only join an agent and a number
 # that the caller can see, inside their own tenant.
-router = APIRouter(prefix="/api/agent-routing-rules", tags=["agent-routing-rules"], dependencies=[Depends(require_page("telephony"))])
+router = APIRouter(prefix="/api/agent-routing-rules", tags=["agent-routing-rules"], dependencies=[Depends(require_page("telephony.agent_mapping"))])
 
 
 def _to_out(db: Session, rule: AgentRoutingRule) -> AgentRoutingRuleOut:

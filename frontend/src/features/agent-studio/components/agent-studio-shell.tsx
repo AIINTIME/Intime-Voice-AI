@@ -5,19 +5,23 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { TopBar } from "@/components/layout/top-bar";
 import { useT } from "@/lib/i18n/language-provider";
+import { useAccess } from "@/lib/auth/use-access";
 
-const subTabs = [
-  { label: "Agents", href: "/agent-studio/agents", key: "agentStudio.shell.tabs.agents" },
-  { label: "Tools", href: "/agent-studio/tools", key: "agentStudio.shell.tabs.tools" },
-  { label: "Knowledge Base", href: "/agent-studio/knowledge-base", key: "agentStudio.shell.tabs.knowledgeBase" },
-  { label: "Regression Tests", href: "/agent-studio/regression-tests", key: "agentStudio.shell.tabs.regressionTests" },
+// `sub` is the sub-page an Admin gives access to; a tab is shown only to someone who may open it.
+const allTabs = [
+  { label: "Agents", href: "/agent-studio/agents", key: "agentStudio.shell.tabs.agents", sub: "agent_studio.agents" },
+  { label: "Tools", href: "/agent-studio/tools", key: "agentStudio.shell.tabs.tools", sub: "agent_studio.tools" },
+  { label: "Knowledge Base", href: "/agent-studio/knowledge-base", key: "agentStudio.shell.tabs.knowledgeBase", sub: "agent_studio.knowledge_base" },
+  { label: "Regression Tests", href: "/agent-studio/regression-tests", key: "agentStudio.shell.tabs.regressionTests", sub: "agent_studio.regression_tests" },
 ];
 
 export function AgentStudioSubTabs() {
   const t = useT();
   const pathname = usePathname();
+  const { canView } = useAccess();
+  const subTabs = allTabs.filter((tab) => canView(tab.sub));
   const activeIdx = subTabs.findIndex((tab) => pathname?.startsWith(tab.href));
-  const activeHref = activeIdx === -1 ? subTabs[0].href : subTabs[activeIdx].href;
+  const activeHref = activeIdx === -1 ? subTabs[0]?.href : subTabs[activeIdx].href;
 
   return (
     <div className="flex w-full flex-wrap items-center gap-2">

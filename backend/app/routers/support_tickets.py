@@ -36,7 +36,7 @@ from app.services.tenancy import Context, get_context, get_scoped, require_page,
 
 # Customer Support page. Every route needs a login and the page, and only touches this tenant's tickets (a User: only those
 # assigned to or created by them; comments, attachments and the activity log follow their ticket).
-router = APIRouter(prefix="/api/support", tags=["support"], dependencies=[Depends(require_page("customer_support"))])
+router = APIRouter(prefix="/api/support", tags=["support"], dependencies=[Depends(require_page("customer_support.main"))])
 
 OVERDUE_AFTER = timedelta(days=3)  # an open ticket nobody touched for this long counts as overdue
 READ_CHUNK = 1024 * 1024

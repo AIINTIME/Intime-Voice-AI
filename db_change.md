@@ -1,0 +1,245 @@
+# Database changes
+
+This file records every database change: each new table and each change to an existing table. Update it in the same commit as the migration. Never write passwords, connection strings or keys here.
+
+For every entry:
+- Status: PLANNED, BUILT (code and migration written, tested on a throwaway database), or APPLIED with the date and the database.
+- Usage: why the table or change exists.
+- What one row means (for tables).
+- Schema: columns, types, defaults, keys, indexes, constraints.
+- Migration id and rollback.
+
+## Index
+
+| Date | Change | Type | Migration | Status |
+|---|---|---|---|---|
+| 2026-11-24 | pages | New table | c5f1a7d93e28 | APPLIED to `voice_ai_db_develop` on 2026-11-24 |
+| 2026-11-24 | sub_pages | New table | c5f1a7d93e28 | APPLIED to `voice_ai_db_develop` on 2026-11-24 |
+| 2026-11-24 | user_page_access: sub_page_id, level added, page_key now optional | Changed table | c5f1a7d93e28 | APPLIED to `voice_ai_db_develop` on 2026-11-24 |
+| 2026-11-24 | tenant_id: the default tenant dropped on 30 tables | Changed columns | d4b8e1f6a307 | APPLIED to `voice_ai_db_develop` on 2026-11-24 |
+| 2026-11-25 | sa_auth_sessions, sa_support_tickets: Super Admin tables, migrations kept here unchanged | New tables (owned by the Super Admin backend) | b5e2a8c1d647, b6f3a9d2e758 | APPLIED to `voice_ai_db_develop` by the Super Admin backend; no change from this repository |
+| 2026-11-25 | tenants.gstin (optional, unique when present) | Changed table | e2a7c4f9b613 | APPLIED to `voice_ai_db_develop` on 2026-11-25 |
+| 2026-11-25 | contacts.pii_encrypted flag; two merge revisions | Changed table, no-op merges | b2b890864ec8, abd46ddcff74, ad6555d6d681 | APPLIED to `voice_ai_db_develop` by the other team (dev_subha); no change from this repository |
+| 2026-11-25 | sa_audit_log: Super Admin audit table, migration kept here unchanged | New table (owned by the Super Admin backend) | c8d1f4a7e925 | APPLIED to `voice_ai_db_develop` on 2026-11-25 |
+| 2026-11-25 | tenant_storage_settings, tenant_storage_consents | New tables; default tenant dropped on tenant_id | c5e8a1d3f742, f4a9c2e7b153 | APPLIED to `voice_ai_db_develop` on 2026-11-25 (c5e8a1d3f742 and f4a9c2e7b153 together) |
+
+Context: per-page and per-sub-page access levels (No access, View, Edit). One migration, `backend/alembic/versions/c5f1a7d93e28_pages_sub_pages_access_level.py`, revises `b30c2efd9711` (the head before it). Rehearsed on a throwaway PostgreSQL (build at the old head, write old-style grants, upgrade, check every User's access, check the constraints, downgrade, upgrade again): all checks pass. Applied to `voice_ai_db_develop` on 2026-11-24 at the user's request (no snapshot was confirmed): `alembic upgrade head` from `b30c2efd9711` to `c5f1a7d93e28` in one transaction with a 15 second lock timeout, after checks that the database name, the old version and the absence of the new tables were as expected and that no transaction had been open for more than 60 seconds. It took under a few seconds. Checked afterwards: version `c5f1a7d93e28`; `pages` 15 rows and `sub_pages` 36 rows; `user_page_access` has `sub_page_id` and `level` with the foreign key, unique and level check constraints; the row counts of 16 key tables are unchanged; and, through the real API on a read-only connection, the Admin list, the access catalogue and 15 screen calls answer 200, Users with nothing given get 403, and `dev-tenant` sees only its own two people. Undo, if ever needed: `alembic downgrade -1` (tested on a throwaway database).
+
+## 1. pages (new table)
+
+Status: APPLIED to `voice_ai_db_develop` on 2026-11-24 (15 rows).
+
+Usage:
+- The platform-wide list of sidebar pages an Admin can give access to.
+- One shared list for all tenants. Only a migration changes it. A tenant Admin cannot add or rename pages.
+- The code keeps a copy in `backend/app/models/catalogue.py` and uses the `key` to guard routes. The ids are fixed (uuid5 of the key), so every database holds the same ids. `tests/test_access_levels.py` fails if the migration's frozen copy and the code copy ever disagree.
+
+What one row means:
+- One page of the application, for example Agent Studio or Call History.
+- Example: key `agent_studio`, name `Agent Studio`, sort_order 1, admin_only false.
+
+Schema:
+
+| Column | Type | Rules | Meaning |
+|---|---|---|---|
+| id | UUID | primary key, default gen_random_uuid(); the migration supplies fixed values | Identity. The same value in every database |
+| key | VARCHAR | NOT NULL, unique (uq_pages_key) | Code name used by route guards, e.g. agent_studio |
+| name | VARCHAR | NOT NULL | Display name, e.g. Agent Studio |
+| sort_order | INTEGER | NOT NULL, default 0 | Position in the sidebar |
+| admin_only | BOOLEAN | NOT NULL, default false | True for Developers. Cannot be granted to a User |
+| created_at | TIMESTAMPTZ | default now() | When the row was added |
+
+- No tenant_id. The table is platform-wide. `tenant_guard` finds tenant tables by the presence of a tenant_id column, so these two tables are left alone automatically. `tests/test_tenant_schema.py` lists them as deliberate no-tenant tables.
+- 15 rows: dashboard, agent_studio, second_brain, telephony, call_history, contacts, outbound_campaigns, campaign_results, campaign_management, simulation, evaluations, integrations, developers, customer_support, settings.
+
+Rollback: dropped by `alembic downgrade -1`, after user_page_access is put back.
+
+## 2. sub_pages (new table)
+
+Status: APPLIED to `voice_ai_db_develop` on 2026-11-24 (36 rows).
+
+Usage:
+- The tabs and sub-pages inside each page. This is the unit an Admin grants access to, and the unit route guards name.
+- Every page has at least one sub-page. A page with no tabs, such as Contacts, has one default sub-page named `<page>.main`.
+- The link to the page it belongs to is the foreign key page_id.
+
+What one row means:
+- One tab or sub-page of one page, for example Tools inside Agent Studio.
+- Example: key `agent_studio.tools`, name `Tools`, page_id pointing at the Agent Studio row in pages.
+
+Schema:
+
+| Column | Type | Rules | Meaning |
+|---|---|---|---|
+| id | UUID | primary key, default gen_random_uuid(); the migration supplies fixed values | Identity. The same value in every database |
+| page_id | UUID | NOT NULL, foreign key to pages.id, ON DELETE RESTRICT, indexed (ix_sub_pages_page_id) | The page this sub-page belongs to |
+| key | VARCHAR | NOT NULL, unique (uq_sub_pages_key) | Code name, e.g. agent_studio.tools |
+| name | VARCHAR | NOT NULL | Display name, e.g. Tools |
+| sort_order | INTEGER | NOT NULL, default 0 | Position inside the page |
+| admin_only | BOOLEAN | NOT NULL, default false | True for API Keys, MCP, Users & Access, Database Setup and Audit Logs. A grant can never give these to a User |
+| server_enforced | BOOLEAN | NOT NULL, default true | False for screens that are mock or local only (Second Brain, Simulation, Campaign Management and the Settings tabs except Users & Access). For those the permission only shows or hides the screen |
+| created_at | TIMESTAMPTZ | default now() | When the row was added |
+
+- No tenant_id. Platform-wide, same handling as pages.
+- 36 rows:
+  - dashboard.main
+  - agent_studio.agents, .tools, .knowledge_base, .regression_tests
+  - second_brain.telephone_gpt, .prompt_builder, .persona_builder, .template_builders
+  - telephony.phone_numbers, .agent_mapping
+  - call_history.calls, .bulk_and_scheduled, .export
+  - contacts.main, outbound_campaigns.main, campaign_results.main, campaign_management.main, simulation.main
+  - evaluations.evaluators, .results, .audit_logs (Admin only)
+  - integrations.main, customer_support.main
+  - developers.api_keys, .mcp (Admin only)
+  - settings.organization, .database_setup (Admin only), .users_access (Admin only), .security, .data_compliance, .notifications, .personalization, .model_ai, .connectors_plugins, .billing_usage
+- Profile and change-password are not in the list. They are always available to every User.
+
+Rollback: dropped by `alembic downgrade -1`, after user_page_access is put back.
+
+## 3. user_page_access (existing table, changed)
+
+Status: APPLIED to `voice_ai_db_develop` on 2026-11-24. The table was created by migration 99b038a9c6c3; this migration changed it. It had 0 rows, so nothing was converted.
+
+Usage:
+- Unchanged: the access an Admin gave to one User. An Admin has no rows, because an Admin gets everything from users.role. A sub-page added later is therefore an Admin's at once.
+- Changed: a grant now points at a sub-page and carries a level, so access can differ per page and per sub-page.
+
+What one row means (new):
+- This User has this level, view or edit, on this sub-page. No row means no access. Edit includes View and includes run actions (placing calls, starting campaigns, tests).
+- The page is found through sub_pages.page_id. It is not stored in this table.
+- Example: user Ravi, sub-page agent_studio.tools, level view, granted_by his Admin.
+
+Columns added:
+
+| Column | Type | Rules | Meaning |
+|---|---|---|---|
+| sub_page_id | UUID | NOT NULL (after the conversion), foreign key to sub_pages.id (fk_user_page_access_sub_page_id), ON DELETE RESTRICT, indexed (ix_user_page_access_sub_page_id) | The sub-page granted |
+| level | VARCHAR | NOT NULL, default 'edit', CHECK level IN ('view','edit') (ck_user_page_access_level) | What the User may do. The default of edit keeps today's behaviour for converted rows |
+
+Constraint added: unique (user_id, sub_page_id) (uq_user_page_access_user_sub_page), one level per User per sub-page.
+
+Column altered:
+- page_key changes from NOT NULL to NULL.
+- It is a plain text column with no foreign key, such as `agent_studio`. After the conversion it is empty on every row. It is kept for now only because dropping it is a separate, later cleanup (together with the old unique constraint uq_user_page_access_user_page on (user_id, page_key), which does not affect new rows).
+
+Columns unchanged: id, tenant_id (foreign key to tenants.id, RESTRICT, indexed), user_id (foreign key to users.id, CASCADE, indexed), granted_by (foreign key to users.id, SET NULL), created_at.
+
+Conversion done by the migration, in one transaction:
+- Each old row (one per page) becomes one row per grantable sub-page of that page, at level edit. This is the access the User has today.
+- Old rows that name nothing grantable are removed: an unknown key, and the Developers page (it never gave a User anything on the server, because those routes are Admin only; it only made the page show in the menu).
+- Checked on the rehearsal database: every User's access after equals the access before, row counts of the other tables are unchanged, no grant sits in another tenant than its User.
+
+Rollback (`alembic downgrade -1`):
+- Rebuilds one old-style row per User and page from the sub-page rows, then drops the new columns, constraints, index and the two new tables.
+- Only pages where the User has at least one sub-page at edit come back. A view-only grant has no old equivalent and is dropped. This is the safe direction (less access, never more).
+- Verified on the rehearsal database, including upgrade, downgrade, upgrade again with identical grants.
+
+## 4. tenant_id on 30 existing tables: the default tenant is dropped (changed columns)
+
+Status: APPLIED to `voice_ai_db_develop` on 2026-11-24 (rehearsed first on a throwaway PostgreSQL). Migration `d4b8e1f6a307`, revises `c5f1a7d93e28`.
+
+Applied to `voice_ai_db_develop` on 2026-11-24 at the user's request (no snapshot was confirmed): `alembic upgrade head` from `c5f1a7d93e28` to `d4b8e1f6a307` in one transaction with a 15 second lock timeout, after checks that the database name and version were as expected, that 33 `tenant_id` columns carried the default, and that no transaction had been open for more than 60 seconds. Checked afterwards: version `d4b8e1f6a307`; only `hh_events`, `hh_leads` and `hh_settings` still carry the default (32 `tenant_id` columns have none, 35 are NOT NULL); the row counts of 23 tables, including the three `hh_` tables, were identical before and after; and through the real API on a read-only connection the Admin list, the access catalogue and 15 screen calls answer 200. The migration changed no data.
+
+Usage:
+- The first tenant migration (6641fc7290ca) gave every `tenant_id` column `DEFAULT '<Intime IT Services>'::uuid`, so code that named no company kept working. A row that forgot its company was silently filed under Intime.
+- Company sign-up now creates real second companies, so that safety net is a hazard. After this change a row that does not name its company is REFUSED by the database (NOT NULL violation).
+
+What changes (no row, constraint or index is touched): `ALTER TABLE <t> ALTER COLUMN tenant_id DROP DEFAULT` on: agent_knowledge_bases, agent_routing_rules, agent_versions, agents, api_audit_log, api_idempotency_keys, api_keys, calls, campaign_contacts, campaigns, contact_audit_logs, contacts, evaluators, integration_deliveries, integrations, knowledge_bases, knowledge_documents, mcp_connections, phone_numbers, playground_sessions, regression_run_results, regression_runs, regression_scenarios, scheduled_calls, support_ticket_attachments, support_ticket_comments, support_ticket_events, support_tickets, tools, and `users` (30 tables). Online it also drops the default on any other table that still carries it. `resource_assignments` and `user_page_access` never had one.
+
+NOT changed: `hh_events`, `hh_leads`, `hh_settings` (3 tables). A separate service (the website's lead and event capture, not in this repository) writes them without naming a company and relies on the default; live data shows rows as recent as 2026-11-17. Dropping it would make its inserts fail. Drop those three in a later revision once that service names a company.
+
+Schema after: `tenant_id UUID NOT NULL` (foreign key to `tenants.id`, ON DELETE RESTRICT, indexed) with NO default, on every table above. The models no longer declare a default either (`TenantMixin`, `users.tenant_id`), and `DEFAULT_TENANT_SQL` was removed from `app/models/tenant.py`. `create_password_user(...)` now requires `tenant_id`.
+
+Checked on the throwaway database: 33 tables had the default before (30 plus the 3 `hh_` tables created for the test); after, only the 3 `hh_` tables keep it; no row count changed; a row naming no company is refused on contacts, tools, agents and users; an `hh_` insert naming no company still works; a row that names its company is accepted; the offline SQL renders only `DROP DEFAULT`; downgrade puts the default back on the same 33 tables; upgrade again gives the same result. Real code paths that relied on the default were also looked for by running every end-to-end suite on a database built from the real migrations; one was found and fixed (a refused MCP call wrote its audit row with no company).
+
+Rollback: `alembic downgrade -1` puts the default back on the same tables.
+
+Related, no database change: company sign-up stores a new `tenants` row with the EXISTING status `onboarding` (shown as "On verification"). The allowed statuses stay `onboarding`, `active`, `suspended`.
+
+## 5. sa_auth_sessions and sa_support_tickets (Super Admin tables; migrations kept here, not ours)
+
+Status: APPLIED to `voice_ai_db_develop` by the Super Admin backend (found there on 2026-11-25, `alembic_version` = `b6f3a9d2e758`). This repository only holds a copy of the two migration files so the chain stays linear. No change is made to the database from here.
+
+Why they are here: the Super Admin backend (a separate application, `Voice-AI-Super-Admin`) uses the SAME database and the SAME `alembic_version` table as this application. Alembic keeps one version in that table, so both applications must follow ONE linear chain: `d4b8e1f6a307` (ours) then `b5e2a8c1d647` then `b6f3a9d2e758` (the Super Admin's two), then anything new from either side. The two files are copied byte for byte from `Voice-AI-Super-Admin/backend/alembic/versions` (a comparison of the two folders shows no other difference at that time). Do not edit them here. Rule agreed with the user: before any schema change, bring in the other application's new migrations first.
+
+Effect: any database that deploys from this branch (the Dockerfile runs `alembic upgrade head` at start-up) also gets these two tables. The application code here never reads or writes them, and `alembic/env.py` makes autogenerate ignore every `sa_*` table (like `hh_*`) so it never proposes dropping them.
+
+Tables (owned by the Super Admin backend, no foreign keys to our tables, no `tenant_id`):
+- `sa_auth_sessions` (migration `b5e2a8c1d647`, revises `d4b8e1f6a307`): one row is one Super Admin login session. Columns: `id` varchar(36) primary key; `user_email` varchar(320) not null; `refresh_token_hash` varchar(64) not null, unique; `created_at`, `last_activity_at`, `expires_at` bigint not null (epoch); `revoked_at` bigint null. Indexes on `refresh_token_hash` and `user_email`. Rollback: drop the table.
+- `sa_support_tickets` (migration `b6f3a9d2e758`, revises `b5e2a8c1d647`): one row is one support ticket raised for a Super Admin. Columns: `id` varchar(36) primary key; `number` integer identity, unique; `subject` varchar(200); `problem` text; `admin_id` varchar(64); `category`, `priority`, `status` with check constraints; `created_at`, `updated_at` bigint not null; `resolved_at` bigint null. Indexes on `status`, `admin_id`, `created_at`. Rollback: drop the table.
+
+## 6. tenants.gstin (existing table, changed)
+
+Status: APPLIED to `voice_ai_db_develop` on 2026-11-25 (rehearsed first on a throwaway PostgreSQL). Migration `e2a7c4f9b613`, revises `b6f3a9d2e758` (the Super Admin's last revision, section 5).
+
+Applied on 2026-11-25 at the user's explicit yes (no snapshot was confirmed): `alembic upgrade head` from `b6f3a9d2e758` to `e2a7c4f9b613` in one transaction with a 15 second lock timeout, after checks that the database name was `voice_ai_db_develop`, the version was `b6f3a9d2e758`, `tenants` had no `gstin` column, and no transaction had been open for more than 60 seconds. Checked afterwards: version `e2a7c4f9b613`; `tenants` has `gstin`; the partial unique index `uq_tenants_gstin` exists; the row counts of 25 tables (including `sa_auth_sessions` and `sa_support_tickets`) and every company row are identical to before; no company has a GSTIN yet; the two Super Admin tables are untouched.
+
+Usage: company sign-up now asks for an optional GSTIN (the company's GST number). It is stored on the company, so the Super Admin can verify it, and no two companies can register the same one.
+
+What one row means (unchanged): one company using the platform. The new column holds that company's GSTIN, or NULL when none was given.
+
+Added:
+- `gstin` TEXT, nullable, no default. Stored upper-case without spaces; the application checks the 15-character format only.
+- `uq_tenants_gstin`: UNIQUE index on `tenants (gstin) WHERE gstin IS NOT NULL` (partial), so many companies may have no GSTIN but two cannot share one.
+
+Not changed: every other column, index and constraint of `tenants`; no row is rewritten (existing companies get NULL). No other table is touched, including `sa_*` and `alembic_version` beyond the normal version bump.
+
+Rehearsal (throwaway PostgreSQL built at `b6f3a9d2e758` with two companies and a Super Admin session row): offline SQL shows only ADD COLUMN and CREATE UNIQUE INDEX; upgrade; the column is nullable text; existing companies unchanged with no GSTIN; a company with a GSTIN is accepted, the same GSTIN for another company is refused by the database, many companies with NULL are accepted; the Super Admin table and row untouched; downgrade removes the column and the index and leaves everything else as it was; upgrade again gives the same result. 22 checks pass.
+
+Rollback: `alembic downgrade -1` (drops the index, then the column; any GSTINs entered are lost).
+
+To apply to any other database: only with the user's explicit yes, `alembic upgrade head` in one transaction with a lock timeout, after checking the database name and that its version is `b6f3a9d2e758`, with row counts before and after.
+
+## 7. sa_audit_log (Super Admin table; migration kept here, not ours)
+
+Status: APPLIED to `voice_ai_db_develop` on 2026-11-25 at the user's explicit yes. Migration `c8d1f4a7e925`, revises `ad6555d6d681`. The file is copied byte for byte from `Voice-AI-Super-Admin/backend/alembic/versions`; do not edit it here.
+
+Why it was needed: the Super Admin's "Generate password" call writes an audit row and commits. The table did not exist, so the commit failed and the call returned 500. The password update and the audit row share one transaction, so nothing was stored.
+
+Applied: `alembic upgrade head` from `ad6555d6d681` in one transaction with a 15 second lock timeout, after checks of the database name, the version, the absence of the table and no transaction open longer than 60 seconds. Afterwards: version `c8d1f4a7e925`; the table has 0 rows and 3 indexes (primary key, tenant_id, created_at); row counts of 25 tables and every company row are unchanged; the other `sa_*` tables are untouched.
+
+What one row means: one action the Super Admin took on a company (password generated, password regenerated, status changed). Never holds a password. Columns: `id` varchar(36) primary key; `actor_email` varchar(320); `action` varchar(32) with a check (`password_generated`, `password_regenerated`, `status_changed`); `tenant_id` varchar(36), no foreign key; `old_value`, `new_value` varchar(64) null; `created_at` bigint (epoch). Rollback: `alembic downgrade -1` (drops the table and its history).
+
+Also noted: `b2b890864ec8` (contacts.pii_encrypted) and the two merge revisions came from the dev_subha branch and were already applied to this database before this repository had the files.
+
+## 8. tenant_storage_settings and tenant_storage_consents (new tables, from dev_swapnanil)
+
+Status: APPLIED to `voice_ai_db_develop` on 2026-11-25 at the user's explicit yes, `alembic upgrade head` from `c8d1f4a7e925` to `f4a9c2e7b153` in one transaction with a 15 second lock timeout. Migration `c5e8a1d3f742` (written on dev_swapnanil), revises `b30c2efd9711`. Merged into dev-parna on 2026-11-25. Revision `f4a9c2e7b153` joins it with `c8d1f4a7e925` and drops the default tenant on both tables (see Schema). It was not applied by its author; both revisions were applied here from dev-parna. Checked after: version `f4a9c2e7b153`; both tables exist with 0 rows; `tenant_id` is NOT NULL with no default on both; `tenants` 3, `users` 3, `agents` 124 rows unchanged.
+
+Usage:
+- Lets a company keep its Knowledge Base files (S3) and vectors (Pinecone) in its own accounts instead of the platform's managed ones. Set in Settings, Database Setup (Admin only).
+- The consents table keeps the audit trail of the Admin accepting or withdrawing that choice.
+
+What one row means:
+- `tenant_storage_settings`: one company's storage choice. One row per tenant (unique).
+- `tenant_storage_consents`: one accept or withdraw action by one Admin, with the wording shown.
+
+Schema:
+- `tenant_storage_settings`: `id` uuid PK; `tenant_id` uuid, required, FK to `tenants.id` RESTRICT, UNIQUE; `mode` text, default `managed`, check in (`managed`, `custom`); `aws_region`, `s3_bucket`, `pinecone_host`, `pinecone_index_name`, `pinecone_namespace` text, nullable; `secrets_enc` text, nullable (encrypted keys; never shown); `updated_by_user_id` uuid FK to `users.id` SET NULL; `created_at`, `updated_at` timestamptz default now(). Index on `tenant_id`.
+- `tenant_storage_consents`: `id` uuid PK; `tenant_id` uuid required FK RESTRICT; `user_id` uuid FK to `users.id` SET NULL; `email` text; `action` text check in (`accepted`, `withdrawn`); `version`, `wording` text; `ip`, `user_agent` text nullable; `created_at` timestamptz default now(). Indexes on `tenant_id` and (`tenant_id`, `created_at`).
+- `tenant_id` on both tables: `c5e8a1d3f742` created it with a server default of the old default tenant. `f4a9c2e7b153` drops that default (as item 4 did elsewhere). The column stays NOT NULL, so a save without a tenant fails. The code always sets it from the logged-in user's company.
+
+Rollback: `alembic downgrade -1` on `f4a9c2e7b153` puts the default tenant back on both columns, no data change. Downgrading `c5e8a1d3f742` drops both tables (stored settings and consent history are lost).
+
+## 9. password_reset_tokens (new table, self-service password reset)
+
+Status: **APPLIED** to `voice_ai_db_develop` — `alembic upgrade head`, run by the user. Migration `4f02aafadd32`, revises `f4a9c2e7b153`. Checked after: `alembic_version` reads `4f02aafadd32`, `password_reset_tokens` exists.
+
+Why it was needed: self-service password reset (dev_related_docs/security-checklist.md) — until now the only way to reset a password was an Admin setting one directly (`POST /api/users/{id}/password`).
+
+What one row means: one issued reset link. `used_at` set the moment it is redeemed (or superseded by a newer request for the same user) — a row is never deleted, so the table is also a complete history of reset attempts per user.
+
+Schema: `id` uuid PK; `user_id` uuid, required, FK to `users.id` CASCADE; `token_hash` text, required, UNIQUE (SHA-256 of the raw token — only the hash is ever stored, same reasoning as an API key); `expires_at` timestamptz, required; `used_at` timestamptz, nullable; `created_at` timestamptz default now(). Indexes on `token_hash` (unique) and `user_id`.
+
+Rollback: `alembic downgrade -1` drops the table; no other table is affected.
+
+## 10. sa_tenant_page_access (Super Admin table; migration kept here, READ by this application)
+
+Status: APPLIED to `voice_ai_db_develop` by the Super Admin backend (live version `8d3b6f1a4c27` on 2026-11-26, revises `4f02aafadd32`). This repository holds a copy of the migration file, byte for byte; do not edit it. No database change is made from here.
+
+What one row means: the platform (the Super Admin application) switched one page on for one company, at `view` or `edit`. No row means the company does not have the page: nobody in it can open it, the Admin included. A page row stands for all of its sub-pages. Columns: `id` uuid primary key; `tenant_id` uuid, FK to `tenants.id` (ON DELETE CASCADE); `page_id` uuid, FK to `pages.id` (ON DELETE RESTRICT); `level` text, `view` or `edit` (check), default `edit`; `granted_by` varchar(320) null; `created_at`, `updated_at`. Unique (`tenant_id`, `page_id`); index on `tenant_id`. The same migration adds `sa_audit_log.snapshot` (JSONB, null) and lets `sa_audit_log.action` also be `page_enabled` or `page_disabled`.
+
+Usage in this application: `app/services/access.py::company_levels` READS it (model `TenantPageAccess`) to cap what the Admin and every User can open (PRD 3.73). This application never inserts, updates or deletes a row. It is the only `sa_` table with a model here; `alembic/env.py` still ignores `sa_*` for autogenerate.
+
+Live data seen on 2026-11-26 (read only): 29 rows. Intime IT Services 15 pages, intime-dev 14; ABC, dev-tenant and CORS Debug Test Co 0, so their people see "Access not granted" until the Super Admin switches pages on.
+

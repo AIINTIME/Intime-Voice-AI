@@ -13,7 +13,7 @@ from app.models.call import Call
 from app.models.contact import Contact
 from app.models.scheduled_call import ScheduledCall
 from app.schemas.scheduled_call import ScheduleCallsRequest, ScheduleCallsResponse, ScheduledCallResult
-from app.services import livekit_dispatch
+from app.services import contact_pii, livekit_dispatch
 from app.services.integration_events import emit_call_ended
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot, within_outbound_window
 from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
@@ -30,7 +30,7 @@ CPS_SPACING_SECONDS = 1.1
 router = APIRouter(
     prefix="/api/scheduled-calls",
     tags=["scheduled-calls"],
-    dependencies=[Depends(get_context), Depends(require_any_page("call_history"))],
+    dependencies=[Depends(get_context), Depends(require_any_page("call_history.bulk_and_scheduled"))],
 )
 
 
@@ -221,9 +221,9 @@ def schedule_calls(payload: ScheduleCallsRequest, db: Session = Depends(get_db),
             db,
             agent_id=payload.agent_id,
             from_number=from_number,
-            phone=contact.phone,
+            phone=contact_pii.plain_phone(contact),
             contact_id=contact.id,
-            caller_name=contact.name,
+            caller_name=contact_pii.plain_name(contact),
             immediate=payload.immediate,
             scheduled_at=payload.scheduled_at,
             dialed_this_request=dialed_this_request,

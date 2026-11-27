@@ -7,7 +7,7 @@ tests/test_recording.py's approach.
 """
 
 import uuid
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 from app.services import kb_retrieval, prompt_context, vector_store
 from app.routers import knowledge as knowledge_router
@@ -19,7 +19,7 @@ def test_search_collection_passes_collection_id_as_namespace():
     collection_id = uuid.uuid4()
     with patch.object(vector_store, "search", return_value=[]) as mock_search:
         kb_retrieval.search_collection(None, collection_id, "hello", top_k=5)
-    mock_search.assert_called_once_with("hello", top_k=5, namespace=str(collection_id))
+    mock_search.assert_called_once_with("hello", top_k=5, namespace=str(collection_id), tenant_id=None)
 
 
 def test_upload_document_upserts_into_its_own_collection_namespace():
@@ -48,7 +48,7 @@ def test_retrieve_kb_context_searches_each_collection_in_its_own_namespace_and_m
     collection_a = uuid.uuid4()
     collection_b = uuid.uuid4()
 
-    def fake_search(query, top_k, namespace=None):
+    def fake_search(query, top_k, namespace=None, tenant_id=None):
         if namespace == str(collection_a):
             return [{"id": "a#0", "text": "from A", "source": "a.txt", "score": 0.5}]
         if namespace == str(collection_b):
@@ -87,7 +87,7 @@ def test_delete_document_cleans_up_its_stored_file():
     ):
         knowledge_router.delete_document(document_id, db=db)
 
-    mock_storage.delete_kb_document.assert_called_once_with("voiceai-kb-documents/abc.pdf")
+    mock_storage.delete_kb_document.assert_called_once_with("voiceai-kb-documents/abc.pdf", tenant_id=ANY)
     db.delete.assert_called_once_with(document)
 
 
@@ -106,18 +106,23 @@ def test_delete_collection_cleans_up_each_documents_stored_file():
     ):
         knowledge_router.delete_collection(collection_id, db=db)
 
-    mock_storage.delete_kb_document.assert_any_call("voiceai-kb-documents/a.pdf")
-    mock_storage.delete_kb_document.assert_any_call("voiceai-kb-documents/b.pdf")
+    mock_storage.delete_kb_document.assert_any_call("voiceai-kb-documents/a.pdf", tenant_id=ANY)
+    mock_storage.delete_kb_document.assert_any_call("voiceai-kb-documents/b.pdf", tenant_id=ANY)
     assert mock_storage.delete_kb_document.call_count == 2
 
 
 def test_retrieve_kb_context_for_agent_scopes_search_to_its_attached_collections():
     agent_id = uuid.uuid4()
     collection_id = uuid.uuid4()
+    tenant_id = uuid.uuid4()
     with (
         patch.object(prompt_context, "get_agent_kb_collection_ids", return_value=[collection_id]),
+        patch.object(prompt_context, "_agent_tenant_id", return_value=tenant_id),
         patch.object(vector_store, "search", return_value=[{"id": "x#0", "text": "hit", "source": "a.txt", "score": 0.8}]) as mock_search,
     ):
         text, count = prompt_context.retrieve_kb_context_for_agent(agent_id, "hello")
-    mock_search.assert_called_once_with("hello", top_k=prompt_context.KB_MAX_CHUNKS_IN_PROMPT, namespace=str(collection_id))
+    # The agent's tenant rides along, so a tenant on its own Pinecone index is searched there.
+    mock_search.assert_called_once_with(
+        "hello", top_k=prompt_context.KB_MAX_CHUNKS_IN_PROMPT, namespace=str(collection_id), tenant_id=tenant_id
+    )
     assert count == 1

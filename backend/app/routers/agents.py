@@ -47,7 +47,7 @@ from app.services.test_reply import generate_test_reply
 # ANY page, because the Telephony, Dashboard, Campaigns and other screens fill their dropdowns from it. The public
 # landing-page demo reuses build_test_call_token, not these routes.
 router = APIRouter(prefix="/api/agents", tags=["agents"], dependencies=[Depends(get_context)])
-_STUDIO = [Depends(require_page("agent_studio"))]
+_STUDIO = [Depends(require_page("agent_studio.agents"))]
 _ANY_PAGE = [Depends(require_any_page(*PAGE_KEYS))]
 
 

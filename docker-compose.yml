@@ -2,11 +2,15 @@ services:
   backend:
     build:
       context: ./backend
-    image: intime_voice_ai_bimg
-    container_name: intime_voice_ai_bcontainer
+    image: ${NAME_PREFIX:-}intime_voice_ai_bimg
+    container_name: ${NAME_PREFIX:-}intime_voice_ai_bcontainer
     restart: unless-stopped
+    # NAME_PREFIX / BACKEND_PORT / FRONTEND_PORT are empty on a normal deploy, so names and host
+    # ports stay exactly as before. The DEV-FINAL deploy sets them (dev_ names, 8050 / 8051) via
+    # the .env the workflow writes, so a dev stack can sit beside the main one. Container-side
+    # ports (8065 / 8066) are fixed in the Dockerfiles; only the host side changes.
     ports:
-      - "127.0.0.1:8065:8065"
+      - "127.0.0.1:${BACKEND_PORT:-8065}:8065"
     env_file:
       - .env
     # The database hostname resolves to both an IPv4 and an IPv6 address, but this VPS/Docker's
@@ -27,8 +31,8 @@ services:
     # loop instead of serving HTTP.
     build:
       context: ./backend
-    image: intime_voice_ai_bimg
-    container_name: intime_voice_ai_lkworker
+    image: ${NAME_PREFIX:-}intime_voice_ai_bimg
+    container_name: ${NAME_PREFIX:-}intime_voice_ai_lkworker
     command: ["python", "-m", "app.livekit.worker", "start"]
     restart: unless-stopped
     env_file:
@@ -50,8 +54,8 @@ services:
     # asyncio-loop approach was built on in the first place.
     build:
       context: ./backend
-    image: intime_voice_ai_bimg
-    container_name: intime_voice_ai_celery
+    image: ${NAME_PREFIX:-}intime_voice_ai_bimg
+    container_name: ${NAME_PREFIX:-}intime_voice_ai_celery
     command: ["celery", "-A", "app.celery_app", "worker", "-B", "--loglevel=info"]
     restart: unless-stopped
     env_file:
@@ -82,12 +86,16 @@ services:
         # is correct; set FRONTEND_API_URL only if the API ever moves to a different host.
         NEXT_PUBLIC_API_URL: ${FRONTEND_API_URL:-https://app.hiandhello.ai}
         # Two hosts, one app: the public website and the product (login and everything behind it). Both must be set for the split to switch on.
-        NEXT_PUBLIC_SITE_URL: ${FRONTEND_SITE_URL:-https://hiandhello.ai}
-        NEXT_PUBLIC_APP_URL: ${FRONTEND_APP_URL:-https://app.hiandhello.ai}
-    image: intime_voice_ai_fimg
-    container_name: intime_voice_ai_fcontainer
+        # Note `-` not `:-` on the next two lines: unset still gives the production value, but a
+        # variable set to EMPTY stays empty. The DEV-FINAL env file sets FRONTEND_SITE_URL= and
+        # FRONTEND_APP_URL= (empty) to switch the two-host mode off, so a single dev host keeps
+        # every link on itself and never sends users to the production hostnames.
+        NEXT_PUBLIC_SITE_URL: ${FRONTEND_SITE_URL-https://hiandhello.ai}
+        NEXT_PUBLIC_APP_URL: ${FRONTEND_APP_URL-https://app.hiandhello.ai}
+    image: ${NAME_PREFIX:-}intime_voice_ai_fimg
+    container_name: ${NAME_PREFIX:-}intime_voice_ai_fcontainer
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8066:8066"
+      - "127.0.0.1:${FRONTEND_PORT:-8066}:8066"
     depends_on:
       - backend

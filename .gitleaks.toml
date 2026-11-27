@@ -1,0 +1,29 @@
+title = "Intime Voice AI — gitleaks config"
+
+# Extends gitleaks' own built-in rule set (generic-api-key, openai-api-key, anthropic-api-key,
+# etc.) rather than redefining every rule from scratch.
+[extend]
+useDefault = true
+
+# Confirmed false positives from the first full-history audit (2026-11-24, see
+# dev_related_docs/doables.md §3 row 21) — reviewed individually before being added here, never a
+# blanket rule disable. A REAL finding from that same audit (backend/.env.example, commit
+# 0847246188c, real OpenAI/Sarvam/Anthropic/ElevenLabs keys) is deliberately NOT listed here: it
+# stays visible to any future full-history scan, by design — documented as a closed incident in
+# doables.md, not hidden from the tool. Ongoing CI only scans each push's new commits (see
+# ci-cd.yml's Gitleaks step), so that one historical commit doesn't fail every future run.
+[allowlist]
+description = "Reviewed false positives: deleted frontend mock-data files and a test fixture's fake lead id, not real secrets"
+paths = [
+  # Both files' own header comments read "// Mock data for the ... tab group" — pre-backend UI
+  # scaffolding, not credentials. Neither exists in the current tree any more (superseded by
+  # frontend/Mockup Data/); kept here only so a future full-history rescan doesn't re-flag them.
+  '''lib/developers-data\.ts''',
+  '''lib/calls-data\.ts''',
+  # Its only flagged content, confirmed by direct review, is a fake idempotency_key="lead-12345"
+  # test fixture — coincidentally matches generic-api-key's heuristic next to the keyword
+  # argument `key=` in a test call signature, not a credential. A path exemption (not a regex on
+  # the secret value, which didn't reliably match gitleaks' actual capture target) since this is
+  # one specific, actively-reviewed test file.
+  '''backend/tests/test_api_place_call\.py''',
+]
