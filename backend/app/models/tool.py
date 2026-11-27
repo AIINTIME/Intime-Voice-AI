@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, Integer, String, func, text
+from sqlalchemy import JSON, Boolean, DateTime, Integer, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -32,6 +32,10 @@ class Tool(TenantMixin, CreatedByMixin, Base):
     # the actual HTTP request body/query params at call time.
     parameters: Mapped[list | None] = mapped_column(JSON, nullable=True)
     timeout_ms: Mapped[int] = mapped_column(Integer, server_default="10000", nullable=False)
+    # H19 tool guard (app/guard/tools.py): true = this tool changes something in the real world (books, updates, cancels, sends),
+    # so the agent may run it only after the caller clearly says yes to that exact action. false = a lookup, runs without asking.
+    # Only read for agents whose guard_mode is "shadow" or "on". The migration sets GET tools to false.
+    requires_confirmation: Mapped[bool] = mapped_column(Boolean, server_default="true", nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

@@ -356,6 +356,30 @@ class Settings(BaseSettings):
     llm_routing_handoff_mode: str = "off"
     llm_routing_handoff_agent_ids: str = ""
 
+    # --- H19: tool guard and price guard (app/guard/) ---
+    # Per agent (agents.guard_mode column): off | shadow | on. Shadow only LOGS what the guards would block and changes nothing; on
+    # blocks. This is the master switch: false forces every agent to "off" without touching the database (kill switch).
+    guard_enabled: bool = True
+    # Tool guard: a write tool needs the caller's clean yes to that exact action. The reservation of an action in flight expires
+    # after this many seconds (so a worker that died mid-call cannot block a retry for long); a finished action is remembered
+    # for the second number of seconds (a duplicate inside that time is blocked).
+    guard_reserve_s: int = 120
+    guard_done_s: int = 86_400
+    # Longest text value a tool argument may carry.
+    guard_max_arg_chars: int = 500
+    # Idempotency keys go to Redis when it is reachable; otherwise the guard uses memory inside the worker and logs it.
+    guard_redis_enabled: bool = True
+    guard_redis_timeout_s: float = 0.25
+    # Price guard. Numbers in a tool result count as evidence only under these JSON keys (case-insensitive, comma separated).
+    # The real tool schemas are H20 [TO CONFIRM]; free-text keys such as note or comment are deliberately not listed.
+    guard_evidence_tool_keys: str = "price,amount,fee,cost,rate,total,emi,availability,available,slots,slot,date,time"
+    # A number directly followed by one of these words is never checked (comma separated, case-insensitive) [TO CONFIRM].
+    guard_harmless_units: str = "bhk"
+    # Off (strict): only knowledge base chunks and tool results are evidence. On: numbers written in the agent's own prompt count too.
+    guard_trust_prompt_numbers: bool = False
+    # Played when a reply with an unverifiable number could not be regenerated without one.
+    guard_specialist_line: str = "I will have a specialist confirm that for you."
+
     # --- Prompt caching (docs: h11-prompt-caching-implementation-plan) ---
     # Cached-token logging: after every LLM turn, one LIVEKIT_LLM_CACHE log line (prompt, cached and cache-write tokens, the
     # model that served the turn, time to first token) and one LIVEKIT_LLM_CACHE_SUMMARY line per model at call end. Numbers

@@ -28,6 +28,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.guard import events as guard_events, output_guard
+from app.guard import tools as guard_tools
+from app.guard.state import GuardState, effective_guard_mode
 from app.livekit import escalation as escalation_mod
 from app.livekit import expressive, kb_gate, provider_mapping, thinking_phrases, tts_normalizer
 from app.livekit.llm_cache_stats import LlmCacheStats
@@ -186,10 +189,13 @@ class OmniBoundAgent(agents.Agent):
         kb_collection_ids: list[uuid.UUID],
         bridge: BridgeState | None = None,
         escalation: escalation_mod.EscalationState | None = None,
+        guard: GuardState | None = None,
         **kwargs,
     ):
         super().__init__(instructions=instructions, **kwargs)
         self._agent_row = agent_row
+        # H19 tool guard and price guard state (app/guard/); None when guard_mode is "off" for this agent.
+        self.guard = guard
         # Struggle-signal state for blended routing (app/livekit/escalation.py); None when routing is "off" for this agent.
         # Phase 2: shadow only. Every caller turn is scored and logged; nothing is injected and no model is forced.
         self.escalation = escalation
@@ -349,8 +355,56 @@ class OmniBoundAgent(agents.Agent):
         # _ground_turn has several early returns (no KB, empty query, filler, timeout), so the escalation step is
         # a separate call after it and runs on every one of those paths. A StopResponse raised for a bridged turn
         # skips it on purpose: a human is on the call and the caller is not talking to the AI.
+        self._observe_guard_turn(new_message)
         kb_searched_empty = await self._ground_turn(turn_ctx, new_message)
         self._observe_escalation(new_message, kb_searched_empty)
+
+    def _observe_guard_turn(self, new_message: agents.llm.ChatMessage) -> None:
+        """H19: a clean yes to the pending action confirms it for this turn only, and last turn's KB evidence is forgotten.
+        While a human is bridged in, the caller is not talking to the AI, so nothing said now can confirm anything.
+        Never raises."""
+        guard = getattr(self, "guard", None)
+        if guard is None:
+            return
+        try:
+            heard = "" if self.bridge.active else (new_message.text_content or "")
+            guard.on_user_turn(heard)
+        except Exception:
+            logger.exception("[agent=%s] LIVEKIT_GUARD_TURN_FAILED", getattr(self._agent_row, "id", "?"))
+
+    def _default_llm_node(self, chat_ctx, tools, model_settings):
+        return agents.Agent.default.llm_node(self, chat_ctx, tools, model_settings)
+
+    async def llm_node(self, chat_ctx, tools, model_settings):
+        """H19 price guard: the model's raw reply is checked one sentence at a time before any text reaches the voice (see
+        app/guard/output_guard.py). Shadow mode passes everything through and only logs. With no guard this is the default
+        node, unchanged. Tool-call chunks always pass straight through."""
+        guard = getattr(self, "guard", None)
+        if guard is None or guard.mode == "off":
+            async for item in self._default_llm_node(chat_ctx, tools, model_settings):
+                yield item
+            return
+
+        def make_source(extra: str | None):
+            ctx = chat_ctx
+            if extra:
+                ctx = chat_ctx.copy()
+                ctx.add_message(role="system", content=extra)
+            return self._default_llm_node(ctx, tools, model_settings)
+
+        def on_event(event: dict) -> None:
+            guard.record_event(event)
+            logger.info(guard_events.log_line(getattr(self._agent_row, "id", "?"), guard.mode, event))
+
+        async for item in output_guard.guarded_stream(
+            make_source,
+            guard.evidence,
+            enforce=guard.enforcing,
+            specialist_line=settings.guard_specialist_line,
+            harmless_units=guard.harmless_units,
+            on_event=on_event,
+        ):
+            yield item
 
     def _observe_escalation(self, new_message: agents.llm.ChatMessage, kb_searched_empty: bool) -> None:
         """Shadow mode: score this caller turn and log the decision. Never changes the reply, never raises."""
@@ -425,6 +479,10 @@ class OmniBoundAgent(agents.Agent):
             return False
         if not texts:
             return True
+        guard = getattr(self, "guard", None)
+        if guard is not None:
+            with contextlib.suppress(Exception):
+                guard.evidence.add_kb_chunks(texts)  # only chunks retrieved THIS turn are evidence for a price
         context_text = "\n\n".join(texts)
         if context_text:
             turn_ctx.add_message(role="system", content=f"Relevant knowledge base context:\n{context_text}")
@@ -441,6 +499,67 @@ def _tool_parameters_to_json_schema(parameters: list[dict] | None) -> dict:
     return tool_names.sanitize_parameters(parameters)[0]
 
 
+# H19: what the model reads back when the tool guard stops a call. Fixed text, no call content. The model is told plainly that the
+# action has NOT happened, so it cannot tell the caller it did.
+_GUARD_TEXT_ASKED = (
+    "Not done yet. The caller has not confirmed this action. The confirmation question has just been asked to the caller. "
+    "Wait for the caller's answer. Do not repeat the question and do not say the action is done."
+)
+_GUARD_TEXT_WAITING = (
+    "Not done yet. Still waiting for the caller to answer the confirmation question. Do not call this tool again until "
+    "the caller says yes. Do not say the action is done."
+)
+_GUARD_TEXT_DUPLICATE = "This exact action was already done or is already in progress. Do not run it again. Tell the caller it is handled."
+_GUARD_TEXT_NOT_ALLOWED = "This tool is not available. Do not say the action is done."
+_GUARD_TEXT_INVALID = "The details given to this tool are not valid. Ask the caller for the missing or correct details, then try again."
+_GUARD_TEXT_ERROR = "This action could not be verified, so it was not done. Do not say it is done. Offer to have a colleague follow up."
+
+
+async def _run_tool_guard(guard: GuardState, name: str, args: dict, session) -> tuple[str | None, str | None]:
+    """(text for the model when the call is stopped, idempotency key when it may run). Shadow mode only records what the guard
+    would do and lets the call run. A bug inside the guard fails closed for a write tool and open for a read tool."""
+    try:
+        if not guard.enforcing:
+            await guard_tools.allow_tool(guard, name, args, dry_run=True)
+            return None, None
+        decision = await guard_tools.allow_tool(guard, name, args)
+        if decision.allowed:
+            return None, decision.key
+        if decision.question:
+            session.say(decision.question, allow_interruptions=True)  # the system speaks it, so "asked" is a fact, not a hope
+            guard.mark_question_asked()
+            return _GUARD_TEXT_ASKED, None
+        return {
+            guard_tools.R_NEEDS_CONFIRMATION: _GUARD_TEXT_WAITING,
+            guard_tools.R_DUPLICATE: _GUARD_TEXT_DUPLICATE,
+            guard_tools.R_NOT_ALLOWED: _GUARD_TEXT_NOT_ALLOWED,
+            guard_tools.R_INVALID: _GUARD_TEXT_INVALID,
+        }.get(decision.reason, _GUARD_TEXT_ERROR), None
+    except Exception:
+        logger.exception("LIVEKIT_GUARD_TOOL_FAILED tool=%s", name)
+        if guard.enforcing and guard.tool_write.get(name, True):
+            return _GUARD_TEXT_ERROR, None
+        return None, None
+
+
+async def _guard_tool_done(guard: GuardState, key: str | None, body: str) -> None:
+    """The tool succeeded: its structured fields become price evidence, and the action is remembered. Never raises."""
+    try:
+        guard.evidence.add_tool_result(body)
+        if key:
+            await guard_tools.mark_done(guard, key)
+    except Exception:
+        logger.exception("LIVEKIT_GUARD_TOOL_DONE_FAILED")
+
+
+async def _guard_tool_failed(guard: GuardState, key: str | None) -> None:
+    """The tool failed: free the key so a retry can run. Never raises."""
+    try:
+        await guard_tools.release(guard, key)
+    except Exception:
+        logger.exception("LIVEKIT_GUARD_TOOL_RELEASE_FAILED")
+
+
 def _make_webhook_tool(
     tool_row: ToolModel,
     *,
@@ -448,6 +567,7 @@ def _make_webhook_tool(
     message_before_tool_runs: str | None,
     call_context: dict | None = None,
     tool_name: str | None = None,
+    guard: GuardState | None = None,
 ) -> agents.llm.RawFunctionTool:
     """Wraps one Tool DB row as a real LiveKit tool the LLM can call mid-call. Confirmed via
     direct construction against the installed package: a dynamically (DB-)defined tool is built by
@@ -460,8 +580,18 @@ def _make_webhook_tool(
     method = (tool_row.http_method or "POST").upper()
     llm_name = tool_name or tool_names.tool_name(tool_row.name)  # what the model sees: always a name the LLM API accepts
     parameters_schema, original_names = tool_names.sanitize_parameters(tool_row.parameters)
+    if guard is not None:
+        # H19: only our own builders put a tool on the allowed list. A row without the flag follows its method (GET = lookup).
+        flag = getattr(tool_row, "requires_confirmation", None)
+        guard.register_tool(llm_name, write=(method != "GET") if flag is None else bool(flag), schema=parameters_schema)
 
     async def _call(raw_arguments: dict[str, object]) -> str:
+        guard_key: str | None = None
+        if guard is not None:
+            blocked_text, guard_key = await _run_tool_guard(guard, llm_name, raw_arguments, session)
+            if blocked_text is not None:
+                logger.info("LIVEKIT_GUARD_TOOL_STOPPED tool=%s", llm_name)
+                return blocked_text
         if message_before_tool_runs:
             # Not awaited — the webhook call can take a moment, and the caller shouldn't sit in
             # silence. Same session.say() primitive already proven for Call Transfers'
@@ -483,10 +613,14 @@ def _make_webhook_tool(
                 arguments=arguments,
             )
             result["response"].raise_for_status()
+            if guard is not None:
+                await _guard_tool_done(guard, guard_key, result["body"] or "")
             # Truncated so a large/binary response can't blow up the LLM's context on the next turn. An empty body (a
             # workflow that answers with nothing) must not reach the model as an empty tool result.
             return result["body"] or f"The tool ran successfully (HTTP {result.get('status', 200)}) and returned no content."
         except Exception as e:
+            if guard is not None:
+                await _guard_tool_failed(guard, guard_key)
             logger.exception("LIVEKIT_TOOL_CALL_FAILED tool=%s url=%s", tool_row.name, tool_row.url)
             # ToolError's message is the one thing the LLM actually sees back — a plain exception
             # would surface as an opaque failure it can't react to or explain to the caller.
@@ -503,7 +637,12 @@ def _make_webhook_tool(
 
 
 def build_custom_tools(
-    agent_row: AgentModel, db: Session, *, session: agents.AgentSession, call_context: dict | None = None
+    agent_row: AgentModel,
+    db: Session,
+    *,
+    session: agents.AgentSession,
+    call_context: dict | None = None,
+    guard: GuardState | None = None,
 ) -> list[agents.llm.RawFunctionTool]:
     """Loads this agent's enabled Tools-tab webhook tools (app/models/tool.py rows referenced by
     agent_row.tool_configs) and wraps each as a real callable LiveKit tool. A tool_configs entry
@@ -528,6 +667,8 @@ def build_custom_tools(
         .order_by(ToolModel.name, ToolModel.id)
     ).all()
     extra = {"call_context": call_context} if call_context is not None else {}
+    if guard is not None:
+        extra["guard"] = guard  # H19: each tool registers itself on the guard's allowed list and runs through it
     used: set[str] = set()
     tools = []
     shown = []
@@ -947,6 +1088,24 @@ def attach_escalation_hooks(session: agents.AgentSession, state: escalation_mod.
             logger.exception("LIVEKIT_ESCALATION_HOOK_FAILED event=overlapping_speech")
 
 
+def build_guard_state(agent_row: AgentModel, call_id: uuid.UUID) -> GuardState | None:
+    """The call's GuardState (H19), or None when the guard is off for this agent (its own setting, or the master switch
+    `guard_enabled`). An "off" agent gets no state, no hooks and no log lines, so it behaves exactly as before."""
+    mode = effective_guard_mode(getattr(agent_row, "guard_mode", "off"))
+    if mode == "off":
+        return None
+    try:
+        state = GuardState(tenant_id=getattr(agent_row, "tenant_id", None), session_id=call_id, mode=mode)
+        if settings.guard_trust_prompt_numbers:
+            state.evidence.add_trusted_text(getattr(agent_row, "system_prompt", "") or "")
+        logger.info("[agent=%s] LIVEKIT_GUARD_ENABLED mode=%s", getattr(agent_row, "id", "?"), mode)
+        return state
+    except Exception:
+        # Never let a guard setup problem stop a call from starting.
+        logger.exception("[agent=%s] LIVEKIT_GUARD_SETUP_FAILED", getattr(agent_row, "id", "?"))
+        return None
+
+
 def build_agent(
     agent_row: AgentModel,
     *,
@@ -978,6 +1137,8 @@ def build_agent(
     transfer_from_number, transfer_trunk_id = _transfer_dial_route(db, agent_row) if agent_row.call_transfers else (None, None)
     # set by a successful bridge transfer; read by the agent's turn hook, the silence watchdog and the human listener
     bridge = BridgeState(follow_up_s=settings.transfer_follow_up_s, hush_s=settings.transfer_hush_s)
+    # H19 tool guard and price guard (app/guard/). None when guard_mode is "off": nothing changes for that agent.
+    guard_state = build_guard_state(agent_row, call_id)
     tools: list = [
         *build_clock_tools(),
         *build_custom_tools(
@@ -985,6 +1146,7 @@ def build_agent(
             db,
             session=session,
             call_context=call_context.tool_call_context(call_vars, call_id=call_id, agent_id=agent_row.id),
+            guard=guard_state,
         ),
         *build_mcp_toolsets(agent_row),
         *build_transfer_tools(
@@ -1007,6 +1169,7 @@ def build_agent(
         kb_collection_ids=kb_collection_ids,
         bridge=bridge,
         escalation=escalation_state,
+        guard=guard_state,
         tools=tools,
         stt=provider_mapping.build_stt(
             agent_row.stt_primary,
