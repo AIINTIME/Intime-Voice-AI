@@ -10,6 +10,7 @@ from app.schemas.call_transfer import CallTransfer
 # Shared across AgentBase and AgentUpdate so the two can't drift apart.
 ThinkingLevel = Literal["low", "medium", "high"]
 RoutingMode = Literal["off", "shadow", "on"]
+GuardMode = Literal["off", "shadow", "on"]  # H19 tool guard and price guard (app/guard/)
 SttMode = Literal["transcribe", "translate", "verbatim", "translit", "codemix"]
 TurnDetectionModel = Literal["none", "english_vad", "multilingual_vad", "vad_only", "stt_only"]
 NoiseCancellationType = Literal["none", "ai_coustics_voice_focus", "rnnoise"]
@@ -54,6 +55,8 @@ class AgentBase(CamelModel):
     llm_fallback_reasoning_effort: ThinkingLevel = "low"
     # Blended model routing: off | shadow | on (see app/livekit/model_router.py)
     llm_routing_mode: RoutingMode = "off"
+    # H19 tool guard and price guard: off | shadow | on (see app/guard/)
+    guard_mode: GuardMode = "off"
 
     # STT tab
     stt_primary: str | None = None
@@ -209,6 +212,7 @@ class AgentUpdate(CamelModel):
     llm_fallback_max_tokens: int | None = None
     llm_fallback_reasoning_effort: ThinkingLevel | None = None
     llm_routing_mode: RoutingMode | None = None
+    guard_mode: GuardMode | None = None
     stt_primary: str | None = None
     stt_fallback: str | None = None
     stt_language: str | None = None
