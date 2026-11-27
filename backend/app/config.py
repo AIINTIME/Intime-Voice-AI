@@ -1,3 +1,5 @@
+import os
+
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -7,7 +9,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # without livekit_dispatch.py (used inside the main backend) needing the heavy livekit-agents SDK
 # the worker depends on. See livekit_dispatch.py's docstring for why explicit dispatch is used
 # instead of relying on LiveKit's "automatic dispatch" default.
-LIVEKIT_AGENT_NAME = "omnibound-agent"
+#
+# Prefixed with NAME_PREFIX (set by the CI deploy, e.g. "dev_" for the DEV-FINAL stack, empty for
+# main) so dev and prod workers register under different agent names on the same shared LiveKit
+# Cloud project. Without this, both stacks' workers compete for the same "omnibound-agent" jobs,
+# and LiveKit can hand a dev-originated call to the prod worker (or vice versa) — that worker then
+# can't find the Call row in its own database, logs LIVEKIT_JOB_NO_AGENT, and the caller gets a
+# connected call with no voice at all. Read directly from os.environ (not Settings) for the same
+# reason this stayed a plain constant: no heavy pydantic/livekit-agents coupling required.
+LIVEKIT_AGENT_NAME = f"{os.environ.get('NAME_PREFIX', '')}omnibound-agent"
 
 
 class Settings(BaseSettings):
