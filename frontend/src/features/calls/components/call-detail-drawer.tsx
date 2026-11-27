@@ -9,9 +9,11 @@ import { CallTimeline } from "@/features/calls/components/call-timeline";
 import { RecordingPlayer } from "@/features/calls/components/recording-player";
 import { fmtDuration, fmtFullDateTime, dispositionStatus, breachTypes, type Disposition, type BreachType } from "@mock/calls/calls";
 import { updateCallBreach, type CallRecord } from "@/features/calls/api/calls";
+import { apiDownload } from "@/lib/api/client";
 import { leadTemperatureLabel, leadTemperatureTone } from "@/features/calls/api/campaign-results";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
+import { useAccess } from "@/lib/auth/use-access";
 
 type Tab = "conversation" | "analysis" | "details";
 
@@ -155,6 +157,7 @@ export function CallDetailDrawer({
   onUpdated: (call: CallRecord) => void;
 }) {
   const t = useT();
+  const canEditCalls = useAccess().canEdit("call_history.calls");
   const [tab, setTab] = useState<Tab>("conversation");
   const [editingBreach, setEditingBreach] = useState(false);
   const [tags, setTags] = useState<string[]>(call?.breachTags ?? []);
@@ -191,6 +194,16 @@ export function CallDetailDrawer({
   const transcript = (call.transcript as TranscriptTurn[] | null) ?? [];
   const extractedEntries = call.extractedData ? Object.entries(call.extractedData) : [];
 
+  // call.recordingUrl is this app's own backend path (/api/calls/{id}/recording), not a bare S3
+  // link (2026-11-24) — it needs the usual Authorization header, which a plain `<a href download>`
+  // can never send, so the download goes through apiDownload (fetch + blob) instead. The real
+  // filename comes back on the response's Content-Disposition header; this is only the fallback.
+  const downloadRecording = () => {
+    if (!call.recordingUrl) return;
+    const safeName = (call.contactName ?? "call").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    apiDownload(call.recordingUrl, `${safeName || "call"}-${call.startedAt.slice(0, 10)}-${call.id.slice(0, 8)}.mp3`);
+  };
+
   return (
     <Drawer
       open={!!call}
@@ -200,14 +213,14 @@ export function CallDetailDrawer({
       subtitle={`${call.contactPhone ?? ""} · ${fmtFullDateTime(call.startedAt)}`}
       headerActions={
         call.hasRecording && call.recordingUrl ? (
-          <a
-            href={call.recordingUrl}
-            download
+          <button
+            type="button"
+            onClick={downloadRecording}
             title={t("calls.detailDrawer.downloadRecording", "Download recording")}
             className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
           >
             <Download size={18} />
-          </a>
+          </button>
         ) : undefined
       }
     >
@@ -241,14 +254,14 @@ export function CallDetailDrawer({
                 {t("calls.detailDrawer.recording", "Recording")}
               </h3>
               {call.hasRecording && call.recordingUrl && (
-                <a
-                  href={call.recordingUrl}
-                  download
+                <button
+                  type="button"
+                  onClick={downloadRecording}
                   title={t("calls.detailDrawer.downloadRecording", "Download recording")}
                   className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
                 >
                   <Download size={13} /> {t("common.download", "Download")}
-                </a>
+                </button>
               )}
             </div>
             {call.hasRecording && call.recordingUrl ? (
@@ -408,7 +421,7 @@ export function CallDetailDrawer({
               <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 {t("calls.detailDrawer.breachTags", "Breach Tags")}
               </h3>
-              {call.disposition !== "scheduled" && (
+              {call.disposition !== "scheduled" && canEditCalls && (
                 <button
                   onClick={() => setEditingBreach((e) => !e)}
                   className="text-[11px] font-medium text-accent-blue-600 hover:underline"

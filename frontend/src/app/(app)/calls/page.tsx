@@ -43,6 +43,7 @@ import { fmtTime, fmtOrdinalDate } from "@mock/calls/calls";
 import { listCalls, exportCallsCsv, forceEndCall, type CallRecord } from "@/features/calls/api/calls";
 import { cancelScheduledCall, cancelAllScheduledCalls } from "@/features/calls/api/scheduled-calls";
 import { useT } from "@/lib/i18n/language-provider";
+import { useAccess } from "@/lib/auth/use-access";
 import { cn } from "@/lib/utils";
 import { PageLoader } from "@/components/ui/loader";
 
@@ -131,6 +132,10 @@ function bucketSeries(calls: CallRecord[], valueOf: (bucket: CallRecord[]) => nu
 
 export default function CallsPage() {
   const t = useT();
+  const { canView, canEdit } = useAccess();
+  // Ending a live call needs Edit on the call list; queueing, rejecting and cancelling scheduled calls needs Edit on bulk and scheduled.
+  const canEndCalls = canEdit("call_history.calls");
+  const canManageScheduled = canEdit("call_history.bulk_and_scheduled");
   const [paused, setPaused] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -185,7 +190,8 @@ export default function CallsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [confirmingBulk, setConfirmingBulk] = useState(false);
   const [bulkActing, setBulkActing] = useState(false);
-  const isCancellable = (c: CallRecord) => c.disposition === "scheduled" || c.disposition === "in_progress";
+  const isCancellable = (c: CallRecord) =>
+    (c.disposition === "scheduled" && canManageScheduled) || (c.disposition === "in_progress" && canEndCalls);
 
   async function handleCancelAll() {
     setCancellingAll(true);
@@ -257,7 +263,7 @@ export default function CallsPage() {
   const goToPage = (next: number) => setPageState({ sig: filterSig, page: Math.min(Math.max(1, next), pageCount) });
   const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
-  const cancellableOnPage = useMemo(() => pageItems.filter(isCancellable), [pageItems]);
+  const cancellableOnPage = pageItems.filter(isCancellable);
   const allOnPageSelected = cancellableOnPage.length > 0 && cancellableOnPage.every((c) => selectedIds.has(c.id));
 
   function toggleOne(id: string) {
@@ -323,10 +329,12 @@ export default function CallsPage() {
         icon={<Phone size={24} />}
         actions={
           <>
-            <button type="button" onClick={() => setUploadOpen(true)} className={headerPrimaryButtonCls}>
-              <UploadCloud size={15} /> {t("calls.page.bulkCallCsv", "Bulk Call from CSV")}
-            </button>
-            {hasScheduledCalls && (
+            {canManageScheduled && (
+              <button type="button" onClick={() => setUploadOpen(true)} className={headerPrimaryButtonCls}>
+                <UploadCloud size={15} /> {t("calls.page.bulkCallCsv", "Bulk Call from CSV")}
+              </button>
+            )}
+            {hasScheduledCalls && canManageScheduled && (
               <div className="relative">
                 <button
                   type="button"
@@ -366,36 +374,38 @@ export default function CallsPage() {
                 )}
               </div>
             )}
-            <PopoverMenu
-              align="right"
-              panelClassName="w-56"
-              trigger={({ toggle }) => (
-                <button type="button" onClick={toggle} disabled={downloading} className={headerButtonCls}>
-                  <Download size={15} /> {downloading ? t("common.saving", "Saving…") : t("calls.page.download", "Download")}
-                </button>
-              )}
-            >
-              {(close) => (
-                <>
-                  <MenuItem
-                    onClick={() => {
-                      handleExport(true);
-                      close();
-                    }}
-                  >
-                    {t("calls.page.downloadConnectedOnly", "Connected calls only")}
-                  </MenuItem>
-                  <MenuItem
-                    onClick={() => {
-                      handleExport(false);
-                      close();
-                    }}
-                  >
-                    {t("calls.page.downloadAll", "All calls")}
-                  </MenuItem>
-                </>
-              )}
-            </PopoverMenu>
+            {canView("call_history.export") && (
+              <PopoverMenu
+                align="right"
+                panelClassName="w-56"
+                trigger={({ toggle }) => (
+                  <button type="button" onClick={toggle} disabled={downloading} className={headerButtonCls}>
+                    <Download size={15} /> {downloading ? t("common.saving", "Saving…") : t("calls.page.download", "Download")}
+                  </button>
+                )}
+              >
+                {(close) => (
+                  <>
+                    <MenuItem
+                      onClick={() => {
+                        handleExport(true);
+                        close();
+                      }}
+                    >
+                      {t("calls.page.downloadConnectedOnly", "Connected calls only")}
+                    </MenuItem>
+                    <MenuItem
+                      onClick={() => {
+                        handleExport(false);
+                        close();
+                      }}
+                    >
+                      {t("calls.page.downloadAll", "All calls")}
+                    </MenuItem>
+                  </>
+                )}
+              </PopoverMenu>
+            )}
             <PopoverMenu
               align="right"
               panelClassName="w-52"
@@ -574,15 +584,19 @@ export default function CallsPage() {
                 className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[13px] font-bold text-[#345746]"
                 style={{ gridTemplateColumns: gridCols }}
               >
-                <input
-                  type="checkbox"
-                  checked={allOnPageSelected}
-                  onChange={toggleAllOnPage}
-                  disabled={cancellableOnPage.length === 0}
-                  aria-label={t("calls.page.selectAll", "Select all cancellable calls on this page")}
-                  className="h-3.5 w-3.5 rounded accent-accent-blue-500 disabled:opacity-30"
-                  onClick={(e) => e.stopPropagation()}
-                />
+                {canEndCalls || canManageScheduled ? (
+                  <input
+                    type="checkbox"
+                    checked={allOnPageSelected}
+                    onChange={toggleAllOnPage}
+                    disabled={cancellableOnPage.length === 0}
+                    aria-label={t("calls.page.selectAll", "Select all cancellable calls on this page")}
+                    className="h-3.5 w-3.5 rounded accent-accent-blue-500 disabled:opacity-30"
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                ) : (
+                  <span />
+                )}
                 {allColumns
                   .filter((c) => isColVisible(c.key))
                   .map((c) =>
@@ -767,7 +781,7 @@ export default function CallsPage() {
                                   <Eye size={14} /> {t("calls.page.viewDetails", "View details")}
                                 </span>
                               </MenuItem>
-                              {c.disposition === "scheduled" && (
+                              {c.disposition === "scheduled" && canManageScheduled && (
                                 <MenuItem
                                   onClick={() => {
                                     close();
@@ -781,7 +795,7 @@ export default function CallsPage() {
                                   </span>
                                 </MenuItem>
                               )}
-                              {c.disposition === "in_progress" && (
+                              {c.disposition === "in_progress" && canEndCalls && (
                                 <MenuItem
                                   onClick={() => {
                                     close();
@@ -891,13 +905,15 @@ export default function CallsPage() {
         onClose={() => setSelected(null)}
         onUpdated={(next) => setResult((r) => (r ? { ...r, calls: r.calls.map((c) => (c.id === next.id ? next : c)) } : r))}
       />
-      <BulkCallFromCsvModal
-        open={uploadOpen}
-        onClose={() => {
-          setUploadOpen(false);
-          setRefreshKey((k) => k + 1);
-        }}
-      />
+      {canManageScheduled && (
+        <BulkCallFromCsvModal
+          open={uploadOpen}
+          onClose={() => {
+            setUploadOpen(false);
+            setRefreshKey((k) => k + 1);
+          }}
+        />
+      )}
     </>
   );
 }

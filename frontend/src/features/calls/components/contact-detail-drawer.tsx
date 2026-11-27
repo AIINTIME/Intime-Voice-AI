@@ -8,6 +8,7 @@ import { ToolbarButton } from "@/features/calls/components/form-controls";
 import { dispositionStatus, fmtDuration, fmtDate } from "@mock/calls/calls";
 import { getContact, deleteContact, type Contact } from "@/features/calls/api/contacts";
 import { useT } from "@/lib/i18n/language-provider";
+import { EditOnly } from "@/lib/auth/use-access";
 
 interface CallHistoryEntry {
   id: string;
@@ -115,9 +116,11 @@ export function ContactDetailDrawer({
                 )}
               </div>
             </div>
-            <ToolbarButton variant="danger" onClick={() => setConfirmingErasure(true)}>
-              <Trash2 size={13} /> {t("calls.contactDrawer.requestErasure", "Request Erasure")}
-            </ToolbarButton>
+            <EditOnly sub="contacts.main">
+              <ToolbarButton variant="danger" onClick={() => setConfirmingErasure(true)}>
+                <Trash2 size={13} /> {t("calls.contactDrawer.requestErasure", "Request Erasure")}
+              </ToolbarButton>
+            </EditOnly>
           </div>
 
           {confirmingErasure && (

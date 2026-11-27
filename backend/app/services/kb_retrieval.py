@@ -16,7 +16,10 @@ from sqlalchemy.orm import Session
 from app.services import vector_store
 
 
-def search_collection(db: Session, collection_id: uuid.UUID, query: str, top_k: int = 5) -> list[dict]:
+def search_collection(
+    db: Session, collection_id: uuid.UUID, query: str, top_k: int = 5, tenant_id: uuid.UUID | None = None
+) -> list[dict]:
     """Returns [{id, text, source, score}, ...], best match first. Empty for a blank query or
-    if Pinecone has no indexed data in this collection's namespace."""
-    return vector_store.search(query, top_k=top_k, namespace=str(collection_id))
+    if Pinecone has no indexed data in this collection's namespace. `tenant_id` selects the tenant's own
+    Pinecone index when it chose one (Settings > Database Setup); None means the platform index."""
+    return vector_store.search(query, top_k=top_k, namespace=str(collection_id), tenant_id=tenant_id)

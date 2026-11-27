@@ -14,26 +14,32 @@
 route forgot to scope cannot see or create anything in another tenant."""
 
 import uuid
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import Any
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.tenant_guard import bind_session
+from app.models.catalogue import LEVEL_EDIT, LEVEL_VIEW, PAGE_KEYS, effective_levels, level_at_least
 from app.models.tenant import Tenant
 from app.models.user import ROLE_ADMIN, User
 from app.services import access
 from app.services.auth import get_current_user
+
+NO_ACCESS = "Access not granted."
 
 
 @dataclass(frozen=True)
 class Context:
     user: User
     tenant: Tenant
-    pages: frozenset[str]
+    pages: frozenset[str]  # the page keys the caller may open (at least one sub-page at view)
+    # What the caller may do, per sub-page AND per page: {key: "view" | "edit"}. A page's level is the best of its sub-pages.
+    levels: Mapping[str, str] = field(default_factory=dict)
 
     @property
     def tenant_id(self) -> uuid.UUID:
@@ -42,6 +48,10 @@ class Context:
     @property
     def is_admin(self) -> bool:
         return self.user.role == ROLE_ADMIN
+
+    def allows(self, key: str, need: str = LEVEL_VIEW) -> bool:
+        """True if the caller has at least `need` ("view" or "edit") on this page or sub-page. An Admin always does."""
+        return level_at_least(self.levels.get(key), need)
 
 
 def context_for_user(db: Session, user: User) -> Context:
@@ -52,41 +62,98 @@ def context_for_user(db: Session, user: User) -> Context:
         raise HTTPException(status_code=401, detail="Not authenticated.")
     # From here on this request's session only sees, and only creates, records of this tenant (app/tenant_guard.py).
     bind_session(db, tenant.id, user.id)
-    return Context(user=user, tenant=tenant, pages=frozenset(access.pages_for(db, user)))
+    levels = effective_levels(access.access_for(db, user))
+    return Context(user=user, tenant=tenant, pages=frozenset(k for k in PAGE_KEYS if k in levels), levels=levels)
 
 
 def get_context(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Context:
     return context_for_user(db, user)
 
 
-def require_page(page_key: str):
-    """Dependency factory: the caller must have this page switched on (an Admin always has every page)."""
+# ---- page and level checks ----------------------------------------------------------------------------------------------
+#
+# A gate names pages or sub-pages (app/models/catalogue.py). A page key means "any of its sub-pages". What level the
+# request needs depends on the HTTP method: reading (GET) needs View, everything else needs Edit. Edit includes View.
+# The exceptions are POST routes that only READ (search, preview, validate): View is enough for them. Anything that places
+# a call, spends money or contacts an outside system is a normal POST and needs Edit.
 
-    def dependency(ctx: Context = Depends(get_context)) -> Context:
-        if page_key not in ctx.pages:
-            raise HTTPException(status_code=403, detail="You don't have access to this page.")
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def _is_dry_run(request: Request) -> bool:
+    return request.query_params.get("dry_run", "").lower() in ("1", "true", "yes", "on")
+
+
+# end of the route path -> None (always read-only) or a test on the request (read-only only when it passes).
+# tests/test_access_levels.py checks that every entry still matches a real route.
+READ_LIKE_POSTS: dict[str, Any] = {
+    "/retrieve": None,  # knowledge base search
+    "/csv-preview": None,  # campaign audience: CSV preview
+    "/preview-audience": None,  # campaign audience: count
+    "/bulk-validate": None,  # bulk call: check the numbers
+    "/score-leads": _is_dry_run,  # lead scoring: only the dry run (just counts) is read-only
+}
+
+
+def level_needed(request: Request) -> str:
+    """The level this request needs: View for reads, Edit for everything that changes or triggers something."""
+    if request.method in SAFE_METHODS:
+        return LEVEL_VIEW
+    if request.method == "POST":
+        route = request.scope.get("route")
+        path = getattr(route, "path", None) or request.url.path
+        for suffix, test in READ_LIKE_POSTS.items():
+            if path.endswith(suffix) and (test is None or test(request)):
+                return LEVEL_VIEW
+    return LEVEL_EDIT
+
+
+def require_access(read: tuple[str, ...] | list[str], write: tuple[str, ...] | list[str] | None = None):
+    """Dependency factory. `read` are the pages or sub-pages that may READ this route (any one is enough); `write` are
+    the ones that may change things (any one at Edit); `write` defaults to `read`. An Admin always passes."""
+    read_keys = tuple(read)
+    write_keys = read_keys if write is None else tuple(write)
+
+    def dependency(request: Request, ctx: Context = Depends(get_context)) -> Context:
+        need = level_needed(request)
+        keys = read_keys if need == LEVEL_VIEW else write_keys
+        if not any(ctx.allows(key, need) for key in keys):
+            raise HTTPException(status_code=403, detail=NO_ACCESS)
         return ctx
 
     return dependency
+
+
+def require_page(page_key: str):
+    """Dependency factory: the caller needs this page (or sub-page): View to read it, Edit to change it."""
+    return require_access((page_key,))
 
 
 def require_any_page(*page_keys: str):
-    """Dependency factory: the caller must have at least one of these pages. For read-only reference data that several
+    """Dependency factory: the caller needs at least one of these pages or sub-pages. For reference data that several
     screens need (the agent list feeds the Telephony, Dashboard and Campaigns pages, for example). It still only
     returns what the caller may see: a User is never shown records that were not assigned to them."""
-
-    def dependency(ctx: Context = Depends(get_context)) -> Context:
-        if not any(key in ctx.pages for key in page_keys):
-            raise HTTPException(status_code=403, detail="You don't have access to this page.")
-        return ctx
-
-    return dependency
+    return require_access(page_keys)
 
 
 def require_admin(ctx: Context = Depends(get_context)) -> Context:
     if not ctx.is_admin:
         raise HTTPException(status_code=403, detail="Only an Admin can do that.")
     return ctx
+
+
+def require_admin_page(*keys: str):
+    """Dependency factory for Admin-only screens: an Admin, AND the company has at least one of these pages or sub-pages
+    (the platform switches pages on per company). An Admin of a company that does not have the page gets 403 like anyone
+    else: being an Admin never opens a page the company does not have. Reading needs View, changing needs Edit."""
+
+    def dependency(request: Request, ctx: Context = Depends(require_admin)) -> Context:
+        need = level_needed(request)
+        if not any(ctx.allows(key, need) for key in keys):
+            raise HTTPException(status_code=403, detail=NO_ACCESS)
+        return ctx
+
+    return dependency
 
 
 def scope(stmt: Select, model, ctx: Context) -> Select:

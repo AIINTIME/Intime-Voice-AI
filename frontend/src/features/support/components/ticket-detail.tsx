@@ -10,6 +10,7 @@ import { AttachmentPicker } from "@/features/support/components/attachment-picke
 import { extractErrorDetail } from "@/features/telephony/components/telephony-ui";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
+import { EditOnly, ReadOnlyScope } from "@/lib/auth/use-access";
 import {
   addComment,
   formatBytes,
@@ -195,6 +196,7 @@ export function TicketDetailView({
         </div>
       )}
 
+      <ReadOnlyScope sub="customer_support.main">
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className={label}>{t("campaigns.customerSupport.table.status", "Status")}</label>
@@ -227,6 +229,7 @@ export function TicketDetailView({
           </datalist>
         </div>
       </div>
+      </ReadOnlyScope>
 
       <div>
         <div className="mb-3 flex gap-1 border-b border-ink/10">
@@ -282,35 +285,37 @@ export function TicketDetailView({
               {ticket.comments.length === 0 && <p className="text-sm text-ink-muted">{t("campaigns.customerSupport.drawer.noComments", "No messages yet.")}</p>}
             </div>
 
-            <div className="mt-3 flex flex-col gap-2 rounded-xl border border-ink/10 bg-white/70 p-3">
-              <textarea
-                value={draft}
-                maxLength={10000}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder={isNote ? t("campaigns.customerSupport.drawer.notePlaceholder", "Internal note — only your team sees this…") : t("campaigns.customerSupport.drawer.replyPlaceholder", "Write a reply…")}
-                rows={3}
-                className="w-full resize-none rounded-lg bg-base px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted"
-              />
-              <AttachmentPicker files={files} onChange={setFiles} usedBytes={usedBytes} compact />
-              <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex rounded-lg bg-ink/5 p-0.5 text-xs">
-                  {[false, true].map((note) => (
-                    <button
-                      key={String(note)}
-                      type="button"
-                      onClick={() => setIsNote(note)}
-                      className={cn("rounded-md px-3 py-1 font-medium transition-colors", isNote === note ? "bg-white text-ink shadow-sm" : "text-ink-muted")}
-                    >
-                      {note ? t("campaigns.customerSupport.drawer.internalNote", "Internal note") : t("campaigns.customerSupport.drawer.reply", "Reply")}
-                    </button>
-                  ))}
+            <EditOnly sub="customer_support.main">
+              <div className="mt-3 flex flex-col gap-2 rounded-xl border border-ink/10 bg-white/70 p-3">
+                <textarea
+                  value={draft}
+                  maxLength={10000}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder={isNote ? t("campaigns.customerSupport.drawer.notePlaceholder", "Internal note — only your team sees this…") : t("campaigns.customerSupport.drawer.replyPlaceholder", "Write a reply…")}
+                  rows={3}
+                  className="w-full resize-none rounded-lg bg-base px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted"
+                />
+                <AttachmentPicker files={files} onChange={setFiles} usedBytes={usedBytes} compact />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex rounded-lg bg-ink/5 p-0.5 text-xs">
+                    {[false, true].map((note) => (
+                      <button
+                        key={String(note)}
+                        type="button"
+                        onClick={() => setIsNote(note)}
+                        className={cn("rounded-md px-3 py-1 font-medium transition-colors", isNote === note ? "bg-white text-ink shadow-sm" : "text-ink-muted")}
+                      >
+                        {note ? t("campaigns.customerSupport.drawer.internalNote", "Internal note") : t("campaigns.customerSupport.drawer.reply", "Reply")}
+                      </button>
+                    ))}
+                  </div>
+                  <SlateButton onClick={submitReply} disabled={!draft.trim() || busy} className="px-3 py-1.5 text-xs">
+                    {files.length > 0 && <Paperclip size={12} />}
+                    {isNote ? t("campaigns.customerSupport.drawer.addNote", "Add note") : t("campaigns.customerSupport.drawer.sendReply", "Send reply")}
+                  </SlateButton>
                 </div>
-                <SlateButton onClick={submitReply} disabled={!draft.trim() || busy} className="px-3 py-1.5 text-xs">
-                  {files.length > 0 && <Paperclip size={12} />}
-                  {isNote ? t("campaigns.customerSupport.drawer.addNote", "Add note") : t("campaigns.customerSupport.drawer.sendReply", "Send reply")}
-                </SlateButton>
               </div>
-            </div>
+            </EditOnly>
           </>
         ) : (
           <ol className="flex flex-col gap-2.5">

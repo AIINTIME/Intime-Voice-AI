@@ -1,5 +1,5 @@
 from app.models.tenant import Tenant
-from app.models.access import ResourceAssignment, UserPageAccess
+from app.models.access import Page, ResourceAssignment, SubPage, TenantPageAccess, UserPageAccess
 from app.models.contact import Contact, ContactAuditLog
 from app.models.agent import Agent
 from app.models.agent_routing_rule import AgentRoutingRule
@@ -14,6 +14,7 @@ from app.models.regression import RegressionRun, RegressionRunResult, Regression
 from app.models.evaluator import Evaluator
 from app.models.integration import Integration
 from app.models.integration_delivery import IntegrationDelivery
+from app.models.tenant_storage import TenantStorageConsent, TenantStorageSettings
 from app.models.api_key import ApiAuditLog, ApiKey
 from app.models.api_idempotency import ApiIdempotencyKey
 from app.models.developer_setting import DeveloperSetting
@@ -26,7 +27,10 @@ from app import tenant_guard  # noqa: E402,F401  (registers the tenant safety ne
 
 __all__ = [
     "Tenant",
+    "Page",
+    "SubPage",
     "UserPageAccess",
+    "TenantPageAccess",
     "ResourceAssignment",
     "AgentRoutingRule",
     "PhoneNumber",
@@ -62,4 +66,6 @@ __all__ = [
     "Evaluator",
     "Integration",
     "IntegrationDelivery",
+    "TenantStorageSettings",
+    "TenantStorageConsent",
 ]

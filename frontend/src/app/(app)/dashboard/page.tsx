@@ -35,6 +35,7 @@ import {
 import type { Locale } from "@/lib/i18n/config";
 import { useLanguage } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
+import { useAccess } from "@/lib/auth/use-access";
 import "@/features/dashboard/dashboard.css";
 
 type TFn = (key: string, fallback?: string) => string;
@@ -701,6 +702,7 @@ function AlertsCard({ alerts, t }: { alerts: DashboardAlert[] | null; t: TFn }) 
 
 export default function DashboardPage() {
   const { locale, t } = useLanguage();
+  const { canView } = useAccess();
   const [trend, setTrend] = useState<{ data: DailyTrendPoint[]; granularity: TrendGranularity } | null>(null);
   const [trendFailed, setTrendFailed] = useState(false);
   const [dateFilter, setDateFilter] = useState<DateFilterValue>({ mode: "preset", days: 1 });
@@ -858,9 +860,11 @@ export default function DashboardPage() {
               className="w-[210px]"
               options={[{ value: "", label: t("dashboard.agent.all", "All Agents") }, ...agents.map((a) => ({ value: a.id, label: a.name }))]}
             />
-            <Link href="/calls/campaigns" className={headerPrimaryButtonCls}>
-              <Plus size={17} /> {t("dashboard.createCampaign", "Create Campaign")}
-            </Link>
+            {canView("outbound_campaigns.main") && (
+              <Link href="/calls/campaigns" className={headerPrimaryButtonCls}>
+                <Plus size={17} /> {t("dashboard.createCampaign", "Create Campaign")}
+              </Link>
+            )}
           </>
         }
       />

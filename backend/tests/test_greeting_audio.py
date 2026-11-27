@@ -2,6 +2,7 @@
 pickup path never waiting on a slow synthesis. Mock-based: no TTS vendor, no S3."""
 
 import asyncio
+import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -55,10 +56,14 @@ class FakeTTS:
 
 
 @pytest.fixture(autouse=True)
-def _clean_lru():
+def _clean_lru(monkeypatch):
+    # The Redis tier is off for every test unless a test installs a fake client (see FakeRedis below).
+    monkeypatch.setattr(ga.settings, "greeting_redis_cache_enabled", False)
+    ga._redis_client, ga._redis_down_until = None, 0.0
     ga._lru.clear()
     yield
     ga._lru.clear()
+    ga._redis_client, ga._redis_down_until = None, 0.0
 
 
 # ---------- cache key ----------
@@ -310,3 +315,71 @@ def test_waits_until_the_call_becomes_active():
 def test_times_out_instead_of_waiting_forever():
     room = FakeRoom([FakeParticipant({"sip.callStatus": "dialing"})])
     assert asyncio.run(ga.wait_for_callee_answer(room, 0.1)) is False
+
+
+# ---------- shared Redis tier ----------
+
+class FakeRedis:
+    def __init__(self, fail=False):
+        self.store, self.ttls, self.fail = {}, {}, fail
+
+    async def get(self, k):
+        if self.fail:
+            raise ConnectionError("redis down")
+        return self.store.get(k)
+
+    async def set(self, k, v, ex=None):
+        if self.fail:
+            raise ConnectionError("redis down")
+        self.store[k], self.ttls[k] = v, ex
+
+
+def _use_redis(monkeypatch, client):
+    monkeypatch.setattr(ga.settings, "greeting_redis_cache_enabled", True)
+    monkeypatch.setattr(ga, "_get_redis", lambda: client if time.monotonic() >= ga._redis_down_until else None)
+
+
+def test_redis_is_filled_on_synthesis_and_serves_a_fresh_worker_without_s3(monkeypatch):
+    fake, tts, row = FakeRedis(), FakeTTS(), _row()
+    _use_redis(monkeypatch, fake)
+    with patch.object(ga.s3_storage, "is_configured", return_value=False):
+        asyncio.run(ga.prepare_greeting(tts, "Hi", agent_row=row, language="hindi", cacheable=True, call_id="c"))
+        assert len(fake.store) == 1
+        redis_key = next(iter(fake.store))
+        assert redis_key.startswith("voiceai:greeting:") and "Hi" not in redis_key  # a hash, never the greeting text
+        assert fake.ttls[redis_key] == ga.settings.greeting_redis_ttl_s
+        ga._lru.clear()  # a fresh worker process: only Redis has it
+        frames = asyncio.run(ga.prepare_greeting(tts, "Hi", agent_row=row, language="hindi", cacheable=True, call_id="c"))
+    assert frames and len(tts.calls) == 1
+
+
+def test_an_s3_hit_is_copied_up_into_redis(monkeypatch):
+    fake, row = FakeRedis(), _row()
+    _use_redis(monkeypatch, fake)
+    wav = ga.frame_to_wav(_frame())
+    key = ga.cache_key_for_agent(row, "Hi", "hindi")
+    with patch.object(ga.s3_storage, "is_configured", return_value=True),          patch.object(ga.s3_storage, "get_greeting_audio", return_value=wav):
+        assert asyncio.run(ga.get_cached_wav(key)) == wav
+    assert fake.store[f"voiceai:greeting:{key}"] == wav
+
+
+def test_a_dead_redis_fails_open_and_cools_down(monkeypatch):
+    fake, tts, row = FakeRedis(fail=True), FakeTTS(), _row()
+    _use_redis(monkeypatch, fake)
+    with patch.object(ga.s3_storage, "is_configured", return_value=False):
+        frames = asyncio.run(ga.prepare_greeting(tts, "Hi", agent_row=row, language="hindi", cacheable=True, call_id="c"))
+    assert frames  # the greeting still came back, synthesized live
+    assert ga._redis_down_until > time.monotonic()  # the tier is skipped until the cool-down ends
+    assert asyncio.run(ga._redis_get("anything")) is None
+
+
+def test_an_oversized_greeting_stays_out_of_redis(monkeypatch):
+    fake = FakeRedis()
+    _use_redis(monkeypatch, fake)
+    monkeypatch.setattr(ga.settings, "greeting_redis_max_bytes", 10)
+    asyncio.run(ga._redis_put("k", b"x" * 11))
+    assert fake.store == {}
+
+
+def test_redis_tier_is_off_when_the_switch_is_off():
+    assert ga._get_redis() is None

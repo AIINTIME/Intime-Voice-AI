@@ -21,7 +21,7 @@ from app.services.call_guard import (
     within_outbound_window,
 )
 from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
-from app.services.tenancy import context_for_user, get_scoped
+from app.services.tenancy import NO_ACCESS, context_for_user, get_scoped
 from app.tenant_guard import bind_session
 
 logger = logging.getLogger("outbound")
@@ -40,8 +40,9 @@ def _session(caller: CallCaller) -> Session:
     return db
 
 
-# A signed-in User needs one of these pages to place a call through this route. (An API key is not a user: it acts in its own tenant.)
-_CALL_PAGES = {"call_history", "outbound_campaigns"}
+# A signed-in User needs Edit on one of these sub-pages to place a call through this route (placing a call is an action,
+# so View is not enough). An API key is not a user: it acts in its own tenant, within its own scopes.
+_CALL_PAGES = ("call_history.calls", "outbound_campaigns.main")
 
 
 def _authorise_call(caller: CallCaller, agent_id: uuid.UUID | None) -> None:
@@ -51,8 +52,8 @@ def _authorise_call(caller: CallCaller, agent_id: uuid.UUID | None) -> None:
         if caller.user_id is not None:
             user = db.get(User, caller.user_id)
             ctx = context_for_user(db, user)
-            if not (_CALL_PAGES & ctx.pages):
-                raise HTTPException(status_code=403, detail="You don't have access to this page.")
+            if not any(ctx.allows(page, "edit") for page in _CALL_PAGES):
+                raise HTTPException(status_code=403, detail=NO_ACCESS)
             agent = get_scoped(db, Agent, agent_id, ctx) if agent_id else True
         else:
             agent = db.get(Agent, agent_id) if agent_id else True  # an API key: any agent of its own tenant

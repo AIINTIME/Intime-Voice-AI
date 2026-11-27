@@ -10,6 +10,7 @@ import { agents } from "@mock/agent-studio/agent-studio";
 import { personas as initialPersonas, fmtRelative, type Persona } from "@mock/second-brain/second-brain";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
+import { EditOnly, ReadOnlyScope } from "@/lib/auth/use-access";
 
 const DISCLOSURE_MAX = 5000;
 const ROW_ICONS = [User, FileText, MessageCircle];
@@ -296,13 +297,15 @@ export default function PersonaBuilderPage() {
                 {t("secondBrain.personaBuilder.personasHint", "Manage and reuse personas across your agents.")}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={startNew}
-              className="flex h-11 shrink-0 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105"
-            >
-              <Plus size={16} /> {t("secondBrain.personaBuilder.newPersona", "New Persona")}
-            </button>
+            <EditOnly sub="second_brain.persona_builder">
+              <button
+                type="button"
+                onClick={startNew}
+                className="flex h-11 shrink-0 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105"
+              >
+                <Plus size={16} /> {t("secondBrain.personaBuilder.newPersona", "New Persona")}
+              </button>
+            </EditOnly>
           </div>
 
           <label className="glass-pill flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
@@ -371,13 +374,15 @@ export default function PersonaBuilderPage() {
                         {t("secondBrain.personaBuilder.edited", "Edited")} {fmtRelative(p.updatedAt)}
                       </p>
                     </div>
-                    <Menu
-                      label={t("secondBrain.personaBuilder.moreOptions", "More options")}
-                      items={[
-                        { label: t("common.edit", "Edit"), icon: FileText, onSelect: () => select(p) },
-                        { label: t("common.delete", "Delete"), icon: Trash2, danger: true, onSelect: () => handleDelete(p.id) },
-                      ]}
-                    />
+                    <EditOnly sub="second_brain.persona_builder">
+                      <Menu
+                        label={t("secondBrain.personaBuilder.moreOptions", "More options")}
+                        items={[
+                          { label: t("common.edit", "Edit"), icon: FileText, onSelect: () => select(p) },
+                          { label: t("common.delete", "Delete"), icon: Trash2, danger: true, onSelect: () => handleDelete(p.id) },
+                        ]}
+                      />
+                    </EditOnly>
                   </div>
                 </li>
               );
@@ -388,6 +393,7 @@ export default function PersonaBuilderPage() {
         {/* ---- editor ---- */}
         <section className="glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {draft ? (
+            <ReadOnlyScope sub="second_brain.persona_builder">
             <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
               <header className="flex flex-wrap items-center gap-4">
                 <span className="glass-tile flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[18px]">
@@ -561,12 +567,14 @@ export default function PersonaBuilderPage() {
                 </div>
               </div>
             </div>
+            </ReadOnlyScope>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
               <span className="glass-tile flex h-16 w-16 items-center justify-center rounded-[20px]">
                 <Users size={28} />
               </span>
               <p className="text-[15px] font-semibold text-ink">{t("secondBrain.personaBuilder.noneSelected", "No persona selected")}</p>
+              <EditOnly sub="second_brain.persona_builder">
               <button
                 type="button"
                 onClick={startNew}
@@ -574,6 +582,7 @@ export default function PersonaBuilderPage() {
               >
                 <Plus size={16} /> {t("secondBrain.personaBuilder.newPersona", "New Persona")}
               </button>
+              </EditOnly>
             </div>
           )}
         </section>

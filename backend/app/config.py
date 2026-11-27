@@ -117,12 +117,34 @@ class Settings(BaseSettings):
     refresh_token_days: int = 7
     # Whether POST /api/auth/register is open. Every sign-up is a plain User, never an Admin.
     allow_signup: bool = True
+    # How long a self-service password-reset link stays usable (app/routers/auth.py forgot-password/reset-password).
+    password_reset_token_hours: int = 1
+
+    # --- Email (app/services/email_service.py) — every outbound email (new-user notice, password reset, ...)
+    # goes through Mailtrap's Sending API (https://mailtrap.io), so there is exactly one place that knows how
+    # to send one. MAILTRAP_HOST/MAILTRAP_API_TOKEN are already in the real .env; mail_from_* and
+    # frontend_base_url have working local defaults but production must set its own (the sending address needs
+    # to be a domain verified in Mailtrap, and the link in an email must point at the real app, not localhost).
+    mailtrap_host: str = "send.api.mailtrap.io"
+    mailtrap_api_token: str | None = None
+    mail_from_email: str = "no-reply@hiandhello.ai"
+    mail_from_name: str = "Hi & Hello"
+    # Base URL of the frontend app a password-reset or new-account email links back to (no trailing slash).
+    frontend_base_url: str = "http://localhost:3000"
 
     # Fernet key that encrypts connector credentials (Salesforce / Microsoft 365 / Google Drive /
     # SQL passwords and keys) at rest. Generate one with:
     #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
     # Losing it makes saved credentials unreadable (they'd have to be re-entered), so back it up.
     integrations_encryption_key: str | None = None
+
+    # Root secret for Contact PII encryption (name/phone/email) — see app/services/pii_crypto.py.
+    # Not used directly: each tenant's actual key is derived from this one via HKDF, keyed by
+    # tenant_id, so no per-tenant key is ever stored anywhere (no "lost the key" failure mode
+    # beyond losing this one secret). No cloud KMS — generate it the same way as the key above:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # Losing or changing it makes every encrypted contact unreadable — back it up.
+    pii_encryption_master_key: str | None = None
 
     # --- "Buy Phone Numbers" (app/services/number_providers/) ---
     # Which carriers the Telephony page's "Buy Phone Numbers" pop-up searches and buys from: "all"
@@ -196,6 +218,13 @@ class Settings(BaseSettings):
     greeting_cache_enabled: bool = True
     greeting_presynth_enabled: bool = True
     s3_greeting_cache_prefix: str = "voiceai-greeting-cache"
+    # Shared Redis tier for static greeting audio (lookup order: in-process LRU, Redis, S3). Uses redis_url. Fails open:
+    # a short timeout per command and a 60s cool-down after any failure. Keys carry a hash only, never greeting text.
+    greeting_redis_cache_enabled: bool = True
+    greeting_redis_prefix: str = "voiceai:greeting"
+    greeting_redis_ttl_s: int = 7 * 24 * 3600
+    greeting_redis_timeout_s: float = 0.25
+    greeting_redis_max_bytes: int = 1_500_000  # a longer greeting stays in S3 only
     # How long an outbound call may ring before the greeting plays anyway (fail-open bound).
     greeting_answer_wait_s: float = 60.0
     # Text-to-speech normalizer (numbers, currency, abbreviations, URLs -> speakable text).
@@ -242,11 +271,19 @@ class Settings(BaseSettings):
     pinecone_namespace: str = "__default__"
     # The index's text field (shown on the index's Schema tab in the Pinecone console). Must match it exactly.
     pinecone_text_field: str = "chunk_text"
+
+    # --- Per-tenant storage (Settings > Database Setup, app/services/tenant_storage.py) ---
+    # OFF by default. While off, every Knowledge Base file and search uses the platform S3 bucket and Pinecone index
+    # above, exactly as before, and the Database Setup endpoints refuse changes. Turn on only after the migration has
+    # run and INTEGRATIONS_ENCRYPTION_KEY is set. Turning it off again sends everyone back to the platform storage.
+    tenant_storage_enabled: bool = False
+    # How long the voice worker (a separate process) may keep a tenant's storage settings before reading them again.
+    tenant_storage_cache_seconds: int = 60
     # Largest Knowledge Base file accepted, in MB. Keep it at or below nginx's client_max_body_size for /api/.
     kb_max_upload_mb: int = 20
 
     # --- Blended model routing (app/livekit/model_router.py) ---
-    # Per agent (Agent Studio > LLM > "Blended routing"): off | shadow | on. Shadow only LOGS the tier each caller turn would
+    # Per agent (agents.llm_routing_mode column, set by engineering; there is no screen for it): off | shadow | on. Shadow only LOGS the tier each caller turn would
     # get; "on" sends greetings to a canned reply, simple turns to the family's light model, the rest to the agent's own model.
     # This is the master switch: false forces every agent to "off" without touching the database (kill switch).
     llm_routing_enabled: bool = True
@@ -257,6 +294,44 @@ class Settings(BaseSettings):
     # default: it is a router over many vendors, so routing stays off for it until a model slug is set here.
     gemini_light_model: str = "gemini-flash-lite-latest"
     openrouter_light_model: str = ""
+
+    # --- Struggle signals, escalation and human handoff (app/livekit/escalation.py) ---
+    # Runs only for agents whose llm_routing_mode is "shadow" or "on". In this phase everything is shadow: each caller turn
+    # is scored and LOGGED (LIVEKIT_ESCALATION), nothing is injected, no model is forced, no transfer is started.
+    # All numbers below are starting values [TO CONFIRM]; tune them on labelled shadow calls.
+    # Points added to a call's trouble score when a signal is seen (a clean turn takes 1 point off, floor 0).
+    llm_routing_weight_repeat: int = 2
+    llm_routing_weight_frustration: int = 3
+    llm_routing_weight_hedge: int = 2
+    llm_routing_weight_tool_failure: int = 2
+    llm_routing_weight_kb_empty: int = 1
+    llm_routing_weight_interruptions: int = 1
+    # Score at which the call would move to the agent's own (bigger) model, and for how many following turns it stays.
+    llm_routing_escalate_score: int = 2
+    llm_routing_sticky_turns: int = 3
+    # Score at which a human would be offered (only after the bigger model has answered at least once).
+    llm_routing_handoff_score: int = 5
+    llm_routing_handoff_cooldown_turns: int = 3
+    # "offer" asks the caller first; "now" transfers straight away. An explicit "get me a human" always transfers at once.
+    llm_routing_handoff_style: str = "offer"
+    # off | shadow | on. "off" (default) hides handoff decisions entirely. "shadow" logs what would happen. "on" is held at
+    # "shadow" unless the agent id is listed in llm_routing_handoff_agent_ids (comma separated). Acting on a handoff is a
+    # later phase; until then "on" behaves like "shadow".
+    llm_routing_handoff_mode: str = "off"
+    llm_routing_handoff_agent_ids: str = ""
+
+    # --- Prompt caching (docs: h11-prompt-caching-implementation-plan) ---
+    # Cached-token logging: after every LLM turn, one LIVEKIT_LLM_CACHE log line (prompt, cached and cache-write tokens, the
+    # model that served the turn, time to first token) and one LIVEKIT_LLM_CACHE_SUMMARY line per model at call end. Numbers
+    # only, never caller words. It changes nothing about the call; false switches it off.
+    llm_cache_logging_enabled: bool = True
+    # Provider prompt caching. Today only Claude needs a switch (caching="ephemeral"); OpenAI and Gemini cache on their own.
+    # On for every agent (decision: platform-wide, no per-agent pilot). A Claude cache WRITE costs more than a normal read, so
+    # watch the LIVEKIT_LLM_CACHE_SUMMARY lines for short-call agents; LLM_PROMPT_CACHE_ENABLED=false in the env switches it off.
+    llm_prompt_cache_enabled: bool = True
+    # "light": with blended routing "on", only the light model is cached (it serves most turns); the bigger model is not.
+    # "all": every Claude model the call can use is cached. Without routing, the agent's own model is always cached.
+    llm_prompt_cache_scope: str = "light"
 
     # Sample rate for outbound TTS audio sent to Vobiz's playAudio (both greeting and per-turn
     # replies). Was hardcoded at 24000 — Vobiz's own docs warn a 24kHz payload isn't guaranteed to

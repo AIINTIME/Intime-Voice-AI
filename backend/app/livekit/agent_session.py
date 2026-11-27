@@ -28,7 +28,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.livekit import escalation as escalation_mod
 from app.livekit import expressive, kb_gate, provider_mapping, thinking_phrases, tts_normalizer
+from app.livekit.llm_cache_stats import LlmCacheStats
 from app.models.agent import Agent as AgentModel
 from app.models.call import Call as CallModel
 from app.models.contact import Contact as ContactModel
@@ -131,7 +133,9 @@ def _apply_spoken_style(system_prompt: str, agent: AgentModel) -> str:
 
 
 @functools.lru_cache(maxsize=256)
-def _cached_kb_search_texts(query: str, top_k: int, collection_ids: tuple[uuid.UUID, ...]) -> tuple[str, ...]:
+def _cached_kb_search_texts(
+    query: str, top_k: int, collection_ids: tuple[uuid.UUID, ...], tenant_id: uuid.UUID | None = None
+) -> tuple[str, ...]:
     """Exact-text KB cache — safe by construction: a cache miss (any query not seen verbatim
     before) always falls through to the real Pinecone search below, so a different question can
     never be answered from a stale/wrong cache entry. Only helps when the exact same question
@@ -145,11 +149,14 @@ def _cached_kb_search_texts(query: str, top_k: int, collection_ids: tuple[uuid.U
     served the same cached answer, or one collection's content would silently leak into another's
     conversation through the cache. Each collection is searched in its own namespace and merged
     by score, same approach as prompt_context.py::retrieve_kb_context.
+
+    `tenant_id` is part of the cache key too: a tenant that chose its own Pinecone index (Settings > Database
+    Setup) is searched there, and its answers must never be served from, or into, another tenant's entry.
     Thread-safe: functools.lru_cache serializes concurrent access internally, and this is called
     via asyncio.to_thread, possibly from more than one in-flight call at once."""
     results: list[dict] = []
     for collection_id in collection_ids:
-        results.extend(kb_retrieval.search_collection(None, collection_id, query, top_k))
+        results.extend(kb_retrieval.search_collection(None, collection_id, query, top_k, tenant_id=tenant_id))
     results.sort(key=lambda r: r.get("score", 0), reverse=True)
     return tuple(r["text"] for r in results[:top_k] if r.get("text"))
 
@@ -178,10 +185,14 @@ class OmniBoundAgent(agents.Agent):
         agent_row: AgentModel,
         kb_collection_ids: list[uuid.UUID],
         bridge: BridgeState | None = None,
+        escalation: escalation_mod.EscalationState | None = None,
         **kwargs,
     ):
         super().__init__(instructions=instructions, **kwargs)
         self._agent_row = agent_row
+        # Struggle-signal state for blended routing (app/livekit/escalation.py); None when routing is "off" for this agent.
+        # Phase 2: shadow only. Every caller turn is scored and logged; nothing is injected and no model is forced.
+        self.escalation = escalation
         # Shared with the transfer tool (which activates it) and the caller-silence watchdog (which pauses while active).
         self.bridge = bridge if bridge is not None else BridgeState()
         self._wake_words = wake_words(getattr(agent_row, "name", None))
@@ -213,7 +224,13 @@ class OmniBoundAgent(agents.Agent):
 
     def _kb_search_task(self, query: str) -> "asyncio.Future[tuple[str, ...]]":
         task = asyncio.ensure_future(
-            asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT, self._kb_collection_ids)
+            asyncio.to_thread(
+                _cached_kb_search_texts,
+                query,
+                KB_MAX_CHUNKS_IN_PROMPT,
+                self._kb_collection_ids,
+                getattr(self._agent_row, "tenant_id", None),
+            )
         )
         # Retrieve the exception of a task nobody awaits (a discarded speculation), so asyncio
         # never logs "exception was never retrieved".
@@ -329,6 +346,29 @@ class OmniBoundAgent(agents.Agent):
             logger.exception("[agent=%s] LIVEKIT_THINKING_PHRASE_FAILED", getattr(row, "id", "?"))
 
     async def on_user_turn_completed(self, turn_ctx: agents.llm.ChatContext, new_message: agents.llm.ChatMessage) -> None:
+        # _ground_turn has several early returns (no KB, empty query, filler, timeout), so the escalation step is
+        # a separate call after it and runs on every one of those paths. A StopResponse raised for a bridged turn
+        # skips it on purpose: a human is on the call and the caller is not talking to the AI.
+        kb_searched_empty = await self._ground_turn(turn_ctx, new_message)
+        self._observe_escalation(new_message, kb_searched_empty)
+
+    def _observe_escalation(self, new_message: agents.llm.ChatMessage, kb_searched_empty: bool) -> None:
+        """Shadow mode: score this caller turn and log the decision. Never changes the reply, never raises."""
+        state = self.escalation
+        if state is None or self.bridge.active:
+            return
+        try:
+            text = new_message.text_content or ""
+            decision = state.on_user_turn(
+                text, kb_empty=bool(kb_searched_empty) and escalation_mod.looks_like_question(text)
+            )
+            logger.info(escalation_mod.log_line(self._agent_row.id, "shadow", decision, state.handoff_mode))
+        except Exception:
+            logger.exception("[agent=%s] LIVEKIT_ESCALATION_FAILED", getattr(self._agent_row, "id", "?"))
+
+    async def _ground_turn(self, turn_ctx: agents.llm.ChatContext, new_message: agents.llm.ChatMessage) -> bool:
+        """The original turn hook (bridge handling, then Knowledge Base grounding). Returns True only when a KB search
+        ran and found nothing, which the escalation state counts as a weak "KB empty" signal."""
         if self.bridge.active:
             # A human is on the call with the caller. The AI hears only the caller here, so without this it answered every
             # sentence the caller said TO the human. Stay silent unless the caller speaks TO the AI (not merely ABOUT it:
@@ -363,15 +403,15 @@ class OmniBoundAgent(agents.Agent):
                 ),
             )
         if not self._kb_collection_ids:
-            return
+            return False
         query = new_message.text_content
         if not query:
-            return
+            return False
         if settings.kb_skip_fillers and kb_gate.is_filler_turn(query):
             # A bare acknowledgement ("yes", "haan", "ঠিক আছে") can't be answered from a KB, so
             # skip the ~1-1.5 s embedding+Pinecone round-trip and let the agent reply at once.
             logger.info("[agent=%s] LIVEKIT_KB_SKIPPED filler turn: %r", self._agent_row.id, query[:40])
-            return
+            return False
         try:
             texts = await self._search_kb(query)
         except asyncio.TimeoutError:
@@ -379,15 +419,16 @@ class OmniBoundAgent(agents.Agent):
                 "[agent=%s] LIVEKIT_KB_TIMEOUT after %.1fs — replying without KB context",
                 self._agent_row.id, settings.kb_timeout_s,
             )
-            return
+            return False
         except Exception:
             logger.exception("[agent=%s] LIVEKIT_KB_RETRIEVAL_FAILED", self._agent_row.id)
-            return
+            return False
         if not texts:
-            return
+            return True
         context_text = "\n\n".join(texts)
         if context_text:
             turn_ctx.add_message(role="system", content=f"Relevant knowledge base context:\n{context_text}")
+        return False
 
 
 def _tool_parameters_to_json_schema(parameters: list[dict] | None) -> dict:
@@ -479,8 +520,12 @@ def build_custom_tools(
         return []
     # Only tools of the agent's own tenant: a tool id saved on the agent that belongs to another tenant is dropped, never called
     # (a Tool carries a webhook URL and its headers, which are secrets).
+    # Ordered by name then id so the tool list is the same on every call. The tools are part of the prefix a provider caches,
+    # so an order the database chooses at random would break the cache (and made the unique tool names depend on that order).
     rows = db.scalars(
-        select(ToolModel).where(ToolModel.id.in_(messages_by_id.keys()), ToolModel.tenant_id == agent_row.tenant_id)
+        select(ToolModel)
+        .where(ToolModel.id.in_(messages_by_id.keys()), ToolModel.tenant_id == agent_row.tenant_id)
+        .order_by(ToolModel.name, ToolModel.id)
     ).all()
     extra = {"call_context": call_context} if call_context is not None else {}
     used: set[str] = set()
@@ -843,6 +888,65 @@ def build_clock_tools() -> list[agents.llm.RawFunctionTool]:
     ]
 
 
+def build_escalation_state(agent_row: AgentModel, session: agents.AgentSession) -> escalation_mod.EscalationState | None:
+    """The call's EscalationState, with its session listeners attached, or None when blended routing is off for this agent
+    (the agent's own setting, or the master kill switch `llm_routing_enabled`)."""
+    mode = provider_mapping.effective_routing_mode(getattr(agent_row, "llm_routing_mode", "off"))
+    if mode == "off":
+        return None
+    try:
+        has_transfer = any(
+            isinstance(t, dict) and t.get("enabled", True) for t in (getattr(agent_row, "call_transfers", None) or [])
+        )
+        state = escalation_mod.EscalationState(
+            escalation_mod.EscalationConfig.from_settings(settings),
+            handoff_mode=escalation_mod.effective_handoff_mode(
+                settings.llm_routing_handoff_mode, agent_row.id, settings.llm_routing_handoff_agent_ids
+            ),
+            has_transfer=has_transfer,
+        )
+        attach_escalation_hooks(session, state)
+        logger.info(
+            "[agent=%s] LIVEKIT_ESCALATION_ENABLED routing=%s handoff_mode=%s has_transfer=%s",
+            agent_row.id, mode, state.handoff_mode, has_transfer,
+        )
+        return state
+    except Exception:
+        # Never let a scoring problem stop a call from starting.
+        logger.exception("[agent=%s] LIVEKIT_ESCALATION_SETUP_FAILED", getattr(agent_row, "id", "?"))
+        return None
+
+
+def attach_escalation_hooks(session: agents.AgentSession, state: escalation_mod.EscalationState) -> None:
+    """Feeds the call's EscalationState from three LiveKit session events. Each handler is wrapped so a bug here can
+    never break the call. Event shapes confirmed in livekit-agents 1.8.2 (livekit.agents.voice.events)."""
+
+    @session.on("conversation_item_added")
+    def _esc_item(ev) -> None:
+        try:
+            item = ev.item
+            if getattr(item, "role", None) == "assistant":
+                state.observe_agent_reply(getattr(item, "text_content", None))
+        except Exception:
+            logger.exception("LIVEKIT_ESCALATION_HOOK_FAILED event=conversation_item_added")
+
+    @session.on("function_tools_executed")
+    def _esc_tools(ev) -> None:
+        try:
+            for call, output in ev.zipped():
+                state.observe_tool_result(getattr(output, "name", None) or getattr(call, "name", None), bool(output.is_error))
+        except Exception:
+            logger.exception("LIVEKIT_ESCALATION_HOOK_FAILED event=function_tools_executed")
+
+    @session.on("overlapping_speech")
+    def _esc_overlap(ev) -> None:
+        try:
+            if getattr(ev, "is_interruption", False):
+                state.observe_interruption()
+        except Exception:
+            logger.exception("LIVEKIT_ESCALATION_HOOK_FAILED event=overlapping_speech")
+
+
 def build_agent(
     agent_row: AgentModel,
     *,
@@ -894,11 +998,15 @@ def build_agent(
             bridge=bridge,
         ),
     ]
+    # Struggle signals for blended routing (app/livekit/escalation.py). Only for agents whose routing is not "off"; an "off"
+    # agent gets no state, no listeners and no log lines, so it behaves exactly as before.
+    escalation_state = build_escalation_state(agent_row, session)
     return OmniBoundAgent(
         instructions=system_prompt,
         agent_row=agent_row,
         kb_collection_ids=kb_collection_ids,
         bridge=bridge,
+        escalation=escalation_state,
         tools=tools,
         stt=provider_mapping.build_stt(
             agent_row.stt_primary,
@@ -921,6 +1029,7 @@ def build_agent(
             fallback_max_tokens=agent_row.llm_fallback_max_tokens,
             routing_mode=getattr(agent_row, "llm_routing_mode", "off"),
             agent_id=agent_row.id,
+            escalation=escalation_state,
         ),
         tts=provider_mapping.build_tts(
             agent_row.tts_primary_voice,
@@ -1274,7 +1383,12 @@ def attach_error_diagnostics(session: agents.AgentSession, call_id: uuid.UUID) -
             logger.exception("[call=%s] LIVEKIT_SESSION_ERROR_HANDLER_FAILED", call_id)
 
 
-def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID, events_log: list[dict] | None = None) -> None:
+def attach_call_diagnostics(
+    session: agents.AgentSession,
+    call_id: uuid.UUID,
+    events_log: list[dict] | None = None,
+    cache_stats: "LlmCacheStats | None" = None,
+) -> None:
     """Logs LiveKit's own real per-stage timing and interruption-decision events for one call —
     the LiveKit-engine equivalent of the custom engine's TurnTiming (conversation_turn.py). Not
     guessed at: every event name and field here was confirmed by introspecting the real, installed
@@ -1328,6 +1442,22 @@ def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID, ev
         elif kind == "llm_metrics":
             logger.info("[call=%s] LIVEKIT_METRIC llm ttft=%.3fs duration=%.3fs tokens_per_second=%.1f", call_id, m.ttft, m.duration, m.tokens_per_second)
             data = {"ttft": m.ttft, "duration": m.duration, "tokens_per_second": m.tokens_per_second}
+            if cache_stats is not None:
+                # Cached-token logging (docs: h11-prompt-caching-implementation-plan). Additive: the three keys above are
+                # unchanged, and a failure here must never stop the existing metric handling.
+                try:
+                    info = cache_stats.record_metrics(m)
+                    logger.info(cache_stats.turn_line(call_id, info))
+                    data.update(
+                        {
+                            "model": info["model"],
+                            "prompt_tokens": info["prompt_tokens"],
+                            "cached_tokens": info["cached_tokens"],
+                            "cache_creation_tokens": info["cache_creation_tokens"],
+                        }
+                    )
+                except Exception:
+                    logger.exception("[call=%s] LIVEKIT_LLM_CACHE_FAILED", call_id)
         elif kind == "tts_metrics":
             logger.info("[call=%s] LIVEKIT_METRIC tts ttfb=%.3fs duration=%.3fs audio_duration=%.3fs", call_id, m.ttfb, m.duration, m.audio_duration)
             data = {"ttfb": m.ttfb, "duration": m.duration, "audio_duration": m.audio_duration}

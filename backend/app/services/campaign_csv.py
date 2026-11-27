@@ -8,10 +8,11 @@ Do-Not-Disturb is never called, so a CSV can't be used to reach someone who opte
 
 import re
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.contact import Contact
+from app.services import pii_crypto
 from app.services.bulk_call_csv import parse_bulk_call_csv
 from app.services.call_context import clean_custom_fields
 from app.services.phone_validation import validate_phone_for_country
@@ -76,9 +77,24 @@ def build_preview(rows: list[dict], country: str, flagged_phone_digits: set[str]
 
 
 def flagged_dnd_digits(db: Session) -> set[str]:
-    """Digits of every saved, non-deleted contact marked Do-Not-Disturb."""
-    phones = db.scalars(select(Contact.phone).where(Contact.deleted_at.is_(None), Contact.dnd_status == "flagged")).all()
-    return {digits(p) for p in phones if digits(p)}
+    """Digits of every saved, non-deleted contact marked Do-Not-Disturb.
+
+    Decrypts in Python rather than matching in SQL — Contact.phone may be ciphertext for a
+    pii_encrypted row, which a SQL-side regexp/equality check can't see through. DND-flagged
+    contacts are normally a small slice of a tenant's contacts, so decrypting all of them here
+    (not the whole table) is cheap."""
+    rows = db.execute(
+        select(Contact.phone, Contact.pii_encrypted, Contact.tenant_id).where(
+            Contact.deleted_at.is_(None), Contact.dnd_status == "flagged"
+        )
+    ).all()
+    result = set()
+    for phone, encrypted, tenant_id in rows:
+        plain = pii_crypto.decrypt_if_needed(tenant_id, phone, encrypted)
+        d = digits(plain)
+        if d:
+            result.add(d)
+    return result
 
 
 def is_dnd_flagged(db: Session, phone: str) -> bool:
@@ -86,12 +102,7 @@ def is_dnd_flagged(db: Session, phone: str) -> bool:
     d = digits(phone)
     if not d:
         return False
-    hit = db.scalar(
-        select(Contact.id)
-        .where(Contact.deleted_at.is_(None), Contact.dnd_status == "flagged", func.regexp_replace(Contact.phone, r"\D", "", "g") == d)
-        .limit(1)
-    )
-    return hit is not None
+    return d in flagged_dnd_digits(db)
 
 
 def preview_csv_bytes(db: Session, raw: bytes, country: str) -> dict:

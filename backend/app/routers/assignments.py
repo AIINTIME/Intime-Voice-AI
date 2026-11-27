@@ -6,11 +6,11 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.schemas.user_admin import AssigneesBody, AssigneesOut, RecordOptionOut, RecordOptionsResponse
 from app.services import team
-from app.services.tenancy import Context, require_admin
+from app.services.tenancy import Context, require_admin, require_admin_page
 
 # Who gets which record. Admin only, own tenant only. A User sees a record only when it is assigned to them here (or they
 # created it); the rule that enforces that on every list and detail route is in app/services/access.py.
-router = APIRouter(prefix="/api/assignments", tags=["assignments"], dependencies=[Depends(require_admin)])
+router = APIRouter(prefix="/api/assignments", tags=["assignments"], dependencies=[Depends(require_admin_page("settings.users_access"))])
 
 
 @router.get("/options", response_model=RecordOptionsResponse)

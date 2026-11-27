@@ -1,5 +1,6 @@
 import { Sidebar } from "@/components/layout/sidebar";
 import { AppFrame } from "@/components/layout/app-frame";
+import { PageGuard } from "@/components/layout/page-guard";
 import { AuthGate } from "@/lib/auth/auth-gate";
 import { SettingsProvider } from "@/features/settings/context/settings-context";
 
@@ -19,7 +20,9 @@ export default function AppLayout({
             <i />
           </div>
           <Sidebar />
-          <AppFrame>{children}</AppFrame>
+          <AppFrame>
+            <PageGuard>{children}</PageGuard>
+          </AppFrame>
         </div>
       </SettingsProvider>
     </AuthGate>

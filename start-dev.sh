@@ -70,7 +70,11 @@ PIDS+=($!)
 PIDS+=($!)
 
 # Backend (FastAPI/uvicorn), reload on.
-( cd backend && "$VENV_PY" -m uvicorn app.main:app --reload --port 8000 2>&1 | sed -u 's/^/[backend]       /' ) &
+# --host explicit, not relying on uvicorn's default: confirmed "localhost" can resolve to ::1 in the
+# browser first, whose connection then fails before any response (CORS headers included) is ever
+# sent — Chrome reports that as "blocked by CORS policy", not a network error. frontend/.env's
+# API_BASE_URL points at this same literal for the same reason.
+( cd backend && "$VENV_PY" -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 2>&1 | sed -u 's/^/[backend]       /' ) &
 PIDS+=($!)
 
 # Frontend (Next.js). Not `npm run dev` directly: that script's TMPDIR="$PWD/.tmp" assignment is

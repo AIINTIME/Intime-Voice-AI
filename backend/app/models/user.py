@@ -6,7 +6,6 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
-from app.models.tenant import DEFAULT_TENANT_SQL
 
 # The two roles in this application: an Admin runs a tenant, a User is a member of one. (The platform's own Super Admin
 # is a separate application and does not exist here.) Stored as plain strings (not a Postgres enum) so adding a role
@@ -36,7 +35,6 @@ class User(Base):
         ForeignKey("tenants.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
-        server_default=text(DEFAULT_TENANT_SQL),
     )
     email: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)  # always lower-cased
     name: Mapped[str] = mapped_column(String, nullable=False)
@@ -98,6 +96,24 @@ class RefreshToken(Base):
     replaced_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     user_agent: Mapped[str | None] = mapped_column(String, nullable=True)
     ip: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PasswordResetToken(Base):
+    """A one-time, expiring link for self-service password reset (POST /api/auth/forgot-password,
+    then /reset-password), emailed via app/services/email_service.py. Only the token's SHA-256 hash
+    is stored (same reasoning as an API key, app/services/api_keys.py) — a stolen row can't be
+    replayed to reset anyone's password; the raw token exists only in the email itself."""
+
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

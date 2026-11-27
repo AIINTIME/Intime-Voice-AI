@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, func, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 
@@ -19,18 +19,19 @@ TENANT_STATUS_ACTIVE = "active"
 TENANT_STATUS_SUSPENDED = "suspended"
 TENANT_STATUSES = (TENANT_STATUS_ONBOARDING, TENANT_STATUS_ACTIVE, TENANT_STATUS_SUSPENDED)
 
-# `DEFAULT '<id>'::uuid` on every tenant_id column. It keeps code that does not set a tenant yet (and the separate
-# service that writes the hh_ tables) working: such a row lands in the default tenant. Drop these defaults, table by
-# table, once the code sets the tenant explicitly and before a second real tenant is onboarded, so that a forgotten
-# tenant can never be silently filed under the wrong company.
-DEFAULT_TENANT_SQL = f"'{DEFAULT_TENANT_ID}'::uuid"
+# There is NO database default on any tenant_id column (migration d4b8e1f6a307 dropped them): a row that does not say which
+# company it belongs to is refused, never silently filed under the default tenant.
 
 
 class Tenant(Base):
     """One company using the platform. Users and all business data belong to exactly one tenant."""
 
     __tablename__ = "tenants"
-    __table_args__ = (CheckConstraint("status in ('onboarding', 'active', 'suspended')", name="ck_tenants_status"),)
+    __table_args__ = (
+        CheckConstraint("status in ('onboarding', 'active', 'suspended')", name="ck_tenants_status"),
+        # One company per GSTIN. Many companies may leave it empty (NULL), so the rule only covers rows that have one.
+        Index("uq_tenants_gstin", "gstin", unique=True, postgresql_where=text("gstin is not null"), sqlite_where=text("gstin is not null")),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
@@ -39,6 +40,9 @@ class Tenant(Base):
     # Lower-case, URL-safe handle. This is what the Tenant field on the login form is matched against.
     slug: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)
     status: Mapped[str] = mapped_column(String, nullable=False, server_default=TENANT_STATUS_ACTIVE)
+    # The company's GST number, given (optionally) at sign-up: 15 characters, upper-case, format-checked only (no lookup).
+    # Unique when present (see uq_tenants_gstin).
+    gstin: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -67,5 +71,4 @@ class TenantMixin:
             ForeignKey("tenants.id", ondelete="RESTRICT"),
             nullable=False,
             index=True,
-            server_default=text(DEFAULT_TENANT_SQL),
         )

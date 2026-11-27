@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ARRAY, JSON, DateTime, ForeignKey, String, func, text
+from sqlalchemy import ARRAY, JSON, Boolean, DateTime, ForeignKey, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -15,9 +15,15 @@ class Contact(TenantMixin, CreatedByMixin, Base):
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
     )
+    # Ciphertext when pii_encrypted is true (app/services/pii_crypto.py, per-tenant derived key),
+    # plain text otherwise. Existing rows stay plain text forever unless they're later edited —
+    # this column is never backfilled/rewritten in bulk. Real call sites read these through
+    # app/services/contact_pii.py (plain_name/plain_phone/plain_email), never directly, so the
+    # pii_encrypted check can't be forgotten.
     name: Mapped[str] = mapped_column(String, nullable=False)
     phone: Mapped[str] = mapped_column(String, nullable=False, index=True)
     email: Mapped[str | None] = mapped_column(String, nullable=True)
+    pii_encrypted: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
     source: Mapped[str | None] = mapped_column(String, nullable=True)
     # Free-form per-person values (whatsapp number, plan, ...) an agent prompt reads as {{context.<key>}} and Tools
     # send to n8n as callContext. Keys/values are validated by app/services/call_context.py::clean_custom_fields.

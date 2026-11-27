@@ -1,6 +1,7 @@
 """Outbound campaign rules: settings validation, calling window, retry/outcome handling, state machine,
 audience classification. Pure functions - no database, no phone. A live end-to-end run covers the engine."""
 
+import uuid
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -137,7 +138,10 @@ def test_state_machine(status, action, allowed):
 
 
 def _contact(**kw):
-    base = dict(phone="+919900000001", dnd_status="clear", consent_status="pending")
+    # tenant_id/pii_encrypted: classify_contact reads phone through app/services/contact_pii.py
+    # now (Contact PII encryption), which needs both on any contact-like object; plaintext
+    # (pii_encrypted=False) here since these tests aren't about that.
+    base = dict(tenant_id=uuid.uuid4(), pii_encrypted=False, phone="+919900000001", dnd_status="clear", consent_status="pending")
     base.update(kw)
     return SimpleNamespace(**base)
 

@@ -26,8 +26,11 @@ NO_TENANT = {
     "tenants",  # is the tenant
     "auth_identities",  # follow user_id
     "refresh_tokens",  # follow user_id
+    "password_reset_tokens",  # follow user_id
     "user_consents",  # follow user_id
     "developer_settings",  # platform key/value, unused
+    "pages",  # the platform-wide list of pages, shared by every tenant; only a migration changes it
+    "sub_pages",  # the platform-wide list of tabs and sub-pages, same
 }
 
 
@@ -58,7 +61,9 @@ def test_every_table_decides_about_tenant_id():
 
 
 def test_models_and_migrations_cover_the_same_tables(migration):
-    assert _tables_with_tenant_id() == set(migration.TENANT_TABLES) | {"users", "user_page_access", "resource_assignments"}
+    # Tables added after the first tenant migration carry tenant_id from the start (their own migration creates it).
+    later = {"tenant_storage_settings", "tenant_storage_consents", "sa_tenant_page_access"}  # the last one is the Super Admin's table, read only here
+    assert _tables_with_tenant_id() == set(migration.TENANT_TABLES) | {"users", "user_page_access", "resource_assignments"} | later
 
 
 def test_tenant_id_is_a_required_restricted_indexed_foreign_key(migration):
@@ -69,7 +74,7 @@ def test_tenant_id_is_a_required_restricted_indexed_foreign_key(migration):
         (fk,) = col.foreign_keys
         assert fk.target_fullname == "tenants.id", name
         assert fk.ondelete == "RESTRICT", name
-        assert tenant_model.DEFAULT_TENANT_SQL in str(col.server_default.arg), name
+        assert col.server_default is None, f"{name}.tenant_id must have no default tenant"
 
 
 def test_users_tenant_is_required_and_there_is_no_super_admin_role():
@@ -88,7 +93,8 @@ def test_migration_constants_match_the_models(migration):
     assert migration.DEFAULT_TENANT_ID == str(tenant_model.DEFAULT_TENANT_ID)
     assert migration.DEFAULT_TENANT_NAME == tenant_model.DEFAULT_TENANT_NAME
     assert migration.DEFAULT_TENANT_SLUG == tenant_model.DEFAULT_TENANT_SLUG
-    assert migration.DEFAULT_SQL == tenant_model.DEFAULT_TENANT_SQL
+    assert migration.DEFAULT_SQL == f"'{tenant_model.DEFAULT_TENANT_ID}'::uuid"
+    assert not hasattr(tenant_model, "DEFAULT_TENANT_SQL")  # nothing in the code can put a default back by accident
 
 
 def test_external_hh_tables_are_not_modelled_here(migration):
@@ -108,6 +114,21 @@ def test_migration_chain_has_a_single_head_after_the_previous_one(migration, mig
     assert migration3.down_revision == migration2.revision
     assert migration2.down_revision == migration.revision
     assert migration.down_revision == "f3d7b1a9c582"
+
+
+def test_super_admin_migrations_sit_on_our_head_in_one_chain_and_their_tables_are_not_modelled():
+    """The Super Admin backend shares this database and the same alembic_version table, so its two migrations live here
+    unchanged and the chain stays linear: d4b8e1f6a307 -> b5e2a8c1d647 -> b6f3a9d2e758. Their sa_* tables have no model."""
+    scripts = ScriptDirectory.from_config(Config(str(BACKEND / "alembic.ini")))
+    sessions, tickets = scripts.get_revision("b5e2a8c1d647"), scripts.get_revision("b6f3a9d2e758")
+    assert sessions.down_revision == "d4b8e1f6a307"
+    assert tickets.down_revision == "b5e2a8c1d647"
+    assert len(scripts.get_heads()) == 1
+    # Their tables have no model here, with ONE exception: sa_tenant_page_access, which this application only READS to know
+    # which pages the platform switched on for a company (app/models/access.py::TenantPageAccess).
+    assert [t for t in Base.metadata.tables if t.startswith("sa_")] == ["sa_tenant_page_access"]
+    env_source = (BACKEND / "alembic" / "env.py").read_text(encoding="utf-8")
+    assert '("hh_", "sa_")' in env_source  # autogenerate leaves both external families alone
 
 
 # ---------- page access, assignments, creator, one super admin ----------
@@ -140,3 +161,17 @@ def test_new_access_tables_are_strict():
     assert ("user_id", "page_key") in uniques
     uniques = {tuple(c.name for c in u.columns) for u in Base.metadata.tables["resource_assignments"].constraints if u.__class__.__name__ == "UniqueConstraint"}
     assert ("user_id", "resource_type", "resource_id") in uniques
+
+
+def test_the_drop_defaults_migration_covers_every_table_that_had_the_default():
+    drop = _load("drop_tenant_defaults_migration", BACKEND / "alembic" / "versions" / "d4b8e1f6a307_drop_tenant_id_defaults.py")
+    first = _load("tenants_migration_again", MIGRATION)
+    assert set(drop.TABLES) == set(first.TENANT_TABLES) | {"users"}
+    assert drop.KEEP_DEFAULT == set(first.EXTERNAL_TABLES)  # written by a separate service that sets no tenant
+    assert drop.DEFAULT_SQL == first.DEFAULT_SQL
+    assert drop.down_revision == "c5f1a7d93e28"
+
+
+def test_no_model_gives_tenant_id_a_default():
+    with_default = [name for name, t in Base.metadata.tables.items() if "tenant_id" in t.c and t.c.tenant_id.server_default is not None]
+    assert not with_default, f"tenant_id must have no default on: {with_default}"

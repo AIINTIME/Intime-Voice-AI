@@ -1,0 +1,257 @@
+"""Per-tenant storage: where a tenant's Knowledge Base files (AWS S3) and search data (Pinecone) live.
+
+Two modes (Settings > Database Setup):
+  * platform / "managed": the platform's own bucket and index (settings in app/config.py). The default.
+  * "custom": the tenant's own AWS bucket and Pinecone index, saved by an Admin.
+
+Rules this module enforces:
+  * Off by default (settings.tenant_storage_enabled). While off, nothing here changes any behaviour.
+  * A tenant in custom mode NEVER falls back to the platform storage. If its settings cannot be read, callers get
+    TenantStorageError and the upload or search fails loudly. Silently filing a customer's files in our bucket would
+    break the promise the customer chose.
+  * Only the Knowledge Base uses this. Call recordings, ticket attachments and the greeting cache stay on the platform
+    bucket (app/services/s3_storage.py).
+  * Secrets are encrypted (secret_box), never logged and never returned. Error messages carry codes, not values.
+"""
+
+import logging
+import re
+import threading
+import time
+import uuid
+from dataclasses import dataclass
+
+from sqlalchemy import select
+
+from app.config import settings
+from app.database import SessionLocal
+from app.models.tenant_storage import STORAGE_MODE_CUSTOM, TenantStorageSettings
+from app.services import secret_box
+
+logger = logging.getLogger("tenant_storage")
+
+# The exact words an Admin agrees to for managed storage. Stored with every consent row. Change the text, bump the version.
+CONSENT_VERSION = "2026-11-25"
+CONSENT_WORDING = (
+    "Hi & Hello will host our file storage and vector search on platform-managed infrastructure. "
+    "Our files and the vector data derived from them are stored and processed on infrastructure managed by Hi & Hello. "
+    "We do not need to provide AWS or Pinecone credentials. "
+    "We have the authority to share this data on behalf of our organization. "
+    "We can switch to our own AWS and Pinecone accounts later."
+)
+
+SECRET_FIELDS = ("aws_access_key_id", "aws_secret_access_key", "pinecone_api_key")
+
+_REGION_RE = re.compile(r"^[a-z]{2}(-[a-z]+)+-\d$")  # us-east-1, ap-south-1, us-gov-west-1
+_BUCKET_RE = re.compile(r"^[a-z0-9][a-z0-9.\-]{1,61}[a-z0-9]$")
+_INDEX_RE = re.compile(r"^[a-z0-9][a-z0-9\-]{0,44}$")
+_NAMESPACE_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,64}$")
+_PINECONE_HOST_SUFFIX = ".pinecone.io"
+
+
+class TenantStorageError(Exception):
+    """The tenant's own storage settings cannot be used. The message is safe to show to the user."""
+
+
+class InvalidStorageConfig(ValueError):
+    """A submitted value is not acceptable. The message is safe to show to the user."""
+
+
+@dataclass(frozen=True)
+class CustomStorage:
+    aws_region: str
+    s3_bucket: str
+    aws_access_key_id: str
+    aws_secret_access_key: str
+    pinecone_api_key: str
+    pinecone_host: str
+    pinecone_index_name: str
+    pinecone_namespace: str | None = None
+
+    def location(self) -> tuple:
+        """Where the data goes, without the secrets. Two settings with the same location store data in the same places."""
+        return ("custom", self.aws_region, self.s3_bucket, self.pinecone_host, self.pinecone_index_name, self.pinecone_namespace or "")
+
+
+PLATFORM_LOCATION = ("platform",)
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    ok: bool
+    message: str
+
+
+# ---------- validation ----------
+
+def normalise_pinecone_host(raw: str) -> str:
+    """Accepts `abc.svc.xyz.pinecone.io`, with or without https:// and a trailing slash. Only Pinecone's own domain is
+    allowed, so a customer cannot point our server at an internal address."""
+    host = (raw or "").strip()
+    host = re.sub(r"^https://", "", host, flags=re.IGNORECASE).rstrip("/")
+    if not host or "/" in host or ":" in host or " " in host:
+        raise InvalidStorageConfig("The Pinecone host must be a plain host name such as my-index-abc123.svc.aped-1234.pinecone.io.")
+    host = host.lower()
+    if not host.endswith(_PINECONE_HOST_SUFFIX):
+        raise InvalidStorageConfig("The Pinecone host must end with .pinecone.io.")
+    return host
+
+
+def validate_fields(*, aws_region: str, s3_bucket: str, pinecone_host: str, pinecone_index_name: str, pinecone_namespace: str | None) -> dict:
+    """Returns the cleaned non-secret fields, or raises InvalidStorageConfig."""
+    region = (aws_region or "").strip()
+    if not _REGION_RE.match(region):
+        raise InvalidStorageConfig("The AWS region looks wrong. Use a value such as ap-south-1.")
+    bucket = (s3_bucket or "").strip()
+    if not _BUCKET_RE.match(bucket) or ".." in bucket:
+        raise InvalidStorageConfig("The S3 bucket name looks wrong. Use 3 to 63 lower-case letters, digits, dots or hyphens.")
+    index_name = (pinecone_index_name or "").strip()
+    if not _INDEX_RE.match(index_name):
+        raise InvalidStorageConfig("The Pinecone index name looks wrong. Use lower-case letters, digits and hyphens.")
+    namespace = (pinecone_namespace or "").strip() or None
+    if namespace is not None and not _NAMESPACE_RE.match(namespace):
+        raise InvalidStorageConfig("The Pinecone namespace may use only letters, digits, dots, hyphens and underscores.")
+    return {
+        "aws_region": region,
+        "s3_bucket": bucket,
+        "pinecone_host": normalise_pinecone_host(pinecone_host),
+        "pinecone_index_name": index_name,
+        "pinecone_namespace": namespace,
+    }
+
+
+# ---------- live checks (used by the Test button and before Save) ----------
+
+def _s3_client(cfg: CustomStorage):
+    import boto3  # local import: keeps the module importable where boto3 is not needed
+
+    return boto3.client(
+        "s3",
+        region_name=cfg.aws_region,
+        aws_access_key_id=cfg.aws_access_key_id,
+        aws_secret_access_key=cfg.aws_secret_access_key,
+    )
+
+
+_AWS_CODE_MESSAGES = {
+    "InvalidAccessKeyId": "AWS does not recognise this access key ID.",
+    "SignatureDoesNotMatch": "The AWS secret access key does not match the access key ID.",
+    "NoSuchBucket": "This S3 bucket does not exist in AWS.",
+    "AccessDenied": "These AWS keys are not allowed to use this bucket. They need permission to put, get and delete objects.",
+    "AllAccessDisabled": "This AWS access has been disabled.",
+    "ExpiredToken": "These AWS credentials have expired.",
+    "301": "This bucket is in a different AWS region. Choose the bucket's own region.",
+    "PermanentRedirect": "This bucket is in a different AWS region. Choose the bucket's own region.",
+    "403": "These AWS keys are not allowed to use this bucket.",
+    "404": "This S3 bucket does not exist in AWS.",
+}
+
+
+def check_aws(cfg: CustomStorage) -> CheckResult:
+    """Really talks to AWS: finds the bucket, writes a tiny marker file, reads it back and deletes it."""
+    marker = f"hh-connection-check/{uuid.uuid4()}.txt"
+    client = None
+    try:
+        client = _s3_client(cfg)
+        client.head_bucket(Bucket=cfg.s3_bucket)
+        client.put_object(Bucket=cfg.s3_bucket, Key=marker, Body=b"Hi & Hello connection check")
+        client.get_object(Bucket=cfg.s3_bucket, Key=marker)["Body"].read()
+        client.delete_object(Bucket=cfg.s3_bucket, Key=marker)
+        return CheckResult(True, "Connected. A test file was written to the bucket and removed again.")
+    except Exception as exc:  # noqa: BLE001 - boto3 raises many types; we map the code and never echo values
+        code = ""
+        response = getattr(exc, "response", None)
+        if isinstance(response, dict):
+            code = str(response.get("Error", {}).get("Code", ""))
+        message = _AWS_CODE_MESSAGES.get(code)
+        logger.warning("TENANT_STORAGE_AWS_CHECK_FAILED code=%s type=%s", code or "-", type(exc).__name__)
+        if client is not None and not message:
+            return CheckResult(False, f"AWS refused the check ({code or type(exc).__name__}).")
+        return CheckResult(False, message or "Could not reach AWS. Check the region and your network.")
+
+
+def check_pinecone(cfg: CustomStorage) -> CheckResult:
+    """Really talks to Pinecone: the key works, the index exists with built-in embedding, and its text field matches ours."""
+    try:
+        from pinecone import Pinecone
+
+        client = Pinecone(api_key=cfg.pinecone_api_key)
+        index = client.describe_index(cfg.pinecone_index_name)
+        embed = getattr(index, "embed", None)
+        if embed is None:
+            return CheckResult(False, "This index has no built-in embedding model. Create it with integrated embedding (llama-text-embed-v2).")
+        text_field = (getattr(embed, "field_map", None) or {}).get("text")
+        if text_field != settings.pinecone_text_field:
+            return CheckResult(
+                False,
+                f"The index text field is '{text_field}', but Hi & Hello writes to '{settings.pinecone_text_field}'. Recreate the index with that text field.",
+            )
+        client.Index(host=cfg.pinecone_host).describe_index_stats()
+        return CheckResult(True, "Connected. The index uses built-in embedding and the text field matches.")
+    except Exception as exc:  # noqa: BLE001
+        status = getattr(exc, "status", None) or getattr(exc, "status_code", None)
+        logger.warning("TENANT_STORAGE_PINECONE_CHECK_FAILED status=%s type=%s", status or "-", type(exc).__name__)
+        if status in (401, 403):
+            return CheckResult(False, "Pinecone rejected this API key.")
+        if status == 404:
+            return CheckResult(False, "Pinecone could not find this index name.")
+        return CheckResult(False, "Could not reach Pinecone. Check the API key, index name and host.")
+
+
+# ---------- reading a tenant's settings (the hot path: every KB upload, search and delete) ----------
+
+_cache: dict[uuid.UUID, tuple[float, CustomStorage | None]] = {}
+_cache_lock = threading.Lock()
+
+
+def invalidate(tenant_id: uuid.UUID | None = None) -> None:
+    with _cache_lock:
+        if tenant_id is None:
+            _cache.clear()
+        else:
+            _cache.pop(tenant_id, None)
+
+
+def to_custom_storage(row: TenantStorageSettings) -> CustomStorage:
+    """Builds the usable settings from a row. Raises TenantStorageError if the secrets cannot be read."""
+    try:
+        secrets = secret_box.decrypt_json(row.secrets_enc)
+    except secret_box.SecretBoxError as exc:
+        raise TenantStorageError(
+            "This organisation's own storage settings cannot be read. An Admin must open Settings > Database Setup and save them again."
+        ) from exc
+    needed = (row.aws_region, row.s3_bucket, row.pinecone_host, row.pinecone_index_name, *(secrets.get(k) for k in SECRET_FIELDS))
+    if not all(needed):
+        raise TenantStorageError("This organisation's own storage settings are incomplete. An Admin must save them again in Settings > Database Setup.")
+    return CustomStorage(
+        aws_region=row.aws_region,
+        s3_bucket=row.s3_bucket,
+        aws_access_key_id=secrets["aws_access_key_id"],
+        aws_secret_access_key=secrets["aws_secret_access_key"],
+        pinecone_api_key=secrets["pinecone_api_key"],
+        pinecone_host=row.pinecone_host,
+        pinecone_index_name=row.pinecone_index_name,
+        pinecone_namespace=row.pinecone_namespace,
+    )
+
+
+def get_custom_storage(tenant_id: uuid.UUID | None) -> CustomStorage | None:
+    """The tenant's own storage, or None to use the platform's. Raises TenantStorageError if the tenant chose its own
+    storage but it cannot be read (never a silent fallback)."""
+    if tenant_id is None or not settings.tenant_storage_enabled:
+        return None
+    now = time.monotonic()
+    with _cache_lock:
+        hit = _cache.get(tenant_id)
+        if hit and hit[0] > now:
+            return hit[1]
+    db = SessionLocal()
+    try:
+        # Filtered by tenant explicitly: this session is not bound to a tenant (background code, the voice worker).
+        row = db.scalar(select(TenantStorageSettings).where(TenantStorageSettings.tenant_id == tenant_id))
+        value = to_custom_storage(row) if row is not None and row.mode == STORAGE_MODE_CUSTOM else None
+    finally:
+        db.close()
+    with _cache_lock:
+        _cache[tenant_id] = (now + max(0, settings.tenant_storage_cache_seconds), value)
+    return value

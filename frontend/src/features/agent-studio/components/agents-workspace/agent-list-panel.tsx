@@ -12,6 +12,7 @@ import { clients } from "@mock/calls/calls";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
 import { PageLoader } from "@/components/ui/loader";
+import { EditOnly } from "@/lib/auth/use-access";
 
 type StatusFilter = "all" | AgentStatus;
 
@@ -158,14 +159,16 @@ export function AgentListPanel() {
           <h2 className="text-[17px] font-bold tracking-[-0.015em] text-ink">
             {t("agentStudio.agents.list.panelTitle", "All Agents")}
           </h2>
-          <Link
-            href="/agent-studio/agents/new"
-            aria-label={t("agentStudio.agents.list.newAgent", "New Agent")}
-            title={t("agentStudio.agents.list.newAgent", "New Agent")}
-            className="flex h-9 w-9 items-center justify-center rounded-[11px] border border-white/35 bg-gradient-accent text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all hover:-translate-y-px hover:brightness-105 active:scale-95"
-          >
-            <Plus size={18} />
-          </Link>
+          <EditOnly sub="agent_studio.agents">
+            <Link
+              href="/agent-studio/agents/new"
+              aria-label={t("agentStudio.agents.list.newAgent", "New Agent")}
+              title={t("agentStudio.agents.list.newAgent", "New Agent")}
+              className="flex h-9 w-9 items-center justify-center rounded-[11px] border border-white/35 bg-gradient-accent text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all hover:-translate-y-px hover:brightness-105 active:scale-95"
+            >
+              <Plus size={18} />
+            </Link>
+          </EditOnly>
         </div>
 
         <label className="glass-pill flex h-[42px] items-center gap-2.5 rounded-2xl px-3 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
@@ -270,7 +273,9 @@ export function AgentListPanel() {
                     </span>
                   </Link>
                   <AgentStatusPill status={a.status} />
-                  <RowMenu agent={a} onStatus={(s) => changeStatus(a, s)} onDelete={() => remove(a)} />
+                  <EditOnly sub="agent_studio.agents">
+                    <RowMenu agent={a} onStatus={(s) => changeStatus(a, s)} onDelete={() => remove(a)} />
+                  </EditOnly>
                 </div>
               </li>
             );

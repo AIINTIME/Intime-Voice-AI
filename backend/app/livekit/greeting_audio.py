@@ -5,7 +5,8 @@ callee hears a ~1 s gap ("Hello? Hello?"). This module:
   * synthesizes the greeting with the agent's OWN TTS (same provider, voice, pinned model and
     tuning as a live call) into audio frames ahead of time;
   * caches STATIC greetings (inbound, fixed `welcome_message`, no {{variables}}) as WAV in the
-    private S3 bucket under `voiceai-greeting-cache/`, with a small in-process LRU in front;
+    private S3 bucket under `voiceai-greeting-cache/`, with a shared Redis tier and a small
+    in-process LRU in front (lookup order: LRU, Redis, S3);
   * for OUTBOUND calls, starts synthesis the moment the worker job begins (the phone is still
     ringing) so it is ready when the callee answers;
   * exposes `wait_for_callee_answer` so the greeting plays on answer, not into a ringing line.
@@ -21,6 +22,7 @@ import asyncio
 import hashlib
 import io
 import logging
+import time
 import wave
 from collections import OrderedDict
 from collections.abc import AsyncIterator
@@ -160,21 +162,94 @@ def _lru_put(key: str, data: bytes) -> None:
         _lru.popitem(last=False)
 
 
+# --- Shared Redis tier (between the in-process LRU and S3) -------------------------------------
+# One worker process's LRU is invisible to the others, so after a restart or on a second worker the first call
+# fell through to S3. Redis is the shared middle tier. It is strictly optional and fails open: a short timeout on
+# every command, and a cool-down after a failure so a dead Redis costs one slow attempt, not one per call.
+_redis_client = None
+_redis_down_until = 0.0
+_REDIS_COOLDOWN_S = 60.0
+
+
+def _redis_key(key: str) -> str:
+    return f"{settings.greeting_redis_prefix}:{key}"
+
+
+def _get_redis():
+    """The shared async Redis client, or None when the tier is off or cooling down after a failure."""
+    global _redis_client
+    if not settings.greeting_redis_cache_enabled or not settings.redis_url:
+        return None
+    if time.monotonic() < _redis_down_until:
+        return None
+    if _redis_client is None:
+        import redis.asyncio as aioredis
+
+        _redis_client = aioredis.from_url(
+            settings.redis_url,
+            socket_connect_timeout=settings.greeting_redis_timeout_s,
+            socket_timeout=settings.greeting_redis_timeout_s,
+        )
+    return _redis_client
+
+
+def _redis_failed(op: str) -> None:
+    global _redis_client, _redis_down_until
+    _redis_client = None  # rebuilt on the next attempt after the cool-down
+    _redis_down_until = time.monotonic() + _REDIS_COOLDOWN_S
+    logger.warning("LIVEKIT_GREETING_REDIS_UNAVAILABLE op=%s — skipping the Redis tier for %.0fs", op, _REDIS_COOLDOWN_S)
+
+
+async def _redis_get(key: str) -> bytes | None:
+    client = _get_redis()
+    if client is None:
+        return None
+    try:
+        return await asyncio.wait_for(client.get(_redis_key(key)), timeout=settings.greeting_redis_timeout_s)
+    except Exception:
+        _redis_failed("get")
+        return None
+
+
+async def _redis_put(key: str, data: bytes) -> None:
+    client = _get_redis()
+    if client is None:
+        return
+    if len(data) > settings.greeting_redis_max_bytes:
+        logger.info("LIVEKIT_GREETING_REDIS_SKIPPED_TOO_LARGE bytes=%d", len(data))
+        return
+    try:
+        await asyncio.wait_for(
+            client.set(_redis_key(key), data, ex=settings.greeting_redis_ttl_s),
+            timeout=settings.greeting_redis_timeout_s,
+        )
+    except Exception:
+        _redis_failed("set")
+
+
 async def get_cached_wav(key: str) -> bytes | None:
-    """In-process LRU first, then S3 (off the event loop). None on miss or any error."""
+    """In-process LRU, then Redis, then S3 (off the event loop). None on miss or any error. A hit in a
+    lower tier is copied into the tiers above it."""
     data = _lru_get(key)
     if data is not None:
+        return data
+    data = await _redis_get(key)
+    if data:
+        logger.info("LIVEKIT_GREETING_REDIS_HIT")
+        _lru_put(key, data)
         return data
     if not s3_storage.is_configured():
         return None
     data = await asyncio.to_thread(s3_storage.get_greeting_audio, s3_storage.greeting_cache_object_key(key))
     if data:
         _lru_put(key, data)
+        await _redis_put(key, data)
     return data
 
 
 async def store_cached_wav(key: str, data: bytes) -> None:
     _lru_put(key, data)
+    await _redis_put(key, data)
     if s3_storage.is_configured():
         await asyncio.to_thread(s3_storage.put_greeting_audio, s3_storage.greeting_cache_object_key(key), data)
 

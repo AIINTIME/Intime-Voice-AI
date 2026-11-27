@@ -23,7 +23,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
-from app.mcp_server.groups import find_active_connection, touch_last_used, valid_groups
+from app.mcp_server.groups import find_active_connection, find_connection, touch_last_used, valid_groups
 from app.services import public_data
 from app.services.api_keys import write_audit
 from app.tenant_guard import bind_session
@@ -91,8 +91,15 @@ async def _run(group: str, tool: str, ctx: Context | None, fn: Callable[[Session
         try:
             conn = find_active_connection(db, token) if token else None
             if conn is None:
-                write_audit(db, actor_type="mcp", actor_id=None, label=client, action=tool, status="denied", detail="connection revoked or unknown")
-                db.commit()
+                # A refused call is recorded under the company the token belonged to (a revoked connection). A token nobody
+                # ever issued belongs to no company, so there is no company to file a row under: it is only logged.
+                owner = find_connection(db, token) if token else None
+                if owner is not None:
+                    bind_session(db, owner.tenant_id)
+                    write_audit(db, actor_type="mcp", actor_id=str(owner.id), label=f"{owner.name} · {client}", action=tool, status="denied", detail="connection revoked")
+                    db.commit()
+                else:
+                    logger.warning("MCP_UNKNOWN_TOKEN client=%s tool=%s", client, tool)
                 raise ValueError("This MCP connection is no longer valid. Create a new one in Developers → MCP.")
             bind_session(db, conn.tenant_id)  # the tool reads only this connection's tenant (app/tenant_guard.py)
             label = f"{conn.name} · {client}"

@@ -18,7 +18,9 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.database import get_db  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models.access import PAGE_KEYS, UserPageAccess  # noqa: E402
+from app.models.access import PAGE_KEYS, Page, SubPage, UserPageAccess  # noqa: E402
+from app.services.catalogue import seed_catalogue  # noqa: E402
+from app.models.access import TenantPageAccess  # noqa: E402
 from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
 from app.models.user import AuthIdentity, RefreshToken, User  # noqa: E402
 from app.services import auth as svc  # noqa: E402
@@ -66,7 +68,7 @@ def env():
 
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     md = MetaData()
-    for table in (Tenant.__table__, User.__table__, UserPageAccess.__table__, ResourceAssignment.__table__, AuthIdentity.__table__, RefreshToken.__table__):
+    for table in (Tenant.__table__, User.__table__, Page.__table__, TenantPageAccess.__table__, SubPage.__table__, UserPageAccess.__table__, ResourceAssignment.__table__, AuthIdentity.__table__, RefreshToken.__table__):
         copy = table.to_metadata(md)
         for col in copy.columns:
             if col.server_default is not None:
@@ -79,6 +81,7 @@ def env():
     maker = sessionmaker(bind=engine)
 
     with maker() as s:
+        seed_catalogue(s)
         s.add(Tenant(id=DEFAULT_TENANT_ID, name="Intime IT Services", slug="intime-it-services", status="active"))
         s.add(Tenant(id=OTHER, name="Acme Corp", slug="acme-corp", status="active"))
         s.commit()
@@ -142,6 +145,36 @@ def test_create_a_user_is_always_a_user_in_the_admins_tenant_with_the_chosen_pag
 def test_create_refuses_bad_input(env, body, status):
     client, h, _, _ = env
     assert client.post("/api/users", json=body, headers=h["admin"]).status_code == status
+
+
+def test_create_a_user_emails_them_the_tenants_name_and_a_login_link(env, monkeypatch):
+    from app.routers import users as users_router
+
+    client, h, _, _ = env
+    sent = []
+    monkeypatch.setattr(users_router.email_service, "send_new_account_email", lambda **kw: sent.append(kw) or True)
+
+    r = client.post("/api/users", json={"name": "Cara", "email": "cara@x.com", "password": PW}, headers=h["admin"])
+
+    assert r.status_code == 201
+    assert len(sent) == 1
+    assert sent[0]["to_email"] == "cara@x.com" and sent[0]["to_name"] == "Cara" and sent[0]["tenant_name"] == "Intime IT Services"
+
+
+def test_a_failed_email_send_does_not_undo_an_already_created_account(env, monkeypatch):
+    """email_service.send_email's own contract is "never raises, returns False on failure"
+    (app/services/email_service.py) — this proves the account creation itself doesn't depend on
+    that return value: the Admin still has the password to hand over directly either way."""
+    from app.routers import users as users_router
+
+    client, h, _, maker = env
+    monkeypatch.setattr(users_router.email_service, "send_new_account_email", lambda **kw: False)
+
+    r = client.post("/api/users", json={"name": "Dev", "email": "dev@x.com", "password": PW}, headers=h["admin"])
+
+    assert r.status_code == 201
+    with maker() as s:
+        assert s.scalar(select(User.id).where(User.email == "dev@x.com")) is not None
 
 
 def test_pages_are_replaced_as_a_set_and_show_in_me(env):

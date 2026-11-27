@@ -1,6 +1,20 @@
 import { API_BASE_URL } from "@/lib/api/base-url";
 import { getAccessToken, refreshSession } from "@/lib/auth/session";
 
+/** Sent on `window` when the server refuses a request because the company's Admin has not accepted the agreement. */
+export const CONSENT_REQUIRED_EVENT = "hh:consent-required";
+
+function announceIfConsentRequired(res: Response): void {
+  if (res.status !== 403 || typeof window === "undefined") return;
+  res
+    .clone()
+    .json()
+    .then((body: { detail?: { code?: string } }) => {
+      if (body?.detail?.code === "consent_required") window.dispatchEvent(new Event(CONSENT_REQUIRED_EVENT));
+    })
+    .catch(() => undefined); // not JSON: an ordinary 403
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -24,6 +38,7 @@ export async function authFetch(url: string, init: RequestInit = {}): Promise<Re
     const fresh = await refreshSession();
     if (fresh) res = await send(fresh.accessToken);
   }
+  announceIfConsentRequired(res);
   return res;
 }
 
@@ -45,6 +60,19 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
 /** Absolute backend URL for a path — for plain links (e.g. an attachment download opened in a new tab). */
 export function apiUrl(path: string): string {
   return `${API_BASE_URL}${path}`;
+}
+
+/** Fetches a file response and returns a `blob:` object URL for it — for in-page playback (an
+ *  `<audio>`/wavesurfer.js source) of an endpoint that needs the Authorization header, which a
+ *  bare `<audio src>`/`<a href>` can never send. The caller must `URL.revokeObjectURL(...)` it
+ *  (e.g. on unmount) once done, or the blob leaks for the life of the page. */
+export async function apiBlobUrl(path: string): Promise<string> {
+  const res = await authFetch(`${API_BASE_URL}${path}`);
+  if (!res.ok) {
+    throw new ApiError(res.status, await res.text());
+  }
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
 }
 
 /** multipart/form-data POST (file uploads). Deliberately sets NO Content-Type: the browser must add it

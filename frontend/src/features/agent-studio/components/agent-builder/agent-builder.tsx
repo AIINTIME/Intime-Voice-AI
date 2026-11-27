@@ -18,7 +18,8 @@ import {
   type AgentStatus,
   type AgentVersionSummary,
 } from "@/features/agent-studio/api/agents";
-import { AgentStatusDropdown } from "@/features/agent-studio/components/badges";
+import { AgentStatusDropdown, AgentStatusPill } from "@/features/agent-studio/components/badges";
+import { ReadOnlyScope, useCanEdit } from "@/lib/auth/use-access";
 import { BlueButton } from "@/features/agent-studio/components/agent-studio-shell";
 import { CategoryBadge, CategorySelect } from "@/features/agent-studio/components/category-picker";
 import { findCategory, tintStyles } from "@mock/agent-studio/categories";
@@ -76,6 +77,8 @@ export function AgentBuilder({
   const router = useRouter();
   const agentList = useAgentListToggle();
   const isCreate = mode === "create";
+  // View access: the agent is shown read-only and nothing may write, run or publish.
+  const canEdit = useCanEdit("agent_studio.agents");
   const [agent, setAgent] = useState<Agent>(initialAgent);
   // Last state the server confirmed. In create mode this starts as the pristine draft, so an
   // untouched builder is not considered dirty.
@@ -126,7 +129,7 @@ export function AgentBuilder({
     setAgent((prev) => ({ ...prev, ...patch }));
   }
 
-  const dirty = hasUnsavedChanges(agent, savedAgent);
+  const dirty = canEdit && hasUnsavedChanges(agent, savedAgent);
 
   // Surface autosave progress in the page header (beside the section tabs).
   const reportSaveState = useSaveStateReporter();
@@ -162,7 +165,7 @@ export function AgentBuilder({
   // Replaces the old explicit "Save" button — builder edits always persist to the draft row,
   // but never affect a live call until Publish snapshots them into a new version.
   useEffect(() => {
-    if (!dirty || missingField) return;
+    if (!canEdit || !dirty || missingField) return;
     const timeout = setTimeout(async () => {
       setSaving(true);
       setSaveError(null);
@@ -187,7 +190,7 @@ export function AgentBuilder({
     }, 700);
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agent, dirty, missingField, isCreate]);
+  }, [agent, dirty, missingField, isCreate, canEdit]);
 
   // Catches reloads and tab closes. Next's App Router has no supported hook for blocking soft
   // in-app navigation, so the header's "Unsaved changes" indicator covers that case.
@@ -326,7 +329,8 @@ export function AgentBuilder({
               </button>
             )}
             {/* Status is a server-side field, so it only applies once the agent exists. */}
-            {onStatusChange && !isCreate && <AgentStatusDropdown status={agent.status} onChange={onStatusChange} />}
+            {onStatusChange && !isCreate &&
+              (canEdit ? <AgentStatusDropdown status={agent.status} onChange={onStatusChange} /> : <AgentStatusPill status={agent.status} />)}
           </div>
 
           {/* Category — a dropdown while editing, a coloured badge otherwise */}
@@ -346,6 +350,7 @@ export function AgentBuilder({
               onSelect={setSelectedVersion}
             />
           )}
+          {canEdit && (<>
           <BlueButton
             variant="outline"
             className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px]"
@@ -406,6 +411,7 @@ export function AgentBuilder({
                   }
             }
           />
+          </>)}
         </div>
       </div>
 
@@ -419,7 +425,7 @@ export function AgentBuilder({
               {selectedVersionSummary.notes || t("agentStudio.builder.versionNoNotes", "No notes for this version.")}
             </p>
           </div>
-          {!selectedVersionSummary.isLive && (
+          {canEdit && !selectedVersionSummary.isLive && (
             <button
               onClick={() => handleRevert(selectedVersionSummary.versionNumber)}
               disabled={reverting}
@@ -454,6 +460,7 @@ export function AgentBuilder({
 
       {/* Inner content region — the scroll region for every tab, Basic Settings included (its prompt box keeps its own scrollbar for very long prompts) */}
       <div className="builder-scope scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+        <ReadOnlyScope sub="agent_studio.agents">
         {activeTab === "Basic Settings" && <BasicSettingsTab agent={agent} onChange={patchAgent} />}
         {activeTab === "Voice & Models" && <VoiceModelsTab agent={agent} onChange={patchAgent} />}
         {activeTab === "Tools" &&
@@ -477,9 +484,10 @@ export function AgentBuilder({
           ) : (
             <AdvancedAnalyticsTab agentId={agent.id} agent={agent} onChange={patchAgent} />
           ))}
+        </ReadOnlyScope>
       </div>
 
-      {showPublishModal && (
+      {canEdit && showPublishModal && (
         <CreateVersionModal
           onCancel={() => {
             setShowPublishModal(false);
@@ -491,7 +499,7 @@ export function AgentBuilder({
         />
       )}
 
-      {showTestAgent && <TestAgentModal agentId={agent.id} onClose={() => setShowTestAgent(false)} />}
+      {canEdit && showTestAgent && <TestAgentModal agentId={agent.id} onClose={() => setShowTestAgent(false)} />}
     </div>
   );
 }

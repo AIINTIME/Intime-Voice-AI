@@ -8,15 +8,18 @@ from app.services import s3_storage
 logger = logging.getLogger("storage")
 
 
-def save_kb_document(document_id: uuid.UUID, filename: str, data: bytes) -> str:
+def save_kb_document(document_id: uuid.UUID, filename: str, data: bytes, tenant_id: uuid.UUID | None = None) -> str:
     """Uploads to the shared S3 bucket when configured (under its own voiceai-kb-documents/
     prefix — see s3_storage.py's module docstring for why this bucket has more than one tenant),
     returning the S3 object key as storage_url. Falls back to local disk only when S3 credentials
     aren't set (e.g. local dev without AWS creds) — not expected to trigger in any environment
-    where S3 is actually configured."""
-    if s3_storage.is_configured():
+    where S3 is actually configured.
+
+    A tenant that chose its own AWS bucket (Settings > Database Setup) always uses it, and never the local disk
+    fallback: its files must not end up anywhere it did not choose."""
+    if s3_storage.kb_uses_tenant_storage(tenant_id) or s3_storage.is_configured():
         object_key = s3_storage.kb_document_object_key(document_id, filename)
-        s3_storage.upload_kb_document(object_key, data)
+        s3_storage.upload_kb_document(object_key, data, tenant_id=tenant_id)
         return object_key
 
     kb_dir = Path(settings.storage_dir) / "kb"
@@ -57,7 +60,7 @@ def delete_ticket_attachment(storage_key: str) -> None:
         logger.exception("TICKET_ATTACHMENT_LOCAL_DELETE_FAILED path=%s", storage_key)
 
 
-def delete_kb_document(storage_url: str) -> None:
+def delete_kb_document(storage_url: str, tenant_id: uuid.UUID | None = None) -> None:
     """Best-effort cleanup of whatever save_kb_document above actually wrote — an S3 object if
     storage_url is one of this app's own KB-document keys (distinguished by its prefix, not by
     today's config state, so a document saved under one backend still deletes correctly even if
@@ -67,7 +70,7 @@ def delete_kb_document(storage_url: str) -> None:
     if not storage_url:
         return
     if storage_url.startswith(f"{settings.s3_kb_documents_prefix}/"):
-        s3_storage.delete_kb_object(storage_url)
+        s3_storage.delete_kb_object(storage_url, tenant_id=tenant_id)
         return
     try:
         Path(storage_url).unlink(missing_ok=True)

@@ -23,6 +23,7 @@ import contextlib
 import json
 import logging
 import re
+import time
 import uuid
 from datetime import datetime, timezone
 
@@ -46,12 +47,13 @@ from app.livekit.agent_session import (
 )
 from app.livekit import greeting_audio
 from app.livekit.call_finalizer import finalize_livekit_call
+from app.livekit.llm_cache_stats import LlmCacheStats
 from app.models.agent import Agent as AgentModel
 from app.models.agent_routing_rule import AgentRoutingRule
 from app.models.call import Call
 from app.models.contact import Contact
 from app.models.phone_number import PhoneNumber
-from app.services import agent_versions
+from app.services import agent_versions, contact_pii
 from app.services.livekit_dispatch import start_call_recording, stop_call_recording
 from app.services.prompt_context import get_agent_kb_collection_ids
 from app.services.s3_storage import recording_object_key as s3_recording_object_key
@@ -160,24 +162,37 @@ def _find_contact_by_phone(db, caller_phone: str | None, tenant_id: uuid.UUID | 
     case — both sides use E.164), then falls back to comparing the last 10 digits so small
     formatting differences (missing "+", a different/missing country code) don't hide a real
     match. Returns None (not a KeyError/exception) for no match or no caller_phone at all — an
-    unrecognized inbound caller is a completely normal, expected case, not an error."""
+    unrecognized inbound caller is a completely normal, expected case, not an error.
+
+    pii_encrypted contacts can't be matched by an indexed SQL predicate (their phone column is
+    ciphertext) — those are decrypted and compared in Python instead, but only that (normally
+    small, growing only as rows are individually edited) subset, not every contact. This file's
+    own docstrings document how latency-sensitive call setup is (a 2050ms freeze was a real
+    production incident), so the fast, indexed path for plain-text contacts — the overwhelming
+    majority, at least for a long while after this shipped — stays exactly as it was."""
     if not caller_phone:
         return None
     # Only the contacts of the tenant that owns the number the caller dialed: a caller to one company must never be matched
     # (and greeted by name) from another company's contact list.
     in_tenant = [Contact.tenant_id == tenant_id] if tenant_id is not None else []
-    exact = db.query(Contact).filter(Contact.phone == caller_phone, Contact.deleted_at.is_(None), *in_tenant).first()
+    base = db.query(Contact).filter(Contact.deleted_at.is_(None), *in_tenant)
+
+    exact = base.filter(Contact.pii_encrypted.is_(False), Contact.phone == caller_phone).first()
     if exact:
         return exact
+
     digits = re.sub(r"\D", "", caller_phone)
-    if len(digits) < 10:
-        return None
-    last10 = digits[-10:]
-    return (
-        db.query(Contact)
-        .filter(Contact.phone.like(f"%{last10}"), Contact.deleted_at.is_(None), *in_tenant)
-        .first()
-    )
+    last10 = digits[-10:] if len(digits) >= 10 else None
+    if last10:
+        suffix_match = base.filter(Contact.pii_encrypted.is_(False), Contact.phone.like(f"%{last10}")).first()
+        if suffix_match:
+            return suffix_match
+
+    for contact in base.filter(Contact.pii_encrypted.is_(True)).all():
+        plain = contact_pii.plain_phone(contact)
+        if plain == caller_phone or (last10 and plain and plain.endswith(last10)):
+            return contact
+    return None
 
 
 def _create_inbound_call(db, routing_rule_id: uuid.UUID, caller_phone: str | None) -> tuple[uuid.UUID, AgentModel] | None:
@@ -217,7 +232,7 @@ def _create_inbound_call(db, routing_rule_id: uuid.UUID, caller_phone: str | Non
     db.refresh(call)
     logger.info(
         "[call=%s] LIVEKIT_INBOUND_CALL_CREATED phone=%s agent=%s caller=%s contact=%s",
-        call.id, phone.number, agent_row.name, caller_phone, contact.name if contact else None,
+        call.id, phone.number, agent_row.name, caller_phone, contact_pii.plain_name(contact) if contact else None,
     )
     return call.id, agent_row
 
@@ -253,8 +268,8 @@ def _resolve_call_setup(
             # own ad_hoc_caller_name/ad_hoc_caller_phone for Bulk Call from CSV rows, which
             # deliberately have no Contact (contact_id stays None by design).
             contact = db.get(Contact, call.contact_id) if call and call.contact_id else None
-            caller_phone = contact.phone if contact else (call.ad_hoc_caller_phone if call else None)
-            caller_name = contact.name if contact else (call.ad_hoc_caller_name if call else None)
+            caller_phone = contact_pii.plain_phone(contact) if contact else (call.ad_hoc_caller_phone if call else None)
+            caller_name = contact_pii.plain_name(contact) if contact else (call.ad_hoc_caller_name if call else None)
         else:
             # No pre-existing Call row — either a real-time voice test session (browser, no
             # phone/SIP leg) or a real inbound call. Tried first since both are resolved purely
@@ -322,11 +337,15 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         background_audio = None
         recording_egress_id: str | None = None
         recording_object_key: str | None = None
+        cache_stats = None  # cached-token logging (app/livekit/llm_cache_stats.py), created below when switched on
         try:
             session = build_session(agent_row, ctx.proc.userdata["vad"])
             # events_log skipped for test sessions (no Call row to store it on) — same
             # "test the voice, don't bother persisting" posture as recording/finalize below.
-            attach_call_diagnostics(session, call_id, events_log=None if is_test else events_log)
+            diag_t0 = time.monotonic()  # same clock origin as the call's events_log (attach_call_diagnostics starts it here)
+            if settings.llm_cache_logging_enabled:
+                cache_stats = LlmCacheStats()
+            attach_call_diagnostics(session, call_id, events_log=None if is_test else events_log, cache_stats=cache_stats)
             kb_collection_ids = await asyncio.to_thread(get_agent_kb_collection_ids, agent_row.id)
             # build_agent() itself runs a real, synchronous DB query when the agent has any
             # Tools-tab webhook tools attached (agent_session.py::build_custom_tools) — same
@@ -444,12 +463,27 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                 with contextlib.suppress(Exception):
                     await background_audio.aclose()
             with contextlib.suppress(Exception):  # blended routing: one summary line per call (never affects the call)
-                from app.livekit import model_router
+                from app.livekit import escalation as escalation_mod, model_router
 
                 router = model_router.find_router(session.llm)
                 line = model_router.summary_line(call_id, router) if router is not None else None
                 if line:
                     logger.info(line)
+                # Struggle signals (shadow): one summary line, and the decisions added to the call's audit trail.
+                # Signal names and numbers only, never the caller's words.
+                esc_state = getattr(agent, "escalation", None)
+                if esc_state is not None and esc_state.history:
+                    logger.info("[call=%s] LIVEKIT_ESCALATION_SUMMARY %s", call_id, escalation_mod.summary_fragment(esc_state))
+                if not is_test:
+                    new_id = lambda: f"evt_{uuid.uuid4().hex[:12]}"  # noqa: E731 (same id shape as agent_session._new_event_id)
+                    if router is not None and router.decisions:
+                        events_log.extend(model_router.audit_events(router, diag_t0, new_id))
+                    if esc_state is not None and esc_state.history:
+                        events_log.extend(escalation_mod.audit_events(esc_state, diag_t0, new_id))
+            with contextlib.suppress(Exception):  # cached-token summary: one line per model, then a total (never affects the call)
+                if cache_stats is not None:
+                    for line in cache_stats.summary_lines(call_id):
+                        logger.info(line)
             if recording_egress_id is not None:
                 with contextlib.suppress(Exception):
                     await stop_call_recording(recording_egress_id, call_id)
