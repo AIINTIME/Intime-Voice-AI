@@ -360,6 +360,9 @@ class Settings(BaseSettings):
     # Per agent (agents.guard_mode column): off | shadow | on. Shadow only LOGS what the guards would block and changes nothing; on
     # blocks. This is the master switch: false forces every agent to "off" without touching the database (kill switch).
     guard_enabled: bool = True
+    # Optional code-level mode for EVERY agent. Empty (default) = each agent uses its own agents.guard_mode. off | shadow | on forces
+    # that mode for all agents without touching the database. guard_enabled=false still wins. An invalid value is ignored (logged).
+    guard_mode_override: str = ""
     # Tool guard: a write tool needs the caller's clean yes to that exact action. The reservation of an action in flight expires
     # after this many seconds (so a worker that died mid-call cannot block a retry for long); a finished action is remembered
     # for the second number of seconds (a duplicate inside that time is blocked).

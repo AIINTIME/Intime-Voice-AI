@@ -11,6 +11,7 @@ Tool results never touch allowed_tools or the confirmation fields. Only our own 
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any, Iterable
 
@@ -20,12 +21,20 @@ from app.guard.evidence import Evidence
 
 MODES = ("off", "shadow", "on")
 
+logger = logging.getLogger(__name__)
+
 
 def effective_guard_mode(mode: str | None) -> str:
-    """The mode really used: the agent's setting, unless the master switch is off or the value is unknown."""
-    if not settings.guard_enabled or mode not in MODES:
+    """The mode really used. Order: the master switch (guard_enabled=false forces off), then guard_mode_override (forces one mode for
+    every agent), then the agent's own setting. An unknown agent value means off. An invalid override is ignored and logged."""
+    if not settings.guard_enabled:
         return "off"
-    return mode
+    forced = (settings.guard_mode_override or "").strip().lower()
+    if forced in MODES:
+        return forced
+    if forced:
+        logger.warning("GUARD_MODE_OVERRIDE is not one of off, shadow, on; ignored")
+    return mode if mode in MODES else "off"
 
 
 def _csv(value: str) -> list[str]:

@@ -56,7 +56,7 @@ class AgentBase(CamelModel):
     # Blended model routing: off | shadow | on (see app/livekit/model_router.py)
     llm_routing_mode: RoutingMode = "off"
     # H19 tool guard and price guard: off | shadow | on (see app/guard/)
-    guard_mode: GuardMode = "off"
+    guard_mode: GuardMode = "on"
 
     # STT tab
     stt_primary: str | None = None

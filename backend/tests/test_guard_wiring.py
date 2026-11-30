@@ -349,7 +349,7 @@ def test_models_have_the_two_columns():
     from app.models.tool import Tool
 
     assert "guard_mode" in Agent.__table__.c and "requires_confirmation" in Tool.__table__.c
-    assert Agent.__table__.c.guard_mode.server_default.arg == "off"
+    assert Agent.__table__.c.guard_mode.server_default.arg == "on"
     assert Tool.__table__.c.requires_confirmation.nullable is False
 
 

@@ -274,7 +274,55 @@ def test_effective_guard_mode(monkeypatch):
     from app.config import settings
 
     monkeypatch.setattr(settings, "guard_enabled", True)
+    monkeypatch.setattr(settings, "guard_mode_override", "")
     assert effective_guard_mode("on") == "on" and effective_guard_mode("shadow") == "shadow"
     assert effective_guard_mode("off") == "off" and effective_guard_mode("nonsense") == "off" and effective_guard_mode(None) == "off"
     monkeypatch.setattr(settings, "guard_enabled", False)
     assert effective_guard_mode("on") == "off"
+
+
+def test_override_forces_every_agent_to_that_mode(monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "guard_enabled", True)
+    for forced in ("off", "shadow", "on"):
+        monkeypatch.setattr(settings, "guard_mode_override", forced)
+        for agent_value in ("off", "shadow", "on", "nonsense", None):
+            assert effective_guard_mode(agent_value) == forced
+
+
+def test_override_is_case_and_space_tolerant(monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "guard_enabled", True)
+    monkeypatch.setattr(settings, "guard_mode_override", "  Shadow ")
+    assert effective_guard_mode("on") == "shadow"
+
+
+def test_kill_switch_beats_the_override(monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "guard_enabled", False)
+    monkeypatch.setattr(settings, "guard_mode_override", "on")
+    assert effective_guard_mode("on") == "off"
+
+
+def test_empty_override_uses_the_agents_own_value(monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "guard_enabled", True)
+    monkeypatch.setattr(settings, "guard_mode_override", "")
+    assert effective_guard_mode("shadow") == "shadow"
+
+
+def test_invalid_override_is_ignored_with_a_warning(monkeypatch, caplog):
+    import logging
+
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "guard_enabled", True)
+    monkeypatch.setattr(settings, "guard_mode_override", "banana")
+    with caplog.at_level(logging.WARNING):
+        assert effective_guard_mode("shadow") == "shadow"
+    assert any("GUARD_MODE_OVERRIDE" in r.getMessage() for r in caplog.records)
+    assert "banana" not in " ".join(r.getMessage() for r in caplog.records)
