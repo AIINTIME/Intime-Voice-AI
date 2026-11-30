@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import datetime, timezone
 
@@ -10,10 +11,30 @@ from app.models.call import Call
 from app.models.contact import Contact, ContactAuditLog
 from app.schemas.contact import ContactCreate, ContactDeleteRequest, ContactListResponse, ContactOut, ContactUpdate
 from app.schemas.contact_detail import ContactDetailOut
-from app.services import pii_crypto
+from app.services import contact_pii, dial_gateway, pii_crypto
 from app.services.tenancy import Context, get_context, require_any_page, scope, stamp_new
 
 PII_FIELDS = ("name", "phone", "email")
+
+logger = logging.getLogger("contacts")
+
+
+def _sync_do_not_call(db: Session, ctx: Context, contact: Contact) -> None:
+    """Keeps the do-not-call list (app/services/dial_gateway.py) in step with this contact's Do Not Disturb switch, in the same
+    transaction. A failure here must not break editing a contact: the dial gateway also checks flagged contacts directly.
+    The phone is read through contact_pii.plain_phone: by the time this runs the column can hold ciphertext
+    (pii_encrypted), and the list must hold the real digits."""
+    try:
+        with db.begin_nested():
+            dial_gateway.sync_contact_flag(
+                db,
+                tenant_id=ctx.tenant_id,
+                phone=contact_pii.plain_phone(contact),
+                flagged=contact.dnd_status == "flagged",
+                user_id=ctx.user.id,
+            )
+    except Exception:
+        logger.exception("DND_LIST_SYNC_FAILED contact=%s", getattr(contact, "id", None))
 
 # Every route needs a login and only touches this tenant's contacts (a User: only those assigned to or created by them).
 # Reading contacts is allowed from the screens that show them (calls, campaigns, support); changing them needs the
@@ -157,6 +178,8 @@ def create_contact(payload: ContactCreate, db: Session = Depends(get_db), ctx: C
     contact = stamp_new(ctx, Contact(**payload.model_dump()))
     _reencrypt_pii(contact, changed_fields=set(PII_FIELDS))
     db.add(contact)
+    if contact.dnd_status == "flagged":
+        _sync_do_not_call(db, ctx, contact)
     db.commit()
     db.refresh(contact)
     return _to_contact_out(contact, None)
@@ -175,6 +198,8 @@ def update_contact(contact_id: uuid.UUID, payload: ContactUpdate, db: Session = 
         setattr(contact, field, value)
     _reencrypt_pii(contact, changed_fields=set(updates.keys()))
 
+    if "dnd_status" in payload.model_fields_set or "phone" in payload.model_fields_set:
+        _sync_do_not_call(db, ctx, contact)
     db.commit()
     db.refresh(contact)
     return _to_contact_out(contact, None)
@@ -187,6 +212,8 @@ def delete_contact(contact_id: uuid.UUID, payload: ContactDeleteRequest | None =
         raise HTTPException(status_code=404, detail="Contact not found")
 
     contact.deleted_at = datetime.now(timezone.utc)
+    if contact.dnd_status == "flagged":
+        _sync_do_not_call(db, ctx, contact)  # an erased person who asked not to be called stays protected
     db.add(
         stamp_new(
             ctx,

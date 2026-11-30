@@ -13,7 +13,8 @@ from app.models.call import Call
 from app.models.contact import Contact
 from app.models.scheduled_call import ScheduledCall
 from app.schemas.scheduled_call import ScheduleCallsRequest, ScheduleCallsResponse, ScheduledCallResult
-from app.services import contact_pii, livekit_dispatch
+from app.services import contact_pii, dial_gateway, livekit_dispatch
+from app.tenant_guard import TENANT_KEY
 from app.services.integration_events import emit_call_ended
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot, within_outbound_window
 from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
@@ -72,6 +73,13 @@ def dial_or_queue(
             ScheduledCallResult(contact_id=contact_id, status="scheduled", scheduled_call_id=scheduled_call.id),
             dialed_this_request,
         )
+
+    # Dial gateway (app/services/dial_gateway.py): checked before anything is queued or dialled, so a number that must not
+    # be called is not queued either. The scheduler asks again when a queued row is finally dialled.
+    try:
+        ticket = dial_gateway.authorize(db, tenant_id=db.info.get(TENANT_KEY), phone=phone, origin="scheduled_calls")
+    except dial_gateway.DialRefused as e:
+        return ScheduledCallResult(contact_id=contact_id, status="failed", error=e.message), dialed_this_request
 
     if not within_outbound_window(agent):
         # Outside this agent's configured "Restrict Outbound Window" hours — queue it (same
@@ -157,6 +165,7 @@ def dial_or_queue(
         result = livekit_dispatch.place_call_sync(
             to=phone,
             call_id=call.id,
+            ticket=ticket,
             from_number=from_number,
             trunk_id=resolve_outbound_trunk_id(db, from_number),
         )

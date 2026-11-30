@@ -14,7 +14,7 @@ from app.database import SessionLocal
 from app.models.agent import Agent
 from app.models.call import Call
 from app.models.scheduled_call import ScheduledCall
-from app.services import livekit_dispatch
+from app.services import dial_gateway, livekit_dispatch
 from app.services.integration_events import emit_call_ended
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot, within_outbound_window
 from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
@@ -94,6 +94,18 @@ def _place_due_calls() -> None:
             # Create the Call row before placing the call so its id can be embedded in the
             # LiveKit room name (call-{call.id}) — that's how the dispatched worker job later
             # resolves which Agent (prompt/voice/LLM/STT config) is attached to this specific call.
+            # Dial gateway (app/services/dial_gateway.py): a number that must not be called is refused here, before a
+            # Call row or a call slot is used. The row is marked failed (not left pending), because retrying it every
+            # tick would never make the number callable. Committing releases the reservation's lock.
+            try:
+                ticket = dial_gateway.authorize(db, tenant_id=sc.tenant_id, phone=sc.phone, origin="scheduler")
+            except dial_gateway.DialRefused as e:
+                sc.status = "failed"
+                sc.error = e.message
+                db.commit()
+                logger.warning("[scheduled_call=%s] DIAL_GATEWAY_REFUSED reason=%s", sc.id, e.reason)
+                continue
+
             call = Call(
                 tenant_id=sc.tenant_id,
                 contact_id=sc.contact_id,
@@ -119,6 +131,7 @@ def _place_due_calls() -> None:
                 result = livekit_dispatch.place_call_sync(
                     to=sc.phone,
                     call_id=call.id,
+                    ticket=ticket,
                     from_number=from_number,
                     trunk_id=resolve_outbound_trunk_id(db, from_number),
                 )

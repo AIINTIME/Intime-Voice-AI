@@ -13,6 +13,7 @@ from livekit.api.sip_service import SipService
 
 from app.config import settings
 from app.routers import phone_numbers as pn
+from app.services.dial_gateway import DialTicket
 from app.schemas.phone_number import PurchaseRequest
 from app.services import livekit_dispatch
 from app.services import livekit_inbound as li
@@ -68,7 +69,9 @@ async def test_place_call_dials_through_the_given_trunk(monkeypatch):
     monkeypatch.setattr(livekit_dispatch, "build_lk_api", lambda: lk)
     monkeypatch.setattr(settings, "livekit_sip_trunk_id", "ST_default")
 
-    await livekit_dispatch.place_call("+14155550111", uuid.uuid4(), from_number="+14155550100", trunk_id="ST_twilio")
+    await livekit_dispatch.place_call(
+        "+14155550111", uuid.uuid4(), ticket=DialTicket.unchecked("+14155550111"), from_number="+14155550100", trunk_id="ST_twilio"
+    )
 
     request = lk.sip.create_sip_participant.call_args.args[0]
     assert request.sip_trunk_id == "ST_twilio"
@@ -80,7 +83,9 @@ async def test_place_call_falls_back_to_default_trunk(monkeypatch):
     monkeypatch.setattr(livekit_dispatch, "build_lk_api", lambda: lk)
     monkeypatch.setattr(settings, "livekit_sip_trunk_id", "ST_default")
 
-    await livekit_dispatch.place_call("+14155550111", uuid.uuid4(), from_number="+917965854239")
+    await livekit_dispatch.place_call(
+        "+14155550111", uuid.uuid4(), ticket=DialTicket.unchecked("+14155550111"), from_number="+917965854239"
+    )
 
     request = lk.sip.create_sip_participant.call_args.args[0]
     assert request.sip_trunk_id == "ST_default"

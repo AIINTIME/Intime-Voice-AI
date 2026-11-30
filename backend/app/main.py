@@ -20,6 +20,7 @@ from app.routers import (
     dashboard,
     developer_api_keys,
     developer_mcp,
+    do_not_call,
     evaluators,
     integrations,
     knowledge,
@@ -99,6 +100,7 @@ app.include_router(campaigns.router)
 app.include_router(users.router)
 app.include_router(users.organization_router)
 app.include_router(organization_storage.router)
+app.include_router(do_not_call.router)
 app.include_router(assignments.router)
 
 

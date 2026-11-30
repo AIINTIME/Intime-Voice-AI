@@ -33,7 +33,7 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.models.campaign import Campaign, CampaignContact
 from app.models.contact import Contact
-from app.services import call_context, campaign_csv, contact_pii, livekit_dispatch
+from app.services import call_context, campaign_csv, contact_pii, dial_gateway, livekit_dispatch
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot, within_outbound_window
 from app.services.integration_events import emit_call_ended
 from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
@@ -430,6 +430,22 @@ def dial_for_campaign(db: Session, c: Campaign, now: datetime) -> int:
                 db.commit()
                 continue
 
+        # Dial gateway (app/services/dial_gateway.py): the one checkpoint before the carrier. It covers numbers that are on
+        # the do-not-call list but are not a saved contact, and a contact deleted after being flagged. Checked before a Call
+        # row is created. A refused number is skipped as "dnd" and the slot is released by the commit.
+        try:
+            ticket = dial_gateway.authorize(db, tenant_id=c.tenant_id, phone=cc.phone, origin="campaign")
+        except dial_gateway.DialRefused as e:
+            logger.warning("[campaign=%s] DIAL_GATEWAY_REFUSED reason=%s", c.id, e.reason)
+            if e.reason == dial_gateway.REASON_ERROR:
+                # The check itself broke (not this person's fault): try this contact again in a minute instead of
+                # skipping them for good, and do not pick the same row again in this pass.
+                cc.next_attempt_at = _now() + timedelta(minutes=1)
+            else:
+                _skip(cc, "dnd")
+            db.commit()
+            continue
+
         call = Call(
             tenant_id=c.tenant_id,
             contact_id=cc.contact_id,
@@ -451,7 +467,11 @@ def dial_for_campaign(db: Session, c: Campaign, now: datetime) -> int:
 
         try:
             result = livekit_dispatch.place_call_sync(
-                to=cc.phone, call_id=call.id, from_number=from_number, trunk_id=resolve_outbound_trunk_id(db, from_number)
+                to=cc.phone,
+                call_id=call.id,
+                ticket=ticket,
+                from_number=from_number,
+                trunk_id=resolve_outbound_trunk_id(db, from_number),
             )
         except livekit_dispatch.LiveKitNotConfigured as e:
             # A setup problem, not this contact's fault: undo the attempt and pause so the list isn't burned.
