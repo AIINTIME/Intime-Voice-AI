@@ -72,8 +72,15 @@ def greeting_cache_key(
     return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
 
 
-def cache_key_for_agent(agent_row, text: str, language: str | None) -> str:
-    tuning = "|".join(
+def pinned_models_fingerprint() -> str:
+    """Public name for the pinned TTS model set fingerprint (shared with app/tts/voice_fingerprint.py)."""
+    return _pinned_models_fingerprint()
+
+
+def tuning_for_agent(agent_row) -> str:
+    """Everything on the agent that changes how the same words sound: speaking rate, temperature, emotions, fallback language
+    and (only when expressive mode is on) the steering note. Shared by the greeting key and the H12 voice fingerprint."""
+    return "|".join(
         [
             str(getattr(agent_row, "tts_speaking_rate", "") or ""),
             str(getattr(agent_row, "tts_temperature", "") or ""),
@@ -83,6 +90,10 @@ def cache_key_for_agent(agent_row, text: str, language: str | None) -> str:
             str(getattr(agent_row, "tts_style_note", "") or "") if getattr(agent_row, "expressive_enabled", False) else "",
         ]
     )
+
+
+def cache_key_for_agent(agent_row, text: str, language: str | None) -> str:
+    tuning = tuning_for_agent(agent_row)
     return greeting_cache_key(
         text,
         getattr(agent_row, "tts_primary_voice", None),

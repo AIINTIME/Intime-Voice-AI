@@ -62,7 +62,7 @@ def test_every_table_decides_about_tenant_id():
 
 def test_models_and_migrations_cover_the_same_tables(migration):
     # Tables added after the first tenant migration carry tenant_id from the start (their own migration creates it).
-    later = {"tenant_storage_settings", "tenant_storage_consents", "sa_tenant_page_access", "do_not_call_numbers"}  # sa_tenant_page_access is the Super Admin's table, read only here
+    later = {"tenant_storage_settings", "tenant_storage_consents", "sa_tenant_page_access", "do_not_call_numbers", "dynamics_lexicon"}  # sa_tenant_page_access is the Super Admin's table, read only here
     assert _tables_with_tenant_id() == set(migration.TENANT_TABLES) | {"users", "user_page_access", "resource_assignments"} | later
 
 
