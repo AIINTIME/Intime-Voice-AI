@@ -16,6 +16,7 @@ import {
   PhoneCall,
   FlaskConical,
   TrendingUp,
+  Gauge,
 } from "lucide-react";
 
 export interface NavChild {
@@ -165,6 +166,7 @@ export const navSections: NavSection[] = [
     items: [
       { label: "Simulation", href: "/simulation", icon: FlaskConical, matchPrefix: "/simulation" },
       { label: "Evaluations", href: "/evaluations/evaluators", icon: CheckCircle2, matchPrefix: "/evaluations" },
+      { label: "Usage", href: "/usage", icon: Gauge },
       { label: "Integrations", href: "/integrations", icon: Cable },
       { label: "Developers", href: "/developers/api-keys", icon: Server, matchPrefix: "/developers" },
     ],
