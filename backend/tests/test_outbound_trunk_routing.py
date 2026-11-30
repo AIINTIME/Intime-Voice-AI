@@ -119,7 +119,8 @@ async def test_place_call_normalizes_a_bare_indian_mobile_before_dialing(monkeyp
     monkeypatch.setattr(livekit_dispatch, "build_lk_api", lambda: lk)
     monkeypatch.setattr(settings, "livekit_sip_trunk_id", "ST_default")
 
-    await livekit_dispatch.place_call("9330415895", uuid.uuid4())
+    # The ticket is for the number as typed; place_call checks it first, then normalises the number it dials.
+    await livekit_dispatch.place_call("9330415895", uuid.uuid4(), ticket=DialTicket.unchecked("9330415895"))
 
     request = lk.sip.create_sip_participant.call_args.args[0]
     assert request.sip_call_to == "+919330415895"
@@ -131,7 +132,7 @@ async def test_place_call_rejects_an_undialable_number_without_calling_livekit(m
     monkeypatch.setattr(livekit_dispatch, "build_lk_api", lambda: lk)
 
     with pytest.raises(ValueError):
-        await livekit_dispatch.place_call("12345", uuid.uuid4())
+        await livekit_dispatch.place_call("12345", uuid.uuid4(), ticket=DialTicket.unchecked("12345"))
 
     lk.sip.create_sip_participant.assert_not_called()
 
