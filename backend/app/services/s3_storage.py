@@ -169,3 +169,44 @@ def put_greeting_audio(object_key: str, data: bytes) -> None:
         _client().put_object(Bucket=settings.s3_bucket, Key=object_key, Body=data, ContentType="audio/wav")
     except Exception:
         logger.exception("S3_GREETING_CACHE_PUT_FAILED key=%s", object_key)
+
+
+# --- Generic object helpers on the platform bucket (used by the H12 audio cache, app/tts/adapters.py) ---------------------
+def put_object_bytes(object_key: str, data: bytes, *, content_type: str = "application/octet-stream") -> None:
+    """Raises on failure: the audio cache must know a clip was not stored before it records a map entry."""
+    _client().put_object(Bucket=settings.s3_bucket, Key=object_key, Body=data, ContentType=content_type)
+
+
+def get_object_bytes(object_key: str) -> bytes | None:
+    """None only when the object does not exist. Any other error raises, so a network blip is not read as a deleted file."""
+    from botocore.exceptions import ClientError
+
+    try:
+        return _client().get_object(Bucket=settings.s3_bucket, Key=object_key)["Body"].read()
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") in ("NoSuchKey", "404", "NotFound"):
+            return None
+        raise
+
+
+def delete_object_key(object_key: str) -> None:
+    _client().delete_object(Bucket=settings.s3_bucket, Key=object_key)
+
+
+def delete_prefix(prefix: str) -> int:
+    """Delete every object under `prefix` (batches of 1000). Returns how many were removed."""
+    client = _client()
+    removed = 0
+    token = None
+    while True:
+        kwargs = {"Bucket": settings.s3_bucket, "Prefix": prefix}
+        if token:
+            kwargs["ContinuationToken"] = token
+        page = client.list_objects_v2(**kwargs)
+        keys = [{"Key": o["Key"]} for o in page.get("Contents", [])]
+        if keys:
+            client.delete_objects(Bucket=settings.s3_bucket, Delete={"Objects": keys, "Quiet": True})
+            removed += len(keys)
+        if not page.get("IsTruncated"):
+            return removed
+        token = page.get("NextContinuationToken")

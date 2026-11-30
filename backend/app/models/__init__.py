@@ -15,6 +15,7 @@ from app.models.evaluator import Evaluator
 from app.models.integration import Integration
 from app.models.integration_delivery import IntegrationDelivery
 from app.models.tenant_storage import TenantStorageConsent, TenantStorageSettings
+from app.models.dynamics_lexicon import DynamicsLexicon
 from app.models.api_key import ApiAuditLog, ApiKey
 from app.models.api_idempotency import ApiIdempotencyKey
 from app.models.developer_setting import DeveloperSetting
@@ -68,4 +69,5 @@ __all__ = [
     "IntegrationDelivery",
     "TenantStorageSettings",
     "TenantStorageConsent",
+    "DynamicsLexicon",
 ]

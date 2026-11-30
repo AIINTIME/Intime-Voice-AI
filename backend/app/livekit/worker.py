@@ -423,6 +423,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         events_log: list[dict] = []
         force_failed = False
         background_audio = None
+        call_audio = None  # H12 audio cache handle (app/tts/call_audio.py); None when the cache is off
         recording_egress_id: str | None = None
         recording_object_key: str | None = None
         cache_stats = None  # cached-token logging (app/livekit/llm_cache_stats.py), created below when switched on
@@ -465,6 +466,24 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                 caller_phone=caller_phone,
                 caller_name=caller_name,
             )
+            # H12 audio cache: renders the agent's fixed lines once in the background and loads them into memory. Off by default
+            # (AUDIO_CACHE_ENABLED). Fails open: no handle means no cached clips, and the call is exactly as before. H17 reads
+            # the handle as agent.call_audio.
+            try:
+                from app.dynamics import flags as dyn_flags
+                from app.dynamics.lexicon_db import lexicon_version_for
+                from app.tts.call_audio import start_call_audio
+
+                # The tenant's lexicon version is part of the cached-clip voice fingerprint (H17 + H12): an edited lexicon must
+                # never replay clips made with the old one. Blocking DB read, so off the event loop.
+                lexicon_version = ""
+                if dyn_flags.behaviour_enabled("lexicon"):
+                    with contextlib.suppress(Exception):
+                        lexicon_version = await asyncio.to_thread(lexicon_version_for, agent_row)
+                call_audio = start_call_audio(agent_row, getattr(agent, "tts", None), call_id, lexicon_version=lexicon_version)
+                agent.call_audio = call_audio
+            except Exception:
+                logger.exception("[call=%s] AUDIO_CACHE_START_FAILED", call_id)
             if parallel:
                 # The agent (and its TTS) now exists, so greeting audio can be prepared in parallel with the session start
                 # and everything after it, instead of only after they are all done.
@@ -622,6 +641,9 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                         events_log.extend(
                             guard_events.audit_events(guard_state, diag_t0, lambda: f"evt_{uuid.uuid4().hex[:12]}")
                         )
+            with contextlib.suppress(Exception):  # H12 audio cache: one counters-only summary line per call (never affects the call)
+                if call_audio is not None:
+                    call_audio.finish()
             with contextlib.suppress(Exception):  # cached-token summary: one line per model, then a total (never affects the call)
                 if cache_stats is not None:
                     for line in cache_stats.summary_lines(call_id):

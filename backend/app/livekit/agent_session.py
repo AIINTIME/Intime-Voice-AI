@@ -32,6 +32,9 @@ from app.guard import events as guard_events, output_guard
 from app.guard import tools as guard_tools
 from app.guard.state import GuardState, effective_guard_mode
 from app.livekit import escalation as escalation_mod
+from app.dynamics import flags as dyn_flags, session_hooks as dyn_hooks
+from app.dynamics.controller import build_dynamics
+from app.dynamics.lexicon import make_lexicon_transform
 from app.livekit import expressive, kb_gate, provider_mapping, thinking_phrases, tts_normalizer
 from app.livekit.llm_cache_stats import LlmCacheStats
 from app.models.agent import Agent as AgentModel
@@ -190,10 +193,21 @@ class OmniBoundAgent(agents.Agent):
         bridge: BridgeState | None = None,
         escalation: escalation_mod.EscalationState | None = None,
         guard: GuardState | None = None,
+        dynamics=None,
         **kwargs,
     ):
         super().__init__(instructions=instructions, **kwargs)
         self._agent_row = agent_row
+        # H17 conversation dynamics (app/dynamics/): None when every behaviour is off for this process. call_audio is the H12
+        # audio cache handle, set by the worker after the agent is built (None when the cache is off).
+        self.dynamics = dynamics
+        self.call_audio = None
+        try:
+            base_rate = float(getattr(agent_row, "tts_speaking_rate", 1.0) or 1.0)
+        except (TypeError, ValueError):
+            base_rate = 1.0
+        self._rate_applier = dyn_hooks.RateApplier(base_rate=base_rate)
+        self._detach_dynamics = None
         # H19 tool guard and price guard state (app/guard/); None when guard_mode is "off" for this agent.
         self.guard = guard
         # Struggle-signal state for blended routing (app/livekit/escalation.py); None when routing is "off" for this agent.
@@ -222,8 +236,16 @@ class OmniBoundAgent(agents.Agent):
             self.session.on("user_input_transcribed", self._on_user_input_transcribed)
         except Exception:
             logger.exception("[agent=%s] LIVEKIT_KB_SPECULATIVE_ATTACH_FAILED — speculation disabled", self._agent_row.id)
+        if getattr(self, "dynamics", None) is not None:
+            try:
+                self._detach_dynamics = dyn_hooks.attach_listeners(self.session, self.dynamics)
+            except Exception:
+                logger.exception("[agent=%s] LIVEKIT_DYNAMICS_ATTACH_FAILED — dynamics disabled for this call", self._agent_row.id)
 
     async def on_exit(self) -> None:
+        if getattr(self, "_detach_dynamics", None) is not None:
+            with contextlib.suppress(Exception):
+                self._detach_dynamics()
         self._cancel_speculation()
         with contextlib.suppress(Exception):
             self.session.off("user_input_transcribed", self._on_user_input_transcribed)
@@ -316,15 +338,39 @@ class OmniBoundAgent(agents.Agent):
         loop = asyncio.get_running_loop()
         deadline = loop.time() + settings.kb_timeout_s
         search = self._take_speculation(query) or self._kb_search_task(query)
+        # H17 fillers: only when a span is really running and has already run past the minimum (700 ms), so the wait is evidence
+        # that it is slow. The older delay still applies when it is longer. Off: exactly the old behaviour.
+        controller = getattr(self, "dynamics", None)
+        dyn = controller if (controller is not None and dyn_flags.behaviour_enabled("fillers")) else None
+        delay = settings.thinking_phrase_delay_s
+        if dyn is not None:
+            delay = max(delay, dyn.cfg.filler_min_expected_ms / 1000.0 + 0.001)
         try:
             if getattr(self._agent_row, "thinking_phrases_enabled", False) and not search.done():
-                done, _ = await asyncio.wait({search}, timeout=settings.thinking_phrase_delay_s)
+                done, _ = await asyncio.wait({search}, timeout=delay)
                 if not done:
-                    self._say_thinking_phrase()
+                    if dyn is not None:
+                        await self._say_filler_dynamic(dyn, delay * 1000.0)
+                    else:
+                        self._say_thinking_phrase()
             return await asyncio.wait_for(asyncio.shield(search), timeout=max(0.0, deadline - loop.time()))
         finally:
+            if dyn is not None:
+                dyn.on_tool_span_end()
             if not search.done():
                 search.cancel()
+
+    async def _say_filler_dynamic(self, dyn, expected_ms: float) -> None:
+        """H17 filler for a search that is really running: the caller's language, a cached clip when there is one, else the same
+        live line as before. Never raises, and the line stays out of the model's chat history."""
+        try:
+            phrase = dyn.on_tool_span_start(expected_ms)
+            if not phrase:
+                return
+            if not await dyn_hooks.play_cached_line(self.session, getattr(self, "call_audio", None), phrase, dyn.state.language):
+                self.session.say(phrase, allow_interruptions=True, add_to_chat_ctx=False)
+        except Exception:
+            logger.exception("[agent=%s] LIVEKIT_DYNAMICS_FILLER_FAILED", getattr(self._agent_row, "id", "?"))
 
     def _say_thinking_phrase(self) -> None:
         """Speak one filler. Never raises — a failed filler must not break the caller's turn."""
@@ -356,8 +402,27 @@ class OmniBoundAgent(agents.Agent):
         # a separate call after it and runs on every one of those paths. A StopResponse raised for a bridged turn
         # skips it on purpose: a human is on the call and the caller is not talking to the AI.
         self._observe_guard_turn(new_message)
+        await self._apply_dynamics(turn_ctx, new_message)
         kb_searched_empty = await self._ground_turn(turn_ctx, new_message)
         self._observe_escalation(new_message, kb_searched_empty)
+
+    async def _apply_dynamics(self, turn_ctx: agents.llm.ChatContext, new_message: agents.llm.ChatMessage) -> None:
+        """H17: acts on the controller's decision for this caller turn. An ack plays first (a cached clip, never live TTS), an
+        interruption adds a one-turn instruction (answer first, then offer to continue), the speaking rate may change. Skipped
+        while a human is bridged in. Never raises: a failure here must not cost the caller their reply."""
+        dyn = getattr(self, "dynamics", None)
+        if dyn is None or self.bridge.active:
+            return
+        try:
+            decision = dyn.on_user_turn_completed(new_message.text_content or "")
+            if decision.add_instruction:
+                turn_ctx.add_message(role="system", content=decision.add_instruction)
+            if decision.speaking_rate is not None:
+                self._rate_applier.apply(self.tts, decision.speaking_rate)
+            if decision.ack_text:
+                await dyn_hooks.play_cached_line(self.session, getattr(self, "call_audio", None), decision.ack_text, dyn.state.language)
+        except Exception:
+            logger.exception("[agent=%s] LIVEKIT_DYNAMICS_TURN_FAILED", getattr(self._agent_row, "id", "?"))
 
     def _observe_guard_turn(self, new_message: agents.llm.ChatMessage) -> None:
         """H19: a clean yes to the pending action confirms it for this turn only, and last turn's KB evidence is forgotten.
@@ -1163,6 +1228,8 @@ def build_agent(
     # Struggle signals for blended routing (app/livekit/escalation.py). Only for agents whose routing is not "off"; an "off"
     # agent gets no state, no listeners and no log lines, so it behaves exactly as before.
     escalation_state = build_escalation_state(agent_row, session)
+    # H17 conversation dynamics. None when every behaviour is off: the agent then runs exactly as before.
+    dynamics = _build_dynamics_for(agent_row, call_id)
     return OmniBoundAgent(
         instructions=system_prompt,
         agent_row=agent_row,
@@ -1170,6 +1237,7 @@ def build_agent(
         bridge=bridge,
         escalation=escalation_state,
         guard=guard_state,
+        dynamics=dynamics,
         tools=tools,
         stt=provider_mapping.build_stt(
             agent_row.stt_primary,
@@ -1206,6 +1274,32 @@ def build_agent(
             instructions=expressive.openai_note(agent_row),
         ),
     )
+
+
+def _build_dynamics_for(agent_row: AgentModel, call_id):
+    """The H17 controller for one call, or None when every behaviour is off. Runs inside build_agent, which the worker already runs in
+    a thread, so the tenant's lexicon (a short DB read, cached for a few seconds) is loaded here and never on the event loop. The lexicon
+    is fixed for the life of the call; the next call sees any change. A failed load means no lexicon, never a failed call."""
+    if not dyn_flags.any_enabled():
+        return None
+    lexicon_getter = None
+    if dyn_flags.behaviour_enabled("lexicon"):
+        try:
+            from app.dynamics import lexicon_db
+
+            lexicon = lexicon_db.lexicon_for_tenant(getattr(agent_row, "tenant_id", None))
+            lexicon_getter = lambda: lexicon  # noqa: E731
+        except Exception:
+            logger.warning("[agent=%s] LIVEKIT_DYNAMICS_LEXICON_LOAD_FAILED — no lexicon for this call", getattr(agent_row, "id", "?"))
+    dyn_hooks.register_ack_lines()
+    return build_dynamics(agent_row, call_id=call_id, lexicon_getter=lexicon_getter)
+
+
+def _live_lexicon(session):
+    """The lexicon of the controller on the agent that is currently active, or None. Read at speak time, so the TTS transform (built
+    before the agent exists) follows whichever agent is live."""
+    dyn = getattr(getattr(session, "current_agent", None), "dynamics", None)
+    return dyn.get_lexicon() if dyn is not None else None
 
 
 def _resolve_turn_detection(model: str) -> str | inference.TurnDetector:
@@ -1329,6 +1423,11 @@ def _apply_content_aware_endpointing(session: agents.AgentSession, agent_text: s
     agent-level taking precedence — exactly the mechanism EndpointingOptions' own docstring
     describes ("Missing keys inherit from the session default (at the Agent level)")."""
     profile = _PATIENT_ENDPOINTING if _is_dictation_prone_prompt(agent_text) else _FAST_ENDPOINTING
+    # H17: this caller's adaptive offset is added to the profile's min_delay, then clamped to 300-900 ms (one write path, one clamp).
+    # The module constants are never mutated: apply_to_profile returns a copy.
+    dyn = getattr(session.current_agent, "dynamics", None)
+    if dyn is not None:
+        profile = dyn.apply_to_profile(profile)
     session.current_agent._turn_handling["endpointing"] = profile
 
 
@@ -1377,6 +1476,11 @@ def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession
                 "cannot use tags, so none are requested or spoken",
                 getattr(agent_row, "id", "?"), skip_reason,
             )
+    # H17 pronunciation lexicon: BEFORE the normaliser, so a spoken form such as "bee aitch kay" is not touched by the normaliser's own
+    # whole-word dictionary. Reads the live agent's lexicon at speak time (the session does not exist yet here).
+    session_holder: dict = {}
+    if dyn_flags.behaviour_enabled("lexicon"):
+        transforms.append(make_lexicon_transform(lambda: _live_lexicon(session_holder.get("session"))))
     if settings.tts_normalize_enabled:
         language = thinking_phrases.resolve_language(
             getattr(agent_row, "primary_language", None),
@@ -1386,7 +1490,7 @@ def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession
         transforms.append(tts_normalizer.make_tts_transform(language))
     if transforms:
         session_kwargs["tts_text_transforms"] = ["filter_markdown", "filter_emoji", *transforms]
-    return agents.AgentSession(
+    built_session = agents.AgentSession(
         vad=vad,
         **session_kwargs,
         turn_handling=agents.TurnHandlingOptions(
@@ -1401,6 +1505,8 @@ def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession
             },
         ),
     )
+    session_holder["session"] = built_session
+    return built_session
 
 
 def build_noise_cancellation(agent_row: AgentModel) -> rtc.FrameProcessor | None:

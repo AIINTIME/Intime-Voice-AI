@@ -237,6 +237,19 @@ class Settings(BaseSettings):
     greeting_redis_max_bytes: int = 1_500_000  # a longer greeting stays in S3 only
     # How long an outbound call may ring before the greeting plays anyway (fail-open bound).
     greeting_answer_wait_s: float = 60.0
+    # H12 audio cache (app/tts/): fixed lines (acknowledgements, fillers, close) turned into audio once, stored encrypted per
+    # tenant, replayed on lookup. Off by default. Limits, expiry and word lists live in app/tts/audio_cache_config.json.
+    # Flag name proposed [TO CONFIRM with Swapnil].
+    audio_cache_enabled: bool = False
+    # H17 conversation dynamics (app/dynamics/): master switch plus one flag per behaviour. All off by default. A behaviour runs
+    # only when the master switch AND its own flag are on. Flag names are proposed [TO CONFIRM with Swapnil].
+    dynamics_enabled: bool = False
+    dynamics_bargein_enabled: bool = False
+    dynamics_acks_enabled: bool = False
+    dynamics_fillers_enabled: bool = False
+    dynamics_endpointing_enabled: bool = False
+    dynamics_pacing_enabled: bool = False
+    dynamics_lexicon_enabled: bool = False
 
     # --- Call-start latency (docs: step 1 of the call-start latency plan) ---
     # Database pool. The first three keep SQLAlchemy's own defaults so nothing changes until you tune them. A LiveKit worker
