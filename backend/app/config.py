@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -242,6 +244,14 @@ class Settings(BaseSettings):
     pinecone_namespace: str = "__default__"
     # The index's text field (shown on the index's Schema tab in the Pinecone console). Must match it exactly.
     pinecone_text_field: str = "chunk_text"
+
+    # --- Dial gateway (app/services/dial_gateway.py) ---
+    # The one checkpoint every outbound call passes before it can reach the phone carrier.
+    #   off      (default) nothing is checked: behaviour is exactly what it was before the gateway existed.
+    #   shadow   every call is checked and the decision is logged ("would refuse"), but no call is stopped.
+    #   enforce  a number on the do-not-call list is refused and no call is placed.
+    # Roll out off -> shadow -> enforce, and read the DIAL_GATEWAY log lines in shadow before enforcing.
+    dial_gateway_mode: Literal["off", "shadow", "enforce"] = "off"
 
     # --- Per-tenant storage (Settings > Database Setup, app/services/tenant_storage.py) ---
     # OFF by default. While off, every Knowledge Base file and search uses the platform S3 bucket and Pinecone index

@@ -28,6 +28,8 @@ from livekit import api
 
 from app.config import LIVEKIT_AGENT_NAME, settings
 from app.schemas.call_transfer import CallTransfer
+from app.services import dial_gateway
+from app.services.dial_gateway import DialTicket
 
 logger = logging.getLogger("livekit_dispatch")
 
@@ -63,7 +65,7 @@ def build_lk_api() -> api.LiveKitAPI:
 
 
 async def place_call(
-    to: str, call_id: uuid.UUID, *, from_number: str | None = None, trunk_id: str | None = None
+    to: str, call_id: uuid.UUID, *, ticket: DialTicket, from_number: str | None = None, trunk_id: str | None = None
 ) -> dict:
     """Creates a LiveKit room (named after our own call_id, so the dispatched agent worker job
     can recover the matching Agent/Call row from the room name alone — see
@@ -82,7 +84,12 @@ async def place_call(
     one matching the carrier the `from_number` was bought from (see
     app/services/livekit_inbound.py::resolve_outbound_trunk_id), since a number can only be
     presented over its own carrier's trunk. None uses the default Vobiz trunk, as before.
+
+    `ticket` is the proof from app/services/dial_gateway.py::authorize() that this number went through the dial
+    gateway. Without a ticket for this same number the call is refused (GatewayBypass): this is the single door to
+    the carrier, so a dial path that skips the gateway cannot dial.
     """
+    dial_gateway.require_ticket(ticket, to)
     room_name = f"call-{call_id}"
     lk_api = build_lk_api()
     try:
@@ -113,7 +120,7 @@ async def place_call(
 
 
 def place_call_sync(
-    to: str, call_id: uuid.UUID, *, from_number: str | None = None, trunk_id: str | None = None
+    to: str, call_id: uuid.UUID, *, ticket: DialTicket, from_number: str | None = None, trunk_id: str | None = None
 ) -> dict:
     """Sync wrapper around place_call() for call-placement sites that are plain (sync) functions
     rather than async FastAPI routes — scheduled_calls.py's immediate-call branch (used by both
@@ -123,7 +130,7 @@ def place_call_sync(
     never an async def route calling this directly, which would already be running ON the event
     loop and make asyncio.run() raise "cannot be called from a running event loop" (a real bug
     this caused once, when Bulk Call from CSV's route was briefly declared async def)."""
-    return asyncio.run(place_call(to=to, call_id=call_id, from_number=from_number, trunk_id=trunk_id))
+    return asyncio.run(place_call(to=to, call_id=call_id, ticket=ticket, from_number=from_number, trunk_id=trunk_id))
 
 
 async def end_call(room_name: str) -> None:

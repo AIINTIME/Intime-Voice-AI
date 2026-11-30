@@ -11,7 +11,7 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.models.user import User
 from app.schemas.telephony import PlaceCallRequest, PlaceCallResponse
-from app.services import livekit_dispatch
+from app.services import dial_gateway, livekit_dispatch
 from app.services.api_keys import CallCaller, require_call_access
 from app.services.integration_events import emit_call_ended
 from app.services.call_guard import (
@@ -110,6 +110,15 @@ def _check_outbound_window(caller: CallCaller, agent_id: uuid.UUID) -> tuple[boo
         db.close()
 
 
+def _authorise_dial(caller: CallCaller, to: str) -> dial_gateway.DialTicket:
+    """Asks the dial gateway about this number. Raises dial_gateway.DialRefused when it must not be called."""
+    db = _session(caller)
+    try:
+        return dial_gateway.authorize(db, tenant_id=caller.tenant_id, phone=to, origin="outbound_api")
+    finally:
+        db.close()
+
+
 def _store_vobiz_call_uuid(caller: CallCaller, call_id: uuid.UUID, vobiz_call_uuid: str | None) -> None:
     if not vobiz_call_uuid:
         return
@@ -181,13 +190,20 @@ async def trigger_outbound_call(payload: PlaceCallRequest, caller: CallCaller = 
     else:
         from_number = None
 
+    # Dial gateway (app/services/dial_gateway.py): checked before a call slot is reserved or a Call row is created, so a
+    # refused number leaves nothing behind. The ticket is what place_call below needs.
+    try:
+        ticket = await asyncio.to_thread(_authorise_dial, caller, payload.to)
+    except dial_gateway.DialRefused as e:
+        raise HTTPException(status_code=403, detail=e.message) from e
+
     call_id = await asyncio.to_thread(_reserve_and_create_call, caller, agent_id)
 
     logger.info("[call=%s] LIVEKIT_REQUEST_SENT", call_id)
     try:
         trunk_id = await asyncio.to_thread(_resolve_outbound_trunk_id, caller, from_number)
         result = await livekit_dispatch.place_call(
-            to=payload.to, call_id=call_id, from_number=from_number, trunk_id=trunk_id
+            to=payload.to, call_id=call_id, ticket=ticket, from_number=from_number, trunk_id=trunk_id
         )
     except livekit_dispatch.LiveKitNotConfigured as e:
         _mark_call_failed(caller, call_id, str(e))
