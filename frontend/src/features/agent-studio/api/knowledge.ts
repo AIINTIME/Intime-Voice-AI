@@ -39,7 +39,7 @@ export function listCollections(client?: string) {
   return apiRequest<{ collections: KnowledgeCollectionRecord[] }>(`/api/kb/collections${qs}`);
 }
 
-export function createCollection(input: { name: string; client: string }) {
+export function createCollection(input: { name: string; client?: string }) {
   return apiRequest<KnowledgeCollectionRecord>("/api/kb/collections", { method: "POST", body: JSON.stringify(input) });
 }
 

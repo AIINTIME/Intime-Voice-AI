@@ -7,7 +7,7 @@ from app.schemas.base import CamelModel
 
 class CollectionCreate(CamelModel):
     name: str
-    client: str
+    client: str = ""  # optional: only the name is required
 
 
 class DocumentOut(CamelModel):
