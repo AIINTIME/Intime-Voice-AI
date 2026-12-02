@@ -391,6 +391,15 @@ def tenant_is_active(tenant: Tenant | None) -> bool:
     return tenant is not None and tenant.status == TENANT_STATUS_ACTIVE
 
 
+def requires_password_change(user: User) -> bool:
+    """True for an Admin who has never completed a login: the Super Admin assigns their first password out of
+    band (over email), so `last_login_at` is still NULL. The frontend gates the whole app behind a mandatory
+    "change your password" screen until they set one of their own (change-password or reset-password), which
+    clears this by setting `last_login_at`. Not enforced for a User: an Admin assigns their password directly
+    today, so this would need its own product decision."""
+    return user.role == ROLE_ADMIN and user.last_login_at is None
+
+
 def authenticate_password(db: Session, email: str, password: str, tenant: str | None) -> User:
     """Return the user for a correct tenant + email + password, else raise the same generic error for every failure:
     unknown tenant, unknown email, an email that belongs to another tenant, a wrong password, a disabled account.

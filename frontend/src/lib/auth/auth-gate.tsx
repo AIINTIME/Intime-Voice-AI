@@ -4,13 +4,15 @@ import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { PageLoader } from "@/components/ui/loader";
 import { ConsentGate } from "@/features/consent/consent-gate";
+import { PasswordChangeGate } from "@/features/password-change/password-change-gate";
 import { useAuth } from "@/lib/auth/auth-context";
 import { COMING_SOON_PATH, canOpenPath, canUseApp } from "@/lib/auth/roles";
 
 /** Keeps the app pages behind login: signed-out visitors go to /login and come back here afterwards.
  *  A signed-in person who has been given nothing yet goes to the "Access not granted" screen (Settings stays open: Profile is
  *  always on). Anyone else gets in, and a page they were not given is answered inside the app (see PageGuard).
- *  Once in, the business-user agreement has to be accepted before any page is shown (see features/consent). */
+ *  Once in, an Admin on their first login must set their own password before any page is shown (see
+ *  features/password-change), then the business-user agreement has to be accepted (see features/consent). */
 export function AuthGate({ children }: { children: ReactNode }) {
   const { status, user, reload } = useAuth();
   const router = useRouter();
@@ -29,7 +31,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
     if (status === "authenticated" && !(canUseApp(user) || canOpenPath(user, pathname))) router.replace(COMING_SOON_PATH);
   }, [status, user, pathname, router]);
 
-  if (allowed) return <ConsentGate>{children}</ConsentGate>;
+  if (allowed)
+    return (
+      <PasswordChangeGate>
+        <ConsentGate>{children}</ConsentGate>
+      </PasswordChangeGate>
+    );
 
   if (status === "unavailable") {
     return (

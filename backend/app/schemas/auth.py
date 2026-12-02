@@ -4,7 +4,7 @@ from datetime import datetime
 from pydantic import Field, field_validator
 
 from app.schemas.base import CamelModel
-from app.services.auth import MAX_PASSWORD_LENGTH, ROLE_LABELS, normalize_email
+from app.services.auth import MAX_PASSWORD_LENGTH, ROLE_LABELS, normalize_email, requires_password_change
 
 
 class RegisterRequest(CamelModel):
@@ -118,6 +118,10 @@ class UserOut(CamelModel):
     last_login_at: datetime | None = None
     created_at: datetime
     consent: ConsentOut | None = None
+    # True for an Admin who has never completed a login (their first password was assigned by the Super Admin,
+    # over email): the frontend shows a mandatory "change your password" screen instead of the app until this
+    # clears. See app/services/auth.py::requires_password_change.
+    must_change_password: bool = False
 
 
 class AuthResponse(CamelModel):
@@ -150,6 +154,7 @@ def user_out(
         providers=providers,
         last_login_at=user.last_login_at,
         created_at=user.created_at,
+        must_change_password=requires_password_change(user),
         consent=ConsentOut(
             enabled=consent.enabled,
             accepted=consent.accepted,
