@@ -223,6 +223,59 @@ def test_change_password(client):
     assert client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "brand new pass"}).status_code == 200
 
 
+# ---------- forced password change for an Admin's first login ----------
+# The Super Admin assigns an Admin's first password over email; there is no column for it, so "never
+# completed a login" (last_login_at IS NULL) is reused as the signal. See services/auth.py::requires_password_change.
+
+
+def test_admin_first_login_must_change_password(client, db):
+    svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email="admin@x.com", name="Admin", password="temp pass one", role="admin")
+    db.commit()
+    login = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "admin@x.com", "password": "temp pass one"})
+    assert login.status_code == 200  # tokens are still issued: the gate is enforced by the frontend, not by refusing the login
+    body = login.json()
+    assert body["user"]["mustChangePassword"] is True
+    assert body["user"]["lastLoginAt"] is None  # deferred, not set yet, so the gate stays up across refreshes/`/me`
+
+    auth = {"Authorization": f"Bearer {body['accessToken']}"}
+    me = client.get("/api/auth/me", headers=auth)
+    assert me.status_code == 200 and me.json()["mustChangePassword"] is True
+
+    changed = client.post(
+        "/api/auth/change-password", headers=auth, json={"currentPassword": "temp pass one", "newPassword": "a chosen password"}
+    )
+    assert changed.status_code == 200
+    assert changed.json()["user"]["mustChangePassword"] is False
+    assert changed.json()["user"]["lastLoginAt"] is not None
+
+    # the gate stays down from here on
+    again = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "admin@x.com", "password": "a chosen password"})
+    assert again.status_code == 200 and again.json()["user"]["mustChangePassword"] is False
+
+
+def test_a_user_is_never_asked_to_change_password_on_first_login(client):
+    # default role is "user" — the gate is Admin-only
+    body = _register(client).json()
+    assert body["user"]["mustChangePassword"] is False
+    assert body["user"]["lastLoginAt"] is not None
+
+
+def test_admin_can_clear_the_first_login_gate_via_forgot_password_instead(client, db, monkeypatch):
+    svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email="admin@x.com", name="Admin", password="temp pass one", role="admin")
+    db.commit()
+    captured = {}
+    monkeypatch.setattr(auth_router.email_service, "send_password_reset_email", lambda **kw: captured.update(kw) or True)
+    client.post("/api/auth/forgot-password", json={"email": "admin@x.com"})
+
+    reset = client.post("/api/auth/reset-password", json={"token": captured["token"], "newPassword": "a chosen password"})
+    assert reset.status_code == 200
+    assert reset.json()["user"]["mustChangePassword"] is False
+    assert reset.json()["user"]["lastLoginAt"] is not None
+
+    login = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "admin@x.com", "password": "a chosen password"})
+    assert login.status_code == 200 and login.json()["user"]["mustChangePassword"] is False
+
+
 def test_update_profile_name(client):
     body = _register(client).json()
     r = client.patch("/api/auth/me", headers={"Authorization": f"Bearer {body['accessToken']}"}, json={"name": "  Ann B  "})

@@ -30,9 +30,11 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export async function login(tenant: string, email: string, password: string): Promise<AuthUser> {
+/** `remember` is "Keep me signed in": true keeps the session in localStorage (survives closing the browser),
+ *  false in sessionStorage (gone once this tab/window closes). See lib/auth/session.ts. */
+export async function login(tenant: string, email: string, password: string, remember: boolean): Promise<AuthUser> {
   const res = await post<AuthResponse>("/api/auth/login", { tenant, email, password });
-  saveSession(sessionFromResponse(res));
+  saveSession(sessionFromResponse(res, remember));
   return res.user;
 }
 
@@ -66,7 +68,7 @@ export async function forgotPassword(email: string): Promise<ForgotPasswordResul
  *  in at all, unlike changePassword below. */
 export async function resetPassword(token: string, newPassword: string): Promise<AuthUser> {
   const res = await post<AuthResponse>("/api/auth/reset-password", { token, newPassword });
-  saveSession(sessionFromResponse(res));
+  saveSession(sessionFromResponse(res, true)); // no "keep me signed in" checkbox on this form — same default as a remembered login
   return res.user;
 }
 
@@ -96,13 +98,16 @@ export async function fetchMe(): Promise<AuthUser> {
 export const updateProfile = (name: string) =>
   apiRequest<AuthUser>("/api/auth/me", { method: "PATCH", body: JSON.stringify({ name }) });
 
-/** Sets a new password. Every other device is signed out; this one gets fresh tokens, which we store. */
+/** Sets a new password. Every other device is signed out; this one gets fresh tokens, which we store — kept in
+ *  whichever of localStorage/sessionStorage this device's session already lives in ("keep me signed in" can't
+ *  change mid-session, only by logging in again). */
 export async function changePassword(currentPassword: string, newPassword: string): Promise<AuthUser> {
+  const remember = readSession()?.remember ?? true;
   const res = await apiRequest<AuthResponse>("/api/auth/change-password", {
     method: "POST",
     body: JSON.stringify({ currentPassword, newPassword }),
   });
-  saveSession(sessionFromResponse(res));
+  saveSession(sessionFromResponse(res, remember));
   return res.user;
 }
 
