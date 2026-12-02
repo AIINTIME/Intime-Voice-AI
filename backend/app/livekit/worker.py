@@ -648,12 +648,21 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                 if cache_stats is not None:
                     for line in cache_stats.summary_lines(call_id):
                         logger.info(line)
-            if recording_egress_id is not None:
-                with contextlib.suppress(Exception):
-                    await stop_call_recording(recording_egress_id, call_id)
             # Test sessions have no Call row (call_id is a local-only uuid4, never persisted) —
             # nothing to finalize. The real production Call lifecycle (duration, transcript,
             # disposition, post-call extraction) only applies to actual phone calls.
+            #
+            # finalize_livekit_call runs BEFORE stop_call_recording on purpose (2026-12-02):
+            # finalize is what flips Call.disposition off "in_progress", which is what frees this
+            # call's call_guard slot (max_active_calls=3) — it must never be skipped. The LiveKit
+            # Agents worker forcibly cancels an entrypoint that doesn't exit promptly ("entrypoint
+            # did not exit in time, cancelling" — seen in production), and since Python 3.8
+            # asyncio.CancelledError is a BaseException, it passes straight through
+            # `contextlib.suppress(Exception)` below — so a hang in the egress-stop HTTP call used
+            # to abort this finally block before finalize ever ran, leaving the Call stuck
+            # in_progress until the 10-minute stale-call reaper cleared it, starving the other 2
+            # slots in the meantime. Recording-stop is "belt-and-braces" per its own docstring
+            # (LiveKit auto-stops egress when the room closes anyway), so it's safe to run last.
             if not is_test:
                 await asyncio.to_thread(
                     finalize_livekit_call,
@@ -669,6 +678,9 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                 )
             else:
                 logger.info("[call=%s] LIVEKIT_TEST_CALL_ENDED agent=%s", call_id, agent_row.name)
+            if recording_egress_id is not None:
+                with contextlib.suppress(Exception):
+                    await stop_call_recording(recording_egress_id, call_id)
     finally:
         db.close()
 
