@@ -17,7 +17,7 @@ export type AuthStatus = "loading" | "authenticated" | "unauthenticated" | "unav
 interface AuthContextValue {
   status: AuthStatus;
   user: AuthUser | null;
-  login: (tenant: string, email: string, password: string) => Promise<AuthUser>;
+  login: (tenant: string, email: string, password: string, remember: boolean) => Promise<AuthUser>;
   /** Signs out and goes to the landing page. */
   logout: () => void;
   /** Replace the cached user after an edit (profile name, password change, ...). */
@@ -93,8 +93,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const login = useCallback(async (tenant: string, email: string, password: string) => {
-    const me = await authApi.login(tenant, email, password);
+  const login = useCallback(async (tenant: string, email: string, password: string, remember: boolean) => {
+    const me = await authApi.login(tenant, email, password, remember);
     setUserState(me);
     setStatus("authenticated");
     return me;

@@ -115,7 +115,10 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
         login_limits.record_failure(email, ip)
         raise HTTPException(status_code=401, detail=str(e))
     login_limits.record_success(email)
-    user.last_login_at = auth_service.utcnow()
+    # An Admin logging in for the first time keeps last_login_at NULL (left for requires_password_change to
+    # see) until they set their own password below — a temp password assigned by the Super Admin never counts.
+    if not auth_service.requires_password_change(user):
+        user.last_login_at = auth_service.utcnow()
     pair = auth_service.issue_tokens(db, user, request=request)
     db.commit()
     return _response(db, user, pair)
@@ -165,6 +168,8 @@ def change_password(body: ChangePasswordRequest, request: Request, user: User = 
     except AuthError as e:
         raise HTTPException(status_code=422, detail=str(e))
     user.password_hash = auth_service.hash_password(body.new_password)
+    if user.last_login_at is None:  # closes a first-time Admin's forced password-change gate (see requires_password_change)
+        user.last_login_at = auth_service.utcnow()
     auth_service.revoke_all_for_user(db, user.id)
     pair = auth_service.issue_tokens(db, user, request=request)
     db.commit()
@@ -208,6 +213,8 @@ def reset_password(body: ResetPasswordRequest, request: Request, db: Session = D
         db.rollback()
         raise HTTPException(status_code=400, detail=str(e))
     user.password_hash = auth_service.hash_password(body.new_password)
+    if user.last_login_at is None:  # closes a first-time Admin's forced password-change gate (see requires_password_change)
+        user.last_login_at = auth_service.utcnow()
     auth_service.revoke_all_for_user(db, user.id)
     pair = auth_service.issue_tokens(db, user, request=request)
     db.commit()
