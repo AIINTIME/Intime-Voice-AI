@@ -31,7 +31,7 @@ For every entry:
 | 2026-12-03 | sa_tenant_agent_config: Agent Config limits per tenant; one new sa_audit_log action | New table (owned by the Super Admin backend), changed check | t5b1d7f9a263 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
 | 2026-12-03 | support_tickets, support_ticket_comments, support_ticket_attachments, support_ticket_events: soft delete, last message time, sender type, tenant-checked foreign keys, two triggers | Changed tables (OUR tables; the migration comes from the Super Admin backend), additive only | t3a9c1e5b742 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
 | 2026-12-03 | sa_support_tickets becomes the Super Admin overlay on an admin ticket | Changed table (owned by the Super Admin backend): columns dropped and added. Stops with an error if the table holds rows | u4b0d2f6c853 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
-| 2026-12-03 | merge of t5b1d7f9a263 and u4b0d2f6c853 | No-op merge revision (made in this repository) | v5d2f4b8e176 | BUILT; applied status per database [TO CONFIRM] |
+| 2026-12-03 | merge of t5b1d7f9a263 and u4b0d2f6c853 | No-op merge revision (made by the Super Admin backend, kept here unchanged) | v6c2e8a0d374 | BUILT, migration kept here unchanged; the shared database already records it (the backend refused to start without this file) |
 
 Context: per-page and per-sub-page access levels (No access, View, Edit). One migration, `backend/alembic/versions/c5f1a7d93e28_pages_sub_pages_access_level.py`, revises `b30c2efd9711` (the head before it). Rehearsed on a throwaway PostgreSQL (build at the old head, write old-style grants, upgrade, check every User's access, check the constraints, downgrade, upgrade again): all checks pass. Applied to `voice_ai_db_develop` on 2026-11-24 at the user's request (no snapshot was confirmed): `alembic upgrade head` from `b30c2efd9711` to `c5f1a7d93e28` in one transaction with a 15 second lock timeout, after checks that the database name, the old version and the absence of the new tables were as expected and that no transaction had been open for more than 60 seconds. It took under a few seconds. Checked afterwards: version `c5f1a7d93e28`; `pages` 15 rows and `sub_pages` 36 rows; `user_page_access` has `sub_page_id` and `level` with the foreign key, unique and level check constraints; the row counts of 16 key tables are unchanged; and, through the real API on a read-only connection, the Admin list, the access catalogue and 15 screen calls answer 200, Users with nothing given get 403, and `dev-tenant` sees only its own two people. Undo, if ever needed: `alembic downgrade -1` (tested on a throwaway database).
 
@@ -355,7 +355,7 @@ Rollback: `alembic downgrade -1` drops the new table and sequence (tickets are l
 
 ## 18. sa_tenant_agent_config (new table; Super Admin table, migration kept here, not ours)
 
-Status: BUILT. Migration `t5b1d7f9a263`, revises `s2e8b4d6f071`. A second line starts at the same revision (`t3a9c1e5b742` then `u4b0d2f6c853`, sections 19 and 20); `v5d2f4b8e176` (section 21) merges the two and is the single head of the chain. Applied status on each database: [TO CONFIRM]. The Super Admin application shares this database and the `alembic_version` table, so its migration is kept here unchanged to keep one chain; this application does not read or write the table.
+Status: BUILT. Migration `t5b1d7f9a263`, revises `s2e8b4d6f071`. A second line starts at the same revision (`t3a9c1e5b742` then `u4b0d2f6c853`, sections 19 and 20); `v6c2e8a0d374` (section 21) merges the two and is the single head of the chain. Applied status on each database: [TO CONFIRM]. The Super Admin application shares this database and the `alembic_version` table, so its migration is kept here unchanged to keep one chain; this application does not read or write the table.
 
 Usage: the Agent Config limits the Super Admin sets for each tenant in Studio Controls > Agent Config.
 
@@ -403,12 +403,12 @@ Now: `support_ticket_id` UUID primary key (the admin ticket); `tenant_id` kept, 
 
 Rollback: `alembic downgrade -1` rebuilds the old shape (also refuses when the table holds rows).
 
-## 21. Merge of the Agent Config revision and the support overlay line (made in this repository)
+## 21. Merge of the Agent Config revision and the support overlay line (Super Admin merge; migration kept here, not ours)
 
-Status: BUILT. Migration `v5d2f4b8e176`, revises `t5b1d7f9a263` and `u4b0d2f6c853`. This is the single head of the chain. Applied status on each database: [TO CONFIRM].
+Status: BUILT. Migration `v6c2e8a0d374`, revises `t5b1d7f9a263` and `u4b0d2f6c853`. This is the single head of the chain. The shared database already records it (found on 2026-12-03 from the backend start-up error "Can't locate revision identified by 'v6c2e8a0d374'"). Source: branch `dev_sourin` of the Super Admin repository, copied byte for byte.
 
-Why: `t5b1d7f9a263` and the line `t3a9c1e5b742` then `u4b0d2f6c853` both start at `s2e8b4d6f071`. With two heads `alembic upgrade head` refuses to run ("Multiple head revisions are present"), and the backend container starts with `alembic upgrade head && uvicorn ...`, so the backend did not start (nginx answered 502).
+Why: `t5b1d7f9a263` and the line `t3a9c1e5b742` then `u4b0d2f6c853` both start at `s2e8b4d6f071`. With two heads `alembic upgrade head` refuses to run ("Multiple head revisions are present"). The backend container starts with `alembic upgrade head && uvicorn ...`, so a repository that does not hold the revision the database records cannot start: nginx answered 502.
 
-It changes no table, no row and no constraint. Upgrade and downgrade do nothing; on a database that already ran both lines it only moves the version marker.
+It changes no table, no row and no constraint. Upgrade and downgrade do nothing.
 
-Coordination: the Super Admin team made the earlier merge (`r1d7f3a9c850`). If it makes its own merge of these two revisions, use that one and delete this file, so the shared chain does not split again [TO CONFIRM with the Super Admin team].
+History: on 2026-12-03 a merge of our own (`v5d2f4b8e176`) was pushed to `dev-parna` and `DEV-FINAL` before this file was found. It was removed the same day. No database ran it: the backend stopped on the missing `v6c2e8a0d374` before alembic could apply anything.
