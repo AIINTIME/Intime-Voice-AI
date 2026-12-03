@@ -28,6 +28,7 @@ For every entry:
 | 2026-12-01 | sa_profile: the Super Admin's own profile | New table (owned by the Super Admin backend) | q9c4e6a8b732 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
 | 2026-12-02 | sa_auth_sessions.user_agent, ip_address | Changed table (owned by the Super Admin backend) | s3f9b5d7c041 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
 | 2026-12-02 | sa_support_tickets rebuilt for tenant tickets; four new sa_audit_log actions | Table dropped and recreated (owned by the Super Admin backend) | s2e8b4d6f071 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
+| 2026-12-03 | sa_tenant_agent_config: Agent Config limits per tenant; one new sa_audit_log action | New table (owned by the Super Admin backend), changed check | t5b1d7f9a263 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
 
 Context: per-page and per-sub-page access levels (No access, View, Edit). One migration, `backend/alembic/versions/c5f1a7d93e28_pages_sub_pages_access_level.py`, revises `b30c2efd9711` (the head before it). Rehearsed on a throwaway PostgreSQL (build at the old head, write old-style grants, upgrade, check every User's access, check the constraints, downgrade, upgrade again): all checks pass. Applied to `voice_ai_db_develop` on 2026-11-24 at the user's request (no snapshot was confirmed): `alembic upgrade head` from `b30c2efd9711` to `c5f1a7d93e28` in one transaction with a 15 second lock timeout, after checks that the database name, the old version and the absence of the new tables were as expected and that no transaction had been open for more than 60 seconds. It took under a few seconds. Checked afterwards: version `c5f1a7d93e28`; `pages` 15 rows and `sub_pages` 36 rows; `user_page_access` has `sub_page_id` and `level` with the foreign key, unique and level check constraints; the row counts of 16 key tables are unchanged; and, through the real API on a read-only connection, the Admin list, the access catalogue and 15 screen calls answer 200, Users with nothing given get 403, and `dev-tenant` sees only its own two people. Undo, if ever needed: `alembic downgrade -1` (tested on a throwaway database).
 
@@ -325,7 +326,7 @@ Rollback: `alembic downgrade -1` drops the two columns.
 
 ## 17. sa_support_tickets rebuilt (Super Admin table; migration kept here, not ours)
 
-Status: BUILT. Migration `s2e8b4d6f071`, revises `s3f9b5d7c041`. This is the single head of the chain. Applied status on each database: [TO CONFIRM].
+Status: BUILT. Migration `s2e8b4d6f071`, revises `s3f9b5d7c041`. Its child is `t5b1d7f9a263` (section 18). Applied status on each database: [TO CONFIRM].
 
 Usage: support tickets raised by company admins. The old table from section 5 was never used by any API. This migration DROPS it and creates it again.
 
@@ -348,3 +349,23 @@ Schema:
 Also: `ck_sa_audit_log_action` allows four new actions: `ticket_status_changed`, `ticket_priority_changed`, `ticket_chat_sent`, `ticket_remark_added`.
 
 Rollback: `alembic downgrade -1` drops the new table and sequence (tickets are lost), recreates the old empty table and restores the old action check as NOT VALID.
+
+## 18. sa_tenant_agent_config (new table; Super Admin table, migration kept here, not ours)
+
+Status: BUILT. Migration `t5b1d7f9a263`, revises `s2e8b4d6f071`. This is the single head of the chain. Applied status on each database: [TO CONFIRM]. The Super Admin application shares this database and the `alembic_version` table, so its migration is kept here unchanged to keep one chain; this application does not read or write the table.
+
+Usage: the Agent Config limits the Super Admin sets for each tenant in Studio Controls > Agent Config.
+
+What one row means: one tenant. No row means the defaults.
+
+Schema:
+- `tenant_id` UUID, primary key, foreign key to `tenants.id` ON DELETE RESTRICT.
+- `max_agents` integer, default 10, check 1 to 100: the most agents the tenant's admin can create.
+- `max_versions_per_agent` integer, default 5, check 1 to 50: the most versions one agent can have.
+- `created_at`, `updated_at` timestamptz, default now().
+
+Also: `ck_sa_audit_log_action` allows one new action, `agent_alloc_limits` (read from the live constraint, so no earlier action is lost).
+
+Additive only. No SaaS table is changed. Nothing in this application reads this table or enforces these limits (searched `backend/app` on 2026-12-03).
+
+Rollback: `alembic downgrade -1` drops the table (the limits are lost) and puts the old action check back as NOT VALID, so audit rows already written with `agent_alloc_limits` stay.
