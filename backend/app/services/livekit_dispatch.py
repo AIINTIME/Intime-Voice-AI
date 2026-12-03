@@ -307,14 +307,22 @@ async def start_call_recording(room_name: str, call_id: uuid.UUID) -> str | None
         await lk_api.aclose()
 
 
-async def stop_call_recording(egress_id: str, call_id: uuid.UUID) -> None:
+async def stop_call_recording(egress_id: str, call_id: uuid.UUID, *, timeout_s: float = 8.0) -> None:
     """Best-effort: LiveKit also auto-stops a room composite egress when the room itself closes
     (every participant gone), so this is a belt-and-braces explicit stop for the common case where
-    our own code already knows the call is over, not the only way it ever ends."""
+    our own code already knows the call is over, not the only way it ever ends.
+
+    Bounded by `timeout_s` (2026-12-02): this call used to be able to hang indefinitely on a slow
+    LiveKit API response, which was long enough for the Agents worker's own "entrypoint didn't exit
+    in time" watchdog to force-cancel the call's entrypoint — see the finalize/stop-recording
+    ordering note in app/livekit/worker.py for why that's dangerous on its own, but this still
+    shouldn't be the thing causing the overrun in the first place."""
     lk_api = build_lk_api()
     try:
-        await lk_api.egress.stop_egress(api.StopEgressRequest(egress_id=egress_id))
+        await asyncio.wait_for(lk_api.egress.stop_egress(api.StopEgressRequest(egress_id=egress_id)), timeout=timeout_s)
         logger.info("[call=%s] LIVEKIT_RECORDING_STOPPED egress_id=%s", call_id, egress_id)
+    except asyncio.TimeoutError:
+        logger.warning("[call=%s] LIVEKIT_RECORDING_STOP_TIMEOUT egress_id=%s timeout_s=%s", call_id, egress_id, timeout_s)
     except Exception:
         logger.exception("[call=%s] LIVEKIT_RECORDING_STOP_FAILED egress_id=%s", call_id, egress_id)
     finally:

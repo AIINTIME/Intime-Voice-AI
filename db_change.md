@@ -22,6 +22,12 @@ For every entry:
 | 2026-11-25 | contacts.pii_encrypted flag; two merge revisions | Changed table, no-op merges | b2b890864ec8, abd46ddcff74, ad6555d6d681 | APPLIED to `voice_ai_db_develop` by the other team (dev_subha); no change from this repository |
 | 2026-11-25 | sa_audit_log: Super Admin audit table, migration kept here unchanged | New table (owned by the Super Admin backend) | c8d1f4a7e925 | APPLIED to `voice_ai_db_develop` on 2026-11-25 |
 | 2026-11-25 | tenant_storage_settings, tenant_storage_consents | New tables; default tenant dropped on tenant_id | c5e8a1d3f742, f4a9c2e7b153 | APPLIED to `voice_ai_db_develop` on 2026-11-25 (c5e8a1d3f742 and f4a9c2e7b153 together) |
+| 2026-12-01 | sa_kb_details: Knowledge Base limits per tenant; three new sa_audit_log actions | New table (owned by the Super Admin backend), changed check | a4f1c8e2b937 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
+| 2026-12-01 | sa_llm_providers.token_limit; one new sa_audit_log action | Changed table, changed check (owned by the Super Admin backend) | q9c4e6a8b730 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
+| 2026-12-01 | merge of a4f1c8e2b937 and q9c4e6a8b730 | No-op merge revision | r1d7f3a9c850 | BUILT; applied status per database [TO CONFIRM] |
+| 2026-12-01 | sa_profile: the Super Admin's own profile | New table (owned by the Super Admin backend) | q9c4e6a8b732 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
+| 2026-12-02 | sa_auth_sessions.user_agent, ip_address | Changed table (owned by the Super Admin backend) | s3f9b5d7c041 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
+| 2026-12-02 | sa_support_tickets rebuilt for tenant tickets; four new sa_audit_log actions | Table dropped and recreated (owned by the Super Admin backend) | s2e8b4d6f071 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
 
 Context: per-page and per-sub-page access levels (No access, View, Edit). One migration, `backend/alembic/versions/c5f1a7d93e28_pages_sub_pages_access_level.py`, revises `b30c2efd9711` (the head before it). Rehearsed on a throwaway PostgreSQL (build at the old head, write old-style grants, upgrade, check every User's access, check the constraints, downgrade, upgrade again): all checks pass. Applied to `voice_ai_db_develop` on 2026-11-24 at the user's request (no snapshot was confirmed): `alembic upgrade head` from `b30c2efd9711` to `c5f1a7d93e28` in one transaction with a 15 second lock timeout, after checks that the database name, the old version and the absence of the new tables were as expected and that no transaction had been open for more than 60 seconds. It took under a few seconds. Checked afterwards: version `c5f1a7d93e28`; `pages` 15 rows and `sub_pages` 36 rows; `user_page_access` has `sub_page_id` and `level` with the foreign key, unique and level check constraints; the row counts of 16 key tables are unchanged; and, through the real API on a read-only connection, the Admin list, the access catalogue and 15 screen calls answer 200, Users with nothing given get 403, and `dev-tenant` sees only its own two people. Undo, if ever needed: `alembic downgrade -1` (tested on a throwaway database).
 
@@ -255,3 +261,90 @@ Rollback: `alembic downgrade -1` (deletes any rows with the three new actions fi
 
 Also noted: `b3f9d1a7c852` (sa_llm_registry: sa_llm_providers, sa_llm_models, sa_tenant_llm_allocations) and `c9a4e2d7f136` (sa_llm_key_status) came from the Super Admin backend the same way and are already in `alembic/versions` here, but have no entry above this one — [TO CONFIRM] with whoever added them whether that was an oversight.
 
+
+## 12. sa_kb_details (Super Admin table; migration kept here, not ours)
+
+Status: BUILT. Migration `a4f1c8e2b937`, revises `cdf0c95d9de3`. Copied here unchanged from the Super Admin backend so the shared chain stays linear (see section 5). Applied status on each database: [TO CONFIRM].
+
+Usage: the Super Admin sets the Knowledge Base access and upload limits of each company (Agent Config > Knowledge Base).
+
+What one row means: one company's Knowledge Base settings. No row means "disabled, with the defaults".
+
+Schema:
+- `tenant_id` UUID, primary key (`pk_sa_kb_details`), foreign key to `tenants.id` ON DELETE RESTRICT.
+- `max_file_size_mb` integer, default 20, check 5 to 25.
+- `max_number_of_files` integer, default 10, check 5 to 15.
+- `status` varchar, default `'disabled'`, check `'enabled'` or `'disabled'`.
+- `created_at`, `updated_at` timestamptz, default now().
+
+Also: `ck_sa_audit_log_action` allows three new actions: `kb_alloc_enabled`, `kb_alloc_disabled`, `kb_alloc_limits`.
+
+Rollback: `alembic downgrade -1` drops the table (limits are lost) and restores the old action check as NOT VALID, so audit rows already written stay.
+
+## 13. sa_llm_providers.token_limit (Super Admin table, changed; migration kept here, not ours)
+
+Status: BUILT. Migration `q9c4e6a8b730`, revises `p8b3d5f7a621`. Applied status on each database: [TO CONFIRM].
+
+Usage: one token limit per LLM provider, set in Settings, shared by all the provider's models. All companies together cannot be given more than it.
+
+Added:
+- `sa_llm_providers.token_limit` bigint, nullable. NULL means no limit is set, and then no company can be given tokens from that provider. Check `ck_sa_llm_providers_token_limit`: NULL or 0 or more.
+- `ck_sa_audit_log_action` allows `llm_balance_updated`. The migration reads the current allowed actions from the database and adds this one.
+
+Rollback: `alembic downgrade -1`. It switches the audit table's user triggers off for one delete of `llm_balance_updated` rows, switches them on again, removes the action from the check and drops the column. The limits are lost. This needs the table owner.
+
+## 14. Merge revision r1d7f3a9c850 (no table change)
+
+Status: BUILT. Migration `r1d7f3a9c850`, revises `a4f1c8e2b937` and `q9c4e6a8b730`. Applied status on each database: [TO CONFIRM].
+
+Why: the two parents both widen `ck_sa_audit_log_action`. On a fresh database, the first parent's fixed list would remove the second parent's action. This merge adds any missing action. On a database where the check is already complete, it changes nothing. It changes no table and no row. Downgrade does nothing.
+
+## 15. sa_profile (new table; Super Admin table, migration kept here, not ours)
+
+Status: BUILT. Migration `q9c4e6a8b732`, revises `r1d7f3a9c850`. Applied status on each database: [TO CONFIRM].
+
+Usage: the Super Admin's own profile details.
+
+What one row means: one Super Admin.
+
+Schema: `email` varchar(320) primary key; `full_name` varchar(100); `phone_number` varchar(30); `role` varchar(50); `org_name` varchar(100); `org_id` varchar(30); `account_created_on` date. All except `email` are not null.
+
+Data written by the migration: one row for the address in the `SUPERADMIN_EMAIL` environment variable (full name Super Admin, role Super Admin, org InTime, org id INT, created today). If the variable is empty, no row is written. The phone number in that row is a sample number [TO CONFIRM: replace with the real one].
+
+Rollback: `alembic downgrade -1` drops the table and its row.
+
+## 16. sa_auth_sessions: user_agent and ip_address (Super Admin table, changed; migration kept here, not ours)
+
+Status: BUILT. Migration `s3f9b5d7c041`, revises `q9c4e6a8b732`. Applied status on each database: [TO CONFIRM].
+
+Usage: the Profile screen shows the real browser and address of each sign-in under Active Sessions.
+
+Added: `user_agent` varchar(300), nullable; `ip_address` varchar(45), nullable (IPv4 or IPv6). Existing sessions keep NULL and show as "Unknown device".
+
+Rollback: `alembic downgrade -1` drops the two columns.
+
+## 17. sa_support_tickets rebuilt (Super Admin table; migration kept here, not ours)
+
+Status: BUILT. Migration `s2e8b4d6f071`, revises `s3f9b5d7c041`. This is the single head of the chain. Applied status on each database: [TO CONFIRM].
+
+Usage: support tickets raised by company admins. The old table from section 5 was never used by any API. This migration DROPS it and creates it again.
+
+Safety: the upgrade stops with an error when the old table holds any row, so nothing is lost by accident. Check the row count on the target database before running it.
+
+What one row means: one support ticket.
+
+Schema:
+- `ticket_id` varchar(20), primary key, default `'HH-' + 4 or more digits` from sequence `sa_support_ticket_seq`. Check `^HH-[0-9]{4,}$`.
+- `tenant_id` UUID, foreign key to `tenants.id` ON DELETE RESTRICT.
+- `title` varchar(200); `description` text.
+- `status` varchar(32), default `'open'`; allowed `open`, `in-progress`, `resolved`.
+- `priority` varchar(16), default `'medium'`; allowed `high`, `medium`, `low`.
+- `date_created` timestamptz, default now().
+- `live_chat` JSONB, nullable. Only the text of each message is encrypted (AES-256-GCM).
+- `attachment_details` JSONB, nullable. The S3 folder name and the encrypted object key of each file.
+- `remarks` text, nullable.
+- Indexes on `tenant_id`, `status`, `date_created`.
+
+Also: `ck_sa_audit_log_action` allows four new actions: `ticket_status_changed`, `ticket_priority_changed`, `ticket_chat_sent`, `ticket_remark_added`.
+
+Rollback: `alembic downgrade -1` drops the new table and sequence (tickets are lost), recreates the old empty table and restores the old action check as NOT VALID.
