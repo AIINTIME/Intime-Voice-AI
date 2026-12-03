@@ -1,0 +1,238 @@
+"""Per-call consumption logging for LLM, STT and TTS (switch: CONSUMPTION_LOGGING_ENABLED, off by default).
+
+LiveKit's agent framework emits one usage report per provider request ("metrics_collected": LLMMetrics, STTMetrics, TTSMetrics).
+This module turns each report into one log line while the call runs, adds the reports up per service, provider and model, and at call
+end gives the totals plus a cross-check against the framework's own running total (AgentSession.usage).
+
+What is counted, straight from the installed livekit-agents 1.8.2 metric objects (livekit/agents/metrics/base.py):
+- LLM: prompt tokens (cached tokens are inside them), completion tokens, cached read tokens, cache write tokens, reasoning tokens.
+- STT: audio seconds pushed to the provider (streaming plugins report in chunks; batch plugins report once per speech segment).
+- TTS: characters (the framework's len(text) count, not a provider-billed count) and generated audio seconds. Token counts only when the
+  plugin reports them (OpenAI gpt-4o-mini-tts); otherwise they print as na.
+
+Limits worth knowing when reading the lines (the same limits the framework has, nothing here hides them):
+- Requests the provider bills but the framework never reports (failed attempts, some cancelled streams, fallback recovery probes) are
+  missing. A cancelled request usually carries 0 or partial tokens.
+- A 0 can mean "not reported" for some providers (for example cache write tokens on OpenAI, reasoning tokens on Gemini and Anthropic).
+  Every line names the provider and model so that is readable.
+- Credits and cost are not computed here. Numbers and names only, never caller words, prompts or keys.
+
+Every field is read defensively: an SDK that renames or drops one must not break the call's metrics handler. Not thread-safe: LiveKit
+runs one call on one event loop and each call owns its own CallUsageLog.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+UNKNOWN = "unknown"
+NA = "na"
+
+# Cross-check tolerance for seconds: the framework and this collector add the same floats, so only float noise can differ.
+_SECONDS_TOLERANCE = 0.01
+
+
+def _text(value: Any, default: str = NA) -> str:
+    """A log-safe token: no spaces, so every line stays key=value parseable. Empty becomes `na`."""
+    s = str(value).strip() if value is not None else ""
+    return s.replace(" ", "_") if s else default
+
+
+def _int(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _float(value: Any) -> float:
+    try:
+        return float(value or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+@dataclass
+class _Totals:
+    """Running sums for one (service, provider, model). Fields a service does not use stay 0."""
+
+    events: int = 0
+    cancelled: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cached_tokens: int = 0
+    cache_creation_tokens: int = 0
+    reasoning_tokens: int = 0
+    audio_seconds: float = 0.0
+    characters: int = 0
+    tokens_reported: bool = False  # TTS and STT: some plugin gave a token count, so 0 is a real 0 and not "na"
+
+    def add(self, other: "_Totals") -> None:
+        self.events += other.events
+        self.cancelled += other.cancelled
+        self.input_tokens += other.input_tokens
+        self.output_tokens += other.output_tokens
+        self.cached_tokens += other.cached_tokens
+        self.cache_creation_tokens += other.cache_creation_tokens
+        self.reasoning_tokens += other.reasoning_tokens
+        self.audio_seconds += other.audio_seconds
+        self.characters += other.characters
+        self.tokens_reported = self.tokens_reported or other.tokens_reported
+
+
+class CallUsageLog:
+    """Per-call accumulator. One instance per call, created only when consumption logging is switched on."""
+
+    def __init__(self) -> None:
+        self._totals: dict[tuple[str, str, str], _Totals] = {}
+
+    # ---- one usage report -> one line -------------------------------------------------------------------------------------
+
+    def record(self, call_id: Any, m: Any) -> str | None:
+        """Takes one LiveKit metrics object. Returns the CALL_USAGE_EVENT line to log, or None for a metric that is not LLM, STT or TTS
+        usage (and for the STT connection-timing report, which carries no audio)."""
+        kind = getattr(m, "type", None)
+        meta = getattr(m, "metadata", None)
+        provider = _text(getattr(meta, "model_provider", None), UNKNOWN)
+        model = _text(getattr(meta, "model_name", None), UNKNOWN)
+        request_id = _text(getattr(m, "request_id", None))
+        prefix = f"[call={call_id}] CALL_USAGE_EVENT"
+
+        if kind == "llm_metrics":
+            cancelled = bool(getattr(m, "cancelled", False))
+            t = _Totals(
+                events=1,
+                cancelled=1 if cancelled else 0,
+                input_tokens=_int(getattr(m, "prompt_tokens", 0)),
+                output_tokens=_int(getattr(m, "completion_tokens", 0)),
+                cached_tokens=_int(getattr(m, "prompt_cached_tokens", 0)),
+                cache_creation_tokens=_int(getattr(m, "cache_creation_tokens", 0)),
+                reasoning_tokens=_int(getattr(m, "reasoning_tokens", 0)),
+            )
+            self._add("llm", provider, model, t)
+            return (
+                f"{prefix} service=llm provider={provider} model={model} request_id={request_id} "
+                f"speech_id={_text(getattr(m, 'speech_id', None))} input_tokens={t.input_tokens} output_tokens={t.output_tokens} "
+                f"cached_tokens={t.cached_tokens} cache_creation_tokens={t.cache_creation_tokens} "
+                f"reasoning_tokens={t.reasoning_tokens} cancelled={cancelled}"
+            )
+
+        if kind == "stt_metrics":
+            seconds = _float(getattr(m, "audio_duration", 0.0))
+            tokens_in = _int(getattr(m, "input_tokens", 0))
+            tokens_out = _int(getattr(m, "output_tokens", 0))
+            if seconds <= 0 and not tokens_in and not tokens_out:
+                return None  # the per-stream connection-timing report: no audio, nothing consumed
+            t = _Totals(
+                events=1,
+                input_tokens=tokens_in,
+                output_tokens=tokens_out,
+                audio_seconds=seconds,
+                tokens_reported=bool(tokens_in or tokens_out),
+            )
+            self._add("stt", provider, model, t)
+            tokens = f" input_tokens={tokens_in} output_tokens={tokens_out}" if t.tokens_reported else ""
+            return (
+                f"{prefix} service=stt provider={provider} model={model} request_id={request_id} "
+                f"audio_seconds={seconds:.3f} streamed={bool(getattr(m, 'streamed', False))}{tokens}"
+            )
+
+        if kind == "tts_metrics":
+            cancelled = bool(getattr(m, "cancelled", False))
+            tokens_in = _int(getattr(m, "input_tokens", 0))
+            tokens_out = _int(getattr(m, "output_tokens", 0))
+            t = _Totals(
+                events=1,
+                cancelled=1 if cancelled else 0,
+                input_tokens=tokens_in,
+                output_tokens=tokens_out,
+                audio_seconds=_float(getattr(m, "audio_duration", 0.0)),
+                characters=_int(getattr(m, "characters_count", 0)),
+                tokens_reported=bool(tokens_in or tokens_out),
+            )
+            self._add("tts", provider, model, t)
+            shown_in = str(tokens_in) if t.tokens_reported else NA
+            shown_out = str(tokens_out) if t.tokens_reported else NA
+            return (
+                f"{prefix} service=tts provider={provider} model={model} request_id={request_id} "
+                f"speech_id={_text(getattr(m, 'speech_id', None))} characters={t.characters} audio_seconds={t.audio_seconds:.3f} "
+                f"input_tokens={shown_in} output_tokens={shown_out} cancelled={cancelled}"
+            )
+
+        return None
+
+    def _add(self, service: str, provider: str, model: str, t: _Totals) -> None:
+        self._totals.setdefault((service, provider, model), _Totals()).add(t)
+
+    # ---- call end -> summary, totals, cross-check -------------------------------------------------------------------------
+
+    def summary_lines(self, call_id: Any, session_usage: Any = None) -> list[str]:
+        """CALL_USAGE_SUMMARY per service, provider and model, CALL_USAGE_TOTAL per service, then one CALL_USAGE_CROSSCHECK line when the
+        framework's own session usage is passed. Empty when the call produced no usage and there is nothing to compare."""
+        lines: list[str] = []
+        per_service: dict[str, _Totals] = {}
+        for (service, provider, model) in sorted(self._totals):
+            t = self._totals[(service, provider, model)]
+            lines.append(f"[call={call_id}] CALL_USAGE_SUMMARY service={service} provider={provider} model={model} {self._fields(service, t)}")
+            per_service.setdefault(service, _Totals()).add(t)
+        for service in ("llm", "stt", "tts"):
+            if service in per_service:
+                lines.append(f"[call={call_id}] CALL_USAGE_TOTAL service={service} {self._fields(service, per_service[service])}")
+        crosscheck = self._crosscheck_line(call_id, per_service, session_usage)
+        if crosscheck:
+            lines.append(crosscheck)
+        return lines
+
+    @staticmethod
+    def _fields(service: str, t: _Totals) -> str:
+        if service == "llm":
+            return (
+                f"requests={t.events} input_tokens={t.input_tokens} output_tokens={t.output_tokens} cached_tokens={t.cached_tokens} "
+                f"cache_creation_tokens={t.cache_creation_tokens} reasoning_tokens={t.reasoning_tokens} cancelled={t.cancelled}"
+            )
+        if service == "stt":
+            tokens = f" input_tokens={t.input_tokens} output_tokens={t.output_tokens}" if t.tokens_reported else ""
+            return f"reports={t.events} audio_seconds={t.audio_seconds:.3f}{tokens}"
+        shown_in = str(t.input_tokens) if t.tokens_reported else NA
+        shown_out = str(t.output_tokens) if t.tokens_reported else NA
+        return (
+            f"syntheses={t.events} characters={t.characters} audio_seconds={t.audio_seconds:.3f} "
+            f"input_tokens={shown_in} output_tokens={shown_out} cancelled={t.cancelled}"
+        )
+
+    @staticmethod
+    def _crosscheck_line(call_id: Any, per_service: dict[str, _Totals], session_usage: Any) -> str | None:
+        """Compares our sums with LiveKit's cumulative AgentSession.usage. Match means the two independent adders agree, so no event was
+        dropped or double counted by this collector. It says nothing about what the provider billed."""
+        if session_usage is None:
+            return None
+        sdk = {"llm": _Totals(), "stt": _Totals(), "tts": _Totals()}
+        for item in getattr(session_usage, "model_usage", None) or []:
+            kind = getattr(item, "type", None)
+            if kind == "llm_usage":
+                s = sdk["llm"]
+                s.input_tokens += _int(getattr(item, "input_tokens", 0))
+                s.output_tokens += _int(getattr(item, "output_tokens", 0))
+                s.cached_tokens += _int(getattr(item, "input_cached_tokens", 0))
+            elif kind == "stt_usage":
+                sdk["stt"].audio_seconds += _float(getattr(item, "audio_duration", 0.0))
+            elif kind == "tts_usage":
+                sdk["tts"].characters += _int(getattr(item, "characters_count", 0))
+                sdk["tts"].audio_seconds += _float(getattr(item, "audio_duration", 0.0))
+        ours = {s: per_service.get(s, _Totals()) for s in ("llm", "stt", "tts")}
+        pairs = [
+            ("llm.input_tokens", ours["llm"].input_tokens, sdk["llm"].input_tokens, 0),
+            ("llm.output_tokens", ours["llm"].output_tokens, sdk["llm"].output_tokens, 0),
+            ("llm.cached_tokens", ours["llm"].cached_tokens, sdk["llm"].cached_tokens, 0),
+            ("stt.audio_seconds", ours["stt"].audio_seconds, sdk["stt"].audio_seconds, _SECONDS_TOLERANCE),
+            ("tts.characters", ours["tts"].characters, sdk["tts"].characters, 0),
+            ("tts.audio_seconds", ours["tts"].audio_seconds, sdk["tts"].audio_seconds, _SECONDS_TOLERANCE),
+        ]
+        mismatches = [f"{name}(ours={a:.3f},livekit={b:.3f})" if tol else f"{name}(ours={int(a)},livekit={int(b)})"
+                      for name, a, b, tol in pairs if abs(a - b) > tol]
+        if not mismatches and not per_service and not any(p[2] for p in pairs):
+            return None  # no usage on either side: nothing to say
+        if mismatches:
+            return f"[call={call_id}] CALL_USAGE_CROSSCHECK match=false mismatches={';'.join(mismatches)}"
+        return f"[call={call_id}] CALL_USAGE_CROSSCHECK match=true"

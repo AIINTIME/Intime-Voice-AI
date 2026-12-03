@@ -418,6 +418,14 @@ class Settings(BaseSettings):
     # "all": every Claude model the call can use is cached. Without routing, the agent's own model is always cached.
     llm_prompt_cache_scope: str = "light"
 
+    # --- Consumption logging (docs: PRD.md, consumption logs) ---
+    # On: every LLM request, STT audio report and TTS synthesis of a call writes one CALL_USAGE_EVENT log line while the call runs,
+    # and the call end writes CALL_USAGE_SUMMARY (per service, provider, model), CALL_USAGE_TOTAL (per service) and one
+    # CALL_USAGE_CROSSCHECK line (our sum against LiveKit's own session total). Phone calls and browser test calls both log.
+    # Numbers, provider and model names and ids only, never caller words, prompts or keys. Off (default): none of this runs.
+    # It changes nothing about the call and writes nothing to the database. CONSUMPTION_LOGGING_ENABLED=true in the env turns it on.
+    consumption_logging_enabled: bool = False
+
     # Sample rate for outbound TTS audio sent to Vobiz's playAudio (both greeting and per-turn
     # replies). Was hardcoded at 24000 — Vobiz's own docs warn a 24kHz payload isn't guaranteed to
     # reach the handset at 24kHz (the phone-facing SIP/PSTN leg downsamples it), which is the

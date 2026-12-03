@@ -50,6 +50,7 @@ from app.livekit.agent_session import (
 )
 from app.livekit import greeting_audio
 from app.livekit.call_finalizer import finalize_livekit_call
+from app.livekit.call_usage_log import CallUsageLog
 from app.livekit.llm_cache_stats import LlmCacheStats
 from app.models.agent import Agent as AgentModel
 from app.models.agent_routing_rule import AgentRoutingRule
@@ -427,6 +428,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         recording_egress_id: str | None = None
         recording_object_key: str | None = None
         cache_stats = None  # cached-token logging (app/livekit/llm_cache_stats.py), created below when switched on
+        usage_log = None  # consumption logging (app/livekit/call_usage_log.py), created below when CONSUMPTION_LOGGING_ENABLED is on
         # Parallel call start (CALL_START_PARALLEL_ENABLED, off by default): recording starts in the background right away,
         # the greeting audio is prepared as soon as the agent exists, and the KB lookup reuses this call's DB session. Off, the
         # steps below run in their original order exactly as before.
@@ -445,7 +447,11 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             diag_t0 = time.monotonic()  # same clock origin as the call's events_log (attach_call_diagnostics starts it here)
             if settings.llm_cache_logging_enabled:
                 cache_stats = LlmCacheStats()
-            attach_call_diagnostics(session, call_id, events_log=None if is_test else events_log, cache_stats=cache_stats)
+            if settings.consumption_logging_enabled:
+                usage_log = CallUsageLog()  # phone calls and browser test calls alike; logs only, nothing is stored
+            attach_call_diagnostics(
+                session, call_id, events_log=None if is_test else events_log, cache_stats=cache_stats, usage_log=usage_log
+            )
             if parallel:
                 # Same session the call already holds: no second connection (a cold one costs a full new TLS + login).
                 kb_collection_ids = await asyncio.to_thread(get_agent_kb_collection_ids, agent_row.id, call_id, db)
@@ -647,6 +653,14 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             with contextlib.suppress(Exception):  # cached-token summary: one line per model, then a total (never affects the call)
                 if cache_stats is not None:
                     for line in cache_stats.summary_lines(call_id):
+                        logger.info(line)
+            with contextlib.suppress(Exception):  # consumption summary: per model, per service, then the cross-check (never affects the call)
+                if usage_log is not None:
+                    try:
+                        session_usage = session.usage  # LiveKit's own cumulative total; `session` is unbound if setup failed early
+                    except Exception:
+                        session_usage = None
+                    for line in usage_log.summary_lines(call_id, session_usage):
                         logger.info(line)
             # Test sessions have no Call row (call_id is a local-only uuid4, never persisted) —
             # nothing to finalize. The real production Call lifecycle (duration, transcript,
