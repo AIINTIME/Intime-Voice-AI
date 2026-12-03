@@ -20,6 +20,8 @@ export interface TicketComment {
   author: string;
   body: string;
   isInternalNote: boolean;
+  /** tenant = written in this app, support = the platform's Super Admin team. */
+  senderType?: "tenant" | "support";
   createdAt: string;
   attachments: TicketAttachment[];
 }
@@ -31,6 +33,7 @@ export interface TicketEvent {
   kind: string;
   fromValue: string | null;
   toValue: string | null;
+  actorType?: "tenant" | "support";
   createdAt: string;
 }
 
@@ -50,6 +53,7 @@ export interface TicketSummary {
   createdAt: string;
   updatedAt: string;
   resolvedAt: string | null;
+  lastMessageAt?: string | null;
   commentCount: number;
   attachmentCount: number;
 }
