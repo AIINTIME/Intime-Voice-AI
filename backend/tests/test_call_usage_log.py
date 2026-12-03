@@ -17,6 +17,7 @@ from app.livekit.call_usage_log import CallUsageLog
 from app.livekit.smallest_stt import SpeechStream, _AudioUsageMeter
 
 CALL = "call-1"
+NO_USAGE_TOTAL = "[call=call-1] CALL_USAGE_TOTAL service=none events=0 note=no_usage_reported_for_this_call"
 
 
 def _llm(model="gpt-4o", provider="api.openai.com", prompt=1000, completion=50, cached=0, created=0, reasoning=0, cancelled=False):
@@ -86,7 +87,7 @@ def test_stt_line_carries_the_audio_seconds():
 def test_stt_connection_timing_report_with_no_audio_is_not_logged_or_counted():
     log = CallUsageLog()
     assert log.record(CALL, _stt(seconds=0.0)) is None
-    assert log.summary_lines(CALL) == []
+    assert log.summary_lines(CALL) == [NO_USAGE_TOTAL]
 
 
 def test_stt_tokens_are_shown_only_when_the_plugin_reported_them():
@@ -157,9 +158,41 @@ def test_summary_adds_up_per_model_and_total_per_service_without_mixing_units():
     )
 
 
-def test_a_call_with_no_usage_has_no_summary():
-    assert CallUsageLog().summary_lines(CALL) == []
-    assert CallUsageLog().summary_lines(CALL, _usage()) == []
+def test_a_call_with_no_usage_still_shows_its_end_so_a_cancelled_test_call_is_visible():
+    # e.g. a browser test call cancelled before the first STT, LLM or TTS report: the end of the call must still print something.
+    assert CallUsageLog().summary_lines(CALL) == [NO_USAGE_TOTAL]
+    assert CallUsageLog().summary_lines(CALL, _usage()) == [NO_USAGE_TOTAL, "[call=call-1] CALL_USAGE_CROSSCHECK match=true"]
+
+
+def test_the_final_block_is_wrapped_in_star_banners_that_grep_can_find():
+    log = _log_with_one_of_each()
+    lines = log.final_lines(CALL, _matching_usage())
+    assert lines[0] == "[call=call-1] ******************** CALL_USAGE_FINAL_BEGIN ********************"
+    assert lines[-1] == "[call=call-1] ******************** CALL_USAGE_FINAL_END ********************"
+    assert lines[1:-1] == log.summary_lines(CALL, _matching_usage())  # the body is exactly the summary, totals and cross-check
+    assert all("CALL_USAGE" in x for x in lines)
+
+
+def test_a_call_with_no_usage_still_gets_the_banners():
+    lines = CallUsageLog().final_lines(CALL, _usage())
+    assert lines[0].endswith("CALL_USAGE_FINAL_BEGIN ********************")
+    assert NO_USAGE_TOTAL in lines
+    assert lines[-1].endswith("CALL_USAGE_FINAL_END ********************")
+
+
+def test_the_start_line_names_the_call_and_the_configured_providers():
+    agent = types.SimpleNamespace(
+        name="Clinic desk", llm_primary="openai-gpt-4o-mini", llm_fallback=None, stt_primary="inworld-stt-1", stt_fallback=None,
+        tts_primary_voice="elevenlabs-v3", tts_fallback_voice="",
+    )
+    assert CallUsageLog.start_line(CALL, "test", agent) == (
+        "[call=call-1] CALL_USAGE_START direction=test agent=Clinic_desk llm=openai-gpt-4o-mini llm_fallback=na "
+        "stt=inworld-stt-1 stt_fallback=na tts=elevenlabs-v3 tts_fallback=na"
+    )
+
+
+def test_the_start_line_never_raises_on_an_agent_missing_fields():
+    assert "CALL_USAGE_START direction=inbound agent=na llm=na" in CallUsageLog.start_line(CALL, "inbound", object())
 
 
 def test_two_calls_never_share_numbers():

@@ -449,6 +449,8 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                 cache_stats = LlmCacheStats()
             if settings.consumption_logging_enabled:
                 usage_log = CallUsageLog()  # phone calls and browser test calls alike; logs only, nothing is stored
+                with contextlib.suppress(Exception):
+                    logger.info(usage_log.start_line(call_id, direction, agent_row))
             attach_call_diagnostics(
                 session, call_id, events_log=None if is_test else events_log, cache_stats=cache_stats, usage_log=usage_log
             )
@@ -660,7 +662,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                         session_usage = session.usage  # LiveKit's own cumulative total; `session` is unbound if setup failed early
                     except Exception:
                         session_usage = None
-                    for line in usage_log.summary_lines(call_id, session_usage):
+                    for line in usage_log.final_lines(call_id, session_usage):
                         logger.info(line)
             # Test sessions have no Call row (call_id is a local-only uuid4, never persisted) —
             # nothing to finalize. The real production Call lifecycle (duration, transcript,

@@ -165,11 +165,38 @@ class CallUsageLog:
     def _add(self, service: str, provider: str, model: str, t: _Totals) -> None:
         self._totals.setdefault((service, provider, model), _Totals()).add(t)
 
+    # ---- call start -> one line -------------------------------------------------------------------------------------------
+
+    @staticmethod
+    def start_line(call_id: Any, direction: Any, agent: Any) -> str:
+        """CALL_USAGE_START: the call began and consumption logging is on, with the providers the agent is configured to use (the
+        configured ids, not necessarily the model that ends up serving a turn: a fallback or routing can change that). Ids only."""
+        return (
+            f"[call={call_id}] CALL_USAGE_START direction={_text(direction)} agent={_text(getattr(agent, 'name', None))} "
+            f"llm={_text(getattr(agent, 'llm_primary', None))} llm_fallback={_text(getattr(agent, 'llm_fallback', None))} "
+            f"stt={_text(getattr(agent, 'stt_primary', None))} stt_fallback={_text(getattr(agent, 'stt_fallback', None))} "
+            f"tts={_text(getattr(agent, 'tts_primary_voice', None))} tts_fallback={_text(getattr(agent, 'tts_fallback_voice', None))}"
+        )
+
     # ---- call end -> summary, totals, cross-check -------------------------------------------------------------------------
+
+    @staticmethod
+    def _banner(call_id: Any, label: str) -> str:
+        return f"[call={call_id}] {'*' * 20} {label} {'*' * 20}"
+
+    def final_lines(self, call_id: Any, session_usage: Any = None) -> list[str]:
+        """The whole end-of-call block, wrapped in two star banners (CALL_USAGE_FINAL_BEGIN and CALL_USAGE_FINAL_END) so the result of a
+        disconnected call stands out in a busy log. The banners carry CALL_USAGE, so `grep CALL_USAGE` still finds them."""
+        return [
+            self._banner(call_id, "CALL_USAGE_FINAL_BEGIN"),
+            *self.summary_lines(call_id, session_usage),
+            self._banner(call_id, "CALL_USAGE_FINAL_END"),
+        ]
 
     def summary_lines(self, call_id: Any, session_usage: Any = None) -> list[str]:
         """CALL_USAGE_SUMMARY per service, provider and model, CALL_USAGE_TOTAL per service, then one CALL_USAGE_CROSSCHECK line when the
-        framework's own session usage is passed. Empty when the call produced no usage and there is nothing to compare."""
+        framework's own session usage is passed. Never empty: a call that reported no usage (for example a test call cancelled before the
+        first STT, LLM or TTS report) still prints one `CALL_USAGE_TOTAL service=none events=0` line, so the end of every call shows."""
         lines: list[str] = []
         per_service: dict[str, _Totals] = {}
         for (service, provider, model) in sorted(self._totals):
@@ -179,6 +206,8 @@ class CallUsageLog:
         for service in ("llm", "stt", "tts"):
             if service in per_service:
                 lines.append(f"[call={call_id}] CALL_USAGE_TOTAL service={service} {self._fields(service, per_service[service])}")
+        if not per_service:
+            lines.append(f"[call={call_id}] CALL_USAGE_TOTAL service=none events=0 note=no_usage_reported_for_this_call")
         crosscheck = self._crosscheck_line(call_id, per_service, session_usage)
         if crosscheck:
             lines.append(crosscheck)
@@ -231,8 +260,6 @@ class CallUsageLog:
         ]
         mismatches = [f"{name}(ours={a:.3f},livekit={b:.3f})" if tol else f"{name}(ours={int(a)},livekit={int(b)})"
                       for name, a, b, tol in pairs if abs(a - b) > tol]
-        if not mismatches and not per_service and not any(p[2] for p in pairs):
-            return None  # no usage on either side: nothing to say
         if mismatches:
             return f"[call={call_id}] CALL_USAGE_CROSSCHECK match=false mismatches={';'.join(mismatches)}"
         return f"[call={call_id}] CALL_USAGE_CROSSCHECK match=true"
