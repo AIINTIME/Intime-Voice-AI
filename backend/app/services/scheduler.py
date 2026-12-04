@@ -110,6 +110,7 @@ def _place_due_calls() -> None:
                 tenant_id=sc.tenant_id,
                 contact_id=sc.contact_id,
                 agent_id=sc.agent_id,
+                placed_by_user_id=sc.scheduled_by_user_id,  # the person who scheduled it (None for older rows and API-key calls)
                 direction="outbound",
                 started_at=now,
                 disposition="in_progress",

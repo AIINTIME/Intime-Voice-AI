@@ -145,6 +145,7 @@ def _reserve_and_create_call(caller: CallCaller, agent_id: uuid.UUID | None) -> 
         call = Call(
             contact_id=None,
             agent_id=agent_id,
+            placed_by_user_id=caller.user_id,  # None for an API key: no person placed it
             direction="outbound",
             started_at=datetime.now(timezone.utc),
             disposition="in_progress",
