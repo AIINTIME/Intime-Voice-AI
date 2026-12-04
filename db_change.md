@@ -33,6 +33,7 @@ For every entry:
 | 2026-12-03 | sa_support_tickets becomes the Super Admin overlay on an admin ticket | Changed table (owned by the Super Admin backend): columns dropped and added. Stops with an error if the table holds rows | u4b0d2f6c853 | BUILT, migration kept here unchanged; APPLIED to `voice_ai_db_develop` on 2026-12-03 (see the row below) |
 | 2026-12-03 | merge of t5b1d7f9a263 and u4b0d2f6c853 | No-op merge revision (made by the Super Admin backend, kept here unchanged) | v6c2e8a0d374 | BUILT, migration kept here unchanged; the shared database already records it (the backend refused to start without this file). APPLIED to `voice_ai_db_develop` on 2026-12-03 (see the next row) |
 | 2026-12-03 | Support tickets shared with the Super Admin: deleted_at, last_message_at, sender_type, author_user_id, actor_type, composite foreign keys, 2 triggers; sa_support_tickets becomes the overlay; merge revision | Changed tables | s2e8b4d6f071, t3a9c1e5b742, u4b0d2f6c853, merge v6c2e8a0d374 (t5b1d7f9a263 already applied by the Super Admin team) | APPLIED to `voice_ai_db_develop` on 2026-12-03 at the user's request (no snapshot confirmed). One transaction, 15 second lock timeout. Checked before: 0 mismatched child rows, 0 rows in sa_support_tickets, no long transactions. Checked after: version v6c2e8a0d374 (single head); new columns, 2 triggers present; row counts unchanged (1 ticket, 1 event). Undo: `alembic downgrade -1` (u4b0d2f6c853 downgrade is safe only while sa_support_tickets is empty) |
+| 2026-12-04 | call_usage and call_usage_items: stored LLM, STT and TTS consumption per call; calls.placed_by_user_id; scheduled_calls.scheduled_by_user_id | New tables, two new nullable columns | w7d3f9b1c485 | BUILT (code and tests pass; the SQL was generated offline and reviewed, not yet run on a PostgreSQL); not applied to any database |
 
 Context: per-page and per-sub-page access levels (No access, View, Edit). One migration, `backend/alembic/versions/c5f1a7d93e28_pages_sub_pages_access_level.py`, revises `b30c2efd9711` (the head before it). Rehearsed on a throwaway PostgreSQL (build at the old head, write old-style grants, upgrade, check every User's access, check the constraints, downgrade, upgrade again): all checks pass. Applied to `voice_ai_db_develop` on 2026-11-24 at the user's request (no snapshot was confirmed): `alembic upgrade head` from `b30c2efd9711` to `c5f1a7d93e28` in one transaction with a 15 second lock timeout, after checks that the database name, the old version and the absence of the new tables were as expected and that no transaction had been open for more than 60 seconds. It took under a few seconds. Checked afterwards: version `c5f1a7d93e28`; `pages` 15 rows and `sub_pages` 36 rows; `user_page_access` has `sub_page_id` and `level` with the foreign key, unique and level check constraints; the row counts of 16 key tables are unchanged; and, through the real API on a read-only connection, the Admin list, the access catalogue and 15 screen calls answer 200, Users with nothing given get 403, and `dev-tenant` sees only its own two people. Undo, if ever needed: `alembic downgrade -1` (tested on a throwaway database).
 
@@ -413,3 +414,79 @@ Why: `t5b1d7f9a263` and the line `t3a9c1e5b742` then `u4b0d2f6c853` both start a
 It changes no table, no row and no constraint. Upgrade and downgrade do nothing.
 
 History: on 2026-12-03 a merge of our own (`v5d2f4b8e176`) was pushed to `dev-parna` and `DEV-FINAL` before this file was found. It was removed the same day. No database ran it: the backend stopped on the missing `v6c2e8a0d374` before alembic could apply anything.
+
+## 22. call_usage and call_usage_items: stored per-call consumption (new tables), plus two new nullable columns
+
+Status: BUILT. Migration `w7d3f9b1c485`, revises `v6c2e8a0d374` (the single head before it). Code and tests pass. The migration SQL was generated in offline mode and reviewed; it has not been run on a PostgreSQL yet [TO CONFIRM on a scratch database before the shared dev database]. Not applied to any database. Nothing is written until `CONSUMPTION_LOGGING_ENABLED=true`.
+
+Usage:
+- Keeps what each call consumed on LLM, STT and TTS so it can be queried per tenant, user, agent and contact. It stores the same numbers the `CALL_USAGE_*` log lines show (PRD.md 3.74), taken from LiveKit's own usage reports.
+- Raw units only: tokens, characters, seconds. No price and no credit is stored. The numbers are what LiveKit reported, so a provider may bill more (failed and cancelled requests).
+- Real calls and browser test calls are both stored. A test call has no Calls row, so its `call_id` is empty.
+- No contact name or phone, no transcript, no prompt and no key is stored. Nothing here needs encryption. The contact is only an id.
+- Written once at call end, in a worker thread, after the call is finalized. A failed save is logged (`CALL_USAGE_SAVE_FAILED`) and never touches the call. A worker killed mid-call loses that call's row.
+
+### 22a. call_usage (new table)
+
+What one row means: one call, real or test. Who started it, which agent and contact, when, and what the agent was set to use. It holds no usage numbers (those are in the items).
+
+Example: Ravi, from Acme Loans, places a call to Meena with the agent "Loan Reminder": tenant Acme Loans, user_id Ravi, started_by `user`, contact Meena, direction `outbound`.
+
+| Column | Type | Rules | Meaning |
+|---|---|---|---|
+| id | UUID | primary key, no default | The id the logs print as `call=...`. For a real call it equals `calls.id`. A test call has no Calls row, so this is its own id |
+| tenant_id | UUID | NOT NULL, FK tenants ON DELETE RESTRICT, indexed | The company |
+| user_id | UUID | FK users ON DELETE SET NULL, indexed | The logged-in person who started the call. Empty for inbound calls and when no person is known |
+| started_by | VARCHAR | NOT NULL, check: `user`, `external_user`, `system` | `user`: a logged-in person. `external_user`: an inbound caller, or a visitor on the public demo. `system`: no person known (an API key, or a row from before the creator was saved) |
+| call_id | UUID | FK calls ON DELETE SET NULL, indexed | The Calls page row. Empty for a test call |
+| contact_id | UUID | FK contacts ON DELETE SET NULL | Who was called. Id only |
+| agent_id | UUID | FK agents ON DELETE SET NULL, indexed | Which agent |
+| is_test | BOOLEAN | NOT NULL, default false | Browser test call or real call |
+| direction | VARCHAR | NOT NULL, check: `inbound`, `outbound`, `test` | |
+| started_at, ended_at | TIMESTAMPTZ | started_at NOT NULL | When the call began and when the worker finished it |
+| duration_sec | INTEGER | | ended_at minus started_at |
+| llm_primary, llm_fallback, stt_primary, stt_fallback, tts_primary, tts_fallback | VARCHAR | | What the agent was set to use when the call began (the configured ids) |
+| crosscheck_match | BOOLEAN | | Our totals equalled LiveKit's own running totals. Empty when that total was not available |
+| created_at | TIMESTAMPTZ | default now() | When the row was written |
+
+- Index (tenant_id, started_at) for "this tenant, this month".
+- Who is `user_id`: test call, the person who pressed Test (the public demo has none). Manual and Bulk calls, the person who placed them. Campaign calls, the campaign creator. Scheduled calls, the person who scheduled them. Inbound calls, nobody.
+
+### 22b. call_usage_items (new table)
+
+What one row means: one service, provider and model used in one call, with its totals. A call that fell back to a second LLM has two LLM rows.
+
+Example: `service=llm provider=OpenAI model=gpt-4o role=primary requests=8 input_tokens=14200 output_tokens=610`.
+
+| Column | Type | Rules | Meaning |
+|---|---|---|---|
+| id | UUID | primary key, default gen_random_uuid() | |
+| tenant_id | UUID | NOT NULL, FK tenants ON DELETE RESTRICT, indexed | Copied from the call, so tenant totals need no join |
+| call_usage_id | UUID | NOT NULL, FK call_usage ON DELETE CASCADE, indexed | The call |
+| service | VARCHAR | NOT NULL, check: `llm`, `stt`, `tts` | |
+| provider, model | VARCHAR | NOT NULL | Who actually served the requests, as LiveKit's report names them |
+| role | VARCHAR | NOT NULL, default `other`, check: `primary`, `fallback`, `other` | Best effort: matched against the instances the agent's session was built with. `other` when it matches neither (a router, an unknown name) [TO CONFIRM with a live fallback call] |
+| requests, cancelled | INTEGER | NOT NULL, default 0 | Reports counted, and how many were cancelled |
+| input_tokens, output_tokens | INTEGER | | LLM tokens. For STT and TTS only when the plugin reports them |
+| cached_tokens, cache_creation_tokens, reasoning_tokens | INTEGER | | LLM only. Part of the input served from the provider cache, cache writes, reasoning tokens |
+| audio_seconds | DOUBLE PRECISION | | STT audio sent or processed, and TTS audio made |
+| characters | INTEGER | | TTS only |
+| created_at | TIMESTAMPTZ | default now() | When the row was written, so "tenant, this month" needs no join |
+
+- Unique (call_usage_id, service, provider, model).
+- Index (tenant_id, created_at).
+- Empty means "not reported", never zero. For LLM, a `0` can still mean "not reported" for some providers (see PRD.md 3.74).
+- `started_by` is not copied here. "Tokens used by external users" joins to call_usage.
+
+### 22c. Two new nullable columns on existing tables
+
+| Table.column | Type | Rules | Meaning |
+|---|---|---|---|
+| calls.placed_by_user_id | UUID | nullable, FK users ON DELETE SET NULL (fk_calls_placed_by_user) | The logged-in person who placed an outbound call. Empty for inbound calls, API-key calls and rows from before this column. Read by the voice worker for call_usage.user_id |
+| scheduled_calls.scheduled_by_user_id | UUID | nullable, FK users ON DELETE SET NULL (fk_scheduled_calls_scheduled_by_user) | The logged-in person who scheduled or bulk-queued the call. Copied to calls.placed_by_user_id when the scheduler places it |
+
+Why not `created_by_user_id`: that name is reserved for the assignable root tables (`tests/test_tenant_schema.py` enforces it) and the tenant guard fills it in automatically. These two columns are filled explicitly. They do not change who may see a call.
+
+Existing rows keep NULL. Calls that come from rows older than this change therefore show `started_by = system` once their usage is stored.
+
+Rollback: `alembic downgrade -1` drops both tables and both columns. The stored usage is lost: take a backup first if it matters. No other table or row changes.

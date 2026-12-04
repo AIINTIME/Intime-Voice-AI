@@ -172,6 +172,7 @@ def place_bulk_calls(
             scheduled_call = ScheduledCall(
                 contact_id=None,
                 agent_id=agent_uuid,
+                scheduled_by_user_id=ctx.user.id,
                 phone=validation.phone,
                 caller_name=row.get("name"),
                 caller_phone=validation.phone,

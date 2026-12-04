@@ -19,6 +19,7 @@ from app.services import scheduler as sch  # noqa: E402
 from app.tenant_guard import ACTOR_KEY, TENANT_KEY, bind_session, bound_to, unbind_session  # noqa: E402
 
 A, B = uuid.uuid4(), uuid.uuid4()
+SCHEDULERS = {A: uuid.uuid4(), B: uuid.uuid4()}  # the person who scheduled each tenant's call
 
 
 def _sql(stmt) -> str:
@@ -175,6 +176,7 @@ def test_the_scheduler_creates_each_call_in_the_scheduled_rows_tenant(monkeypatc
         SimpleNamespace(
             id=uuid.uuid4(), tenant_id=tenant, agent_id=uuid.uuid4(), phone="+91", caller_phone="+91", caller_name=None, context=None,
             contact_id=None, status="pending", error=None, call_id=None, scheduled_at=datetime.now(timezone.utc) - timedelta(minutes=i + 1),
+            scheduled_by_user_id=SCHEDULERS[tenant],
         )
         for i, tenant in enumerate((A, B))
     ]
@@ -197,6 +199,7 @@ def test_the_scheduler_creates_each_call_in_the_scheduled_rows_tenant(monkeypatc
     sch._place_due_calls()
 
     assert sorted(c.tenant_id for c in db.calls) == sorted([A, B])  # each call is stamped with ITS row's tenant
+    assert {c.tenant_id: c.placed_by_user_id for c in db.calls} == SCHEDULERS  # and carries the person who scheduled it
     assert sorted(db.tenant_while_placing) == sorted([A, B])
     assert db.info == {}  # and the session is left unbound
 

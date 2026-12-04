@@ -193,6 +193,66 @@ class CallUsageLog:
             self._banner(call_id, "CALL_USAGE_FINAL_END"),
         ]
 
+    # ---- call end -> rows for the database --------------------------------------------------------------------------------
+
+    def rows(self, role_hints: dict[str, list[tuple[str, str]]] | None = None) -> list[dict[str, Any]]:
+        """One dict per (service, provider, model), shaped like the call_usage_items columns (app/models/call_usage.py). Empty when
+        the call reported no usage. LLM counters are always numbers. STT and TTS token counters are None unless the plugin reported
+        them (None means "not reported", never zero). `role_hints` comes from role_hints(): per service, the (provider, model) the
+        agent was set to use, primary first then fallback."""
+        out: list[dict[str, Any]] = []
+        for (service, provider, model) in sorted(self._totals):
+            t = self._totals[(service, provider, model)]
+            row: dict[str, Any] = {
+                "service": service,
+                "provider": provider,
+                "model": model,
+                "role": self._role(service, provider, model, role_hints),
+                "requests": t.events,
+                "cancelled": t.cancelled,
+                "input_tokens": None,
+                "output_tokens": None,
+                "cached_tokens": None,
+                "cache_creation_tokens": None,
+                "reasoning_tokens": None,
+                "audio_seconds": None,
+                "characters": None,
+            }
+            if service == "llm":
+                row.update(
+                    input_tokens=t.input_tokens, output_tokens=t.output_tokens, cached_tokens=t.cached_tokens,
+                    cache_creation_tokens=t.cache_creation_tokens, reasoning_tokens=t.reasoning_tokens,
+                )
+            else:
+                row["audio_seconds"] = round(t.audio_seconds, 3)
+                if t.tokens_reported:
+                    row.update(input_tokens=t.input_tokens, output_tokens=t.output_tokens)
+                if service == "tts":
+                    row["characters"] = t.characters
+            out.append(row)
+        return out
+
+    @staticmethod
+    def _role(service: str, provider: str, model: str, role_hints: dict[str, list[tuple[str, str]]] | None) -> str:
+        """primary, fallback or other. Best effort: matches the reported provider and model against the instances the agent's session
+        was built with (first is the primary, second the fallback). Anything that matches neither is `other` (a router, an unknown name)."""
+        hints = (role_hints or {}).get(service) or []
+        for index, (hint_provider, hint_model) in enumerate(hints[:2]):
+            if (hint_provider, hint_model) == (provider, model):
+                return "primary" if index == 0 else "fallback"
+        return "other"
+
+    def crosscheck_match(self, session_usage: Any = None) -> bool | None:
+        """True when our totals equal LiveKit's own running totals, False when they differ, None when that total is not available."""
+        mismatches = self._crosscheck_mismatches(self._per_service(), session_usage)
+        return None if mismatches is None else not mismatches
+
+    def _per_service(self) -> dict[str, _Totals]:
+        per_service: dict[str, _Totals] = {}
+        for (service, _provider, _model) in sorted(self._totals):
+            per_service.setdefault(service, _Totals()).add(self._totals[(service, _provider, _model)])
+        return per_service
+
     def summary_lines(self, call_id: Any, session_usage: Any = None) -> list[str]:
         """CALL_USAGE_SUMMARY per service, provider and model, CALL_USAGE_TOTAL per service, then one CALL_USAGE_CROSSCHECK line when the
         framework's own session usage is passed. Never empty: a call that reported no usage (for example a test call cancelled before the
@@ -230,10 +290,20 @@ class CallUsageLog:
             f"input_tokens={shown_in} output_tokens={shown_out} cancelled={t.cancelled}"
         )
 
-    @staticmethod
-    def _crosscheck_line(call_id: Any, per_service: dict[str, _Totals], session_usage: Any) -> str | None:
+    @classmethod
+    def _crosscheck_line(cls, call_id: Any, per_service: dict[str, _Totals], session_usage: Any) -> str | None:
         """Compares our sums with LiveKit's cumulative AgentSession.usage. Match means the two independent adders agree, so no event was
         dropped or double counted by this collector. It says nothing about what the provider billed."""
+        mismatches = cls._crosscheck_mismatches(per_service, session_usage)
+        if mismatches is None:
+            return None
+        if mismatches:
+            return f"[call={call_id}] CALL_USAGE_CROSSCHECK match=false mismatches={';'.join(mismatches)}"
+        return f"[call={call_id}] CALL_USAGE_CROSSCHECK match=true"
+
+    @staticmethod
+    def _crosscheck_mismatches(per_service: dict[str, _Totals], session_usage: Any) -> list[str] | None:
+        """The fields where our sums and LiveKit's differ (empty list = they agree). None when LiveKit's total was not passed."""
         if session_usage is None:
             return None
         sdk = {"llm": _Totals(), "stt": _Totals(), "tts": _Totals()}
@@ -260,6 +330,27 @@ class CallUsageLog:
         ]
         mismatches = [f"{name}(ours={a:.3f},livekit={b:.3f})" if tol else f"{name}(ours={int(a)},livekit={int(b)})"
                       for name, a, b, tol in pairs if abs(a - b) > tol]
-        if mismatches:
-            return f"[call={call_id}] CALL_USAGE_CROSSCHECK match=false mismatches={';'.join(mismatches)}"
-        return f"[call={call_id}] CALL_USAGE_CROSSCHECK match=true"
+        return mismatches
+
+
+def role_hints(session: Any) -> dict[str, list[tuple[str, str]]]:
+    """For each service, the (provider, model) pairs the agent's session was built with, primary first, then the fallback. Read from
+    the framework's fallback adapters (the instance list, then each instance's metrics metadata: the same names its usage reports
+    carry). A session with no fallback gives one pair. Never raises: anything unreadable gives no hint, and the role becomes `other`."""
+    hints: dict[str, list[tuple[str, str]]] = {}
+    for service in ("llm", "stt", "tts"):
+        try:
+            component = getattr(session, service, None)
+            if component is None:
+                continue
+            instances = getattr(component, f"_{service}_instances", None) or [component]
+            pairs: list[tuple[str, str]] = []
+            for inst in instances:
+                meta = getattr(inst, "metrics_metadata", None)
+                provider = getattr(meta, "model_provider", None) if meta is not None else getattr(inst, "provider", None)
+                model = getattr(meta, "model_name", None) if meta is not None else getattr(inst, "model", None)
+                pairs.append((_text(provider, UNKNOWN), _text(model, UNKNOWN)))
+            hints[service] = pairs
+        except Exception:
+            continue
+    return hints

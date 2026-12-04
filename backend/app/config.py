@@ -423,7 +423,9 @@ class Settings(BaseSettings):
     # and the call end writes CALL_USAGE_SUMMARY (per service, provider, model), CALL_USAGE_TOTAL (per service) and one
     # CALL_USAGE_CROSSCHECK line (our sum against LiveKit's own session total). Phone calls and browser test calls both log.
     # Numbers, provider and model names and ids only, never caller words, prompts or keys. Off (default): none of this runs.
-    # It changes nothing about the call and writes nothing to the database. CONSUMPTION_LOGGING_ENABLED=true in the env turns it on.
+    # On also saves the call's usage to the database at call end (tables call_usage and call_usage_items, db_change.md section 22),
+    # after the call is finalized, so a slow database never holds the call up. A failed save is logged and never touches the call.
+    # Off: nothing is written. CONSUMPTION_LOGGING_ENABLED=true in the env turns it on.
     consumption_logging_enabled: bool = False
 
     # Sample rate for outbound TTS audio sent to Vobiz's playAudio (both greeting and per-turn

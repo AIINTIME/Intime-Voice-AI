@@ -452,6 +452,7 @@ def dial_for_campaign(db: Session, c: Campaign, now: datetime) -> int:
             agent_id=agent.id,
             campaign_id=c.id,
             campaign_contact_id=cc.id,
+            placed_by_user_id=c.created_by_user_id,  # the campaign's creator (None for an old campaign or a deleted user)
             direction="outbound",
             started_at=now,
             disposition="in_progress",
