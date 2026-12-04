@@ -1,4 +1,4 @@
-import { apiDownload, apiRequest, apiUpload } from "@/lib/api/client";
+import { ApiError, apiBlobUrl, apiDownload, apiRequest, apiUpload } from "@/lib/api/client";
 import type { TicketCategory, TicketPriority, TicketStatus } from "@mock/support/support";
 
 /** Same limits the backend enforces (services/support_tickets.py) — checked here too so people get an
@@ -85,12 +85,17 @@ export interface TicketFilters {
   client?: string;
   assignee?: string;
   q?: string;
+  /** Most tickets returned (server default 200, ceiling 500). */
+  limit?: number;
 }
+
+/** The ticket id people see and quote, for example HH-1005. The Super Admin app shows the same id: "HH-" plus the ticket number, at least four digits. */
+export const ticketCode = (number: number) => `HH-${String(number).padStart(4, "0")}`;
 
 export function listTickets(filters: TicketFilters = {}) {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
-    if (value && value !== "all") query.set(key, value);
+    if (value && value !== "all") query.set(key, String(value));
   }
   const qs = query.toString();
   return apiRequest<TicketListResponse>(`/api/support/tickets${qs ? `?${qs}` : ""}`);
@@ -116,9 +121,24 @@ export function createTicket(input: NewTicketInput) {
   return apiRequest<TicketDetail>("/api/support/tickets", { method: "POST", body: JSON.stringify(input) });
 }
 
+/** Deletes a ticket. The server soft-deletes it (sets deleted_at), so the Super Admin app stops listing it too.
+ *  [TO CONFIRM] The admin API has no DELETE route for tickets yet. Until it does the server answers 405, and the caller shows `deleteUnavailable`. */
+export function deleteTicket(id: string) {
+  return apiRequest<void>(`/api/support/tickets/${id}`, { method: "DELETE" });
+}
+
+/** Removes one file from a ticket.
+ *  [TO CONFIRM] The admin API has no DELETE route for attachments yet; until it does the server answers 405 (see `deleteUnavailable`). */
+export function deleteAttachment(attachmentId: string) {
+  return apiRequest<void>(`/api/support/attachments/${attachmentId}`, { method: "DELETE" });
+}
+
+/** True when the server refused because it has no delete route (405 Method Not Allowed), as opposed to a real failure. */
+export const deleteUnavailable = (e: unknown) => e instanceof ApiError && e.status === 405;
+
 export function updateTicket(
   id: string,
-  patch: { status?: TicketStatus; priority?: TicketPriority; category?: TicketCategory; assignedTo?: string; clearAssignee?: boolean; updatedBy?: string }
+  patch: { status?: TicketStatus; priority?: TicketPriority; category?: TicketCategory; subject?: string; description?: string; assignedTo?: string; clearAssignee?: boolean; updatedBy?: string }
 ) {
   return apiRequest<TicketDetail>(`/api/support/tickets/${id}`, { method: "PATCH", body: JSON.stringify(patch) });
 }
@@ -147,6 +167,17 @@ export async function openAttachment(attachmentId: string, filename: string): Pr
   await apiDownload(`/api/support/attachments/${attachmentId}`, filename);
 }
 
+/** A link an <img> can show for an attachment: the short-lived store link when there is one, otherwise the file fetched with the login token
+ *  (a blob: URL, which the caller should revoke with URL.revokeObjectURL when done). Rejects when the file cannot be reached. */
+export async function attachmentPreviewUrl(attachmentId: string): Promise<{ url: string; revoke: boolean }> {
+  const { url } = await apiRequest<{ url: string | null }>(`/api/support/attachments/${attachmentId}/link`);
+  if (url) return { url, revoke: false };
+  return { url: await apiBlobUrl(`/api/support/attachments/${attachmentId}`), revoke: true };
+}
+
+/** True for a file the image viewer can show. */
+export const isImage = (a: { contentType: string }) => a.contentType.toLowerCase().startsWith("image/");
+
 /** Client-side pre-check for a picked file; returns a message, or null when it is fine. */
 export function checkFile(file: File, alreadyBytes: number): string | null {
   const ext = file.name.includes(".") ? file.name.split(".").pop()!.toLowerCase() : "";
@@ -160,4 +191,21 @@ export function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** A day as yyyy-mm-dd in local time, to compare with the date filter. */
+export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** "2 Dec 2026, 10:15 am" in the viewer's time zone. */
+export function formatWhen(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+/** "10:15 AM" for a chat bubble. */
+export function formatClock(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }).toUpperCase();
 }
