@@ -1,7 +1,7 @@
 import { apiRequest } from "@/lib/api/client";
 
-/** Admin-only: what the organization may use for LLM, STT and TTS (set by the platform's Super Admin) and the Admin's chosen
- *  defaults (backend: routers/ai_preferences.py). The Admin only picks from the options the server returns. */
+/** Read only: the LLM models, STT and TTS providers the organization can use (set by the platform's Super Admin), and its agent
+ *  limits (backend: routers/ai_preferences.py, GET only from this screen). Nothing here can be chosen or changed. */
 
 export type AiKind = "llm" | "stt" | "tts";
 
@@ -35,15 +35,6 @@ export interface ModelAiPreferences {
   limits: AgentLimits;
 }
 
-export const AI_KINDS: AiKind[] = ["llm", "stt", "tts"];
-
 export function getModelAi(): Promise<ModelAiPreferences> {
   return apiRequest<ModelAiPreferences>("/api/settings/model-ai");
-}
-
-export function saveModelAi(kind: AiKind, primary: string, fallback: string | null): Promise<ModelAiPreferences> {
-  return apiRequest<ModelAiPreferences>("/api/settings/model-ai", {
-    method: "PUT",
-    body: JSON.stringify({ kind, primary, fallback }),
-  });
 }
