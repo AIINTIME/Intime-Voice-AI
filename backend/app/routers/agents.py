@@ -466,12 +466,18 @@ def delete_playground_session(agent_id: uuid.UUID, session_id: uuid.UUID, db: Se
 
 
 async def build_test_call_token(
-    agent_id: uuid.UUID, *, empty_timeout: int = 120, ttl_seconds: int | None = None
+    agent_id: uuid.UUID, *, empty_timeout: int = 120, ttl_seconds: int | None = None, user_id: uuid.UUID | None = None
 ) -> TestCallTokenResponse:
     """Creates the LiveKit test room (production worker dispatched into it) and a join token for
     the browser. Shared by the authenticated Test Agent endpoint below and the public landing-page
-    voice demo (app/routers/public_demo.py), so both run the exact same pipeline."""
+    voice demo (app/routers/public_demo.py), so both run the exact same pipeline.
+
+    `user_id` is the logged-in person who started the test (the authenticated endpoint passes it; the public demo has no
+    user and leaves it out). It goes into the dispatch metadata so the worker can store it with the call's usage."""
     livekit_dispatch._require_configured()
+    metadata: dict[str, str] = {"test_agent_id": str(agent_id)}
+    if user_id is not None:
+        metadata["test_user_id"] = str(user_id)
 
     room_name = f"test-{uuid.uuid4()}"
     identity = f"tester-{uuid.uuid4()}"
@@ -485,7 +491,7 @@ async def build_test_call_token(
                 agents=[
                     api.RoomAgentDispatch(
                         agent_name=LIVEKIT_AGENT_NAME,
-                        metadata=json.dumps({"test_agent_id": str(agent_id)}),
+                        metadata=json.dumps(metadata),
                     )
                 ],
             )
@@ -526,4 +532,4 @@ async def create_test_call_token(agent_id: uuid.UUID, db: Session = Depends(get_
     agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
-    return await build_test_call_token(agent_id)
+    return await build_test_call_token(agent_id, user_id=ctx.user.id)

@@ -48,6 +48,10 @@ export interface AuthUser {
   createdAt: string;
   /** Absent when talking to a backend that doesn't know about consent yet. */
   consent?: ConsentState | null;
+  /** True for an Admin who has never completed a login: the Super Admin assigned their first password over
+   *  email, so the app shows a mandatory "change your password" screen instead of the app until they set one
+   *  of their own. Never true for a User. */
+  mustChangePassword: boolean;
 }
 
 /** Body of login / refresh / change-password responses. */
@@ -70,4 +74,8 @@ export interface StoredSession {
   refreshToken: string;
   /** When the access token expires (ms since epoch). */
   accessExpiresAt: number;
+  /** "Keep me signed in" at login. true: kept in localStorage, so it survives closing the browser, for as long as the
+   *  refresh token lives. false: kept in sessionStorage instead — gone the moment this tab/window is closed, and never
+   *  shared with a new one. Carried forward on every token rotation and profile edit, so it can't change mid-session. */
+  remember: boolean;
 }

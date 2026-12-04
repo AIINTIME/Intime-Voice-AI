@@ -14,7 +14,7 @@ from app.models.contact import Contact
 from app.models.scheduled_call import ScheduledCall
 from app.schemas.scheduled_call import ScheduleCallsRequest, ScheduleCallsResponse, ScheduledCallResult
 from app.services import contact_pii, dial_gateway, livekit_dispatch
-from app.tenant_guard import TENANT_KEY
+from app.tenant_guard import ACTOR_KEY, TENANT_KEY
 from app.services.integration_events import emit_call_ended
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot, within_outbound_window
 from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
@@ -55,11 +55,15 @@ def dial_or_queue(
     ScheduledCall / Call so {{context.<key>}} placeholders and Tool callContext work for contact-less rows.
     Returns (result, new_dialed_this_request_count)."""
     agent = db.get(Agent, agent_id) if agent_id else None
+    # The logged-in person on this request (get_context binds it). None for an API key. Saved on the queued row and on the Call row so
+    # the call's stored usage (call_usage.user_id) knows who placed it.
+    actor_user_id = db.info.get(ACTOR_KEY)
 
     if not immediate:
         scheduled_call = ScheduledCall(
             contact_id=contact_id,
             agent_id=agent_id,
+            scheduled_by_user_id=actor_user_id,
             phone=phone,
             caller_name=caller_name,
             caller_phone=phone,
@@ -89,6 +93,7 @@ def dial_or_queue(
         queued = ScheduledCall(
             contact_id=contact_id,
             agent_id=agent_id,
+            scheduled_by_user_id=actor_user_id,
             phone=phone,
             caller_name=caller_name,
             caller_phone=phone,
@@ -118,6 +123,7 @@ def dial_or_queue(
         queued = ScheduledCall(
             contact_id=contact_id,
             agent_id=agent_id,
+            scheduled_by_user_id=actor_user_id,
             phone=phone,
             caller_name=caller_name,
             caller_phone=phone,
@@ -146,6 +152,7 @@ def dial_or_queue(
     call = Call(
         contact_id=contact_id,
         agent_id=agent_id,
+        placed_by_user_id=actor_user_id,
         direction="outbound",
         started_at=datetime.now(timezone.utc),
         disposition="in_progress",

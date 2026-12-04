@@ -54,6 +54,33 @@ logger = logging.getLogger("livekit_smallest_stt")
 # server sends is_last=true on its own final message (same note as the custom-engine adapter).
 RECEIVE_IDLE_TIMEOUT_S = 2.0
 
+# Usage reporting. Smallest bills on the audio actually sent (keepalive frames are not billed; this plugin sends none), so the stream adds
+# up the duration of every frame it sends and reports it to LiveKit in chunks, the way the official Deepgram plugin does. Each report is
+# INCREMENTAL (the SDK sums them). Without this the stream reported 0 audio seconds for the whole call.
+USAGE_REPORT_INTERVAL_S = 5.0
+
+
+class _AudioUsageMeter:
+    """Adds up seconds of audio sent and hands them to `report` once `interval_s` has accumulated, and again on flush().
+    Pure arithmetic, no clock and no network, so it is unit-testable on its own."""
+
+    def __init__(self, report, *, interval_s: float = USAGE_REPORT_INTERVAL_S) -> None:
+        self._report = report
+        self._interval_s = interval_s
+        self._pending = 0.0
+
+    def push(self, seconds: float) -> None:
+        if seconds <= 0:
+            return
+        self._pending += seconds
+        if self._pending >= self._interval_s:
+            self.flush()
+
+    def flush(self) -> None:
+        if self._pending > 0:
+            amount, self._pending = self._pending, 0.0
+            self._report(amount)
+
 
 class STT(stt.STT):
     def __init__(self, *, api_key: str, model: str = "pulse", language: str = "en") -> None:
@@ -132,6 +159,21 @@ class SpeechStream(stt.SpeechStream):
         self._language = language
         self._speaking = False
         self._request_id = ""
+        self._usage_meter = _AudioUsageMeter(self._on_audio_usage)
+
+    def _on_audio_usage(self, seconds: float) -> None:
+        """Sends one incremental usage report to LiveKit. A closed event channel (stream already shut down) must never break the call."""
+        try:
+            self._event_ch.send_nowait(
+                stt.SpeechEvent(
+                    type=stt.SpeechEventType.RECOGNITION_USAGE,
+                    request_id=self._request_id,
+                    alternatives=[],
+                    recognition_usage=stt.RecognitionUsage(audio_duration=seconds),
+                )
+            )
+        except Exception:
+            logger.debug("smallest usage report dropped (event channel closed)")
 
     async def _run(self) -> None:
         closing_ws = False
@@ -150,8 +192,10 @@ class SpeechStream(stt.SpeechStream):
                     frames.extend(audio_bstream.write(data.data.tobytes()))
                 elif isinstance(data, self._FlushSentinel):
                     frames.extend(audio_bstream.flush())
+                    self._usage_meter.flush()  # end of an utterance: report what was sent so far
                 for frame in frames:
                     await ws.send_bytes(frame.data.tobytes())
+                    self._usage_meter.push(frame.duration)  # counted only once the frame was actually sent
             closing_ws = True
 
         @utils.log_exceptions(logger=logger)
@@ -193,6 +237,7 @@ class SpeechStream(stt.SpeechStream):
             await asyncio.gather(*tasks)
         finally:
             await utils.aio.gracefully_cancel(*tasks)
+            self._usage_meter.flush()  # the tail (under one interval) that no periodic report has carried yet
             await ws.close()
 
     def _session_closed(self) -> bool:

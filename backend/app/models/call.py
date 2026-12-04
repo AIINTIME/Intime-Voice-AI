@@ -29,6 +29,11 @@ class Call(TenantMixin, Base):
     # stats, the Call Log tab and webhook payloads can filter by campaign. No ON DELETE needed beyond SET NULL.
     campaign_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("campaigns.id", ondelete="SET NULL"), nullable=True, index=True)
     campaign_contact_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("campaign_contacts.id", ondelete="SET NULL"), nullable=True)
+    # The logged-in person who placed this outbound call (a manual call, a Bulk Call, a campaign's creator, or whoever scheduled it).
+    # Empty for inbound calls, for API-key calls and for rows from before this column. Read by the voice worker to say who a call's
+    # stored usage belongs to (call_usage.user_id). Not named created_by_user_id on purpose: that name is reserved for the
+    # assignable root tables and changes who may see a record.
+    placed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     direction: Mapped[str] = mapped_column(String, nullable=False)  # "inbound" | "outbound"
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

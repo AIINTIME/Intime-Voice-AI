@@ -6,7 +6,7 @@ the Super Admin's allocations (sa_* tables, read only); this table only remember
 Rollback: `alembic downgrade -1` drops the table. Nothing else references it. New agents then start with no default, as before.
 
 Revision ID: 8121b65dfe16
-Revises: v6c2e8a0d374
+Revises: w7d3f9b1c485
 Create Date: 2026-12-04 10:00:00.000000
 
 """
@@ -18,7 +18,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = "8121b65dfe16"
-down_revision: Union[str, None] = "v6c2e8a0d374"
+down_revision: Union[str, None] = "w7d3f9b1c485"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

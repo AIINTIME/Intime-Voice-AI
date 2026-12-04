@@ -55,6 +55,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const [email, setEmail] = useState("");
   const [gstin, setGstin] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -110,7 +111,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
         setSubmitting(false);
         return;
       }
-      const me = await login(tenant.trim(), email.trim(), password);
+      const me = await login(tenant.trim(), email.trim(), password, remember);
       router.replace(homePathFor(me, destination()));
     } catch (err) {
       setError(authErrorMessage(err));
@@ -289,7 +290,13 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
 
             {!signup && (
               <label className="flex cursor-pointer items-center gap-2.5 text-[14px] text-[#1b2a4e]">
-                <input type="checkbox" name="remember" className="h-[18px] w-[18px] rounded-[5px] border-slate-300 accent-[#25905a]" />
+                <input
+                  type="checkbox"
+                  name="remember"
+                  checked={remember}
+                  onChange={(e) => setRemember(e.target.checked)}
+                  className="h-[18px] w-[18px] rounded-[5px] border-slate-300 accent-[#25905a]"
+                />
                 Keep me signed in
               </label>
             )}
