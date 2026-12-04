@@ -413,6 +413,7 @@ def test_the_test_room_metadata_carries_the_user_only_when_there_is_one(monkeypa
     lk = SimpleNamespace(room=SimpleNamespace(create_room=AsyncMock(side_effect=lambda req: sent.append(req))), aclose=AsyncMock())
     monkeypatch.setattr(agents.livekit_dispatch, "_require_configured", lambda: None)
     monkeypatch.setattr(agents.livekit_dispatch, "build_lk_api", lambda: lk)
+    monkeypatch.setattr(settings, "livekit_url", "wss://livekit.test")  # CI has no backend/.env, so the URL must be set here
     monkeypatch.setattr(settings, "livekit_api_key", "key")
     monkeypatch.setattr(settings, "livekit_api_secret", "s" * 40)
     agent_id, person = uuid.uuid4(), uuid.uuid4()
