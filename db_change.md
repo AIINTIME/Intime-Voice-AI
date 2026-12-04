@@ -23,6 +23,7 @@ For every entry:
 | 2026-11-25 | sa_audit_log: Super Admin audit table, migration kept here unchanged | New table (owned by the Super Admin backend) | c8d1f4a7e925 | APPLIED to `voice_ai_db_develop` on 2026-11-25 |
 | 2026-11-25 | tenant_storage_settings, tenant_storage_consents | New tables; default tenant dropped on tenant_id | c5e8a1d3f742, f4a9c2e7b153 | APPLIED to `voice_ai_db_develop` on 2026-11-25 (c5e8a1d3f742 and f4a9c2e7b153 together) |
 | 2026-12-03 | Support tickets shared with the Super Admin: deleted_at, last_message_at, sender_type, author_user_id, actor_type, composite foreign keys, 2 triggers; sa_support_tickets becomes the overlay; merge revision | Changed tables | s2e8b4d6f071, t3a9c1e5b742, u4b0d2f6c853, merge v6c2e8a0d374 (t5b1d7f9a263 already applied by the Super Admin team) | APPLIED to `voice_ai_db_develop` on 2026-12-03 at the user's request (no snapshot confirmed). One transaction, 15 second lock timeout. Checked before: 0 mismatched child rows, 0 rows in sa_support_tickets, no long transactions. Checked after: version v6c2e8a0d374 (single head); new columns, 2 triggers present; row counts unchanged (1 ticket, 1 event). Undo: `alembic downgrade -1` (u4b0d2f6c853 downgrade is safe only while sa_support_tickets is empty) |
+| 2026-12-04 | tenant_ai_defaults | New table | 8121b65dfe16 | BUILT: code, migration and tests written (backend suite green on SQLite). NOT applied to any database. Needs approval before `alembic upgrade head`. |
 
 Context: per-page and per-sub-page access levels (No access, View, Edit). One migration, `backend/alembic/versions/c5f1a7d93e28_pages_sub_pages_access_level.py`, revises `b30c2efd9711` (the head before it). Rehearsed on a throwaway PostgreSQL (build at the old head, write old-style grants, upgrade, check every User's access, check the constraints, downgrade, upgrade again): all checks pass. Applied to `voice_ai_db_develop` on 2026-11-24 at the user's request (no snapshot was confirmed): `alembic upgrade head` from `b30c2efd9711` to `c5f1a7d93e28` in one transaction with a 15 second lock timeout, after checks that the database name, the old version and the absence of the new tables were as expected and that no transaction had been open for more than 60 seconds. It took under a few seconds. Checked afterwards: version `c5f1a7d93e28`; `pages` 15 rows and `sub_pages` 36 rows; `user_page_access` has `sub_page_id` and `level` with the foreign key, unique and level check constraints; the row counts of 16 key tables are unchanged; and, through the real API on a read-only connection, the Admin list, the access catalogue and 15 screen calls answer 200, Users with nothing given get 403, and `dev-tenant` sees only its own two people. Undo, if ever needed: `alembic downgrade -1` (tested on a throwaway database).
 
@@ -256,3 +257,29 @@ Rollback: `alembic downgrade -1` (deletes any rows with the three new actions fi
 
 Also noted: `b3f9d1a7c852` (sa_llm_registry: sa_llm_providers, sa_llm_models, sa_tenant_llm_allocations) and `c9a4e2d7f136` (sa_llm_key_status) came from the Super Admin backend the same way and are already in `alembic/versions` here, but have no entry above this one — [TO CONFIRM] with whoever added them whether that was an oversight.
 
+## tenant_ai_defaults (new table)
+
+Status: BUILT. Not applied to any database. Rollback: `alembic downgrade -1`.
+
+Usage:
+- Settings > Model & AI Preferences. Remembers the LLM, STT and TTS default an Admin chose for the company.
+- What an Admin may choose is NOT stored here. It comes from the Super Admin's allocation tables (sa_tenant_llm_allocations, sa_tenant_stt_allocations, sa_tenant_tts_allocations and their provider allocations), read only. The server refuses a choice outside them.
+- A new agent starts with these values (app/routers/agents.py, create only). Existing agents are never changed.
+
+What one row means: one company's default for one kind (llm, stt or tts): a primary id and an optional fallback id. The ids are this application's own provider ids, the same ids an agent stores (for example gemini-2.5-flash, sarvam-saaras-v3, elevenlabs-v3).
+
+Schema:
+
+| Column | Type | Rules | Meaning |
+|---|---|---|---|
+| id | UUID | primary key, default gen_random_uuid() | Identity |
+| tenant_id | UUID | NOT NULL, foreign key tenants.id RESTRICT, indexed | The company |
+| kind | VARCHAR | NOT NULL, check in ('llm','stt','tts') | Which default |
+| primary_ref | VARCHAR | NOT NULL | Chosen primary id |
+| fallback_ref | VARCHAR | NULL | Chosen fallback id, optional |
+| updated_by_user_id | UUID | NULL, foreign key users.id SET NULL | The Admin who last saved |
+| created_at, updated_at | TIMESTAMPTZ | default now() | Times |
+
+Constraints: unique (tenant_id, kind), named uq_tenant_ai_defaults_tenant_kind.
+
+Migration: `backend/alembic/versions/8121b65dfe16_tenant_ai_defaults.py`, revises `v6c2e8a0d374` (the single head). No existing table or row is touched. Downgrade drops the index and the table.
