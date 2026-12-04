@@ -25,6 +25,7 @@ class TicketCommentOut(CamelModel):
     author: str
     body: str
     is_internal_note: bool
+    sender_type: str = "tenant"  # tenant = this app, support = the platform's Super Admin
     created_at: datetime
     attachments: list[TicketAttachmentOut] = []
 
@@ -35,6 +36,7 @@ class TicketEventOut(CamelModel):
     kind: str
     from_value: str | None
     to_value: str | None
+    actor_type: str = "tenant"  # tenant | support
     created_at: datetime
 
 
@@ -54,6 +56,7 @@ class TicketSummary(CamelModel):
     created_at: datetime
     updated_at: datetime
     resolved_at: datetime | None
+    last_message_at: datetime | None = None
     comment_count: int = 0
     attachment_count: int = 0
 

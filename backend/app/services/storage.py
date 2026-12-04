@@ -1,4 +1,5 @@
 import logging
+import re
 import uuid
 from pathlib import Path
 
@@ -30,11 +31,11 @@ def save_kb_document(document_id: uuid.UUID, filename: str, data: bytes, tenant_
     return str(path)
 
 
-def save_ticket_attachment(ticket_id: uuid.UUID, attachment_id: uuid.UUID, safe_name: str, data: bytes) -> str:
+def save_ticket_attachment(ticket_id: uuid.UUID, attachment_id: uuid.UUID, safe_name: str, data: bytes, tenant_id: uuid.UUID | None = None) -> str:
     """Stores one support-ticket attachment (S3 when configured, else local disk) and returns its storage key.
     `safe_name` must already be sanitised (see services/support_tickets.safe_filename)."""
     if s3_storage.is_configured():
-        key = s3_storage.ticket_attachment_object_key(ticket_id, attachment_id, safe_name)
+        key = s3_storage.ticket_attachment_object_key(ticket_id, attachment_id, safe_name, tenant_id)
         s3_storage.upload_ticket_attachment(key, data)
         return key
     folder = Path(settings.storage_dir) / "tickets" / str(ticket_id)
@@ -44,8 +45,12 @@ def save_ticket_attachment(ticket_id: uuid.UUID, attachment_id: uuid.UUID, safe_
     return str(path)
 
 
+_TENANT_ATTACHMENT_FOLDER = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_attachments/")
+
+
 def is_s3_ticket_key(storage_key: str) -> bool:
-    return storage_key.startswith(f"{settings.s3_ticket_attachments_prefix}/")
+    """True for an S3 key: the older shared prefix, or the per-tenant `<tenant_id>_attachments/` folder."""
+    return storage_key.startswith(f"{settings.s3_ticket_attachments_prefix}/") or bool(_TENANT_ATTACHMENT_FOLDER.match(storage_key))
 
 
 def delete_ticket_attachment(storage_key: str) -> None:
