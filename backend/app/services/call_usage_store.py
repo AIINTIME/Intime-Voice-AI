@@ -1,6 +1,6 @@
 """Saves one call's consumption to the database (call_usage and call_usage_items, db_change.md section 22).
 
-Called by the voice worker at the end of a call, only when CONSUMPTION_LOGGING_ENABLED is on. The numbers come from CallUsageLog
+Called by the voice worker at the end of every call, whatever CONSUMPTION_LOGGING_ENABLED says (that switch controls the log lines only). The numbers come from CallUsageLog
 (app/livekit/call_usage_log.py), the same ones the CALL_USAGE log lines show. Raw units only: no price, no credit.
 
 Rules:
