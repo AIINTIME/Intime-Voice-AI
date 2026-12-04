@@ -89,8 +89,11 @@ def delete_kb_object(object_key: str, *, tenant_id: uuid.UUID | None = None) -> 
         logger.exception("S3_KB_DOCUMENT_DELETE_FAILED key=%s", object_key)
 
 
-def ticket_attachment_object_key(ticket_id: uuid.UUID, attachment_id: uuid.UUID, safe_name: str) -> str:
-    return f"{settings.s3_ticket_attachments_prefix}/{ticket_id}/{attachment_id}_{safe_name}"
+def ticket_attachment_object_key(ticket_id: uuid.UUID, attachment_id: uuid.UUID, safe_name: str, tenant_id: uuid.UUID | None = None) -> str:
+    """With a tenant: `<tenant_id>_attachments/<ticket_id>/<attachment_id>_<name>`. The Super Admin app links a file only when
+    the key starts with that folder (docs/support-tickets-contract.md rule 4). Without one: the older shared prefix."""
+    folder = f"{tenant_id}_attachments" if tenant_id else settings.s3_ticket_attachments_prefix
+    return f"{folder}/{ticket_id}/{attachment_id}_{safe_name}"
 
 
 def upload_ticket_attachment(object_key: str, data: bytes) -> None:

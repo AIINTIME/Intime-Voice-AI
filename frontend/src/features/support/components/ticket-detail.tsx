@@ -265,7 +265,11 @@ export function TicketDetailView({
                     <span className="font-medium text-ink">{c.author}</span>
                     <div className="flex items-center gap-2">
                       <StatusPill status={c.isInternalNote ? "warning" : "info"} className="text-[10px]">
-                        {c.isInternalNote ? t("campaigns.customerSupport.drawer.internalNote", "Internal note") : t("campaigns.customerSupport.drawer.reply", "Reply")}
+                        {c.isInternalNote
+                          ? t("campaigns.customerSupport.drawer.internalNote", "Internal note")
+                          : c.senderType === "support"
+                            ? t("campaigns.customerSupport.drawer.supportTeam", "Support team")
+                            : t("campaigns.customerSupport.drawer.reply", "Reply")}
                       </StatusPill>
                       <span className="text-[11px] text-ink-muted" title={fmtDateTime(c.createdAt)}>
                         {fmtRelative(c.createdAt)}

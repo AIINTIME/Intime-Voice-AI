@@ -108,3 +108,38 @@ def test_a_broken_emit_never_raises_into_support_handling():
     db = MagicMock()
     db.begin_nested.side_effect = RuntimeError("db down")
     assert ie.emit_ticket_event(db, "ticket.created", {}, TENANT) == 0
+
+
+# ---- contract with the Super Admin app (docs/support-tickets-contract.md in Voice-AI-Super-Admin) ----------------------------
+
+def test_events_are_written_with_the_tickets_tenant_and_actor_type_tenant():
+    tenant = uuid.uuid4()
+    db = MagicMock()
+    ticket = SimpleNamespace(id=uuid.uuid4(), tenant_id=tenant)
+    st.record_event(db, ticket, "Asha", "comment")
+    ev = db.add.call_args.args[0]
+    assert ev.tenant_id == tenant and ev.actor_type == "tenant" and ev.ticket_id == ticket.id
+
+
+def test_attachment_key_uses_the_tenant_folder_and_is_recognised_as_s3():
+    from app.services import s3_storage, storage
+    tenant, ticket, att = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    key = s3_storage.ticket_attachment_object_key(ticket, att, "a.png", tenant)
+    assert key.startswith(f"{tenant}_attachments/{ticket}/")
+    assert storage.is_s3_ticket_key(key)
+
+
+def test_older_attachment_keys_and_local_paths_still_resolve_correctly():
+    from app.config import settings
+    from app.services import s3_storage, storage
+    legacy = s3_storage.ticket_attachment_object_key(uuid.uuid4(), uuid.uuid4(), "a.png")
+    assert legacy.startswith(f"{settings.s3_ticket_attachments_prefix}/") and storage.is_s3_ticket_key(legacy)
+    assert not storage.is_s3_ticket_key("storage/tickets/x/a.png")
+    assert not storage.is_s3_ticket_key("not-a-uuid_attachments/x/a.png")
+
+
+def test_new_columns_exist_on_the_models():
+    from app.models.support_ticket import SupportTicket, SupportTicketComment, SupportTicketEvent
+    assert {"deleted_at", "last_message_at"} <= set(SupportTicket.__table__.c.keys())
+    assert {"sender_type", "author_user_id"} <= set(SupportTicketComment.__table__.c.keys())
+    assert "actor_type" in SupportTicketEvent.__table__.c.keys()
