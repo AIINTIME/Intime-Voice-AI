@@ -15,7 +15,7 @@ Two new nullable columns on existing tables, so the voice worker can say who pla
   calls.placed_by_user_id             the logged-in person who placed an outbound call
   scheduled_calls.scheduled_by_user_id  the logged-in person who scheduled it (copied to the call when the scheduler places it)
 
-Additive only. No existing row changes. The tables are filled only when CONSUMPTION_LOGGING_ENABLED is on. Downgrade drops the two tables
+Additive only. No existing row changes. The tables are filled for every call, whatever CONSUMPTION_LOGGING_ENABLED says (that switch controls the log lines only). Downgrade drops the two tables
 and the two columns (the stored usage is lost: take a backup first if it matters).
 """
 from typing import Sequence, Union

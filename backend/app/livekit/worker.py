@@ -167,6 +167,23 @@ def _test_user_id_from_job_metadata(metadata: str | None) -> uuid.UUID | None:
         return None
 
 
+def _finish_usage(usage_log: CallUsageLog, call_id: uuid.UUID, session) -> dict:
+    """End of a call: the rows to save and the cross-check against LiveKit's own total (`session` is None when setup failed early).
+    The CALL_USAGE final block (between two star banners) is printed only when the collector's log_lines is on
+    (CONSUMPTION_LOGGING_ENABLED); the rows are built either way, because the database save never depends on that switch."""
+    try:
+        session_usage = session.usage if session is not None else None  # LiveKit's own cumulative total
+    except Exception:
+        session_usage = None
+    if usage_log.log_lines:
+        for line in usage_log.final_lines(call_id, session_usage):
+            logger.info(line)
+    return {
+        "items": usage_log.rows(role_hints(session)),
+        "crosscheck_match": usage_log.crosscheck_match(session_usage),
+    }
+
+
 def _routing_rule_id_from_job_metadata(metadata: str | None) -> uuid.UUID | None:
     """Real LiveKit job metadata for an inbound call — set by app/services/livekit_inbound.py's
     dispatch rule (`room_config.agents[].metadata`) at provisioning time, confirmed via
@@ -440,7 +457,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         recording_egress_id: str | None = None
         recording_object_key: str | None = None
         cache_stats = None  # cached-token logging (app/livekit/llm_cache_stats.py), created below when switched on
-        usage_log = None  # consumption logging (app/livekit/call_usage_log.py), created below when CONSUMPTION_LOGGING_ENABLED is on
+        usage_log = None  # per-call usage collector (app/livekit/call_usage_log.py), created below for EVERY call; the switch only decides the log lines
         usage_started_at = datetime.now(timezone.utc)  # stored consumption (app/services/call_usage_store.py): when the call began
         usage_snapshot: dict = {}  # the agent's configured providers, copied once at call start
         usage_payload: dict | None = None  # the rows and cross-check, built at call end and saved after the call is finalized
@@ -462,11 +479,13 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             diag_t0 = time.monotonic()  # same clock origin as the call's events_log (attach_call_diagnostics starts it here)
             if settings.llm_cache_logging_enabled:
                 cache_stats = LlmCacheStats()
-            if settings.consumption_logging_enabled:
-                usage_log = CallUsageLog()  # phone calls and browser test calls alike: logged, and saved to the database at call end
+            # Always on, phone calls and browser test calls alike: the totals are saved to the database at call end. The
+            # CALL_USAGE log lines (start, one per report, final block) are printed only when CONSUMPTION_LOGGING_ENABLED is on.
+            usage_log = CallUsageLog(log_lines=settings.consumption_logging_enabled)
+            if usage_log.log_lines:
                 with contextlib.suppress(Exception):
                     logger.info(usage_log.start_line(call_id, direction, agent_row))
-                usage_snapshot = call_usage_store.usage_snapshot(agent_row)
+            usage_snapshot = call_usage_store.usage_snapshot(agent_row)
             attach_call_diagnostics(
                 session, call_id, events_log=None if is_test else events_log, cache_stats=cache_stats, usage_log=usage_log
             )
@@ -672,20 +691,16 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                 if cache_stats is not None:
                     for line in cache_stats.summary_lines(call_id):
                         logger.info(line)
-            with contextlib.suppress(Exception):  # consumption summary: per model, per service, then the cross-check (never affects the call)
+            with contextlib.suppress(Exception):  # consumption: the log block (switch) and the rows to save (always); never affects the call
                 if usage_log is not None:
+                    live_session = None
                     try:
-                        session_usage = session.usage  # LiveKit's own cumulative total; `session` is unbound if setup failed early
-                    except Exception:
-                        session_usage = None
-                    for line in usage_log.final_lines(call_id, session_usage):
-                        logger.info(line)
+                        live_session = session  # unbound if setup failed early: then there is no session and no LiveKit total
+                    except NameError:
+                        pass
                     # Built here, while the session is still alive. Saved below, after the call is finalized, so a slow database
                     # can never hold up finalize_livekit_call (which frees the call slot).
-                    usage_payload = {
-                        "items": usage_log.rows(role_hints(session)),
-                        "crosscheck_match": usage_log.crosscheck_match(session_usage),
-                    }
+                    usage_payload = _finish_usage(usage_log, call_id, live_session)
             # Test sessions have no Call row (call_id is a local-only uuid4, never persisted) —
             # nothing to finalize. The real production Call lifecycle (duration, transcript,
             # disposition, post-call extraction) only applies to actual phone calls.

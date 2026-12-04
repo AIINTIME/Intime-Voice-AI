@@ -1736,11 +1736,12 @@ def attach_call_diagnostics(
             logger.info("[call=%s] LIVEKIT_METRIC %s %s", call_id, kind, m)
             data = {}
         if usage_log is not None:
-            # Consumption logging (CONSUMPTION_LOGGING_ENABLED): one CALL_USAGE_EVENT line per LLM, STT or TTS usage report. Additive: a
+            # Every LLM, STT and TTS usage report is added to the call's totals (saved to the database at call end). The
+            # CALL_USAGE_EVENT line is printed only when the collector's log_lines is on (CONSUMPTION_LOGGING_ENABLED). Additive: a
             # failure here must never stop the existing metric handling.
             try:
                 usage_line = usage_log.record(call_id, m)
-                if usage_line:
+                if usage_line and usage_log.log_lines:
                     logger.info(usage_line)
             except Exception:
                 logger.exception("[call=%s] CALL_USAGE_FAILED", call_id)

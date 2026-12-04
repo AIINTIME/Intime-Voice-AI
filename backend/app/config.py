@@ -418,14 +418,16 @@ class Settings(BaseSettings):
     # "all": every Claude model the call can use is cached. Without routing, the agent's own model is always cached.
     llm_prompt_cache_scope: str = "light"
 
-    # --- Consumption logging (docs: PRD.md, consumption logs) ---
-    # On: every LLM request, STT audio report and TTS synthesis of a call writes one CALL_USAGE_EVENT log line while the call runs,
-    # and the call end writes CALL_USAGE_SUMMARY (per service, provider, model), CALL_USAGE_TOTAL (per service) and one
-    # CALL_USAGE_CROSSCHECK line (our sum against LiveKit's own session total). Phone calls and browser test calls both log.
-    # Numbers, provider and model names and ids only, never caller words, prompts or keys. Off (default): none of this runs.
-    # On also saves the call's usage to the database at call end (tables call_usage and call_usage_items, db_change.md section 22),
-    # after the call is finalized, so a slow database never holds the call up. A failed save is logged and never touches the call.
-    # Off: nothing is written. CONSUMPTION_LOGGING_ENABLED=true in the env turns it on.
+    # --- Consumption logging (docs: PRD.md 3.74 and 3.75) ---
+    # This switch controls the LOG LINES only. On: every LLM request, STT audio report and TTS synthesis of a call prints one
+    # CALL_USAGE_EVENT line while the call runs, a CALL_USAGE_START line when it begins, and the call end prints CALL_USAGE_SUMMARY
+    # (per service, provider, model), CALL_USAGE_TOTAL (per service) and CALL_USAGE_CROSSCHECK (our sum against LiveKit's own session
+    # total) between two star banners. Phone calls and browser test calls both log. Off (default): none of these lines are printed.
+    # Numbers, provider and model names and ids only, never caller words, prompts or keys.
+    # The database save does NOT depend on this switch. Every call, switch on or off, saves its usage to call_usage and
+    # call_usage_items at call end (db_change.md section 22), after the call is finalized, so a slow database never holds the call
+    # up. A failed save is logged (CALL_USAGE_SAVE_FAILED) and never touches the call. CONSUMPTION_LOGGING_ENABLED=true in the env
+    # turns the log lines on, which is how to check while debugging that the usage reports are coming.
     consumption_logging_enabled: bool = False
 
     # Sample rate for outbound TTS audio sent to Vobiz's playAudio (both greeting and per-turn

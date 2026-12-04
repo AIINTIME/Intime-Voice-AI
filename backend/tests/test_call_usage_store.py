@@ -6,6 +6,7 @@ cannot be created there). The real-database behaviour of the migration is checke
 
 import asyncio
 import json
+import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -43,21 +44,21 @@ def _llm(provider="OpenAI", model="gpt-4o", prompt=100, completion=10, cached=0,
     return SimpleNamespace(
         type="llm_metrics", metadata=SimpleNamespace(model_provider=provider, model_name=model), request_id="r", speech_id="s",
         prompt_tokens=prompt, completion_tokens=completion, prompt_cached_tokens=cached, cache_creation_tokens=0, reasoning_tokens=0,
-        cancelled=cancelled,
+        cancelled=cancelled, ttft=0.3, duration=1.0, tokens_per_second=20.0,  # the older handler reads these three too
     )
 
 
 def _stt(provider="Deepgram", model="nova-3", seconds=5.0, tokens=0):
     return SimpleNamespace(
         type="stt_metrics", metadata=SimpleNamespace(model_provider=provider, model_name=model), request_id="r",
-        audio_duration=seconds, input_tokens=tokens, output_tokens=0, streamed=True,
+        audio_duration=seconds, input_tokens=tokens, output_tokens=0, streamed=True, duration=1.0,
     )
 
 
 def _tts(provider="ElevenLabs", model="flash", chars=50, seconds=4.0):
     return SimpleNamespace(
         type="tts_metrics", metadata=SimpleNamespace(model_provider=provider, model_name=model), request_id="r", speech_id="s",
-        characters_count=chars, audio_duration=seconds, input_tokens=0, output_tokens=0, cancelled=False,
+        characters_count=chars, audio_duration=seconds, input_tokens=0, output_tokens=0, cancelled=False, ttfb=0.2, duration=1.0,
     )
 
 
@@ -440,15 +441,100 @@ def test_the_logged_in_test_endpoint_passes_its_user(monkeypatch):
     assert seen == {"user_id": person}
 
 
-# ---------------------------------------------------------------- the worker saves after the call is finalized, and only when the switch built a payload
+# ---------------------------------------------------------------- the switch controls the log lines only; the save is always on
 
-def test_the_worker_saves_usage_after_finalizing_the_call_and_only_when_the_switch_is_on():
+class _FakeSession:
+    """Collects the handlers attach_call_diagnostics registers, so a test can fire a metrics event by hand."""
+
+    def __init__(self, usage=None, llm=None):
+        self.handlers = {}
+        self.usage = usage
+        self.llm = llm
+
+    def on(self, event):
+        def deco(fn):
+            self.handlers[event] = fn
+            return fn
+
+        return deco
+
+
+def _fire(session, metrics):
+    session.handlers["metrics_collected"](SimpleNamespace(metrics=metrics))
+
+
+def _run_call(log_lines, caplog):
+    """One call's worth of reports through the real handler, then the real end-of-call step."""
+    from app.livekit import agent_session
+
+    caplog.set_level(logging.INFO)
+    log = CallUsageLog(log_lines=log_lines)
+    session = _FakeSession()
+    agent_session.attach_call_diagnostics(session, "c1", usage_log=log)
+    for m in (_llm(), _llm(), _stt(), _tts()):
+        _fire(session, m)
+    payload = worker._finish_usage(log, "c1", session)
+    return log, payload
+
+
+def test_with_the_switch_on_the_lines_are_printed_and_the_rows_are_built(caplog):
+    _, payload = _run_call(True, caplog)
+    assert caplog.text.count("CALL_USAGE_EVENT") == 4
+    assert "CALL_USAGE_FINAL_BEGIN" in caplog.text and "CALL_USAGE_FINAL_END" in caplog.text
+    assert [r["service"] for r in payload["items"]] == ["llm", "stt", "tts"]
+
+
+def test_with_the_switch_off_nothing_is_printed_but_the_rows_are_still_built(caplog):
+    _, payload = _run_call(False, caplog)
+    assert "CALL_USAGE" not in caplog.text  # no event line, no final block
+    assert "LIVEKIT_METRIC llm" in caplog.text  # the older metric lines are not part of this switch
+    assert [r["service"] for r in payload["items"]] == ["llm", "stt", "tts"]
+    assert payload["items"][0]["requests"] == 2 and payload["items"][0]["input_tokens"] == 200
+
+
+def test_the_rows_are_identical_whether_the_lines_are_printed_or_not(caplog):
+    _, on = _run_call(True, caplog)
+    _, off = _run_call(False, caplog)
+    assert on == off
+
+
+def test_the_end_of_call_step_works_when_setup_failed_before_a_session_existed(caplog):
+    caplog.set_level(logging.INFO)
+    payload = worker._finish_usage(CallUsageLog(log_lines=False), "c1", None)
+    assert payload == {"items": [], "crosscheck_match": None}
+
+
+def test_a_session_whose_usage_cannot_be_read_still_gives_the_rows(caplog):
+    class Broken:
+        @property
+        def usage(self):
+            raise RuntimeError("no usage")
+
+    log = CallUsageLog(log_lines=False)
+    log.record("c1", _llm())
+    payload = worker._finish_usage(log, "c1", Broken())
+    assert len(payload["items"]) == 1 and payload["crosscheck_match"] is None
+
+
+def test_the_collector_logs_by_default_so_the_older_log_tests_are_unchanged():
+    assert CallUsageLog().log_lines is True and CallUsageLog(log_lines=False).log_lines is False
+
+
+def test_the_worker_always_creates_the_collector_and_only_the_log_lines_follow_the_switch():
     source = (BACKEND / "app" / "livekit" / "worker.py").read_text(encoding="utf-8")
-    built = source.index("usage_payload = {")
+    assert "usage_log = CallUsageLog(log_lines=settings.consumption_logging_enabled)" in source
+    assert "if settings.consumption_logging_enabled:\n                usage_log" not in source.replace("\r\n", "\n")  # no longer gates the collector
+    assert "if usage_log.log_lines:" in source and "usage_snapshot = call_usage_store.usage_snapshot(agent_row)" in source
+    assert "usage_payload = _finish_usage(usage_log, call_id, live_session)" in source
+
+
+# ---------------------------------------------------------------- the worker saves after the call is finalized
+
+def test_the_worker_saves_usage_after_finalizing_the_call():
+    source = (BACKEND / "app" / "livekit" / "worker.py").read_text(encoding="utf-8")
+    built = source.index("usage_payload = _finish_usage(")
     finalize = source.index("finalize_livekit_call,\n")
     save = source.index("call_usage_store.save_call_usage,")
     stop_recording = source.index("await stop_call_recording(recording_egress_id, call_id)")
     assert built < finalize < save < stop_recording  # finalize frees the call slot, so a slow save can never delay it
     assert "if usage_payload is not None and usage_snapshot.get(\"tenant_id\") is not None:" in source
-    assert "usage_payload: dict | None = None" in source  # None unless CONSUMPTION_LOGGING_ENABLED built it: switch off saves nothing
-    assert "settings.consumption_logging_enabled" in source

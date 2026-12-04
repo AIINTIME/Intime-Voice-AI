@@ -1,4 +1,4 @@
-"""Per-call consumption logging for LLM, STT and TTS (switch: CONSUMPTION_LOGGING_ENABLED, off by default).
+"""Per-call consumption for LLM, STT and TTS: the collector always runs and its totals are saved to the database at call end; the CALL_USAGE log lines are printed only when CONSUMPTION_LOGGING_ENABLED is on (off by default).
 
 LiveKit's agent framework emits one usage report per provider request ("metrics_collected": LLMMetrics, STTMetrics, TTSMetrics).
 This module turns each report into one log line while the call runs, adds the reports up per service, provider and model, and at call
@@ -82,9 +82,12 @@ class _Totals:
 
 
 class CallUsageLog:
-    """Per-call accumulator. One instance per call, created only when consumption logging is switched on."""
+    """Per-call accumulator. One instance per call, always created: its totals are saved to the database at call end
+    (app/services/call_usage_store.py). `log_lines` says whether the CALL_USAGE log lines are printed (the worker passes
+    CONSUMPTION_LOGGING_ENABLED); it never changes what is counted or saved."""
 
-    def __init__(self) -> None:
+    def __init__(self, log_lines: bool = True) -> None:
+        self.log_lines = log_lines
         self._totals: dict[tuple[str, str, str], _Totals] = {}
 
     # ---- one usage report -> one line -------------------------------------------------------------------------------------
