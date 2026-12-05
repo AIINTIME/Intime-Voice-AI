@@ -128,7 +128,7 @@ export function DatabaseSetupTab() {
     <div
       key={view}
       ref={screenRef}
-      className={cn("-ml-1 -mr-5 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pl-1 pr-5 scrollbar-thin", styles.screen, nextView && styles.screenLeaving)}
+      className={cn("-ml-1 -mr-5 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pl-1 pr-5 scrollbar-thin max-sm:-mr-3 max-sm:pr-3", styles.screen, nextView && styles.screenLeaving)}
       aria-busy={nextView !== null}
       onAnimationEnd={(event) => {
         if (event.target !== event.currentTarget || !nextView) return;
@@ -136,7 +136,7 @@ export function DatabaseSetupTab() {
         setNextView(null);
       }}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         {view !== "choices" ? (
           <button
             type="button"
@@ -151,7 +151,7 @@ export function DatabaseSetupTab() {
             <Plug className="h-5 w-5" aria-hidden="true" />
           </span>
         )}
-        <div>
+        <div className="min-w-0">
           <h3 ref={headingRef} tabIndex={-1} className="font-display text-lg font-bold text-ink focus:outline-none">
             {view === "custom"
               ? t("settings.customServices.title", "Custom Service Configuration")
@@ -169,7 +169,7 @@ export function DatabaseSetupTab() {
       </div>
 
       {enabled ? (
-        <div role="status" className="flex items-start gap-2 rounded-xl border border-white/60 bg-white/50 px-4 py-3 text-xs text-ink">
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-white/60 bg-white/50 px-4 py-3 text-xs text-ink max-sm:text-[13px]">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
             {storage?.mode === "custom"
@@ -203,8 +203,8 @@ export function DatabaseSetupTab() {
           onSaved={setStorage}
         />
       ) : view === "managed" ? (
-        <section className="flex flex-col gap-5 rounded-2xl border border-white/70 bg-white/70 p-6 shadow-neu-raised-sm" aria-labelledby="managed-consent-title">
-          <div className="flex items-center gap-3">
+        <section className="flex flex-col gap-5 rounded-2xl border border-white/70 bg-white/70 p-4 shadow-neu-raised-sm sm:p-6" aria-labelledby="managed-consent-title">
+          <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-blue-50 text-accent-blue-500">
               <ShieldCheck className="h-6 w-6" aria-hidden="true" />
             </span>
@@ -248,11 +248,11 @@ export function DatabaseSetupTab() {
           {managedError ? (
             <p role="alert" className="text-xs font-medium text-red-700">{managedError}</p>
           ) : null}
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => openView("choices")}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/60 bg-white/60 px-4 py-2.5 text-sm font-medium text-ink shadow-neu-raised-sm"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/60 bg-white/60 px-4 py-2.5 text-sm font-medium text-ink shadow-neu-raised-sm max-sm:min-h-11"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               {t("common.back", "Back")}
@@ -261,7 +261,7 @@ export function DatabaseSetupTab() {
               type="button"
               disabled={!consent || !enabled || managedBusy}
               onClick={() => void acceptManaged()}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-settings px-5 py-2.5 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-settings px-5 py-2.5 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-11"
             >
               {t("settings.managedServices.continue", "Accept and continue")}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -374,11 +374,11 @@ export function DatabaseSetupTab() {
             {t("settings.integrationSetup.note", "You can update these settings later from Integrations.")}
           </div>
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => setChoice(null)}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/60 bg-white/60 px-4 py-2.5 text-sm font-medium text-ink shadow-neu-raised-sm"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/60 bg-white/60 px-4 py-2.5 text-sm font-medium text-ink shadow-neu-raised-sm max-sm:min-h-11"
             >
               <ArrowLeft className="h-4 w-4" />
               {t("common.back", "Back")}
@@ -387,7 +387,7 @@ export function DatabaseSetupTab() {
               type="button"
               disabled={!choice}
               onClick={() => openView(choice === "custom" ? "custom" : "managed")}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-settings px-5 py-2.5 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-settings px-5 py-2.5 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-11"
             >
               {t("settings.integrationSetup.continue", "Continue to Integrations")}
               <ArrowRight className="h-4 w-4" />

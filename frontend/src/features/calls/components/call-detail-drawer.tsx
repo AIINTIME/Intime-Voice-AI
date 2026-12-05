@@ -28,13 +28,13 @@ interface TranscriptTurn {
 
 function TraceChip({ icon: Icon, label, value }: { icon: typeof Cpu; label: string; value: string }) {
   return (
-    <div className="flex items-center gap-2 rounded-xl bg-accent-teal-50 px-3 py-2">
-      <Icon size={14} className="text-accent-teal-600" />
-      <div>
+    <div className="flex min-w-0 items-center gap-2 rounded-xl bg-accent-teal-50 px-3 py-2">
+      <Icon size={14} className="shrink-0 text-accent-teal-600" />
+      <div className="min-w-0">
         <p className="text-[10px] font-medium uppercase tracking-wide text-accent-teal-700">
           {label}
         </p>
-        <p className="text-xs font-semibold text-ink">{value}</p>
+        <p className="break-words text-xs font-semibold text-ink">{value}</p>
       </div>
     </div>
   );
@@ -217,14 +217,14 @@ export function CallDetailDrawer({
             type="button"
             onClick={downloadRecording}
             title={t("calls.detailDrawer.downloadRecording", "Download recording")}
-            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
+            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink max-sm:p-2.5"
           >
             <Download size={18} />
           </button>
         ) : undefined
       }
     >
-      <div className="sticky top-0 z-10 flex gap-1 border-b border-ink/10 bg-white px-6 pt-3">
+      <div className="scrollbar-thin sticky top-0 z-10 flex gap-1 border-b border-ink/10 bg-white px-4 pt-3 max-sm:overflow-x-auto sm:px-6">
         {([
           { key: "conversation", label: t("calls.detailDrawer.tabConversation", "Conversation"), icon: FileText },
           { key: "analysis", label: t("calls.detailDrawer.tabAnalysis", "Analysis"), icon: ClipboardList },
@@ -234,7 +234,7 @@ export function CallDetailDrawer({
             key={tabDef.key}
             onClick={() => setTab(tabDef.key)}
             className={cn(
-              "flex items-center gap-1.5 rounded-t-lg px-3 py-2 text-sm font-medium transition-colors",
+              "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-lg px-3 py-2 text-sm font-medium transition-colors max-sm:min-h-11",
               tab === tabDef.key
                 ? "border-b-2 border-accent-blue-500 text-ink"
                 : "text-ink-muted hover:text-ink"
@@ -247,7 +247,7 @@ export function CallDetailDrawer({
       </div>
 
       {tab === "conversation" && (
-        <div className="flex flex-col gap-4 p-6">
+        <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
@@ -258,7 +258,7 @@ export function CallDetailDrawer({
                   type="button"
                   onClick={downloadRecording}
                   title={t("calls.detailDrawer.downloadRecording", "Download recording")}
-                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
+                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink max-sm:min-h-10 max-sm:px-3"
                 >
                   <Download size={13} /> {t("common.download", "Download")}
                 </button>
@@ -282,14 +282,14 @@ export function CallDetailDrawer({
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                <FileText size={13} /> {t("calls.detailDrawer.transcript", "Transcript")} {transcript.length > 0 && `(${transcript.length})`}
+              <h3 className="flex min-w-0 items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                <FileText size={13} className="shrink-0" /> {t("calls.detailDrawer.transcript", "Transcript")} {transcript.length > 0 && `(${transcript.length})`}
               </h3>
               {transcript.length > 0 && (
                 <button
                   onClick={() => downloadTranscript(call, transcript)}
                   title={t("calls.detailDrawer.downloadTranscript", "Download transcript")}
-                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
+                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink max-sm:min-h-10 max-sm:px-3"
                 >
                   <Download size={13} /> {t("common.download", "Download")}
                 </button>
@@ -309,7 +309,7 @@ export function CallDetailDrawer({
       )}
 
       {tab === "analysis" && (
-        <div className="flex flex-col gap-4 p-6">
+        <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div>
             <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">
               {t("calls.detailDrawer.postCallAnalysis", "Post-Call Analysis")}
@@ -331,8 +331,8 @@ export function CallDetailDrawer({
               <div className="flex flex-col divide-y divide-ink/5 rounded-xl bg-base shadow-neu-pressed">
                 {extractedEntries.map(([key, value]) => (
                   <div key={key} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                    <span className="text-ink-muted">{humanizeFieldName(key)}</span>
-                    <span className="font-medium text-ink">{fmtExtractedValue(value)}</span>
+                    <span className="min-w-0 text-ink-muted">{humanizeFieldName(key)}</span>
+                    <span className="min-w-0 break-words text-right font-medium text-ink">{fmtExtractedValue(value)}</span>
                   </div>
                 ))}
               </div>
@@ -341,7 +341,7 @@ export function CallDetailDrawer({
 
           {call.evaluationResult && (
             <div>
-              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+              <h3 className="mb-1 break-words text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 {t("calls.detailDrawer.evaluation", "Evaluation")} — {call.evaluationResult.evaluatorName}
               </h3>
               <p className="mb-3 text-xs text-ink-muted">
@@ -369,11 +369,11 @@ export function CallDetailDrawer({
       )}
 
       {tab === "details" && (
-        <div className="flex flex-col gap-6 p-6">
+        <div className="flex flex-col gap-6 p-4 sm:p-6">
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
               <p className="text-[11px] text-ink-muted">{t("calls.detailDrawer.direction", "Direction")}</p>
-              <p className="font-medium capitalize text-ink">{call.direction}</p>
+              <p className="break-words font-medium capitalize text-ink">{call.direction}</p>
             </div>
             <div>
               <p className="text-[11px] text-ink-muted">{t("calls.detailDrawer.duration", "Duration")}</p>
@@ -387,7 +387,7 @@ export function CallDetailDrawer({
             </div>
             <div>
               <p className="text-[11px] text-ink-muted">{t("calls.detailDrawer.agentPrompt", "Agent")}</p>
-              <p className="font-medium text-ink">{call.agentName ?? "—"}</p>
+              <p className="break-words font-medium text-ink">{call.agentName ?? "—"}</p>
             </div>
           </div>
 
@@ -396,7 +396,7 @@ export function CallDetailDrawer({
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">Lead rating</h3>
               <div className="flex flex-wrap items-center gap-2">
                 <StatusPill status={leadTemperatureTone[call.leadTemperature]}>{leadTemperatureLabel[call.leadTemperature]}</StatusPill>
-                <span className="text-[12.5px] text-ink">{call.leadReason ?? ""}</span>
+                <span className="min-w-0 break-words text-[12.5px] text-ink">{call.leadReason ?? ""}</span>
                 <span className="text-[11px] text-ink-muted">{call.leadSource === "manual" ? "Set by a person" : "Set by AI"}</span>
                 {call.leadConverted && <StatusPill status="success">Converted</StatusPill>}
               </div>
@@ -408,7 +408,7 @@ export function CallDetailDrawer({
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
                 {t("calls.detailDrawer.fallbackChainTrace", "Provider Trace")}
               </h3>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <TraceChip icon={Mic} label={t("calls.detailDrawer.sttLabel", "STT")} value={call.sttProvider ?? "—"} />
                 <TraceChip icon={Cpu} label={t("calls.detailDrawer.llmLabel", "LLM")} value={call.llmProvider ?? "—"} />
                 <TraceChip icon={Volume2} label={t("calls.detailDrawer.ttsLabel", "TTS")} value={call.ttsProvider ?? "—"} />
@@ -424,7 +424,7 @@ export function CallDetailDrawer({
               {call.disposition !== "scheduled" && canEditCalls && (
                 <button
                   onClick={() => setEditingBreach((e) => !e)}
-                  className="text-[11px] font-medium text-accent-blue-600 hover:underline"
+                  className="text-[11px] font-medium text-accent-blue-600 hover:underline max-sm:min-h-10 max-sm:px-2"
                 >
                   {editingBreach ? t("calls.detailDrawer.done", "Done") : t("calls.detailDrawer.editQa", "Edit (QA)")}
                 </button>
@@ -451,7 +451,7 @@ export function CallDetailDrawer({
                         key={breachType}
                         onClick={() => toggleTag(breachType)}
                         className={cn(
-                          "inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition-colors",
+                          "inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition-colors max-sm:min-h-10 max-sm:px-3",
                           active
                             ? "bg-accent-blue-500 text-white"
                             : "bg-ink/5 text-ink-muted hover:bg-ink/10"
@@ -473,7 +473,7 @@ export function CallDetailDrawer({
                 <button
                   disabled={!reason.trim() || saving}
                   onClick={saveTagChange}
-                  className="self-end rounded-lg bg-gradient-accent px-3 py-1.5 text-xs font-semibold text-white shadow-neu-raised-sm disabled:cursor-not-allowed disabled:opacity-40"
+                  className="self-end rounded-lg bg-gradient-accent px-3 py-1.5 text-xs font-semibold text-white shadow-neu-raised-sm disabled:cursor-not-allowed disabled:opacity-40 max-sm:min-h-10 max-sm:px-4"
                 >
                   {saving ? t("common.saving", "Saving…") : t("calls.detailDrawer.saveTagChange", "Save Tag Change")}
                 </button>

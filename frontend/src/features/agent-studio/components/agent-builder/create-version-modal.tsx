@@ -21,15 +21,15 @@ export function CreateVersionModal({
 
   return (
     <Portal>
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-lg rounded-[22px] border border-white bg-white/95 p-6 shadow-glass-lg backdrop-blur-2xl">
-        <div className="mb-1 flex items-start justify-between">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 max-sm:items-end max-sm:p-0">
+      <div className="w-full max-w-lg rounded-[22px] border border-white bg-white/95 p-6 shadow-glass-lg backdrop-blur-2xl max-sm:max-h-[92dvh] max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:p-4">
+        <div className="mb-1 flex items-start justify-between gap-3">
           <h2 className="font-display text-lg font-bold text-ink">
             {t("agentStudio.builder.createVersion.title", "Create New Version")}
           </h2>
           <button
             onClick={onCancel}
-            className="text-ink-muted hover:text-ink"
+            className="shrink-0 text-ink-muted hover:text-ink max-sm:-m-2 max-sm:p-2.5"
           >
             <X size={18} />
           </button>
@@ -60,7 +60,7 @@ export function CreateVersionModal({
 
         {error && <p className="mt-3 text-xs text-status-danger-text">{error}</p>}
 
-        <div className="mt-6 flex items-center justify-end gap-2">
+        <div className="mt-6 flex items-center justify-end gap-2 max-sm:[&>button]:min-h-11 max-sm:[&>button]:flex-1">
           <button
             onClick={onCancel}
             disabled={submitting}

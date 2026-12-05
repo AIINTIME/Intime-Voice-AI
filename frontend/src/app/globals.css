@@ -526,3 +526,29 @@
     }
   }
 }
+
+/* =========================================================
+   Phone and tablet layout
+   Below Tailwind's `lg` (1024px) the sidebar is a slide-in drawer (see components/layout/sidebar.tsx and mobile-nav.tsx).
+   ========================================================= */
+@media (max-width: 1023.98px) {
+  .glass-sidebar {
+    border-radius: 0 26px 26px 0;
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.97), rgba(232, 245, 238, 0.97));
+  }
+  .nav-item { padding: 11px 12px; }
+}
+
+@media (max-width: 639.98px) {
+  .glass-shell { border-radius: 20px; }
+  /* iOS zooms the page when a field under 16px is focused. Keep text fields at 16px on phones so it does not. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  /* Thin scrollbars are hard to see and grab on touch; let content scroll without them taking space. */
+  .scrollbar-thin::-webkit-scrollbar { width: 3px; height: 3px; }
+  /* Tables and wide blocks that scroll sideways keep momentum scrolling. */
+  .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+}

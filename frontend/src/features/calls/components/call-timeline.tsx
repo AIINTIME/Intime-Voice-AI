@@ -41,7 +41,7 @@ function Lane({
 }) {
   return (
     <div className="flex items-stretch gap-3">
-      <div className="flex w-[68px] shrink-0 items-center gap-1.5 text-[11px] font-medium text-ink-muted">
+      <div className="flex w-[68px] shrink-0 items-center gap-1.5 text-[11px] font-medium text-ink-muted max-sm:w-14">
         <Icon size={12} className="shrink-0" />
         <span className="truncate">{label}</span>
       </div>
@@ -131,7 +131,7 @@ export function CallTimeline({
   const eventTicks = events.filter((e) => e.lane === "events");
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-base p-4 shadow-neu-pressed">
+    <div className="flex flex-col gap-3 rounded-xl bg-base p-3 shadow-neu-pressed sm:p-4">
       <div className="flex items-center justify-between">
         <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
           {t("calls.detailDrawer.timeline", "Timeline")}
@@ -139,7 +139,7 @@ export function CallTimeline({
         <div className="flex items-center gap-2">
           <button
             onClick={() => waveRef.current?.playPause()}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-accent text-white"
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-accent text-white max-sm:h-10 max-sm:w-10"
             aria-label={playing ? "Pause" : "Play"}
           >
             {playing ? <Pause size={12} /> : <Play size={12} className="ml-0.5" />}
@@ -153,7 +153,7 @@ export function CallTimeline({
       <div ref={containerRef} className="relative flex flex-col gap-2">
         {/* Synced playhead across every lane (overlay covers only the track area, right of the labels) */}
         {duration > 0 && (
-          <div className="pointer-events-none absolute top-0 right-0 bottom-0 left-20 z-10 overflow-hidden">
+          <div className="pointer-events-none absolute top-0 right-0 bottom-0 left-20 z-10 overflow-hidden max-sm:left-[68px]">
             <div className="absolute top-0 bottom-0 w-px bg-accent-blue-500" style={{ left: `${pct(currentTime)}%` }} />
           </div>
         )}
@@ -181,7 +181,7 @@ export function CallTimeline({
                 setSelected(e);
               }}
               className={cn(
-                "absolute top-1 bottom-1 w-[3px] rounded-full opacity-80 hover:opacity-100",
+                "absolute top-1 bottom-1 w-[3px] rounded-full opacity-80 hover:opacity-100 max-sm:before:absolute max-sm:before:inset-y-0 max-sm:before:-inset-x-2.5 max-sm:before:content-['']",
                 selected?.id === e.id && "ring-2 ring-accent-blue-500"
               )}
               style={{ left: `${pct(e.start)}%`, backgroundColor: EVENT_COLORS[e.type] ?? "#8fa79c" }}
@@ -209,7 +209,7 @@ export function CallTimeline({
                 setSelected(e);
               }}
               className={cn(
-                "absolute top-1 bottom-1 w-[3px] rounded-full opacity-80 hover:opacity-100",
+                "absolute top-1 bottom-1 w-[3px] rounded-full opacity-80 hover:opacity-100 max-sm:before:absolute max-sm:before:inset-y-0 max-sm:before:-inset-x-2.5 max-sm:before:content-['']",
                 selected?.id === e.id && "ring-2 ring-accent-blue-500"
               )}
               style={{ left: `${pct(e.start)}%`, backgroundColor: EVENT_COLORS[e.type] ?? "#8fa79c" }}
@@ -221,13 +221,13 @@ export function CallTimeline({
 
       {selected && (
         <div className="rounded-lg bg-ink/[0.03] p-3">
-          <div className="mb-1 flex items-center justify-between">
-            <p className="text-xs font-semibold text-ink">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <p className="min-w-0 break-words text-xs font-semibold text-ink">
               {fmtTime(selected.start)} · {selected.type}
             </p>
             <button
               onClick={() => setSelected(null)}
-              className="text-[11px] text-ink-muted hover:text-ink"
+              className="shrink-0 text-[11px] text-ink-muted hover:text-ink max-sm:min-h-10 max-sm:px-2"
             >
               {t("common.close", "Close")}
             </button>

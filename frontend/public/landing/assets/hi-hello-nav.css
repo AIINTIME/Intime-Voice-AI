@@ -27,3 +27,19 @@ html.hh-authed .hh-mnav .hh-mlogout{display:list-item}
 .hh-mnav .hh-mitem a.button{color:#475a7a;text-decoration:none}
 .hh-mnav .hh-mitem a.button:hover{color:#142b55}
 .hh-mnav .hh-mitem a.button.hh-on{color:#2f6fe0;background:rgba(47,111,224,.09)}
+
+/* Phones: the scroll "pill" is 560px wide, which is wider than the screen. The bar used to grow past both edges and push the logo and
+   buttons off screen. Below that width the bar keeps its full width and nothing is shifted (the glass still fades in on scroll). */
+@media (max-width:580px){
+  header [style*="var(--pill)"][style*="width"]{width:100% !important}
+  header [style*="var(--pill)"][style*="transform"]{transform:none !important}
+}
+
+/* Mobile menu: the panel eases open and closed (set in hi-hello-navbar.js on inner pages, by the home page's own code there) and the
+   options drop in one after another. The animation restarts every time the panel is shown again. */
+@keyframes hh-mitem-in{from{opacity:0;transform:translateY(-10px) scale(.98)}to{opacity:1;transform:none}}
+.hh-mnav>li{animation:hh-mitem-in .36s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--i,0) * 30ms + 70ms)}
+.hh-mnav>li:nth-child(1){--i:0}.hh-mnav>li:nth-child(2){--i:1}.hh-mnav>li:nth-child(3){--i:2}.hh-mnav>li:nth-child(4){--i:3}.hh-mnav>li:nth-child(5){--i:4}.hh-mnav>li:nth-child(6){--i:5}.hh-mnav>li:nth-child(7){--i:6}.hh-mnav>li:nth-child(8){--i:7}.hh-mnav>li:nth-child(9){--i:8}.hh-mnav>li:nth-child(10){--i:9}.hh-mnav>li:nth-child(11){--i:10}.hh-mnav>li:nth-child(12){--i:11}.hh-mnav>li:nth-child(13){--i:12}.hh-mnav>li:nth-child(14){--i:13}.hh-mnav>li:nth-child(15){--i:14}.hh-mnav>li:nth-child(16){--i:15}.hh-mnav>li:nth-child(17){--i:16}.hh-mnav>li:nth-child(18){--i:17}.hh-mnav>li:nth-child(19){--i:18}.hh-mnav>li:nth-child(20){--i:19}
+.hh-mnav>li:not(.hh-mitem):not(.hh-mlogout){--i:13}
+div:has(>ul.hh-mnav),[data-hh-panel]{transform-origin:top center}
+@media (prefers-reduced-motion:reduce){.hh-mnav>li{animation:none}}

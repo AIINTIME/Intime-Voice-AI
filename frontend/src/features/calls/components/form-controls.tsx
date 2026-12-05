@@ -57,7 +57,7 @@ export function ToolbarSearch({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-56 rounded-xl bg-base py-2 pl-8 pr-3 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
+        className="w-56 max-w-full rounded-xl bg-base py-2 pl-8 pr-3 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
       />
     </div>
   );
@@ -84,7 +84,7 @@ export function ToolbarButton({
       disabled={disabled}
       title={title}
       className={cn(
-        "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-all duration-200 ease-soft disabled:cursor-not-allowed disabled:opacity-50",
+        "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-all duration-200 ease-soft disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-10 max-sm:justify-center",
         variant === "primary" &&
           "bg-gradient-accent text-white shadow-neu-raised-sm active:shadow-neu-pressed",
         variant === "secondary" &&
@@ -124,7 +124,7 @@ export function MultiSelectPopover({
         )}
         <ChevronDown size={13} />
       </summary>
-      <div className="scrollbar-thin absolute left-0 top-full z-20 mt-2 max-h-64 w-64 overflow-y-auto rounded-xl border border-ink/10 bg-white p-2 shadow-2xl">
+      <div className="scrollbar-thin absolute left-0 top-full z-20 mt-2 max-h-64 w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-ink/10 bg-white p-2 shadow-2xl">
         <div className="flex items-center justify-between px-1 pb-1.5">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
             {label}

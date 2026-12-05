@@ -91,14 +91,14 @@ export function ImportCsvModal({ open, onClose }: { open: boolean; onClose: () =
             {t("calls.importCsvModal.mapColumnsFrom", "Map columns from")} <span className="font-medium text-ink">{fileName}</span> {t("calls.importCsvModal.toContactFields", "to contact fields.")}
           </p>
           {contactFields.map((field) => (
-            <div key={field} className="flex items-center gap-3 rounded-xl bg-base px-4 py-2.5">
-              <span className="w-32 shrink-0 text-sm font-medium capitalize text-ink">
+            <div key={field} className="flex items-center gap-3 rounded-xl bg-base px-4 py-2.5 max-sm:px-3">
+              <span className="w-32 shrink-0 text-sm font-medium capitalize text-ink max-sm:w-24">
                 {field.replace("_", " ")}
               </span>
               <select
                 value={mapping[field]}
                 onChange={(e) => setMapping((m) => ({ ...m, [field]: e.target.value }))}
-                className="flex-1 rounded-lg bg-white px-3 py-1.5 text-sm text-ink outline-none"
+                className="min-w-0 flex-1 rounded-lg bg-white px-3 py-1.5 text-sm text-ink outline-none max-sm:min-h-10"
               >
                 <option value="">{t("calls.importCsvModal.notMapped", "— Not mapped —")}</option>
                 {csvColumns.map((c) => (
@@ -114,7 +114,7 @@ export function ImportCsvModal({ open, onClose }: { open: boolean; onClose: () =
 
       {step === "validate" && (
         <div className="flex flex-col gap-4">
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <div className="flex items-center gap-2 rounded-xl bg-status-success-bg px-4 py-2.5 text-status-success-text">
               <CheckCircle2 size={16} /> <span className="text-sm font-semibold">{t("calls.importCsvModal.rowsValid", "38 rows valid")}</span>
             </div>

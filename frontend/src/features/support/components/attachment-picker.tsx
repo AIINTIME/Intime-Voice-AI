@@ -38,7 +38,7 @@ function ImageTile({ file, onView, onRemove }: { file: File; onView: (src: strin
             disabled={!src}
             onClick={() => src && onView(src, file.name)}
             aria-label={`${t("support.tickets.view", "View")} ${file.name}`}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/95 px-2.5 text-[12px] font-semibold text-[#1B7A47] shadow-sm transition-colors hover:bg-white disabled:opacity-60"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/95 px-2.5 text-[12px] font-semibold text-[#1B7A47] shadow-sm transition-colors hover:bg-white disabled:opacity-60 max-sm:h-10"
           >
             <Eye size={14} aria-hidden="true" />
             {t("support.tickets.view", "View")}
@@ -48,7 +48,7 @@ function ImageTile({ file, onView, onRemove }: { file: File; onView: (src: strin
             onClick={onRemove}
             aria-label={`${t("campaigns.customerSupport.attach.remove", "Remove file")}: ${file.name}`}
             title={t("campaigns.customerSupport.attach.remove", "Remove file")}
-            className="group inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-[#B42318] shadow-sm transition-colors hover:bg-[#FDECEA]"
+            className="group inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-[#B42318] shadow-sm transition-colors hover:bg-[#FDECEA] max-sm:h-10 max-sm:w-10"
           >
             <AnimatedTrash size={15} />
           </button>
@@ -203,7 +203,7 @@ export function AttachmentPicker({
               </p>
             </div>
           ) : (
-            <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {files.map((f, i) => (
                 <ImageTile key={`${f.name}-${f.size}-${f.lastModified}-${i}`} file={f} onView={(src, name) => setViewing({ src, name })} onRemove={() => onChange(files.filter((_, idx) => idx !== i))} />
               ))}
@@ -274,7 +274,7 @@ export function AttachmentPicker({
                 type="button"
                 aria-label={`${t("campaigns.customerSupport.attach.remove", "Remove file")}: ${f.name}`}
                 onClick={() => onChange(files.filter((_, idx) => idx !== i))}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-[#FDECEA] hover:text-[#B42318]"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-[#FDECEA] hover:text-[#B42318] max-sm:h-10 max-sm:w-10"
               >
                 <X size={14} />
               </button>

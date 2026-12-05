@@ -76,12 +76,12 @@ export function Drawer({
         data-state={state}
         aria-hidden={!open}
         className={cn(
-          "drawer-panel relative flex h-screen max-h-screen flex-col border-l border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl",
+          "drawer-panel relative flex h-dvh max-h-dvh max-w-full flex-col border-l border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl",
           width
         )}
       >
-        <div className="flex shrink-0 items-start justify-between border-b border-ink/10 px-6 py-4">
-          <div>
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-ink/10 px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="min-w-0">
             <h2 className="font-display text-lg font-bold tracking-tight text-ink">
               {shown.title}
             </h2>
@@ -105,7 +105,7 @@ export function Drawer({
             ) : (
               <button
                 onClick={onClose}
-                className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
+                className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink max-sm:flex max-sm:h-10 max-sm:w-10 max-sm:items-center max-sm:justify-center"
                 aria-label={t("ui.drawer.close", "Close")}
               >
                 <X size={18} />

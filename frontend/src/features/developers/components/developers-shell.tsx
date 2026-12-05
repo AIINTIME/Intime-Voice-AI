@@ -36,7 +36,7 @@ export function DevelopersPageHeader() {
       <TopBar
         title={t("sidebar.nav.developers", "Developers")}
         subtitle={t("developers.shell.subtitle", "API keys and MCP connections for the InTime platform.")}
-        rightClassName="ml-auto w-[58%] min-w-[400px] shrink-0"
+        rightClassName="ml-auto w-[58%] min-w-[400px] shrink-0 max-sm:w-full max-sm:min-w-0 max-sm:shrink"
       >
         <DevelopersSubTabs />
       </TopBar>
@@ -55,7 +55,7 @@ export function ToolbarRow({
   return (
     <div
       className={cn(
-        "flex shrink-0 flex-wrap items-center gap-3 border-b border-white/60 bg-white/25 px-6 py-3",
+        "flex shrink-0 flex-wrap items-center gap-3 border-b border-white/60 bg-white/25 px-4 py-3 sm:px-6",
         className
       )}
     >
@@ -161,7 +161,7 @@ export function CodeBlock({
         <button
           type="button"
           onClick={onToggleReveal}
-          className="shrink-0 rounded-md p-1 text-[#345746] transition-colors hover:bg-accent-violet-500/10"
+          className="shrink-0 rounded-md p-1 text-[#345746] transition-colors hover:bg-accent-violet-500/10 max-sm:p-2.5"
           aria-label={revealLabel}
           title={revealLabel}
         >
@@ -171,7 +171,7 @@ export function CodeBlock({
       <button
         type="button"
         onClick={handleCopy}
-        className="shrink-0 rounded-md p-1 text-[#345746] transition-colors hover:bg-accent-violet-500/10"
+        className="shrink-0 rounded-md p-1 text-[#345746] transition-colors hover:bg-accent-violet-500/10 max-sm:p-2.5"
         aria-label={copyLabel}
         title={copyLabel}
       >

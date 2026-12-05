@@ -79,17 +79,25 @@
   var BARS = toggle.innerHTML;
   var CROSS = '<svg aria-hidden="true" width="22px" height="22px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><mask id="hh-ico-cross" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#000"></rect><g fill="none" style="color:#fff"><path d="M4.75 4.75L19.25 19.25M19.25 4.75L4.75 19.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></g></mask><rect width="24" height="24" fill="currentColor" mask="url(#hh-ico-cross)"></rect></svg>';
   var hideTimer = 0;
-  panel.style.transition = reduce ? 'none' : 'opacity .18s ease-out, transform .18s ease-out';
-  overlay.style.transition = reduce ? 'none' : 'opacity .18s ease-out';
+  // open: a soft drop-and-grow; close: a quicker retreat. The same easing the page's own animations use.
+  var EASE_OPEN = 'opacity .28s cubic-bezier(.22,1,.36,1), transform .32s cubic-bezier(.22,1,.36,1)', EASE_CLOSE = 'opacity .18s ease-in, transform .2s ease-in';
+  var HIDDEN = 'translateY(-14px) scale(.97)';
+  panel.style.transformOrigin = 'top center';
+  panel.style.transition = reduce ? 'none' : EASE_OPEN;
+  overlay.style.transition = reduce ? 'none' : 'opacity .24s ease-out';
   function setMenu(on) {
     if (on === open) return; open = on; clearTimeout(hideTimer);
     toggle.setAttribute('aria-expanded', on ? 'true' : 'false'); toggle.innerHTML = on ? CROSS : BARS;
     if (on) {
+      // start from the hidden pose, show, then let the transition run to the open pose
+      panel.style.transition = 'none'; panel.style.opacity = '0'; panel.style.transform = HIDDEN;
       panel.hidden = false; overlay.hidden = false; void panel.offsetWidth;
+      panel.style.transition = reduce ? 'none' : EASE_OPEN;
       panel.style.opacity = '1'; panel.style.transform = 'none'; overlay.style.opacity = '1';
     } else {
-      panel.style.opacity = '0'; panel.style.transform = 'translateY(-8px)'; overlay.style.opacity = '0';
-      hideTimer = setTimeout(function () { panel.hidden = true; overlay.hidden = true; }, reduce ? 0 : 200);
+      panel.style.transition = reduce ? 'none' : EASE_CLOSE;
+      panel.style.opacity = '0'; panel.style.transform = HIDDEN; overlay.style.opacity = '0';
+      hideTimer = setTimeout(function () { panel.hidden = true; overlay.hidden = true; }, reduce ? 0 : 220);
     }
     slide();
   }

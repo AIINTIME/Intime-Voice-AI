@@ -260,6 +260,10 @@ section[data-track-section="hero"] form.hx-phone-form{
    One column in this order: pill, headline, subtitle, glass H, "Talk with Ola", phone field, then the four benefits as one card. */
 @media (max-width:900px){
   section[data-track-section="hero"]{--hx-nav-height:70px;min-height:0}
+  /* Until hi-hello-hero.js has built .hx-wrap the original hero markup is hidden, so the section is 0px tall and the FAQ and the
+     "Get started now" block sit at the top of the screen (then jump down when the hero appears). Hold the hero's own height in the
+     meantime, equal to .hx-wrap's min-height below, so the first screen is always the hero. It drops away once .hx-wrap exists. */
+  section[data-track-section="hero"]:not(:has(> .hx-wrap)){min-height:min(calc(100svh - var(--hx-nav-height)),840px)}
   /* Phone background: the desktop art is one wide picture squeezed to fit, which warped it on a tall narrow screen. These two pieces
      keep their proportions (top art pinned to the top, waves pinned to the bottom, both sized by the screen width). */
   section[data-track-section="hero"]::before{

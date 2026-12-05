@@ -144,7 +144,7 @@ export function NewTicketDrawer({
           </Field>
 
           {/* Priority, Category and the link to a call or agent share one row. */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field label={t("campaigns.customerSupport.table.priority", "Priority")} className="min-w-0">
               <FilterSelect label={t("campaigns.customerSupport.table.priority", "Priority")} value={priority} onChange={(v) => setPriority(v as TicketPriority)} options={priorityOptions} toneClass={SELECT_TONE} fixedWidth="w-full" rootClassName="w-full" />
             </Field>

@@ -68,7 +68,7 @@ export default function ToolsPage() {
         subtitle={t("agentStudio.header.tools.subtitle", "Create and manage the tools your voice agents can call during conversations.")}
       />
 
-      <ToolbarRow className="!border-white/60 !px-[22px] !py-3.5">
+      <ToolbarRow className="!border-white/60 !px-4 !py-3 sm:!px-[22px] sm:!py-3.5">
         <label className="glass-pill flex h-11 w-full max-w-[360px] items-center gap-2.5 rounded-2xl px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
           <Search size={17} />
           <input
@@ -92,7 +92,7 @@ export default function ToolsPage() {
         </div>
       </ToolbarRow>
 
-      <ContentRegion className="p-[22px]">
+      <ContentRegion className="p-3 sm:p-[22px]">
         {loading ? (
           <PageLoader label={t("common.loading", "Loading…")} />
         ) : filtered.length === 0 ? (
@@ -187,7 +187,7 @@ function ToolCard({ tool, onEdit, onDelete }: { tool: ToolRecord; onEdit: () => 
         <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
           <button
             onClick={() => setMenuOpen((v) => !v)}
-            className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink"
+            className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink max-sm:-mr-2 max-sm:-mt-2 max-sm:flex max-sm:h-10 max-sm:w-10 max-sm:items-center max-sm:justify-center"
             aria-label={t("agentStudio.tools.catalogTools.rowMenu", "Row actions")}
           >
             <EllipsisVertical size={15} />
@@ -202,7 +202,7 @@ function ToolCard({ tool, onEdit, onDelete }: { tool: ToolRecord; onEdit: () => 
                       setMenuOpen(false);
                       onEdit();
                     }}
-                    className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
+                    className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600 max-sm:py-3"
                   >
                     <Pencil size={13} /> {t("common.edit", "Edit")}
                   </button>
@@ -213,7 +213,7 @@ function ToolCard({ tool, onEdit, onDelete }: { tool: ToolRecord; onEdit: () => 
                       setMenuOpen(false);
                       onDelete();
                     }}
-                    className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-status-danger-text hover:bg-status-danger-bg"
+                    className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-status-danger-text hover:bg-status-danger-bg max-sm:py-3"
                   >
                     <Trash2 size={13} /> {t("common.delete", "Delete")}
                   </button>

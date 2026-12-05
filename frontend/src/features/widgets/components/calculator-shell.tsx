@@ -37,7 +37,7 @@ export function NumberField({
             if (max !== undefined && v > max) v = max;
             onChange(v);
           }}
-          className="w-full rounded-xl bg-base px-3 py-2 pr-14 text-sm text-ink shadow-neu-pressed outline-none"
+          className="w-full rounded-xl bg-base px-3 py-2 pr-14 text-sm text-ink shadow-neu-pressed outline-none max-sm:min-h-11"
         />
         {unit && (
           <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-ink-muted">
@@ -64,7 +64,8 @@ export function OutputStat({
       <p
         className={cn(
           "mt-1 font-display font-bold text-ink",
-          emphasis ? "text-3xl text-accent-orange-600" : "text-2xl"
+          emphasis ? "text-3xl text-accent-orange-600" : "text-2xl",
+          "break-words"
         )}
       >
         {value}
@@ -75,7 +76,7 @@ export function OutputStat({
 
 export function OutputCard({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-full flex-col justify-center gap-5 rounded-2xl border border-ink/10 bg-white p-5">
+    <div className="flex h-full flex-col justify-center gap-5 rounded-2xl border border-ink/10 bg-white p-4 sm:p-5">
       {children}
     </div>
   );

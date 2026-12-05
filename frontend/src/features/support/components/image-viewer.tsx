@@ -24,7 +24,7 @@ export function ImageViewer({ src, name, onClose }: { src: string; name: string;
 
   return (
     <Portal>
-      <div role="dialog" aria-modal="true" aria-label={name} className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 p-6">
+      <div role="dialog" aria-modal="true" aria-label={name} className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 p-3 sm:p-6">
         <div className="absolute inset-0 bg-black/80" onClick={onClose} />
         <div className="relative z-10 flex w-full max-w-[1100px] items-center justify-between gap-3 text-white">
           <p className="min-w-0 truncate text-[15px] font-semibold">{name}</p>
@@ -39,7 +39,7 @@ export function ImageViewer({ src, name, onClose }: { src: string; name: string;
           </button>
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element -- a private, short-lived link or blob from storage, so not a next/image source */}
-        <img src={src} alt={name} className="relative z-10 max-h-[calc(100vh-140px)] w-auto max-w-full rounded-2xl bg-white object-contain shadow-[0_24px_60px_rgba(0,0,0,0.5)]" />
+        <img src={src} alt={name} className="relative z-10 max-h-[calc(100vh-140px)] max-sm:max-h-[calc(100dvh-110px)] w-auto max-w-full rounded-2xl bg-white object-contain shadow-[0_24px_60px_rgba(0,0,0,0.5)]" />
       </div>
     </Portal>
   );

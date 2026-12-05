@@ -80,15 +80,15 @@ function SectionCard({
 }) {
   return (
     <section className={cn("flex flex-col rounded-[18px] border border-white bg-white/55 shadow-[0_6px_16px_rgba(41,123,85,0.07)]", grow && "flex-1")}>
-      <header className="flex items-center gap-3 border-b border-accent-violet-500/10 px-3.5 py-2.5">
+      <header className="flex flex-wrap items-center gap-3 border-b border-accent-violet-500/10 px-3.5 py-2.5 sm:flex-nowrap">
         <span className="glass-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px]">
           <Icon size={18} />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-3rem)]">
           <h3 className="text-[15px] font-bold tracking-[-0.01em] text-ink">{title}</h3>
           <p className="text-[12.5px] leading-snug text-ink-muted">{hint}</p>
         </div>
-        {action}
+        {action && <div className="max-sm:w-full max-sm:[&>button]:w-full sm:contents">{action}</div>}
       </header>
       <div className="flex flex-1 flex-col gap-3 p-3.5">{children}</div>
     </section>
@@ -109,7 +109,7 @@ function OutlineAddButton({ onClick, children }: { onClick: () => void; children
     <button
       type="button"
       onClick={onClick}
-      className="flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border border-accent-violet-500/45 bg-white/70 px-3 text-[12.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white"
+      className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[11px] border border-accent-violet-500/45 bg-white/70 px-3 text-[12.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white sm:h-9"
     >
       <Plus size={14} /> {children}
     </button>
@@ -123,7 +123,7 @@ function RemoveButton({ onClick, label }: { onClick: () => void; label: string }
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[#ef4444]/25 bg-[#ef4444]/10 text-[#dc2626] transition-colors hover:bg-[#ef4444]/20"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-[#ef4444]/25 sm:h-9 sm:w-9 bg-[#ef4444]/10 text-[#dc2626] transition-colors hover:bg-[#ef4444]/20"
     >
       <Trash2 size={15} />
     </button>
@@ -156,12 +156,12 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: 
 function TableShell({ heads, cols, children }: { heads: string[]; cols: string; children: React.ReactNode }) {
   return (
     <div className="overflow-hidden rounded-[14px] border border-white bg-white/50">
-      <div className={cn("grid items-center gap-2 bg-accent-violet-500/[0.07] px-3 py-2.5 text-[12.5px] font-bold text-[#345746]", cols)}>
+      <div className={cn("grid items-center gap-2 bg-accent-violet-500/[0.07] px-3 py-2.5 text-[12.5px] max-sm:hidden font-bold text-[#345746]", cols)}>
         {heads.map((h, i) => (
           <span key={`${h}-${i}`}>{h}</span>
         ))}
       </div>
-      <div className="flex flex-col gap-2 p-3">{children}</div>
+      <div className="flex flex-col gap-3 p-3 sm:gap-2">{children}</div>
     </div>
   );
 }
@@ -257,16 +257,16 @@ export function ToolEditorDrawer({
   return (
     <Portal>
       {/* centred over the page content (to the right of the sidebar), not the whole window */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 sm:p-6 lg:pl-[272px]">
+      <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-6 lg:pl-[272px]">
         <div className="absolute inset-0" onClick={onClose} />
         <div
           role="dialog"
           aria-modal="true"
-          className="relative flex max-h-[92vh] w-full max-w-[1180px] flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl"
+          className="relative flex max-h-[92dvh] w-full max-w-[1180px] flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl max-sm:rounded-b-none sm:max-h-[92vh]"
         >
           {/* header */}
-          <div className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-3">
-            <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(145deg,#2caf6f,#297b55)] text-white shadow-[0_12px_24px_rgba(41,123,85,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]">
+          <div className="flex shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 sm:gap-4 sm:px-6">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl sm:h-[46px] sm:w-[46px] bg-[linear-gradient(145deg,#2caf6f,#297b55)] text-white shadow-[0_12px_24px_rgba(41,123,85,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]">
               <Wrench size={24} />
             </span>
             <div className="min-w-0 flex-1">
@@ -283,7 +283,7 @@ export function ToolEditorDrawer({
               type="button"
               onClick={onClose}
               aria-label={t("common.close", "Close")}
-              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] text-[#345746] sm:h-9 sm:w-9 transition-colors hover:bg-white/70"
             >
               <X size={20} />
             </button>
@@ -291,7 +291,7 @@ export function ToolEditorDrawer({
 
           {/* body */}
           <ReadOnlyScope sub="agent_studio.tools">
-          <div className="scrollbar-thin grid min-h-0 flex-1 grid-cols-1 content-start gap-3.5 overflow-y-auto p-5 lg:grid-cols-2 lg:items-stretch">
+          <div className="scrollbar-thin grid min-h-0 flex-1 grid-cols-1 content-start gap-3.5 overflow-y-auto p-3 sm:p-5 lg:grid-cols-2 lg:items-stretch">
             <div className="flex flex-col gap-3.5">
               <SectionCard
                 icon={FileText}
@@ -315,7 +315,7 @@ export function ToolEditorDrawer({
                       </span>
                     </p>
                     {savedName(form.name) && savedName(form.name) !== form.name.trim() && (
-                      <p className="mt-1 text-[12px] font-semibold text-accent-violet-600">
+                      <p className="mt-1 break-words text-[12px] font-semibold text-accent-violet-600">
                         {t("agentStudio.tools.editor.savedAs", "Will be saved as")} <code>{savedName(form.name)}</code>
                         {" — "}
                         {t("agentStudio.tools.editor.savedAsHint", "use exactly this name in the agent prompt.")}
@@ -357,7 +357,7 @@ export function ToolEditorDrawer({
                 ) : (
                   <TableShell heads={["Key", "Value", ""]} cols="grid-cols-[1fr_1.3fr_36px]">
                     {form.headers.map((h, i) => (
-                      <div key={i} className="grid grid-cols-[1fr_1.3fr_36px] items-center gap-2">
+                      <div key={i} className="grid grid-cols-[minmax(0,1fr)_40px] items-center gap-2 sm:grid-cols-[1fr_1.3fr_36px] max-sm:[&>*:nth-child(3)]:col-start-2 max-sm:[&>*:nth-child(3)]:row-span-2 max-sm:[&>*:nth-child(3)]:row-start-1">
                         <input value={h.key} onChange={(e) => setHeader(i, { key: e.target.value })} placeholder="Authorization" className={cn(inputCls, "py-2")} />
                         <input value={h.value} onChange={(e) => setHeader(i, { value: e.target.value })} placeholder="Bearer your-token" className={cn(inputCls, "py-2")} />
                         <RemoveButton label={t("common.delete", "Delete")} onClick={() => update({ headers: form.headers.filter((_, j) => j !== i) })} />
@@ -374,7 +374,7 @@ export function ToolEditorDrawer({
                 title={t("agentStudio.tools.editor.apiConfig", "API Configuration")}
                 hint={t("agentStudio.tools.editor.apiConfigHint", "Set the endpoint and request configuration.")}
               >
-                <div className="grid grid-cols-[150px_1fr] gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[150px_1fr]">
                   <div>
                     <Label required>{t("agentStudio.tools.editor.method", "HTTP Method")}</Label>
                     <SelectBox
@@ -431,7 +431,7 @@ export function ToolEditorDrawer({
                 ) : (
                   <TableShell heads={["Name", "Type", "Description", "Required", ""]} cols="grid-cols-[1.1fr_0.95fr_1.4fr_58px_36px]">
                     {form.parameters.map((p, i) => (
-                      <div key={i} className="grid grid-cols-[1.1fr_0.95fr_1.4fr_58px_36px] items-center gap-2">
+                      <div key={i} className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1.1fr_0.95fr_1.4fr_58px_36px] max-sm:[&>*:nth-child(-n+3)]:col-span-2 max-sm:[&>*:nth-child(5)]:justify-self-end max-sm:border-b max-sm:border-ink/10 max-sm:pb-3 max-sm:last:border-0 max-sm:last:pb-0">
                         <input
                           value={p.name}
                           onChange={(e) => setParam(i, { name: e.target.value })}
@@ -451,7 +451,10 @@ export function ToolEditorDrawer({
                           ))}
                         </SelectBox>
                         <input value={p.description} onChange={(e) => setParam(i, { description: e.target.value })} placeholder="e.g. Unique application ID" className={cn(inputCls, "py-2")} />
-                        <Switch checked={p.required} onChange={(v) => setParam(i, { required: v })} label={t("agentStudio.tools.editor.required", "Required")} />
+                        <label className="flex cursor-pointer items-center gap-2.5 max-sm:min-h-10 sm:contents">
+                          <Switch checked={p.required} onChange={(v) => setParam(i, { required: v })} label={t("agentStudio.tools.editor.required", "Required")} />
+                          <span className="text-[13px] text-ink-muted sm:hidden">{t("agentStudio.tools.editor.required", "Required")}</span>
+                        </label>
                         <RemoveButton label={t("common.delete", "Delete")} onClick={() => update({ parameters: form.parameters.filter((_, j) => j !== i) })} />
                       </div>
                     ))}
@@ -470,7 +473,7 @@ export function ToolEditorDrawer({
                       onClick={handleTest}
                       disabled={testing || !form.url || !canTest}
                       title={canTest ? undefined : VIEW_ONLY_TIP}
-                      className="flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border border-accent-violet-500/45 bg-white/70 px-3 text-[12.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white disabled:opacity-50"
+                      className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[11px] border border-accent-violet-500/45 bg-white/70 px-3 text-[12.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white disabled:opacity-50 sm:h-9"
                     >
                       {testing ? <Loader2 size={14} className="animate-spin" /> : <PlayCircle size={14} />}
                       {testing ? t("agentStudio.tools.editor.testing", "Testing…") : t("agentStudio.tools.editor.test", "Run test")}
@@ -491,9 +494,9 @@ export function ToolEditorDrawer({
           </ReadOnlyScope>
 
           {/* footer */}
-          <div className="flex shrink-0 items-center gap-3 border-t border-accent-violet-500/10 px-6 py-3">
-            {error && <p className="min-w-0 flex-1 text-[13px] text-status-danger-text">{error}</p>}
-            <div className="ml-auto flex items-center gap-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-accent-violet-500/10 px-4 py-3 sm:px-6">
+            {error && <p className="min-w-0 flex-1 break-words text-[13px] text-status-danger-text max-sm:basis-full">{error}</p>}
+            <div className="ml-auto flex items-center gap-3 max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center">
               <button
                 type="button"
                 onClick={onClose}

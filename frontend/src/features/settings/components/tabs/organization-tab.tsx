@@ -49,12 +49,12 @@ export function OrganizationTab() {
       bodyClassName="overflow-y-auto scrollbar-thin"
     >
       <div className="max-w-2xl">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-base shadow-neu-raised-sm">
             <Building2 size={26} className="text-ink-muted" />
           </div>
           <div>
-            <button className="flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink">
+            <button className="flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink max-sm:min-h-10">
               <ImageUp size={15} /> {t("settings.organization.uploadLogo", "Upload logo")}
             </button>
             <p className="mt-1.5 text-[11px] text-ink-muted">
@@ -65,8 +65,8 @@ export function OrganizationTab() {
 
         <div className="mt-6 h-px bg-ink/10" />
 
-        <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5">
-          <FormField label={t("settings.organization.firmName", "Firm name")} className="col-span-2">
+        <div className="mt-6 grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+          <FormField label={t("settings.organization.firmName", "Firm name")} className="sm:col-span-2">
             <TextInput value={name} onChange={setName} disabled />
           </FormField>
 
@@ -113,7 +113,7 @@ export function OrganizationTab() {
           </FormField>
         </div>
 
-        <div className="mt-6 flex items-center justify-end gap-3">
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
           {confirmation && (
             <span className="flex items-center gap-1.5 text-xs font-medium text-accent-deepblue-600">
               <CheckCircle2 size={14} />

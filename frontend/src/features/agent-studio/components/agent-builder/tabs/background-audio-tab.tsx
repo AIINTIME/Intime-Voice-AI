@@ -106,7 +106,7 @@ export function BackgroundAudioTab({
             t("agentStudio.builder.tabs.backgroundAudio.configuration", "Configuration")
           }
           renderItem={(config, update, index) => (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
                   {t("agentStudio.builder.tabs.backgroundAudio.audioType", "Audio Type")}
@@ -163,7 +163,7 @@ export function BackgroundAudioTab({
                 />
               </div>
 
-              <div className="col-span-2 flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3 sm:col-span-2">
                 <p className="text-xs text-ink-muted">
                   {t(
                     "agentStudio.builder.tabs.backgroundAudio.probabilityHint",
@@ -174,7 +174,7 @@ export function BackgroundAudioTab({
                   type="button"
                   onClick={() => togglePreview(index, config)}
                   disabled={!config.audioClip}
-                  className="flex items-center gap-1.5 rounded-lg bg-accent-violet-50 px-3 py-1.5 text-xs font-medium text-accent-violet-700 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex shrink-0 items-center gap-1.5 rounded-lg bg-accent-violet-50 px-3 py-1.5 text-xs font-medium text-accent-violet-700 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-10"
                 >
                   {playingIndex === index ? <Pause size={12} /> : <Play size={12} />}
                   {playingIndex === index

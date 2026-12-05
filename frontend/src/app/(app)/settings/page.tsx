@@ -34,7 +34,7 @@ export default function SettingsPage() {
         title={t("settings.page.title", "Settings")}
         subtitle={t("settings.page.subtitle", "Organization, security, and platform configuration")}
       />
-      <div className="flex min-h-0 flex-1 flex-col p-6">
+      <div className="flex min-h-0 flex-1 flex-col p-3 sm:p-6">
         <SettingsTabs
           tabs={[
             { label: t("settings.tabs.profile", "Profile"), content: <ProfileTab /> },

@@ -433,7 +433,7 @@ function CallsChart({ data, ariaLabel }: { data: CallsOutcomes; ariaLabel: strin
         </svg>
 
         {hover !== null && (
-          <div className="chart-tip" style={{ left: `${Math.min(80, Math.max(20, (x(hover) / W) * 100))}%` }}>
+          <div className="chart-tip" style={{ left: `clamp(86px, ${Math.min(80, Math.max(20, (x(hover) / W) * 100))}%, calc(100% - 86px))` }}>
             <strong>{labels[hover].full ?? `${labels[hover].day} · ${labels[hover].weekday}`}</strong>
             {visible.map((s) => (
               <div key={s.key}>
@@ -857,11 +857,11 @@ export default function DashboardPage() {
               ariaLabel={t("dashboard.agent.label", "Agent")}
               value={agentId}
               onChange={setAgentId}
-              className="w-[210px]"
+              className="w-[210px] max-sm:min-w-0 max-sm:flex-1"
               options={[{ value: "", label: t("dashboard.agent.all", "All Agents") }, ...agents.map((a) => ({ value: a.id, label: a.name }))]}
             />
             {canView("outbound_campaigns.main") && (
-              <Link href="/calls/campaigns" className={headerPrimaryButtonCls}>
+              <Link href="/calls/campaigns" className={cn(headerPrimaryButtonCls, "max-sm:h-11 max-sm:w-full max-sm:justify-center")}>
                 <Plus size={17} /> {t("dashboard.createCampaign", "Create Campaign")}
               </Link>
             )}
@@ -869,7 +869,7 @@ export default function DashboardPage() {
         }
       />
 
-      <div className="dashboard-page scrollbar-thin min-h-0 flex-1 overflow-y-auto p-[18px]">
+      <div className="dashboard-page scrollbar-thin min-h-0 flex-1 overflow-y-auto p-3 sm:p-[18px]">
         {language && (
         <section className="flex shrink-0 flex-wrap items-center gap-3 pb-1">
             <button

@@ -18,7 +18,7 @@ function Detail({ label, children, muted }: { label: string; children: ReactNode
   return (
     <div className="min-w-0">
       <dt className={`text-[12px] font-semibold uppercase tracking-[0.08em] ${muted}`}>{label}</dt>
-      <dd className="mt-1 truncate text-[15px] font-medium">{children}</dd>
+      <dd className="mt-1 break-words text-[15px] font-medium sm:truncate">{children}</dd>
     </div>
   );
 }
@@ -47,10 +47,10 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
 
   const secondaryBtn = glass
     ? "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white bg-white/80 px-5 text-[14.5px] font-bold text-[#0c1c15] shadow-[0_4px_14px_rgba(41,123,85,0.12),inset_0_1px_0_#fff] transition hover:bg-white"
-    : "inline-flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink";
+    : "inline-flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink max-sm:min-h-10";
   const dangerBtn = glass
     ? "inline-flex h-11 items-center justify-center rounded-full border border-red-200 bg-white/80 px-5 text-[14.5px] font-bold text-red-600 transition hover:bg-red-50"
-    : "inline-flex items-center rounded-xl px-4 py-2 text-sm font-medium text-red-600 ring-1 ring-red-200 transition hover:bg-red-50";
+    : "inline-flex items-center rounded-xl px-4 py-2 text-sm font-medium text-red-600 ring-1 ring-red-200 transition hover:bg-red-50 max-sm:min-h-10";
 
   async function withdraw() {
     setBusy(true);
@@ -134,7 +134,7 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
               type="button"
               onClick={() => setWithdrawOpen(false)}
               disabled={busy}
-              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink disabled:opacity-60"
+              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink disabled:opacity-60 max-sm:min-h-10"
             >
               Cancel
             </button>
@@ -142,7 +142,7 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
               type="button"
               onClick={withdraw}
               disabled={busy}
-              className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 disabled:opacity-60"
+              className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 disabled:opacity-60 max-sm:min-h-10"
             >
               {busy ? "Withdrawing…" : "Withdraw & sign out"}
             </button>

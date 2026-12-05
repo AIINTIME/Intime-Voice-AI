@@ -27,7 +27,7 @@ export function ToolbarRow({
   return (
     <div
       className={cn(
-        "flex shrink-0 flex-wrap items-center gap-3 border-b border-ink/10 bg-base/60 px-6 py-3",
+        "flex shrink-0 flex-wrap items-center gap-3 border-b border-ink/10 bg-base/60 px-4 py-3 sm:px-6",
         className
       )}
     >

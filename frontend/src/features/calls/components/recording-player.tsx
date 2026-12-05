@@ -78,11 +78,11 @@ export function RecordingPlayer({ url }: { url: string }) {
   };
 
   return (
-    <div className="flex items-center gap-3 rounded-xl bg-base px-4 py-3 shadow-neu-pressed">
+    <div className="flex items-center gap-3 rounded-xl bg-base px-3 py-3 shadow-neu-pressed sm:px-4">
       <button
         onClick={togglePlay}
         disabled={!ready}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-accent text-white shadow-neu-raised-sm disabled:opacity-50"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-accent text-white shadow-neu-raised-sm disabled:opacity-50 max-sm:h-10 max-sm:w-10"
         aria-label={playing ? t("calls.detailDrawer.pause", "Pause") : t("calls.detailDrawer.play", "Play")}
       >
         {playing ? <Pause size={15} /> : <Play size={15} className="ml-0.5" />}
