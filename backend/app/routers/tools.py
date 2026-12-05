@@ -5,9 +5,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.models.catalogue import ACTION_DELETE_TOOL, ACTION_EDIT_TOOL, ACTION_NEW_TOOL, ACTION_TEST_TOOL
 from app.models.tool import Tool
 from app.schemas.tool import ToolCreate, ToolListResponse, ToolOut, ToolTestRequest, ToolTestResponse, ToolUpdate
-from app.services.tenancy import Context, get_context, get_scoped, require_access, scope, stamp_new
+from app.services.tenancy import Context, get_context, get_scoped, require_access, require_item, scope, stamp_new
 from app.services.tool_webhook import call_tool_webhook
 from app.services.webhook_security import WebhookUrlError, validate_webhook_url
 
@@ -30,7 +31,7 @@ def get_tool(tool_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = D
     return ToolOut.model_validate(tool)
 
 
-@router.post("", response_model=ToolOut, status_code=201)
+@router.post("", response_model=ToolOut, status_code=201, dependencies=[Depends(require_item(ACTION_NEW_TOOL))])
 def create_tool(payload: ToolCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     try:
         validate_webhook_url(payload.url)
@@ -43,7 +44,7 @@ def create_tool(payload: ToolCreate, db: Session = Depends(get_db), ctx: Context
     return ToolOut.model_validate(tool)
 
 
-@router.patch("/{tool_id}", response_model=ToolOut)
+@router.patch("/{tool_id}", response_model=ToolOut, dependencies=[Depends(require_item(ACTION_EDIT_TOOL))])
 def update_tool(tool_id: uuid.UUID, payload: ToolUpdate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     tool = get_scoped(db, Tool, tool_id, ctx)
     if not tool:
@@ -65,7 +66,7 @@ def update_tool(tool_id: uuid.UUID, payload: ToolUpdate, db: Session = Depends(g
     return ToolOut.model_validate(tool)
 
 
-@router.post("/{tool_id}/test", response_model=ToolTestResponse)
+@router.post("/{tool_id}/test", response_model=ToolTestResponse, dependencies=[Depends(require_item(ACTION_TEST_TOOL))])
 async def test_tool(
     tool_id: uuid.UUID, payload: ToolTestRequest, db: Session = Depends(get_db), ctx: Context = Depends(get_context)
 ):
@@ -91,7 +92,7 @@ async def test_tool(
         return ToolTestResponse(ok=False, latency_ms=0, error=str(e))
 
 
-@router.delete("/{tool_id}", status_code=204)
+@router.delete("/{tool_id}", status_code=204, dependencies=[Depends(require_item(ACTION_DELETE_TOOL))])
 def delete_tool(tool_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Hard delete — unlike agents, a tool has no history that needs to survive it. An agent
     still referencing this id in its tool_configs just skips it at call time (see

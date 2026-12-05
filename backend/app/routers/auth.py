@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.config import settings
+from app.models.catalogue import CAP_ITEM_KEYS
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.schemas.auth import (
@@ -41,7 +42,10 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 def _user(db: Session, user: User) -> UserOut:
     """The person as the app sees them: profile, linked logins, and where they stand on the business-user agreement."""
-    levels = access_service.access_for(db, user)
+    # The company's caps and levels are read once and shared by the three values below.
+    all_caps = access_service.company_caps(db, user.tenant_id)
+    company = access_service.company_levels(db, user.tenant_id, caps=all_caps)
+    levels = access_service.access_for(db, user, company=company)
     return user_out(
         user,
         auth_service.linked_providers(db, user.id),
@@ -49,7 +53,8 @@ def _user(db: Session, user: User) -> UserOut:
         tenant=db.get(Tenant, user.tenant_id),
         pages=access_service.pages_from(levels),
         access=levels,
-        company_access=access_service.company_levels(db, user.tenant_id),
+        company_access=company,
+        company_caps=[key for key in all_caps if key in CAP_ITEM_KEYS],
     )
 
 

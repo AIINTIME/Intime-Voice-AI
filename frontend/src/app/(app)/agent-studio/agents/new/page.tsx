@@ -5,14 +5,16 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { AgentBuilder } from "@/features/agent-studio/components/agent-builder/agent-builder";
 import { draftAgent } from "@/features/agent-studio/api/agents";
-import { useCanEdit } from "@/lib/auth/use-access";
+import { useAccess } from "@/lib/auth/use-access";
+import { ACTION_CAP, AGENTS_SUB } from "@/features/agent-studio/components/agent-builder/tab-caps";
 import { useT } from "@/lib/i18n/language-provider";
 
 /** The builder over an in-memory draft — no row exists until the user's first edit autosaves it.
  *  A static `new` segment wins over the sibling `[id]` route, so no agent can be named "new". */
 export default function NewAgentPage() {
   const t = useT();
-  const canEdit = useCanEdit("agent_studio.agents");
+  // Edit on the Agents sub-page, and the platform has not lowered New Agent to View for the company.
+  const canEdit = useAccess().canEditItem(AGENTS_SUB, ACTION_CAP.newAgent);
   const [draft] = useState(draftAgent);
 
   if (!canEdit) {

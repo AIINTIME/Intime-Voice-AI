@@ -164,3 +164,97 @@ def effective_levels(sub_levels: dict[str, str]) -> dict[str, str]:
         if best is not None:
             out[page] = best
     return out
+
+
+# ---- the items the platform (Super Admin application) can set to View below a page ----------------------------------------
+#
+# The platform can lower a page, a sub-page, a tab or a button to View for a whole company. A page is stored in
+# `sa_tenant_page_access.level`. A sub-page, a tab or a button is a row of `sa_tenant_access_caps` (a row means View, no row
+# means no cap). The lowest level on the chain page > sub-page > tab or button is what applies, and it applies to the Admin
+# as well as to Users. This list is the same one the Super Admin application keeps (tenant_modules/catalogue.py there); a test
+# in each repo holds the same key list.
+#
+# Control stops at the tab: there is no key for a single setting inside a tab.
+
+AGENTS_SUB_PAGE = "agent_studio.agents"
+TOOLS_SUB_PAGE = "agent_studio.tools"
+KNOWLEDGE_SUB_PAGE = "agent_studio.knowledge_base"
+REGRESSION_SUB_PAGE = "agent_studio.regression_tests"
+
+
+@dataclass(frozen=True)
+class CapItem:
+    key: str
+    name: str
+    kind: str  # "tab" | "action"
+    parent: str  # the sub-page the item sits under
+
+
+CAP_ITEMS: tuple[CapItem, ...] = (
+    CapItem("agent_studio.agents.tab.basic_settings", "Basic Settings", "tab", AGENTS_SUB_PAGE),
+    CapItem("agent_studio.agents.tab.voice_models", "Voice & Models", "tab", AGENTS_SUB_PAGE),
+    CapItem("agent_studio.agents.tab.tools", "Tools", "tab", AGENTS_SUB_PAGE),
+    CapItem("agent_studio.agents.tab.transfers", "Transfers", "tab", AGENTS_SUB_PAGE),
+    CapItem("agent_studio.agents.tab.advanced_settings", "Advanced Settings", "tab", AGENTS_SUB_PAGE),
+    CapItem("agent_studio.agents.tab.background_audio", "Background Audio", "tab", AGENTS_SUB_PAGE),
+    CapItem("agent_studio.agents.tab.post_call_analysis", "Post-Call Analysis", "tab", AGENTS_SUB_PAGE),
+    CapItem("agent_studio.agents.tab.advanced_analytics", "Advanced Analytics", "tab", AGENTS_SUB_PAGE),
+    CapItem("agent_studio.agents.action.test_agent", "Test Agent", "action", AGENTS_SUB_PAGE),
+    CapItem("agent_studio.agents.action.publish", "Publish and Unpublish", "action", AGENTS_SUB_PAGE),
+    CapItem("agent_studio.agents.action.revert_version", "Revert to a version", "action", AGENTS_SUB_PAGE),
+    CapItem("agent_studio.agents.action.new_agent", "New Agent", "action", AGENTS_SUB_PAGE),
+    CapItem("agent_studio.agents.action.edit_details", "Edit name and category", "action", AGENTS_SUB_PAGE),
+    CapItem("agent_studio.agents.action.delete_agent", "Delete agent", "action", AGENTS_SUB_PAGE),
+    CapItem("agent_studio.tools.action.new_tool", "New tool", "action", TOOLS_SUB_PAGE),
+    CapItem("agent_studio.tools.action.edit_tool", "Edit tool", "action", TOOLS_SUB_PAGE),
+    CapItem("agent_studio.tools.action.delete_tool", "Delete tool", "action", TOOLS_SUB_PAGE),
+    CapItem("agent_studio.tools.action.test_tool", "Test tool", "action", TOOLS_SUB_PAGE),
+    CapItem("agent_studio.knowledge_base.action.new_collection", "New collection", "action", KNOWLEDGE_SUB_PAGE),
+    CapItem("agent_studio.knowledge_base.action.delete_collection", "Delete collection", "action", KNOWLEDGE_SUB_PAGE),
+    CapItem("agent_studio.knowledge_base.action.upload_documents", "Upload documents", "action", KNOWLEDGE_SUB_PAGE),
+    CapItem("agent_studio.knowledge_base.action.delete_documents", "Delete documents", "action", KNOWLEDGE_SUB_PAGE),
+    CapItem("agent_studio.regression_tests.action.new_scenario", "New scenario", "action", REGRESSION_SUB_PAGE),
+    CapItem("agent_studio.regression_tests.action.build_scenario", "Build scenario", "action", REGRESSION_SUB_PAGE),
+    CapItem("agent_studio.regression_tests.action.delete_scenario", "Delete scenario", "action", REGRESSION_SUB_PAGE),
+    CapItem("agent_studio.regression_tests.action.run_suite", "Run suite", "action", REGRESSION_SUB_PAGE),
+)
+
+CAP_ITEM_KEYS: tuple[str, ...] = tuple(i.key for i in CAP_ITEMS)
+CAP_ITEM_NAMES: dict[str, str] = {i.key: i.name for i in CAP_ITEMS}
+TAB_KEYS: tuple[str, ...] = tuple(i.key for i in CAP_ITEMS if i.kind == "tab")
+
+# What the Super Admin application can cap, sub-pages included (a sub-page cap is read into the sub-page level, see
+# services/access.py::company_levels; a tab or button cap is read into `Context.caps`).
+ALL_CAP_KEYS: tuple[str, ...] = (
+    "agent_studio.agents", "agent_studio.tools", "agent_studio.knowledge_base", "agent_studio.regression_tests",
+) + CAP_ITEM_KEYS
+
+TAB_BASIC = "agent_studio.agents.tab.basic_settings"
+TAB_VOICE = "agent_studio.agents.tab.voice_models"
+TAB_TOOLS = "agent_studio.agents.tab.tools"
+TAB_TRANSFERS = "agent_studio.agents.tab.transfers"
+TAB_ADVANCED = "agent_studio.agents.tab.advanced_settings"
+TAB_BACKGROUND = "agent_studio.agents.tab.background_audio"
+TAB_POST_CALL = "agent_studio.agents.tab.post_call_analysis"
+TAB_ANALYTICS = "agent_studio.agents.tab.advanced_analytics"
+ACTION_TEST = "agent_studio.agents.action.test_agent"
+ACTION_PUBLISH = "agent_studio.agents.action.publish"
+ACTION_REVERT = "agent_studio.agents.action.revert_version"
+ACTION_NEW_AGENT = "agent_studio.agents.action.new_agent"
+ACTION_EDIT_DETAILS = "agent_studio.agents.action.edit_details"
+ACTION_DELETE_AGENT = "agent_studio.agents.action.delete_agent"
+ACTION_NEW_TOOL = "agent_studio.tools.action.new_tool"
+ACTION_EDIT_TOOL = "agent_studio.tools.action.edit_tool"
+ACTION_DELETE_TOOL = "agent_studio.tools.action.delete_tool"
+ACTION_TEST_TOOL = "agent_studio.tools.action.test_tool"
+ACTION_NEW_COLLECTION = "agent_studio.knowledge_base.action.new_collection"
+ACTION_DELETE_COLLECTION = "agent_studio.knowledge_base.action.delete_collection"
+ACTION_UPLOAD_DOCUMENTS = "agent_studio.knowledge_base.action.upload_documents"
+ACTION_DELETE_DOCUMENTS = "agent_studio.knowledge_base.action.delete_documents"
+ACTION_NEW_SCENARIO = "agent_studio.regression_tests.action.new_scenario"
+ACTION_BUILD_SCENARIO = "agent_studio.regression_tests.action.build_scenario"
+ACTION_DELETE_SCENARIO = "agent_studio.regression_tests.action.delete_scenario"
+ACTION_RUN_SUITE = "agent_studio.regression_tests.action.run_suite"
+
+# The agent settings "Edit name and category" controls. Not the other fields of the header (agent type, telephony links).
+EDIT_DETAILS_FIELDS: frozenset[str] = frozenset({"name", "client", "industry"})

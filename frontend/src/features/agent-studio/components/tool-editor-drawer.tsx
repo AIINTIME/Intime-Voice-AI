@@ -5,7 +5,8 @@ import { Braces, ChevronDown, Database, FileText, Link2, Loader2, PlayCircle, Pl
 import { Portal } from "@/components/ui/portal";
 import { createTool, testTool, updateTool, type ToolInput, type ToolParameter, type ToolRecord } from "@/features/agent-studio/api/tools";
 import { useT } from "@/lib/i18n/language-provider";
-import { ReadOnlyScope, useCanEdit } from "@/lib/auth/use-access";
+import { ReadOnlyScope, VIEW_ONLY_TIP, useAccess } from "@/lib/auth/use-access";
+import { ACTION_CAP, TOOLS_SUB } from "@/features/agent-studio/components/agent-builder/tab-caps";
 import { cn } from "@/lib/utils";
 
 const METHOD_OPTIONS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -181,7 +182,11 @@ export function ToolEditorDrawer({
   onSaved: (tool: ToolRecord) => void;
 }) {
   const t = useT();
-  const canEdit = useCanEdit("agent_studio.tools");
+  const { canEdit: canEditSub, canEditItem } = useAccess();
+  const canEdit = canEditSub(TOOLS_SUB);
+  // Saving is "New tool" for a new one and "Edit tool" for an existing one; Run test is "Test tool". The platform can lower each to View.
+  const canSave = canEditItem(TOOLS_SUB, tool ? ACTION_CAP.editTool : ACTION_CAP.newTool);
+  const canTest = canEditItem(TOOLS_SUB, ACTION_CAP.testTool);
   const [form, setForm] = useState<ToolInput>(tool ?? EMPTY_TOOL);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -214,7 +219,7 @@ export function ToolEditorDrawer({
     update({ parameters: form.parameters.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
 
   async function handleSave() {
-    if (!canEdit) return;
+    if (!canSave) return;
     if (!form.name.trim() || !form.url.trim()) {
       setError(t("agentStudio.tools.editor.requiredError", "Name and URL are required."));
       return;
@@ -463,7 +468,8 @@ export function ToolEditorDrawer({
                     <button
                       type="button"
                       onClick={handleTest}
-                      disabled={testing || !form.url}
+                      disabled={testing || !form.url || !canTest}
+                      title={canTest ? undefined : VIEW_ONLY_TIP}
                       className="flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border border-accent-violet-500/45 bg-white/70 px-3 text-[12.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white disabled:opacity-50"
                     >
                       {testing ? <Loader2 size={14} className="animate-spin" /> : <PlayCircle size={14} />}
@@ -499,7 +505,8 @@ export function ToolEditorDrawer({
               <button
                 type="button"
                 onClick={handleSave}
-                disabled={saving}
+                disabled={saving || !canSave}
+                title={canSave ? undefined : VIEW_ONLY_TIP}
                 className="flex h-10 items-center gap-2 rounded-[13px] border border-white/35 bg-gradient-accent px-6 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:opacity-50"
               >
                 {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}

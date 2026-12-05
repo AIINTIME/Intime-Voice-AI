@@ -960,6 +960,34 @@ There is no second switch, so the save cannot be turned off without a redeploy. 
 
 ---
 
+
+### 3.76 View or Edit on every button of the Agent Studio, enforced by the server (2026-12-05; built and tested, not committed)
+
+What the user asked for. The Super Admin application sets, per company, the page (on or off, View or Edit), each sub-page, and each tab or button. This application only reads those and obeys, on the server first. The screen only mirrors it. No existing behaviour changes: with no cap, every route answers as before.
+
+The rule. The level that applies is the lowest on the chain page, sub-page, tab or button. View is below Edit. A sub-page at View blocks its own buttons and no other sub-page. A page that is off closes everything under it for the Admin and for Users. A User gets the lower of the company level and what the Admin gave them. Reads stay open at View: lists, search, Query or retrieve, Run History, viewing a run.
+
+What was already there (earlier work, uncommitted): the loader (`company_caps`, `company_levels`), `Context.caps`, `require_item_edit`, the field map of the 8 tabs (`app/models/agent_tabs.py`), Test Agent, Publish and Revert, and the login payload `companyCaps`.
+
+What this change adds.
+- The 15 missing buttons in `app/models/catalogue.py::CAP_ITEMS` (26 keys now: 8 tabs and 18 buttons), each with a guard on its route through the new dependency `require_item(key)` in `app/services/tenancy.py`: New Agent (`POST /api/agents`), Delete agent (`DELETE /api/agents/{id}`), New tool, Edit tool, Delete tool, Test tool (`/api/tools`), New collection, Delete collection, Upload documents, Delete documents (`/api/kb`), New scenario, Build scenario, Delete scenario, Run suite (`/api/regression`). The router's page gate runs first, so a page that is off or a sub-page at View answers before the button check.
+- Edit name and category is a field rule on `PATCH /api/agents/{id}`: a save that changes `name`, `client` or `industry` is refused. The same value, or None against an empty text, is not a change.
+- A stable `code` next to `detail` in the 403 body: `access_view_only`, `access_module_off`, `access_not_granted`. The `detail` text is unchanged. Only refusals caused by the access levels carry a code (`AccessError`, answered in `app/main.py`).
+- A refusal is written to `api_audit_log` (`app/services/access_audit.py`). A refused change (POST, PUT, PATCH, DELETE) always writes one row. A refused read (GET, HEAD, OPTIONS) writes at most one row per person, key and route every 15 minutes per server process, so an open tab or a script that retries cannot flood the log. A row holds: actor_type `user`, the person's id, the role, the key, the code and the route template, with the tenant stamped by the session guard. No name, email, IP, request body or ids from the URL. If the write fails the answer does not change.
+- One read of the caps per request: `context_for_user` and `/api/auth/me` pass the caps and the company levels along instead of reading them again.
+- Missing `sa_` cap tables: everything runs at Edit and one warning is logged.
+- Screen: `ItemGate` in `src/lib/auth/use-access.tsx`. A button at View stays on screen, switched off, with the tooltip "View only for your organization". A sub-page at View hides its buttons as before. Applied to the 15 buttons (agents list, agent builder menu, new agent page, tools page and drawer, Knowledge Base page, Regression Tests page). The builder no longer sends name, category and client when Edit name and category is View.
+
+Entry points checked. Web routes: all 26 keys have a guard, and a sweep test fails if a key in the catalogue or in either migration has none, or if a write route under `/api/agents`, `/api/tools`, `/api/kb` or `/api/regression` has none and no written reason. Public API `/api/v1`: two writes; Place call has no key (its own API key scope), the status write is Publish and Unpublish and checks the cap. MCP: 9 tools, all read only (a test fails if a tool name is not list, get or search). Websockets: none in this application. Background jobs (Celery): none maps to the 26 keys.
+
+Two rules beyond the plain map, kept on purpose: Revert is refused while any tab is at View (a revert rewrites every tab, so it would bypass the tab lock), and creating an agent starts a View tab at the server defaults.
+
+Tests. New `tests/test_agent_studio_item_caps.py` (75 tests): each of the 14 button routes at View and at Edit with its code, no effect on another sub-page, a sub-page and a page at View, a page that is off (Admin and User), the user level above the company, reads at View, a retired item, a cap on an unknown key, missing tables, tenant isolation, the audit row, an audit failure, and the sweeps. `tests/test_agent_tab_caps.py` now expects the 26 keys and reads both migrations of this repository. Full backend suite: 2473 passed, 47 skipped, 0 failed. `tsc` is clean. ESLint is clean on every touched file except two `set-state-in-effect` errors that are in the committed code too (`agent-builder.tsx`, `tool-editor-drawer.tsx`).
+
+Not tested. The screen was not opened in a browser. `alembic upgrade` was not run on any database. The new routes were run on SQLite, not on Postgres; the loader was read against the shared Postgres with SELECT only.
+
+Open. The shared database's `alembic_version` is `x8e4a0c2d596f`; the file is now in this repository and is the single head, on top of `z0a6c2e4f718` (`db_change.md` section 23). The database is recorded at that head, so `alembic upgrade head` should do nothing there (expected, not run). [TO CONFIRM] on a copy of the database first. One company already has View caps on New Agent, Edit name and category and Delete agent; they take effect for that company as soon as this is deployed. [TO CONFIRM] that `industry` is the "category" of the screen.
+
 ## 4. Database Schema (Postgres; Pinecone for Knowledge Base vectors)
 
 Changes from Phase 2's schema (see §4 of the prior PRD revision, git history, for the full Phase 1/2 table list — still accurate for Contacts/Dashboard/Knowledge Base/Tools):
