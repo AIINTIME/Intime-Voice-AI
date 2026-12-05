@@ -82,7 +82,7 @@ class SupportTicketEvent(TenantMixin, Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     ticket_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("support_tickets.id", ondelete="CASCADE"), nullable=False, index=True)
     actor: Mapped[str] = mapped_column(String, nullable=False)
-    kind: Mapped[str] = mapped_column(String, nullable=False)  # created|status|priority|category|assignee|comment|note|attachment
+    kind: Mapped[str] = mapped_column(String, nullable=False)  # created|status|priority|category|assignee|subject|description|comment|note|attachment
     from_value: Mapped[str | None] = mapped_column(String, nullable=True)
     to_value: Mapped[str | None] = mapped_column(String, nullable=True)
     actor_type: Mapped[str] = mapped_column(String(16), nullable=False, server_default="tenant")  # tenant | support

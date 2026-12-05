@@ -187,6 +187,19 @@ def update_ticket(ticket_id: uuid.UUID, payload: TicketUpdate, db: Session = Dep
         st.record_event(db, ticket, actor, kind, old, new)
         changes[kind] = {"from": old, "to": new}
 
+    if payload.subject is not None:
+        subject = payload.subject.strip()
+        if not subject:
+            raise HTTPException(status_code=422, detail="Give the ticket a subject")
+        change("subject", "subject", subject)
+    if payload.description is not None:
+        # The text can be long and the activity log is shown to the Super Admin too, so the log keeps only the lengths, never the text.
+        new_description = payload.description.strip()
+        old_description = ticket.description
+        if new_description != old_description:
+            ticket.description = new_description
+            st.record_event(db, ticket, actor, "description", f"{len(old_description)} characters", f"{len(new_description)} characters")
+            changes["description"] = {"from": None, "to": None}  # webhook: say that it changed, never send the text
     if payload.status is not None:
         before_closed = ticket.status in st.CLOSED_STATUSES
         change("status", "status", payload.status)

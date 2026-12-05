@@ -143,3 +143,159 @@ def test_new_columns_exist_on_the_models():
     assert {"deleted_at", "last_message_at"} <= set(SupportTicket.__table__.c.keys())
     assert {"sender_type", "author_user_id"} <= set(SupportTicketComment.__table__.c.keys())
     assert "actor_type" in SupportTicketEvent.__table__.c.keys()
+
+
+# ---- editing the subject and the description (PATCH /api/support/tickets/{id}) ----
+
+def _patch(monkeypatch, ticket, **fields):
+    """Runs update_ticket on a plain object with a fake session. Returns (result, events written, webhook extras, commits)."""
+    from app.routers import support_tickets as router
+    from app.models.support_ticket import SupportTicketEvent
+
+    db = MagicMock()
+    emitted = []
+    monkeypatch.setattr(router, "_get_ticket", lambda *_: ticket)
+    monkeypatch.setattr(router, "_detail", lambda *_: "detail")
+    monkeypatch.setattr(router.st, "emit", lambda _db, event, t, **extra: emitted.append((event, extra)))
+    result = router.update_ticket(ticket.id, TicketUpdate(**fields), db=db, ctx=MagicMock())
+    events = [c.args[0] for c in db.add.call_args_list if isinstance(c.args[0], SupportTicketEvent)]
+    return result, events, emitted, db.commit.call_count
+
+
+def _live_ticket(**kw):
+    return _ticket(tenant_id=uuid.uuid4(), description="old text", resolved_at=None, **kw)
+
+
+def test_update_schema_takes_subject_and_description_with_the_create_limits():
+    assert TicketUpdate(subject="New", description="Text").subject == "New"
+    assert TicketUpdate(description="").description == ""  # clearing the description is allowed
+    with pytest.raises(ValueError):
+        TicketUpdate(subject="")
+    with pytest.raises(ValueError):
+        TicketUpdate(subject="x" * 201)
+    with pytest.raises(ValueError):
+        TicketUpdate(description="x" * 10001)
+    assert TicketUpdate(subject="x" * 200, description="x" * 10000)
+
+
+def test_a_new_subject_is_saved_and_logged(monkeypatch):
+    t = _live_ticket()
+    result, events, emitted, commits = _patch(monkeypatch, t, subject="  Calls failing  ", updated_by="Asha")
+    assert result == "detail" and t.subject == "Calls failing" and commits == 1
+    assert [(e.kind, e.from_value, e.to_value, e.actor, e.actor_type, e.tenant_id) for e in events] == [("subject", "S", "Calls failing", "Asha", "tenant", t.tenant_id)]
+    assert emitted[0][0] == "ticket.updated" and emitted[0][1]["changes"]["subject"] == {"from": "S", "to": "Calls failing"}
+
+
+def test_a_new_description_is_saved_and_the_log_never_holds_the_text(monkeypatch):
+    t = _live_ticket()
+    _, events, emitted, commits = _patch(monkeypatch, t, description="  a secret detail  ")
+    assert t.description == "a secret detail" and commits == 1
+    (e,) = events
+    assert (e.kind, e.from_value, e.to_value) == ("description", "8 characters", "15 characters")
+    assert "secret" not in repr([e.from_value, e.to_value, emitted])  # not in the activity log, not in the webhook
+
+
+def test_an_unchanged_subject_or_description_writes_nothing(monkeypatch):
+    t = _live_ticket()
+    _, events, emitted, commits = _patch(monkeypatch, t, subject="S", description="old text")
+    assert events == [] and emitted == [] and commits == 0
+
+
+def test_a_blank_subject_after_trimming_is_refused_and_nothing_changes(monkeypatch):
+    from fastapi import HTTPException
+    t = _live_ticket()
+    with pytest.raises(HTTPException) as err:
+        _patch(monkeypatch, t, subject="   ")
+    assert err.value.status_code == 422 and t.subject == "S"
+
+
+def test_subject_description_and_category_can_change_in_one_request(monkeypatch):
+    t = _live_ticket()
+    _, events, _, commits = _patch(monkeypatch, t, subject="B", description="new", category="billing")
+    assert sorted(e.kind for e in events) == ["category", "description", "subject"] and commits == 1
+    assert (t.subject, t.description, t.category) == ("B", "new", "billing")
+
+
+# ---- CHECK constraints on category, priority and status (migration y9f5b1d3e847) ----
+
+def _migration():
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / "alembic" / "versions" / "y9f5b1d3e847_support_tickets_check_values.py"
+    spec = importlib.util.spec_from_file_location("y9f5b1d3e847", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_constraint_words_equal_the_words_the_api_accepts():
+    from typing import get_args
+    from app.schemas.support_ticket import TicketCategory, TicketPriority, TicketStatus
+    allowed = _migration().ALLOWED
+    assert set(allowed["category"]) == set(get_args(TicketCategory))
+    assert set(allowed["priority"]) == set(get_args(TicketPriority))
+    assert set(allowed["status"]) == set(get_args(TicketStatus))
+
+
+def test_the_constraint_conditions_accept_good_words_and_refuse_others():
+    import sqlalchemy as sa
+    m = _migration()
+    engine = sa.create_engine("sqlite://")
+    checks = ", ".join(f"CHECK ({m._condition(c)})" for c in m.ALLOWED)
+    with engine.begin() as conn:
+        conn.execute(sa.text(f"CREATE TABLE support_tickets (category TEXT, priority TEXT, status TEXT, {checks})"))
+        for c, p, s in [("bug", "low", "open"), ("feature-request", "urgent", "waiting-on-client"), ("general", "medium", "closed")]:
+            conn.execute(sa.text("INSERT INTO support_tickets VALUES (:c, :p, :s)"), {"c": c, "p": p, "s": s})
+    for bad in [("Bug", "low", "open"), ("bug", "asap", "open"), ("bug", "low", "done"), ("", "low", "open"), ("bug", "low", "in progress")]:
+        with pytest.raises(sa.exc.IntegrityError):
+            with engine.begin() as conn:
+                conn.execute(sa.text("INSERT INTO support_tickets VALUES (:c, :p, :s)"), dict(zip("cps", bad)))
+
+
+def test_the_migration_stops_and_changes_nothing_when_a_row_holds_another_word(monkeypatch):
+    import sqlalchemy as sa
+    m = _migration()
+    engine = sa.create_engine("sqlite://")
+    with engine.begin() as conn:
+        conn.execute(sa.text("CREATE TABLE support_tickets (category TEXT, priority TEXT, status TEXT)"))
+        conn.execute(sa.text("INSERT INTO support_tickets VALUES ('bug','low','open'), ('Bug','low','open'), ('bug','low','done')"))
+        fake_op = MagicMock()
+        fake_op.get_bind.return_value = conn
+        monkeypatch.setattr(m, "op", fake_op)
+        with pytest.raises(RuntimeError) as err:
+            m.upgrade()
+    assert "category='Bug' (1 rows)" in str(err.value) and "status='done' (1 rows)" in str(err.value)
+    fake_op.execute.assert_not_called()  # no constraint was added
+
+
+def test_the_migration_adds_and_validates_each_constraint_and_downgrade_drops_them(monkeypatch):
+    import sqlalchemy as sa
+    m = _migration()
+    engine = sa.create_engine("sqlite://")
+    with engine.begin() as conn:
+        conn.execute(sa.text("CREATE TABLE support_tickets (category TEXT, priority TEXT, status TEXT)"))
+        conn.execute(sa.text("INSERT INTO support_tickets VALUES ('bug','low','open')"))
+        fake_op = MagicMock()
+        fake_op.get_bind.return_value = conn
+        monkeypatch.setattr(m, "op", fake_op)
+        m.upgrade()
+        m.downgrade()
+    sql = [str(c.args[0]) for c in fake_op.execute.call_args_list]
+    assert len(sql) == 6
+    for column in ("category", "priority", "status"):
+        assert any(f"ADD CONSTRAINT ck_support_tickets_{column} CHECK" in s and s.endswith("NOT VALID") for s in sql)
+        assert any(f"VALIDATE CONSTRAINT ck_support_tickets_{column}" in s for s in sql)
+    assert [c.args[0] for c in fake_op.drop_constraint.call_args_list] == [f"ck_support_tickets_{c}" for c in ("category", "priority", "status")]
+
+
+def test_there_is_one_alembic_head_and_it_is_the_new_revision():
+    import re
+    from pathlib import Path
+    versions = Path(__file__).resolve().parents[1] / "alembic" / "versions"
+    revs, downs = set(), set()
+    for f in versions.glob("*.py"):
+        body = f.read_text(encoding="utf8")
+        revs.add(re.search(r"^revision[^=]*=\s*[\"'](\w+)", body, re.M).group(1))
+        downs.update(re.findall(r"[\"'](\w+)[\"']", re.search(r"^down_revision[^=]*=\s*(.+)", body, re.M).group(1)))
+    assert downs <= revs, f"a migration points at a revision that has no file: {sorted(downs - revs)}"  # the chain must have no gap
+    assert revs - downs == {"y9f5b1d3e847"}
