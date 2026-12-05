@@ -490,3 +490,23 @@ Why not `created_by_user_id`: that name is reserved for the assignable root tabl
 Existing rows keep NULL. Calls that come from rows older than this change therefore show `started_by = system` once their usage is stored.
 
 Rollback: `alembic downgrade -1` drops both tables and both columns. The stored usage is lost: take a backup first if it matters. No other table or row changes.
+
+## 23. sa_access_items and sa_tenant_access_caps (Super Admin tables; migrations kept here, READ by this application)
+
+Status: the tables exist on the shared database (read-only check on 2026-12-05: 26 active rows in `sa_access_items`, 10 rows in `sa_tenant_access_caps` for one company). The Super Admin backend owns them. This repository holds byte for byte copies of its migrations: `8121b65dfe16` (tenant AI defaults, section 24), `y9f5b1d3e607` (the two tables and the 11 first items) and `z0a6c2e4f718` (15 more items). Chain here: `w7d3f9b1c485`, `8121b65dfe16`, `y9f5b1d3e607`, `z0a6c2e4f718` (one head). Do not edit these files. No database change is made from here.
+
+What one row of `sa_access_items` means: one tab or one button of a sub-page that the Super Admin can set to View for a company. Columns: `id`, `key` (unique, for example `agent_studio.tools.action.new_tool`), `name`, `kind` (`tab` or `action`), `sub_page_id` (FK to `sub_pages.id`), `sort_order`, `is_active` (false = retired, ignored here), `created_at`. No `tenant_id`: shared by every company. The 26 keys are the 8 tabs and 3 buttons of Agents plus 15 more buttons (New Agent, Edit name and category, Delete agent; New tool, Edit tool, Delete tool, Test tool; New collection, Delete collection, Upload documents, Delete documents; New scenario, Build scenario, Delete scenario, Run suite).
+
+What one row of `sa_tenant_access_caps` means: the Super Admin lowered one sub-page (`sub_page_id`) or one item (`item_id`), exactly one of the two, to View for one company (`tenant_id`). A row means View. No row means Edit. `level` is always `view`. Unique (`tenant_id`, `sub_page_id`) and (`tenant_id`, `item_id`).
+
+Usage here: `app/services/access.py::company_caps` reads both tables (models `AccessItem`, `TenantAccessCap`) once per request. The lowest level on the chain page, sub-page, item applies, to the Admin and to every User. This application never inserts, updates or deletes a row. If the tables are missing, everything runs at Edit and one warning (`ACCESS_CAPS_TABLES_MISSING`) is logged.
+
+Found on 2026-12-05 (read only): the shared database's `alembic_version` is `x8e4a0c2d596f`. That file is now in this repository too (`x8e4a0c2d596f_drop_tenant_ai_defaults.py`, same bytes as the Super Admin copy, parent `z0a6c2e4f718`), so the chain has one head again: `w7d3f9b1c485`, `8121b65dfe16`, `y9f5b1d3e607`, `z0a6c2e4f718`, `x8e4a0c2d596f`. It drops the empty `tenant_ai_defaults` table (section 24). The database is recorded at the head, so `alembic upgrade head` from here should do nothing on it (expected from how Alembic reads a chain; not run, because nothing is run against the shared database from this repository). [TO CONFIRM] on a copy of the database before anyone relies on it.
+
+Grants (checked 2026-12-05): the role this application connects with has SELECT on `sa_tenant_page_access`, `sa_access_items` and `sa_tenant_access_caps`. It also has INSERT, UPDATE and DELETE on `sa_tenant_access_caps`, which this application does not need. Not changed.
+
+Rollback of the code: revert the commit. Rollback of the migrations is the Super Admin's: `alembic downgrade -1` on `z0a6c2e4f718` deletes its 15 rows; on `y9f5b1d3e607` it drops both tables.
+
+## 24. tenant_ai_defaults (migration `8121b65dfe16` copied here from the Super Admin repository; the table is not used by the code of this branch)
+
+Status: file copied byte for byte so the chain has one head. It creates `tenant_ai_defaults` (the LLM, STT and TTS default an Admin chose in Settings, Model and AI Preferences), parent `w7d3f9b1c485`. Applied status on each database: [TO CONFIRM]. Nothing in this branch reads or writes the table. Later revision `x8e4a0c2d596f` (added to this repository on 2026-12-05) drops the table and its index; it held 0 rows on the develop database. Downgrade of that revision creates it again, empty.

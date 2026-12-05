@@ -12,7 +12,8 @@ import { clients } from "@mock/calls/calls";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
 import { PageLoader } from "@/components/ui/loader";
-import { EditOnly } from "@/lib/auth/use-access";
+import { EditOnly, ItemGate, VIEW_ONLY_TIP, useAccess } from "@/lib/auth/use-access";
+import { ACTION_CAP, AGENTS_SUB } from "@/features/agent-studio/components/agent-builder/tab-caps";
 
 type StatusFilter = "all" | AgentStatus;
 
@@ -20,6 +21,10 @@ const STATUS_LABELS: Record<AgentStatus, string> = { draft: "Draft", active: "Ac
 
 function RowMenu({ agent, onStatus, onDelete }: { agent: AgentRecord; onStatus: (s: AgentStatus) => void; onDelete: () => void }) {
   const t = useT();
+  // The platform can lower Publish and Unpublish to View for the company: the status entries go, Delete stays.
+  const { canEditItem } = useAccess();
+  const canSetStatus = canEditItem(AGENTS_SUB, ACTION_CAP.publish);
+  const canDelete = canEditItem(AGENTS_SUB, ACTION_CAP.deleteAgent);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -57,7 +62,7 @@ function RowMenu({ agent, onStatus, onDelete }: { agent: AgentRecord; onStatus: 
           role="menu"
           className="absolute right-0 top-full z-30 mt-1.5 min-w-[170px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl"
         >
-          {(Object.keys(STATUS_LABELS) as AgentStatus[])
+          {canSetStatus && (Object.keys(STATUS_LABELS) as AgentStatus[])
             .filter((s) => s !== agent.status)
             .map((s) => (
               <li key={s} role="none">
@@ -78,8 +83,11 @@ function RowMenu({ agent, onStatus, onDelete }: { agent: AgentRecord; onStatus: 
             <button
               type="button"
               role="menuitem"
-              className={cn(itemCls, "text-status-danger-text hover:!bg-status-danger-bg hover:!text-status-danger-text")}
+              className={cn(itemCls, "text-status-danger-text hover:!bg-status-danger-bg hover:!text-status-danger-text", !canDelete && "cursor-not-allowed opacity-50")}
+              disabled={!canDelete}
+              title={canDelete ? undefined : VIEW_ONLY_TIP}
               onClick={() => {
+                if (!canDelete) return;
                 setOpen(false);
                 onDelete();
               }}
@@ -159,7 +167,7 @@ export function AgentListPanel() {
           <h2 className="text-[17px] font-bold tracking-[-0.015em] text-ink">
             {t("agentStudio.agents.list.panelTitle", "All Agents")}
           </h2>
-          <EditOnly sub="agent_studio.agents">
+          <ItemGate sub={AGENTS_SUB} item={ACTION_CAP.newAgent}>
             <Link
               href="/agent-studio/agents/new"
               aria-label={t("agentStudio.agents.list.newAgent", "New Agent")}
@@ -168,7 +176,7 @@ export function AgentListPanel() {
             >
               <Plus size={18} />
             </Link>
-          </EditOnly>
+          </ItemGate>
         </div>
 
         <label className="glass-pill flex h-[42px] items-center gap-2.5 rounded-2xl px-3 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">

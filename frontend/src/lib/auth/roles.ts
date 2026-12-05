@@ -10,7 +10,7 @@ import { SUB_PAGE_ROUTES, pageForPath, pageOfSub, subPageForPath, type AccessLev
  * company has the Settings page. (The platform's Super Admin is a separate application.)
  * This only decides what to show: the server refuses the rest.
  */
-type Access = Pick<AuthUser, "role" | "pages"> & Partial<Pick<AuthUser, "access" | "companyAccess">>;
+type Access = Pick<AuthUser, "role" | "pages"> & Partial<Pick<AuthUser, "access" | "companyAccess" | "companyCaps">>;
 
 /** The "Access not granted" screen (the route keeps its old name: the website and the host list refer to it). */
 export const COMING_SOON_PATH = "/coming-soon";
@@ -46,6 +46,21 @@ export function canOpenSub(user: Access | null | undefined, sub: string): boolea
 
 export function canEditSub(user: Access | null | undefined, sub: string): boolean {
   return levelFor(user, sub) === "edit";
+}
+
+/** The keys of the agent builder tabs and buttons the platform lowered to View for the person's company (empty when none). */
+export function companyCapsOf(user: Pick<AuthUser, "companyCaps"> | null | undefined): readonly string[] {
+  return user?.companyCaps ?? [];
+}
+
+/** True when the platform lowered this tab or button to View for the company. The server refuses a change to it as well. */
+export function isViewOnlyItem(user: Pick<AuthUser, "companyCaps"> | null | undefined, key: string): boolean {
+  return companyCapsOf(user).includes(key);
+}
+
+/** Can this person change or run this tab or button: the sub-page it sits on is at Edit AND the platform has not lowered it to View. */
+export function canEditItem(user: Access | null | undefined, sub: string, key: string): boolean {
+  return canEditSub(user, sub) && !isViewOnlyItem(user, key);
 }
 
 /** Does the person's company have the Settings page? Then Settings is open to everyone in it (the Profile tab is always on);

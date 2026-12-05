@@ -38,6 +38,10 @@ export interface AuthUser {
   /** What the platform switched on for this person's company, per sub-page: the ceiling for everyone in it (Admin included).
    *  Empty: the company has no pages, so nobody can open anything. Absent when talking to an older backend. */
   companyAccess?: Record<string, "view" | "edit">;
+  /** The agent builder tabs and buttons the platform lowered to View for this company, everyone in it included, for example
+   *  "agent_studio.agents.tab.voice_models" or "agent_studio.agents.action.publish". A key not listed is at Edit. Absent when
+   *  talking to an older backend (nothing is capped then). */
+  companyCaps?: string[];
   subscribed: boolean;
   isActive: boolean;
   emailVerified: boolean;

@@ -10,7 +10,8 @@ import { Drawer } from "@/components/ui/drawer";
 import { GlassCard } from "@/components/ui/glass-card";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
-import { EditOnly } from "@/lib/auth/use-access";
+import { ItemGate } from "@/lib/auth/use-access";
+import { ACTION_CAP, REGRESSION_SUB } from "@/features/agent-studio/components/agent-builder/tab-caps";
 import { NewScenarioModal } from "@/features/agent-studio/components/new-scenario-modal";
 import { listAgents, type AgentRecord } from "@/features/agent-studio/api/agents";
 import {
@@ -158,7 +159,7 @@ export default function RegressionTestsPage() {
                 {t("agentStudio.regressionTests.testSuitesHint", "Manage and run regression test scenarios")}
               </p>
             </div>
-            <EditOnly sub="agent_studio.regression_tests">
+            <ItemGate sub={REGRESSION_SUB} item={ACTION_CAP.newScenario}>
               <button
                 type="button"
                 onClick={() => setNewScenarioOpen(true)}
@@ -167,7 +168,7 @@ export default function RegressionTestsPage() {
               >
                 <Plus size={16} /> {t("agentStudio.regressionTests.newScenario", "New Scenario")}
               </button>
-            </EditOnly>
+            </ItemGate>
           </div>
 
           <label className="glass-pill flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
@@ -262,7 +263,7 @@ export default function RegressionTestsPage() {
                   >
                     <CalendarClock size={17} /> {t("agentStudio.regressionTests.runHistory", "Run History")}
                   </button>
-                  <EditOnly sub="agent_studio.regression_tests">
+                  <ItemGate sub={REGRESSION_SUB} item={ACTION_CAP.runSuite}>
                     <button
                       type="button"
                       onClick={handleRunAll}
@@ -273,7 +274,7 @@ export default function RegressionTestsPage() {
                       {runningAll ? <Spinner size={16} className="!border-white/30 !border-t-white" /> : <Play size={16} />}
                       {runningAll ? t("agentStudio.regressionTests.running", "Running…") : t("agentStudio.regressionTests.runSuite", "Run Suite")}
                     </button>
-                  </EditOnly>
+                  </ItemGate>
                 </div>
               </header>
 
@@ -407,7 +408,7 @@ function ScenarioList({
         <p className="mt-2 max-w-[460px] text-[14.5px] leading-relaxed text-ink-muted">
           {t("agentStudio.regressionTests.emptyBody", "Create test scenarios to validate agent behaviour. Each scenario can simulate user inputs and verify the expected responses.")}
         </p>
-        <EditOnly sub="agent_studio.regression_tests">
+        <ItemGate sub={REGRESSION_SUB} item={ACTION_CAP.newScenario}>
           <button
             type="button"
             onClick={onAdd}
@@ -415,7 +416,7 @@ function ScenarioList({
           >
             <Plus size={17} /> {t("agentStudio.regressionTests.addScenario", "Add Scenario")}
           </button>
-        </EditOnly>
+        </ItemGate>
       </div>
     );
   }
@@ -430,33 +431,35 @@ function ScenarioList({
               </span>
               <p className="truncate font-display text-base font-bold text-ink">{s.name}</p>
             </div>
-            <EditOnly sub="agent_studio.regression_tests">
             <div className="flex shrink-0 items-center gap-1">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onBuild(s.id);
-                }}
-                disabled={buildingId === s.id}
-                className="flex h-8 w-8 items-center justify-center rounded-[10px] text-ink-muted transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
-                aria-label="Run this scenario"
-                title="Run this scenario"
-              >
-                <RefreshCw size={14} className={cn(buildingId === s.id && "animate-spin")} />
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete(s.id);
-                }}
-                className="flex h-8 w-8 items-center justify-center rounded-[10px] text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text"
-                aria-label="Delete scenario"
-                title="Delete scenario"
-              >
-                <Trash2 size={14} />
-              </button>
+              <ItemGate sub={REGRESSION_SUB} item={ACTION_CAP.buildScenario}>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onBuild(s.id);
+                  }}
+                  disabled={buildingId === s.id}
+                  className="flex h-8 w-8 items-center justify-center rounded-[10px] text-ink-muted transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
+                  aria-label="Run this scenario"
+                  title="Run this scenario"
+                >
+                  <RefreshCw size={14} className={cn(buildingId === s.id && "animate-spin")} />
+                </button>
+              </ItemGate>
+              <ItemGate sub={REGRESSION_SUB} item={ACTION_CAP.deleteScenario}>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDelete(s.id);
+                  }}
+                  className="flex h-8 w-8 items-center justify-center rounded-[10px] text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text"
+                  aria-label="Delete scenario"
+                  title="Delete scenario"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </ItemGate>
             </div>
-            </EditOnly>
           </div>
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#345746]">

@@ -319,7 +319,13 @@ def test_the_usage_snapshot_copies_the_agent_and_never_raises():
 
 def test_the_migration_is_the_single_head_after_the_support_merge():
     scripts = ScriptDirectory.from_config(Config(str(BACKEND / "alembic.ini")))
-    assert scripts.get_heads() == ["w7d3f9b1c485"]
+    # The Super Admin chain sits on our head: tenant AI defaults, then the access items and caps, then the Agent Studio buttons,
+    # then the drop of the unused tenant_ai_defaults table.
+    assert scripts.get_heads() == ["x8e4a0c2d596f"]
+    assert scripts.get_revision("x8e4a0c2d596f").down_revision == "z0a6c2e4f718"
+    assert scripts.get_revision("z0a6c2e4f718").down_revision == "y9f5b1d3e607"
+    assert scripts.get_revision("y9f5b1d3e607").down_revision == "8121b65dfe16"
+    assert scripts.get_revision("8121b65dfe16").down_revision == "w7d3f9b1c485"
     assert scripts.get_revision("w7d3f9b1c485").down_revision == "v6c2e8a0d374"
 
 
@@ -436,7 +442,7 @@ def test_the_logged_in_test_endpoint_passes_its_user(monkeypatch):
 
     monkeypatch.setattr(agents, "build_test_call_token", fake)
     monkeypatch.setattr(agents, "get_scoped", lambda db, model, rid, ctx: object())
-    ctx = SimpleNamespace(user=SimpleNamespace(id=person))
+    ctx = SimpleNamespace(user=SimpleNamespace(id=person), is_view_only=lambda key: False)
     assert asyncio.run(agents.create_test_call_token(uuid.uuid4(), db=MagicMock(), ctx=ctx)) == "token"
     assert seen == {"user_id": person}
 

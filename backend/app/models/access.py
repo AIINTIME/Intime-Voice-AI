@@ -84,6 +84,52 @@ class TenantPageAccess(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class AccessItem(Base):
+    """One row = a tab or a button under a sub-page (the third level: pages, sub_pages, then this). The platform (the Super Admin
+    application) can set each one to View for a company. `key` is the stable name this application's code refers to, for example
+    'agent_studio.agents.tab.voice_models'; app/models/catalogue.py::CAP_ITEMS says what each key guards. Shared by every tenant: no
+    tenant_id. is_active = false means the platform retired the item.
+
+    The table belongs to the Super Admin backend (migration y9f5b1d3e607, an `sa_` table). This application only READS it."""
+
+    __tablename__ = "sa_access_items"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
+    )
+    key: Mapped[str] = mapped_column(String(200), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    sub_page_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("sub_pages.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class TenantAccessCap(Base):
+    """One row = the platform (the Super Admin application) lowered this sub-page, tab or button to View for this company. A
+    row means View. No row means no cap (Edit, still limited by the levels above it). Exactly one of `sub_page_id` (a row of
+    sub_pages, for example Agents) and `item_id` (a row of sa_access_items, for example the Voice & Models tab) is set.
+
+    The table belongs to the Super Admin backend (migration y9f5b1d3e607, an `sa_` table). This application only READS it:
+    it never inserts, updates or deletes a row."""
+
+    __tablename__ = "sa_tenant_access_caps"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    sub_page_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("sub_pages.id", ondelete="RESTRICT"), nullable=True)
+    item_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("sa_access_items.id", ondelete="CASCADE"), nullable=True)
+    level: Mapped[str] = mapped_column(String, nullable=False, default="view", server_default=text("'view'"))
+    granted_by: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class UserPageAccess(Base):
     """One row = the Admin gave this User this level (view or edit) on this sub-page. No row = no access to it. The page
     is found through sub_pages.page_id. An Admin has no rows: an Admin has everything."""
