@@ -1,8 +1,4 @@
-from typing import Literal
-
 from app.schemas.base import CamelModel
-
-AiKind = Literal["llm", "stt", "tts"]
 
 
 class AiOptionOut(CamelModel):
@@ -13,12 +9,6 @@ class AiOptionOut(CamelModel):
 
 class AiKindOut(CamelModel):
     options: list[AiOptionOut]
-    primary: str | None = None
-    fallback: str | None = None
-    # True when the saved choice is no longer allocated to the company. The page asks the Admin to choose again; nothing
-    # is changed silently.
-    primary_unavailable: bool = False
-    fallback_unavailable: bool = False
 
 
 class AgentLimitsOut(CamelModel):
@@ -34,8 +24,3 @@ class ModelAiOut(CamelModel):
     tts: AiKindOut
     limits: AgentLimitsOut
 
-
-class ModelAiSaveIn(CamelModel):
-    kind: AiKind
-    primary: str
-    fallback: str | None = None

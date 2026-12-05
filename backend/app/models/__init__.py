@@ -16,7 +16,6 @@ from app.models.evaluator import Evaluator
 from app.models.integration import Integration
 from app.models.integration_delivery import IntegrationDelivery
 from app.models.tenant_storage import TenantStorageConsent, TenantStorageSettings
-from app.models.ai_defaults import TenantAiDefault
 from app.models.do_not_call import DoNotCallNumber
 from app.models.dynamics_lexicon import DynamicsLexicon
 from app.models.api_key import ApiAuditLog, ApiKey

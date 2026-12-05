@@ -6,7 +6,11 @@ import { getModelAi, type AgentLimits, type AiKind, type AiOption, type ModelAiP
 import { errorMessage } from "@/features/settings/api/users";
 import { useT } from "@/lib/i18n/language-provider";
 
-/** Read only. What the organization can use is set by the platform's Super Admin; nothing here can be chosen or changed. */
+/** Read only. What the organization can use is set by the platform's Super Admin; nothing here can be chosen or changed.
+ *  The list refreshes by itself (every 30 seconds while the tab is visible, and when the tab regains focus), so a model the Super
+ *  Admin adds or withdraws shows without a reload. */
+
+const REFRESH_MS = 30_000;
 
 const blocks: { key: AiKind; labelKey: string; label: string }[] = [
   { key: "llm", labelKey: "settings.modelAi.lists.llm", label: "LLM models" },
@@ -70,17 +74,30 @@ export function ModelAiTab() {
 
   useEffect(() => {
     let cancelled = false;
-    getModelAi()
-      .then((fresh) => {
-        if (cancelled) return;
-        setLoadError(null);
-        setData(fresh);
-      })
-      .catch((err) => {
-        if (!cancelled) setLoadError(errorMessage(err, ""));
-      });
+    // quiet = a background refresh: it never replaces the list with an error or a spinner, it only swaps in fresh data.
+    const load = (quiet: boolean) => {
+      getModelAi()
+        .then((fresh) => {
+          if (cancelled) return;
+          setLoadError(null);
+          setData(fresh);
+        })
+        .catch((err) => {
+          if (!cancelled && !quiet) setLoadError(errorMessage(err, ""));
+        });
+    };
+    load(false);
+    const refresh = () => {
+      if (document.visibilityState === "visible") load(true);
+    };
+    const timer = window.setInterval(refresh, REFRESH_MS);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
     };
   }, [reloadKey]);
 

@@ -492,6 +492,12 @@ Existing rows keep NULL. Calls that come from rows older than this change theref
 
 Rollback: `alembic downgrade -1` drops both tables and both columns. The stored usage is lost: take a backup first if it matters. No other table or row changes.
 
+## tenant_ai_defaults (to be dropped)
+
+Status: DROPPED on `voice_ai_db_develop` on 2026-12-05 at the user's request (migration `x8e4a0c2d596f_drop_tenant_ai_defaults.py`, revises z0a6c2e4f718, now the single head). Checked before: database name, version z0a6c2e4f718, 0 rows in the table, 0 long transactions. Checked after: version x8e4a0c2d596f, table gone, row counts of tenants (6), users (6), agents (124), sa_tenant_llm_allocations (12) and sa_tenant_agent_config (4) unchanged. Lock timeout 15 seconds, one transaction, no snapshot taken (table was empty). Undo: `alembic downgrade -1` recreates the empty table. Other databases: not applied.
+
+The sections below describe the table as it was built.
+
 ## tenant_ai_defaults (new table)
 
 Status: APPLIED to `voice_ai_db_develop` on 2026-12-04 (0 rows). Rollback: `alembic downgrade -1`.

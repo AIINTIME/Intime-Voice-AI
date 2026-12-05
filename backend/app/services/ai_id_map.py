@@ -2,7 +2,8 @@
 
 An agent stores ids such as "gemini-2.5-flash", "sarvam-saaras-v3" or "elevenlabs-v3" (see app/providers/*/registry.py).
 The Super Admin stores `model_code` values such as "gemini-2.5-flash", "saaras:v3" or "eleven_v3_conversational". This file is
-the ONE place that joins the two. A row with no entry here maps to None: it is skipped and logged, never offered.
+the ONE place that joins the two. A row with no entry here maps to None. Settings > Model & AI Preferences (display only) still
+lists it under fallback_id() and logs it, so a model the Super Admin adds shows at once; an agent cannot run it until mapped.
 
 To support a new model: add the adapter in app/providers/<kind>/, add its id to that registry, then add one line here.
 """
@@ -88,5 +89,11 @@ def is_placeholder(model_code: str) -> bool:
     return model_code.strip().lower() == NO_MODEL
 
 
+def fallback_id(provider_name: str, model_code: str) -> str:
+    """A stable id for a row with no mapping. Never an agent id: it only keeps list items distinct."""
+    provider, code = _key(provider_name, model_code)
+    return f"{provider}:{code}"
+
+
 def log_unmapped(kind: str, provider_name: str, model_code: str) -> None:
-    logger.warning("ai_preferences: %s model %r of provider %r has no entry in ai_id_map.py, so it is not offered", kind, model_code, provider_name)
+    logger.warning("ai_preferences: %s model %r of provider %r has no entry in ai_id_map.py; listed, but an agent cannot use it until it is mapped", kind, model_code, provider_name)

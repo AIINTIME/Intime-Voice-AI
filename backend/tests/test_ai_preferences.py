@@ -1,19 +1,16 @@
-"""Settings > Model & AI Preferences: what each company may use comes from the Super Admin's allocation tables, the Admin only
-picks from that list, and a new agent starts with the saved choice.
+"""Settings > Model & AI Preferences: read only. What each company may use comes live from the Super Admin's allocation tables.
 
 Proves: Admin only; each tenant sees only its own allocations; a switched-off provider, an inactive or deprecated model and an
 expired period hide a model; a provider with several allocated models shows each one; the gpt-oss models map to Groq; a model
-with no mapping is skipped and logged; a choice outside the allocation is refused; a saved choice that is later withdrawn is
-flagged, not changed; limits come from sa_tenant_agent_config (none when there is no row); new agents inherit only what is
-still allocated and never override a value the caller sent. SQLite stands in for PostgreSQL; the sa_* tables are created from
-app/models/sa_registry.py."""
+with no mapping is still listed and logged; there is no save route; a model the Super Admin adds, switches off or withdraws shows (or
+disappears) on the very next request, with no restart; limits come from sa_tenant_agent_config (none when there is no row).
+SQLite stands in for PostgreSQL; the sa_* tables are created from app/models/sa_registry.py."""
 
 import logging
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import MagicMock
 
 os.environ.setdefault("DATABASE_URL", "postgresql://u:p@localhost:5432/test")
 
@@ -27,10 +24,8 @@ from app.database import get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import sa_registry as sr  # noqa: E402
 from app.models.access import Page, ResourceAssignment, SubPage, TenantPageAccess, UserPageAccess  # noqa: E402
-from app.models.ai_defaults import TenantAiDefault  # noqa: E402
 from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
 from app.models.user import AuthIdentity, RefreshToken, User  # noqa: E402
-from app.routers import agents as agents_router  # noqa: E402
 from app.services import ai_id_map, ai_preferences  # noqa: E402
 from app.services import auth as svc  # noqa: E402
 
@@ -143,7 +138,7 @@ def env(monkeypatch):
     md = MetaData()
     for table in (
         Tenant.__table__, User.__table__, Page.__table__, TenantPageAccess.__table__, SubPage.__table__, UserPageAccess.__table__,
-        ResourceAssignment.__table__, AuthIdentity.__table__, RefreshToken.__table__, TenantAiDefault.__table__,
+        ResourceAssignment.__table__, AuthIdentity.__table__, RefreshToken.__table__,
     ):
         copy = table.to_metadata(md)
         for col in copy.columns:
@@ -189,7 +184,6 @@ URL = "/api/settings/model-ai"
 def test_only_an_admin_may_use_it(env):
     client, h, _, _ = env
     assert client.get(URL, headers=h["ann"]).status_code == 403
-    assert client.put(URL, json={"kind": "llm", "primary": "gemini-2.5-flash"}, headers=h["ann"]).status_code == 403
     assert client.get(URL).status_code in (401, 403)
 
 
@@ -199,8 +193,8 @@ def test_only_an_admin_may_use_it(env):
 def test_a_company_sees_exactly_its_own_allocations(env):
     client, h, _, _ = env
     body = client.get(URL, headers=h["admin"]).json()
-    assert ids(body, "llm") == ["gemini-2.5-flash", "groq-gpt-oss-120b"]
-    assert labels(body, "llm") == ["Gemini 2.5 Flash", "openai/gpt-oss-120b"]
+    assert ids(body, "llm") == ["gemini-2.5-flash", "google:gemini-9-future", "groq-gpt-oss-120b"]  # the unmapped one is listed too
+    assert labels(body, "llm") == ["Gemini 2.5 Flash", "Gemini 9", "openai/gpt-oss-120b"]
     assert ids(body, "stt") == ["cartesia-ink-2", "cartesia-ink-whisper", "sarvam-saaras-v3", "elevenlabs-scribe"]
     assert ids(body, "tts") == ["deepgram-aura", "elevenlabs", "elevenlabs-v3"]
 
@@ -249,11 +243,11 @@ def test_the_gpt_oss_models_map_to_groq():
     assert ai_id_map.map_llm("openai/gpt-oss-20b") == "groq-gpt-oss-20b"
 
 
-def test_a_model_with_no_mapping_is_skipped_and_logged(env, caplog):
+def test_a_model_with_no_mapping_is_listed_and_logged(env, caplog):
     client, h, _, _ = env
     with caplog.at_level(logging.WARNING, logger="ai_id_map"):
         body = client.get(URL, headers=h["admin"]).json()
-    assert "gemini-9-future" not in labels(body, "llm")
+    assert "Gemini 9" in labels(body, "llm")
     assert any("gemini-9-future" in r.getMessage() for r in caplog.records)
 
 
@@ -283,133 +277,50 @@ def test_limits_come_from_the_agent_config_and_are_empty_without_a_row(env):
     assert client.get(URL, headers=h["boss"]).json()["limits"] == {"maxAgents": None, "maxVersionsPerAgent": None, "agentsUsed": 0}
 
 
-# ---------------------------------------------------------------- saving the choice
+# ---------------------------------------------------------------- read only and live
 
 
-def test_a_choice_is_saved_and_survives_a_new_request(env):
-    client, h, maker, _ = env
-    r = client.put(URL, json={"kind": "stt", "primary": "cartesia-ink-2", "fallback": "sarvam-saaras-v3"}, headers=h["admin"])
-    assert r.status_code == 200
-    body = client.get(URL, headers=h["admin"]).json()
-    assert (body["stt"]["primary"], body["stt"]["fallback"]) == ("cartesia-ink-2", "sarvam-saaras-v3")
-    assert body["stt"]["primaryUnavailable"] is False
-    assert body["llm"]["primary"] is None
-    with maker() as s:
-        row = s.scalar(select(TenantAiDefault).where(TenantAiDefault.kind == "stt"))
-        assert row.tenant_id == A and row.updated_by_user_id is not None
-    # the other company is untouched
-    assert client.get(URL, headers=h["boss"]).json()["stt"]["primary"] is None
-
-
-def test_saving_again_replaces_the_choice_and_keeps_one_row(env):
-    client, h, maker, _ = env
-    client.put(URL, json={"kind": "llm", "primary": "gemini-2.5-flash"}, headers=h["admin"])
-    client.put(URL, json={"kind": "llm", "primary": "groq-gpt-oss-120b", "fallback": "gemini-2.5-flash"}, headers=h["admin"])
-    with maker() as s:
-        rows = s.scalars(select(TenantAiDefault).where(TenantAiDefault.kind == "llm")).all()
-        assert len(rows) == 1 and rows[0].primary_ref == "groq-gpt-oss-120b" and rows[0].fallback_ref == "gemini-2.5-flash"
-
-
-@pytest.mark.parametrize(
-    "body",
-    [
-        {"kind": "llm", "primary": "claude-sonnet-5"},  # real id, but its provider is off for this company
-        {"kind": "llm", "primary": "gemini-2.5-flash", "fallback": "claude-opus-5"},
-        {"kind": "stt", "primary": "openai-whisper-1"},  # inactive
-        {"kind": "tts", "primary": "not-a-real-id"},
-        {"kind": "llm", "primary": "gemini-2.5-flash", "fallback": "gemini-2.5-flash"},  # same as the primary
-        {"kind": "other", "primary": "gemini-2.5-flash"},
-    ],
-)
-def test_a_choice_outside_the_allocation_is_refused_and_saves_nothing(env, body):
-    client, h, maker, _ = env
-    assert client.put(URL, json=body, headers=h["admin"]).status_code == 422
-    with maker() as s:
-        assert s.scalar(select(TenantAiDefault)) is None
-
-
-def test_a_company_cannot_choose_another_companys_option(env):
+def test_there_is_no_save_route(env):
     client, h, _, _ = env
-    # claude-sonnet-5 is allocated to Acme (B) and is B's only LLM option; A's admin must be refused.
-    assert client.put(URL, json={"kind": "llm", "primary": "claude-sonnet-5"}, headers=h["admin"]).status_code == 422
-    assert client.put(URL, json={"kind": "llm", "primary": "claude-sonnet-5"}, headers=h["boss"]).status_code == 200
+    for method in (client.put, client.post, client.patch):
+        assert method(URL, json={"kind": "llm", "primary": "gemini-2.5-flash"}, headers=h["admin"]).status_code in (404, 405)
+    assert set(client.get(URL, headers=h["admin"]).json()["llm"]) == {"options"}  # no saved choice in the answer
 
 
-def test_a_saved_choice_that_is_later_withdrawn_is_flagged_not_changed(env):
+def test_a_model_the_super_admin_adds_shows_on_the_next_request(env):
     client, h, maker, _ = env
-    client.put(URL, json={"kind": "stt", "primary": "cartesia-ink-2"}, headers=h["admin"])
+    assert "claude-sonnet-5" not in ids(client.get(URL, headers=h["admin"]).json(), "llm")
+    with maker() as s:  # the Super Admin switches Anthropic on for A: the allocation of the model already exists
+        s.execute(
+            update(sr.sa_tenant_llm_provider_allocations)
+            .where(sr.sa_tenant_llm_provider_allocations.c.tenant_id == A, sr.sa_tenant_llm_provider_allocations.c.is_enabled.is_(False))
+            .values(is_enabled=True)
+        )
+        s.commit()
+    assert "claude-sonnet-5" in ids(client.get(URL, headers=h["admin"]).json(), "llm")
+    assert "claude-sonnet-5" in ids(client.get(URL, headers=h["boss"]).json(), "llm")  # B was never affected
+
+
+def test_a_brand_new_model_and_allocation_shows_and_a_withdrawn_one_goes(env):
+    client, h, maker, _ = env
     with maker() as s:
+        provider_id = s.scalar(select(sr.sa_llm_providers.c.id).where(sr.sa_llm_providers.c.provider_code == "google"))
+        model_id = uuid.uuid4()
+        _insert(s, sr.sa_llm_models, id=model_id, provider_id=provider_id, model_code="gemini-2.5-pro", display_name="Gemini 2.5 Pro", is_active=True, is_deprecated=False, sort_order=1)
+        _insert(s, sr.sa_tenant_llm_allocations, tenant_id=A, model_id=model_id, provider_id=provider_id, is_enabled=True)
+        s.commit()
+    assert "google:gemini-2.5-pro" in ids(client.get(URL, headers=h["admin"]).json(), "llm")  # not in ai_id_map.py, still shown
+    with maker() as s:
+        s.execute(update(sr.sa_tenant_llm_allocations).where(sr.sa_tenant_llm_allocations.c.model_id == model_id).values(is_enabled=False))
+        s.commit()
+    assert "google:gemini-2.5-pro" not in ids(client.get(URL, headers=h["admin"]).json(), "llm")
+
+
+def test_stt_and_tts_changes_show_on_the_next_request_too(env):
+    client, h, maker, _ = env
+    with maker() as s:
+        s.execute(update(sr.sa_tenant_tts_allocations).where(sr.sa_tenant_tts_allocations.c.tenant_id == A).values(is_enabled=False))
         s.execute(update(sr.sa_tenant_stt_allocations).where(sr.sa_tenant_stt_allocations.c.tenant_id == A).values(is_enabled=False))
         s.commit()
     body = client.get(URL, headers=h["admin"]).json()
-    assert body["stt"]["primary"] == "cartesia-ink-2" and body["stt"]["primaryUnavailable"] is True
-    assert body["stt"]["options"] == []
-
-
-# ---------------------------------------------------------------- new agents start with the saved choice
-
-
-def _save(maker, **kinds):
-    with maker() as s:
-        for kind, (primary, fallback) in kinds.items():
-            s.add(TenantAiDefault(tenant_id=A, kind=kind, primary_ref=primary, fallback_ref=fallback))
-        s.commit()
-
-
-def test_a_new_agent_gets_the_saved_defaults_for_empty_fields(env):
-    _, _, maker, _ = env
-    _save(maker, llm=("gemini-2.5-flash", "groq-gpt-oss-120b"), stt=("sarvam-saaras-v3", None), tts=("elevenlabs", "deepgram-aura"))
-    data = {"llm_primary": None, "llm_fallback": None, "stt_primary": None, "stt_fallback": None, "tts_primary_voice": None, "tts_fallback_voice": None}
-    with maker() as s:
-        ai_preferences.fill_agent_defaults(s, A, data)
-    assert data == {
-        "llm_primary": "gemini-2.5-flash", "llm_fallback": "groq-gpt-oss-120b",
-        "stt_primary": "sarvam-saaras-v3", "stt_fallback": None,
-        "tts_primary_voice": "elevenlabs", "tts_fallback_voice": "deepgram-aura",
-    }
-
-
-def test_a_value_the_caller_sent_always_wins(env):
-    _, _, maker, _ = env
-    _save(maker, llm=("gemini-2.5-flash", "groq-gpt-oss-120b"))
-    data = {"llm_primary": "groq-gpt-oss-120b", "llm_fallback": None}
-    with maker() as s:
-        ai_preferences.fill_agent_defaults(s, A, data)
-    assert data["llm_primary"] == "groq-gpt-oss-120b"  # kept
-    assert data["llm_fallback"] is None  # the saved fallback equals the caller's primary, so it is skipped
-
-
-def test_a_default_that_is_no_longer_allocated_is_never_applied(env):
-    _, _, maker, _ = env
-    _save(maker, llm=("claude-sonnet-5", None), stt=("cartesia-ink-2", None))  # claude's provider is off for A
-    data = {"llm_primary": None, "stt_primary": "sarvam-saaras-v3"}
-    with maker() as s:
-        ai_preferences.fill_agent_defaults(s, A, data)
-    assert data["llm_primary"] is None and data["stt_primary"] == "sarvam-saaras-v3"
-
-
-def test_another_companys_default_is_not_applied(env):
-    _, _, maker, _ = env
-    with maker() as s:
-        s.add(TenantAiDefault(tenant_id=B, kind="llm", primary_ref="claude-sonnet-5"))
-        s.commit()
-    data = {"llm_primary": None}
-    with maker() as s:
-        ai_preferences.fill_agent_defaults(s, A, data)
-    assert data["llm_primary"] is None
-
-
-def test_create_agent_fills_defaults_before_the_engine_is_chosen(monkeypatch):
-    """The route must call fill_agent_defaults on the new agent's data, before the realtime engine is derived from stt_primary."""
-    order = []
-    monkeypatch.setattr(agents_router.ai_preferences, "fill_agent_defaults", lambda db, tenant_id, data: (order.append("fill"), data.update(llm_primary="gemini-2.5-flash")))
-    monkeypatch.setattr(agents_router, "_auto_select_realtime_engine", lambda a, b: (order.append("engine"), "livekit")[1])
-    monkeypatch.setattr(agents_router, "_check_references", lambda db, ctx, data: None)
-    monkeypatch.setattr(agents_router, "stamp_new", lambda ctx, record: record)
-    monkeypatch.setattr(agents_router, "_to_agent_out", lambda db, agent: agent)
-    built = {}
-    monkeypatch.setattr(agents_router, "Agent", lambda **kw: built.update(kw) or SimpleNamespace(**kw))
-    payload = agents_router.AgentCreate(name="Test agent")
-    agents_router.create_agent(payload, db=MagicMock(), ctx=SimpleNamespace(tenant_id=A))
-    assert order == ["fill", "engine"]
-    assert built["llm_primary"] == "gemini-2.5-flash"
+    assert ids(body, "tts") == [] and ids(body, "stt") == []

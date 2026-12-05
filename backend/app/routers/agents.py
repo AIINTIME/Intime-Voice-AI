@@ -37,7 +37,7 @@ from app.schemas.playground_session import (
     PlaygroundSessionOut,
     PlaygroundSessionSummary,
 )
-from app.services import agent_versions, ai_preferences, livekit_dispatch
+from app.services import agent_versions, livekit_dispatch
 from app.models.access import PAGE_KEYS
 from app.services.tenancy import Context, get_context, get_scoped, require_any_page, require_page, scope, stamp_new
 from app.services.test_reply import generate_test_reply
@@ -169,9 +169,6 @@ def _dump_call_transfers(call_transfers: list | None) -> list[dict] | None:
 def create_agent(payload: AgentCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     data = payload.model_dump()
     data["call_transfers"] = _dump_call_transfers(payload.call_transfers)
-    # Settings > Model & AI Preferences: a model field the caller left empty starts with the company's saved default (only
-    # if that default is still allocated). A value the caller sent always wins. Runs before the engine is chosen from STT.
-    ai_preferences.fill_agent_defaults(db, ctx.tenant_id, data)
     data["realtime_engine"] = _auto_select_realtime_engine(data.get("stt_primary"), data.get("stt_fallback"))
     _check_references(db, ctx, data)
     agent = stamp_new(ctx, Agent(**data))
