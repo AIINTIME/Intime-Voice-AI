@@ -35,6 +35,13 @@ const LIST_LIMIT = 500;
 
 const TH = "px-3 py-3.5 text-[13.5px] font-bold text-ink";
 
+/** Phone only: shorter, tighter filter buttons so two fit side by side. The desktop look is untouched. */
+const MOBILE_FILTER = "max-sm:!h-9 max-sm:gap-1.5 max-sm:!pl-3 max-sm:!pr-2.5 max-sm:!text-[13px]";
+/** Phone only: the list opens wider than its half-width button, so labels like "Waiting on client" are not cut. */
+const MOBILE_MENU = "max-sm:[&_ul]:!w-[210px] max-sm:[&_ul]:!max-w-[calc(100vw-48px)]";
+/** The left button of a pair opens its list from the left edge, the right one from the right edge, so neither leaves the screen. */
+const MOBILE_MENU_LEFT = `${MOBILE_MENU} max-sm:[&_ul]:!left-0 max-sm:[&_ul]:!right-auto`;
+
 /** Column widths shared by the header table and the row table. */
 function ColGroup() {
   return (
@@ -311,8 +318,10 @@ export default function CustomerSupportPage() {
 
           {/* List */}
           <section aria-label={t("support.tickets.list", "Tickets")} className="min-w-0 rounded-[22px] bg-white/90 shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
-            <div className="flex flex-wrap items-center gap-3 px-5 py-4 max-sm:grid max-sm:grid-cols-2 max-sm:gap-2.5 max-sm:px-3">
-              <label className="flex h-11 min-w-[200px] flex-1 items-center max-sm:col-span-2 max-sm:min-w-0 gap-2.5 rounded-xl border border-[#BFD9CA] bg-white px-3.5 text-ink-muted transition-shadow focus-within:border-[#1E9E5A] focus-within:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]">
+            {/* Phone: search on its own row, then Status | Priority, Category | Sort, Client, and the date on the last row (order-N sets that order; the desktop order is the code order). */}
+            {/* Phone: this block is pinned to the top of the scroll area (sticky, opaque, above the cards), so only the ticket cards move. Its dropdowns open over the cards. */}
+            <div className="flex flex-wrap items-center gap-3 px-5 py-4 max-sm:sticky max-sm:top-0 max-sm:z-20 max-sm:grid max-sm:grid-cols-2 max-sm:gap-2 max-sm:rounded-t-[22px] max-sm:border-b max-sm:border-[#E3EDE7] max-sm:bg-white max-sm:px-3 max-sm:py-3">
+              <label className="flex h-11 min-w-[200px] flex-1 items-center max-sm:order-1 max-sm:col-span-2 max-sm:h-10 max-sm:min-w-0 gap-2.5 rounded-xl border border-[#BFD9CA] bg-white px-3.5 text-ink-muted transition-shadow focus-within:border-[#1E9E5A] focus-within:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]">
                 <Search size={17} aria-hidden="true" className="shrink-0" />
                 <input
                   type="search"
@@ -328,7 +337,7 @@ export default function CustomerSupportPage() {
                 value={status}
                 onChange={setStatus}
                 options={[{ value: "all", label: t("support.tickets.statusAll", "Status: All") }, ...STATUSES.map((s) => ({ value: s, label: statusLabel[s] }))]}
-                fixedWidth="max-sm:w-full sm:w-[160px]" rootClassName="max-sm:min-w-0"
+                fixedWidth="max-sm:w-full sm:w-[160px]" rootClassName={cn("max-sm:order-2 max-sm:min-w-0", MOBILE_MENU_LEFT)} className={MOBILE_FILTER}
                 toneClass={filterTone}
               />
               <FilterSelect
@@ -336,7 +345,7 @@ export default function CustomerSupportPage() {
                 value={priority}
                 onChange={setPriority}
                 options={[{ value: "all", label: t("support.tickets.priorityAll", "Priority: All") }, ...PRIORITIES.map((p) => ({ value: p, label: priorityLabel[p] }))]}
-                fixedWidth="max-sm:w-full sm:w-[160px]" rootClassName="max-sm:min-w-0"
+                fixedWidth="max-sm:w-full sm:w-[160px]" rootClassName={cn("max-sm:order-3 max-sm:min-w-0", MOBILE_MENU)} className={MOBILE_FILTER}
                 toneClass={filterTone}
               />
               <FilterSelect
@@ -344,7 +353,7 @@ export default function CustomerSupportPage() {
                 value={category}
                 onChange={setCategory}
                 options={[{ value: "all", label: t("support.tickets.categoryAll", "Category: All") }, ...CATEGORIES.map((c) => ({ value: c, label: categoryLabel[c] }))]}
-                fixedWidth="max-sm:w-full sm:w-[190px]" rootClassName="max-sm:col-span-2 max-sm:min-w-0"
+                fixedWidth="max-sm:w-full sm:w-[190px]" rootClassName={cn("max-sm:order-4 max-sm:min-w-0", MOBILE_MENU_LEFT)} className={MOBILE_FILTER}
                 toneClass={filterTone}
               />
               {clients.length > 0 && (
@@ -353,7 +362,7 @@ export default function CustomerSupportPage() {
                   value={client}
                   onChange={setClient}
                   options={[{ value: "all", label: t("support.tickets.clientAll", "Client: All") }, ...clients.map((c) => ({ value: c, label: c }))]}
-                  fixedWidth="max-sm:w-full sm:w-[170px]" rootClassName="max-sm:col-span-2 max-sm:min-w-0"
+                  fixedWidth="max-sm:w-full sm:w-[170px]" rootClassName={cn("max-sm:order-6 max-sm:col-span-2 max-sm:min-w-0", MOBILE_MENU_LEFT)} className={MOBILE_FILTER}
                   toneClass={filterTone}
                 />
               )}
@@ -365,18 +374,19 @@ export default function CustomerSupportPage() {
                   { value: "latest", label: t("support.tickets.sort.latest", "Latest to Oldest") },
                   { value: "oldest", label: t("support.tickets.sort.oldest", "Oldest to Latest") },
                 ]}
-                icon={<ArrowUpDown size={16} className="text-[#1E9E5A]" aria-hidden="true" />}
-                fixedWidth="max-sm:w-full sm:w-[205px]" rootClassName="max-sm:col-span-2 max-sm:min-w-0"
+                icon={<ArrowUpDown size={16} className="text-[#1E9E5A] max-sm:hidden" aria-hidden="true" />}
+                fixedWidth="max-sm:w-full sm:w-[205px]" rootClassName={cn("max-sm:order-5 max-sm:min-w-0", MOBILE_MENU)} className={MOBILE_FILTER}
                 toneClass={filterTone}
               />
-              <div className="max-sm:col-span-2 max-sm:[&>div>div]:flex-1 max-sm:[&>div]:w-full">
+              <div className="max-sm:order-7 max-sm:col-span-2 max-sm:[&>div>div]:flex-1 max-sm:[&>div]:w-full">
               <DateRangePicker
                 label={t("support.tickets.range", "Date range")}
                 value={range}
                 onChange={setRange}
                 onRange={setDays}
                 defaultValue={NO_DATE}
-                className="!border-[#BFD9CA] max-sm:!w-full"
+                className="!border-[#BFD9CA] max-sm:!h-9 max-sm:!w-full max-sm:!min-w-0 max-sm:!text-[13px]"
+                clearClassName="h-11 w-11 max-sm:!h-9 max-sm:!w-9"
                 icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />}
               />
               </div>
@@ -407,30 +417,44 @@ export default function CustomerSupportPage() {
                     const unread = isUnread(x.id, x.updatedAt);
                     return (
                       <li key={x.id}>
-                        <button
-                          type="button"
-                          onClick={() => openTicket(x.id, x.updatedAt)}
-                          aria-label={`${t("support.tickets.view", "View")} ${ticketCode(x.number)}`}
-                          className="flex w-full min-w-0 flex-col gap-2 rounded-xl border border-[#EDF3EF] bg-white p-3 text-left transition-colors active:bg-[#F4FAF7]"
-                        >
-                          <span className="flex items-center gap-2">
-                            <span className="rounded-lg bg-[#DFF4E8] px-2.5 py-1 text-[12.5px] font-bold text-[#1B7A47]">#{ticketCode(x.number)}</span>
-                            {unread && <span aria-label={t("campaigns.customerSupport.table.updated", "Updated")} className="h-2 w-2 shrink-0 rounded-full bg-[#1E9E5A]" />}
-                            {x.commentCount > 0 && (
-                              <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-ink-muted">
-                                <MessageSquare size={11} aria-hidden="true" />
-                                {x.commentCount}
-                              </span>
-                            )}
-                            <span className="ml-auto text-[12px] text-ink-muted">{formatWhen(x.createdAt)}</span>
-                          </span>
-                          <span className="break-words text-[14px] font-semibold text-ink">{x.subject}</span>
-                          <span className="flex flex-wrap gap-1.5">
-                            <TicketStatusPill status={x.status} />
-                            <TicketPriorityPill priority={x.priority} />
-                            <TicketCategoryPill category={x.category} />
-                          </span>
-                        </button>
+                        {/* Phone card: the top part opens the ticket, and so does the View button at the bottom right. */}
+                        <div className="flex w-full min-w-0 flex-col gap-2.5 rounded-xl border border-[#E3EDE7] bg-white p-3 shadow-[0_1px_2px_rgba(41,123,85,0.06)]">
+                          <button
+                            type="button"
+                            onClick={() => openTicket(x.id, x.updatedAt)}
+                            aria-label={`${t("support.tickets.view", "View")} ${ticketCode(x.number)}`}
+                            className="flex w-full min-w-0 flex-col gap-1.5 text-left"
+                          >
+                            <span className="flex items-center gap-2">
+                              <span className="rounded-lg bg-[#DFF4E8] px-2 py-0.5 text-[12px] font-bold text-[#1B7A47]">#{ticketCode(x.number)}</span>
+                              {unread && <span aria-label={t("campaigns.customerSupport.table.updated", "Updated")} className="h-2 w-2 shrink-0 rounded-full bg-[#1E9E5A]" />}
+                              {x.commentCount > 0 && (
+                                <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-ink-muted">
+                                  <MessageSquare size={11} aria-hidden="true" />
+                                  {x.commentCount}
+                                </span>
+                              )}
+                              <span className="ml-auto text-right text-[11.5px] leading-tight text-ink-muted">{formatWhen(x.createdAt)}</span>
+                            </span>
+                            <span className="break-words text-[14px] font-semibold leading-snug text-ink">{x.subject}</span>
+                          </button>
+                          <div className="flex items-end justify-between gap-2">
+                            <span className="flex min-w-0 flex-wrap gap-1.5 [&>*]:!px-2.5 [&>*]:!py-0.5 [&>*]:!text-[11.5px]">
+                              <TicketStatusPill status={x.status} />
+                              <TicketPriorityPill priority={x.priority} />
+                              <TicketCategoryPill category={x.category} />
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => openTicket(x.id, x.updatedAt)}
+                              aria-label={`${t("support.tickets.view", "View")} ${ticketCode(x.number)}`}
+                              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-accent-violet-500/25 bg-white/60 px-3 text-[12.5px] font-semibold text-[#345746] transition-colors active:bg-[#F4FAF7]"
+                            >
+                              <Eye size={14} aria-hidden="true" />
+                              {t("support.tickets.view", "View")}
+                            </button>
+                          </div>
+                        </div>
                       </li>
                     );
                   })}
