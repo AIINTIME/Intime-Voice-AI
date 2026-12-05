@@ -11,14 +11,18 @@ The rules (Role_update_prd.md):
 
 Routes use `require_page(...)` and the helpers in app/services/tenancy.py; this module holds the lookups."""
 
+import logging
 import uuid
+import weakref
 
-from sqlalchemy import or_, select
+from sqlalchemy import inspect, or_, select
 from sqlalchemy.orm import Session
 
-from app.models.access import Page, ResourceAssignment, SubPage, TenantPageAccess, UserPageAccess
+from app.models.access import AccessItem, Page, ResourceAssignment, SubPage, TenantAccessCap, TenantPageAccess, UserPageAccess
 from app.models.catalogue import (
     ADMIN_ONLY_SUB_PAGES,
+    ALL_CAP_KEYS,
+    CAP_ITEM_KEYS,
     CHILDREN,
     LEVELS,
     PAGE_KEYS,
@@ -27,6 +31,8 @@ from app.models.catalogue import (
     level_at_least,
 )
 from app.models.user import ROLE_ADMIN, User
+
+logger = logging.getLogger("access")
 
 # Which `resource_assignments.resource_type` a record table is assigned under.
 RESOURCE_TYPE_BY_TABLE = {
@@ -74,11 +80,60 @@ def _model_for_table(table_name: str):
     raise ValueError(f"no model for table {table_name}")
 
 
-def company_levels(db: Session, tenant_id: uuid.UUID) -> dict[str, str]:
+# The databases (engines) where the table of caps was found. Only a positive answer is remembered, so the app picks the table up as
+# soon as its migration is applied, and a different database (a test) is asked again.
+_CAPS_TABLE_SEEN: "weakref.WeakSet" = weakref.WeakSet()
+_CAPS_TABLE_WARNED: "weakref.WeakSet" = weakref.WeakSet()
+
+
+def _caps_table_exists(db: Session) -> bool:
+    """True once the Super Admin's tables of caps and items are in the database. Until their migration (y9f5b1d3e607) is applied there
+    can be no cap, so nothing is lowered and the app runs as before (an older database, or a test that builds only some tables)."""
+    bind = db.get_bind()
+    if bind in _CAPS_TABLE_SEEN:
+        return True
+    tables = inspect(db.connection())
+    if tables.has_table(TenantAccessCap.__tablename__) and tables.has_table(AccessItem.__tablename__):
+        _CAPS_TABLE_SEEN.add(bind)
+        return True
+    if bind not in _CAPS_TABLE_WARNED:  # once per database, not once per request
+        _CAPS_TABLE_WARNED.add(bind)
+        logger.warning("ACCESS_CAPS_TABLES_MISSING sa_access_items or sa_tenant_access_caps is not in the database: every tab and button runs at Edit")
+    return False
+
+
+def company_caps(db: Session, tenant_id: uuid.UUID) -> frozenset[str]:
+    """The sub-pages, tabs and buttons the platform lowered to View for this company: a set of keys from ALL_CAP_KEYS. An unknown
+    key in the table is ignored. This applies to everyone in the company, the Admin included."""
+    if not _caps_table_exists(db):
+        return frozenset()
+    # A sub-page cap points at sub_pages.id, a tab or button cap at sa_access_items.id. A retired item (is_active = false) counts for nothing.
+    sub_page_keys = db.scalars(
+        select(SubPage.key)
+        .join(TenantAccessCap, TenantAccessCap.sub_page_id == SubPage.id)
+        .where(TenantAccessCap.tenant_id == tenant_id, TenantAccessCap.level == "view")
+    )
+    item_keys = db.scalars(
+        select(AccessItem.key)
+        .join(TenantAccessCap, TenantAccessCap.item_id == AccessItem.id)
+        .where(TenantAccessCap.tenant_id == tenant_id, TenantAccessCap.level == "view", AccessItem.is_active.is_(True))
+    )
+    return frozenset(key for key in [*sub_page_keys, *item_keys] if key in ALL_CAP_KEYS)
+
+
+def company_item_caps(db: Session, tenant_id: uuid.UUID) -> frozenset[str]:
+    """The tabs and buttons that are at View for this company (what `Context.caps` holds). A tab or button under a sub-page that is
+    itself at View is not listed here: the sub-page level already stops every write on it."""
+    return frozenset(key for key in company_caps(db, tenant_id) if key in CAP_ITEM_KEYS)
+
+
+def company_levels(db: Session, tenant_id: uuid.UUID, caps: frozenset[str] | None = None) -> dict[str, str]:
     """What the platform switched on for this company: {sub_page_key: "view" | "edit"}. The Super Admin application stores
     one row per page (sa_tenant_page_access); a page that is on means all of its sub-pages are on, at that level. A page
-    with no row is missing here: closed for everyone in the company, the Admin included. This is the ceiling for both walls
-    below (the Admin's own access and what the Admin can give a User)."""
+    with no row is missing here: closed for everyone in the company, the Admin included. A sub-page the platform lowered to
+    View (sa_tenant_access_caps) is View whatever its page says. This is the ceiling for both walls below (the Admin's own
+    access and what the Admin can give a User). `caps` is what company_caps returned for this company: pass it when the caller already
+    has it, so one request reads the caps once."""
     rows = db.execute(
         select(Page.key, TenantPageAccess.level)
         .join(Page, Page.id == TenantPageAccess.page_id)
@@ -89,6 +144,9 @@ def company_levels(db: Session, tenant_id: uuid.UUID) -> dict[str, str]:
         if page_key in CHILDREN and level in LEVELS:
             for sub in CHILDREN[page_key]:
                 out[sub] = level
+    for key in company_caps(db, tenant_id) if caps is None else caps:
+        if key in out:  # a cap on a sub-page the company does not have changes nothing
+            out[key] = "view"
     return out
 
 
@@ -103,12 +161,14 @@ def clamp_to_company(access: dict[str, str], company: dict[str, str]) -> dict[st
     return {key: under_ceiling(level, company[key]) for key, level in access.items() if key in company}
 
 
-def access_for(db: Session, user: User) -> dict[str, str]:
+def access_for(db: Session, user: User, company: dict[str, str] | None = None) -> dict[str, str]:
     """What this person may do on each sub-page: {sub_page_key: "view" | "edit"}. A sub-page that is missing means No
     access. First wall: only what the company has (company_levels). An Admin gets all of that, at the company's level (no
     rows are stored for an Admin, so a sub-page the company gains later is theirs at once). A User gets what their rows say,
-    except sub-pages that are Admin-only, which a row can never give, and never more than the company has."""
-    company = company_levels(db, user.tenant_id)
+    except sub-pages that are Admin-only, which a row can never give, and never more than the company has. `company` is the result of
+    company_levels when the caller already has it."""
+    if company is None:
+        company = company_levels(db, user.tenant_id)
     if user.role == ROLE_ADMIN:
         return {key: company[key] for key in SUB_PAGE_KEYS if key in company}
     rows = db.execute(

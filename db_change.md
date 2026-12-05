@@ -28,6 +28,12 @@ For every entry:
 | 2026-12-01 | sa_profile: the Super Admin's own profile | New table (owned by the Super Admin backend) | q9c4e6a8b732 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
 | 2026-12-02 | sa_auth_sessions.user_agent, ip_address | Changed table (owned by the Super Admin backend) | s3f9b5d7c041 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
 | 2026-12-02 | sa_support_tickets rebuilt for tenant tickets; four new sa_audit_log actions | Table dropped and recreated (owned by the Super Admin backend) | s2e8b4d6f071 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
+| 2026-12-03 | sa_tenant_agent_config: Agent Config limits per tenant; one new sa_audit_log action | New table (owned by the Super Admin backend), changed check | t5b1d7f9a263 | BUILT, migration kept here unchanged; applied status per database [TO CONFIRM] |
+| 2026-12-03 | support_tickets, support_ticket_comments, support_ticket_attachments, support_ticket_events: soft delete, last message time, sender type, tenant-checked foreign keys, two triggers | Changed tables (OUR tables; the migration comes from the Super Admin backend), additive only | t3a9c1e5b742 | BUILT, migration kept here unchanged; APPLIED to `voice_ai_db_develop` on 2026-12-03 (see the row below) |
+| 2026-12-03 | sa_support_tickets becomes the Super Admin overlay on an admin ticket | Changed table (owned by the Super Admin backend): columns dropped and added. Stops with an error if the table holds rows | u4b0d2f6c853 | BUILT, migration kept here unchanged; APPLIED to `voice_ai_db_develop` on 2026-12-03 (see the row below) |
+| 2026-12-03 | merge of t5b1d7f9a263 and u4b0d2f6c853 | No-op merge revision (made by the Super Admin backend, kept here unchanged) | v6c2e8a0d374 | BUILT, migration kept here unchanged; the shared database already records it (the backend refused to start without this file). APPLIED to `voice_ai_db_develop` on 2026-12-03 (see the next row) |
+| 2026-12-03 | Support tickets shared with the Super Admin: deleted_at, last_message_at, sender_type, author_user_id, actor_type, composite foreign keys, 2 triggers; sa_support_tickets becomes the overlay; merge revision | Changed tables | s2e8b4d6f071, t3a9c1e5b742, u4b0d2f6c853, merge v6c2e8a0d374 (t5b1d7f9a263 already applied by the Super Admin team) | APPLIED to `voice_ai_db_develop` on 2026-12-03 at the user's request (no snapshot confirmed). One transaction, 15 second lock timeout. Checked before: 0 mismatched child rows, 0 rows in sa_support_tickets, no long transactions. Checked after: version v6c2e8a0d374 (single head); new columns, 2 triggers present; row counts unchanged (1 ticket, 1 event). Undo: `alembic downgrade -1` (u4b0d2f6c853 downgrade is safe only while sa_support_tickets is empty) |
+| 2026-12-04 | call_usage and call_usage_items: stored LLM, STT and TTS consumption per call; calls.placed_by_user_id; scheduled_calls.scheduled_by_user_id | New tables, two new nullable columns | w7d3f9b1c485 | APPLIED to the dev database by the `DEV-FINAL` deploy (reported working by the user on 2026-12-04; exact time [TO CONFIRM]); other databases not applied |
 
 Context: per-page and per-sub-page access levels (No access, View, Edit). One migration, `backend/alembic/versions/c5f1a7d93e28_pages_sub_pages_access_level.py`, revises `b30c2efd9711` (the head before it). Rehearsed on a throwaway PostgreSQL (build at the old head, write old-style grants, upgrade, check every User's access, check the constraints, downgrade, upgrade again): all checks pass. Applied to `voice_ai_db_develop` on 2026-11-24 at the user's request (no snapshot was confirmed): `alembic upgrade head` from `b30c2efd9711` to `c5f1a7d93e28` in one transaction with a 15 second lock timeout, after checks that the database name, the old version and the absence of the new tables were as expected and that no transaction had been open for more than 60 seconds. It took under a few seconds. Checked afterwards: version `c5f1a7d93e28`; `pages` 15 rows and `sub_pages` 36 rows; `user_page_access` has `sub_page_id` and `level` with the foreign key, unique and level check constraints; the row counts of 16 key tables are unchanged; and, through the real API on a read-only connection, the Admin list, the access catalogue and 15 screen calls answer 200, Users with nothing given get 403, and `dev-tenant` sees only its own two people. Undo, if ever needed: `alembic downgrade -1` (tested on a throwaway database).
 
@@ -325,7 +331,7 @@ Rollback: `alembic downgrade -1` drops the two columns.
 
 ## 17. sa_support_tickets rebuilt (Super Admin table; migration kept here, not ours)
 
-Status: BUILT. Migration `s2e8b4d6f071`, revises `s3f9b5d7c041`. This is the single head of the chain. Applied status on each database: [TO CONFIRM].
+Status: BUILT. Migration `s2e8b4d6f071`, revises `s3f9b5d7c041`. Its child is `t5b1d7f9a263` (section 18). Applied status on each database: [TO CONFIRM].
 
 Usage: support tickets raised by company admins. The old table from section 5 was never used by any API. This migration DROPS it and creates it again.
 
@@ -348,3 +354,159 @@ Schema:
 Also: `ck_sa_audit_log_action` allows four new actions: `ticket_status_changed`, `ticket_priority_changed`, `ticket_chat_sent`, `ticket_remark_added`.
 
 Rollback: `alembic downgrade -1` drops the new table and sequence (tickets are lost), recreates the old empty table and restores the old action check as NOT VALID.
+
+## 18. sa_tenant_agent_config (new table; Super Admin table, migration kept here, not ours)
+
+Status: BUILT. Migration `t5b1d7f9a263`, revises `s2e8b4d6f071`. A second line starts at the same revision (`t3a9c1e5b742` then `u4b0d2f6c853`, sections 19 and 20); `v6c2e8a0d374` (section 21) merges the two and is the single head of the chain. Applied status on each database: [TO CONFIRM]. The Super Admin application shares this database and the `alembic_version` table, so its migration is kept here unchanged to keep one chain; this application does not read or write the table.
+
+Usage: the Agent Config limits the Super Admin sets for each tenant in Studio Controls > Agent Config.
+
+What one row means: one tenant. No row means the defaults.
+
+Schema:
+- `tenant_id` UUID, primary key, foreign key to `tenants.id` ON DELETE RESTRICT.
+- `max_agents` integer, default 10, check 1 to 100: the most agents the tenant's admin can create.
+- `max_versions_per_agent` integer, default 5, check 1 to 50: the most versions one agent can have.
+- `created_at`, `updated_at` timestamptz, default now().
+
+Also: `ck_sa_audit_log_action` allows one new action, `agent_alloc_limits` (read from the live constraint, so no earlier action is lost).
+
+Additive only. No SaaS table is changed. Nothing in this application reads this table or enforces these limits (searched `backend/app` on 2026-12-03).
+
+Rollback: `alembic downgrade -1` drops the table (the limits are lost) and puts the old action check back as NOT VALID, so audit rows already written with `agent_alloc_limits` stay.
+
+## 19. Support tickets: additive changes to OUR ticket tables (migration from the Super Admin backend, kept here unchanged)
+
+Status: BUILT. Migration `t3a9c1e5b742`, revises `s2e8b4d6f071`. APPLIED to `voice_ai_db_develop` on 2026-12-03 (index row, with the checks made before and after). Other databases: [TO CONFIRM].
+
+Usage: the Super Admin now reads and answers the tickets that the tenant admin app raises in `support_tickets` and its three child tables (created by `d7a3b9e5c120`). This revision only adds; nothing is dropped.
+
+Added:
+- `support_tickets`: `deleted_at` timestamptz null (soft delete); `last_message_at` timestamptz null (time of the last message that is not an internal note); unique `uq_support_tickets_id_tenant` on (`id`, `tenant_id`); trigger `trg_support_tickets_touch` (BEFORE UPDATE, function `sa_support_touch_updated_at()`) sets `updated_at` on every update.
+- `support_ticket_comments`: `sender_type` varchar(16), default `'tenant'`, allowed `tenant` or `support`; `author_user_id` UUID null, foreign key to `users.id` ON DELETE SET NULL; foreign key (`ticket_id`, `tenant_id`) to the ticket ON DELETE CASCADE; trigger `trg_support_ticket_comments_bump` (AFTER INSERT, function `sa_support_comment_bump()`) sets `support_tickets.last_message_at` for a comment that is not an internal note.
+- `support_ticket_attachments`: foreign key (`ticket_id`, `tenant_id`) to the ticket ON DELETE CASCADE.
+- `support_ticket_events`: `actor_type` varchar(16), default `'tenant'`, allowed `tenant` or `support`; foreign key (`ticket_id`, `tenant_id`) to the ticket ON DELETE CASCADE.
+
+Risk to check before running on a database: the new (`ticket_id`, `tenant_id`) foreign keys fail if any existing comment, attachment or event has a `tenant_id` that differs from its ticket's [TO CONFIRM against live data].
+
+Rollback: `alembic downgrade -1` drops the constraints, triggers, functions and columns it added.
+
+## 20. sa_support_tickets becomes the Super Admin overlay on an admin ticket (Super Admin table, changed; migration kept here, not ours)
+
+Status: BUILT. Migration `u4b0d2f6c853`, revises `t3a9c1e5b742`. APPLIED to `voice_ai_db_develop` on 2026-12-03 (index row; `sa_support_tickets` held 0 rows). Other databases: [TO CONFIRM].
+
+Usage: the ticket itself lives in the admin tables (section 19). `sa_support_tickets` now holds only what the tenant must never see: one row per admin ticket.
+
+Safety: the upgrade stops with an error when `sa_support_tickets` holds any row (old shape, cannot be mapped). This is the one revision that loses data on downgrade: take a backup first.
+
+Dropped columns: `ticket_id` (and sequence `sa_support_ticket_seq`), `title`, `description`, `status`, `priority`, `date_created`, `live_chat`, `attachment_details`; their indexes and check constraints and the old primary key go too.
+
+Now: `support_ticket_id` UUID primary key (the admin ticket); `tenant_id` kept, with a foreign key (`support_ticket_id`, `tenant_id`) to `support_tickets` ON DELETE RESTRICT; `remarks` kept; `sa_assigned_to` varchar(320) null; `first_response_at` timestamptz null; `created_at`, `updated_at` timestamptz default now().
+
+Rollback: `alembic downgrade -1` rebuilds the old shape (also refuses when the table holds rows).
+
+## 21. Merge of the Agent Config revision and the support overlay line (Super Admin merge; migration kept here, not ours)
+
+Status: BUILT. Migration `v6c2e8a0d374`, revises `t5b1d7f9a263` and `u4b0d2f6c853`. This is the single head of the chain. The shared database already records it (found on 2026-12-03 from the backend start-up error "Can't locate revision identified by 'v6c2e8a0d374'"). Source: branch `dev_sourin` of the Super Admin repository, copied byte for byte.
+
+Why: `t5b1d7f9a263` and the line `t3a9c1e5b742` then `u4b0d2f6c853` both start at `s2e8b4d6f071`. With two heads `alembic upgrade head` refuses to run ("Multiple head revisions are present"). The backend container starts with `alembic upgrade head && uvicorn ...`, so a repository that does not hold the revision the database records cannot start: nginx answered 502.
+
+It changes no table, no row and no constraint. Upgrade and downgrade do nothing.
+
+History: on 2026-12-03 a merge of our own (`v5d2f4b8e176`) was pushed to `dev-parna` and `DEV-FINAL` before this file was found. It was removed the same day. No database ran it: the backend stopped on the missing `v6c2e8a0d374` before alembic could apply anything.
+
+## 22. call_usage and call_usage_items: stored per-call consumption (new tables), plus two new nullable columns
+
+Status: BUILT. Migration `w7d3f9b1c485`, revises `v6c2e8a0d374` (the single head before it). Code and tests pass. The migration SQL was generated in offline mode and reviewed. Deployed to dev by the `DEV-FINAL` push (`b34e1f9`, fixed by `aa0b780`), which runs `alembic upgrade head` when the container starts; the user reported it working on dev on 2026-12-04 [exact apply time and `alembic current` output TO CONFIRM]. Other databases: not applied. Rows are written for every call, whatever `CONSUMPTION_LOGGING_ENABLED` says (that switch controls the log lines only).
+
+Usage:
+- Keeps what each call consumed on LLM, STT and TTS so it can be queried per tenant, user, agent and contact. It stores the same numbers the `CALL_USAGE_*` log lines show (PRD.md 3.74), taken from LiveKit's own usage reports.
+- Raw units only: tokens, characters, seconds. No price and no credit is stored. The numbers are what LiveKit reported, so a provider may bill more (failed and cancelled requests).
+- Real calls and browser test calls are both stored. A test call has no Calls row, so its `call_id` is empty.
+- No contact name or phone, no transcript, no prompt and no key is stored. Nothing here needs encryption. The contact is only an id.
+- Written for every call, whatever `CONSUMPTION_LOGGING_ENABLED` says (that switch controls the log lines only). Written once at call end, in a worker thread, after the call is finalized. A failed save is logged (`CALL_USAGE_SAVE_FAILED`) and never touches the call. A worker killed mid-call loses that call's row.
+
+### 22a. call_usage (new table)
+
+What one row means: one call, real or test. Who started it, which agent and contact, when, and what the agent was set to use. It holds no usage numbers (those are in the items).
+
+Example: Ravi, from Acme Loans, places a call to Meena with the agent "Loan Reminder": tenant Acme Loans, user_id Ravi, started_by `user`, contact Meena, direction `outbound`.
+
+| Column | Type | Rules | Meaning |
+|---|---|---|---|
+| id | UUID | primary key, no default | The id the logs print as `call=...`. For a real call it equals `calls.id`. A test call has no Calls row, so this is its own id |
+| tenant_id | UUID | NOT NULL, FK tenants ON DELETE RESTRICT, indexed | The company |
+| user_id | UUID | FK users ON DELETE SET NULL, indexed | The logged-in person who started the call. Empty for inbound calls and when no person is known |
+| started_by | VARCHAR | NOT NULL, check: `user`, `external_user`, `system` | `user`: a logged-in person. `external_user`: an inbound caller, or a visitor on the public demo. `system`: no person known (an API key, or a row from before the creator was saved) |
+| call_id | UUID | FK calls ON DELETE SET NULL, indexed | The Calls page row. Empty for a test call |
+| contact_id | UUID | FK contacts ON DELETE SET NULL | Who was called. Id only |
+| agent_id | UUID | FK agents ON DELETE SET NULL, indexed | Which agent |
+| is_test | BOOLEAN | NOT NULL, default false | Browser test call or real call |
+| direction | VARCHAR | NOT NULL, check: `inbound`, `outbound`, `test` | |
+| started_at, ended_at | TIMESTAMPTZ | started_at NOT NULL | When the call began and when the worker finished it |
+| duration_sec | INTEGER | | ended_at minus started_at |
+| llm_primary, llm_fallback, stt_primary, stt_fallback, tts_primary, tts_fallback | VARCHAR | | What the agent was set to use when the call began (the configured ids) |
+| crosscheck_match | BOOLEAN | | Our totals equalled LiveKit's own running totals. Empty when that total was not available |
+| created_at | TIMESTAMPTZ | default now() | When the row was written |
+
+- Index (tenant_id, started_at) for "this tenant, this month".
+- Who is `user_id`: test call, the person who pressed Test (the public demo has none). Manual and Bulk calls, the person who placed them. Campaign calls, the campaign creator. Scheduled calls, the person who scheduled them. Inbound calls, nobody.
+
+### 22b. call_usage_items (new table)
+
+What one row means: one service, provider and model used in one call, with its totals. A call that fell back to a second LLM has two LLM rows.
+
+Example: `service=llm provider=OpenAI model=gpt-4o role=primary requests=8 input_tokens=14200 output_tokens=610`.
+
+| Column | Type | Rules | Meaning |
+|---|---|---|---|
+| id | UUID | primary key, default gen_random_uuid() | |
+| tenant_id | UUID | NOT NULL, FK tenants ON DELETE RESTRICT, indexed | Copied from the call, so tenant totals need no join |
+| call_usage_id | UUID | NOT NULL, FK call_usage ON DELETE CASCADE, indexed | The call |
+| service | VARCHAR | NOT NULL, check: `llm`, `stt`, `tts` | |
+| provider, model | VARCHAR | NOT NULL | Who actually served the requests, as LiveKit's report names them |
+| role | VARCHAR | NOT NULL, default `other`, check: `primary`, `fallback`, `other` | Best effort: matched against the instances the agent's session was built with. `other` when it matches neither (a router, an unknown name) [TO CONFIRM with a live fallback call] |
+| requests, cancelled | INTEGER | NOT NULL, default 0 | Reports counted, and how many were cancelled |
+| input_tokens, output_tokens | INTEGER | | LLM tokens. For STT and TTS only when the plugin reports them |
+| cached_tokens, cache_creation_tokens, reasoning_tokens | INTEGER | | LLM only. Part of the input served from the provider cache, cache writes, reasoning tokens |
+| audio_seconds | DOUBLE PRECISION | | STT audio sent or processed, and TTS audio made |
+| characters | INTEGER | | TTS only |
+| created_at | TIMESTAMPTZ | default now() | When the row was written, so "tenant, this month" needs no join |
+
+- Unique (call_usage_id, service, provider, model).
+- Index (tenant_id, created_at).
+- Empty means "not reported", never zero. For LLM, a `0` can still mean "not reported" for some providers (see PRD.md 3.74).
+- `started_by` is not copied here. "Tokens used by external users" joins to call_usage.
+
+### 22c. Two new nullable columns on existing tables
+
+| Table.column | Type | Rules | Meaning |
+|---|---|---|---|
+| calls.placed_by_user_id | UUID | nullable, FK users ON DELETE SET NULL (fk_calls_placed_by_user) | The logged-in person who placed an outbound call. Empty for inbound calls, API-key calls and rows from before this column. Read by the voice worker for call_usage.user_id |
+| scheduled_calls.scheduled_by_user_id | UUID | nullable, FK users ON DELETE SET NULL (fk_scheduled_calls_scheduled_by_user) | The logged-in person who scheduled or bulk-queued the call. Copied to calls.placed_by_user_id when the scheduler places it |
+
+Why not `created_by_user_id`: that name is reserved for the assignable root tables (`tests/test_tenant_schema.py` enforces it) and the tenant guard fills it in automatically. These two columns are filled explicitly. They do not change who may see a call.
+
+Existing rows keep NULL. Calls that come from rows older than this change therefore show `started_by = system` once their usage is stored.
+
+Rollback: `alembic downgrade -1` drops both tables and both columns. The stored usage is lost: take a backup first if it matters. No other table or row changes.
+
+## 23. sa_access_items and sa_tenant_access_caps (Super Admin tables; migrations kept here, READ by this application)
+
+Status: the tables exist on the shared database (read-only check on 2026-12-05: 26 active rows in `sa_access_items`, 10 rows in `sa_tenant_access_caps` for one company). The Super Admin backend owns them. This repository holds byte for byte copies of its migrations: `8121b65dfe16` (tenant AI defaults, section 24), `y9f5b1d3e607` (the two tables and the 11 first items) and `z0a6c2e4f718` (15 more items). Chain here: `w7d3f9b1c485`, `8121b65dfe16`, `y9f5b1d3e607`, `z0a6c2e4f718` (one head). Do not edit these files. No database change is made from here.
+
+What one row of `sa_access_items` means: one tab or one button of a sub-page that the Super Admin can set to View for a company. Columns: `id`, `key` (unique, for example `agent_studio.tools.action.new_tool`), `name`, `kind` (`tab` or `action`), `sub_page_id` (FK to `sub_pages.id`), `sort_order`, `is_active` (false = retired, ignored here), `created_at`. No `tenant_id`: shared by every company. The 26 keys are the 8 tabs and 3 buttons of Agents plus 15 more buttons (New Agent, Edit name and category, Delete agent; New tool, Edit tool, Delete tool, Test tool; New collection, Delete collection, Upload documents, Delete documents; New scenario, Build scenario, Delete scenario, Run suite).
+
+What one row of `sa_tenant_access_caps` means: the Super Admin lowered one sub-page (`sub_page_id`) or one item (`item_id`), exactly one of the two, to View for one company (`tenant_id`). A row means View. No row means Edit. `level` is always `view`. Unique (`tenant_id`, `sub_page_id`) and (`tenant_id`, `item_id`).
+
+Usage here: `app/services/access.py::company_caps` reads both tables (models `AccessItem`, `TenantAccessCap`) once per request. The lowest level on the chain page, sub-page, item applies, to the Admin and to every User. This application never inserts, updates or deletes a row. If the tables are missing, everything runs at Edit and one warning (`ACCESS_CAPS_TABLES_MISSING`) is logged.
+
+Found on 2026-12-05 (read only): the shared database's `alembic_version` is `x8e4a0c2d596f`. That file is now in this repository too (`x8e4a0c2d596f_drop_tenant_ai_defaults.py`, same bytes as the Super Admin copy, parent `z0a6c2e4f718`), so the chain has one head again: `w7d3f9b1c485`, `8121b65dfe16`, `y9f5b1d3e607`, `z0a6c2e4f718`, `x8e4a0c2d596f`. It drops the empty `tenant_ai_defaults` table (section 24). The database is recorded at the head, so `alembic upgrade head` from here should do nothing on it (expected from how Alembic reads a chain; not run, because nothing is run against the shared database from this repository). [TO CONFIRM] on a copy of the database before anyone relies on it.
+
+Grants (checked 2026-12-05): the role this application connects with has SELECT on `sa_tenant_page_access`, `sa_access_items` and `sa_tenant_access_caps`. It also has INSERT, UPDATE and DELETE on `sa_tenant_access_caps`, which this application does not need. Not changed.
+
+Rollback of the code: revert the commit. Rollback of the migrations is the Super Admin's: `alembic downgrade -1` on `z0a6c2e4f718` deletes its 15 rows; on `y9f5b1d3e607` it drops both tables.
+
+## 24. tenant_ai_defaults (migration `8121b65dfe16` copied here from the Super Admin repository; the table is not used by the code of this branch)
+
+Status: file copied byte for byte so the chain has one head. It creates `tenant_ai_defaults` (the LLM, STT and TTS default an Admin chose in Settings, Model and AI Preferences), parent `w7d3f9b1c485`. Applied status on each database: [TO CONFIRM]. Nothing in this branch reads or writes the table. Later revision `x8e4a0c2d596f` (added to this repository on 2026-12-05) drops the table and its index; it held 0 rows on the develop database. Downgrade of that revision creates it again, empty.

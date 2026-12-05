@@ -19,7 +19,8 @@ import {
   type AgentVersionSummary,
 } from "@/features/agent-studio/api/agents";
 import { AgentStatusDropdown, AgentStatusPill } from "@/features/agent-studio/components/badges";
-import { ReadOnlyScope, useCanEdit } from "@/lib/auth/use-access";
+import { ReadOnlyScope, VIEW_ONLY_TIP, useAccess } from "@/lib/auth/use-access";
+import { ACTION_CAP, AGENTS_SUB, TAB_CAP, cappedTabs, viewOnlyReason, withoutCappedFields } from "./tab-caps";
 import { BlueButton } from "@/features/agent-studio/components/agent-studio-shell";
 import { CategoryBadge, CategorySelect } from "@/features/agent-studio/components/category-picker";
 import { findCategory, tintStyles } from "@mock/agent-studio/categories";
@@ -78,7 +79,18 @@ export function AgentBuilder({
   const agentList = useAgentListToggle();
   const isCreate = mode === "create";
   // View access: the agent is shown read-only and nothing may write, run or publish.
-  const canEdit = useCanEdit("agent_studio.agents");
+  const access = useAccess();
+  const canEdit = access.canEdit(AGENTS_SUB);
+  // The platform can lower single tabs and buttons to View for the whole company (the Admin included). The server refuses the
+  // change too; this only decides what is shown and what is sent.
+  const lockedTabs = cappedTabs(access.caps);
+  const canTest = access.canEditItem(AGENTS_SUB, ACTION_CAP.test);
+  const canPublish = access.canEditItem(AGENTS_SUB, ACTION_CAP.publish);
+  // A revert rewrites every tab from the old version, so it is off while any tab is View only.
+  const canRevert = access.canEditItem(AGENTS_SUB, ACTION_CAP.revert) && lockedTabs.length === 0;
+  // Changing the name, category or client, and deleting the agent, are two more buttons the platform can lower to View.
+  const canEditDetails = access.canEditItem(AGENTS_SUB, ACTION_CAP.editDetails);
+  const canDelete = access.canEditItem(AGENTS_SUB, ACTION_CAP.deleteAgent);
   const [agent, setAgent] = useState<Agent>(initialAgent);
   // Last state the server confirmed. In create mode this starts as the pristine draft, so an
   // untouched builder is not considered dirty.
@@ -99,6 +111,7 @@ export function AgentBuilder({
   const editSnapshot = useRef<{ name: string; industry: string | null }>({ name: initialAgent.name, industry: initialAgent.industry });
 
   function startEditing() {
+    if (!canEditDetails && !isCreate) return;
     editSnapshot.current = { name: agent.name, industry: agent.industry };
     setNameEditing(true);
   }
@@ -171,19 +184,22 @@ export function AgentBuilder({
       setSaveError(null);
       try {
         if (isCreate) {
-          const created = await createAgent(toWritablePayload(agent));
+          const created = await createAgent(withoutCappedFields(toWritablePayload(agent), access.caps));
           setSavedAgent(created);
           setAgent(created);
           window.dispatchEvent(new Event("agents:changed"));
           // replace, not push, so Back doesn't land on the now-stale draft route.
           router.replace(`/agent-studio/agents/${created.id}`);
         } else {
-          const updated = await updateAgent(agent.id, toWritablePayload(agent));
+          const payload = withoutCappedFields(toWritablePayload(agent), access.caps);
+          // "Edit name and category" at View: the name, category and client are not sent at all, so a save of another setting cannot trip the lock.
+          if (!canEditDetails) for (const field of ["name", "client", "industry"] as const) delete (payload as Record<string, unknown>)[field];
+          const updated = await updateAgent(agent.id, payload);
           setSavedAgent(updated);
           window.dispatchEvent(new Event("agents:changed"));
         }
-      } catch {
-        setSaveError(t("agentStudio.builder.saveFailed", "Failed to save — check the connection and try again."));
+      } catch (err) {
+        setSaveError(viewOnlyReason(err) ?? t("agentStudio.builder.saveFailed", "Failed to save — check the connection and try again."));
       } finally {
         setSaving(false);
       }
@@ -217,8 +233,8 @@ export function AgentBuilder({
       await loadVersions(agent.id);
       setSelectedVersion(updated.liveVersion);
       setShowPublishModal(false);
-    } catch {
-      setPublishError(t("agentStudio.builder.createVersion.failed", "Failed to publish — check the connection and try again."));
+    } catch (err) {
+      setPublishError(viewOnlyReason(err) ?? t("agentStudio.builder.createVersion.failed", "Failed to publish — check the connection and try again."));
     } finally {
       setPublishing(false);
     }
@@ -233,8 +249,8 @@ export function AgentBuilder({
       setSavedAgent(reverted);
       await loadVersions(agent.id);
       setSelectedVersion(versionNumber);
-    } catch {
-      setSaveError(t("agentStudio.builder.revertFailed", "Failed to revert — check the connection and try again."));
+    } catch (err) {
+      setSaveError(viewOnlyReason(err) ?? t("agentStudio.builder.revertFailed", "Failed to revert — check the connection and try again."));
     } finally {
       setReverting(false);
     }
@@ -330,7 +346,7 @@ export function AgentBuilder({
             )}
             {/* Status is a server-side field, so it only applies once the agent exists. */}
             {onStatusChange && !isCreate &&
-              (canEdit ? <AgentStatusDropdown status={agent.status} onChange={onStatusChange} /> : <AgentStatusPill status={agent.status} />)}
+              (canEdit && canPublish ? <AgentStatusDropdown status={agent.status} onChange={onStatusChange} /> : <AgentStatusPill status={agent.status} />)}
           </div>
 
           {/* Category — a dropdown while editing, a coloured badge otherwise */}
@@ -350,7 +366,7 @@ export function AgentBuilder({
               onSelect={setSelectedVersion}
             />
           )}
-          {canEdit && (<>
+          {canTest && (
           <BlueButton
             variant="outline"
             className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px]"
@@ -366,7 +382,8 @@ export function AgentBuilder({
           >
             <Play size={15} /> {t("agentStudio.builder.testAgent.button", "Test Agent")}
           </BlueButton>
-          {isPublished ? (
+          )}
+          {canPublish && (isPublished ? (
             <BlueButton
               variant="danger"
               className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px]"
@@ -390,11 +407,14 @@ export function AgentBuilder({
             >
               <Rocket size={16} /> {t("agentStudio.builder.publishVersion", "Publish Agent")}
             </BlueButton>
-          )}
+          ))}
+          {canEdit && (
           <MoreMenu
             label={t("agentStudio.builder.moreOptions", "More options")}
             editLabel={t("agentStudio.builder.editDetails", "Edit")}
             onEdit={startEditing}
+            editDisabled={!isCreate && !canEditDetails}
+            deleteDisabled={!canDelete}
             deleteLabel={t("agentStudio.agents.list.rowActions.delete", "Delete agent")}
             onDelete={
               isCreate
@@ -411,7 +431,7 @@ export function AgentBuilder({
                   }
             }
           />
-          </>)}
+          )}
         </div>
       </div>
 
@@ -425,7 +445,7 @@ export function AgentBuilder({
               {selectedVersionSummary.notes || t("agentStudio.builder.versionNoNotes", "No notes for this version.")}
             </p>
           </div>
-          {canEdit && !selectedVersionSummary.isLive && (
+          {canRevert && !selectedVersionSummary.isLive && (
             <button
               onClick={() => handleRevert(selectedVersionSummary.versionNumber)}
               disabled={reverting}
@@ -454,13 +474,19 @@ export function AgentBuilder({
             )}
           >
             {t(internalTabKeys[tab], tab)}
+            {lockedTabs.includes(tab) && (
+              <span className="ml-1.5 rounded-full bg-ink/10 px-1.5 py-0.5 align-middle text-[9px] font-semibold uppercase tracking-wide text-ink-muted">
+                {t("agentStudio.builder.viewOnlyMark", "View only")}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
       {/* Inner content region — the scroll region for every tab, Basic Settings included (its prompt box keeps its own scrollbar for very long prompts) */}
       <div className="builder-scope scrollbar-thin min-h-0 flex-1 overflow-y-auto">
-        <ReadOnlyScope sub="agent_studio.agents">
+        {/* A tab the platform lowered to View is shown but every control in it is off (the server refuses a change as well). */}
+        <ReadOnlyScope sub={AGENTS_SUB} item={TAB_CAP[activeTab]}>
         {activeTab === "Basic Settings" && <BasicSettingsTab agent={agent} onChange={patchAgent} />}
         {activeTab === "Voice & Models" && <VoiceModelsTab agent={agent} onChange={patchAgent} />}
         {activeTab === "Tools" &&
@@ -487,7 +513,7 @@ export function AgentBuilder({
         </ReadOnlyScope>
       </div>
 
-      {canEdit && showPublishModal && (
+      {canPublish && showPublishModal && (
         <CreateVersionModal
           onCancel={() => {
             setShowPublishModal(false);
@@ -499,7 +525,7 @@ export function AgentBuilder({
         />
       )}
 
-      {canEdit && showTestAgent && <TestAgentModal agentId={agent.id} onClose={() => setShowTestAgent(false)} />}
+      {canTest && showTestAgent && <TestAgentModal agentId={agent.id} onClose={() => setShowTestAgent(false)} />}
     </div>
   );
 }
@@ -591,14 +617,19 @@ function MoreMenu({
   label,
   editLabel,
   onEdit,
+  editDisabled = false,
   deleteLabel,
   onDelete,
+  deleteDisabled = false,
 }: {
   label: string;
   editLabel: string;
   onEdit: () => void;
+  /** The platform lowered "Edit name and category" to View for the company: the entry stays, switched off, with a tooltip. */
+  editDisabled?: boolean;
   deleteLabel: string;
   onDelete?: () => void;
+  deleteDisabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const itemCls =
@@ -627,11 +658,13 @@ function MoreMenu({
               <button
                 type="button"
                 role="menuitem"
+                disabled={editDisabled}
+                title={editDisabled ? VIEW_ONLY_TIP : undefined}
                 onClick={() => {
                   setOpen(false);
                   onEdit();
                 }}
-                className={cn(itemCls, "text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600")}
+                className={cn(itemCls, "text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600", editDisabled && "cursor-not-allowed opacity-50")}
               >
                 <Pencil size={14} />
                 {editLabel}
@@ -642,11 +675,13 @@ function MoreMenu({
                 <button
                   type="button"
                   role="menuitem"
+                  disabled={deleteDisabled}
+                  title={deleteDisabled ? VIEW_ONLY_TIP : undefined}
                   onClick={() => {
                     setOpen(false);
                     onDelete();
                   }}
-                  className={cn(itemCls, "text-status-danger-text hover:bg-status-danger-bg")}
+                  className={cn(itemCls, "text-status-danger-text hover:bg-status-danger-bg", deleteDisabled && "cursor-not-allowed opacity-50")}
                 >
                   <Trash2 size={14} />
                   {deleteLabel}

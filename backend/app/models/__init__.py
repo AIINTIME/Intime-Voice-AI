@@ -7,6 +7,7 @@ from app.models.phone_number import PhoneNumber
 from app.models.tool import Tool
 from app.models.knowledge import KnowledgeBase, KnowledgeDocument, AgentKnowledgeBase
 from app.models.call import Call
+from app.models.call_usage import CallUsage, CallUsageItem
 from app.models.scheduled_call import ScheduledCall
 from app.models.agent_version import AgentVersion
 from app.models.playground_session import PlaygroundSession
@@ -59,6 +60,8 @@ __all__ = [
     "KnowledgeDocument",
     "AgentKnowledgeBase",
     "Call",
+    "CallUsage",
+    "CallUsageItem",
     "ScheduledCall",
     "AgentVersion",
     "PlaygroundSession",

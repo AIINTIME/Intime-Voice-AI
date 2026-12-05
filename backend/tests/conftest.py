@@ -97,6 +97,8 @@ def legacy_tenancy(monkeypatch):
         tenant_id=DEFAULT_TENANT_ID,
         is_admin=True,
         pages=frozenset(PAGE_KEYS),
+        caps=frozenset(),  # the platform has lowered no tab or button to View
+        is_view_only=lambda key: False,
     )
 
     for info in pkgutil.iter_modules(routers_pkg.__path__):

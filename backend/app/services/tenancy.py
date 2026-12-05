@@ -24,13 +24,29 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.tenant_guard import bind_session
-from app.models.catalogue import LEVEL_EDIT, LEVEL_VIEW, PAGE_KEYS, effective_levels, level_at_least
+from app.models.catalogue import CAP_ITEM_KEYS, CAP_ITEM_NAMES, LEVEL_EDIT, LEVEL_VIEW, PAGE_KEYS, effective_levels, level_at_least
 from app.models.tenant import Tenant
 from app.models.user import ROLE_ADMIN, User
 from app.services import access
+from app.services.access_audit import record_denied
 from app.services.auth import get_current_user
 
 NO_ACCESS = "Access not granted."
+
+# The stable codes of a refusal caused by the levels (the `code` next to `detail` in the 403 body). The text of `detail` can be
+# reworded; the screen and the tests rely on the code.
+CODE_VIEW_ONLY = "access_view_only"  # the page, sub-page, tab or button is at View: looking is allowed, changing is not
+CODE_MODULE_OFF = "access_module_off"  # the company does not have the page at all
+CODE_NOT_GRANTED = "access_not_granted"  # the company has it, but this person was not given it (an Admin gives a User access)
+
+
+class AccessError(HTTPException):
+    """A 403 caused by the access levels. It is an HTTPException, so every existing `except HTTPException` and test still works;
+    app/main.py answers it with {"detail": ..., "code": ...}."""
+
+    def __init__(self, detail: str, code: str):
+        super().__init__(status_code=403, detail=detail)
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -40,6 +56,15 @@ class Context:
     pages: frozenset[str]  # the page keys the caller may open (at least one sub-page at view)
     # What the caller may do, per sub-page AND per page: {key: "view" | "edit"}. A page's level is the best of its sub-pages.
     levels: Mapping[str, str] = field(default_factory=dict)
+    # The tabs and buttons the platform lowered to View for this company (keys from app/models/catalogue.py::CAP_ITEMS). It applies to
+    # everyone in the company, the Admin included. A sub-page at View is already in `levels`.
+    caps: frozenset[str] = frozenset()
+    # What the company has, per page and sub-page ({key: "view" | "edit"}), before anything an Admin gave this person. A key missing
+    # here means the page is off for the whole company (access_module_off).
+    company: Mapping[str, str] = field(default_factory=dict)
+    # The request's session and route, kept only to write the audit entry of a refusal (app/services/access_audit.py).
+    db: Any = field(default=None, repr=False, compare=False)
+    route: str = ""
 
     @property
     def tenant_id(self) -> uuid.UUID:
@@ -53,21 +78,43 @@ class Context:
         """True if the caller has at least `need` ("view" or "edit") on this page or sub-page. An Admin always does."""
         return level_at_least(self.levels.get(key), need)
 
+    def is_view_only(self, key: str) -> bool:
+        """True if the platform lowered this tab or button to View for the company."""
+        return key in self.caps
 
-def context_for_user(db: Session, user: User) -> Context:
+
+def context_for_user(db: Session, user: User, route: str = "") -> Context:
     """The tenancy Context for `user` on `db`, and binds `db` to their tenant. get_context is this for the signed-in
-    request; the outbound-call route uses it directly because it opens its own sessions."""
+    request; the outbound-call route uses it directly because it opens its own sessions. The company's levels and caps are read
+    once here and shared by everything below (one request, one read)."""
     tenant = db.get(Tenant, user.tenant_id)
     if tenant is None:  # cannot happen (get_current_user checked), but never guess
         raise HTTPException(status_code=401, detail="Not authenticated.")
     # From here on this request's session only sees, and only creates, records of this tenant (app/tenant_guard.py).
     bind_session(db, tenant.id, user.id)
-    levels = effective_levels(access.access_for(db, user))
-    return Context(user=user, tenant=tenant, pages=frozenset(k for k in PAGE_KEYS if k in levels), levels=levels)
+    all_caps = access.company_caps(db, tenant.id)
+    company = access.company_levels(db, tenant.id, caps=all_caps)
+    levels = effective_levels(access.access_for(db, user, company=company))
+    return Context(
+        user=user,
+        tenant=tenant,
+        pages=frozenset(k for k in PAGE_KEYS if k in levels),
+        levels=levels,
+        caps=frozenset(k for k in all_caps if k in CAP_ITEM_KEYS),
+        company=effective_levels(company),
+        db=db,
+        route=route,
+    )
 
 
-def get_context(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Context:
-    return context_for_user(db, user)
+def _route_label(request: Request) -> str:
+    """'DELETE /api/agents/{agent_id}': the method and the route template (never the real path, which holds ids)."""
+    route = request.scope.get("route")
+    return f"{request.method} {getattr(route, 'path', None) or request.url.path}"
+
+
+def get_context(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Context:
+    return context_for_user(db, user, route=_route_label(request))
 
 
 # ---- page and level checks ----------------------------------------------------------------------------------------------
@@ -118,10 +165,25 @@ def require_access(read: tuple[str, ...] | list[str], write: tuple[str, ...] | l
         need = level_needed(request)
         keys = read_keys if need == LEVEL_VIEW else write_keys
         if not any(ctx.allows(key, need) for key in keys):
-            raise HTTPException(status_code=403, detail=NO_ACCESS)
+            raise refusal(ctx, keys, need)
         return ctx
 
     return dependency
+
+
+def refusal(ctx: Context, keys, need: str) -> AccessError:
+    """The 403 for a person who does not have `need` on any of these pages or sub-pages, with its stable code, and the audit entry.
+    View only: the page is open but only at View, and the request changes something. Module off: the company does not have the
+    page. Otherwise the company has it and this person was not given it. The text stays "Access not granted." as before."""
+    keys = tuple(keys)
+    if need == LEVEL_EDIT and any(ctx.levels.get(key) == LEVEL_VIEW for key in keys):
+        code = CODE_VIEW_ONLY
+    elif not any(key in ctx.company for key in keys):
+        code = CODE_MODULE_OFF
+    else:
+        code = CODE_NOT_GRANTED
+    record_denied(ctx, keys[0] if keys else "unknown", code)
+    return AccessError(NO_ACCESS, code)
 
 
 def require_page(page_key: str):
@@ -134,6 +196,35 @@ def require_any_page(*page_keys: str):
     screens need (the agent list feeds the Telephony, Dashboard and Campaigns pages, for example). It still only
     returns what the caller may see: a User is never shown records that were not assigned to them."""
     return require_access(page_keys)
+
+
+def view_only_detail(keys) -> str:
+    """The message for a refused change to tabs or buttons the platform set to View: names them."""
+    names = [CAP_ITEM_NAMES.get(k, k) for k in sorted(keys)]
+    return f"{', '.join(names)} {'is' if len(names) == 1 else 'are'} set to View only for your organization."
+
+
+def require_item_edit(ctx: Context, *keys: str) -> None:
+    """403 if the platform lowered any of these tabs or buttons to View for the company. Call it in a route that changes or runs
+    what the item controls; the sub-page gate (`require_page`) has already checked the sub-page level."""
+    blocked = [k for k in keys if ctx.is_view_only(k)]
+    if blocked:
+        record_denied(ctx, sorted(blocked)[0], CODE_VIEW_ONLY)
+        raise AccessError(view_only_detail(blocked), CODE_VIEW_ONLY)
+
+
+def require_item(*keys: str):
+    """Dependency factory for one route: the same check as `require_item_edit`, put on the route as
+    `dependencies=[Depends(require_item(ACTION_NEW_TOOL))]`. It runs after the page gate of the router (a page that is off, or a
+    sub-page at View, answers first). `item_keys` is read by tests/test_agent_studio_item_caps.py, which fails if a key in the
+    catalogue has no route that checks it."""
+
+    def dependency(ctx: Context = Depends(get_context)) -> Context:
+        require_item_edit(ctx, *keys)
+        return ctx
+
+    dependency.item_keys = keys  # type: ignore[attr-defined]
+    return dependency
 
 
 def require_admin(ctx: Context = Depends(get_context)) -> Context:
@@ -150,7 +241,7 @@ def require_admin_page(*keys: str):
     def dependency(request: Request, ctx: Context = Depends(require_admin)) -> Context:
         need = level_needed(request)
         if not any(ctx.allows(key, need) for key in keys):
-            raise HTTPException(status_code=403, detail=NO_ACCESS)
+            raise refusal(ctx, keys, need)
         return ctx
 
     return dependency

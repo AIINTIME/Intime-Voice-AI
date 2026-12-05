@@ -19,6 +19,9 @@ class ScheduledCall(TenantMixin, Base):
     # slot) is queued the same way a Contact-based one is, but has no real Contact to point at.
     contact_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("contacts.id"), nullable=True)
     agent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("agents.id"), nullable=True)
+    # The logged-in person who scheduled (or bulk-queued) this call. Copied to calls.placed_by_user_id when the scheduler places it.
+    # Empty for rows from before this column and for API-key calls.
+    scheduled_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     phone: Mapped[str] = mapped_column(String, nullable=False)
     caller_name: Mapped[str | None] = mapped_column(String, nullable=True)
     caller_phone: Mapped[str | None] = mapped_column(String, nullable=True)

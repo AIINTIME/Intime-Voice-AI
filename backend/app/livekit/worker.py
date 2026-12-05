@@ -50,13 +50,14 @@ from app.livekit.agent_session import (
 )
 from app.livekit import greeting_audio
 from app.livekit.call_finalizer import finalize_livekit_call
+from app.livekit.call_usage_log import CallUsageLog, role_hints
 from app.livekit.llm_cache_stats import LlmCacheStats
 from app.models.agent import Agent as AgentModel
 from app.models.agent_routing_rule import AgentRoutingRule
 from app.models.call import Call
 from app.models.contact import Contact
 from app.models.phone_number import PhoneNumber
-from app.services import agent_versions, contact_pii
+from app.services import agent_versions, call_usage_store, contact_pii
 from app.services.livekit_dispatch import start_call_recording, stop_call_recording
 from app.services.prompt_context import get_agent_kb_collection_ids
 from app.services.s3_storage import recording_object_key as s3_recording_object_key
@@ -152,6 +153,35 @@ def _test_agent_id_from_job_metadata(metadata: str | None) -> uuid.UUID | None:
         return uuid.UUID(json.loads(metadata)["test_agent_id"])
     except (ValueError, KeyError, TypeError, json.JSONDecodeError):
         return None
+
+
+def _test_user_id_from_job_metadata(metadata: str | None) -> uuid.UUID | None:
+    """The logged-in person who started a browser test call: `test_user_id` in the same room dispatch metadata as `test_agent_id`
+    (app/routers/agents.py::build_test_call_token). Missing for the public landing-page demo, which has no logged-in person.
+    Only stored with the call's usage (call_usage.user_id), after the worker checks the person belongs to the call's company."""
+    if not metadata:
+        return None
+    try:
+        return uuid.UUID(json.loads(metadata)["test_user_id"])
+    except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+        return None
+
+
+def _finish_usage(usage_log: CallUsageLog, call_id: uuid.UUID, session) -> dict:
+    """End of a call: the rows to save and the cross-check against LiveKit's own total (`session` is None when setup failed early).
+    The CALL_USAGE final block (between two star banners) is printed only when the collector's log_lines is on
+    (CONSUMPTION_LOGGING_ENABLED); the rows are built either way, because the database save never depends on that switch."""
+    try:
+        session_usage = session.usage if session is not None else None  # LiveKit's own cumulative total
+    except Exception:
+        session_usage = None
+    if usage_log.log_lines:
+        for line in usage_log.final_lines(call_id, session_usage):
+            logger.info(line)
+    return {
+        "items": usage_log.rows(role_hints(session)),
+        "crosscheck_match": usage_log.crosscheck_match(session_usage),
+    }
 
 
 def _routing_rule_id_from_job_metadata(metadata: str | None) -> uuid.UUID | None:
@@ -427,6 +457,10 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         recording_egress_id: str | None = None
         recording_object_key: str | None = None
         cache_stats = None  # cached-token logging (app/livekit/llm_cache_stats.py), created below when switched on
+        usage_log = None  # per-call usage collector (app/livekit/call_usage_log.py), created below for EVERY call; the switch only decides the log lines
+        usage_started_at = datetime.now(timezone.utc)  # stored consumption (app/services/call_usage_store.py): when the call began
+        usage_snapshot: dict = {}  # the agent's configured providers, copied once at call start
+        usage_payload: dict | None = None  # the rows and cross-check, built at call end and saved after the call is finalized
         # Parallel call start (CALL_START_PARALLEL_ENABLED, off by default): recording starts in the background right away,
         # the greeting audio is prepared as soon as the agent exists, and the KB lookup reuses this call's DB session. Off, the
         # steps below run in their original order exactly as before.
@@ -445,7 +479,16 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             diag_t0 = time.monotonic()  # same clock origin as the call's events_log (attach_call_diagnostics starts it here)
             if settings.llm_cache_logging_enabled:
                 cache_stats = LlmCacheStats()
-            attach_call_diagnostics(session, call_id, events_log=None if is_test else events_log, cache_stats=cache_stats)
+            # Always on, phone calls and browser test calls alike: the totals are saved to the database at call end. The
+            # CALL_USAGE log lines (start, one per report, final block) are printed only when CONSUMPTION_LOGGING_ENABLED is on.
+            usage_log = CallUsageLog(log_lines=settings.consumption_logging_enabled)
+            if usage_log.log_lines:
+                with contextlib.suppress(Exception):
+                    logger.info(usage_log.start_line(call_id, direction, agent_row))
+            usage_snapshot = call_usage_store.usage_snapshot(agent_row)
+            attach_call_diagnostics(
+                session, call_id, events_log=None if is_test else events_log, cache_stats=cache_stats, usage_log=usage_log
+            )
             if parallel:
                 # Same session the call already holds: no second connection (a cold one costs a full new TLS + login).
                 kb_collection_ids = await asyncio.to_thread(get_agent_kb_collection_ids, agent_row.id, call_id, db)
@@ -648,6 +691,16 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                 if cache_stats is not None:
                     for line in cache_stats.summary_lines(call_id):
                         logger.info(line)
+            with contextlib.suppress(Exception):  # consumption: the log block (switch) and the rows to save (always); never affects the call
+                if usage_log is not None:
+                    live_session = None
+                    try:
+                        live_session = session  # unbound if setup failed early: then there is no session and no LiveKit total
+                    except NameError:
+                        pass
+                    # Built here, while the session is still alive. Saved below, after the call is finalized, so a slow database
+                    # can never hold up finalize_livekit_call (which frees the call slot).
+                    usage_payload = _finish_usage(usage_log, call_id, live_session)
             # Test sessions have no Call row (call_id is a local-only uuid4, never persisted) —
             # nothing to finalize. The real production Call lifecycle (duration, transcript,
             # disposition, post-call extraction) only applies to actual phone calls.
@@ -678,6 +731,25 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                 )
             else:
                 logger.info("[call=%s] LIVEKIT_TEST_CALL_ENDED agent=%s", call_id, agent_row.name)
+            if usage_payload is not None and usage_snapshot.get("tenant_id") is not None:  # consumption saved to the database: never raises, bounded wait, after finalize on purpose
+                with contextlib.suppress(Exception):
+                    await asyncio.wait_for(
+                        asyncio.to_thread(
+                            call_usage_store.save_call_usage,
+                            usage_id=call_id,
+                            tenant_id=usage_snapshot["tenant_id"],
+                            is_test=is_test,
+                            direction=direction,
+                            call_id=None if is_test else call_id,
+                            test_user_id=_test_user_id_from_job_metadata(ctx.job.metadata) if is_test else None,
+                            started_at=usage_started_at,
+                            ended_at=datetime.now(timezone.utc),
+                            agent_snapshot=usage_snapshot,
+                            items=usage_payload["items"],
+                            crosscheck_match=usage_payload["crosscheck_match"],
+                        ),
+                        timeout=10,
+                    )
             if recording_egress_id is not None:
                 with contextlib.suppress(Exception):
                     await stop_call_recording(recording_egress_id, call_id)

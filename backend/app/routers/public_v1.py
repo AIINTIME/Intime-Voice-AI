@@ -15,9 +15,12 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.agent import Agent
 from app.models.api_key import ApiKey
+from app.models.catalogue import ACTION_PUBLISH
 from app.schemas.base import CamelModel
+from app.services import access as access_service
 from app.services import api_calls, public_data
 from app.services.api_keys import require_scope
+from app.services.tenancy import view_only_detail
 
 router = APIRouter(prefix="/api/v1", tags=["public-api"])
 
@@ -145,6 +148,9 @@ def set_agent_status(agent_id: uuid.UUID, body: AgentStatusBody, db: Session = D
     agent = db.get(Agent, agent_id)
     if agent is None or agent.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Agent not found")
+    # Setting the status is Publish and Unpublish: the platform may have lowered it to View for this company (every way in is closed).
+    if ACTION_PUBLISH in access_service.company_item_caps(db, agent.tenant_id):
+        raise HTTPException(status_code=403, detail=view_only_detail([ACTION_PUBLISH]))
     agent.status = body.status
     db.commit()
     db.refresh(agent)

@@ -36,6 +36,7 @@ from app.dynamics import flags as dyn_flags, session_hooks as dyn_hooks
 from app.dynamics.controller import build_dynamics
 from app.dynamics.lexicon import make_lexicon_transform
 from app.livekit import expressive, kb_gate, provider_mapping, thinking_phrases, tts_normalizer
+from app.livekit.call_usage_log import CallUsageLog
 from app.livekit.llm_cache_stats import LlmCacheStats
 from app.models.agent import Agent as AgentModel
 from app.models.call import Call as CallModel
@@ -1657,6 +1658,7 @@ def attach_call_diagnostics(
     call_id: uuid.UUID,
     events_log: list[dict] | None = None,
     cache_stats: "LlmCacheStats | None" = None,
+    usage_log: "CallUsageLog | None" = None,
 ) -> None:
     """Logs LiveKit's own real per-stage timing and interruption-decision events for one call —
     the LiveKit-engine equivalent of the custom engine's TurnTiming (conversation_turn.py). Not
@@ -1733,6 +1735,16 @@ def attach_call_diagnostics(
         else:
             logger.info("[call=%s] LIVEKIT_METRIC %s %s", call_id, kind, m)
             data = {}
+        if usage_log is not None:
+            # Every LLM, STT and TTS usage report is added to the call's totals (saved to the database at call end). The
+            # CALL_USAGE_EVENT line is printed only when the collector's log_lines is on (CONSUMPTION_LOGGING_ENABLED). Additive: a
+            # failure here must never stop the existing metric handling.
+            try:
+                usage_line = usage_log.record(call_id, m)
+                if usage_line and usage_log.log_lines:
+                    logger.info(usage_line)
+            except Exception:
+                logger.exception("[call=%s] CALL_USAGE_FAILED", call_id)
         if events_log is not None:
             events_log.append(
                 {"id": _new_event_id(), "type": kind, "lane": "delay", "start": _elapsed(), "data": data}

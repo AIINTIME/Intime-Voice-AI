@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
+from app.models.catalogue import ACTION_DELETE_COLLECTION, ACTION_DELETE_DOCUMENTS, ACTION_NEW_COLLECTION, ACTION_UPLOAD_DOCUMENTS
 from app.models.knowledge import AgentKnowledgeBase, KnowledgeBase, KnowledgeDocument
 from app.providers.errors import ProviderNotConfigured
 from app.schemas.knowledge import (
@@ -24,7 +25,7 @@ from app.schemas.knowledge import (
 from app.services import storage, vector_store
 from app.services.chunking import chunk_text
 from app.services.kb_retrieval import search_collection
-from app.services.tenancy import Context, get_context, get_scoped, require_access, scope, stamp_new
+from app.services.tenancy import Context, get_context, get_scoped, require_access, require_item, scope, stamp_new
 from app.services.tenant_storage import TenantStorageError
 from app.services.text_extraction import UnreadableFile, UnsupportedFileType, extract_pages
 
@@ -95,7 +96,7 @@ def list_collections(client: str | None = None, db: Session = Depends(get_db), c
     return CollectionListResponse(collections=[_to_collection_out(db, c) for c in collections])
 
 
-@router.post("/collections", response_model=CollectionOut, status_code=201)
+@router.post("/collections", response_model=CollectionOut, status_code=201, dependencies=[Depends(require_item(ACTION_NEW_COLLECTION))])
 def create_collection(payload: CollectionCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     collection = stamp_new(ctx, KnowledgeBase(name=payload.name, client=payload.client))
     db.add(collection)
@@ -120,7 +121,7 @@ def get_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ctx:
     return CollectionDetailOut(**base.model_dump(), documents=[_to_document_out(d) for d in docs])
 
 
-@router.delete("/collections/{collection_id}", status_code=204)
+@router.delete("/collections/{collection_id}", status_code=204, dependencies=[Depends(require_item(ACTION_DELETE_COLLECTION))])
 def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
     if not collection:
@@ -159,7 +160,7 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), c
     return None
 
 
-@router.post("/collections/{collection_id}/documents", response_model=DocumentOut, status_code=201)
+@router.post("/collections/{collection_id}/documents", response_model=DocumentOut, status_code=201, dependencies=[Depends(require_item(ACTION_UPLOAD_DOCUMENTS))])
 async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...), db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Real upload → extract → chunk → embed pipeline (synchronous — Phase 1 has no background
     job queue, so this request blocks until indexing finishes or fails). Pinecone embeds the text
@@ -247,7 +248,7 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
     return _to_document_out(document)
 
 
-@router.delete("/documents/{document_id}", status_code=204)
+@router.delete("/documents/{document_id}", status_code=204, dependencies=[Depends(require_item(ACTION_DELETE_DOCUMENTS))])
 def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     document = get_scoped(db, KnowledgeDocument, document_id, ctx)
     if not document:

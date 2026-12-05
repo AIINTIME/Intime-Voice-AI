@@ -1,8 +1,9 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.config import settings
@@ -40,6 +41,7 @@ from app.routers import (
     users,
 )
 from app.mcp_server.server import mcp, mcp_app
+from app.services.tenancy import AccessError
 
 # Without this, every module's logging.getLogger("telephony")/("conversation_turn")/etc. call has
 # no handler attached — Python's default root logger sits at WARNING with no output configured,
@@ -63,6 +65,13 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="voiceops-backend", lifespan=lifespan)
+
+@app.exception_handler(AccessError)
+async def access_error_handler(request: Request, exc: AccessError) -> JSONResponse:
+    """A refusal caused by the access levels: the same 403 and `detail` as before, plus a stable `code` (access_view_only,
+    access_module_off or access_not_granted) so the screen and API clients do not depend on the wording. Nothing internal is returned."""
+    return JSONResponse(status_code=403, content={"detail": exc.detail, "code": exc.code}, headers=getattr(exc, "headers", None))
+
 
 app.add_middleware(
     CORSMiddleware,
