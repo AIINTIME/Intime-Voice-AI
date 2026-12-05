@@ -184,12 +184,14 @@ export function BasicSettingsTab({
         </label>
         <span className="bs-sep" aria-hidden="true" />
 
-        <label htmlFor="bs-main-prompt" className="whitespace-nowrap text-[13px] font-bold uppercase tracking-[0.02em] text-ink">
+        {/* Phone (max-sm): two lines after the language row. Line 1 is "Main Prompt" with the character count at the right (order-1, order-2);
+            line 2 is all ten tools in one row (order-3). Wider screens keep the single-row layout described above. */}
+        <label htmlFor="bs-main-prompt" className="whitespace-nowrap text-[13px] font-bold uppercase tracking-[0.02em] text-ink max-sm:order-1">
           {t("agentStudio.builder.tabs.basicSettings.mainPrompt", "Main Prompt")}
         </label>
         <span className="bs-sep" aria-hidden="true" />
 
-        <div className="bs-tools flex flex-wrap items-center">
+        <div className="bs-tools flex flex-wrap items-center max-sm:order-3 max-sm:w-full max-sm:flex-nowrap">
           {TOOLBAR.map(({ icon: Icon, title, action }) => (
             <button
               key={title}
@@ -198,13 +200,13 @@ export function BasicSettingsTab({
               aria-label={title}
               onMouseDown={(e) => e.preventDefault()} // keep the textarea selection alive
               onClick={() => applyMarkdown(action)}
-              className="bs-tool flex h-[30px] items-center justify-center rounded-lg max-sm:h-10 max-sm:w-10 text-[#345746] transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-500"
+              className="bs-tool flex h-[30px] items-center justify-center rounded-lg max-sm:h-9 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 text-[#345746] transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-500"
             >
               <Icon size={17} />
             </button>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-4">
+        <div className="ml-auto flex items-center gap-4 max-sm:order-2">
           <span className="bs-sep" aria-hidden="true" />
           <span className="whitespace-nowrap text-[13px] font-semibold text-[#577567]">
             {prompt.length} {t("agentStudio.builder.tabs.basicSettings.chars", "chars")}
