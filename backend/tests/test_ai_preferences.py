@@ -152,6 +152,10 @@ def env(monkeypatch):
     sr.sa_metadata.create_all(engine)
     maker = sessionmaker(bind=engine)
 
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "jwt_secret", "x" * 48)  # CI has no backend/.env, so settings.jwt_secret is None there
+
     with maker() as s:
         s.add(Tenant(id=A, name="Intime IT Services", slug="intime-it-services", status="active"))
         s.add(Tenant(id=B, name="Acme Corp", slug="acme-corp", status="active"))
