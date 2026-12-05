@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronsLeft, ChevronsRight, X } from "lucide-react";
+import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import { findActiveNavItem, navSections } from "@/config/nav";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -143,7 +143,7 @@ export function Sidebar() {
           aria-label={closeLabel}
           title={closeLabel}
         >
-          <X size={18} strokeWidth={2.2} />
+          <ChevronsLeft size={18} strokeWidth={2.2} />
         </button>
         <button
           type="button"
