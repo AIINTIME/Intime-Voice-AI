@@ -38,7 +38,7 @@ function RowMenu({ agent, onStatus, onDelete }: { agent: AgentRecord; onStatus: 
   }, [open]);
 
   const itemCls =
-    "flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600";
+    "flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600 max-md:min-h-10";
 
   return (
     <div className="relative shrink-0" ref={ref}>
@@ -48,7 +48,7 @@ function RowMenu({ agent, onStatus, onDelete }: { agent: AgentRecord; onStatus: 
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-[30px] w-[30px] items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70"
+        className="flex h-[30px] w-[30px] items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70 max-md:h-10 max-md:w-10"
       >
         <EllipsisVertical size={16} />
       </button>
@@ -94,7 +94,8 @@ function RowMenu({ agent, onStatus, onDelete }: { agent: AgentRecord; onStatus: 
   );
 }
 
-export function AgentListPanel() {
+/** `hiddenOnPhone`: on phones the list steps aside while an agent is open (one pane at a time). */
+export function AgentListPanel({ hiddenOnPhone = false }: { hiddenOnPhone?: boolean }) {
   const t = useT();
   const router = useRouter();
   const pathname = usePathname();
@@ -147,14 +148,17 @@ export function AgentListPanel() {
       aria-label={t("agentStudio.agents.list.panelTitle", "All Agents")}
       className={cn(
         "glass-card flex shrink-0 flex-col overflow-hidden transition-[width,padding,margin,opacity,visibility] duration-300 ease-out motion-reduce:transition-none",
+        // Phones: the list is full width and never collapsed (the hide toggle is a tablet and desktop control).
+        "max-md:w-full max-md:px-3.5 max-md:pb-3.5 max-md:pt-[18px]",
+        hiddenOnPhone && "max-md:hidden",
         // Collapsed: no width, no gap left behind, and out of the tab order. It stays mounted, so the search, filters and scroll position survive.
         collapsed
-          ? "invisible -mr-4 w-0 border-0 p-0 opacity-0 max-lg:w-0"
-          : "w-[348px] px-3.5 pb-3.5 pt-[18px] max-lg:w-[300px]"
+          ? "md:invisible md:-mr-4 md:w-0 md:border-0 md:p-0 md:opacity-0"
+          : "md:w-[300px] md:px-3.5 md:pb-3.5 md:pt-[18px] lg:w-[348px]"
       )}
     >
       {/* Fixed width, so the contents slide out of view instead of re-wrapping while the panel narrows. */}
-      <div className="flex min-h-0 w-[318px] flex-1 flex-col gap-3 max-lg:w-[270px]">
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-3 md:w-[270px] lg:w-[318px]">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-[17px] font-bold tracking-[-0.015em] text-ink">
             {t("agentStudio.agents.list.panelTitle", "All Agents")}
@@ -164,9 +168,10 @@ export function AgentListPanel() {
               href="/agent-studio/agents/new"
               aria-label={t("agentStudio.agents.list.newAgent", "New Agent")}
               title={t("agentStudio.agents.list.newAgent", "New Agent")}
-              className="flex h-9 w-9 items-center justify-center rounded-[11px] border border-white/35 bg-gradient-accent text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all hover:-translate-y-px hover:brightness-105 active:scale-95"
+              className="flex h-9 w-9 items-center justify-center rounded-[11px] border border-white/35 bg-gradient-accent text-white max-md:h-11 max-md:w-auto max-md:gap-1.5 max-md:px-4 max-md:text-[13.5px] max-md:font-semibold shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all hover:-translate-y-px hover:brightness-105 active:scale-95"
             >
               <Plus size={18} />
+              <span className="md:hidden">{t("agentStudio.agents.list.newAgent", "New Agent")}</span>
             </Link>
           </EditOnly>
         </div>
@@ -182,14 +187,14 @@ export function AgentListPanel() {
           />
         </label>
 
-        <div className="flex flex-nowrap gap-[5px]">
+        <div className="flex flex-nowrap gap-[5px] max-md:flex-wrap max-md:gap-2">
           {filters.map((f) => (
             <button
               key={f.key}
               type="button"
               onClick={() => setFilter(f.key)}
               className={cn(
-                "flex-none whitespace-nowrap rounded-full border px-[9px] py-[5px] text-xs transition-all duration-200 hover:-translate-y-px",
+                "flex-none whitespace-nowrap rounded-full border px-[9px] py-[5px] text-xs transition-all duration-200 hover:-translate-y-px max-md:min-h-10 max-md:px-3.5",
                 filter === f.key
                   ? "border-accent-violet-500 bg-accent-violet-500/10 font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.16)]"
                   : "border-accent-violet-500/25 bg-white/60 text-[#345746] hover:border-accent-violet-500"
@@ -205,7 +210,7 @@ export function AgentListPanel() {
             value={client}
             onChange={(e) => setClient(e.target.value)}
             aria-label={t("agentStudio.agents.list.allClients", "All Clients")}
-            className="glass-pill h-9 w-full appearance-none rounded-xl px-3 pr-8 text-xs font-medium text-[#345746] outline-none"
+            className="glass-pill h-9 w-full appearance-none rounded-xl px-3 pr-8 text-xs font-medium text-[#345746] outline-none max-md:h-11"
           >
             <option value="all">{t("agentStudio.agents.list.allClients", "All Clients")}</option>
             {clients.map((c) => (

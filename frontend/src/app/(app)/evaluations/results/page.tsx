@@ -71,7 +71,7 @@ export default function EvaluationResultsPage() {
         )}
       </ToolbarRow>
 
-      <ContentRegion className="p-6">
+      <ContentRegion className="p-4 sm:p-6">
         {loading ? (
           <PageLoader label={t("common.loading", "Loading…")} />
         ) : results.length === 0 ? (
@@ -120,7 +120,7 @@ export default function EvaluationResultsPage() {
         width="w-[560px]"
       >
         {drawerCall?.evaluationResult && (
-          <div className="flex flex-col gap-4 px-6 py-5">
+          <div className="flex flex-col gap-4 px-4 py-5 sm:px-6">
             {drawerCall.evaluationResult.criteria.map((c) => (
               <div key={c.criterionId} className="flex flex-col gap-1.5 border-b border-ink/10 pb-3 last:border-0">
                 <div className="flex items-center gap-2">

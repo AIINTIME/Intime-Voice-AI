@@ -7,7 +7,7 @@ import { priorityLabel, type TicketPriority } from "@mock/support/support";
 /** The four headline cards of the Support Tickets page. Each has its own layout, and every number is worked out from the tickets on screen.
  *  They are kept short so the list below shows five tickets at once. */
 
-const CARD = "relative flex h-[96px] min-w-[220px] flex-1 basis-[220px] items-center overflow-hidden rounded-[22px] shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]";
+const CARD = "relative flex h-[96px] min-w-[220px] flex-1 basis-[220px] max-sm:h-auto max-sm:min-h-[96px] max-sm:min-w-0 max-sm:py-3 items-center overflow-hidden rounded-[22px] shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]";
 const PRIORITIES: TicketPriority[] = ["urgent", "high", "medium", "low"];
 const PRIORITY_BAR: Record<TicketPriority, string> = { urgent: "#B42318", high: "#E5484D", medium: "#E0A100", low: "#4A83E8" };
 const percent = (part: number, whole: number) => (whole === 0 ? 0 : Math.round((part / whole) * 100));
@@ -52,10 +52,10 @@ export function PriorityCard({ tickets }: { tickets: TicketSummary[] }) {
         <Flag size={16} strokeWidth={2} className="text-[#4A83E8]" aria-hidden="true" />
         <p className="truncate text-[14px] font-medium text-ink">{t("support.tickets.kpi.priority", "Priority")}</p>
       </div>
-      <ul className="grid grid-cols-4 gap-2" aria-label={t("support.tickets.kpi.byPriority", "Tickets by priority")}>
+      <ul className="grid grid-cols-4 gap-2 max-sm:gap-1.5" aria-label={t("support.tickets.kpi.byPriority", "Tickets by priority")}>
         {PRIORITIES.map((p) => (
-          <li key={p} className="flex items-center gap-2 rounded-xl bg-white/80 px-2.5 py-1.5 shadow-[inset_0_0_0_1px_rgba(19,43,32,0.06)]">
-            <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: PRIORITY_BAR[p] }} aria-hidden="true" />
+          <li key={p} className="flex items-center gap-2 rounded-xl bg-white/80 px-2.5 py-1.5 max-sm:flex-col max-sm:items-start max-sm:gap-1 max-sm:px-2 shadow-[inset_0_0_0_1px_rgba(19,43,32,0.06)]">
+            <span className="h-8 w-1 shrink-0 rounded-full max-sm:h-1 max-sm:w-full" style={{ background: PRIORITY_BAR[p] }} aria-hidden="true" />
             <span className="min-w-0">
               <span className="block font-display text-[22px] font-bold leading-none text-ink">{tickets.filter((x) => x.priority === p).length}</span>
               <span className="block truncate text-[11.5px] text-ink-muted">{priorityLabel[p]}</span>

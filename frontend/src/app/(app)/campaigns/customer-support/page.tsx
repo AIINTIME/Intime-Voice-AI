@@ -290,7 +290,7 @@ export default function CustomerSupportPage() {
           </EditOnly>
         }
       />
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
+      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4 max-sm:px-3">
         <div className="flex flex-col gap-4">
           {notice && (
             <div role="status" className="flex items-center justify-between gap-3 rounded-2xl bg-[#DFF4E8] px-4 py-2.5 text-[13.5px] font-medium text-[#1B7A47]">
@@ -302,7 +302,7 @@ export default function CustomerSupportPage() {
           )}
 
           {/* Headline numbers */}
-          <div className="flex flex-wrap gap-4">
+          <div className="flex flex-wrap gap-4 max-sm:gap-3">
             <TotalCard tickets={tickets} />
             <PriorityCard tickets={tickets} />
             <InProgressCard tickets={tickets} />
@@ -311,8 +311,8 @@ export default function CustomerSupportPage() {
 
           {/* List */}
           <section aria-label={t("support.tickets.list", "Tickets")} className="min-w-0 rounded-[22px] bg-white/90 shadow-[0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
-            <div className="flex flex-wrap items-center gap-3 px-5 py-4">
-              <label className="flex h-11 min-w-[200px] flex-1 items-center gap-2.5 rounded-xl border border-[#BFD9CA] bg-white px-3.5 text-ink-muted transition-shadow focus-within:border-[#1E9E5A] focus-within:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]">
+            <div className="flex flex-wrap items-center gap-3 px-5 py-4 max-sm:grid max-sm:grid-cols-2 max-sm:gap-2.5 max-sm:px-3">
+              <label className="flex h-11 min-w-[200px] flex-1 items-center max-sm:col-span-2 max-sm:min-w-0 gap-2.5 rounded-xl border border-[#BFD9CA] bg-white px-3.5 text-ink-muted transition-shadow focus-within:border-[#1E9E5A] focus-within:shadow-[0_0_0_4px_rgba(30,158,90,0.12)]">
                 <Search size={17} aria-hidden="true" className="shrink-0" />
                 <input
                   type="search"
@@ -328,7 +328,7 @@ export default function CustomerSupportPage() {
                 value={status}
                 onChange={setStatus}
                 options={[{ value: "all", label: t("support.tickets.statusAll", "Status: All") }, ...STATUSES.map((s) => ({ value: s, label: statusLabel[s] }))]}
-                fixedWidth="w-[160px]"
+                fixedWidth="max-sm:w-full sm:w-[160px]" rootClassName="max-sm:min-w-0"
                 toneClass={filterTone}
               />
               <FilterSelect
@@ -336,7 +336,7 @@ export default function CustomerSupportPage() {
                 value={priority}
                 onChange={setPriority}
                 options={[{ value: "all", label: t("support.tickets.priorityAll", "Priority: All") }, ...PRIORITIES.map((p) => ({ value: p, label: priorityLabel[p] }))]}
-                fixedWidth="w-[160px]"
+                fixedWidth="max-sm:w-full sm:w-[160px]" rootClassName="max-sm:min-w-0"
                 toneClass={filterTone}
               />
               <FilterSelect
@@ -344,7 +344,7 @@ export default function CustomerSupportPage() {
                 value={category}
                 onChange={setCategory}
                 options={[{ value: "all", label: t("support.tickets.categoryAll", "Category: All") }, ...CATEGORIES.map((c) => ({ value: c, label: categoryLabel[c] }))]}
-                fixedWidth="w-[190px]"
+                fixedWidth="max-sm:w-full sm:w-[190px]" rootClassName="max-sm:col-span-2 max-sm:min-w-0"
                 toneClass={filterTone}
               />
               {clients.length > 0 && (
@@ -353,7 +353,7 @@ export default function CustomerSupportPage() {
                   value={client}
                   onChange={setClient}
                   options={[{ value: "all", label: t("support.tickets.clientAll", "Client: All") }, ...clients.map((c) => ({ value: c, label: c }))]}
-                  fixedWidth="w-[170px]"
+                  fixedWidth="max-sm:w-full sm:w-[170px]" rootClassName="max-sm:col-span-2 max-sm:min-w-0"
                   toneClass={filterTone}
                 />
               )}
@@ -366,23 +366,25 @@ export default function CustomerSupportPage() {
                   { value: "oldest", label: t("support.tickets.sort.oldest", "Oldest to Latest") },
                 ]}
                 icon={<ArrowUpDown size={16} className="text-[#1E9E5A]" aria-hidden="true" />}
-                fixedWidth="w-[205px]"
+                fixedWidth="max-sm:w-full sm:w-[205px]" rootClassName="max-sm:col-span-2 max-sm:min-w-0"
                 toneClass={filterTone}
               />
+              <div className="max-sm:col-span-2 max-sm:[&>div>div]:flex-1 max-sm:[&>div]:w-full">
               <DateRangePicker
                 label={t("support.tickets.range", "Date range")}
                 value={range}
                 onChange={setRange}
                 onRange={setDays}
                 defaultValue={NO_DATE}
-                className="!border-[#BFD9CA]"
+                className="!border-[#BFD9CA] max-sm:!w-full"
                 icon={<Calendar size={16} className="text-[#1E9E5A]" aria-hidden="true" />}
               />
+              </div>
             </div>
 
             {/* The header sits above the scroll area, so the scrollbar starts just below it. Its own invisible scrollbar keeps the columns lined up with the rows. */}
-            <div className="px-4 pb-4">
-              <div style={{ scrollbarColor: "transparent transparent" }} className="scrollbar-visible overflow-y-scroll overflow-x-hidden rounded-xl bg-[#F1F6F3] pr-2 [&::-webkit-scrollbar-thumb]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent">
+            <div className="px-4 pb-4 max-sm:px-3">
+              <div style={{ scrollbarColor: "transparent transparent" }} className="scrollbar-visible overflow-y-scroll overflow-x-hidden rounded-xl bg-[#F1F6F3] pr-2 max-md:hidden [&::-webkit-scrollbar-thumb]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent">
                 <table className="w-full table-fixed border-collapse text-[13.5px]">
                   <ColGroup />
                   <thead>
@@ -399,8 +401,41 @@ export default function CustomerSupportPage() {
                   </thead>
                 </table>
               </div>
-              <div ref={listRef} style={{ height: listHeight }} className="scrollbar-visible overflow-x-hidden overflow-y-scroll overscroll-contain pr-2">
-                <table className="w-full table-fixed border-collapse text-[13.5px]">
+              <div ref={listRef} style={{ height: listHeight }} className="scrollbar-visible overflow-x-hidden overflow-y-scroll overscroll-contain pr-2 max-md:!h-auto max-md:overflow-visible max-md:pr-0">
+                <ul className="flex list-none flex-col gap-2.5 md:hidden">
+                  {filtered.map((x) => {
+                    const unread = isUnread(x.id, x.updatedAt);
+                    return (
+                      <li key={x.id}>
+                        <button
+                          type="button"
+                          onClick={() => openTicket(x.id, x.updatedAt)}
+                          aria-label={`${t("support.tickets.view", "View")} ${ticketCode(x.number)}`}
+                          className="flex w-full min-w-0 flex-col gap-2 rounded-xl border border-[#EDF3EF] bg-white p-3 text-left transition-colors active:bg-[#F4FAF7]"
+                        >
+                          <span className="flex items-center gap-2">
+                            <span className="rounded-lg bg-[#DFF4E8] px-2.5 py-1 text-[12.5px] font-bold text-[#1B7A47]">#{ticketCode(x.number)}</span>
+                            {unread && <span aria-label={t("campaigns.customerSupport.table.updated", "Updated")} className="h-2 w-2 shrink-0 rounded-full bg-[#1E9E5A]" />}
+                            {x.commentCount > 0 && (
+                              <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-ink-muted">
+                                <MessageSquare size={11} aria-hidden="true" />
+                                {x.commentCount}
+                              </span>
+                            )}
+                            <span className="ml-auto text-[12px] text-ink-muted">{formatWhen(x.createdAt)}</span>
+                          </span>
+                          <span className="break-words text-[14px] font-semibold text-ink">{x.subject}</span>
+                          <span className="flex flex-wrap gap-1.5">
+                            <TicketStatusPill status={x.status} />
+                            <TicketPriorityPill priority={x.priority} />
+                            <TicketCategoryPill category={x.category} />
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <table className="hidden w-full table-fixed border-collapse text-[13.5px] md:table">
                   <ColGroup />
                   <tbody>
                     {filtered.map((x, i) => {

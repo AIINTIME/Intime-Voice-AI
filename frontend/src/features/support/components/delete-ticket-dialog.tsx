@@ -39,9 +39,9 @@ export function DeleteTicketDialog({
 
   return (
     <Portal>
-      <div role="alertdialog" aria-modal="true" aria-labelledby="delete-ticket-title" aria-describedby="delete-ticket-body" className="fixed inset-0 z-[70] flex items-center justify-center p-6">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="delete-ticket-title" aria-describedby="delete-ticket-body" className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6">
         <div className="absolute inset-0 bg-black/55" onClick={() => !busy && onCancel()} />
-        <div data-state="open" className="menu-pop relative z-10 w-full max-w-[420px] rounded-[28px] bg-white px-7 pb-6 pt-8 text-center shadow-[0_24px_60px_rgba(0,0,0,0.35)]">
+        <div data-state="open" className="menu-pop relative z-10 w-full max-w-[420px] rounded-[28px] bg-white px-5 pb-6 pt-8 sm:px-7 text-center shadow-[0_24px_60px_rgba(0,0,0,0.35)]">
           {/* A trash can inside two soft red rings, with a small warning mark. */}
           <div className="relative mx-auto mb-5 flex h-[104px] w-[104px] items-center justify-center rounded-full bg-[#FDECEA]" aria-hidden="true">
             <span className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-[#FAD4D0] text-[#B42318]">

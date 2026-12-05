@@ -284,6 +284,29 @@ export default function IntegrationsPage() {
   const headerRows = headers.map((h) => ({ key: h.key, value: h.value }));
   const kindLabel = (k: string) => (k === "webhook" ? t("integrations.page.kindWebhook", "Webhook") : (kinds.find((x) => x.kind === k)?.label ?? k));
 
+  /** The delivery log, test and delete buttons of one integration. `btn` sets the size: phones get a 44px target. */
+  const rowActions = (i: IntegrationRecord, btn: string) => (
+    <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+      <button onClick={() => openLog(i)} title={t("integrations.page.deliveries", "Delivery log")} aria-label={t("integrations.page.deliveries", "Delivery log")} className={cn(btn, "hover:bg-accent-blue-500/10 hover:text-accent-blue-600")}>
+        <History size={13} />
+      </button>
+      <EditOnly sub="integrations.main">
+        <button
+          onClick={() => handleTest(i.id)}
+          disabled={testingId === i.id}
+          title={t("integrations.page.test", "Send test event")}
+          aria-label={t("integrations.page.test", "Send test event")}
+          className={cn(btn, "hover:bg-accent-blue-500/10 hover:text-accent-blue-600")}
+        >
+          <RefreshCw size={13} className={testingId === i.id ? "animate-spin" : ""} />
+        </button>
+        <button onClick={() => handleDelete(i.id)} title={t("common.delete", "Delete")} aria-label={t("common.delete", "Delete")} className={cn(btn, "hover:bg-status-danger-bg hover:text-status-danger-text")}>
+          <Trash2 size={13} />
+        </button>
+      </EditOnly>
+    </div>
+  );
+
   return (
     <>
       <IntegrationsPageHeader
@@ -301,7 +324,7 @@ export default function IntegrationsPage() {
         </EditOnly>
       </ToolbarRow>
 
-      <ContentRegion className="p-6">
+      <ContentRegion className="p-4 sm:p-6">
         {loading ? (
           <PageLoader label={t("common.loading", "Loading…")} />
         ) : integrations.length === 0 ? (
@@ -312,7 +335,33 @@ export default function IntegrationsPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm">
+          <>
+          <ul className="flex list-none flex-col gap-3 md:hidden">
+            {integrations.map((i) => (
+              <li key={i.id} onClick={() => openEdit(i)} className="cursor-pointer rounded-2xl border border-ink/10 bg-white/70 p-3.5 shadow-neu-raised-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="flex min-w-0 flex-col items-start gap-1.5 text-sm font-semibold text-ink">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span
+                        className={cn("h-2 w-2 shrink-0 rounded-full", i.enabled ? "bg-status-success" : "bg-ink-muted")}
+                        title={i.enabled ? t("integrations.page.active", "Active") : t("integrations.page.paused", "Paused")}
+                      />
+                      <span className="min-w-0 break-words">{i.name}</span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-ink/5 px-2 py-0.5 text-[10.5px] font-semibold text-ink-muted">{kindLabel(i.kind)}</span>
+                  </span>
+                  <div className="-my-1.5 -mr-1.5 shrink-0">{rowActions(i, "flex h-11 w-11 items-center justify-center rounded-lg text-ink-muted")}</div>
+                </div>
+                <p className="mt-1.5 break-all font-mono text-xs text-ink-muted">{i.url}</p>
+                <p className="mt-1.5 break-words text-xs text-ink-muted">{i.agentNames.length > 0 ? i.agentNames.join(", ") : t("integrations.page.allAgents", "All Agents")}</p>
+                <p className="mt-1 text-xs text-ink-muted">{fmtDate(i.createdAt)}</p>
+                {testResult?.id === i.id && (
+                  <p className={`mt-1 text-xs ${testResult.ok ? "text-status-success-text" : "text-status-danger-text"}`}>{testResult.message}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm max-md:hidden">
             <table className="w-full table-fixed border-collapse text-sm">
               <thead>
                 <tr className="text-left text-xs font-semibold uppercase tracking-wide text-ink-muted [&>th]:bg-[#F0F3F2] [&>th]:px-4 [&>th]:py-3">
@@ -348,32 +397,7 @@ export default function IntegrationsPage() {
                     </td>
                     <td className="px-4 py-3 text-ink-muted">{fmtDate(i.createdAt)}</td>
                     <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          onClick={() => openLog(i)}
-                          title={t("integrations.page.deliveries", "Delivery log")}
-                          className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600"
-                        >
-                          <History size={13} />
-                        </button>
-                        <EditOnly sub="integrations.main">
-                          <button
-                            onClick={() => handleTest(i.id)}
-                            disabled={testingId === i.id}
-                            title={t("integrations.page.test", "Send test event")}
-                            className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600"
-                          >
-                            <RefreshCw size={13} className={testingId === i.id ? "animate-spin" : ""} />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(i.id)}
-                            title={t("common.delete", "Delete")}
-                            className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </EditOnly>
-                      </div>
+                      {rowActions(i, "rounded-lg p-1.5 text-ink-muted")}
                       {testResult?.id === i.id && (
                         <p className={`mt-1 text-xs ${testResult.ok ? "text-status-success-text" : "text-status-danger-text"}`}>
                           {testResult.message}
@@ -385,6 +409,7 @@ export default function IntegrationsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </ContentRegion>
 
@@ -403,7 +428,7 @@ export default function IntegrationsPage() {
           <>
             <button
               onClick={() => setEditing(null)}
-              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink"
+              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink max-sm:py-2.5"
             >
               {t("common.cancel", "Cancel")}
             </button>
@@ -550,14 +575,14 @@ export default function IntegrationsPage() {
                   <input
                     readOnly
                     value={secretVisible ? editingRecord.signingSecret : "•".repeat(24)}
-                    className={cn(inputCls, "flex-1 font-mono text-xs")}
+                    className={cn(inputCls, "min-w-0 flex-1 font-mono text-xs")}
                     onFocus={(e) => e.currentTarget.select()}
                   />
                   <button
                     type="button"
                     onClick={() => setSecretVisible((v) => !v)}
                     title={secretVisible ? t("integrations.page.hideSecret", "Hide") : t("integrations.page.revealSecret", "Reveal")}
-                    className="rounded-lg p-2 text-ink-muted hover:bg-ink/5"
+                    className="shrink-0 rounded-lg p-2 text-ink-muted hover:bg-ink/5 max-sm:p-3"
                   >
                     {secretVisible ? <EyeOff size={15} /> : <Eye size={15} />}
                   </button>
@@ -565,7 +590,7 @@ export default function IntegrationsPage() {
                     type="button"
                     onClick={() => copySecret(editingRecord.signingSecret ?? "")}
                     title={t("integrations.page.copySecret", "Copy")}
-                    className="rounded-lg p-2 text-ink-muted hover:bg-ink/5"
+                    className="shrink-0 rounded-lg p-2 text-ink-muted hover:bg-ink/5 max-sm:p-3"
                   >
                     {copied ? <Check size={15} className="text-status-success" /> : <Copy size={15} />}
                   </button>
@@ -594,13 +619,13 @@ export default function IntegrationsPage() {
           <button
             onClick={() => logFor && loadDeliveries(logFor)}
             title={t("integrations.page.refresh", "Refresh")}
-            className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink"
+            className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink max-sm:p-2.5"
           >
             <RefreshCw size={15} />
           </button>
         }
       >
-        <div className="px-6 py-4">
+        <div className="px-4 py-4 sm:px-6">
           {deliveries === null ? (
             <PageLoader label={t("common.loading", "Loading…")} />
           ) : deliveries.length === 0 ? (
@@ -611,8 +636,8 @@ export default function IntegrationsPage() {
             <ul className="flex flex-col gap-2.5">
               {deliveries.map((d) => (
                 <li key={d.id} className="rounded-2xl border border-white bg-white/60 p-3">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-ink">{d.eventType}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="break-all font-mono text-xs font-semibold text-ink">{d.eventType}</span>
                     <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", STATUS_STYLES[d.status])}>{d.status}</span>
                     <span className="ml-auto text-[11.5px] text-ink-muted">{fmtDate(d.createdAt)} UTC</span>
                     {d.status !== "success" && (
@@ -621,14 +646,14 @@ export default function IntegrationsPage() {
                         onClick={() => handleRetry(d.id)}
                         disabled={retryingId === d.id}
                         title={t("integrations.page.retry", "Retry now")}
-                        className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600 disabled:opacity-50"
+                        className="rounded-lg p-1.5 text-ink-muted hover:bg-accent-blue-500/10 hover:text-accent-blue-600 disabled:opacity-50 max-sm:p-3"
                       >
                         <RotateCcw size={13} className={retryingId === d.id ? "animate-spin" : ""} />
                       </button>
                       </EditOnly>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-ink-muted">
+                  <p className="mt-1 break-words text-xs text-ink-muted">
                     {t("integrations.page.attempts", "Attempts")}: {d.attempts}
                     {d.responseStatus ? ` · HTTP ${d.responseStatus}` : ""}
                     {d.status === "pending" && d.attempts > 0 ? ` · ${t("integrations.page.nextAttempt", "next try")} ${fmtDate(d.nextAttemptAt)} UTC` : ""}

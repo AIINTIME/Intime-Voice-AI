@@ -273,7 +273,12 @@ function SessionPanel({ persona, session, autoEval, onAutoEval }: { persona: Per
     return () => pending.forEach(clearTimeout);
   }, []);
   useEffect(() => {
-    listEnd.current?.scrollIntoView({ block: "nearest" });
+    const end = listEnd.current;
+    const list = end?.parentElement;
+    if (!end || !list) return;
+    // On a phone only the chat list scrolls, so opening a scenario does not throw the whole page down to the chat.
+    if (window.matchMedia("(min-width: 1024px)").matches) end.scrollIntoView({ block: "nearest" });
+    else list.scrollTop = list.scrollHeight;
   }, [messages]);
 
   const last = toSeconds(messages[messages.length - 1]?.time ?? "00:00");
@@ -670,7 +675,7 @@ export default function SimulationPage() {
         }
       />
 
-      <div className="simulation-page scrollbar-thin min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="simulation-page scrollbar-thin min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-4">
         <section className="card card-pad templates" ref={templatesRef}>
           <div className="card-head">
             <div>

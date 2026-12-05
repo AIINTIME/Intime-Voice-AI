@@ -47,7 +47,7 @@ export function SecurityTab() {
                 ) : (
                   <button
                     onClick={() => revoke(s.id)}
-                    className="text-xs font-medium text-status-danger-text hover:underline"
+                    className="text-xs font-medium text-status-danger-text hover:underline max-sm:-my-2 max-sm:px-2 max-sm:py-2.5"
                   >
                     {t("settings.security.revoke", "Revoke")}
                   </button>

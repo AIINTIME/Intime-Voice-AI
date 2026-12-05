@@ -387,6 +387,32 @@
   }
 }
 
+@media (max-width: 639px) {
+  .panelDescription,
+  .notice,
+  .fieldError {
+    font-size: 12px;
+    line-height: 17px;
+  }
+
+  .connectionStatus {
+    font-size: 11px;
+  }
+
+  .inputShell {
+    min-height: 44px;
+  }
+
+  .visibilityButton {
+    width: 44px;
+    min-height: 42px;
+  }
+
+  .actionButton {
+    min-height: 44px;
+  }
+}
+
 @keyframes panelEnter {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }

@@ -31,7 +31,7 @@ function SummaryCard({ icon: Icon, label, value, unit, foot, tint }: {
   icon: LucideIcon; label: string; value: string; unit: string; foot: string; tint: string;
 }) {
   return (
-    <div className={cn("glass-card flex items-center gap-4 bg-gradient-to-br p-5", tint)}>
+    <div className={cn("glass-card flex items-center gap-4 bg-gradient-to-br p-4 sm:p-5", tint)}>
       <span className="glass-tile flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
         <Icon size={22} strokeWidth={1.9} />
       </span>
@@ -52,7 +52,7 @@ function ProviderRow({ p, unitLabel }: { p: UsageProvider; unitLabel: string }) 
   const remaining = Math.max(0, p.allocation - p.used);
   const hot = pct >= 80;
   return (
-    <div className="grid grid-cols-1 items-center gap-x-8 gap-y-4 rounded-2xl border border-white bg-white/80 px-5 py-4 shadow-[0_4px_16px_rgba(41,123,85,0.06)] lg:grid-cols-[minmax(200px,260px)_1fr_auto]">
+    <div className="grid grid-cols-1 items-center gap-x-8 gap-y-4 rounded-2xl border border-white bg-white/80 px-4 py-4 shadow sm:px-5-[0_4px_16px_rgba(41,123,85,0.06)] lg:grid-cols-[minmax(200px,260px)_1fr_auto]">
       <div className="flex items-center gap-3.5">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white bg-white shadow-[0_4px_12px_rgba(41,123,85,0.1)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -122,11 +122,11 @@ export default function UsagePage() {
         }
       />
 
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-[18px]">
-        <div className="flex flex-col gap-5">
+      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-3 sm:p-[18px]">
+        <div className="flex flex-col gap-4 sm:gap-5">
           {/* Service switch */}
           <div className="w-full">
-            <div role="tablist" aria-label="Service" className="grid w-full grid-cols-3 gap-3">
+            <div role="tablist" aria-label="Service" className="grid w-full grid-cols-3 gap-2 sm:gap-3">
               {usageSections.map((s) => {
                 const Icon = SECTION_ICON[s.kind];
                 const on = s.kind === kind;
@@ -138,7 +138,7 @@ export default function UsagePage() {
                     aria-selected={on}
                     onClick={() => setKind(s.kind)}
                     className={cn(
-                      "flex h-12 items-center justify-center gap-2.5 rounded-2xl border px-4 text-[14px] font-semibold transition-all duration-200 ease-soft",
+                      "flex h-12 items-center justify-center gap-2 rounded-2xl border px-2 text-[14px] sm:gap-2.5 sm:px-4 font-semibold transition-all duration-200 ease-soft",
                       on
                         ? "border-white/35 bg-gradient-accent text-white shadow-[0_10px_22px_rgba(41,123,85,0.34),inset_0_1px_0_rgba(255,255,255,0.4)] [text-shadow:0_1px_1px_rgba(19,43,32,0.25)]"
                         : "border-white bg-white/70 text-ink shadow-[0_4px_12px_rgba(41,123,85,0.07)] hover:-translate-y-px hover:bg-white"
@@ -159,7 +159,7 @@ export default function UsagePage() {
           </section>
 
           {/* Provider list */}
-          <section className="glass-card flex h-[520px] flex-col p-5" aria-label={`${section.label} providers`}>
+          <section className="glass-card flex h-[520px] flex-col p-4 max-sm:h-auto sm:p-5" aria-label={`${section.label} providers`}>
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 pb-4">
               <div className="flex items-center gap-3.5">
                 <span className="glass-tile flex h-11 w-11 items-center justify-center rounded-2xl">
@@ -179,7 +179,7 @@ export default function UsagePage() {
               </div>
             </div>
 
-            <div className="scrollbar-thin -mr-2 mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-1 pr-2">
+            <div className="scrollbar-thin -mr-2 mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-1 pr-2 max-sm:overflow-visible">
               {section.providers.map((p) => (
                 <ProviderRow key={p.id} p={p} unitLabel={unit} />
               ))}

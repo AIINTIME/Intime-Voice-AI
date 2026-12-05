@@ -51,7 +51,7 @@ export function ConnectorsPluginsTab() {
             <SettingsTableCell align="right">
               <Link
                 href={c.manageHref}
-                className="inline-flex items-center gap-1 text-xs font-medium text-accent-deepblue-600 hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-accent-deepblue-600 hover:underline max-sm:-my-2 max-sm:py-2.5"
               >
                 {t("settings.connectorsPlugins.manage", "Manage")} <ArrowUpRight size={12} />
               </Link>

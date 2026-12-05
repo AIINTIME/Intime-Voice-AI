@@ -324,9 +324,11 @@ main.gap-24 > section[data-track-section="hero"] + .hha{margin-block-start:calc(
   .hha h2 span{white-space:normal}.hha-lead{font-size:15px;line-height:1.5}
   .hha-actions{gap:10px}.hha-button{height:47px;padding-inline:17px;font-size:13px;gap:9px}.hha-button svg{width:20px;height:20px}
   .hha-portrait{width:340px;height:325px}
-  .hha-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-radius:25px;gap:6px;padding:7px;background:#edf6ff99;border:1px solid #d7e9ff}
+  .hha-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:25px;gap:4px;padding:6px;background:#edf6ff99;border:1px solid #d7e9ff}
   .hha-tabs button::before{display:none}
-  .hha-tabs button{padding:0 8px;font-size:14px;gap:10px;min-height:44px}
+  /* all three tabs on one row: icon above the label so "By Language" fits even at 320px */
+  .hha-tabs button{flex-direction:column;padding:6px 2px;font-size:13px;gap:4px;min-height:58px;line-height:1.15;text-align:center;white-space:normal}
+  .hha-tabs button > svg{width:22px;height:22px}.hha .hha-tabs .hha-wave{width:24px;height:22px}
   .hha-cards{height:max(224px,var(--hha-card-lock,0px))}
   .hha-card{padding:18px;border-radius:18px}.hha-card-top{gap:15px}.hha-avatar{width:88px;height:88px}
   .hha-card h3{font-size:19px;margin-top:10px}.hha-card p{font-size:13px}.hha-card-bottom{margin-top:14px;gap:12px}
@@ -336,7 +338,7 @@ main.gap-24 > section[data-track-section="hero"] + .hha{margin-block-start:calc(
   .hha-actions{gap:8px}.hha-button{padding-inline:12px;font-size:12px;gap:7px}
   .hha-portrait{height:300px}
   .hha-card-top{gap:12px}.hha-avatar{width:72px;height:72px}.hha-card h3{font-size:17px}.hha-card p{font-size:12px}
-  .hha-tabs button{font-size:12px;gap:8px}.hha-demo-label{font-size:15px}
+  .hha-tabs button{font-size:12px;gap:4px}.hha-demo-label{font-size:15px}
 }
 /* Keep the two-line expert CTA and catalog introduction comfortable at each size. */
 @media (max-width:1399px){
@@ -356,8 +358,13 @@ main.gap-24 > section[data-track-section="hero"] + .hha{margin-block-start:calc(
   .hha-agents-intro .hha-wave{flex-basis:42px;width:42px;height:28px}
 }
 @media (max-width:540px){
-  .hha .hha-primary{width:min(100%,336px);gap:10px;padding:10px 16px}
+  /* full-width button so the sentence has room; the two short lines balance instead of leaving a lone word */
+  .hha .hha-primary{width:100%;gap:12px;padding:12px 18px;min-height:64px;justify-content:center}
   .hha-primary > svg{width:24px;height:24px}
-  .hha-cta-copy{font-size:13px}.hha-cta-copy strong{font-size:18px}
+  /* the whole sentence on one line: the type scales with the screen (13.5px at most), and only wraps on very narrow phones */
+  .hha-cta-copy{font-size:clamp(11px,calc((100vw - 112px) / 23.8),13.5px);gap:3px;width:max-content;max-width:100%}
+  .hha-cta-copy > span{white-space:nowrap}.hha-cta-copy strong{font-size:19px}
 }
 @media (prefers-reduced-motion:reduce){.hha-card.is-calling .hha-wave rect,.hha-agents-intro .hha-wave rect{animation:none}.hha button,.hha a{transition:none}.hha-badge-orb,.hha-badge-orb::before{animation:none}.hha-card,.hha-tab-pill,.hha-page,.hha-hero-orb,.hha-hero-stage,.hha-fx,.hha-call-icon,.hha-call-end{transition:none}.hha-fx *{animation:none !important}}
+/* very narrow phones: the sentence may wrap onto two balanced lines rather than shrink below 11px */
+@media (max-width:349px){.hha-cta-copy{width:auto;flex:0 1 auto;min-width:0}.hha-cta-copy > span{white-space:normal;text-wrap:balance}}

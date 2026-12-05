@@ -118,10 +118,10 @@ export default function ApiKeysPage() {
     <>
       <DevelopersPageHeader />
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 max-md:overflow-y-auto max-sm:p-3">
         {/* ---- filters ---- */}
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <label className="glass-pill flex h-11 min-w-[260px] max-w-[560px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
+          <label className="glass-pill flex h-11 min-w-[260px] max-w-[560px] flex-1 max-sm:min-w-0 max-sm:basis-full items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
             <Search size={16} />
             <input
               value={search}
@@ -131,31 +131,31 @@ export default function ApiKeysPage() {
               className="min-w-0 flex-1 bg-transparent text-[13.5px] text-ink outline-none placeholder:text-ink-muted"
             />
           </label>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-3 max-sm:ml-0 max-sm:w-full max-sm:flex-wrap">
             <GlassSelect
               ariaLabel={t("developers.apiKeys.table.status", "Status")}
               value={statusFilter}
               onChange={setStatusFilter}
-              className="w-[170px]"
+              className="max-sm:min-w-[130px] max-sm:flex-1 sm:w-[170px]"
               options={[
                 { value: "all", label: t("developers.apiKeys.allStatuses", "All Statuses") },
                 { value: "active", label: t("developers.apiKeys.status.active", "Active") },
                 { value: "revoked", label: t("developers.apiKeys.status.revoked", "Revoked") },
               ]}
             />
-            <button type="button" onClick={() => setGenerateOpen(true)} className={cn(headerPrimaryButtonCls, "h-11 px-5 text-[13.5px]")}>
+            <button type="button" onClick={() => setGenerateOpen(true)} className={cn(headerPrimaryButtonCls, "h-11 px-5 text-[13.5px] max-sm:flex-1 max-sm:justify-center")}>
               <Plus size={16} /> {t("developers.apiKeys.generateNewKey", "Generate New Key")}
             </button>
           </div>
         </div>
 
         {/* ---- table ---- */}
-        <section className="glass-card flex min-h-0 flex-1 flex-col overflow-hidden">
+        <section className="glass-card flex min-h-0 flex-1 flex-col overflow-hidden max-md:flex-none">
          {/* header + rows share one horizontal scroller so the columns stay aligned */}
-         <div className="scrollbar-thin flex min-h-0 flex-1 overflow-x-auto">
-          <div className="flex min-h-0 min-w-[1080px] flex-1 flex-col">
+         <div className="scrollbar-thin flex min-h-0 flex-1 overflow-x-auto max-md:flex-none">
+          <div className="flex min-h-0 flex-1 flex-col md:min-w-[1080px] max-md:flex-none max-md:min-w-0 max-md:w-full">
           <div
-            className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#345746]"
+            className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#345746] max-md:hidden"
             style={{ gridTemplateColumns: COLS }}
           >
             <span>{t("developers.apiKeys.table.name", "Name")}</span>
@@ -167,7 +167,7 @@ export default function ApiKeysPage() {
             <span className="text-right">{t("developers.apiKeys.table.actions", "Actions")}</span>
           </div>
 
-          <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+          <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto max-md:flex-none max-md:overflow-visible">
             {loading ? (
               <PageLoader label={t("common.loading", "Loading…")} />
             ) : loadError ? (
@@ -187,14 +187,14 @@ export default function ApiKeysPage() {
               filtered.map((k) => (
                 <div
                   key={k.id}
-                  className="grid items-center gap-3 border-b border-accent-violet-500/[0.07] px-5 py-4 transition-colors last:border-b-0 hover:bg-white/55"
-                  style={{ gridTemplateColumns: COLS }}
+                  className="relative grid items-center gap-3 border-b border-accent-violet-500/[0.07] px-5 py-4 transition-colors max-md:grid-cols-2 max-md:gap-y-3 max-sm:px-4 md:[grid-template-columns:var(--cols)] last:border-b-0 hover:bg-white/55"
+                  style={{ "--cols": COLS } as React.CSSProperties}
                 >
-                  <span className="truncate text-[14.5px] font-bold text-ink" title={k.name}>
+                  <span className="truncate text-[14.5px] font-bold text-ink max-md:col-span-2 max-md:pr-12" title={k.name}>
                     {k.name}
                   </span>
-                  <CodeBlock value={k.keyPrefix} masked={`${k.keyPrefix}········`} />
-                  <div className="flex flex-wrap gap-1.5">
+                  <CodeBlock value={k.keyPrefix} masked={`${k.keyPrefix}········`} className="max-md:col-span-2" />
+                  <div className="flex flex-wrap gap-1.5 max-md:col-span-2">
                     {k.scopes.map((s) => (
                       <ScopeChip key={s}>{s}</ScopeChip>
                     ))}
@@ -216,7 +216,7 @@ export default function ApiKeysPage() {
                       </>
                     )}
                   </div>
-                  <div>
+                  <div className="max-md:col-span-2">
                     <span
                       className={cn(
                         "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold",
@@ -229,7 +229,7 @@ export default function ApiKeysPage() {
                       {k.status === "active" ? t("developers.apiKeys.status.active", "Active") : t("developers.apiKeys.status.revoked", "Revoked")}
                     </span>
                   </div>
-                  <div className="flex justify-end">
+                  <div className="flex justify-end max-md:absolute max-md:right-3 max-md:top-3">
                     <PopoverMenu
                       align="right"
                       panelClassName="w-48"

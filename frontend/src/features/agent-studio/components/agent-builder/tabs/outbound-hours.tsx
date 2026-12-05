@@ -111,8 +111,8 @@ export function OutboundHoursSection({
               {DAYS.map(({ key, label }) => {
                 const entry = hours.find((h) => h.day === key) ?? { day: key, enabled: false, start: "09:00", end: "18:00" };
                 return (
-                  <div key={key} className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-2">
-                    <label className="flex w-32 cursor-pointer items-center gap-2 text-sm text-ink">
+                  <div key={key} className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-2 max-sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] max-sm:rounded-xl max-sm:bg-white/40 max-sm:p-2">
+                    <label className="flex w-32 cursor-pointer items-center gap-2 text-sm text-ink max-sm:col-span-3 max-sm:min-h-10 max-sm:w-auto">
                       <input
                         type="checkbox"
                         checked={entry.enabled}
@@ -126,7 +126,7 @@ export function OutboundHoursSection({
                       value={entry.start}
                       disabled={!entry.enabled}
                       onChange={(e) => updateDay(key, { start: e.target.value })}
-                      className="px-3 py-1.5 font-mono text-xs text-ink outline-none disabled:opacity-40 rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
+                      className="min-w-0 px-3 py-1.5 font-mono text-xs text-ink outline-none max-sm:min-h-10 disabled:opacity-40 rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
                     />
                     <span className="text-xs text-ink-muted">
                       {t("agentStudio.builder.tabs.outboundHours.to", "to")}
@@ -136,7 +136,7 @@ export function OutboundHoursSection({
                       value={entry.end}
                       disabled={!entry.enabled}
                       onChange={(e) => updateDay(key, { end: e.target.value })}
-                      className="px-3 py-1.5 font-mono text-xs text-ink outline-none disabled:opacity-40 rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
+                      className="min-w-0 px-3 py-1.5 font-mono text-xs text-ink outline-none max-sm:min-h-10 disabled:opacity-40 rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
                     />
                   </div>
                 );

@@ -151,7 +151,7 @@ export function DateRangePicker({ value, onChange, onRange, label, icon, classNa
         aria-expanded={open}
         aria-controls={popId}
         onClick={toggle}
-        className={cn("glass-pill flex h-11 w-fit min-w-[240px] items-center justify-center gap-2.5 rounded-full px-4 text-[14px] font-medium text-ink", className)}
+        className={cn("glass-pill flex h-11 w-fit min-w-[240px] max-w-full items-center justify-center gap-2.5 rounded-full px-4 text-[14px] font-medium text-ink", className)}
       >
         {icon}
         <span className="whitespace-nowrap text-left" title={value}>{value}</span>
@@ -165,7 +165,7 @@ export function DateRangePicker({ value, onChange, onRange, label, icon, classNa
           data-state={open ? "open" : "closed"}
           role="dialog"
           aria-label={label}
-          className="menu-pop absolute right-0 top-[calc(100%+8px)] z-50 w-[330px] max-w-[calc(100vw-48px)] rounded-2xl border border-white/10 bg-[#121614] p-3 text-white shadow-[0_18px_44px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.08)]"
+          className="menu-pop absolute right-0 top-[calc(100%+8px)] z-50 w-[330px] max-w-[calc(100vw-48px)] max-sm:fixed max-sm:inset-x-3 max-sm:top-auto max-sm:mt-2 max-sm:w-auto max-sm:max-w-none rounded-2xl border border-white/10 bg-[#121614] p-3 text-white shadow-[0_18px_44px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.08)]"
         >
           <div role="tablist" aria-label={label} className="mb-3 flex gap-1 rounded-full bg-white/10 p-1">
             {tab("range", "Range")}

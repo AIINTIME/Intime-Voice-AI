@@ -96,7 +96,7 @@ export function TransferForm({
             type="button"
             onClick={onCancel}
             aria-label={t("common.cancel", "Cancel")}
-            className="rounded-lg p-1 text-ink-muted hover:bg-ink/5 hover:text-ink"
+            className="shrink-0 rounded-lg p-1 text-ink-muted hover:bg-ink/5 hover:text-ink max-sm:-m-2 max-sm:p-3"
           >
             <X size={18} />
           </button>
@@ -147,13 +147,13 @@ export function TransferForm({
 
             {draft.destinationMode === "static" && (
               <>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <input
                     value={draft.phoneNumber}
                     onChange={(e) => patch({ phoneNumber: e.target.value })}
                     onBlur={() => draft.phoneFormat === "e164" && patch({ phoneNumber: toE164(draft.phoneNumber) })}
                     placeholder="+15551234567"
-                    className={`min-w-0 flex-1 font-mono ${INPUT_CLS}`}
+                    className={`min-w-0 font-mono sm:flex-1 ${INPUT_CLS}`}
                   />
                   <LabeledSelect
                     value={draft.phoneFormat}
@@ -253,7 +253,7 @@ export function TransferForm({
         </div>
       </div>
 
-      <div className="mt-5 flex items-center justify-end gap-2">
+      <div className="mt-5 flex items-center justify-end gap-2 max-sm:flex-wrap max-sm:[&>button]:min-h-11 max-sm:[&>button]:flex-1">
         <button
           type="button"
           onClick={onCancel}

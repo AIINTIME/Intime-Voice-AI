@@ -67,7 +67,8 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative h-7 w-[52px] shrink-0 overflow-hidden rounded-full border transition-colors duration-200 disabled:opacity-60",
+        // On phones the hit area grows to 44px tall with an invisible layer.
+        "relative h-7 w-[52px] shrink-0 overflow-hidden rounded-full border transition-colors duration-200 disabled:opacity-60 max-sm:overflow-visible max-sm:before:absolute max-sm:before:-inset-y-2 max-sm:before:inset-x-0 max-sm:before:content-['']",
         checked ? "border-transparent bg-gradient-accent shadow-[0_6px_16px_rgba(41,123,85,0.3)]" : "border-accent-violet-500/20 bg-ink/10"
       )}
     >
@@ -93,7 +94,7 @@ export const primaryButtonCls =
   "flex h-11 items-center justify-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50";
 
 export const rowIconButtonCls =
-  "flex h-9 w-9 items-center justify-center rounded-[11px] border transition-colors";
+  "flex h-9 w-9 items-center justify-center rounded-[11px] border transition-colors max-md:h-10 max-md:w-10";
 
 /* ---------- form fields ---------- */
 
@@ -270,35 +271,35 @@ export function GlassDialog({
   return (
     <Portal>
       {/* centred over the page content (to the right of the sidebar) */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 sm:p-6 lg:pl-[272px]">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3 sm:p-6 lg:pl-[272px]">
         <div className="absolute inset-0" onClick={onClose} />
         <div
           role="dialog"
           aria-modal="true"
           className={cn(
-            "relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl",
+            "relative flex max-h-[92vh] max-sm:max-h-[92dvh] w-full flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl",
             width
           )}
         >
-          <div className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-4">
-            <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(145deg,#2caf6f,#297b55)] text-white shadow-[0_12px_24px_rgba(41,123,85,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]">
+          <div className="flex shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3.5 sm:gap-4 sm:px-6 sm:py-4">
+            <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl max-sm:h-11 max-sm:w-11 bg-[linear-gradient(145deg,#2caf6f,#297b55)] text-white shadow-[0_12px_24px_rgba(41,123,85,0.32),inset_0_1px_0_rgba(255,255,255,0.5)]">
               <Icon size={24} />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="font-display text-[21px] font-bold tracking-[-0.02em] text-ink">{title}</h2>
-              {subtitle && <p className="text-[13.5px] text-ink-muted">{subtitle}</p>}
+              <h2 className="break-words font-display text-[21px] font-bold tracking-[-0.02em] text-ink max-sm:text-[19px]">{title}</h2>
+              {subtitle && <p className="break-words text-[13.5px] text-ink-muted">{subtitle}</p>}
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label={t("common.close", "Close")}
-              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70 max-sm:h-10 max-sm:w-10"
             >
               <X size={20} />
             </button>
           </div>
-          {children && <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">{children}</div>}
-          {footer && <div className="flex shrink-0 items-center justify-end gap-3 border-t border-accent-violet-500/10 px-6 py-4">{footer}</div>}
+          {children && <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>}
+          {footer && <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-accent-violet-500/10 px-4 py-3.5 sm:px-6 sm:py-4">{footer}</div>}
         </div>
       </div>
     </Portal>
@@ -323,7 +324,7 @@ export function DialogFooter({
   const t = useT();
   return (
     <>
-      <button type="button" onClick={onCancel} className={glassButtonCls}>
+      <button type="button" onClick={onCancel} className={cn(glassButtonCls, "max-sm:flex-1")}>
         {t("common.cancel", "Cancel")}
       </button>
       <button
@@ -332,8 +333,8 @@ export function DialogFooter({
         disabled={saving || disabled}
         className={
           danger
-            ? "flex h-11 items-center justify-center gap-2 rounded-[14px] border border-white/30 bg-[linear-gradient(145deg,#f87171,#dc2626)] px-5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(220,38,38,0.32),inset_0_1px_0_rgba(255,255,255,0.4)] transition-all hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
-            : primaryButtonCls
+            ? "flex h-11 items-center justify-center gap-2 rounded-[14px] max-sm:flex-1 border border-white/30 bg-[linear-gradient(145deg,#f87171,#dc2626)] px-5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(220,38,38,0.32),inset_0_1px_0_rgba(255,255,255,0.4)] transition-all hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
+            : cn(primaryButtonCls, "max-sm:flex-1")
         }
       >
         {saving && <Loader2 size={15} className="animate-spin" />}

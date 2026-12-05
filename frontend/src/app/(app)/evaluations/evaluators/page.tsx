@@ -92,7 +92,7 @@ export default function EvaluatorsPage() {
         </EditOnly>
       </ToolbarRow>
 
-      <ContentRegion className="p-6">
+      <ContentRegion className="p-4 sm:p-6">
         {loading ? (
           <PageLoader label={t("common.loading", "Loading…")} />
         ) : evaluators.length === 0 ? (
@@ -114,7 +114,7 @@ export default function EvaluatorsPage() {
                         ev.stopPropagation();
                         handleDelete(e.id);
                       }}
-                      className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text"
+                      className="flex shrink-0 items-center justify-center rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text max-sm:-m-2 max-sm:h-11 max-sm:w-11"
                     >
                       <Trash2 size={13} />
                     </button>
@@ -144,7 +144,7 @@ export default function EvaluatorsPage() {
           <>
             <button
               onClick={() => setEditing(null)}
-              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink"
+              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink max-sm:py-2.5"
             >
               {t("common.cancel", "Cancel")}
             </button>

@@ -201,7 +201,7 @@ function AttachmentTile({ a, onView, onRemove }: { a: TicketAttachment; onView: 
     openAttachment(a.id, a.filename).catch(() => setFailed(true));
   };
 
-  const overlayBtn = "inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/95 px-3 text-[12px] font-semibold text-[#1B7A47] shadow-sm transition-colors hover:bg-white";
+  const overlayBtn = "inline-flex h-8 max-sm:h-10 items-center gap-1.5 rounded-lg bg-white/95 px-3 text-[12px] font-semibold text-[#1B7A47] shadow-sm transition-colors hover:bg-white";
 
   return (
     <li className="min-w-0">
@@ -235,7 +235,7 @@ function AttachmentTile({ a, onView, onRemove }: { a: TicketAttachment; onView: 
               onClick={onRemove}
               aria-label={`${t("campaigns.customerSupport.attach.remove", "Remove file")}: ${a.filename}`}
               title={t("campaigns.customerSupport.attach.remove", "Remove file")}
-              className="group inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-[#B42318] shadow-sm transition-colors hover:bg-[#FDECEA]"
+              className="group inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-[#B42318] shadow-sm transition-colors hover:bg-[#FDECEA] max-sm:h-10 max-sm:w-10"
             >
               <AnimatedTrash size={15} />
             </button>
@@ -259,7 +259,7 @@ function AttachmentChip({ a }: { a: TicketAttachment }) {
         setFailed(false);
         openAttachment(a.id, a.filename).catch(() => setFailed(true));
       }}
-      className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-ink/5 px-2.5 py-1.5 text-xs text-ink transition-colors hover:bg-ink/10"
+      className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-ink/5 px-2.5 py-1.5 max-sm:min-h-10 text-xs text-ink transition-colors hover:bg-ink/10"
       title={failed ? "Could not open this file. Try again." : a.filename}
     >
       <Download size={12} className="shrink-0" />
@@ -504,13 +504,13 @@ function TicketBody({ ticket, actor, onChange, onDeleted }: { ticket: TicketDeta
           <div className="flex flex-col gap-5">
             {/* Row 1 is the state of the ticket (status, priority, category); row 2 is who raised it and when. In Edit mode only the category becomes a picker. */}
             <div className="grid grid-cols-6 gap-3">
-              <InfoTile icon={CircleDot} label={t("support.tickets.status", "Status")} className="col-span-3 sm:col-span-2">
+              <InfoTile icon={CircleDot} label={t("support.tickets.status", "Status")} className="col-span-6 sm:col-span-2">
                 <TicketStatusPill status={ticket.status} />
               </InfoTile>
               <InfoTile icon={Flag} label={t("support.tickets.priority", "Priority")} className="col-span-3 sm:col-span-2">
                 <TicketPriorityPill priority={ticket.priority} />
               </InfoTile>
-              <InfoTile icon={Tag} label={t("support.tickets.category", "Category")} className="col-span-6 sm:col-span-2">
+              <InfoTile icon={Tag} label={t("support.tickets.category", "Category")} className={cn("sm:col-span-2", editing ? "col-span-6" : "col-span-3")}>
                 {editing ? (
                   <FilterSelect label={t("support.tickets.category", "Category")} value={draft.category} onChange={(v) => setDraft((d) => ({ ...d, category: v as TicketCategory }))} options={CATEGORIES.map((c) => ({ value: c, label: categoryLabel[c] }))} toneClass={pickerTone} fixedWidth="w-full" rootClassName="w-full" />
                 ) : (

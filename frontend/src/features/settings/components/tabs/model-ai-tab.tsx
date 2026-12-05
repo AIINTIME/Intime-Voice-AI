@@ -50,7 +50,7 @@ export function ModelAiTab() {
               <h4 className="text-sm font-semibold text-ink">{t(block.labelKey, block.label)}</h4>
               <ProviderChip>{prefs[block.key].primary}</ProviderChip>
             </div>
-            <div className="grid max-w-xl grid-cols-2 gap-4">
+            <div className="grid max-w-xl grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField label={t("settings.modelAi.primaryProvider", "Primary provider")}>
                 <Select
                   value={prefs[block.key].primary}

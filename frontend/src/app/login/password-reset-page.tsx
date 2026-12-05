@@ -101,7 +101,7 @@ export function PasswordResetPage({ mode, token = null }: { mode: "forgot" | "re
   const missingToken = reset && !token;
 
   return (
-    <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[linear-gradient(135deg,#f6fbf8_0%,#e9f4ee_35%,#d9ebe1_65%,#f1f8f4_100%)] px-4 py-10 font-sans">
+    <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[linear-gradient(135deg,#f6fbf8_0%,#e9f4ee_35%,#d9ebe1_65%,#f1f8f4_100%)] px-3 py-4 font-sans xs:px-4 sm:py-10">
       <div className="aurora aurora-green" aria-hidden="true">
         <i />
         <i />
@@ -143,7 +143,7 @@ export function PasswordResetPage({ mode, token = null }: { mode: "forgot" | "re
         </section>
 
         {/* form panel */}
-        <section className="flex flex-col justify-center bg-white/55 px-7 py-10 sm:px-[46px] md:py-[50px]">
+        <section className="flex min-w-0 flex-col justify-center bg-white/55 px-5 py-8 xs:px-7 sm:px-[46px] sm:py-10 md:py-[50px]">
           <Link href={siteHref("/")} aria-label="Hi & Hello home" className="relative mb-6 block h-11 w-[150px] md:hidden">
             <Image src="/brand/hi-hello-logo-nav.png" alt="Hi & Hello" fill sizes="150px" className="object-contain object-left" priority />
           </Link>
@@ -151,7 +151,7 @@ export function PasswordResetPage({ mode, token = null }: { mode: "forgot" | "re
           {sentMessage ? (
             <div role="status" className="py-6">
               <ShieldCheck className="h-10 w-10 text-[#1c7a4b]" aria-hidden="true" />
-              <h1 className="mt-4 text-[30px] font-extrabold leading-tight tracking-tight text-[#0b1739]">Check your email</h1>
+              <h1 className="mt-4 text-[26px] font-extrabold leading-tight tracking-tight text-[#0b1739] sm:text-[30px]">Check your email</h1>
               <p className="mt-3 text-[15px] leading-relaxed text-slate-500">{sentMessage}</p>
               <Link
                 href="/login"
@@ -163,7 +163,7 @@ export function PasswordResetPage({ mode, token = null }: { mode: "forgot" | "re
             </div>
           ) : missingToken ? (
             <div role="alert" className="py-6">
-              <h1 className="text-[30px] font-extrabold leading-tight tracking-tight text-[#0b1739]">Link invalid</h1>
+              <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-[#0b1739] sm:text-[30px]">Link invalid</h1>
               <p className="mt-3 text-[15px] leading-relaxed text-slate-500">
                 This password reset link is invalid or has expired. Request a new one to continue.
               </p>
@@ -175,14 +175,14 @@ export function PasswordResetPage({ mode, token = null }: { mode: "forgot" | "re
                 <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />
               </Link>
               <p className="mt-6 text-center text-[14.5px] text-slate-500">
-                <Link href="/login" className="font-bold text-[#1b6f45] transition hover:text-[#14573a]">
+                <Link href="/login" className="inline-flex min-h-10 items-center px-1 font-bold text-[#1b6f45] transition hover:text-[#14573a] sm:min-h-0 sm:px-0">
                   Back to log in
                 </Link>
               </p>
             </div>
           ) : (
             <>
-              <h1 className="text-[34px] font-extrabold leading-tight tracking-tight text-[#0b1739]">
+              <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-[#0b1739] sm:text-[34px]">
                 {reset ? "Set a new password" : "Forgot your password?"}
               </h1>
               <p className="mt-1.5 text-[15px] text-slate-500">
@@ -191,7 +191,7 @@ export function PasswordResetPage({ mode, token = null }: { mode: "forgot" | "re
                   : "Enter the email on your account and we'll send you a link to reset it."}
               </p>
 
-              <form method="post" onSubmit={handleSubmit} noValidate className="mt-8 space-y-4">
+              <form method="post" onSubmit={handleSubmit} noValidate className="mt-6 space-y-4 sm:mt-8">
                 {reset ? (
                   <>
                     <Field label="New password" htmlFor="password">
@@ -210,7 +210,7 @@ export function PasswordResetPage({ mode, token = null }: { mode: "forgot" | "re
                         type="button"
                         onClick={() => setShowPassword((s) => !s)}
                         aria-label={showPassword ? "Hide password" : "Show password"}
-                        className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:text-slate-600"
+                        className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg sm:right-3 sm:h-8 sm:w-8 text-slate-400 transition hover:text-slate-600"
                       >
                         {showPassword ? <EyeOff className="h-[18px] w-[18px]" aria-hidden="true" /> : <Eye className="h-[18px] w-[18px]" aria-hidden="true" />}
                       </button>
@@ -264,7 +264,7 @@ export function PasswordResetPage({ mode, token = null }: { mode: "forgot" | "re
               </form>
 
               <p className="mt-6 text-center text-[14.5px] text-slate-500">
-                <Link href="/login" className="font-bold text-[#1b6f45] transition hover:text-[#14573a]">
+                <Link href="/login" className="inline-flex min-h-10 items-center px-1 font-bold text-[#1b6f45] transition hover:text-[#14573a] sm:min-h-0 sm:px-0">
                   Back to log in
                 </Link>
               </p>

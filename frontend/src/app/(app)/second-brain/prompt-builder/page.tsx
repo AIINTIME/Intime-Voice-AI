@@ -47,6 +47,12 @@ import { EditOnly, ReadOnlyScope } from "@/lib/auth/use-access";
 import { useAuth } from "@/lib/auth/auth-context";
 
 const PAGE_SIZE = 6;
+
+function revealEditor(ref: { current: HTMLElement | null }) {
+  if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
+    requestAnimationFrame(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+}
 const CONTENT_MAX = 5000;
 
 const typeLabelMeta: Record<PromptComponentType, { key: string; fallback: string }> = {
@@ -92,7 +98,7 @@ function Menu({ label, items }: { label: string; items: { label: string; icon: R
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70"
+        className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70 max-sm:h-10 max-sm:w-10"
       >
         <EllipsisVertical size={17} />
       </button>
@@ -110,7 +116,7 @@ function Menu({ label, items }: { label: string; items: { label: string; icon: R
                     it.onSelect();
                   }}
                   className={cn(
-                    "flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] transition-colors",
+                    "flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] transition-colors max-sm:min-h-10",
                     it.danger
                       ? "text-status-danger-text hover:bg-status-danger-bg"
                       : "text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
@@ -154,6 +160,9 @@ export default function PromptBuilderPage() {
   const [pushSearch, setPushSearch] = useState("");
   const [pushConfirmedAgent, setPushConfirmedAgent] = useState<string | null>(null);
 
+  // On a phone the editor sits below the list, so bring it into view after a pick.
+  const editorRef = useRef<HTMLElement>(null);
+
   const startNew = (seed?: { name: string; type: PromptComponentType; content: string }) => {
     setSelectedId("new");
     setDraftName(seed?.name ?? "");
@@ -162,6 +171,7 @@ export default function PromptBuilderPage() {
     setDraftScope("global");
     setTestInput("");
     setTestOutput(null);
+    revealEditor(editorRef);
   };
 
   const select = (c: PromptComponent) => {
@@ -172,6 +182,7 @@ export default function PromptBuilderPage() {
     setDraftScope(c.clientId ?? "global");
     setTestInput("");
     setTestOutput(null);
+    revealEditor(editorRef);
   };
 
   // Receives a hand-off draft from Widgets → Call Script Builder's "Export to Prompt Builder"
@@ -331,11 +342,11 @@ export default function PromptBuilderPage() {
         icon={<Sparkles size={24} />}
       />
 
-      <div className="flex min-h-0 flex-1 gap-4 p-4">
+      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2.5 sm:p-3 lg:flex-row lg:gap-4 lg:overflow-visible lg:p-4">
         {/* ---- components list ---- */}
-        <aside className="glass-card flex w-[500px] shrink-0 flex-col gap-3 p-4 max-2xl:w-[420px] max-xl:w-[360px]">
-          <div className="flex items-center gap-2.5">
-            <div className="relative min-w-0 flex-1">
+        <aside className="glass-card flex w-[500px] shrink-0 flex-col gap-3 p-4 max-2xl:w-[420px] max-xl:w-[360px] max-lg:max-h-[60dvh] max-lg:w-full max-sm:p-3">
+          <div className="flex items-center gap-2.5 max-sm:flex-wrap">
+            <div className="relative min-w-0 flex-1 max-sm:basis-[40%]">
               <select
                 value={typeFilter}
                 onChange={(e) => {
@@ -354,7 +365,7 @@ export default function PromptBuilderPage() {
               </select>
               <ChevronDown size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted" />
             </div>
-            <div className="relative min-w-0 flex-1">
+            <div className="relative min-w-0 flex-1 max-sm:basis-[40%]">
               <select
                 value={scopeFilter}
                 onChange={(e) => {
@@ -378,7 +389,7 @@ export default function PromptBuilderPage() {
             <button
               type="button"
               onClick={() => startNew()}
-              className="flex h-11 shrink-0 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105"
+              className="flex h-11 shrink-0 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 max-sm:w-full max-sm:justify-center"
             >
               <Plus size={16} /> {t("secondBrain.promptBuilder.newComponent", "New Component")}
             </button>
@@ -445,7 +456,7 @@ export default function PromptBuilderPage() {
                             e.stopPropagation();
                             setUsedByTarget(c);
                           }}
-                          className="hover:text-accent-violet-600 hover:underline"
+                          className="hover:text-accent-violet-600 hover:underline max-sm:-my-3 max-sm:inline-block max-sm:py-3"
                         >
                           {t("secondBrain.promptBuilder.usedByPrefix", "Used by")} {c.usedByAgentIds.length} {c.usedByAgentIds.length === 1 ? t("secondBrain.promptBuilder.agent", "agent") : t("secondBrain.promptBuilder.agentsLower", "agents")}
                         </button>
@@ -469,14 +480,14 @@ export default function PromptBuilderPage() {
             })}
           </ul>
 
-          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-accent-violet-500/10 pt-3">
-            <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-accent-violet-500/10 pt-3">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setPage(Math.max(1, currentPage - 1))}
                 disabled={currentPage === 1}
                 aria-label="Previous page"
-                className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70 disabled:opacity-40"
+                className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70 disabled:opacity-40 max-sm:h-10 max-sm:w-10"
               >
                 <ChevronLeft size={17} />
               </button>
@@ -487,7 +498,7 @@ export default function PromptBuilderPage() {
                   onClick={() => setPage(n)}
                   aria-current={n === currentPage ? "page" : undefined}
                   className={cn(
-                    "h-9 min-w-9 rounded-[10px] px-2 text-[13.5px] font-semibold transition-all",
+                    "h-9 min-w-9 rounded-[10px] px-2 text-[13.5px] font-semibold transition-all max-sm:h-10 max-sm:min-w-10",
                     n === currentPage
                       ? "bg-gradient-accent text-white shadow-[0_8px_18px_rgba(41,123,85,0.32)]"
                       : "text-ink hover:bg-white/70"
@@ -501,7 +512,7 @@ export default function PromptBuilderPage() {
                 onClick={() => setPage(Math.min(pageCount, currentPage + 1))}
                 disabled={currentPage === pageCount}
                 aria-label="Next page"
-                className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70 disabled:opacity-40"
+                className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70 disabled:opacity-40 max-sm:h-10 max-sm:w-10"
               >
                 <ChevronRight size={17} />
               </button>
@@ -513,16 +524,16 @@ export default function PromptBuilderPage() {
         </aside>
 
         {/* ---- editor ---- */}
-        <section className="glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <section ref={editorRef} className="glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden max-lg:flex-none max-lg:overflow-visible">
           {selectedId ? (
             <ReadOnlyScope sub="second_brain.prompt_builder">
-            <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
+            <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3.5 max-lg:flex-none max-lg:overflow-visible sm:p-5">
               <header className="flex flex-wrap items-center gap-4">
                 <span className={cn("flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[18px] border border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]", tintStyles[typeLook[draftType].tint].soft)}>
                   <HeaderTypeIcon size={28} />
                 </span>
-                <div className="min-w-0 flex-1 basis-[240px]">
-                  <h2 className="truncate font-display text-[22px] font-bold tracking-[-0.02em] text-ink">
+                <div className="min-w-0 flex-1 basis-[160px] sm:basis-[240px]">
+                  <h2 className="truncate font-display text-[22px] font-bold tracking-[-0.02em] text-ink max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]">
                     {draftName || t("secondBrain.promptBuilder.newComponent", "New Component")}
                   </h2>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -535,7 +546,7 @@ export default function PromptBuilderPage() {
                       : t("secondBrain.promptBuilder.unsaved", "Not saved yet")}
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-2.5">
+                <div className="flex shrink-0 items-center gap-2.5 max-sm:w-full max-sm:flex-wrap">
                   {editing && (
                     <Menu
                       label={t("secondBrain.promptBuilder.moreOptions", "More options")}
@@ -548,7 +559,7 @@ export default function PromptBuilderPage() {
                   <button
                     type="button"
                     onClick={() => testRef.current?.focus()}
-                    className="flex h-11 items-center gap-2.5 rounded-[14px] border border-white bg-white/80 px-5 text-[13.5px] font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.08)] transition-colors hover:bg-white"
+                    className="flex h-11 items-center gap-2.5 rounded-[14px] border border-white bg-white/80 px-5 text-[13.5px] max-sm:flex-1 max-sm:justify-center max-sm:gap-2 max-sm:whitespace-nowrap max-sm:px-3 max-sm:[&>svg]:hidden font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.08)] transition-colors hover:bg-white"
                   >
                     <Play size={16} /> {t("secondBrain.promptBuilder.test", "Test")}
                   </button>
@@ -556,7 +567,7 @@ export default function PromptBuilderPage() {
                     type="button"
                     onClick={handleSave}
                     disabled={!draftName.trim() || !draftContent.trim()}
-                    className="h-11 rounded-[14px] border border-white/35 bg-gradient-accent px-5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
+                    className="h-11 rounded-[14px] border border-white/35 bg-gradient-accent px-5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50 max-sm:flex-1 max-sm:whitespace-nowrap max-sm:px-3"
                   >
                     {isNew ? t("secondBrain.promptBuilder.saveComponent", "Save Component") : t("secondBrain.promptBuilder.saveChanges", "Save Changes")}
                   </button>
@@ -564,7 +575,7 @@ export default function PromptBuilderPage() {
               </header>
 
               {/* facts */}
-              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <div className="flex items-center gap-3 rounded-2xl border border-white bg-white/55 p-3.5">
                   <span className="glass-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
                     <Globe size={17} />
@@ -649,7 +660,7 @@ export default function PromptBuilderPage() {
                     placeholder={t("secondBrain.promptBuilder.contentPlaceholder", "Write the reusable instruction block…")}
                     className="scrollbar-thin block min-h-[150px] w-full resize-y bg-transparent px-4 py-3 text-[14px] leading-relaxed text-ink outline-none placeholder:text-ink-muted/70"
                   />
-                  <div className="flex items-center gap-1 border-t border-accent-violet-500/10 px-2.5 py-1.5">
+                  <div className="flex flex-wrap items-center gap-1 border-t border-accent-violet-500/10 px-2.5 py-1.5">
                     {toolbar.map((b) => (
                       <button
                         key={b.label}
@@ -658,7 +669,7 @@ export default function PromptBuilderPage() {
                         aria-label={b.label}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => applyFormat(b.kind)}
-                        className="flex h-8 w-9 items-center justify-center rounded-lg text-[#345746] transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-500"
+                        className="flex h-8 w-9 items-center justify-center rounded-lg text-[#345746] max-sm:h-10 max-sm:w-10 transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-500"
                       >
                         <b.icon size={16} />
                       </button>
@@ -683,7 +694,7 @@ export default function PromptBuilderPage() {
                     </p>
                   </div>
                 </div>
-                <div className="mt-3 flex items-stretch gap-3">
+                <div className="mt-3 flex items-stretch gap-3 max-sm:flex-col">
                   <textarea
                     ref={testRef}
                     value={testInput}
@@ -696,7 +707,7 @@ export default function PromptBuilderPage() {
                     type="button"
                     onClick={runTest}
                     disabled={!testInput.trim() || testing}
-                    className="flex shrink-0 items-center gap-2.5 self-center rounded-[14px] border border-white/35 bg-gradient-accent px-5 py-3 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
+                    className="flex shrink-0 items-center gap-2.5 self-center rounded-[14px] border border-white/35 bg-gradient-accent px-5 py-3 text-[13.5px] max-sm:min-h-11 max-sm:justify-center max-sm:self-stretch font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
                   >
                     {testing ? <Spinner size={15} className="!border-white/30 !border-t-white" /> : <Play size={16} />}
                     {testing ? t("secondBrain.promptBuilder.running", "Running…") : t("secondBrain.promptBuilder.runTestTurn", "Run Test Turn")}
@@ -733,7 +744,7 @@ export default function PromptBuilderPage() {
       {/* Used By drawer */}
       <Drawer open={!!usedByTarget} onClose={() => setUsedByTarget(null)} title={t("secondBrain.promptBuilder.usedByTitle", "Used By")} subtitle={usedByTarget?.name} width="w-[420px]">
         {usedByTarget && (
-          <div className="flex flex-col gap-2 px-6 py-5">
+          <div className="flex flex-col gap-2 px-4 py-5 sm:px-6">
             {usedByAgentNames(usedByTarget.usedByAgentIds).length === 0 ? (
               <p className="text-sm text-ink-muted">{t("secondBrain.promptBuilder.noAgentsAttached", "Not yet attached to any agent.")}</p>
             ) : (
@@ -815,7 +826,7 @@ function PushToAgentModal({
               <button
                 key={a.id}
                 onClick={() => onPush(a.id, a.name)}
-                className="flex items-center justify-between rounded-[10px] px-3 py-2.5 text-left text-sm text-ink transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
+                className="flex min-h-10 items-center justify-between rounded-[10px] px-3 py-2.5 text-left text-sm text-ink transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
               >
                 {a.name}
               </button>

@@ -31,7 +31,7 @@ export function BillingUsageTab() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto scrollbar-thin">
-      <div className="grid shrink-0 grid-cols-3 gap-4">
+      <div className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         {strip.map((s) => (
           <GlassCard key={s.labelKey} className="p-5">
             <p className="text-xs font-medium text-ink-muted">{t(s.labelKey, s.label)}</p>
@@ -46,7 +46,7 @@ export function BillingUsageTab() {
           "settings.billingUsage.usageByProviderDescription",
           "Current period — Vobiz, Sarvam, ElevenLabs, and LLM providers billed separately."
         )}
-        bodyClassName="flex min-h-0 flex-col"
+        className="max-sm:shrink-0" bodyClassName="flex min-h-0 flex-col"
       >
         <SettingsTable
           columns={[
@@ -67,7 +67,7 @@ export function BillingUsageTab() {
         </SettingsTable>
       </SettingsSection>
 
-      <SettingsSection title={t("settings.billingUsage.invoiceHistory", "Invoice history")} bodyClassName="flex min-h-0 flex-col">
+      <SettingsSection title={t("settings.billingUsage.invoiceHistory", "Invoice history")} className="max-sm:shrink-0" bodyClassName="flex min-h-0 flex-col">
         <SettingsTable
           columns={[
             { key: "period", label: t("settings.billingUsage.columns.period", "Period"), width: "34%" },
@@ -88,7 +88,7 @@ export function BillingUsageTab() {
               <SettingsTableCell align="right">
                 <a
                   href={inv.pdfUrl}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-deepblue-600 hover:underline"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-deepblue-600 hover:underline max-sm:-my-2 max-sm:py-2.5"
                 >
                   <Download size={13} /> {t("settings.billingUsage.download", "Download")}
                 </a>

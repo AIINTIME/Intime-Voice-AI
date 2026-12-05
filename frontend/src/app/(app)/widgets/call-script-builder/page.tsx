@@ -161,40 +161,40 @@ export default function CallScriptBuilderPage() {
         <ToolbarRow>
           <button
             onClick={closeEditor}
-            className="flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink"
+            className="flex items-center gap-1.5 text-sm font-medium text-ink-muted transition-colors hover:text-ink max-sm:min-h-10"
           >
             <ArrowLeft size={15} /> {t("widgets.callScriptBuilder.backToList", "Back to Call Script Builder")}
           </button>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2 max-sm:ml-0 max-sm:w-full max-sm:flex-wrap">
             {editing && (
               <button
                 onClick={() => exportToPromptBuilder(editing)}
-                className="flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink active:shadow-neu-pressed"
+                className="flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink active:shadow-neu-pressed max-sm:min-h-10 max-sm:flex-1 max-sm:justify-center"
               >
                 <Send size={14} /> {t("widgets.callScriptBuilder.exportToPromptBuilder", "Export to Prompt Builder")}
               </button>
             )}
-            <OrangeButton onClick={handleSave} disabled={!draftName.trim() || validTurns.length === 0}>
+            <OrangeButton onClick={handleSave} disabled={!draftName.trim() || validTurns.length === 0} className="max-sm:flex-1">
               {t("widgets.callScriptBuilder.saveScript", "Save Script")}
             </OrangeButton>
           </div>
         </ToolbarRow>
 
-        <ContentRegion className="px-6 py-5">
+        <ContentRegion className="px-3.5 py-3 sm:px-6 sm:py-5">
           {exportNotice && (
             <div className="mb-4 rounded-xl bg-accent-orange-50 px-4 py-3 text-sm text-accent-orange-700">
               {exportNotice}
             </div>
           )}
 
-          <div className="mb-5 grid grid-cols-3 gap-4">
+          <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-ink-muted">{t("widgets.callScriptBuilder.name", "Name")}</label>
               <input
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
                 placeholder={t("widgets.callScriptBuilder.namePlaceholder", "e.g. HIT Admissions — Warm Opener")}
-                className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
+                className="w-full rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted max-sm:min-h-10"
               />
             </div>
             <div>
@@ -203,7 +203,7 @@ export default function CallScriptBuilderPage() {
                 value={draftCategory}
                 onChange={(v) => setDraftCategory(v as ScriptCategory)}
                 options={scriptCategories.map((c) => ({ label: c.label, value: c.value }))}
-                className="w-full [&>select]:w-full"
+                className="w-full [&>select]:w-full max-sm:[&>select]:min-h-10"
               />
             </div>
             <div>
@@ -212,7 +212,7 @@ export default function CallScriptBuilderPage() {
                 value={draftClient}
                 onChange={(v) => setDraftClient(v as Client)}
                 options={clients.map((c) => ({ label: c, value: c }))}
-                className="w-full [&>select]:w-full"
+                className="w-full [&>select]:w-full max-sm:[&>select]:min-h-10"
               />
             </div>
           </div>
@@ -225,7 +225,7 @@ export default function CallScriptBuilderPage() {
             {draftTurns.map((turn, i) => (
               <div
                 key={turn.id}
-                className="rounded-2xl border border-ink/10 bg-white p-4"
+                className="rounded-2xl border border-ink/10 bg-white p-3.5 sm:p-4"
               >
                 <div className="mb-3 flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wide text-accent-orange-600">
@@ -234,7 +234,7 @@ export default function CallScriptBuilderPage() {
                   <button
                     onClick={() => removeTurn(turn.id)}
                     disabled={draftTurns.length === 1}
-                    className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text disabled:cursor-not-allowed disabled:opacity-30"
+                    className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text disabled:cursor-not-allowed disabled:opacity-30 max-sm:-my-2 max-sm:-mr-2 max-sm:flex max-sm:h-10 max-sm:w-10 max-sm:items-center max-sm:justify-center"
                     title={t("widgets.callScriptBuilder.removeBlock", "Remove block")}
                   >
                     <Trash2 size={14} />
@@ -295,22 +295,25 @@ export default function CallScriptBuilderPage() {
         <ToolbarSelect
           value={categoryFilter}
           onChange={(v) => setCategoryFilter(v as ScriptCategory | "all")}
+          className="max-sm:min-w-[40%] max-sm:flex-1 max-sm:[&>select]:min-h-10 max-sm:[&>select]:w-full"
           options={[{ label: t("widgets.callScriptBuilder.allCategories", "All categories"), value: "all" }, ...scriptCategories.map((c) => ({ label: c.label, value: c.value }))]}
         />
         <ToolbarSelect
           value={clientFilter}
           onChange={(v) => setClientFilter(v as Client | "all")}
+          className="max-sm:min-w-[40%] max-sm:flex-1 max-sm:[&>select]:min-h-10 max-sm:[&>select]:w-full"
           options={[{ label: t("widgets.callScriptBuilder.allClients", "All clients"), value: "all" }, ...clients.map((c) => ({ label: c, value: c }))]}
         />
-        <div className="ml-auto">
-          <OrangeButton onClick={() => openEditor(null)}>
+        <div className="ml-auto max-sm:ml-0 max-sm:w-full">
+          <OrangeButton onClick={() => openEditor(null)} className="max-sm:w-full">
             <Plus size={14} /> {t("widgets.callScriptBuilder.newScript", "New Script")}
           </OrangeButton>
         </div>
       </ToolbarRow>
 
-      <ContentRegion className="px-6 py-4">
-        <table className="w-full table-fixed border-collapse text-sm">
+      <ContentRegion className="px-3.5 py-3 sm:px-6 sm:py-4">
+        {/* Below md each script becomes a stacked card instead of a table row. */}
+        <table className="w-full table-fixed border-collapse text-sm max-md:block">
           <colgroup>
             <col className="w-[30%]" />
             <col className="w-[20%]" />
@@ -319,7 +322,7 @@ export default function CallScriptBuilderPage() {
             <col className="w-[14%]" />
             <col className="w-[6%]" />
           </colgroup>
-          <thead>
+          <thead className="max-md:hidden">
             <tr className="border-b border-ink/10 text-left text-xs text-ink-muted">
               <th className="px-3 py-3 font-medium">{t("widgets.callScriptBuilder.table.name", "Name")}</th>
               <th className="px-3 py-3 font-medium">{t("widgets.callScriptBuilder.table.category", "Category")}</th>
@@ -329,40 +332,40 @@ export default function CallScriptBuilderPage() {
               <th className="px-3 py-3 font-medium"></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="max-md:flex max-md:flex-col max-md:gap-2.5">
             {filtered.map((s) => (
               <tr
                 key={s.id}
                 onClick={() => openEditor(s)}
-                className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-accent-orange-50/40"
+                className="cursor-pointer border-b border-ink/10 transition-colors duration-150 hover:bg-accent-orange-50/40 max-md:relative max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:gap-y-1.5 max-md:rounded-2xl max-md:border max-md:border-ink/10 max-md:bg-white max-md:p-3"
               >
-                <td className="truncate px-3 py-2.5 font-medium text-ink" title={s.name}>
+                <td className="truncate px-3 py-2.5 font-medium text-ink max-md:w-full max-md:p-0 max-md:pr-10" title={s.name}>
                   {s.name}
                 </td>
-                <td className="truncate px-3 py-2.5 text-ink-muted">{t(categoryLabelMeta[s.category].key, categoryLabelMeta[s.category].fallback)}</td>
-                <td className="truncate px-3 py-2.5 text-ink-muted">{s.client}</td>
-                <td className="px-3 py-2.5">
+                <td className="truncate px-3 py-2.5 text-ink-muted max-md:max-w-full max-md:p-0 max-md:text-[12.5px]">{t(categoryLabelMeta[s.category].key, categoryLabelMeta[s.category].fallback)}</td>
+                <td className="truncate px-3 py-2.5 text-ink-muted max-md:max-w-full max-md:p-0 max-md:text-[12.5px]">{s.client}</td>
+                <td className="px-3 py-2.5 max-md:p-0">
                   <StatusPill status={statusPillStatus[s.status]}>{t(statusLabelMeta[s.status].key, statusLabelMeta[s.status].fallback)}</StatusPill>
                 </td>
-                <td className="truncate px-3 py-2.5 text-ink-muted">{fmtRelative(s.updatedAt)}</td>
-                <td className="relative px-3 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
+                <td className="truncate px-3 py-2.5 text-ink-muted max-md:p-0 max-md:text-[12.5px]">{fmtRelative(s.updatedAt)}</td>
+                <td className="relative px-3 py-2.5 text-right max-md:absolute max-md:right-1.5 max-md:top-1.5 max-md:p-0" onClick={(e) => e.stopPropagation()}>
                   <button
                     onClick={() => setOpenMenuId(openMenuId === s.id ? null : s.id)}
-                    className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
+                    className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink max-md:flex max-md:h-10 max-md:w-10 max-md:items-center max-md:justify-center"
                   >
                     <MoreVertical size={15} />
                   </button>
                   {openMenuId === s.id && (
-                    <div className="absolute right-3 top-10 z-20 w-48 rounded-xl border border-ink/10 bg-white p-1 shadow-2xl">
+                    <div className="absolute right-3 top-10 max-md:right-0 max-md:top-11 z-20 w-48 rounded-xl border border-ink/10 bg-white p-1 shadow-2xl">
                       <button
                         onClick={() => openEditor(s)}
-                        className="block w-full rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-ink/5"
+                        className="block w-full rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-ink/5 max-md:py-2.5"
                       >
                         {t("common.edit", "Edit")}
                       </button>
                       <button
                         onClick={() => exportToPromptBuilder(s)}
-                        className="block w-full rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-ink/5"
+                        className="block w-full rounded-lg px-3 py-1.5 text-left text-sm text-ink hover:bg-ink/5 max-md:py-2.5"
                       >
                         {t("widgets.callScriptBuilder.exportToPromptBuilder", "Export to Prompt Builder")}
                       </button>
@@ -372,7 +375,7 @@ export default function CallScriptBuilderPage() {
               </tr>
             ))}
             {filtered.length === 0 && (
-              <tr>
+              <tr className="max-md:block">
                 <td colSpan={6} className="px-3 py-10 text-center text-sm text-ink-muted">
                   {t("widgets.callScriptBuilder.noResults", "No scripts match this filter.")}
                 </td>

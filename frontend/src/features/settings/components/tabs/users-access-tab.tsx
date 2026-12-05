@@ -80,14 +80,14 @@ function AddUserModal({ open, onClose, onCreated, catalogue, emailDomains }: { o
       width="max-w-xl"
       footer={
         <>
-          <button type="button" onClick={onClose} className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink">
+          <button type="button" onClick={onClose} className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink max-sm:min-h-10">
             Cancel
           </button>
           <button
             type="button"
             disabled={busy || !name.trim() || !email.trim() || !password}
             onClick={submit}
-            className="rounded-xl bg-gradient-settings px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm disabled:opacity-50"
+            className="rounded-xl bg-gradient-settings px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm disabled:opacity-50 max-sm:min-h-10"
           >
             {busy ? "Adding..." : "Add user"}
           </button>
@@ -205,7 +205,7 @@ function MemberDetail({ member, onChanged, catalogue }: { member: TeamMember; on
 
   return (
     // The Drawer does not pad its content (each screen adds its own), so this wrapper does.
-    <div className="flex flex-col gap-6 px-6 py-5">
+    <div className="flex flex-col gap-6 px-4 py-4 sm:px-6 sm:py-5">
       {note && <Banner tone={note.tone}>{note.text}</Banner>}
 
       <section className="flex items-center justify-between gap-4">
@@ -219,14 +219,14 @@ function MemberDetail({ member, onChanged, catalogue }: { member: TeamMember; on
       <section className="flex flex-col gap-2">
         <h4 className="text-sm font-semibold text-ink">New password</h4>
         <div className="flex items-center gap-2">
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <TextInput value={password} onChange={setPassword} type="password" placeholder="At least 8 characters" />
           </div>
           <button
             type="button"
             disabled={!password}
             onClick={resetPassword}
-            className="flex items-center gap-1.5 rounded-xl bg-base px-3.5 py-2.5 text-sm font-medium text-ink shadow-neu-raised-sm disabled:opacity-50"
+            className="flex shrink-0 items-center gap-1.5 rounded-xl bg-base px-3.5 py-2.5 text-sm font-medium text-ink shadow-neu-raised-sm disabled:opacity-50 max-sm:min-h-11"
           >
             <KeyRound size={14} /> Set
           </button>
@@ -234,7 +234,7 @@ function MemberDetail({ member, onChanged, catalogue }: { member: TeamMember; on
       </section>
 
       <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
           <div className="min-w-0 flex-1">
             <h4 className="text-sm font-semibold text-ink">Access</h4>
             <p className="text-xs text-ink-muted">No access, View or Edit for each page. Edit includes View and running things (calls, campaigns, tests).</p>
@@ -260,7 +260,7 @@ function MemberDetail({ member, onChanged, catalogue }: { member: TeamMember; on
           <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto scrollbar-thin">
             {options.map((record) => (
               <li key={record.id}>
-                <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink hover:bg-ink/5">
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink hover:bg-ink/5 max-sm:min-h-10">
                   <input type="checkbox" checked={record.assigneeIds.includes(member.id)} onChange={() => toggleRecord(record)} className="h-4 w-4 accent-[#1b4d35]" />
                   <span className="truncate">{record.label}</span>
                 </label>
@@ -316,7 +316,7 @@ export function UsersAccessTab() {
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="flex items-center gap-1.5 rounded-xl bg-gradient-settings px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm"
+          className="flex items-center gap-1.5 rounded-xl bg-gradient-settings px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm max-sm:min-h-10 max-sm:w-full max-sm:justify-center"
         >
           <Plus size={15} /> Add user
         </button>
@@ -338,7 +338,7 @@ export function UsersAccessTab() {
                     type="button"
                     disabled={isAdmin}
                     onClick={() => setOpenId(m.id)}
-                    className="text-left disabled:cursor-default"
+                    className="min-w-0 max-w-full text-left disabled:cursor-default"
                     title={isAdmin ? "Admins can open every page your organization has and see every record." : "Manage access"}
                   >
                     <span className="block truncate font-medium text-ink">{m.name}</span>

@@ -225,7 +225,7 @@ export function KnowledgeTab({
             {t("agentStudio.builder.tabs.knowledge.testRetrieval", "Test Retrieval — sanity-check grounding without leaving the builder")}
           </label>
           <div className="flex items-center gap-2">
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1">
               <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
               <input
                 value={query}
@@ -238,7 +238,7 @@ export function KnowledgeTab({
             <button
               onClick={runQuery}
               disabled={querying || attached.length === 0}
-              className="flex items-center gap-1.5 rounded-xl bg-accent-violet-50 px-4 py-2 text-sm font-medium text-accent-violet-700 hover:brightness-95 disabled:opacity-50"
+              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-accent-violet-50 px-4 py-2 text-sm font-medium text-accent-violet-700 hover:brightness-95 disabled:opacity-50 max-sm:min-h-11"
             >
               {querying && <Loader2 size={13} className="animate-spin" />}
               {t("agentStudio.builder.tabs.knowledge.query", "Query")}
@@ -255,13 +255,13 @@ export function KnowledgeTab({
             <div className="flex flex-col gap-2">
               {results.map((r) => (
                 <div key={r.id} className="p-3 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
-                  <div className="mb-1 flex items-center justify-between">
-                    <span className="text-[11px] font-medium text-ink-muted">{r.source}</span>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate text-[11px] font-medium text-ink-muted">{r.source}</span>
                     <span className="rounded-full bg-accent-violet-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-accent-violet-700">
                       {r.score.toFixed(2)}
                     </span>
                   </div>
-                  <p className="text-sm text-ink">{r.text}</p>
+                  <p className="break-words text-sm text-ink">{r.text}</p>
                 </div>
               ))}
             </div>

@@ -13,7 +13,7 @@ export function FormField({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       <label className="text-xs font-semibold text-ink-muted">
         {label}
       </label>
@@ -46,7 +46,7 @@ export function TextInput({
       onChange={(e) => onChange?.(e.target.value)}
       placeholder={placeholder}
       className={cn(
-        "rounded-xl bg-base px-3.5 py-2.5 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted",
+        "min-w-0 rounded-xl bg-base px-3.5 py-2.5 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted",
         disabled && "cursor-not-allowed opacity-60"
       )}
     />
@@ -70,7 +70,7 @@ export function Select({
       disabled={disabled}
       onChange={(e) => onChange?.(e.target.value)}
       className={cn(
-        "appearance-none rounded-xl bg-base px-3.5 py-2.5 text-sm font-medium text-ink shadow-neu-raised-sm outline-none transition-all duration-200 ease-soft",
+        "min-w-0 appearance-none rounded-xl bg-base px-3.5 py-2.5 text-sm font-medium text-ink shadow-neu-raised-sm outline-none transition-all duration-200 ease-soft",
         disabled && "cursor-not-allowed opacity-60"
       )}
     >
@@ -100,7 +100,7 @@ export function Toggle({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ease-soft",
+        "relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ease-soft max-sm:before:absolute max-sm:before:-inset-2.5 max-sm:before:content-['']",
         checked ? "bg-gradient-settings" : "bg-ink/15",
         disabled && "cursor-not-allowed opacity-50"
       )}

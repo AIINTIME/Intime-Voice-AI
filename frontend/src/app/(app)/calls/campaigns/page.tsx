@@ -39,7 +39,7 @@ function campaignInitials(name: string) {
 }
 
 const iconBtnCls =
-  "flex h-9 w-9 items-center justify-center rounded-[11px] border border-accent-violet-500/25 bg-white/80 text-accent-violet-600 shadow-[0_4px_10px_rgba(41,123,85,0.08)] transition-colors hover:bg-white";
+  "flex h-9 w-9 items-center justify-center max-md:h-10 max-md:w-10 rounded-[11px] border border-accent-violet-500/25 bg-white/80 text-accent-violet-600 shadow-[0_4px_10px_rgba(41,123,85,0.08)] transition-colors hover:bg-white";
 
 export default function CampaignsPage() {
   const t = useT();
@@ -136,13 +136,13 @@ export default function CampaignsPage() {
   if (view.mode !== "list") {
     const open = view.mode === "detail" ? (all ?? []).find((c) => c.id === view.id) : null;
     return (
-      <>
+      <div className={cn("flex min-h-0 flex-1 flex-col", view.mode === "detail" && "max-sm:overflow-y-auto")}>
         <TopBar
           title={view.mode === "create" ? t("calls.campaigns.createCampaign", "Create Campaign") : (open?.name ?? t("calls.campaigns.title", "Outbound Campaigns"))}
           subtitle={t("calls.campaigns.title", "Outbound Campaigns")}
           icon={<Megaphone size={24} />}
         />
-        <div className="flex min-h-0 flex-1 p-4">
+        <div className={cn("flex min-h-0 flex-1 p-4 max-sm:p-3", view.mode === "detail" && "max-sm:flex-none")}>
           <section className="glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             {view.mode === "create" ? (
               <CampaignWizard
@@ -173,12 +173,12 @@ export default function CampaignsPage() {
             )}
           </section>
         </div>
-      </>
+      </div>
     );
   }
 
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto">
       <TopBar
         title={t("calls.campaigns.title", "Outbound Campaigns")}
         subtitle={t("calls.campaigns.subtitle", "Create and manage outbound calling campaigns, track performance, and reach your contacts at scale.")}
@@ -192,7 +192,7 @@ export default function CampaignsPage() {
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 max-lg:flex-none max-sm:gap-3 max-sm:p-3">
         {(notice || loadError) && (
           <p role="alert" className="shrink-0 rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-[13px] text-status-danger-text">
             {notice ?? loadError}
@@ -200,7 +200,7 @@ export default function CampaignsPage() {
         )}
 
         {/* ---- stat cards ---- */}
-        <div className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid shrink-0 grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <StatCard icon={Megaphone} tone="blue" value={String(counts.total)} label={t("calls.campaigns.totalCampaigns", "Total Campaigns")} />
           <StatCard icon={PlayCircle} tone="green" value={String(counts.running)} label={t("calls.campaigns.running", "Running")} />
           <StatCard icon={Pause} tone="amber" value={String(counts.paused)} label={t("calls.campaigns.paused", "Paused")} />
@@ -209,7 +209,7 @@ export default function CampaignsPage() {
 
         {/* ---- filters ---- */}
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <label className="glass-pill flex h-11 min-w-[260px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
+          <label className="glass-pill flex h-11 min-w-[260px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow max-sm:min-w-0 max-sm:basis-full focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
             <Search size={16} />
             <input
               value={search}
@@ -223,7 +223,7 @@ export default function CampaignsPage() {
             ariaLabel={t("calls.campaigns.columns.status", "Status")}
             value={statusFilter}
             onChange={resetPageThen(setStatusFilter)}
-            className="w-[170px]"
+            className="w-[170px] max-sm:w-auto max-sm:flex-1 max-sm:basis-[calc(50%-0.375rem)]"
             options={[{ value: "all", label: t("calls.campaigns.allStatuses", "All Statuses") }, ...statusOptions.map((s) => ({ value: s, label: campaignStatusLabel[s] }))]}
           />
           {clientsInUse.length > 0 && (
@@ -231,17 +231,17 @@ export default function CampaignsPage() {
               ariaLabel={t("calls.campaigns.columns.client", "Client")}
               value={client}
               onChange={resetPageThen(setClient)}
-              className="w-[170px]"
+              className="w-[170px] max-sm:w-auto max-sm:flex-1 max-sm:basis-[calc(50%-0.375rem)]"
               options={[{ value: "all", label: t("calls.campaigns.allClients", "All Clients") }, ...clientsInUse.map((c) => ({ value: c, label: c }))]}
             />
           )}
         </div>
 
         {/* ---- table ---- */}
-        <section className="glass-card flex min-h-0 flex-1 flex-col overflow-hidden">
+        <section className="glass-card flex min-h-0 flex-1 flex-col overflow-hidden max-lg:min-h-[220px]">
           <div
-            className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#345746]"
-            style={{ gridTemplateColumns: COLS }}
+            className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#345746] max-md:hidden md:[grid-template-columns:var(--camp-cols)]"
+            style={{ "--camp-cols": COLS } as React.CSSProperties}
           >
             <span>{t("calls.campaigns.columns.name", "Name")}</span>
             <span>{t("calls.campaigns.columns.status", "Status")}</span>
@@ -282,10 +282,10 @@ export default function CampaignsPage() {
                         open();
                       }
                     }}
-                    className="grid cursor-pointer items-center gap-3 border-b border-accent-violet-500/[0.07] px-5 py-3.5 transition-colors last:border-b-0 hover:bg-white/55"
-                    style={{ gridTemplateColumns: COLS }}
+                    className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-accent-violet-500/[0.07] px-4 py-3 transition-colors last:border-b-0 hover:bg-white/55 md:grid md:gap-3 md:px-5 md:py-3.5 md:[grid-template-columns:var(--camp-cols)]"
+                    style={{ "--camp-cols": COLS } as React.CSSProperties}
                   >
-                    <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3 max-md:flex-1">
                       <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] text-[14px] font-bold", avatarTone(c.name))}>{campaignInitials(c.name)}</span>
                       <div className="min-w-0">
                         <p className="truncate text-[14px] font-bold text-ink" title={c.name}>
@@ -297,32 +297,40 @@ export default function CampaignsPage() {
                       </div>
                     </div>
 
-                    <div className="flex flex-col items-start gap-0.5">
+                    <div className="flex flex-col items-start gap-0.5 max-md:shrink-0">
                       <StatusPill status={campaignStatusTone[c.status]}>{campaignStatusLabel[c.status]}</StatusPill>
                       {c.status === "running" && !c.windowOpenNow && (
                         <span className="text-[11px] text-ink-muted">{t("calls.campaigns.waitingWindow", "Waiting for calling hours")}</span>
                       )}
                     </div>
 
-                    <span className="truncate text-[13.5px] text-ink-muted">{c.client ?? t("calls.campaigns.allClientsShort", "All")}</span>
-                    <span className="text-[13.5px] font-semibold text-ink">{c.counters.total.toLocaleString()}</span>
+                    <span className="truncate text-[13.5px] text-ink-muted max-md:order-2 max-md:max-w-full">
+                      <span className="text-[12px] md:hidden">{t("calls.campaigns.columns.client", "Client")}: </span>
+                      {c.client ?? t("calls.campaigns.allClientsShort", "All")}
+                    </span>
+                    <span className="text-[13.5px] font-semibold text-ink max-md:order-2">
+                      <span className="text-[12px] font-normal text-ink-muted md:hidden">{t("calls.campaigns.columns.contacts", "Contacts")}: </span>
+                      {c.counters.total.toLocaleString()}
+                    </span>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2.5 max-md:order-1 max-md:basis-full">
                       <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-ink/10">
                         <div className="h-full rounded-full bg-gradient-accent" style={{ width: `${c.counters.progressPct}%` }} />
                       </div>
                       <span className="w-9 shrink-0 text-right text-[12.5px] text-ink-muted">{c.counters.progressPct}%</span>
                     </div>
 
-                    <span className={cn("text-[13.5px] font-semibold", c.counters.connectRatePct > 0 ? "text-status-success-text" : "text-ink-muted")}>
+                    <span className={cn("text-[13.5px] font-semibold max-md:order-2", c.counters.connectRatePct > 0 ? "text-status-success-text" : "text-ink-muted")}>
+                      <span className="text-[12px] font-normal text-ink-muted md:hidden">{t("calls.campaigns.columns.connectRate", "Connect Rate")}: </span>
                       {c.counters.connectRatePct}%
                     </span>
 
-                    <span className="truncate text-[13.5px] text-ink-muted" title={`${c.windowStart}–${c.windowEnd} ${c.timezone}`}>
+                    <span className="truncate text-[13.5px] text-ink-muted max-md:order-2 max-md:max-w-full" title={`${c.windowStart}–${c.windowEnd} ${c.timezone}`}>
+                      <span className="text-[12px] md:hidden">{t("calls.campaigns.columns.scheduled", "Calling hours")}: </span>
                       {c.windowStart}–{c.windowEnd}
                     </span>
 
-                    <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-end gap-2 max-md:order-3 max-md:ml-auto" onClick={(e) => e.stopPropagation()}>
                       {canEditCampaigns && c.status === "running" && (
                         <button type="button" onClick={() => act(() => pauseCampaign(c.id))} aria-label={t("calls.campaigns.actions.pause", "Pause")} title={t("calls.campaigns.actions.pause", "Pause")} className={iconBtnCls}>
                           <Pause size={15} />
@@ -354,13 +362,13 @@ export default function CampaignsPage() {
             )}
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-accent-violet-500/10 px-5 py-3 text-[13px]">
-            <p className="text-ink-muted">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-accent-violet-500/10 px-5 py-3 text-[13px] max-sm:justify-center max-sm:px-4">
+            <p className="text-ink-muted max-sm:w-full max-sm:text-center">
               {filtered.length === 0
                 ? t("calls.campaigns.showingNone", "Showing 0 campaigns")
                 : `${t("calls.campaigns.showing", "Showing")} ${start + 1}–${start + rows.length} ${t("calls.campaigns.of", "of")} ${filtered.length} ${t("calls.campaigns.campaignsLower", "campaigns")}`}
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 max-sm:flex-wrap max-sm:justify-center">
               <button
                 type="button"
                 onClick={() => setPage(current - 1)}
@@ -408,6 +416,6 @@ export default function CampaignsPage() {
           </div>
         </section>
       </div>
-    </>
+    </div>
   );
 }

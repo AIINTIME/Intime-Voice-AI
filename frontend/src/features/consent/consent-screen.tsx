@@ -94,7 +94,7 @@ export function ConsentScreen() {
       >
         {/* header */}
         <div className="shrink-0 px-6 pt-6 sm:px-10 sm:pt-8">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <div className="relative h-11 w-[160px]">
               <Image src="/brand/hi-hello-logo.png" alt="Hi & Hello" fill sizes="160px" className="object-contain object-left" priority />
             </div>
