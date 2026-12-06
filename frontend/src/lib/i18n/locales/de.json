@@ -28,7 +28,7 @@
     }
   },
   "dashboard": {
-    "title": "Executive-Dashboard",
+    "title": "Dashboard",
     "subtitle": "Überblick über Voice-AI-Betrieb, Kampagnenergebnisse und Plattformzustand.",
     "createCampaign": "Kampagne erstellen",
     "agent": {

@@ -319,3 +319,289 @@
 .dashboard-page .skel-chart { flex: 1; min-height: 240px; width: 100%; border-radius: 14px; }
 .dashboard-page .spark-reveal { animation: dash-wipe 1.1s 0.15s var(--ease) both; }
 .dashboard-page .chart-error { display: flex; flex: 1; min-height: 240px; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
+
+/* ---------- KPI board: edit mode, drag and drop, widget panel ---------- */
+.dashboard-page .kpi-board { position: relative; }
+.dashboard-page .kpi-board.is-intro > .kpi-item { animation: dash-rise 0.75s var(--ease) backwards; }
+.dashboard-page .kpi-board.is-intro > .kpi-item:nth-child(2) { animation-delay: 0.1s; }
+.dashboard-page .kpi-board.is-intro > .kpi-item:nth-child(3) { animation-delay: 0.16s; }
+.dashboard-page .kpi-board.is-intro > .kpi-item:nth-child(4) { animation-delay: 0.22s; }
+.dashboard-page .kpi-board.is-intro > .kpi-item:nth-child(5) { animation-delay: 0.28s; }
+.dashboard-page .kpi-board.is-intro > .kpi-item:nth-child(6) { animation-delay: 0.34s; }
+.dashboard-page .kpi-board.is-intro > .kpi-item:nth-child(n + 7) { animation-delay: 0.4s; }
+
+.dashboard-page .kpi-item { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.dashboard-page .kpi-item > .card { flex: 1; }
+.dashboard-page .kpi-item.kpi-pop { animation: kpi-pop 0.5s var(--ease) backwards; }
+@keyframes kpi-pop { from { opacity: 0; transform: scale(0.86); } to { opacity: 1; transform: none; } }
+
+/* Edit mode: cards wiggle like home-screen icons and can be grabbed. */
+.dashboard-page .kpi-board.is-editing .kpi-item { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.dashboard-page .kpi-board.is-editing .kpi-item > .card { animation: kpi-wiggle 0.28s ease-in-out infinite alternate; }
+.dashboard-page .kpi-board.is-editing .kpi-item:nth-child(2n) > .card { animation-duration: 0.32s; animation-direction: alternate-reverse; }
+.dashboard-page .kpi-board.is-editing .kpi-item:nth-child(3n) > .card { animation-delay: -0.12s; }
+@keyframes kpi-wiggle { from { transform: rotate(-0.7deg) translateY(0.5px); } to { transform: rotate(0.7deg) translateY(-0.5px); } }
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-page .kpi-board.is-editing .kpi-item > .card { animation: none; }
+}
+
+/* The empty spot a dragged card will land in. */
+.dashboard-page .kpi-slot,
+.dashboard-page .kpi-item.is-slot > .card {
+  flex: 1; min-height: 168px; border-radius: var(--radius);
+  background: rgba(41, 123, 85, 0.07); border: 1.5px dashed rgba(41, 123, 85, 0.4);
+  box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; animation: none;
+}
+.dashboard-page .kpi-item.is-slot > .card > * { visibility: hidden; }
+
+.dashboard-page .kpi-remove {
+  position: absolute; top: -8px; left: -8px; z-index: 3; width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center; padding: 0; color: #fff; cursor: pointer;
+  background: rgba(58, 74, 66, 0.92); border: 1.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4px 10px rgba(19, 43, 32, 0.28); animation: kpi-badge-in 0.25s var(--ease) backwards;
+  transition: transform 0.18s var(--ease), background 0.18s;
+}
+.dashboard-page .kpi-remove:hover { background: #dc2626; transform: scale(1.1); }
+@keyframes kpi-badge-in { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+
+.dashboard-page .kpi-empty {
+  grid-column: 1 / -1; min-height: 140px; border-radius: var(--radius); display: grid; place-content: center; gap: 4px; text-align: center;
+  border: 1.5px dashed var(--border-strong); background: rgba(255, 255, 255, 0.4); color: var(--muted);
+}
+.dashboard-page .kpi-empty p { font-weight: 600; color: var(--text-2); }
+.dashboard-page .kpi-empty small { font-size: 12.5px; }
+
+.dashboard-page .kpi-value.is-text { font-size: 20px; line-height: 1.25; margin: 14px 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.02em; }
+
+/* ---------- KPI card designs: every KPI has its own look and its own pattern (no two share one) ---------- */
+.dashboard-page .kpi-pad { padding: 0 18px; }
+.dashboard-page .kpi-visual { margin-top: auto; padding: 10px 18px 14px; line-height: 0; }
+.dashboard-page .kpi-visual.is-flush { padding: 8px 0 0; }
+.dashboard-page .kpi-center { display: grid; place-items: center; padding: 6px 18px 4px; flex: 1; }
+.dashboard-page .kpi--ring .kpi-delta, .dashboard-page .kpi--gauge .kpi-delta { justify-content: center; padding-bottom: 14px; margin-top: 2px; }
+
+/* classic (Calls): a matrix of dots, one column per day */
+.dashboard-page .kpi-dotmatrix { display: flex; justify-content: space-between; gap: 6px; }
+.dashboard-page .kpi-dotmatrix > div { display: flex; flex-direction: column; gap: 4px; }
+.dashboard-page .kpi-dotmatrix i { width: 8px; height: 8px; border-radius: 50%; background: rgba(41, 123, 85, 0.12); }
+
+/* bars (Connected): solid rounded columns */
+.dashboard-page .kpi-bars { display: flex; align-items: flex-end; gap: 6px; height: 50px; }
+.dashboard-page .kpi-bars i { flex: 1; border-radius: 6px 6px 3px 3px; min-height: 5px; }
+
+/* ring (Connect Rate): a donut */
+.dashboard-page .kpi-ring { position: relative; width: 92px; height: 92px; }
+.dashboard-page .kpi-ring svg { width: 100%; height: 100%; display: block; }
+.dashboard-page .kpi-ring-arc { animation: kpi-arc-draw 1s var(--ease) both; }
+.dashboard-page .kpi-ring-center { position: absolute; inset: 0; display: grid; place-items: center; }
+.dashboard-page .kpi-ring-val { font-size: 19px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+@keyframes kpi-arc-draw { from { stroke-dashoffset: var(--circ); } }
+
+/* gauge (Qualification Rate): a half circle */
+.dashboard-page .kpi-gauge { position: relative; width: 132px; height: 70px; }
+.dashboard-page .kpi-gauge svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.dashboard-page .kpi-gauge-arc { animation: kpi-arc-draw 1s var(--ease) both; }
+.dashboard-page .kpi-gauge-center { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; }
+.dashboard-page .kpi-gauge-val { font-size: 21px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+
+/* dark (Qualified Leads): a deep violet card with thin glowing lines */
+.dashboard-page .kpi--dark {
+  background: radial-gradient(120% 90% at 100% 0%, rgba(168, 120, 255, 0.45), transparent 55%), linear-gradient(150deg, #231750, #4b2fa3);
+  border-color: rgba(255, 255, 255, 0.18); color: #fff; box-shadow: 0 14px 34px rgba(75, 47, 163, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.dashboard-page .kpi--dark .kpi-label, .dashboard-page .kpi--dark .kpi-value { color: #fff; }
+.dashboard-page .kpi--dark .kpi-delta { color: rgba(255, 255, 255, 0.72); }
+.dashboard-page .kpi--dark .kpi-icon { background: rgba(255, 255, 255, 0.16) !important; color: #fff !important; border-color: rgba(255, 255, 255, 0.25); box-shadow: none; }
+.dashboard-page .kpi--dark .delta-pill { background: rgba(255, 255, 255, 0.16); color: #d9ffe9; }
+.dashboard-page .kpi-ticks { display: flex; align-items: flex-end; gap: 3px; height: 46px; }
+.dashboard-page .kpi-ticks i { flex: 1; border-radius: 3px; min-height: 4px; background: linear-gradient(180deg, #e2d3ff, #8b5cf6); box-shadow: 0 0 10px rgba(167, 139, 250, 0.7); }
+
+/* calendar (Appointments): a calendar tile and a week row */
+.dashboard-page .kpi-cal-row { display: flex; align-items: center; gap: 12px; padding: 8px 18px 0; }
+.dashboard-page .kpi-cal { width: 64px; flex-shrink: 0; border-radius: 14px; overflow: hidden; border: 1.5px solid; background: rgba(255, 255, 255, 0.85); box-shadow: 0 6px 14px rgba(19, 43, 32, 0.08); }
+.dashboard-page .kpi-cal-top { height: 16px; display: flex; justify-content: center; align-items: center; gap: 22px; }
+.dashboard-page .kpi-cal-top i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); }
+.dashboard-page .kpi-cal-num { height: 44px; display: grid; place-items: center; font-size: 25px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.dashboard-page .kpi-cal-side { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--muted); min-width: 0; }
+.dashboard-page .kpi-weekdots { display: flex; justify-content: space-between; }
+.dashboard-page .kpi-weekdots span { display: grid; justify-items: center; gap: 3px; }
+.dashboard-page .kpi-weekdots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(41, 123, 85, 0.14); }
+.dashboard-page .kpi-weekdots b { font-size: 9.5px; font-weight: 600; color: var(--muted); line-height: 1; }
+
+/* solid (Revenue): a bright gradient with a diagonal texture and an angular staircase */
+.dashboard-page .kpi--solid {
+  background: repeating-linear-gradient(125deg, rgba(255, 255, 255, 0.07) 0 8px, transparent 8px 16px), linear-gradient(145deg, #34b27a, #15744f);
+  border-color: rgba(255, 255, 255, 0.3); color: #fff; box-shadow: 0 14px 34px rgba(21, 116, 79, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.dashboard-page .kpi--solid .kpi-label, .dashboard-page .kpi--solid .kpi-value { color: #fff; }
+.dashboard-page .kpi--solid .kpi-delta { color: rgba(255, 255, 255, 0.82); }
+.dashboard-page .kpi--solid .kpi-icon { background: rgba(255, 255, 255, 0.22) !important; color: #fff !important; border-color: rgba(255, 255, 255, 0.35); box-shadow: none; }
+.dashboard-page .kpi--solid .delta-pill { background: rgba(255, 255, 255, 0.22); color: #fff; }
+.dashboard-page .kpi-steps { width: 100%; height: 54px; display: block; }
+
+/* progress (Conversion Rate): a thick ruler-style bar */
+.dashboard-page .kpi-meter { position: relative; height: 14px; border-radius: 999px; background: rgba(236, 72, 153, 0.13); overflow: hidden; }
+.dashboard-page .kpi-meter span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; animation: dash-grow-x 0.9s var(--ease) both; transform-origin: left; }
+.dashboard-page .kpi-meter i { position: absolute; top: 3px; bottom: 3px; width: 1.5px; background: rgba(255, 255, 255, 0.85); }
+.dashboard-page .kpi-meter-scale { display: flex; justify-content: space-between; margin: 4px 1px 2px; font-size: 9.5px; color: var(--muted); }
+
+/* avatars (Active Agents): an avatar stack beside the number */
+.dashboard-page .kpi-split-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-right: 18px; }
+.dashboard-page .kpi-avatars { display: flex; flex-shrink: 0; }
+.dashboard-page .kpi-avatars span { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #fff; border: 2px solid #fff; margin-left: -9px; box-shadow: 0 3px 8px rgba(19, 43, 32, 0.18); }
+.dashboard-page .kpi-avatars span:first-child { margin-left: 0; }
+.dashboard-page .kpi-avatars .more { background: #eaf3ee; color: var(--text-2); font-size: 10.5px; font-weight: 700; }
+.dashboard-page .kpi-avatars.is-empty span { background: rgba(255, 255, 255, 0.6); border: 1.5px dashed var(--border-strong); box-shadow: none; }
+
+/* alert (Open Alerts): a red-tinted card with an accent edge, a pulse dot and a heartbeat line */
+.dashboard-page .kpi--alert {
+  background: linear-gradient(160deg, rgba(254, 242, 242, 0.95), rgba(255, 255, 255, 0.75)); border-left: 4px solid #ef4444;
+  border-top-color: rgba(254, 202, 202, 0.7); border-right-color: rgba(254, 202, 202, 0.5); border-bottom-color: rgba(254, 202, 202, 0.5);
+}
+.dashboard-page .kpi-alert-top { display: flex; align-items: center; justify-content: space-between; padding-right: 18px; }
+.dashboard-page .kpi-alert-top .kpi-label { flex: 1; min-width: 0; }
+.dashboard-page .kpi-pulse { width: 10px; height: 10px; border-radius: 50%; background: #22c55e; position: relative; flex-shrink: 0; }
+.dashboard-page .kpi-pulse.is-on { background: #ef4444; }
+.dashboard-page .kpi-pulse.is-on::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #ef4444; animation: dash-ping 1.6s ease-out infinite; }
+.dashboard-page .kpi--alert .kpi-value { color: #b91c1c; }
+.dashboard-page .kpi-alert-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: rgba(239, 68, 68, 0.13); color: #b91c1c; }
+.dashboard-page .kpi-alert-pill.is-clear { background: rgba(34, 197, 94, 0.14); color: #15803d; }
+.dashboard-page .kpi-alert-pill:empty { display: none; }
+.dashboard-page .kpi-ecg { width: 100%; height: 30px; display: block; }
+.dashboard-page .kpi-ecg.is-active path { stroke-dasharray: 260; animation: kpi-ecg-run 2.6s linear infinite; }
+@keyframes kpi-ecg-run { from { stroke-dashoffset: 260; } to { stroke-dashoffset: 0; } }
+
+/* chips (Languages Used): language pills */
+.dashboard-page .kpi-chips-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+.dashboard-page .kpi-chips-row span { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #4f46e5; background: rgba(99, 102, 241, 0.12); border: 1px solid rgba(99, 102, 241, 0.2); }
+.dashboard-page .kpi-chips-row .more { background: #4f46e5; color: #fff; border-color: transparent; }
+.dashboard-page .kpi-chips-row .ghost { width: 46px; height: 21px; padding: 0; background: transparent; border: 1.5px dashed var(--border-strong); }
+
+/* spotlight (Top Agent): an avatar with a trophy */
+.dashboard-page .kpi-spot { display: flex; align-items: center; gap: 12px; padding: 12px 18px 4px; min-width: 0; }
+.dashboard-page .kpi-spot-avatar {
+  position: relative; width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 16px;
+  background: rgba(41, 123, 85, 0.12); border: 2px solid #fff; box-shadow: 0 6px 14px rgba(245, 158, 11, 0.3), 0 0 0 2px rgba(245, 158, 11, 0.45);
+}
+.dashboard-page .kpi-spot-avatar b { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: #f59e0b; border: 2px solid #fff; }
+.dashboard-page .kpi-spot-text { min-width: 0; flex: 1; }
+.dashboard-page .kpi-spot-text .kpi-value { padding: 0; margin: 0; font-size: 17px; }
+.dashboard-page .kpi-spot + .kpi-delta { margin-top: auto; padding-top: 8px; padding-bottom: 14px; }
+
+/* Charts and tables: a wrapping row of cards. Each card grows in proportion to its default share of a row, so the default
+   layout is the original two rows, and any other order or mix still fills every row with no gaps. Same breakpoints as before. */
+.dashboard-page .widget-board { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 14px; }
+.dashboard-page .widget-board > .kpi-item { flex: var(--w) 1 calc(var(--w) * 1% - 14px); min-width: 0; }
+.dashboard-page .widget-board > .kpi-item > .card { display: flex; flex-direction: column; }
+.dashboard-page .widget-board.is-editing .kpi-item > .card { animation-name: widget-wiggle; }
+@keyframes widget-wiggle { from { transform: rotate(-0.22deg); } to { transform: rotate(0.22deg); } }
+.dashboard-page .widget-board .kpi-slot { min-height: 240px; }
+.dashboard-page .widget-board .kpi-item.is-slot > .card { min-height: 240px; }
+@media (max-width: 1360px) {
+  .dashboard-page .widget-board > .kpi-item { flex: 1 1 calc(50% - 7px); }
+  .dashboard-page .widget-board > .kpi-item[data-wide] { flex-basis: 100%; }
+}
+@media (max-width: 720px) {
+  .dashboard-page .widget-board { gap: 12px; margin-bottom: 12px; }
+  .dashboard-page .widget-board > .kpi-item, .dashboard-page .widget-board > .kpi-item[data-wide] { flex-basis: 100%; }
+}
+
+/* Dragging: no text selection, closed-hand cursor everywhere. */
+body.kpi-dragging, body.kpi-dragging * { user-select: none !important; -webkit-user-select: none !important; cursor: grabbing !important; }
+
+/* ---------- widget panel (portalled to <body> inside a .dashboard-page wrapper so the scoped styles still apply) ---------- */
+.kpi-portal { position: fixed; inset: 0; z-index: 80; pointer-events: none; }
+.kpi-portal * { box-sizing: border-box; }
+
+/* The Add KPI panel is a column of the app shell, to the right of the main frame, the way the left navigation is to its left.
+   It sits beside the dashboard card, under the top bar, exactly as tall as the card, and the card narrows as it opens. Its scoped styles come from the
+   `dashboard-page` class on the panel itself, since it is no longer inside the page. */
+.kpi-panel {
+  flex: 0 0 auto; width: 372px; margin: 0 0 0 12px; overflow: hidden; display: flex; /* height: stretches to the dock, which is as tall as the dashboard card */
+  outline: 2px solid transparent; outline-offset: -2px; transition: outline-color 0.2s, background 0.2s;
+}
+.kpi-panel.glass-sidebar { border-radius: 30px; } /* the shared sidebar style squares a corner on phones; this panel keeps its own shape */
+.kpi-panel.is-in { animation: kpi-panel-open 0.42s var(--ease) both; }
+.kpi-panel.is-out { animation: kpi-panel-close 0.3s ease-in both; }
+.kpi-panel.is-drop-remove { outline-color: rgba(239, 68, 68, 0.7); background: rgba(254, 242, 242, 0.85); }
+@keyframes kpi-panel-open { from { width: 0; margin-left: 0; opacity: 0; } to { width: 372px; margin-left: 12px; opacity: 1; } }
+@keyframes kpi-panel-close { from { width: 372px; margin-left: 12px; opacity: 1; } to { width: 0; margin-left: 0; opacity: 0; } }
+/* Fixed width inside, so the contents do not reflow while the column is opening or closing. */
+.kpi-panel-inner { flex: 0 0 372px; width: 372px; height: 100%; min-width: 0; display: flex; flex-direction: column; }
+.kpi-panel h2, .kpi-panel h3, .kpi-panel p { margin: 0; }
+.kpi-panel * { box-sizing: border-box; }
+
+.kpi-panel-head { display: flex; align-items: center; gap: 14px; padding: 20px 20px 12px; }
+.kpi-panel-head h2 { flex-shrink: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+.kpi-panel-head p { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.kpi-search {
+  display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 12px; color: var(--muted);
+  background: rgba(255, 255, 255, 0.75); border: 1px solid var(--border);
+}
+.kpi-search:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-50); }
+.kpi-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 13.5px; color: var(--text); }
+
+.kpi-chips { display: flex; flex-wrap: nowrap; gap: 6px; padding: 0 20px 8px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; }
+.kpi-chips button {
+  flex-shrink: 0; height: 30px; padding: 0 13px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--text-2);
+  background: rgba(255, 255, 255, 0.7); border: 1px solid var(--border); transition: background 0.15s, color 0.15s;
+}
+.kpi-chips button:hover { background: var(--primary-50); }
+.kpi-chips button.is-on { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+.kpi-panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 20px 12px; }
+.kpi-panel-body h3 { font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 14px 2px 10px; }
+.kpi-panel-empty { padding: 28px 8px; text-align: center; color: var(--muted); font-size: 13px; }
+.kpi-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; }
+
+.kpi-tile { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.kpi-tile strong { font-size: 13px; font-weight: 650; margin-top: 6px; color: var(--text); }
+.kpi-tile small { font-size: 11.5px; line-height: 1.35; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kpi-tile-preview {
+  position: relative; width: 100%; aspect-ratio: 169 / 160; overflow: hidden; border-radius: 18px; cursor: grab; touch-action: pan-y;
+  background: linear-gradient(150deg, rgba(41, 123, 85, 0.1), rgba(255, 255, 255, 0.55)); border: 1px solid var(--border);
+  transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.kpi-tile-preview:hover { transform: translateY(-2px) scale(1.015); box-shadow: 0 14px 28px rgba(41, 123, 85, 0.18); }
+/* The top 36px of every tile is a strip for the add button and the Preview tag, so they never cover the card. */
+.kpi-tile-scale { position: absolute; left: 50%; top: calc(36px + (100% - 36px) / 2); width: 214px; transform: translate(-50%, -50%) scale(0.7); pointer-events: none; }
+.kpi-tile-scale *, .kpi-fit *, .kpi-ghost * { animation: none !important; }
+.kpi-tile-sample {
+  position: absolute; right: 10px; top: 9px; z-index: 2; padding: 2px 7px; border-radius: 999px; pointer-events: none;
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+  background: rgba(255, 255, 255, 0.82); border: 1px solid var(--border);
+}
+.kpi-tile.is-wide { grid-column: 1 / -1; }
+.kpi-tile.is-wide .kpi-tile-preview { aspect-ratio: auto; padding: 40px 10px 10px; }
+.kpi-fit { position: relative; width: 100%; pointer-events: none; }
+.kpi-fit-inner { position: absolute; left: 0; top: 0; transform-origin: top left; }
+.kpi-fit-inner .card { min-height: 0; }
+/* An added tile keeps its full colour; only its add button changes (to a check) and the tile stops being draggable. */
+.kpi-tile.is-added .kpi-tile-preview { cursor: default; }
+.kpi-tile.is-added .kpi-tile-preview:hover { transform: none; box-shadow: none; }
+.kpi-tile-badge {
+  position: absolute; top: 5px; left: 8px; z-index: 2; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; padding: 0; color: #fff; cursor: pointer;
+  background: var(--grad); border: 1.5px solid rgba(255, 255, 255, 0.95); box-shadow: 0 4px 10px rgba(41, 123, 85, 0.35); transition: transform 0.18s var(--ease);
+}
+.kpi-tile-badge:hover { transform: scale(1.12); }
+.kpi-tile-badge:active { transform: scale(0.94); }
+.kpi-tile-badge.is-added { background: rgba(100, 120, 110, 0.85); box-shadow: none; cursor: default; }
+
+.kpi-panel-foot { padding: 10px 20px 16px; font-size: 11.5px; text-align: center; color: var(--muted); border-top: 1px solid var(--border); }
+
+/* The card in the user's hand. */
+.kpi-ghost { position: fixed; left: 0; top: 0; z-index: 80; pointer-events: none; will-change: transform; filter: drop-shadow(0 26px 34px rgba(19, 43, 32, 0.34)); }
+.kpi-ghost > .card { height: 100%; transform: none; }
+.kpi-ghost.is-remove { opacity: 0.55; filter: drop-shadow(0 0 0 transparent) saturate(0.4); }
+
+/* Small screens have no room for a column: the panel becomes a bottom sheet and the page leaves room above it. */
+@media (max-width: 899px) {
+  .dashboard-page.kpi-editing { padding-bottom: calc(min(48vh, 420px) + 24px); }
+  .kpi-panel { position: fixed; left: 8px; right: 8px; bottom: 8px; width: auto; height: min(48vh, 420px); margin: 0; z-index: 60; }
+  .kpi-panel-inner { flex: 1 1 auto; width: 100%; }
+  @keyframes kpi-panel-open { from { opacity: 0; transform: translateY(36px); } to { opacity: 1; transform: none; } }
+  @keyframes kpi-panel-close { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(36px); } }
+  .kpi-panel-head { padding: 14px 16px 8px; }
+  .kpi-chips { padding-left: 16px; padding-right: 16px; }
+  .kpi-panel-body { padding: 2px 16px 10px; }
+}
