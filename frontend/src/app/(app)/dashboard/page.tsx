@@ -139,9 +139,9 @@ function dateFilterToTrendParams(filter: DateFilterValue): { days?: number; star
 // Below this line: real-data wiring for the 3 KPIs/chart lines backed by the actual database
 // (Calls Today, Connected Calls, Qualified Leads) — see GET /api/dashboard/daily-trend
 // (backend/app/routers/dashboard.py). Appointments/Revenue/Conversion Rate and the Campaign
-// Funnel widget stay on the mock data: those concepts don't exist anywhere in the real schema yet
-// (no appointment/billing field, no real Campaign model) — see the dashboard KPI audit this
-// change is based on. Flip them over once those features are real.
+// Funnel widget show a zero state (see ZERO_KPI_VALUES / ZERO_FUNNEL below): those concepts don't exist
+// anywhere in the real schema yet (no appointment/billing field, no real Campaign model) — see the
+// dashboard KPI audit this change is based on. Flip them over once those features are real.
 
 const REAL_KPI_KEYS = ["calls", "connected", "qualified"] as const;
 type RealKpiKey = (typeof REAL_KPI_KEYS)[number];
@@ -156,6 +156,12 @@ const KPI_LABELS: Record<string, { i18n: string; fallback: string }> = {
 
 const FUNNEL_KEYS = ["uploaded", "attempted", "connected", "qualified", "appointments", "converted"] as const;
 const FUNNEL_FALLBACKS = ["Uploaded Contacts", "Calls Attempted", "Connected", "Qualified", "Appointments", "Converted"];
+
+// Zero state for the widgets that have no real data yet. The sample numbers in the mock file are no longer shown:
+// Appointments, Revenue and Conversion Rate read 0 with a flat line, and every Campaign Funnel stage counts 0.
+// The funnel keeps its labels, colours and decorative shape. Replace these with real values when those features exist.
+const ZERO_KPI_VALUES: Record<string, string> = { appointments: "0", revenue: "₹ 0", conversion: "0%" };
+const ZERO_FUNNEL = campaignFunnel.map((s) => ({ ...s, value: 0 }));
 
 function formatCount(n: number): string {
   return n.toLocaleString("en-IN");
@@ -460,7 +466,7 @@ function CallsChart({ data, ariaLabel }: { data: CallsOutcomes; ariaLabel: strin
 
 function Funnel({ t }: { t: TFn }) {
   // Decorative taper: width steps down evenly, independent of the (very skewed) real values.
-  const n = campaignFunnel.length;
+  const n = ZERO_FUNNEL.length;
   const W = 200;
   const rowH = 44;
   const gap = 4;
@@ -471,7 +477,7 @@ function Funnel({ t }: { t: TFn }) {
     <div className="funnel">
       <svg viewBox={`0 0 ${W} ${H}`} className="funnel-svg" aria-hidden="true">
         <defs>
-          {campaignFunnel.map((s, i) => (
+          {ZERO_FUNNEL.map((s, i) => (
             <linearGradient key={s.label} id={`fun-${i}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={s.color2} />
               <stop offset="100%" stopColor={s.color} />
@@ -483,7 +489,7 @@ function Funnel({ t }: { t: TFn }) {
             <stop offset="100%" stopColor="#000" stopOpacity="0.07" />
           </linearGradient>
         </defs>
-        {campaignFunnel.map((s, i) => {
+        {ZERO_FUNNEL.map((s, i) => {
           const top = widthAt(i);
           const bottom = widthAt(i + 1);
           const yy = i * (rowH + gap);
@@ -498,7 +504,7 @@ function Funnel({ t }: { t: TFn }) {
         })}
       </svg>
       <ul className="funnel-list" style={{ gap: `${gap}px` }}>
-        {campaignFunnel.map((s, i) => (
+        {ZERO_FUNNEL.map((s, i) => (
           <li key={s.label} style={{ height: rowH }}>
             <i style={{ background: s.color, color: s.color }} />
             <div>
@@ -830,7 +836,7 @@ export default function DashboardPage() {
     return entry ? t(entry.i18n, entry.fallback) : k.label;
   };
   const displayKpis = kpis.map((k) => {
-    if (!REAL_KPI_KEYS.includes(k.key as RealKpiKey)) return k;
+    if (!REAL_KPI_KEYS.includes(k.key as RealKpiKey)) return { ...k, value: ZERO_KPI_VALUES[k.key] ?? "0", delta: NO_COMPARISON_DELTA, trend: [0, 0] };
     const real = realKpiOverrides?.[k.key as RealKpiKey];
     return real ? { ...k, value: real.value, delta: real.delta, trend: real.trend } : { ...k, value: "—", delta: NO_COMPARISON_DELTA, trend: [0, 0] };
   });
