@@ -48,6 +48,8 @@ export interface NumberProviderInfo {
 export interface CountryOption {
   code: string;
   name: string;
+  /** Carrier keys that sell numbers here. Missing (older backend) means every carrier. */
+  providers?: string[];
 }
 
 export interface AvailableNumber {
