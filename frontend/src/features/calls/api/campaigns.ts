@@ -80,6 +80,10 @@ export interface Campaign {
   maxConcurrency: number;
   maxAttempts: number;
   retryDelayMinutes: number;
+  /** Off unless a person turns it on. Hot and warm leads are then called again by the campaign. */
+  autoFollowUp: boolean;
+  followUpDelayHours: number;
+  maxFollowUps: number;
   createdBy: string;
   createdAt: string;
   startedAt: string | null;
@@ -153,10 +157,18 @@ export interface NewCampaignInput {
   maxConcurrency: number;
   maxAttempts: number;
   retryDelayMinutes: number;
+  autoFollowUp?: boolean;
+  followUpDelayHours?: number;
+  maxFollowUps?: number;
   createdBy?: string;
 }
 
-export type CampaignPatch = Partial<Pick<NewCampaignInput, "name" | "windowDays" | "windowStart" | "windowEnd" | "timezone" | "maxConcurrency" | "maxAttempts" | "retryDelayMinutes">>;
+export type CampaignPatch = Partial<
+  Pick<
+    NewCampaignInput,
+    "name" | "windowDays" | "windowStart" | "windowEnd" | "timezone" | "maxConcurrency" | "maxAttempts" | "retryDelayMinutes" | "autoFollowUp" | "followUpDelayHours" | "maxFollowUps"
+  >
+>;
 
 const base = "/api/campaigns";
 
