@@ -3,7 +3,7 @@
  *
  * Every button that starts a live agent on the home page first opens the "Try a Live AI Employee" form:
  *   - the carousel "Try Live" buttons (button[data-hha-demo], hi-hello-agents-platform.js)
- *   - the hero "Talk with Ola" button (hi-hello-ola.js)
+ *   - the hero "Talk with Tara" button (hi-hello-ola.js)
  *   - .hhv-play (hi-hello-voice-call.js)
  * The agent starts only after the visitor submits a valid form. The listener sits on window in the capture phase, so it runs before
  * the page's own handlers (some of them stop propagation) and the agent cannot be started around it. After a valid submit the same
@@ -58,13 +58,13 @@
   function agentName(btn) {
     var card = btn.closest('.hha-card'), h = card && card.querySelector('h3');
     if (h) return h.textContent.trim();
-    if (btn.matches('[data-hx-call="talk"]')) return 'Ola';
+    if (btn.matches('[data-hx-call="talk"]')) return 'Tara';
     return btn.getAttribute('data-name') || '';
   }
 
-  // The heading follows the button: the hero "Talk with Ola" button gets its own, every other trigger keeps "Try a Live AI Employee".
+  // The heading follows the button: the hero "Talk with Tara" button gets its own, every other trigger keeps "Try a Live AI Employee".
   function heading(btn) {
-    return btn && btn.matches('[data-hx-call="talk"]') ? 'Talk with <span>Ola</span>' : 'Try a Live <span>AI Employee</span>';
+    return btn && btn.matches('[data-hx-call="talk"]') ? 'Talk with <span>Tara</span>' : 'Try a Live <span>AI Employee</span>';
   }
 
   function markup(trigger) {

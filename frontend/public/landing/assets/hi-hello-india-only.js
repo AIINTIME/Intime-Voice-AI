@@ -1,4 +1,4 @@
-/* Hero "Get a Call from Ola" box.
+/* Hero "Get a Call from Tara" box.
  *
  * The box is part of the compiled landing bundle (it was built for another product's demo agent
  * and an OTP flow our backend doesn't have). This script runs BEFORE that bundle's own submit

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Bell, Bot, Check, ChevronDown, Command, Globe, Menu, Search, Sparkles, UserRound, X } from "lucide-react";
+import { AlertTriangle, Bell, Bot, Check, ChevronDown, ChevronsRight, Command, Globe, Search, Sparkles, UserRound, X } from "lucide-react";
 import { AccountMenu } from "@/components/layout/account-menu";
 import { useMobileNav } from "@/components/layout/mobile-nav";
 import { languageOptions, localeLabels } from "@/lib/i18n/config";
@@ -19,7 +19,7 @@ const NOTIFICATIONS_SINCE_KEY = "intime-notifications-since";
 const POLL_INTERVAL_MS = 30_000;
 
 const pillBtn =
-  "glass-pill flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-[14px] px-3.5 text-[13px] text-[#345746] transition-shadow hover:shadow-neu-raised max-sm:w-10 max-sm:justify-center max-sm:px-0";
+  "glass-pill flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-[14px] px-3.5 text-[13px] text-[#345746] transition-shadow hover:shadow-neu-raised max-sm:gap-1.5 max-sm:px-3";
 const iconBtn =
   "relative flex h-10 w-10 items-center justify-center rounded-[14px] text-[#345746] transition-all hover:bg-white/65 active:scale-95";
 
@@ -46,7 +46,7 @@ function LanguageMenu() {
     <div className="relative" ref={ref}>
       <button type="button" className={pillBtn} aria-label="Language" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Globe size={18} />
-        <span className="text-[13.5px] font-medium text-ink max-sm:hidden">{localeLabels[locale].replace(/\s*\(.*\)$/, "")}</span>
+        <span className="text-[13.5px] font-medium text-ink">{localeLabels[locale].replace(/\s*\(.*\)$/, "")}</span>
         <ChevronDown size={14} className="max-sm:hidden" />
       </button>
       {open && (
@@ -339,26 +339,29 @@ export function GlobalBar() {
       {/* Phone and tablet: opens the sidebar drawer */}
       <button
         type="button"
-        className="glass-pill flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-[#345746] active:scale-95 lg:hidden"
+        className="sidebar-toggle !h-10 !w-10 lg:hidden"
         aria-label="Open menu"
         aria-controls="app-sidebar"
         aria-expanded={navOpen}
         onClick={toggle}
       >
-        <Menu size={20} />
+        {/* The drawer slides in to the right, so this points right; the drawer's own close button points left. */}
+        <ChevronsRight size={18} strokeWidth={2.2} />
       </button>
 
       <GlobalSearch className={cn("max-md:order-last max-md:max-w-none max-md:basis-full", searchOpen ? "" : "max-md:hidden")} autoFocus={searchOpen} />
 
-      <div className="ml-auto flex items-center gap-1.5 sm:gap-2.5">
+      {/* Phone: the buttons share the whole row after the menu button (search stretches, language shows its name); from `sm` up they sit at the right as before. */}
+      <div className="ml-auto flex items-center gap-1.5 max-sm:ml-0 max-sm:min-w-0 max-sm:flex-1 sm:gap-2.5">
         <button
           type="button"
-          className={cn(iconBtn, "md:hidden")}
+          className={cn(iconBtn, "md:hidden max-sm:glass-pill max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 max-sm:justify-start max-sm:gap-2 max-sm:px-3")}
           aria-label={searchOpen ? "Close search" : "Search"}
           aria-expanded={searchOpen}
           onClick={() => setSearchOpen((o) => !o)}
         >
-          {searchOpen ? <X size={19} /> : <Search size={19} />}
+          {searchOpen ? <X size={19} className="shrink-0" /> : <Search size={19} className="shrink-0" />}
+          <span className="hidden min-w-0 truncate text-[13px] font-medium text-ink-muted max-sm:inline">{searchOpen ? "Close" : "Search"}</span>
         </button>
         <LanguageMenu />
         <NotificationMenu />

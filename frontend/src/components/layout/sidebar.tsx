@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronsLeft, ChevronsRight, X } from "lucide-react";
+import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import { findActiveNavItem, navSections } from "@/config/nav";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -12,6 +12,7 @@ import { canOpenPath, pageHome } from "@/lib/auth/roles";
 import { pageForPath } from "@/lib/auth/pages";
 import { useT } from "@/lib/i18n/language-provider";
 import { useIsDesktop, useMobileNav } from "@/components/layout/mobile-nav";
+import { useSidebarCollapseRequested } from "@/components/layout/sidebar-collapse";
 
 // Maps nav labels to stable i18n keys. Falls back to raw label text if absent.
 const NAV_LABEL_KEYS: Record<string, string> = {
@@ -46,8 +47,16 @@ export function Sidebar() {
   const [collapsedPref, setCollapsed] = useState(false);
   const isDesktop = useIsDesktop();
   const { open: drawerOpen, setOpen: setDrawerOpen } = useMobileNav();
+  // A page can temporarily fold the sidebar (see sidebar-collapse.ts); the user's own choice comes back afterwards.
+  const collapseRequested = useSidebarCollapseRequested();
+  // When that request ends (e.g. Done on the Dashboard's Add KPI panel) the sidebar always opens back up.
+  const [wasRequested, setWasRequested] = useState(false);
+  if (collapseRequested !== wasRequested) {
+    setWasRequested(collapseRequested);
+    if (!collapseRequested) setCollapsed(false);
+  }
   // The icon-only rail is a desktop feature. In the phone drawer the sidebar always shows its labels.
-  const collapsed = collapsedPref && isDesktop;
+  const collapsed = (collapsedPref || collapseRequested) && isDesktop;
   // Swipe left on the open drawer to close it.
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const navLabel = (label: string) => t(NAV_LABEL_KEYS[label] ?? `sidebar.nav.${label}`, label);
@@ -143,12 +152,14 @@ export function Sidebar() {
           aria-label={closeLabel}
           title={closeLabel}
         >
-          <X size={18} strokeWidth={2.2} />
+          <ChevronsLeft size={18} strokeWidth={2.2} />
         </button>
         <button
           type="button"
           onClick={() => setCollapsed((c) => !c)}
-          className={cn("sidebar-toggle hidden lg:grid", collapsed && "!h-10 !w-10")}
+          // While a page is holding the sidebar folded, the toggle does nothing (it must not change the saved choice behind the scenes).
+          disabled={collapseRequested}
+          className={cn("sidebar-toggle hidden lg:grid", collapsed && "!h-10 !w-10", collapseRequested && "cursor-default opacity-60")}
           aria-label={toggleLabel}
           aria-expanded={!collapsed}
           title={toggleLabel}
