@@ -174,7 +174,8 @@ def _check_references(db: Session, ctx: Context, data: dict) -> None:
             collection_id = uuid.UUID(str(raw))
         except ValueError:
             raise HTTPException(status_code=422, detail="A knowledge collection id is not valid")
-        if not get_scoped(db, KnowledgeBase, collection_id, ctx):
+        collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
+        if not collection or collection.deleted_at is not None:
             raise HTTPException(status_code=404, detail="Collection not found")
 
 
@@ -334,7 +335,7 @@ def attach_knowledge_collection(agent_id: uuid.UUID, collection_id: uuid.UUID, d
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
     collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
-    if not collection:
+    if not collection or collection.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Collection not found")
 
     if not db.get(AgentKnowledgeBase, (agent_id, collection_id)):

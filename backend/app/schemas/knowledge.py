@@ -28,6 +28,7 @@ class CollectionOut(CamelModel):
     last_synced_at: datetime
     created_at: datetime
     updated_at: datetime
+    deleted_at: datetime | None = None  # set only in the recycle bin listing
 
 
 class CollectionListResponse(CamelModel):
