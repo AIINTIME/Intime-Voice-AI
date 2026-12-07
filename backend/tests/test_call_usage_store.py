@@ -320,8 +320,9 @@ def test_the_usage_snapshot_copies_the_agent_and_never_raises():
 def test_the_migration_is_the_single_head_after_the_support_merge():
     scripts = ScriptDirectory.from_config(Config(str(BACKEND / "alembic.ini")))
     # The Super Admin chain sits on our head: tenant AI defaults, then the access items and caps, then the Agent Studio buttons,
-    # then the drop of the unused tenant_ai_defaults table.
-    assert scripts.get_heads() == ["x8e4a0c2d596f"]
+    # then the drop of the unused tenant_ai_defaults table, then the soft delete of tools (deleted_at, removed_at).
+    assert scripts.get_heads() == ["a1b7d3f9c024"]
+    assert scripts.get_revision("a1b7d3f9c024").down_revision == "x8e4a0c2d596f"
     assert scripts.get_revision("x8e4a0c2d596f").down_revision == "z0a6c2e4f718"
     assert scripts.get_revision("z0a6c2e4f718").down_revision == "y9f5b1d3e607"
     assert scripts.get_revision("y9f5b1d3e607").down_revision == "8121b65dfe16"

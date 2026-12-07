@@ -988,6 +988,35 @@ Not tested. The screen was not opened in a browser. `alembic upgrade` was not ru
 
 Open. The shared database's `alembic_version` is `x8e4a0c2d596f`; the file is now in this repository and is the single head, on top of `z0a6c2e4f718` (`db_change.md` section 23). The database is recorded at that head, so `alembic upgrade head` should do nothing there (expected, not run). [TO CONFIRM] on a copy of the database first. One company already has View caps on New Agent, Edit name and category and Delete agent; they take effect for that company as soon as this is deployed. [TO CONFIRM] that `industry` is the "category" of the screen.
 
+### 3.77 A deleted tool is never deleted from the database: two-step delete (2026-12-07; built and tested on `dev-parna`, not committed, not pushed)
+
+What the user asked for. On Agent Studio, Tools, Delete used to remove the row for good. Now it keeps the row. Delete on an active tool moves it to a Deleted tools view, where its company can restore it. Delete in the Deleted tools view removes it from that company and all its users, but the row stays in the database. Only the Super Admin can give a removed tool back, on the user's request. That restore is built later in the Super Admin application.
+
+The three states (two nullable columns on `tools`, the same `deleted_at` pattern as agents, contacts and support tickets):
+- Active: `deleted_at` and `removed_at` empty. Listed, editable, testable, offered to calls, can be put on an agent.
+- In Deleted tools: `deleted_at` set, `removed_at` empty. Only in the Deleted tools view. Not offered to calls. Cannot be put on an agent. Its company can restore it.
+- Removed: `removed_at` set. Hidden everywhere in this application. Contract for the later Super Admin work: clear `removed_at` and `deleted_at` and the tool is Active again.
+
+Server (`app/routers/tools.py`):
+- `GET /api/tools` lists active tools. `GET /api/tools?state=deleted` lists the Deleted tools view (each row carries `deletedAt`). A removed tool is in neither.
+- `DELETE /api/tools/{id}` on an active tool sets `deleted_at` (204). Any other state answers 404.
+- `POST /api/tools/{id}/restore` on a tool in Deleted tools clears `deleted_at`.
+- `POST /api/tools/{id}/remove` on a tool in Deleted tools sets `removed_at` (204). A separate route, so a double click on Delete can never remove a tool by accident.
+- Open, edit and test answer 404 unless the tool is active. Another company's id always answers 404 and the row is not touched.
+- All three routes above follow the existing `delete_tool` button of the Super Admin catalogue (`require_item(ACTION_DELETE_TOOL)`). No new key was invented. At View on that button, nobody in the company can move, restore or remove a tool. Looking at the Deleted tools view stays open.
+- Voice worker (`app/livekit/agent_session.py`, `build_custom_tools`): only active tools are offered to a call. An agent that still lists a deleted tool skips it, and uses it again after a restore.
+- Agents (`app/routers/agents.py`, `_check_references`): only an active tool can be put on an agent (404 otherwise). Known limit, same as before: an agent that still lists a tool in Deleted tools cannot be saved until the tool is restored or detached.
+
+Screen (`app/(app)/agent-studio/tools/page.tsx`, `api/tools.ts`): an Active and Deleted tools switch on the Tools page. In the Deleted tools view each tool shows when it was deleted, a Restore button and a Delete button (with a confirmation that only the Super Admin can bring it back). Both buttons use the delete_tool switch and are hidden at View on the sub-page. New Tool shows only in the Active view. The agent's Tools tab still uses the active list.
+
+Database: migration `a1b7d3f9c024` (parent `x8e4a0c2d596f`, now the single head) adds `tools.deleted_at` and `tools.removed_at`, nullable, no default. See `db_change.md` section 25. On 2026-12-07, with the user's approval, its `upgrade()` was run on the develop database (`voice_ai_db_develop`) in one transaction, WITHOUT stamping: that database's `alembic_version` is `y9f5b1d3e847` (a revision in neither repository), so `alembic upgrade head` cannot run there. `alembic_version` was left as it was. The file uses `ADD COLUMN IF NOT EXISTS`, so a later `alembic upgrade head` on that database will not fail on the columns. Not applied to any other database.
+
+Tests. New `tests/test_tool_soft_delete.py` (28 tests): each state change, the two lists, restore and remove only from the right state, a removed tool cannot come back from here, 404 for open, edit and test outside the active state, another company, delete_tool at View on all three routes, a User with View, the voice worker query, the agent reference check, the migration. Updated: the head in `test_call_usage_store.py`, the level table in `test_access_levels.py`. A mutation check (removing the restore guard) made 2 tests fail. Full backend suite: 2503 passed, 47 skipped, 0 failed. Frontend: `tsc --noEmit` clean, ESLint clean on the two changed files.
+
+Not tested. The screen was not opened in a browser. The migration was run on the develop Postgres database (see above) and the two columns were read back (timestamptz, nullable, no default; both existing tools still Active), but the tests use SQLite and check the migration statements with a stub. Other databases do not have the columns yet: the app fails on tools there until the migration runs. The voice worker query is checked by its SQL text, because SQLite cannot take the string ids it sends to Postgres.
+
+Open. [TO CONFIRM] the user's wording "not from dashboard" was read as "not from the database". The develop database reports `alembic_version` `y9f5b1d3e847`, a revision in neither repository, so `alembic upgrade head` cannot be run there as it is: the Super Admin side must fix the stamp. Do not push to `DEV-FINAL` before the deploy database has the two columns and a stamp Alembic knows, because the deploy runs `alembic upgrade head` and the new code reads the two columns.
+
 ## 4. Database Schema (Postgres; Pinecone for Knowledge Base vectors)
 
 Changes from Phase 2's schema (see §4 of the prior PRD revision, git history, for the full Phase 1/2 table list — still accurate for Contacts/Dashboard/Knowledge Base/Tools):

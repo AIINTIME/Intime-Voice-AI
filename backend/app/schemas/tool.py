@@ -94,6 +94,8 @@ class ToolOut(ToolBase):
     id: uuid.UUID
     created_at: datetime
     updated_at: datetime
+    # Set only for a tool in the Deleted tools view (when it was moved there).
+    deleted_at: datetime | None = None
 
 
 class ToolListResponse(CamelModel):

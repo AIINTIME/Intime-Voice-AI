@@ -1,6 +1,8 @@
 import uuid
+from datetime import datetime, timezone
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,16 +19,29 @@ from app.services.webhook_security import WebhookUrlError, validate_webhook_url
 router = APIRouter(prefix="/api/tools", tags=["tools"], dependencies=[Depends(require_access(read=("agent_studio.tools", "agent_studio.agents"), write=("agent_studio.tools",)))])
 
 
+def _in_deleted_tools(tool) -> bool:
+    """In the Deleted tools view: moved there by a Delete, not yet removed. A removed tool is hidden from this application."""
+    return tool.deleted_at is not None and tool.removed_at is None
+
+
 @router.get("", response_model=ToolListResponse)
-def list_tools(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
-    tools = db.scalars(scope(select(Tool), Tool, ctx).order_by(Tool.created_at.desc())).all()
+def list_tools(
+    state: Literal["active", "deleted"] = Query(default="active"),
+    db: Session = Depends(get_db),
+    ctx: Context = Depends(get_context),
+):
+    """`state=active` (default): the tools in use. `state=deleted`: the Deleted tools view. A removed tool is in neither."""
+    stmt = scope(select(Tool), Tool, ctx).where(Tool.removed_at.is_(None))
+    stmt = stmt.where(Tool.deleted_at.is_not(None)) if state == "deleted" else stmt.where(Tool.deleted_at.is_(None))
+    order = Tool.deleted_at.desc() if state == "deleted" else Tool.created_at.desc()
+    tools = db.scalars(stmt.order_by(order)).all()
     return ToolListResponse(tools=[ToolOut.model_validate(t) for t in tools])
 
 
 @router.get("/{tool_id}", response_model=ToolOut)
 def get_tool(tool_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     tool = get_scoped(db, Tool, tool_id, ctx)
-    if not tool:
+    if not tool or not tool.is_active:
         raise HTTPException(status_code=404, detail="Tool not found")
     return ToolOut.model_validate(tool)
 
@@ -47,7 +62,7 @@ def create_tool(payload: ToolCreate, db: Session = Depends(get_db), ctx: Context
 @router.patch("/{tool_id}", response_model=ToolOut, dependencies=[Depends(require_item(ACTION_EDIT_TOOL))])
 def update_tool(tool_id: uuid.UUID, payload: ToolUpdate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     tool = get_scoped(db, Tool, tool_id, ctx)
-    if not tool:
+    if not tool or not tool.is_active:
         raise HTTPException(status_code=404, detail="Tool not found")
 
     fields = payload.model_dump(exclude_unset=True)
@@ -74,7 +89,7 @@ async def test_tool(
     app/services/tool_webhook.py) with builder-supplied sample arguments, so a green result here
     means the tool will really work mid-call — not a fabricated response."""
     tool = get_scoped(db, Tool, tool_id, ctx)
-    if not tool:
+    if not tool or not tool.is_active:
         raise HTTPException(status_code=404, detail="Tool not found")
 
     headers = {h["key"]: h["value"] for h in (tool.headers or []) if h.get("key")}
@@ -92,15 +107,41 @@ async def test_tool(
         return ToolTestResponse(ok=False, latency_ms=0, error=str(e))
 
 
+# A tool is never deleted from the database (see app/models/tool.py for the three states). The three routes below all follow the
+# delete_tool button of the Super Admin catalogue, so a company whose delete_tool is at View cannot move, restore or remove a tool.
 @router.delete("/{tool_id}", status_code=204, dependencies=[Depends(require_item(ACTION_DELETE_TOOL))])
 def delete_tool(tool_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
-    """Hard delete — unlike agents, a tool has no history that needs to survive it. An agent
-    still referencing this id in its tool_configs just skips it at call time (see
-    app/livekit/agent_session.py::build_custom_tools), the same "missing ref is skipped, not a
-    crash" behavior as an agent's mcp_servers entries."""
+    """Delete on an active tool: it moves to the Deleted tools view (the row stays, and its company can restore it). An agent that
+    still lists the tool in tool_configs skips it at call time (app/livekit/agent_session.py::build_custom_tools); a restore
+    makes it work for that agent again."""
     tool = get_scoped(db, Tool, tool_id, ctx)
-    if not tool:
+    if not tool or not tool.is_active:
         raise HTTPException(status_code=404, detail="Tool not found")
-    db.delete(tool)
+    tool.deleted_at = datetime.now(timezone.utc)
+    db.commit()
+    return None
+
+
+@router.post("/{tool_id}/restore", response_model=ToolOut, dependencies=[Depends(require_item(ACTION_DELETE_TOOL))])
+def restore_tool(tool_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """From the Deleted tools view back to the active tools."""
+    tool = get_scoped(db, Tool, tool_id, ctx)
+    if not tool or not _in_deleted_tools(tool):
+        raise HTTPException(status_code=404, detail="Tool not found")
+    tool.deleted_at = None
+    db.commit()
+    db.refresh(tool)
+    return ToolOut.model_validate(tool)
+
+
+@router.post("/{tool_id}/remove", status_code=204, dependencies=[Depends(require_item(ACTION_DELETE_TOOL))])
+def remove_tool(tool_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Delete from the Deleted tools view: the tool disappears from this company and all its users. The row stays in the database;
+    only the Super Admin application can give it back. A separate route from DELETE, so a double click on Delete can never remove
+    a tool by accident."""
+    tool = get_scoped(db, Tool, tool_id, ctx)
+    if not tool or not _in_deleted_tools(tool):
+        raise HTTPException(status_code=404, detail="Tool not found")
+    tool.removed_at = datetime.now(timezone.utc)
     db.commit()
     return None

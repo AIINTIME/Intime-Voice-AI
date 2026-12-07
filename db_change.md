@@ -510,3 +510,21 @@ Rollback of the code: revert the commit. Rollback of the migrations is the Super
 ## 24. tenant_ai_defaults (migration `8121b65dfe16` copied here from the Super Admin repository; the table is not used by the code of this branch)
 
 Status: file copied byte for byte so the chain has one head. It creates `tenant_ai_defaults` (the LLM, STT and TTS default an Admin chose in Settings, Model and AI Preferences), parent `w7d3f9b1c485`. Applied status on each database: [TO CONFIRM]. Nothing in this branch reads or writes the table. Later revision `x8e4a0c2d596f` (added to this repository on 2026-12-05) drops the table and its index; it held 0 rows on the develop database. Downgrade of that revision creates it again, empty.
+
+## 25. tools.deleted_at and tools.removed_at (migration `a1b7d3f9c024`; applied to `voice_ai_db_develop` on 2026-12-07 without stamping)
+
+Usage. A tool is never deleted from the database. Delete on an active tool moves it to the Deleted tools view (`deleted_at` set). Delete in that view removes it from the company and its users (`removed_at` set); the row stays. Only the Super Admin application gives a removed tool back.
+
+What a row means:
+- Active: `deleted_at` NULL and `removed_at` NULL.
+- In Deleted tools: `deleted_at` set, `removed_at` NULL. The company can restore it (`deleted_at` back to NULL).
+- Removed: `removed_at` set (and `deleted_at` set). Hidden everywhere in the tenant application. For the later Super Admin restore: set both columns to NULL.
+
+Schema:
+- `tools.deleted_at` timestamptz, nullable, no default.
+- `tools.removed_at` timestamptz, nullable, no default.
+No index (the lists filter inside one company, which is already indexed by `ix_tools_tenant_id`). Every existing row stays Active, and the previous code keeps working with the columns present.
+
+Parent revision `x8e4a0c2d596f` (single head after this file). The new code selects both columns, so they must exist on every database that runs it. The develop database reports `alembic_version` `y9f5b1d3e847`, which is in neither repository: do not run `alembic upgrade head` there until that is settled. Applied on `voice_ai_db_develop` on 2026-12-07, with the user's approval: the `upgrade()` of the file was run in one transaction through Alembic's operations, without touching `alembic_version` (it stays `y9f5b1d3e847`, which no repository has, so `alembic upgrade head` cannot run there). Read back afterwards: both columns are timestamptz, nullable, no default, and both existing tools are still Active. The file uses `ADD COLUMN IF NOT EXISTS` and `DROP COLUMN IF EXISTS`, so a later `alembic upgrade head` on that database does not fail on columns already added. Other databases: [TO CONFIRM].
+
+Rollback: `alembic downgrade -1` drops both columns. Tools that were in Deleted tools or removed would then look Active again, so the Super Admin should handle those rows first.
