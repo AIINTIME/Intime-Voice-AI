@@ -356,7 +356,7 @@ def update_call_lead(call_id: uuid.UUID, payload: LeadUpdate, db: Session = Depe
     if payload.temperature is not None:
         if call.disposition in ("in_progress", "no_answer", "failed"):
             raise HTTPException(status_code=409, detail="Only a call that reached a person can be rated as a lead.")
-        lead_scoring.apply_score(db, call, payload.temperature, (payload.reason or call.lead_reason or "").strip(), "manual")
+        lead_scoring.apply_score(db, call, payload.temperature, (payload.reason or call.lead_reason or "").strip(), "manual", actor_user_id=ctx.user.id)
     if payload.converted is not None:
         if call.lead_temperature is None:
             raise HTTPException(status_code=409, detail="Rate the lead first, then mark it converted.")

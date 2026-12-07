@@ -6,7 +6,8 @@ import { TopBar } from "@/components/layout/top-bar";
 import { PageLoader } from "@/components/ui/loader";
 import { StatusPill } from "@/components/ui/status-pill";
 import { StatCard } from "@/features/calls/components/calls-glass";
-import { GlassSelect, extractErrorDetail, primaryButtonCls } from "@/features/telephony/components/telephony-ui";
+import Link from "next/link";
+import { GlassSelect, extractErrorDetail, glassButtonCls, primaryButtonCls } from "@/features/telephony/components/telephony-ui";
 import {
   leadTemperatureHelp,
   leadTemperatureLabel,
@@ -168,6 +169,11 @@ export default function CampaignResultsPage() {
         title={t("calls.results.title", "Campaign Results")}
         subtitle={t("calls.results.subtitle", "See how many answered calls turn into hot, warm and cold leads, and which campaign works best.")}
         icon={<TrendingUp size={24} />}
+        actions={
+          <Link href="/calls/campaigns/results/leads" className={glassButtonCls}>
+            {t("calls.results.openLeads", "Leads")}
+          </Link>
+        }
       />
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {(error || notice) && (

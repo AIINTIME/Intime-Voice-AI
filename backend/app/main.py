@@ -24,6 +24,7 @@ from app.routers import (
     evaluators,
     integrations,
     knowledge,
+    leads,
     llm,
     organization_storage,
     outbound,
@@ -101,6 +102,7 @@ app.include_router(users.router)
 app.include_router(users.organization_router)
 app.include_router(organization_storage.router)
 app.include_router(do_not_call.router)
+app.include_router(leads.router)
 app.include_router(assignments.router)
 
 
