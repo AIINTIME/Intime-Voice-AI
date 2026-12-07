@@ -729,7 +729,13 @@ def build_custom_tools(
     # so an order the database chooses at random would break the cache (and made the unique tool names depend on that order).
     rows = db.scalars(
         select(ToolModel)
-        .where(ToolModel.id.in_(messages_by_id.keys()), ToolModel.tenant_id == agent_row.tenant_id)
+        .where(
+            ToolModel.id.in_(messages_by_id.keys()),
+            ToolModel.tenant_id == agent_row.tenant_id,
+            # a tool in Deleted tools or removed is never offered to a call (a restore brings it back)
+            ToolModel.deleted_at.is_(None),
+            ToolModel.removed_at.is_(None),
+        )
         .order_by(ToolModel.name, ToolModel.id)
     ).all()
     extra = {"call_context": call_context} if call_context is not None else {}

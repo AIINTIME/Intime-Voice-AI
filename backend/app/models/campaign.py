@@ -47,6 +47,13 @@ class Campaign(TenantMixin, CreatedByMixin, Base):
     max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="2")  # total tries per contact
     retry_delay_minutes: Mapped[int] = mapped_column(Integer, nullable=False, server_default="60")
 
+    # Automatic follow-up (app/services/leads.py). OFF by default: a person turns it on for a campaign, which is the
+    # approval. A lead scored hot or warm is called again after `follow_up_delay_hours`, at most `max_follow_ups` times,
+    # always through this campaign's calling window, the do-not-call checks and the dial gateway.
+    auto_follow_up: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    follow_up_delay_hours: Mapped[int] = mapped_column(Integer, nullable=False, server_default="24")
+    max_follow_ups: Mapped[int] = mapped_column(Integer, nullable=False, server_default="2")
+
     created_by: Mapped[str] = mapped_column(String, nullable=False, server_default="Admin")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

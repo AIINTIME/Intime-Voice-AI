@@ -132,6 +132,7 @@ def create_campaign(payload: CampaignCreate, db: Session = Depends(get_db), ctx:
     _check_settings(
         window_days=payload.window_days, window_start=payload.window_start, window_end=payload.window_end, tz=payload.timezone,
         max_concurrency=payload.max_concurrency, max_attempts=payload.max_attempts, retry_delay_minutes=payload.retry_delay_minutes,
+        follow_up_delay_hours=payload.follow_up_delay_hours, max_follow_ups=payload.max_follow_ups,
     )
     is_csv = payload.audience_source == "csv"
     if is_csv:
@@ -157,6 +158,9 @@ def create_campaign(payload: CampaignCreate, db: Session = Depends(get_db), ctx:
         max_concurrency=payload.max_concurrency,
         max_attempts=payload.max_attempts,
         retry_delay_minutes=payload.retry_delay_minutes,
+        auto_follow_up=payload.auto_follow_up,
+        follow_up_delay_hours=payload.follow_up_delay_hours,
+        max_follow_ups=payload.max_follow_ups,
         created_by=(payload.created_by or ctx.user.name).strip() or ctx.user.name,
     ))
     if not c.name:
@@ -242,6 +246,8 @@ def update_campaign(campaign_id: uuid.UUID, payload: CampaignUpdate, db: Session
         "max_concurrency": data.get("max_concurrency", c.max_concurrency),
         "max_attempts": data.get("max_attempts", c.max_attempts),
         "retry_delay_minutes": data.get("retry_delay_minutes", c.retry_delay_minutes),
+        "follow_up_delay_hours": data.get("follow_up_delay_hours", c.follow_up_delay_hours),
+        "max_follow_ups": data.get("max_follow_ups", c.max_follow_ups),
     }
     _check_settings(**merged)
     if "name" in data:
@@ -250,6 +256,9 @@ def update_campaign(campaign_id: uuid.UUID, payload: CampaignUpdate, db: Session
         c.name = data["name"].strip()
     c.window_days, c.window_start, c.window_end, c.timezone = list(dict.fromkeys(merged["window_days"])), merged["window_start"], merged["window_end"], merged["tz"]
     c.max_concurrency, c.max_attempts, c.retry_delay_minutes = merged["max_concurrency"], merged["max_attempts"], merged["retry_delay_minutes"]
+    c.follow_up_delay_hours, c.max_follow_ups = merged["follow_up_delay_hours"], merged["max_follow_ups"]
+    if "auto_follow_up" in data:
+        c.auto_follow_up = data["auto_follow_up"]
     db.commit()
     db.refresh(c)
     return _out(db, c)

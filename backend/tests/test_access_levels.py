@@ -118,6 +118,8 @@ def _request(method, path, query=""):
         ("POST", "/api/tools", "", "edit"),
         ("PATCH", "/api/tools/{tool_id}", "", "edit"),
         ("DELETE", "/api/tools/{tool_id}", "", "edit"),
+        ("POST", "/api/tools/{tool_id}/restore", "", "edit"),  # Deleted tools back to active
+        ("POST", "/api/tools/{tool_id}/remove", "", "edit"),  # the second Delete: gone from the company
         ("POST", "/api/kb/collections/{collection_id}/retrieve", "", "view"),  # a search
         ("POST", "/api/kb/collections/{collection_id}/documents", "", "edit"),  # an upload
         ("POST", "/api/campaigns/csv-preview", "", "view"),
