@@ -436,5 +436,6 @@ def test_there_is_one_migration_head_and_it_follows_the_do_not_call_one():
     from alembic.script import ScriptDirectory
 
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["e4c9a7b1d205"]
-    assert scripts.get_revision("e4c9a7b1d205").down_revision == "d7b3f9a2c418"
+    assert scripts.get_heads() == ["a1b7d3f9c024"]  # tools soft delete, the chain's current tip
+    assert scripts.get_revision("a1b7d3f9c024").down_revision == "e4c9a7b1d205"
+    assert scripts.get_revision("e4c9a7b1d205").down_revision == "k3f8a2c9d716"

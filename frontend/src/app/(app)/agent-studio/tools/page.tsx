@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Link2, Pencil, Plus, Search, Sparkle, Trash2, EllipsisVertical, Wrench } from "lucide-react";
+import { Link2, Pencil, Plus, RotateCcw, Search, Sparkle, Trash2, EllipsisVertical, Wrench } from "lucide-react";
 import { AgentStudioPageHeader, ToolbarRow, ContentRegion, BlueButton } from "@/features/agent-studio/components/agent-studio-shell";
 import { GlassCard } from "@/components/ui/glass-card";
 import { ToolEditorDrawer } from "@/features/agent-studio/components/tool-editor-drawer";
-import { deleteTool, listTools, type ToolRecord } from "@/features/agent-studio/api/tools";
+import { deleteTool, listTools, removeTool, restoreTool, type ToolRecord, type ToolView } from "@/features/agent-studio/api/tools";
 import { useT } from "@/lib/i18n/language-provider";
 import { PageLoader } from "@/components/ui/loader";
 import { TighteningWrench } from "@/components/ui/tightening-wrench";
@@ -23,15 +23,28 @@ export default function ToolsPage() {
   const [search, setSearch] = useState("");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingTool, setEditingTool] = useState<ToolRecord | null>(null);
+  // "active": the tools in use. "deleted": the Deleted tools view, where a tool can be restored or deleted for good.
+  const [view, setView] = useState<ToolView>("active");
 
-  function reload() {
-    listTools()
+  function reload(v: ToolView = view) {
+    listTools(v)
       .then(setTools)
       .catch(() => setTools([]))
       .finally(() => setLoading(false));
   }
 
-  useEffect(reload, []);
+  useEffect(() => {
+    reload(view);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+
+  function switchView(next: ToolView) {
+    if (next === view) return;
+    setLoading(true);
+    setTools([]);
+    setSearch("");
+    setView(next);
+  }
 
   const filtered = useMemo(
     () => tools.filter((tool) => !search || tool.name.toLowerCase().includes(search.toLowerCase())),
@@ -52,10 +65,33 @@ export default function ToolsPage() {
     setTools((prev) => (prev.some((x) => x.id === tool.id) ? prev.map((x) => (x.id === tool.id ? tool : x)) : [tool, ...prev]));
   }
 
+  // Delete on an active tool moves it to Deleted tools.
   async function handleDelete(id: string) {
     setTools((prev) => prev.filter((x) => x.id !== id));
     try {
       await deleteTool(id);
+    } catch {
+      reload();
+    }
+  }
+
+  // From Deleted tools back to the active tools.
+  async function handleRestore(id: string) {
+    setTools((prev) => prev.filter((x) => x.id !== id));
+    try {
+      await restoreTool(id);
+    } catch {
+      reload();
+    }
+  }
+
+  // Delete in Deleted tools: the tool leaves this company and all its users. It stays in the database; only the Super Admin can give it back.
+  async function handleRemove(tool: ToolRecord) {
+    const question = t("agentStudio.tools.removeConfirm", "Delete this tool? It will be removed from your account. Only the Super Admin can bring it back.");
+    if (!window.confirm(`${tool.name}\n\n${question}`)) return;
+    setTools((prev) => prev.filter((x) => x.id !== tool.id));
+    try {
+      await removeTool(tool.id);
     } catch {
       reload();
     }
@@ -83,12 +119,29 @@ export default function ToolsPage() {
             {filtered.length} {filtered.length === 1 ? "tool" : "tools"}
           </span>
         )}
-        <div className="ml-auto">
-          <ItemGate sub={TOOLS_SUB} item={ACTION_CAP.newTool}>
-            <BlueButton onClick={openNew} className="h-11 !rounded-2xl !px-5">
-              <Plus size={16} /> {t("agentStudio.tools.newTool", "New Tool")}
-            </BlueButton>
-          </ItemGate>
+        <div className="ml-auto flex items-center gap-3">
+          <div role="tablist" aria-label={t("agentStudio.tools.viewSwitch", "Tools view")} className="flex rounded-2xl border border-white/70 bg-white/50 p-1">
+            {(["active", "deleted"] as const).map((v) => (
+              <button
+                key={v}
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => switchView(v)}
+                className={`rounded-xl px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
+                  view === v ? "bg-accent-violet-500 text-white shadow-sm" : "text-ink-muted hover:text-ink"
+                }`}
+              >
+                {v === "active" ? t("agentStudio.tools.view.active", "Active") : t("agentStudio.tools.view.deleted", "Deleted tools")}
+              </button>
+            ))}
+          </div>
+          {view === "active" && (
+            <ItemGate sub={TOOLS_SUB} item={ACTION_CAP.newTool}>
+              <BlueButton onClick={openNew} className="h-11 !rounded-2xl !px-5">
+                <Plus size={16} /> {t("agentStudio.tools.newTool", "New Tool")}
+              </BlueButton>
+            </ItemGate>
+          )}
         </div>
       </ToolbarRow>
 
@@ -97,7 +150,14 @@ export default function ToolsPage() {
           <PageLoader label={t("common.loading", "Loading…")} />
         ) : filtered.length === 0 ? (
           tools.length === 0 ? (
-            <EmptyTools onCreate={openNew} />
+            view === "deleted" ? (
+              <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 text-center">
+                <Trash2 className="text-ink-muted" size={26} />
+                <p className="text-sm text-ink-muted">{t("agentStudio.tools.deletedEmpty", "No deleted tools.")}</p>
+              </div>
+            ) : (
+              <EmptyTools onCreate={openNew} />
+            )
           ) : (
             <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 text-center">
               <Search className="text-ink-muted" size={26} />
@@ -109,7 +169,15 @@ export default function ToolsPage() {
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {filtered.map((tool) => (
-              <ToolCard key={tool.id} tool={tool} onEdit={() => openEdit(tool)} onDelete={() => handleDelete(tool.id)} />
+              <ToolCard
+                key={tool.id}
+                tool={tool}
+                view={view}
+                onEdit={() => openEdit(tool)}
+                onDelete={() => handleDelete(tool.id)}
+                onRestore={() => handleRestore(tool.id)}
+                onRemove={() => handleRemove(tool)}
+              />
             ))}
           </div>
         )}
@@ -170,12 +238,30 @@ function EmptyTools({ onCreate }: { onCreate: () => void }) {
   );
 }
 
-function ToolCard({ tool, onEdit, onDelete }: { tool: ToolRecord; onEdit: () => void; onDelete: () => void }) {
+function ToolCard({
+  tool,
+  view,
+  onEdit,
+  onDelete,
+  onRestore,
+  onRemove,
+}: {
+  tool: ToolRecord;
+  view: ToolView;
+  onEdit: () => void;
+  onDelete: () => void;
+  onRestore: () => void;
+  onRemove: () => void;
+}) {
   const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
+  const inDeleted = view === "deleted";
 
   return (
-    <GlassCard className="group flex cursor-pointer flex-col gap-3 p-5 hover:-translate-y-0.5 hover:shadow-glass-lg" onClick={onEdit}>
+    <GlassCard
+      className={`group flex flex-col gap-3 p-5 ${inDeleted ? "" : "cursor-pointer hover:-translate-y-0.5 hover:shadow-glass-lg"}`}
+      onClick={inDeleted ? undefined : onEdit}
+    >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3">
           <span className="glass-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px]">
@@ -183,6 +269,7 @@ function ToolCard({ tool, onEdit, onDelete }: { tool: ToolRecord; onEdit: () => 
           </span>
           <p className="min-w-0 truncate font-display text-base font-bold text-ink">{tool.name}</p>
         </div>
+        {!inDeleted && (
         <EditOnly sub="agent_studio.tools">
         <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
           <button
@@ -223,6 +310,7 @@ function ToolCard({ tool, onEdit, onDelete }: { tool: ToolRecord; onEdit: () => 
           )}
         </div>
         </EditOnly>
+        )}
       </div>
 
       <div className="flex items-center gap-2">
@@ -238,8 +326,30 @@ function ToolCard({ tool, onEdit, onDelete }: { tool: ToolRecord; onEdit: () => 
         {tool.url}
       </p>
       <p className="text-[11px] text-ink-muted">
-        {t("agentStudio.tools.catalogTools.added", "Added")} {fmtDate(tool.createdAt)}
+        {inDeleted && tool.deletedAt
+          ? `${t("agentStudio.tools.deletedOn", "Deleted")} ${fmtDate(tool.deletedAt)}`
+          : `${t("agentStudio.tools.catalogTools.added", "Added")} ${fmtDate(tool.createdAt)}`}
       </p>
+      {inDeleted && (
+        <div className="flex items-center gap-2 border-t border-ink/10 pt-3">
+          <ItemGate sub={TOOLS_SUB} item={ACTION_CAP.deleteTool}>
+            <button
+              onClick={onRestore}
+              className="flex items-center gap-1.5 rounded-[10px] border border-accent-violet-500/25 bg-accent-violet-500/10 px-3 py-1.5 text-[12.5px] font-semibold text-accent-violet-600 hover:bg-accent-violet-500/15"
+            >
+              <RotateCcw size={13} /> {t("agentStudio.tools.restore", "Restore")}
+            </button>
+          </ItemGate>
+          <ItemGate sub={TOOLS_SUB} item={ACTION_CAP.deleteTool}>
+            <button
+              onClick={onRemove}
+              className="flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold text-status-danger-text hover:bg-status-danger-bg"
+            >
+              <Trash2 size={13} /> {t("common.delete", "Delete")}
+            </button>
+          </ItemGate>
+        </div>
+      )}
     </GlassCard>
   );
 }
