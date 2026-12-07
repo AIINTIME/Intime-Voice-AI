@@ -120,6 +120,7 @@ async def list_available_countries():
         raise HTTPException(status_code=400, detail="No number provider is configured — set its credentials in the backend .env.")
     results = await asyncio.gather(*(p.list_countries() for p in providers), return_exceptions=True)
     countries: dict[str, str] = {}
+    sold_by: dict[str, list[str]] = {}
     failures: list[Exception] = []
     for provider, res in zip(providers, results):
         if isinstance(res, BaseException):
@@ -128,12 +129,17 @@ async def list_available_countries():
             continue
         for c in res:
             countries.setdefault(c.code, c.name)
+            if provider.key not in sold_by.setdefault(c.code, []):
+                sold_by[c.code].append(provider.key)
     if not countries and failures:
         first = failures[0]
         raise _provider_error(first) if isinstance(first, NumberProviderError) else HTTPException(
             status_code=502, detail=_failure_message(first)
         )
-    return [CountryOut(code=code, name=name) for code, name in sorted(countries.items(), key=lambda kv: kv[1])]
+    return [
+        CountryOut(code=code, name=name, providers=sold_by.get(code, []))
+        for code, name in sorted(countries.items(), key=lambda kv: kv[1])
+    ]
 
 
 @router.get("/available", response_model=AvailableNumbersResponse)

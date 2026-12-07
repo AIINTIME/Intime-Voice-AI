@@ -140,6 +140,47 @@ async def test_countries_are_the_deduplicated_union(two_carriers):
     assert [(c.code, c.name) for c in res] == [("IN", "India"), ("US", "United States")]
 
 
+async def test_each_country_says_which_carriers_sell_there(two_carriers):
+    res = {c.code: c.providers for c in await router.list_available_countries()}
+    assert res == {"IN": ["vobiz", "twilio"], "US": ["twilio"]}
+
+
+async def test_twilio_null_lists_give_no_numbers_not_a_crash(monkeypatch):
+    """Twilio answers some countries (India) with a null list; that must read as 'nothing for sale'."""
+    from app.services.number_providers import twilio as tw
+
+    class Resp:
+        status_code = 200
+
+        def __init__(self, body):
+            self._body = body
+
+        def json(self):
+            return self._body
+
+    class Client:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def get(self, url, **k):
+            if "Pricing" in url or "pricing" in url:
+                return Resp({"phone_number_prices": None, "price_unit": None})
+            return Resp({"available_phone_numbers": None, "countries": None})
+
+    monkeypatch.setattr(tw.httpx, "AsyncClient", Client)
+    monkeypatch.setattr(tw.settings, "twilio_account_sid", "ACtest")
+    monkeypatch.setattr(tw.settings, "twilio_auth_token", "token")
+    provider = tw.TwilioProvider()
+    assert await provider.search("IN", None, 10) == []
+    assert await provider.list_countries() == []
+
+
 async def test_purchase_uses_the_carrier_the_user_picked(monkeypatch):
     monkeypatch.setattr(settings, "number_provider", "all")
     bought = []
