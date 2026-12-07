@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Archive,
   ArrowLeft,
   Clock,
   Database,
@@ -9,6 +10,7 @@ import {
   FilePlus2,
   FileText,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   Upload,
@@ -22,6 +24,8 @@ import {
   deleteCollection,
   deleteDocument,
   errorReason,
+  purgeCollection,
+  restoreCollection,
   uploadDocument,
   type KnowledgeCollectionRecord,
   type KnowledgeCollectionDetail,
@@ -96,6 +100,13 @@ export default function KnowledgeBasePage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   // Phones show the list or the open collection, one at a time.
   const [mobileDetail, setMobileDetail] = useState(false);
+  // "active": the working collections list. "trash": the recycle bin — collections someone deleted
+  // but hasn't also deleted from the recycle bin, which can still be restored (see
+  // backend/app/routers/knowledge.py::list_collections's trash=true).
+  const [view, setView] = useState<"active" | "trash">("active");
+  const [trashCollections, setTrashCollections] = useState<KnowledgeCollectionRecord[]>([]);
+  const [trashLoading, setTrashLoading] = useState(false);
+  const [trashError, setTrashError] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
     listCollections(clientFilter !== "all" ? clientFilter : undefined)
@@ -104,11 +115,25 @@ export default function KnowledgeBasePage() {
       .finally(() => setLoading(false));
   }, [clientFilter]);
 
+  const refreshTrash = useCallback(() => {
+    setTrashLoading(true);
+    listCollections(clientFilter !== "all" ? clientFilter : undefined, { trash: true })
+      .then((res) => setTrashCollections(res.collections))
+      .catch(() => setTrashCollections([]))
+      .finally(() => setTrashLoading(false));
+  }, [clientFilter]);
+
   useEffect(refresh, [refresh]);
+  useEffect(refreshTrash, [refreshTrash]);
 
   const filtered = useMemo(
     () => collections.filter((c) => !search || c.name.toLowerCase().includes(search.toLowerCase())),
     [collections, search]
+  );
+
+  const filteredTrash = useMemo(
+    () => trashCollections.filter((c) => !search || c.name.toLowerCase().includes(search.toLowerCase())),
+    [trashCollections, search]
   );
 
   // Keep a valid selection: default to the first collection, and move on when the open one goes away.
@@ -122,6 +147,7 @@ export default function KnowledgeBasePage() {
       .then(() => {
         setCollections((prev) => prev.filter((c) => c.id !== id));
         setMobileDetail(false);
+        refreshTrash(); // it now shows up in the recycle bin
       })
       .catch((err: unknown) => {
         setDeleteError(
@@ -131,7 +157,43 @@ export default function KnowledgeBasePage() {
       });
   }
 
-  const showDetail = mobileDetail && activeId !== null;
+  function handleRestoreCollection(id: string) {
+    setTrashError(null);
+    restoreCollection(id)
+      .then(() => {
+        setTrashCollections((prev) => prev.filter((c) => c.id !== id));
+        refresh(); // it is back in the working list
+      })
+      .catch((err: unknown) => {
+        setTrashError(
+          t("agentStudio.knowledgeBase.trash.restoreError", "Could not restore the collection. {reason}").replace("{reason}", errorReason(err))
+        );
+        refreshTrash();
+      });
+  }
+
+  function handlePurgeCollection(id: string, name: string) {
+    if (
+      !window.confirm(
+        t(
+          "agentStudio.knowledgeBase.trash.purgeConfirm",
+          '"{name}" will no longer be visible here. This can\'t be undone from this screen.'
+        ).replace("{name}", name)
+      )
+    )
+      return;
+    setTrashError(null);
+    purgeCollection(id)
+      .then(() => setTrashCollections((prev) => prev.filter((c) => c.id !== id)))
+      .catch((err: unknown) => {
+        setTrashError(
+          t("agentStudio.knowledgeBase.trash.purgeError", "Could not delete the collection. {reason}").replace("{reason}", errorReason(err))
+        );
+        refreshTrash();
+      });
+  }
+
+  const showDetail = view === "active" && mobileDetail && activeId !== null;
 
   return (
     <>
@@ -144,23 +206,55 @@ export default function KnowledgeBasePage() {
           {deleteError}
         </p>
       )}
+      {trashError && (
+        <p role="alert" className="mx-3 mt-3 shrink-0 rounded-[12px] sm:mx-4 border border-[#ef4444]/30 bg-[#fff1f1] px-4 py-2.5 text-[13px] text-status-danger-text">
+          {trashError}
+        </p>
+      )}
 
       <div className="flex min-h-0 flex-1 gap-4 p-4 max-lg:flex-col max-lg:gap-3 max-sm:p-3">
         {/* ---- collections ---- */}
         <aside className={cn("glass-card flex w-full flex-col gap-3.5 p-4 max-lg:min-h-0 max-lg:flex-1 lg:w-[340px] lg:shrink-0 xl:w-[400px]", showDetail && "max-lg:hidden")}>
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">
-              {t("agentStudio.knowledgeBase.collections", "Collections")}
+              {view === "trash"
+                ? t("agentStudio.knowledgeBase.trash.title", "Recycle Bin")
+                : t("agentStudio.knowledgeBase.collections", "Collections")}
             </h2>
-            <ItemGate sub={KNOWLEDGE_SUB} item={ACTION_CAP.newCollection}>
+            {view === "trash" ? (
               <button
                 type="button"
-                onClick={() => setNewOpen(true)}
-                className="flex h-11 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105"
+                onClick={() => setView("active")}
+                className="flex h-11 items-center gap-2 rounded-[14px] border border-accent-violet-500/55 bg-white/70 px-4 text-[13.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white"
               >
-                <Plus size={16} /> {t("agentStudio.knowledgeBase.newCollection", "New Collection")}
+                <ArrowLeft size={16} /> {t("agentStudio.knowledgeBase.collections", "Collections")}
               </button>
-            </ItemGate>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setView("trash")}
+                  title={t("agentStudio.knowledgeBase.trash.title", "Recycle Bin")}
+                  className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-white/80 bg-white/55 text-[#345746] transition-colors hover:bg-white/80"
+                >
+                  <Archive size={17} />
+                  {trashCollections.length > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-violet-500 px-1 text-[10px] font-bold text-white">
+                      {trashCollections.length}
+                    </span>
+                  )}
+                </button>
+                <ItemGate sub={KNOWLEDGE_SUB} item={ACTION_CAP.newCollection}>
+                  <button
+                    type="button"
+                    onClick={() => setNewOpen(true)}
+                    className="flex h-11 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105"
+                  >
+                    <Plus size={16} /> {t("agentStudio.knowledgeBase.newCollection", "New Collection")}
+                  </button>
+                </ItemGate>
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2.5">
@@ -194,102 +288,184 @@ export default function KnowledgeBasePage() {
           </div>
 
           <ul className="scrollbar-thin -mx-1 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto px-1 py-1">
-            {loading && (
-              <li>
-                <PageLoader size="md" label={t("common.loading", "Loading…")} />
-              </li>
-            )}
-            {!loading && filtered.length === 0 && (
-              <li className="flex flex-col items-center gap-2 px-3 py-10 text-center">
-                <Database className="text-ink-muted" size={26} />
-                <p className="text-sm text-ink-muted">
-                  {t("agentStudio.knowledgeBase.emptyState", "No collections match these filters.")}
-                </p>
-              </li>
-            )}
-            {filtered.map((c) => {
-              const selected = c.id === activeId;
-              return (
-                <li key={c.id}>
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    aria-current={selected ? "true" : undefined}
-                    onClick={() => {
-                      setSelectedId(c.id);
-                      setMobileDetail(true);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
-                        e.preventDefault();
-                        setSelectedId(c.id);
-                        setMobileDetail(true);
-                      }
-                    }}
-                    className={cn(
-                      "flex cursor-pointer items-center gap-3.5 rounded-2xl border p-3 transition-all duration-200",
-                      selected
-                        ? "border-accent-violet-500/45 bg-[linear-gradient(90deg,rgba(41,123,85,0.14),rgba(45,180,110,0.06))] shadow-[0_6px_18px_rgba(41,123,85,0.12)]"
-                        : "border-white/80 bg-white/55 hover:-translate-y-px hover:bg-white/80"
-                    )}
-                  >
-                    <span className="glass-tile flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px]">
-                      <Database size={21} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px] font-bold text-ink">{c.name}</p>
-                      <div className="mt-1 flex items-center gap-2.5 max-sm:flex-wrap max-sm:gap-y-1.5">
-                        <span className="flex items-center gap-1.5 text-[12.5px] text-ink-muted max-sm:whitespace-nowrap">
-                          <Clock size={13} />
-                          {c.documentCount} {c.documentCount === 1 ? t("agentStudio.knowledgeBase.document", "document") : t("agentStudio.knowledgeBase.documentsLower", "documents")}
-                        </span>
-                        <EmbeddingStatusPill status={c.embeddingStatus} />
+            {view === "trash" ? (
+              <>
+                {trashLoading && (
+                  <li>
+                    <PageLoader size="md" label={t("common.loading", "Loading…")} />
+                  </li>
+                )}
+                {!trashLoading && filteredTrash.length === 0 && (
+                  <li className="flex flex-col items-center gap-2 px-3 py-10 text-center">
+                    <Archive className="text-ink-muted" size={26} />
+                    <p className="text-sm text-ink-muted">
+                      {t("agentStudio.knowledgeBase.trash.emptyState", "The recycle bin is empty.")}
+                    </p>
+                  </li>
+                )}
+                {filteredTrash.map((c) => (
+                  <li key={c.id}>
+                    <div className="flex items-center gap-3.5 rounded-2xl border border-white/80 bg-white/55 p-3">
+                      <span className="glass-tile flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px]">
+                        <Database size={21} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[15px] font-bold text-ink">{c.name}</p>
+                        <div className="mt-1 flex items-center gap-2.5 max-sm:flex-wrap max-sm:gap-y-1.5">
+                          <span className="flex items-center gap-1.5 text-[12.5px] text-ink-muted max-sm:whitespace-nowrap">
+                            <Clock size={13} />
+                            {c.documentCount} {c.documentCount === 1 ? t("agentStudio.knowledgeBase.document", "document") : t("agentStudio.knowledgeBase.documentsLower", "documents")}
+                          </span>
+                          {c.deletedAt && (
+                            <span className="text-[12.5px] text-ink-muted">
+                              {t("agentStudio.knowledgeBase.trash.deletedOn", "Deleted")} {fmtDate(c.deletedAt)}
+                            </span>
+                          )}
+                        </div>
                       </div>
+                      <ItemGate sub={KNOWLEDGE_SUB} item={ACTION_CAP.deleteCollection}>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleRestoreCollection(c.id)}
+                            aria-label={t("agentStudio.knowledgeBase.trash.restore", "Restore")}
+                            title={t("agentStudio.knowledgeBase.trash.restore", "Restore")}
+                            className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70"
+                          >
+                            <RotateCcw size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handlePurgeCollection(c.id, c.name)}
+                            aria-label={t("agentStudio.knowledgeBase.trash.deleteForever", "Delete permanently")}
+                            title={t("agentStudio.knowledgeBase.trash.deleteForever", "Delete permanently")}
+                            className="flex h-9 w-9 items-center justify-center rounded-[10px] text-status-danger-text transition-colors hover:bg-status-danger-bg"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </ItemGate>
                     </div>
-                    <ItemGate sub={KNOWLEDGE_SUB} item={ACTION_CAP.deleteCollection}>
-                      <RowMenu
-                        label={t("agentStudio.knowledgeBase.moreOptions", "More options")}
-                        deleteLabel={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
-                        onDelete={() => handleDeleteCollection(c.id)}
-                      />
-                    </ItemGate>
-                  </div>
-                </li>
-              );
-            })}
+                  </li>
+                ))}
+              </>
+            ) : (
+              <>
+                {loading && (
+                  <li>
+                    <PageLoader size="md" label={t("common.loading", "Loading…")} />
+                  </li>
+                )}
+                {!loading && filtered.length === 0 && (
+                  <li className="flex flex-col items-center gap-2 px-3 py-10 text-center">
+                    <Database className="text-ink-muted" size={26} />
+                    <p className="text-sm text-ink-muted">
+                      {t("agentStudio.knowledgeBase.emptyState", "No collections match these filters.")}
+                    </p>
+                  </li>
+                )}
+                {filtered.map((c) => {
+                  const selected = c.id === activeId;
+                  return (
+                    <li key={c.id}>
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        aria-current={selected ? "true" : undefined}
+                        onClick={() => {
+                          setSelectedId(c.id);
+                          setMobileDetail(true);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                            e.preventDefault();
+                            setSelectedId(c.id);
+                            setMobileDetail(true);
+                          }
+                        }}
+                        className={cn(
+                          "flex cursor-pointer items-center gap-3.5 rounded-2xl border p-3 transition-all duration-200",
+                          selected
+                            ? "border-accent-violet-500/45 bg-[linear-gradient(90deg,rgba(41,123,85,0.14),rgba(45,180,110,0.06))] shadow-[0_6px_18px_rgba(41,123,85,0.12)]"
+                            : "border-white/80 bg-white/55 hover:-translate-y-px hover:bg-white/80"
+                        )}
+                      >
+                        <span className="glass-tile flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px]">
+                          <Database size={21} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[15px] font-bold text-ink">{c.name}</p>
+                          <div className="mt-1 flex items-center gap-2.5 max-sm:flex-wrap max-sm:gap-y-1.5">
+                            <span className="flex items-center gap-1.5 text-[12.5px] text-ink-muted max-sm:whitespace-nowrap">
+                              <Clock size={13} />
+                              {c.documentCount} {c.documentCount === 1 ? t("agentStudio.knowledgeBase.document", "document") : t("agentStudio.knowledgeBase.documentsLower", "documents")}
+                            </span>
+                            <EmbeddingStatusPill status={c.embeddingStatus} />
+                          </div>
+                        </div>
+                        <ItemGate sub={KNOWLEDGE_SUB} item={ACTION_CAP.deleteCollection}>
+                          <RowMenu
+                            label={t("agentStudio.knowledgeBase.moreOptions", "More options")}
+                            deleteLabel={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
+                            onDelete={() => handleDeleteCollection(c.id)}
+                          />
+                        </ItemGate>
+                      </div>
+                    </li>
+                  );
+                })}
+              </>
+            )}
           </ul>
         </aside>
 
         {/* ---- selected collection ---- */}
         <section className={cn("glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", !showDetail && activeId && "max-lg:hidden")}>
-          {showDetail && (
-            <button
-              type="button"
-              onClick={() => setMobileDetail(false)}
-              className="flex h-11 shrink-0 items-center gap-2 border-b border-accent-violet-500/10 px-4 text-[13.5px] font-semibold text-accent-violet-600 lg:hidden"
-            >
-              <ArrowLeft size={16} /> {t("agentStudio.knowledgeBase.collections", "Collections")}
-            </button>
-          )}
-          {activeId ? (
-            <CollectionDetail
-              key={activeId}
-              collectionId={activeId}
-              onChanged={refresh}
-              onDelete={() => handleDeleteCollection(activeId)}
-            />
-          ) : loading ? (
-            <PageLoader label={t("common.loading", "Loading…")} />
-          ) : (
+          {view === "trash" ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
               <span className="glass-tile flex h-16 w-16 items-center justify-center rounded-[20px]">
-                <Database size={28} />
+                <Archive size={28} />
               </span>
-              <p className="text-[15px] font-semibold text-ink">{t("agentStudio.knowledgeBase.noneTitle", "No collection selected")}</p>
+              <p className="text-[15px] font-semibold text-ink">{t("agentStudio.knowledgeBase.trash.title", "Recycle Bin")}</p>
               <p className="max-w-[320px] text-sm text-ink-muted">
-                {t("agentStudio.knowledgeBase.noneBody", "Create a collection to start adding documents for your agents.")}
+                {t(
+                  "agentStudio.knowledgeBase.trash.body",
+                  "Deleted collections land here. Restore one to bring it back exactly as it was, or delete it again to remove it from view for good."
+                )}
               </p>
             </div>
+          ) : (
+            <>
+              {showDetail && (
+                <button
+                  type="button"
+                  onClick={() => setMobileDetail(false)}
+                  className="flex h-11 shrink-0 items-center gap-2 border-b border-accent-violet-500/10 px-4 text-[13.5px] font-semibold text-accent-violet-600 lg:hidden"
+                >
+                  <ArrowLeft size={16} /> {t("agentStudio.knowledgeBase.collections", "Collections")}
+                </button>
+              )}
+              {activeId ? (
+                <CollectionDetail
+                  key={activeId}
+                  collectionId={activeId}
+                  onChanged={refresh}
+                  onDelete={() => handleDeleteCollection(activeId)}
+                />
+              ) : loading ? (
+                <PageLoader label={t("common.loading", "Loading…")} />
+              ) : (
+                <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+                  <span className="glass-tile flex h-16 w-16 items-center justify-center rounded-[20px]">
+                    <Database size={28} />
+                  </span>
+                  <p className="text-[15px] font-semibold text-ink">{t("agentStudio.knowledgeBase.noneTitle", "No collection selected")}</p>
+                  <p className="max-w-[320px] text-sm text-ink-muted">
+                    {t("agentStudio.knowledgeBase.noneBody", "Create a collection to start adding documents for your agents.")}
+                  </p>
+                </div>
+              )}
+            </>
           )}
         </section>
       </div>

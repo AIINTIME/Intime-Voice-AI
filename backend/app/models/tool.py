@@ -41,3 +41,15 @@ class Tool(TenantMixin, CreatedByMixin, Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+    # A tool is never deleted from the database. Three states:
+    #   Active            deleted_at NULL, removed_at NULL   listed, editable, offered to calls
+    #   In Deleted tools  deleted_at set, removed_at NULL    only in the Deleted tools view; its company can restore it
+    #   Removed           removed_at set                     hidden everywhere in this application; only the Super Admin
+    #                                                        application can give it back (it clears removed_at and deleted_at)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    @property
+    def is_active(self) -> bool:
+        return self.deleted_at is None and self.removed_at is None

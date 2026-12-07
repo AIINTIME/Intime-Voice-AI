@@ -16,7 +16,7 @@ from sqlalchemy import select
 
 from app.database import SessionLocal
 from app.services.call_context import apply_context_placeholders, sanitize_value
-from app.models.knowledge import AgentKnowledgeBase
+from app.models.knowledge import AgentKnowledgeBase, KnowledgeBase
 from app.services import vector_store
 from app.models.agent import Agent
 from app.tenant_guard import bind_session
@@ -96,8 +96,15 @@ def get_agent_kb_collection_ids(
         agent = db.get(Agent, agent_id)
         if agent is not None:
             bind_session(db, agent.tenant_id)  # only the collections of the agent's own tenant
+        # Joined so a collection someone moved to the recycle bin (KnowledgeBase.deleted_at) stops being
+        # searched on live calls immediately, without having to also detach it from every agent — see
+        # app/routers/knowledge.py::delete_collection.
         return list(
-            db.scalars(select(AgentKnowledgeBase.collection_id).where(AgentKnowledgeBase.agent_id == agent_id)).all()
+            db.scalars(
+                select(AgentKnowledgeBase.collection_id)
+                .join(KnowledgeBase, KnowledgeBase.id == AgentKnowledgeBase.collection_id)
+                .where(AgentKnowledgeBase.agent_id == agent_id, KnowledgeBase.deleted_at.is_(None))
+            ).all()
         )
     except Exception:
         logger.exception("[call=%s] KB collection lookup failed for agent %s — assuming no KB", call_id, agent_id)

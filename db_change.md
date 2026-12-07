@@ -514,6 +514,36 @@ Status: file copied byte for byte so the chain has one head. It creates `tenant_
 
 Applied: `voice_ai_db_develop` (0 rows, 2026-12-04), then dropped by `x8e4a0c2d596f` on 2026-12-05. Checked before the drop: database version `z0a6c2e4f718`, 0 rows in the table, 0 long transactions. Checked after: version `x8e4a0c2d596f`, table gone, row counts of tenants (6), users (6), agents (124), `sa_tenant_llm_allocations` (12) and `sa_tenant_agent_config` (4) unchanged. Lock timeout 15 seconds, one transaction, no snapshot taken (table was empty). Undo: `alembic downgrade -1` recreates the empty table. Other databases: not applied.
 
-## 25. support_tickets CHECK constraints (migration `y9f5b1d3e847`, the single head)
+## 25. support_tickets CHECK constraints (migration `y9f5b1d3e847`)
 
 Status: adds three `NOT VALID` → validated CHECK constraints to `support_tickets` (`category`, `priority`, `status`), restricting each to the same words the API already enforces (`app/schemas/support_ticket.py`). Shared with the Super Admin app (docs/support-tickets-contract.md, rule 6); only the agreed status/priority words are written from here. Revises `x8e4a0c2d596f`. Rollback: `alembic downgrade -1` drops the three constraints, no data change either direction.
+
+## 26. knowledge_bases recycle bin: deleted_at, purged_at (migration `k3f8a2c9d716`)
+
+Status: BUILT, migration kept here; applied to `voice_ai_db_develop` on 2026-12-07 (`alembic upgrade k3f8a2c9d716`, run directly since the chain had a sibling fork at the time; the database's `alembic_version` now reads `k3f8a2c9d716`).
+
+Usage: a two-layer soft delete for the Knowledge Base page's recycle bin (`app/routers/knowledge.py`). Deleting a collection sets `deleted_at` (moves it to the recycle bin, still fully restorable); deleting it again from the recycle bin sets `purged_at` (gone from the tenant's own view, but the row, its documents and its Pinecone vectors are left untouched for a future Super Admin restore screen). Both columns nullable timestamptz, no default. Revises `y9f5b1d3e847`. Rollback: `alembic downgrade -1` drops both columns.
+
+## 27. leads (CRM cards), lead_activities, and automatic follow-up on campaigns (migration `e4c9a7b1d205`, from dev_swapnanil)
+
+Status: BUILT, migration kept here; applied status [TO CONFIRM]. Originally writen against an older point in the chain (`d7b3f9a2c418`, do-not-call numbers); rebased onto `k3f8a2c9d716` while merging dev_swapnanil into dev_subha on 2026-12-07, since nothing in it depends on anything created between those two revisions.
+
+Usage: two new tables (`leads`, `lead_activities`, `app/models/lead.py`) backing the Leads page (`app/routers/leads.py`), plus `campaigns.auto_follow_up` / `follow_up_delay_hours` / `max_follow_ups` for automatic follow-up calls (off by default). On upgrade, every call already scored hot/warm/cold is copied into one lead per person (idempotent, `ON CONFLICT DO NOTHING`); nothing existing is changed. Revises `k3f8a2c9d716`. Rollback: `alembic downgrade -1` drops the two tables and the three columns.
+
+## 28. tools.deleted_at and tools.removed_at (migration `a1b7d3f9c024`, from dev-parna)
+
+Usage. A tool is never deleted from the database. Delete on an active tool moves it to the Deleted tools view (`deleted_at` set). Delete in that view removes it from the company and its users (`removed_at` set); the row stays. Only the Super Admin application gives a removed tool back.
+
+What a row means:
+- Active: `deleted_at` NULL and `removed_at` NULL.
+- In Deleted tools: `deleted_at` set, `removed_at` NULL. The company can restore it (`deleted_at` back to NULL).
+- Removed: `removed_at` set (and `deleted_at` set). Hidden everywhere in the tenant application. For the later Super Admin restore: set both columns to NULL.
+
+Schema:
+- `tools.deleted_at` timestamptz, nullable, no default.
+- `tools.removed_at` timestamptz, nullable, no default.
+No index (the lists filter inside one company, which is already indexed by `ix_tools_tenant_id`). Every existing row stays Active, and the previous code keeps working with the columns present.
+
+Originally written with parent `k3f8a2c9d716` directly (chain: `x8e4a0c2d596f`, `y9f5b1d3e847`, `k3f8a2c9d716`, `a1b7d3f9c024`). Rebased onto `e4c9a7b1d205` (section 27) while merging dev-parna into dev_subha on 2026-12-07, since dev_swapnanil's leads migration had meanwhile landed between them too. Chain now: `x8e4a0c2d596f`, `y9f5b1d3e847`, `k3f8a2c9d716`, `e4c9a7b1d205`, `a1b7d3f9c024` (single head). The new code selects both columns, so they must exist on every database that runs it; the file uses `ADD COLUMN IF NOT EXISTS` and `DROP COLUMN IF EXISTS`, so re-running it where the columns were already added by hand is safe. Applied on `voice_ai_db_develop` on 2026-12-07, with the user's approval: the `upgrade()` of the file was run in one transaction through Alembic's operations, without touching `alembic_version` (it stayed `y9f5b1d3e847` at the time). That database's `alembic_version` should be brought up to the new head (`a1b7d3f9c024`) the next time `alembic upgrade head` is run there — safe, because both this file and section 26's are idempotent. Other databases: [TO CONFIRM].
+
+Rollback: `alembic downgrade -1` drops both columns. Tools that were in Deleted tools or removed would then look Active again, so the Super Admin should handle those rows first.

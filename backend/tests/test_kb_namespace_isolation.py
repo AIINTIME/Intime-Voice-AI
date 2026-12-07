@@ -91,24 +91,23 @@ def test_delete_document_cleans_up_its_stored_file():
     db.delete.assert_called_once_with(document)
 
 
-def test_delete_collection_cleans_up_each_documents_stored_file():
+def test_delete_collection_leaves_documents_and_their_stored_files_alone():
+    """Deleting a collection now only moves it to the recycle bin (deleted_at) — its documents, and
+    whatever save_kb_document wrote for them, stay untouched so restore brings everything back."""
     collection_id = uuid.uuid4()
-    collection = MagicMock(id=collection_id)
-    doc_a = MagicMock(id=uuid.uuid4(), storage_url="voiceai-kb-documents/a.pdf")
-    doc_b = MagicMock(id=uuid.uuid4(), storage_url="voiceai-kb-documents/b.pdf")
+    collection = MagicMock(id=collection_id, deleted_at=None, purged_at=None)
     db = MagicMock()
     db.get.return_value = collection
-    db.scalars.return_value.all.return_value = [doc_a, doc_b]
 
     with (
-        patch.object(knowledge_router, "vector_store"),
+        patch.object(knowledge_router, "vector_store") as mock_vector_store,
         patch.object(knowledge_router, "storage") as mock_storage,
     ):
         knowledge_router.delete_collection(collection_id, db=db)
 
-    mock_storage.delete_kb_document.assert_any_call("voiceai-kb-documents/a.pdf", tenant_id=ANY)
-    mock_storage.delete_kb_document.assert_any_call("voiceai-kb-documents/b.pdf", tenant_id=ANY)
-    assert mock_storage.delete_kb_document.call_count == 2
+    mock_storage.delete_kb_document.assert_not_called()
+    mock_vector_store.delete_by_prefix.assert_not_called()
+    assert collection.deleted_at is not None
 
 
 def test_retrieve_kb_context_for_agent_scopes_search_to_its_attached_collections():
