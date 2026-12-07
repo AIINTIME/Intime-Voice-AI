@@ -11,7 +11,7 @@ Rollback: `alembic downgrade -1` drops both columns. A tool that was in Deleted 
 have the Super Admin handle those rows first.
 
 Revision ID: a1b7d3f9c024
-Revises: x8e4a0c2d596f
+Revises: k3f8a2c9d716
 Create Date: 2026-12-07 10:00:00.000000
 
 """
@@ -21,7 +21,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "a1b7d3f9c024"
-down_revision: Union[str, None] = "x8e4a0c2d596f"
+down_revision: Union[str, None] = "k3f8a2c9d716"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

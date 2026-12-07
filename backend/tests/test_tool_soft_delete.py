@@ -289,7 +289,7 @@ def _migration():
 
 def test_the_migration_sits_on_the_head_and_adds_the_two_nullable_columns(monkeypatch):
     module = _migration()
-    assert module.revision == "a1b7d3f9c024" and module.down_revision == "x8e4a0c2d596f"
+    assert module.revision == "a1b7d3f9c024" and module.down_revision == "k3f8a2c9d716"
     ran = []
     monkeypatch.setattr(module.op, "execute", lambda sql: ran.append(str(sql)))
     module.upgrade()
