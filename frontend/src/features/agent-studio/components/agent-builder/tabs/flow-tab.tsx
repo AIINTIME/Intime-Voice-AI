@@ -140,7 +140,7 @@ export function FlowTab({
       <div className="absolute bottom-4 right-4 flex items-center gap-1 rounded-xl border border-white/10 bg-[#141E19]/90 p-1 shadow-2xl backdrop-blur">
         <button
           onClick={() => setZoom((z) => Math.max(0.4, z - 0.15))}
-          className="rounded-lg p-2 text-ink-dark-muted hover:bg-white/10 hover:text-ink-dark"
+          className="rounded-lg p-2 text-ink-dark-muted hover:bg-white/10 hover:text-ink-dark max-sm:p-3"
           aria-label={t("agentStudio.builder.tabs.flow.zoomOut", "Zoom out")}
         >
           <ZoomOut size={15} />
@@ -148,7 +148,7 @@ export function FlowTab({
         <span className="w-10 text-center text-xs text-ink-dark-muted">{Math.round(zoom * 100)}%</span>
         <button
           onClick={() => setZoom((z) => Math.min(1.8, z + 0.15))}
-          className="rounded-lg p-2 text-ink-dark-muted hover:bg-white/10 hover:text-ink-dark"
+          className="rounded-lg p-2 text-ink-dark-muted hover:bg-white/10 hover:text-ink-dark max-sm:p-3"
           aria-label={t("agentStudio.builder.tabs.flow.zoomIn", "Zoom in")}
         >
           <ZoomIn size={15} />
@@ -159,14 +159,14 @@ export function FlowTab({
             setZoom(1);
             setPan({ x: 0, y: 0 });
           }}
-          className="rounded-lg p-2 text-ink-dark-muted hover:bg-white/10 hover:text-ink-dark"
+          className="rounded-lg p-2 text-ink-dark-muted hover:bg-white/10 hover:text-ink-dark max-sm:p-3"
           aria-label={t("agentStudio.builder.tabs.flow.fitToScreen", "Fit to screen")}
         >
           <Maximize2 size={15} />
         </button>
       </div>
 
-      <div className="absolute left-4 top-4 rounded-lg border border-white/10 bg-[#141E19]/90 px-3 py-1.5 text-[11px] text-ink-dark-muted backdrop-blur">
+      <div className="absolute left-4 top-4 max-w-[calc(100%-2rem)] rounded-lg border border-white/10 bg-[#141E19]/90 px-3 py-1.5 text-[11px] text-ink-dark-muted backdrop-blur">
         {mode === "template"
           ? t("agentStudio.builder.tabs.flow.hintTemplate", "Editing a reusable flow skeleton — drag to pan · scroll to zoom")
           : t("agentStudio.builder.tabs.flow.hintAgent", "Drag to pan · scroll to zoom — bounded canvas, not a scrolling document")}

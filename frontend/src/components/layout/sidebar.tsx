@@ -1,13 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronsLeft, ChevronsRight } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, X } from "lucide-react";
 import { findActiveNavItem, navSections } from "@/config/nav";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth/auth-context";
+import { canOpenPath, pageHome } from "@/lib/auth/roles";
+import { pageForPath } from "@/lib/auth/pages";
 import { useT } from "@/lib/i18n/language-provider";
+import { useIsDesktop, useMobileNav } from "@/components/layout/mobile-nav";
 
 // Maps nav labels to stable i18n keys. Falls back to raw label text if absent.
 const NAV_LABEL_KEYS: Record<string, string> = {
@@ -38,7 +42,14 @@ const SECTION_LABEL_KEYS: Record<string, string> = {
 export function Sidebar() {
   const pathname = usePathname();
   const t = useT();
-  const [collapsed, setCollapsed] = useState(false);
+  const { user } = useAuth();
+  const [collapsedPref, setCollapsed] = useState(false);
+  const isDesktop = useIsDesktop();
+  const { open: drawerOpen, setOpen: setDrawerOpen } = useMobileNav();
+  // The icon-only rail is a desktop feature. In the phone drawer the sidebar always shows its labels.
+  const collapsed = collapsedPref && isDesktop;
+  // Swipe left on the open drawer to close it.
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const navLabel = (label: string) => t(NAV_LABEL_KEYS[label] ?? `sidebar.nav.${label}`, label);
   const sectionLabel = (label: string) =>
     t(SECTION_LABEL_KEYS[label] ?? `sidebar.section.${label}`, label);
@@ -48,16 +59,64 @@ export function Sidebar() {
   const activeHref = useMemo(() => findActiveNavItem(pathname)?.href ?? null, [pathname]);
   const isActive = (href: string) => href === activeHref;
 
+  // Only the pages this person may open (an Admin: all of them), each linking to the first of its sub-pages they may open.
+  // The server enforces it too; this just hides the rest.
+  const visibleSections = useMemo(
+    () =>
+      navSections
+        .map((group) => ({
+          ...group,
+          items: group.items.flatMap((item) => {
+            const navHref = "href" in item ? item.href : item.children[0].href;
+            const page = pageForPath(navHref);
+            const target = page ? pageHome(user, page) : canOpenPath(user, navHref) ? navHref : null;
+            return target ? [{ item, navHref, target }] : [];
+          }),
+        }))
+        .filter((group) => group.items.length > 0),
+    [user]
+  );
+
   const toggleLabel = collapsed ? t("sidebar.expand", "Expand sidebar") : t("sidebar.collapse", "Collapse");
 
+  const closeLabel = t("sidebar.close", "Close menu");
+
   return (
+    <>
+      {/* Phone only: dims the page behind the open drawer; tap it to close. */}
+      <div
+        aria-hidden="true"
+        onClick={() => setDrawerOpen(false)}
+        className={cn(
+          "fixed inset-0 z-40 bg-[#0d1b15]/45 backdrop-blur-[2px] transition-opacity duration-300 lg:hidden",
+          drawerOpen ? "opacity-100" : "pointer-events-none opacity-0"
+        )}
+      />
     <aside
+      id="app-sidebar"
+      aria-label={t("sidebar.label", "Main navigation")}
+      onTouchStart={(e) => {
+        const p = e.touches[0];
+        touchStart.current = { x: p.clientX, y: p.clientY };
+      }}
+      onTouchEnd={(e) => {
+        const start = touchStart.current;
+        touchStart.current = null;
+        if (!start || !drawerOpen) return;
+        const p = e.changedTouches[0];
+        if (start.x - p.clientX > 60 && Math.abs(p.clientY - start.y) < 50) setDrawerOpen(false);
+      }}
       className={cn(
-        "glass-sidebar relative z-20 my-3 ml-3 flex h-[calc(100vh-24px)] shrink-0 flex-col px-3 pb-3 pt-4 transition-[width] duration-300 ease-soft",
-        collapsed ? "w-[76px]" : "w-[252px]"
+        "glass-sidebar flex shrink-0 flex-col px-3 pb-3 pt-4",
+        // Phone and tablet: a fixed drawer that slides in from the left. `invisible` while closed keeps its links out of the tab order.
+        "fixed inset-y-0 left-0 z-50 h-dvh w-[min(300px,86vw)] transition-[transform,visibility] duration-300 ease-soft",
+        drawerOpen ? "translate-x-0 shadow-[0_24px_60px_rgba(13,27,21,0.35)]" : "invisible -translate-x-full",
+        // Desktop: a floating panel in the page flow that can collapse to an icon rail.
+        "lg:visible lg:relative lg:inset-auto lg:z-20 lg:my-3 lg:ml-3 lg:h-[calc(100vh-24px)] lg:translate-x-0 lg:shadow-none lg:transition-[width] lg:duration-300",
+        collapsed ? "lg:w-[76px]" : "lg:w-[252px]"
       )}
     >
-      {/* Logo + collapse toggle */}
+      {/* Logo + collapse toggle (desktop) / close button (phone) */}
       <div
         className={cn(
           "flex min-h-[56px] shrink-0 items-center justify-between gap-1.5 px-1 pb-4",
@@ -79,8 +138,17 @@ export function Sidebar() {
         )}
         <button
           type="button"
+          onClick={() => setDrawerOpen(false)}
+          className="sidebar-toggle !h-10 !w-10 lg:hidden"
+          aria-label={closeLabel}
+          title={closeLabel}
+        >
+          <X size={18} strokeWidth={2.2} />
+        </button>
+        <button
+          type="button"
           onClick={() => setCollapsed((c) => !c)}
-          className={cn("sidebar-toggle", collapsed && "!h-10 !w-10")}
+          className={cn("sidebar-toggle hidden lg:grid", collapsed && "!h-10 !w-10")}
           aria-label={toggleLabel}
           aria-expanded={!collapsed}
           title={toggleLabel}
@@ -91,7 +159,7 @@ export function Sidebar() {
 
       {/* Nav */}
       <nav className="scrollbar-none flex flex-1 flex-col gap-0.5 overflow-y-auto px-0.5 py-1">
-        {navSections.map((group) => (
+        {visibleSections.map((group) => (
           <div key={group.section} className="flex flex-col gap-0.5">
             {!collapsed && (
               <p className="px-3 pb-1 pt-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
@@ -100,18 +168,18 @@ export function Sidebar() {
             )}
             {collapsed && <hr className="mx-2 my-1.5 border-0 border-t border-accent-violet-500/15 first:hidden" />}
             <ul className="flex flex-col gap-0.5">
-              {group.items.map((item) => {
-                const href = "href" in item ? item.href : item.children[0].href;
-                const active = isActive(href);
+              {group.items.map(({ item, navHref, target }) => {
+                const active = isActive(navHref);
                 const Icon = item.icon;
                 return (
                   <li key={item.label}>
                     <Link
-                      href={href}
+                      href={target}
                       title={collapsed ? navLabel(item.label) : undefined}
                       aria-label={navLabel(item.label)}
                       aria-current={active ? "page" : undefined}
                       className={cn("nav-item", collapsed && "justify-center !px-0 !py-[11px]", active && "is-active")}
+                      onClick={() => setDrawerOpen(false)}
                     >
                       <Icon size={19} strokeWidth={1.9} className={cn(active && "text-accent-violet-500")} />
                       {!collapsed && <span className="flex-1 truncate">{navLabel(item.label)}</span>}
@@ -124,5 +192,6 @@ export function Sidebar() {
         ))}
       </nav>
     </aside>
+    </>
   );
 }

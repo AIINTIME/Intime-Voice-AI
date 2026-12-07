@@ -35,14 +35,21 @@ from app.schemas.campaign_results import CampaignResultsList, LeadRubricUpdate, 
 from app.services import campaign_csv, campaign_runner as runner, lead_scoring
 from app.services.campaign_results import MIN_ANSWERED_FOR_RANKING, build_results
 from app.services.phone_validation import COUNTRY_RULES
+from app.services.tenancy import Context, get_context, get_scoped, require_any_page, scope, stamp_new
 
-router = APIRouter(prefix="/api/campaigns", tags=["campaigns"])
+# Every route needs a login and only touches this tenant's campaigns (a User: only those assigned to or created by them, and
+# only the contacts they may see when a campaign is built). The Outbound Campaigns page runs them; the Campaign Results page
+# also reads them and owns the results, lead-scoring and rubric routes.
+router = APIRouter(prefix="/api/campaigns", tags=["campaigns"], dependencies=[Depends(get_context)])
+_RUN = [Depends(require_any_page("outbound_campaigns.main"))]
+_READ = [Depends(require_any_page("outbound_campaigns.main", "campaign_results.main"))]
+_RESULTS = [Depends(require_any_page("campaign_results.main"))]
 
 _ACTION_NAMES = {"pause": "paused", "resume": "running"}
 
 
-def _get(db: Session, campaign_id: uuid.UUID) -> Campaign:
-    c = db.get(Campaign, campaign_id)
+def _get(db: Session, campaign_id: uuid.UUID, ctx: Context) -> Campaign:
+    c = get_scoped(db, Campaign, campaign_id, ctx)
     if c is None:
         raise HTTPException(status_code=404, detail="Campaign not found")
     return c
@@ -68,9 +75,9 @@ def _check_settings(**kw) -> None:
         raise HTTPException(status_code=422, detail=str(e))
 
 
-@router.get("", response_model=CampaignList)
-def list_campaigns(status: str | None = None, client: str | None = None, q: str | None = Query(default=None, max_length=200), db: Session = Depends(get_db)):
-    stmt = select(Campaign).order_by(Campaign.created_at.desc()).limit(500)
+@router.get("", response_model=CampaignList, dependencies=_READ)
+def list_campaigns(status: str | None = None, client: str | None = None, q: str | None = Query(default=None, max_length=200), db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    stmt = scope(select(Campaign), Campaign, ctx).order_by(Campaign.created_at.desc()).limit(500)
     if status:
         stmt = stmt.where(Campaign.status == status)
     if client:
@@ -80,11 +87,11 @@ def list_campaigns(status: str | None = None, client: str | None = None, q: str 
     return CampaignList(campaigns=[_out(db, c) for c in db.scalars(stmt).all()])
 
 
-@router.get("/options", response_model=CampaignOptions)
-def campaign_options(db: Session = Depends(get_db)):
+@router.get("/options", response_model=CampaignOptions, dependencies=_RUN)
+def campaign_options(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Real client names and tags found on Contacts, plus the server's hard limits, for the wizard."""
-    clients = [c for (c,) in db.execute(select(Contact.client).where(Contact.deleted_at.is_(None), Contact.client.is_not(None)).distinct().order_by(Contact.client)).all() if c]
-    tags = sorted({tag for (tag,) in db.execute(select(func.unnest(Contact.tags)).where(Contact.deleted_at.is_(None)).distinct()).all() if tag})
+    clients = [c for (c,) in db.execute(scope(select(Contact.client), Contact, ctx).where(Contact.deleted_at.is_(None), Contact.client.is_not(None)).distinct().order_by(Contact.client)).all() if c]
+    tags = sorted({tag for (tag,) in db.execute(scope(select(func.unnest(Contact.tags)), Contact, ctx).where(Contact.deleted_at.is_(None)).distinct()).all() if tag})
     return CampaignOptions(
         clients=clients,
         tags=tags,
@@ -94,8 +101,8 @@ def campaign_options(db: Session = Depends(get_db)):
     )
 
 
-@router.post("/csv-preview", response_model=CsvPreview)
-def csv_preview(file: UploadFile = File(...), country: str = Form(...), db: Session = Depends(get_db)):
+@router.post("/csv-preview", response_model=CsvPreview, dependencies=_RUN)
+def csv_preview(file: UploadFile = File(...), country: str = Form(...), db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Checks an uploaded CSV (phone numbers valid for `country`, duplicates, people already marked Do-Not-Disturb,
     tags found) and returns the cleaned rows. Saves NOTHING - the rows only become part of a campaign when it is created."""
     if country.upper() not in {r.iso for r in COUNTRY_RULES}:
@@ -109,17 +116,17 @@ def csv_preview(file: UploadFile = File(...), country: str = Form(...), db: Sess
         raise HTTPException(status_code=422, detail=str(e))
 
 
-@router.post("/preview-audience", response_model=AudiencePreview)
-def preview_audience(payload: AudiencePreviewRequest, db: Session = Depends(get_db)):
+@router.post("/preview-audience", response_model=AudiencePreview, dependencies=_RUN)
+def preview_audience(payload: AudiencePreviewRequest, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """What a campaign with this audience would dial - shown live in the wizard."""
     return runner.preview_audience(
-        db, client=(payload.client or None), tags=[t for t in payload.audience_tags if t.strip()], skip_dnd=payload.skip_dnd, require_consent=payload.require_consent
+        db, client=(payload.client or None), tags=[t for t in payload.audience_tags if t.strip()], skip_dnd=payload.skip_dnd, require_consent=payload.require_consent, visible_to=ctx
     )
 
 
-@router.post("", response_model=CampaignOut, status_code=201)
-def create_campaign(payload: CampaignCreate, db: Session = Depends(get_db)):
-    agent = db.get(Agent, payload.agent_id)
+@router.post("", response_model=CampaignOut, status_code=201, dependencies=_RUN)
+def create_campaign(payload: CampaignCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    agent = get_scoped(db, Agent, payload.agent_id, ctx)
     if agent is None or agent.deleted_at is not None:
         raise HTTPException(status_code=422, detail="Pick an existing agent")
     _check_settings(
@@ -134,7 +141,7 @@ def create_campaign(payload: CampaignCreate, db: Session = Depends(get_db)):
             raise HTTPException(status_code=422, detail="Upload a CSV with at least one valid person first.")
         if (payload.csv_country or "").upper() not in {r.iso for r in COUNTRY_RULES}:
             raise HTTPException(status_code=422, detail="Pick the country these phone numbers belong to.")
-    c = Campaign(
+    c = stamp_new(ctx, Campaign(
         name=payload.name.strip(),
         agent_id=payload.agent_id,
         status="draft",
@@ -150,8 +157,8 @@ def create_campaign(payload: CampaignCreate, db: Session = Depends(get_db)):
         max_concurrency=payload.max_concurrency,
         max_attempts=payload.max_attempts,
         retry_delay_minutes=payload.retry_delay_minutes,
-        created_by=(payload.created_by or "Admin").strip() or "Admin",
-    )
+        created_by=(payload.created_by or ctx.user.name).strip() or ctx.user.name,
+    ))
     if not c.name:
         raise HTTPException(status_code=422, detail="Give the campaign a name")
     db.add(c)
@@ -166,37 +173,37 @@ def create_campaign(payload: CampaignCreate, db: Session = Depends(get_db)):
     return _out(db, c)
 
 
-@router.get("/results", response_model=CampaignResultsList)
-def campaign_results_list(ids: str | None = Query(default=None, description="Comma-separated campaign ids; omit for every campaign that has placed calls"), db: Session = Depends(get_db)):
+@router.get("/results", response_model=CampaignResultsList, dependencies=_RESULTS)
+def campaign_results_list(ids: str | None = Query(default=None, description="Comma-separated campaign ids; omit for every campaign that has placed calls"), db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Funnel + hot/warm/cold numbers per campaign, for the Campaign Results page (also used to compare campaigns)."""
     if ids:
         try:
             wanted = [uuid.UUID(x) for x in ids.split(",") if x.strip()][:20]
         except ValueError:
             raise HTTPException(status_code=422, detail="ids must be campaign ids separated by commas")
-        stmt = select(Campaign).where(Campaign.id.in_(wanted))
+        stmt = scope(select(Campaign), Campaign, ctx).where(Campaign.id.in_(wanted))
     else:
         has_calls = select(Call.campaign_id).where(Call.campaign_id.is_not(None)).distinct()
-        stmt = select(Campaign).where(Campaign.id.in_(has_calls)).order_by(Campaign.created_at.desc()).limit(50)
+        stmt = scope(select(Campaign), Campaign, ctx).where(Campaign.id.in_(has_calls)).order_by(Campaign.created_at.desc()).limit(50)
     return CampaignResultsList(items=[build_results(db, c) for c in db.scalars(stmt).all()], min_answered_for_ranking=MIN_ANSWERED_FOR_RANKING)
 
 
-@router.patch("/{campaign_id}/lead-rubric", response_model=CampaignOut)
-def update_lead_rubric(campaign_id: uuid.UUID, payload: LeadRubricUpdate, db: Session = Depends(get_db)):
+@router.patch("/{campaign_id}/lead-rubric", response_model=CampaignOut, dependencies=_RESULTS)
+def update_lead_rubric(campaign_id: uuid.UUID, payload: LeadRubricUpdate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """What counts as a hot / warm / cold lead in this campaign. Allowed in any status: it only affects calls scored from now on."""
-    c = _get(db, campaign_id)
+    c = _get(db, campaign_id, ctx)
     c.lead_rubric = (payload.lead_rubric or "").strip() or None
     db.commit()
     db.refresh(c)
     return _out(db, c)
 
 
-@router.post("/{campaign_id}/score-leads", response_model=ScoreLeadsResult)
-def score_unscored_leads(campaign_id: uuid.UUID, dry_run: bool = Query(default=False), limit: int = Query(default=50, ge=1, le=100), db: Session = Depends(get_db)):
+@router.post("/{campaign_id}/score-leads", response_model=ScoreLeadsResult, dependencies=_RESULTS)
+def score_unscored_leads(campaign_id: uuid.UUID, dry_run: bool = Query(default=False), limit: int = Query(default=50, ge=1, le=100), db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Scores answered calls of this campaign that have no lead temperature yet (calls made before scoring existed, or
     where the AI step failed). dry_run only counts them. Each call is one small LLM request; at most `limit` per request."""
-    c = _get(db, campaign_id)
-    agent = db.get(Agent, c.agent_id)
+    c = _get(db, campaign_id, ctx)
+    agent = db.get(Agent, c.agent_id)  # same tenant (the session is bound to it); the campaign itself was checked above
     base = (
         select(Call)
         .where(Call.campaign_id == c.id, Call.disposition == "completed", Call.lead_temperature.is_(None), Call.transcript.is_not(None))
@@ -216,14 +223,14 @@ def score_unscored_leads(campaign_id: uuid.UUID, dry_run: bool = Query(default=F
     return ScoreLeadsResult(eligible=len(candidates), scored=scored, failed=failed, remaining=max(0, len(candidates) - scored))
 
 
-@router.get("/{campaign_id}", response_model=CampaignOut)
-def get_campaign(campaign_id: uuid.UUID, db: Session = Depends(get_db)):
-    return _out(db, _get(db, campaign_id))
+@router.get("/{campaign_id}", response_model=CampaignOut, dependencies=_READ)
+def get_campaign(campaign_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    return _out(db, _get(db, campaign_id, ctx))
 
 
-@router.patch("/{campaign_id}", response_model=CampaignOut)
-def update_campaign(campaign_id: uuid.UUID, payload: CampaignUpdate, db: Session = Depends(get_db)):
-    c = _get(db, campaign_id)
+@router.patch("/{campaign_id}", response_model=CampaignOut, dependencies=_RUN)
+def update_campaign(campaign_id: uuid.UUID, payload: CampaignUpdate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    c = _get(db, campaign_id, ctx)
     if c.status not in ("draft", "paused"):
         raise HTTPException(status_code=409, detail="A campaign can only be edited while it is a draft or paused.")
     data = payload.model_dump(exclude_none=True)
@@ -248,12 +255,12 @@ def update_campaign(campaign_id: uuid.UUID, payload: CampaignUpdate, db: Session
     return _out(db, c)
 
 
-@router.post("/{campaign_id}/start", response_model=CampaignOut)
-def start_campaign(campaign_id: uuid.UUID, payload: LaunchRequest | None = None, db: Session = Depends(get_db)):
+@router.post("/{campaign_id}/start", response_model=CampaignOut, dependencies=_RUN)
+def start_campaign(campaign_id: uuid.UUID, payload: LaunchRequest | None = None, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Builds the contact list and starts now, or schedules for a future `startAt`."""
-    c = _get(db, campaign_id)
+    c = _get(db, campaign_id, ctx)
     try:
-        runner.launch(db, c, start_at=payload.start_at if payload else None)
+        runner.launch(db, c, start_at=payload.start_at if payload else None, visible_to=ctx)
     except runner.CampaignError as e:
         db.rollback()
         raise HTTPException(status_code=409, detail=str(e))
@@ -262,8 +269,8 @@ def start_campaign(campaign_id: uuid.UUID, payload: LaunchRequest | None = None,
     return _out(db, c)
 
 
-def _transition(db: Session, campaign_id: uuid.UUID, action: str) -> CampaignOut:
-    c = _get(db, campaign_id)
+def _transition(db: Session, campaign_id: uuid.UUID, action: str, ctx: Context) -> CampaignOut:
+    c = _get(db, campaign_id, ctx)
     if not runner.can_transition(c.status, action):
         raise HTTPException(status_code=409, detail=f"Can't {action} a campaign that is {c.status}.")
     if action == "stop":
@@ -275,28 +282,28 @@ def _transition(db: Session, campaign_id: uuid.UUID, action: str) -> CampaignOut
     return _out(db, c)
 
 
-@router.post("/{campaign_id}/pause", response_model=CampaignOut)
-def pause_campaign(campaign_id: uuid.UUID, db: Session = Depends(get_db)):
-    return _transition(db, campaign_id, "pause")
+@router.post("/{campaign_id}/pause", response_model=CampaignOut, dependencies=_RUN)
+def pause_campaign(campaign_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    return _transition(db, campaign_id, "pause", ctx)
 
 
-@router.post("/{campaign_id}/resume", response_model=CampaignOut)
-def resume_campaign(campaign_id: uuid.UUID, db: Session = Depends(get_db)):
-    return _transition(db, campaign_id, "resume")
+@router.post("/{campaign_id}/resume", response_model=CampaignOut, dependencies=_RUN)
+def resume_campaign(campaign_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    return _transition(db, campaign_id, "resume", ctx)
 
 
-@router.post("/{campaign_id}/stop", response_model=CampaignOut)
-def stop_campaign(campaign_id: uuid.UUID, db: Session = Depends(get_db)):
-    return _transition(db, campaign_id, "stop")
+@router.post("/{campaign_id}/stop", response_model=CampaignOut, dependencies=_RUN)
+def stop_campaign(campaign_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    return _transition(db, campaign_id, "stop", ctx)
 
 
-@router.delete("/{campaign_id}", status_code=204)
-def delete_campaign(campaign_id: uuid.UUID, db: Session = Depends(get_db)):
+@router.delete("/{campaign_id}", status_code=204, dependencies=_RUN)
+def delete_campaign(campaign_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Removes a campaign and its contact list. Only a campaign that is NOT dialing can be deleted (draft, completed
     or stopped) - a running, paused or scheduled one must be stopped first, so nothing is ever deleted while calls
     could still go out. Call History is kept: the calls stay, they just no longer point to the deleted campaign.
     Saved Contacts are never touched."""
-    c = _get(db, campaign_id)
+    c = _get(db, campaign_id, ctx)
     if c.status not in ("draft", "completed", "stopped"):
         raise HTTPException(status_code=409, detail=f"This campaign is {c.status}. Stop it first, then delete it.")
     in_flight = db.scalar(select(func.count()).select_from(CampaignContact).where(CampaignContact.campaign_id == c.id, CampaignContact.status == "dialing")) or 0
@@ -306,16 +313,16 @@ def delete_campaign(campaign_id: uuid.UUID, db: Session = Depends(get_db)):
     db.commit()
 
 
-@router.get("/{campaign_id}/contacts", response_model=CampaignContactList)
+@router.get("/{campaign_id}/contacts", response_model=CampaignContactList, dependencies=_READ)
 def campaign_contacts(
     campaign_id: uuid.UUID,
     status: str | None = None,
     q: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
-    _get(db, campaign_id)
+    _get(db, campaign_id, ctx)
     stmt = select(CampaignContact).where(CampaignContact.campaign_id == campaign_id)
     if status:
         stmt = stmt.where(CampaignContact.status == status)
@@ -333,9 +340,9 @@ def _csv_cell(value) -> str:
     return "'" + s if s[:1] in ("=", "+", "-", "@") else s
 
 
-@router.get("/{campaign_id}/export")
-def export_campaign(campaign_id: uuid.UUID, db: Session = Depends(get_db)):
-    c = _get(db, campaign_id)
+@router.get("/{campaign_id}/export", dependencies=_RUN)
+def export_campaign(campaign_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    c = _get(db, campaign_id, ctx)
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["name", "phone", "email", "tags", "status", "attempts", "last_disposition", "skip_reason", "last_attempt_at"])

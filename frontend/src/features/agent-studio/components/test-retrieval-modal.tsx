@@ -71,11 +71,11 @@ export function TestRetrievalModal({
         <>
           <button
             onClick={close}
-            className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink"
+            className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink max-sm:h-11 max-sm:flex-1"
           >
             {t("common.cancel", "Cancel")}
           </button>
-          <TealButton disabled={!canRun} onClick={runQuery}>
+          <TealButton disabled={!canRun} onClick={runQuery} className="max-sm:h-11 max-sm:flex-1 max-sm:justify-center">
             {querying && <Loader2 size={14} className="animate-spin" />}
             {t("agentStudio.knowledgeBase.detail.runQuery", "Run Query")}
           </TealButton>
@@ -95,7 +95,7 @@ export function TestRetrievalModal({
           />
         </div>
 
-        {error && <p className="text-xs text-status-danger-text">{error}</p>}
+        {error && <p className="break-words text-xs text-status-danger-text">{error}</p>}
 
         {querying && (
           <p className="flex items-center gap-2 py-6 text-sm text-ink-muted">
@@ -128,7 +128,7 @@ export function TestRetrievalModal({
                     {t("agentStudio.knowledgeBase.detail.score", "score")} {r.score.toFixed(2)}
                   </span>
                 </div>
-                <p className="text-sm text-ink">{r.text}</p>
+                <p className="break-words text-sm text-ink">{r.text}</p>
               </div>
             ))}
           </div>

@@ -5,6 +5,11 @@ living product/engineering doc) for full context, architecture, and change histo
 
 ## Setup
 
+**Python 3.10** — the Docker image (`FROM python:3.10.22-slim-bookworm`), CI (`actions/setup-python`
+pinned to `3.10.22`), and the deployed VPS all run 3.10; create `venv/` with a 3.10 interpreter too,
+not whatever `python`/`py` resolves to by default. A 3.11 venv ran for a while without anyone
+noticing — it mostly works, but it's untested against what's actually deployed, so don't rely on it.
+
 ```bash
 # from Development/ (reuses the existing empty venv/)
 venv/Scripts/python.exe -m pip install -r backend/requirements.txt
@@ -12,6 +17,8 @@ venv/Scripts/python.exe -m pip install -r backend/requirements.txt
 cd backend
 cp .env.example .env   # then fill in DATABASE_URL at minimum — see PRD.md §5 for what each var does
 ```
+
+One-time, from the repo root: `pre-commit install` — activates the gitleaks secret-scan hook (`../.pre-commit-config.yaml`) so a real credential can't be committed by accident. Needs `pip install pre-commit` and Docker Desktop running (the hook scans via a Docker image, not a local gitleaks binary).
 
 ## Run
 
@@ -318,6 +325,9 @@ can be switched off with an env var in `.env.example` if it ever misbehaves:
 |---|---|---|
 | `KB_SKIP_FILLERS` | `true` | skip the Knowledge Base search on "yes / okay / haan…" |
 | `PINECONE_TEXT_FIELD` | `chunk_text` | the index's text field (Pinecone console, index, Schema tab); must match exactly |
+| `LLM_ROUTING_ENABLED` | `true` | master switch for blended model routing; `false` forces every agent to Off (PRD §9.17) |
+| `LLM_ROUTING_LIGHT_MAX_WORDS` | `20` | a turn longer than this never goes to the light model |
+| `GEMINI_LIGHT_MODEL` / `OPENROUTER_LIGHT_MODEL` | `gemini-flash-lite-latest` / empty | light-tier model for Gemini and OpenRouter agents (other families use their own lighter dropdown model); confirm the Gemini name exists for your key |
 | `KB_MAX_UPLOAD_MB` | `20` | largest Knowledge Base file accepted; keep it at or below nginx `client_max_body_size` (25m) |
 | `THINKING_PHRASE_DELAY_S` | `0.6` | per-agent "thinking phrase" fires if the KB search is slower than this |
 | `GREETING_PRESYNTH_ENABLED` / `GREETING_CACHE_ENABLED` | `true` | greeting audio prepared while ringing / cached for static inbound greetings |

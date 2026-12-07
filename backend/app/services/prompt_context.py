@@ -10,12 +10,19 @@ SQLAlchemy (already a shared dependency) and app.services.vector_store.
 import logging
 import uuid
 
+from typing import TYPE_CHECKING
+
 from sqlalchemy import select
 
 from app.database import SessionLocal
 from app.services.call_context import apply_context_placeholders, sanitize_value
 from app.models.knowledge import AgentKnowledgeBase
 from app.services import vector_store
+from app.models.agent import Agent
+from app.tenant_guard import bind_session
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 logger = logging.getLogger("prompt_context")
 
@@ -68,27 +75,42 @@ def apply_known_context_vars(
     return system_prompt + UNRESOLVED_TEMPLATE_GUARDRAIL + PROPER_NOUN_SCRIPT_GUARDRAIL
 
 
-def get_agent_kb_collection_ids(agent_id: uuid.UUID, call_id: uuid.UUID | None = None) -> list[uuid.UUID]:
+def get_agent_kb_collection_ids(
+    agent_id: uuid.UUID, call_id: uuid.UUID | None = None, db: "Session | None" = None
+) -> list[uuid.UUID]:
     """Every Knowledge Base collection attached to this agent — each one is its own Pinecone
     namespace (see app/services/vector_store.py), so this is what a caller needs to actually
     search the right data, not just a yes/no existence check. Split out from the actual retrieval
     so a live call can resolve this once per call (see CallSession.has_kb) instead of once per
     turn: for an agent with no KB attached (the common case), that's a wasted Postgres round-trip
-    on every single turn otherwise."""
-    db = SessionLocal()
+    on every single turn otherwise.
+
+    `db` (optional): the call's own, already tenant-bound session. The LiveKit worker keeps that session open for the whole
+    call, so opening a second one here costs a second connection, which on a cold process is a full new TLS + login round
+    trip (about 0.8 s measured). With `db` given, it is reused and left open for the caller to close; without it a short-lived
+    session is opened and closed exactly as before."""
+    own_session = db is None
+    if own_session:
+        db = SessionLocal()
     try:
+        agent = db.get(Agent, agent_id)
+        if agent is not None:
+            bind_session(db, agent.tenant_id)  # only the collections of the agent's own tenant
         return list(
             db.scalars(select(AgentKnowledgeBase.collection_id).where(AgentKnowledgeBase.agent_id == agent_id)).all()
         )
     except Exception:
         logger.exception("[call=%s] KB collection lookup failed for agent %s — assuming no KB", call_id, agent_id)
+        if not own_session:
+            db.rollback()  # a failed query leaves the shared session unusable until rolled back
         return []
     finally:
-        db.close()
+        if own_session:
+            db.close()
 
 
 def retrieve_kb_context(
-    query: str, collection_ids: list[uuid.UUID], call_id: uuid.UUID | None = None
+    query: str, collection_ids: list[uuid.UUID], call_id: uuid.UUID | None = None, tenant_id: uuid.UUID | None = None
 ) -> tuple[str, int]:
     """Returns (prompt_context, chunk_count). Assumes the caller has already resolved (and
     cached, per-call) which collections the agent has attached — see get_agent_kb_collection_ids
@@ -105,7 +127,9 @@ def retrieve_kb_context(
     results: list[dict] = []
     for collection_id in collection_ids:
         try:
-            results.extend(vector_store.search(query, top_k=KB_MAX_CHUNKS_IN_PROMPT, namespace=str(collection_id)))
+            results.extend(
+                vector_store.search(query, top_k=KB_MAX_CHUNKS_IN_PROMPT, namespace=str(collection_id), tenant_id=tenant_id)
+            )
         except Exception:
             logger.exception("[call=%s] KB retrieval failed for collection %s", call_id, collection_id)
 
@@ -116,10 +140,20 @@ def retrieve_kb_context(
     return "Relevant context from the knowledge base:\n" + "\n---\n".join(chunks), len(chunks)
 
 
+def _agent_tenant_id(agent_id: uuid.UUID) -> uuid.UUID | None:
+    """The agent's tenant, so a tenant that chose its own Pinecone index (Settings > Database Setup) is searched there."""
+    db = SessionLocal()
+    try:
+        agent = db.get(Agent, agent_id)
+        return agent.tenant_id if agent is not None else None
+    finally:
+        db.close()
+
+
 def retrieve_kb_context_for_agent(agent_id: uuid.UUID, query: str, call_id: uuid.UUID | None = None) -> tuple[str, int]:
     """Convenience wrapper for single-shot, non-latency-critical callers (e.g. the Test Agent
     chat) that have no per-call CallSession.has_kb to reuse — resolves + retrieves in one call."""
     collection_ids = get_agent_kb_collection_ids(agent_id, call_id)
     if not collection_ids:
         return "", 0
-    return retrieve_kb_context(query, collection_ids, call_id)
+    return retrieve_kb_context(query, collection_ids, call_id, tenant_id=_agent_tenant_id(agent_id))

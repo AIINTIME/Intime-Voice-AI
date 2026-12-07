@@ -52,6 +52,7 @@ import {
   type CampaignContact,
 } from "@/features/calls/api/campaigns";
 import { useT } from "@/lib/i18n/language-provider";
+import { EditOnly, ReadOnlyScope, useAccess } from "@/lib/auth/use-access";
 import { cn } from "@/lib/utils";
 
 const tabs = ["Overview", "Contacts", "Call Log", "Settings"] as const;
@@ -69,7 +70,7 @@ const REFRESH_MS = 5000;
 
 const panelCls = "rounded-[18px] border border-white bg-white/45";
 const inputCls =
-  "rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none";
+  "min-w-0 rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none max-sm:min-h-11";
 
 // One icon + colour per call outcome, shared by the activity list and the call log.
 const toneIcon = { success: PhoneCall, danger: PhoneMissed, warning: Voicemail, info: PhoneForwarded, neutral: PhoneOff } as const;
@@ -97,6 +98,7 @@ export function CampaignDetailView({
   onDeleted?: (id: string) => void;
 }) {
   const t = useT();
+  const canEditCampaigns = useAccess().canEdit("outbound_campaigns.main");
   const [tab, setTab] = useState<Tab>("Overview");
   const [c, setC] = useState<Campaign>(campaign);
   const [calls, setCalls] = useState<CallRecord[]>([]);
@@ -187,7 +189,7 @@ export function CampaignDetailView({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* ---- header ---- */}
-      <div className="flex shrink-0 flex-wrap items-center gap-4 px-5 py-4">
+      <div className="flex shrink-0 flex-wrap items-center gap-3 px-4 py-3 sm:gap-4 sm:px-5 sm:py-4">
         <button
           type="button"
           onClick={onBack}
@@ -196,10 +198,10 @@ export function CampaignDetailView({
         >
           <ArrowLeft size={20} />
         </button>
-        <span className={cn("flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-[16px] font-display text-[22px] font-bold", avatarTone(c.name))}>{initials(c.name)}</span>
-        <div className="min-w-0 flex-1 basis-[240px]">
+        <span className={cn("flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-[16px] font-display text-[22px] font-bold max-sm:h-12 max-sm:w-12 max-sm:text-[18px]", avatarTone(c.name))}>{initials(c.name)}</span>
+        <div className="min-w-0 flex-1 basis-[240px] max-sm:basis-[150px]">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="truncate font-display text-[22px] font-bold tracking-[-0.02em] text-ink">{c.name}</h2>
+            <h2 className="min-w-0 truncate font-display text-[22px] font-bold tracking-[-0.02em] text-ink max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:text-[19px]">{c.name}</h2>
             <StatusPill status={campaignStatusTone[c.status]}>{campaignStatusLabel[c.status]}</StatusPill>
           </div>
           <p className="mt-0.5 text-[13.5px] text-ink-muted">
@@ -214,46 +216,46 @@ export function CampaignDetailView({
           )}
         </div>
         {k.total > 0 && (
-          <button type="button" onClick={handleExport} className="flex h-11 items-center gap-2 rounded-[14px] border border-white bg-white/70 px-4 text-[13.5px] font-semibold text-ink transition-colors hover:bg-white">
+          <button type="button" onClick={handleExport} className="flex h-11 items-center gap-2 max-sm:flex-1 max-sm:justify-center rounded-[14px] border border-white bg-white/70 px-4 text-[13.5px] font-semibold text-ink transition-colors hover:bg-white">
             <Download size={16} /> {t("calls.campaignDetail.export", "Export CSV")}
           </button>
         )}
-        {c.status === "draft" && (
-          <button type="button" disabled={busy} onClick={() => run(() => startCampaign(c.id), t("calls.campaignDetail.startFailed", "Couldn't start the campaign."))} className={primaryButtonCls}>
+        {canEditCampaigns && c.status === "draft" && (
+          <button type="button" disabled={busy} onClick={() => run(() => startCampaign(c.id), t("calls.campaignDetail.startFailed", "Couldn't start the campaign."))} className={cn(primaryButtonCls, "max-sm:flex-1")}>
             <Play size={16} /> {t("calls.campaignDetail.start", "Start campaign")}
           </button>
         )}
-        {c.status === "running" && (
+        {canEditCampaigns && c.status === "running" && (
           <button
             type="button"
             disabled={busy}
             onClick={() => run(() => pauseCampaign(c.id), t("calls.campaignDetail.pauseFailed", "Couldn't pause."))}
-            className="flex h-11 items-center gap-2 rounded-[14px] border border-[#f59e0b]/55 bg-[#f59e0b]/10 px-5 text-[13.5px] font-semibold text-[#b45309] transition-all hover:bg-[#f59e0b]/20"
+            className="flex h-11 items-center gap-2 max-sm:flex-1 max-sm:justify-center rounded-[14px] border border-[#f59e0b]/55 bg-[#f59e0b]/10 px-5 text-[13.5px] font-semibold text-[#b45309] transition-all hover:bg-[#f59e0b]/20"
           >
             <Pause size={16} /> {t("calls.campaignDetail.pause", "Pause")}
           </button>
         )}
-        {c.status === "paused" && (
-          <button type="button" disabled={busy} onClick={() => run(() => resumeCampaign(c.id), t("calls.campaignDetail.resumeFailed", "Couldn't resume."))} className={primaryButtonCls}>
+        {canEditCampaigns && c.status === "paused" && (
+          <button type="button" disabled={busy} onClick={() => run(() => resumeCampaign(c.id), t("calls.campaignDetail.resumeFailed", "Couldn't resume."))} className={cn(primaryButtonCls, "max-sm:flex-1")}>
             <Play size={16} /> {t("calls.campaignDetail.resume", "Resume")}
           </button>
         )}
-        {(c.status === "running" || c.status === "paused" || c.status === "scheduled") && (
+        {canEditCampaigns && (c.status === "running" || c.status === "paused" || c.status === "scheduled") && (
           <button
             type="button"
             disabled={busy}
             onClick={handleStop}
-            className="flex h-11 items-center gap-2 rounded-[14px] border border-[#ef4444]/55 bg-[#ef4444]/10 px-5 text-[13.5px] font-semibold text-[#dc2626] transition-all hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white"
+            className="flex h-11 items-center gap-2 max-sm:flex-1 max-sm:justify-center rounded-[14px] border border-[#ef4444]/55 bg-[#ef4444]/10 px-5 text-[13.5px] font-semibold text-[#dc2626] transition-all hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white"
           >
             <Square size={15} /> {t("calls.campaignDetail.stop", "Stop")}
           </button>
         )}
-        {canDelete(c.status) && (
+        {canEditCampaigns && canDelete(c.status) && (
           <button
             type="button"
             disabled={busy}
             onClick={handleDelete}
-            className="flex h-11 items-center gap-2 rounded-[14px] border border-[#ef4444]/55 bg-[#ef4444]/10 px-5 text-[13.5px] font-semibold text-[#dc2626] transition-all hover:bg-[#ef4444]/20"
+            className="flex h-11 items-center gap-2 max-sm:flex-1 max-sm:justify-center rounded-[14px] border border-[#ef4444]/55 bg-[#ef4444]/10 px-5 text-[13.5px] font-semibold text-[#dc2626] transition-all hover:bg-[#ef4444]/20"
           >
             <Trash2 size={15} /> {t("calls.campaignDetail.delete", "Delete")}
           </button>
@@ -261,13 +263,13 @@ export function CampaignDetailView({
       </div>
 
       {error && (
-        <p role="alert" className="mx-5 mb-3 rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-[13px] text-status-danger-text">
+        <p role="alert" className="mx-4 mb-3 rounded-[12px] sm:mx-5 border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-[13px] text-status-danger-text">
           {error}
         </p>
       )}
 
       {/* ---- tabs ---- */}
-      <div role="tablist" className="flex shrink-0 gap-2 border-b border-accent-violet-500/10 px-5">
+      <div role="tablist" className="scrollbar-thin flex shrink-0 gap-2 border-b border-accent-violet-500/10 px-5 max-sm:gap-0 max-sm:overflow-x-auto max-sm:px-1">
         {tabs.map((tabItem) => (
           <button
             key={tabItem}
@@ -276,20 +278,20 @@ export function CampaignDetailView({
             aria-selected={tab === tabItem}
             onClick={() => setTab(tabItem)}
             className={cn(
-              "relative px-4 py-3 text-[14px] font-semibold transition-colors",
+              "relative shrink-0 whitespace-nowrap px-4 py-3 text-[14px] font-semibold transition-colors max-sm:px-3",
               tab === tabItem ? "text-accent-blue-600" : "text-ink-muted hover:text-ink"
             )}
           >
             {t(tabKeys[tabItem], tabItem)}
-            {tab === tabItem && <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-accent-blue-500" />}
+            {tab === tabItem && <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-accent-blue-500 max-sm:bottom-0" />}
           </button>
         ))}
       </div>
 
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-5">
+      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-5 max-sm:p-3">
         {tab === "Overview" && (
           <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
               <InfoTile icon={Users} tone="blue" label={t("calls.campaignDetail.contacts", "Contacts")} value={k.total.toLocaleString()} />
               <InfoTile icon={PhoneCall} tone="blue" label={t("calls.campaignDetail.callsPlaced", "Calls Placed")} value={k.dialAttempts.toLocaleString()} />
               <InfoTile icon={BarChart3} tone="green" label={t("calls.campaignDetail.connectRate", "Connect Rate")} value={`${k.connectRatePct}%`} />
@@ -297,7 +299,7 @@ export function CampaignDetailView({
             </div>
 
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.45fr_1fr]">
-              <section className={cn(panelCls, "p-5")}>
+              <section className={cn(panelCls, "p-5 max-sm:p-4")}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h3 className="font-display text-[18px] font-bold tracking-[-0.01em] text-ink">{t("calls.campaignDetail.campaignProgress", "Campaign progress")}</h3>
@@ -311,7 +313,7 @@ export function CampaignDetailView({
                   )}
                 </div>
 
-                <div className="mt-5 flex items-center gap-4">
+                <div className="mt-5 flex items-center gap-4 max-sm:gap-3">
                   <div className="h-4 min-w-0 flex-1 overflow-hidden rounded-full bg-accent-blue-500/10">
                     <div className="h-full rounded-full bg-gradient-accent transition-all duration-500" style={{ width: `${k.progressPct}%` }} />
                   </div>
@@ -331,7 +333,7 @@ export function CampaignDetailView({
                 </div>
               </section>
 
-              <section className={cn(panelCls, "flex min-h-0 flex-col p-5")}>
+              <section className={cn(panelCls, "flex min-h-0 flex-col p-5 max-sm:p-4")}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="font-display text-[18px] font-bold tracking-[-0.01em] text-ink">{t("calls.campaignDetail.recentActivity", "Recent activity")}</h3>
@@ -341,7 +343,7 @@ export function CampaignDetailView({
                     <button
                       type="button"
                       onClick={() => setTab("Call Log")}
-                      className="flex h-9 shrink-0 items-center gap-1.5 rounded-[11px] border border-white bg-white/80 px-3 text-[13px] font-semibold text-accent-blue-600 shadow-[0_4px_10px_rgba(41,123,85,0.08)] transition-colors hover:bg-white"
+                      className="flex h-9 shrink-0 items-center gap-1.5 max-sm:h-10 rounded-[11px] border border-white bg-white/80 px-3 text-[13px] font-semibold text-accent-blue-600 shadow-[0_4px_10px_rgba(41,123,85,0.08)] transition-colors hover:bg-white"
                     >
                       {t("calls.campaignDetail.viewAll", "View All")} <ArrowRight size={14} />
                     </button>
@@ -378,7 +380,7 @@ export function CampaignDetailView({
 
         {tab === "Call Log" && (
           <div className={cn(panelCls, "overflow-hidden")}>
-            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)] items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#345746]">
+            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)] items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#345746] max-sm:hidden">
               <span>{t("calls.campaignDetail.contact", "Contact")}</span>
               <span>{t("calls.campaignDetail.when", "Time")}</span>
               <span>{t("calls.campaignDetail.duration", "Duration")}</span>
@@ -390,15 +392,15 @@ export function CampaignDetailView({
               calls.map((call) => (
                 <div
                   key={call.id}
-                  className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)] items-center gap-3 border-b border-accent-violet-500/[0.07] px-4 py-3 last:border-b-0 hover:bg-white/55"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-accent-violet-500/[0.07] px-4 py-3 last:border-b-0 hover:bg-white/55 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)] sm:gap-3"
                 >
-                  <span className="flex min-w-0 items-center gap-2 text-[14px] font-bold text-ink">
+                  <span className="flex min-w-0 items-center gap-2 text-[14px] font-bold text-ink max-sm:min-w-[55%] max-sm:flex-1">
                     <PhoneOutgoing size={15} className="shrink-0 text-accent-blue-500" aria-label="Outbound" />
                     <span className="truncate">{call.contactName ?? call.contactPhone ?? "—"}</span>
                   </span>
-                  <span className="text-[13px] text-ink-muted">{fmtDateTime(call.startedAt)}</span>
-                  <span className="text-[13.5px] text-ink-muted">{fmtDuration(call.durationSec ?? 0)}</span>
-                  <span>
+                  <span className="text-[13px] text-ink-muted max-sm:order-2">{fmtDateTime(call.startedAt)}</span>
+                  <span className="text-[13.5px] text-ink-muted max-sm:order-2">{fmtDuration(call.durationSec ?? 0)}</span>
+                  <span className="max-sm:order-1">
                     <StatusPill status={dispositionStatus[call.disposition as keyof typeof dispositionStatus] ?? "neutral"}>{call.disposition}</StatusPill>
                   </span>
                 </div>
@@ -456,7 +458,7 @@ function ContactsTab({ campaignId, refreshKey }: { campaignId: string; refreshKe
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <label className="glass-pill flex h-11 min-w-[240px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
+        <label className="glass-pill flex h-11 min-w-[240px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow max-sm:min-w-0 max-sm:basis-full focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
           <Search size={16} />
           <input
             value={search}
@@ -476,7 +478,7 @@ function ContactsTab({ campaignId, refreshKey }: { campaignId: string; refreshKe
             setStatus(v);
             setPage(1);
           }}
-          className="w-[190px]"
+          className="w-[190px] max-sm:w-full"
           options={[
             { value: "all", label: t("calls.campaignDetail.allStatuses", "All statuses") },
             ...(Object.keys(contactStatusLabel) as (keyof typeof contactStatusLabel)[]).map((s) => ({ value: s, label: contactStatusLabel[s] })),
@@ -491,7 +493,7 @@ function ContactsTab({ campaignId, refreshKey }: { campaignId: string; refreshKe
       )}
 
       <div className={cn(panelCls, "overflow-hidden")}>
-        <div className="grid items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#345746]" style={{ gridTemplateColumns: cols }}>
+        <div className="grid items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#345746] max-sm:hidden sm:[grid-template-columns:var(--ct-cols)]" style={{ "--ct-cols": cols } as React.CSSProperties}>
           <span>{t("calls.campaignDetail.name", "Name")}</span>
           <span>{t("calls.campaignDetail.phone", "Phone")}</span>
           <span>{t("calls.campaignDetail.status", "Status")}</span>
@@ -504,20 +506,23 @@ function ContactsTab({ campaignId, refreshKey }: { campaignId: string; refreshKe
           </p>
         ) : (
           rows.map((r) => (
-            <div key={r.id} className="grid items-center gap-3 border-b border-accent-violet-500/[0.07] px-4 py-3 last:border-b-0 hover:bg-white/55" style={{ gridTemplateColumns: cols }}>
-              <div className="flex min-w-0 items-center gap-3">
+            <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-accent-violet-500/[0.07] px-4 py-3 last:border-b-0 hover:bg-white/55 sm:grid sm:gap-3 sm:[grid-template-columns:var(--ct-cols)]" style={{ "--ct-cols": cols } as React.CSSProperties}>
+              <div className="flex min-w-0 items-center gap-3 max-sm:min-w-[55%] max-sm:flex-1">
                 <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12.5px] font-bold", avatarTone(r.name))}>{initials(r.name)}</span>
                 <div className="min-w-0">
                   <span className="block truncate text-[14px] font-bold text-ink">{r.name || "—"}</span>
                   {r.tags.length > 0 && <span className="block truncate text-[11.5px] text-ink-muted">{r.tags.join(" · ")}</span>}
                 </div>
               </div>
-              <span className="truncate text-[13.5px] text-ink-muted">{r.phone}</span>
-              <span>
+              <span className="truncate text-[13.5px] text-ink-muted max-sm:order-2">{r.phone}</span>
+              <span className="max-sm:order-1">
                 <StatusPill status={contactStatusTone[r.status]}>{contactStatusLabel[r.status]}</StatusPill>
               </span>
-              <span className="text-[13.5px] text-ink-muted">{r.attempts}</span>
-              <span className="truncate text-[13px] text-ink-muted">
+              <span className="text-[13.5px] text-ink-muted max-sm:order-2">
+                <span className="text-[12px] sm:hidden">{t("calls.campaignDetail.attempts", "Tries")}: </span>
+                {r.attempts}
+              </span>
+              <span className="truncate text-[13px] text-ink-muted max-sm:order-2 max-sm:max-w-full">
                 {r.skipReason ? (skipReasonLabel[r.skipReason] ?? r.skipReason) : (r.lastDisposition ?? "—")}
               </span>
             </div>
@@ -586,7 +591,7 @@ function SettingsTab({ c, onSaved }: { c: Campaign; onSaved: (c: Campaign) => vo
   };
 
   return (
-    <div className={cn(panelCls, "flex max-w-2xl flex-col px-5 py-2")}>
+    <div className={cn(panelCls, "flex max-w-2xl flex-col px-5 py-2 max-sm:px-4")}>
       <SettingRow label={t("calls.campaignDetail.agent", "Agent")} value={c.agentName ?? "—"} />
       <SettingRow
         label={t("calls.campaignDetail.audienceSetting", "Audience")}
@@ -598,9 +603,10 @@ function SettingsTab({ c, onSaved }: { c: Campaign; onSaved: (c: Campaign) => vo
       <SettingRow label={t("calls.campaignDetail.timezone", "Timezone")} value={c.timezone} last={!editable} />
 
       {editable ? (
+        <ReadOnlyScope sub="outbound_campaigns.main">
         <div className="flex flex-col gap-3 border-t border-accent-violet-500/10 py-4">
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-[13.5px] text-ink-muted">
+            <label className="flex items-center gap-2 text-[13.5px] text-ink-muted max-sm:flex-wrap">
               {t("calls.campaignDetail.callingHoursSetting", "Calling Hours")}
               <input type="time" value={start} onChange={(e) => setStart(e.target.value)} className={inputCls} />
               <span>–</span>
@@ -621,17 +627,20 @@ function SettingsTab({ c, onSaved }: { c: Campaign; onSaved: (c: Campaign) => vo
               <input type="number" min={1} value={delay} onChange={(e) => setDelay(Number(e.target.value) || 1)} className={cn(inputCls, "w-24")} />
             </label>
           </div>
-          <div className="flex items-center gap-3">
-            <button type="button" disabled={saving} onClick={save} className={primaryButtonCls}>
-              {saving ? t("common.saving", "Saving…") : t("common.save", "Save")}
-            </button>
-            {msg && (
-              <span role="status" className={cn("text-[13px]", msg.ok ? "text-status-success-text" : "text-status-danger-text")}>
-                {msg.text}
-              </span>
-            )}
-          </div>
+          <EditOnly sub="outbound_campaigns.main">
+            <div className="flex items-center gap-3">
+              <button type="button" disabled={saving} onClick={save} className={primaryButtonCls}>
+                {saving ? t("common.saving", "Saving…") : t("common.save", "Save")}
+              </button>
+              {msg && (
+                <span role="status" className={cn("text-[13px]", msg.ok ? "text-status-success-text" : "text-status-danger-text")}>
+                  {msg.text}
+                </span>
+              )}
+            </div>
+          </EditOnly>
         </div>
+        </ReadOnlyScope>
       ) : (
         <>
           <SettingRow label={t("calls.campaignDetail.callingHoursSetting", "Calling Hours")} value={`${c.windowStart} – ${c.windowEnd}`} />
@@ -652,10 +661,10 @@ function SettingsTab({ c, onSaved }: { c: Campaign; onSaved: (c: Campaign) => vo
 
 function InfoTile({ icon: Icon, tone, label, value, small }: { icon: React.ElementType; tone: "blue" | "green"; label: string; value: string; small?: boolean }) {
   return (
-    <div className={cn(panelCls, "flex items-center gap-4 p-4")}>
+    <div className={cn(panelCls, "flex items-center gap-4 p-4 max-sm:gap-3 max-sm:p-3")}>
       <span
         className={cn(
-          "flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl",
+          "flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl max-sm:hidden",
           tone === "green" ? "bg-status-success-bg text-status-success-text" : "bg-accent-blue-500/10 text-accent-blue-600"
         )}
       >
@@ -688,16 +697,16 @@ function ProgressRow({
 }) {
   const pct = total ? Math.round((count / total) * 100) : 0;
   return (
-    <div className={cn("flex items-center gap-4 px-4 py-3.5", !last && "border-b border-accent-violet-500/[0.07]")}>
+    <div className={cn("flex items-center gap-4 px-4 py-3.5 max-sm:flex-wrap max-sm:gap-x-2.5 max-sm:gap-y-2 max-sm:px-3", !last && "border-b border-accent-violet-500/[0.07]")}>
       <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", iconCls)}>
         <Icon size={17} />
       </span>
-      <span className="w-28 shrink-0 text-[14px] font-semibold text-ink">{label}</span>
-      <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-accent-blue-500/10">
+      <span className="w-28 shrink-0 text-[14px] font-semibold text-ink max-sm:w-auto max-sm:flex-1 max-sm:text-[13.5px]">{label}</span>
+      <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-accent-blue-500/10 max-sm:order-last max-sm:basis-full">
         <div className={cn("h-full rounded-full", barCls)} style={{ width: `${pct}%` }} />
       </div>
-      <span className="w-14 shrink-0 text-right text-[14px] font-bold text-ink">{count.toLocaleString()}</span>
-      <span className="w-10 shrink-0 text-right text-[13px] text-ink-muted">{pct}%</span>
+      <span className="w-14 shrink-0 text-right text-[14px] font-bold text-ink max-sm:w-11">{count.toLocaleString()}</span>
+      <span className="w-10 shrink-0 text-right text-[13px] text-ink-muted max-sm:w-9">{pct}%</span>
     </div>
   );
 }
@@ -706,7 +715,7 @@ function SettingRow({ label, value, last }: { label: string; value: string; last
   return (
     <div className={cn("flex items-center justify-between gap-4 py-3.5 text-[14px]", !last && "border-b border-accent-violet-500/10")}>
       <span className="text-ink-muted">{label}</span>
-      <span className="text-right font-semibold text-ink">{value}</span>
+      <span className="min-w-0 break-words text-right font-semibold text-ink">{value}</span>
     </div>
   );
 }

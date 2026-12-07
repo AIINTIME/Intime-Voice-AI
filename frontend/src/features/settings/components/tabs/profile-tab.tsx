@@ -81,16 +81,16 @@ export function ProfileTab() {
       description={t("settings.profile.description", "Your account details.")}
       bodyClassName="overflow-y-auto scrollbar-thin"
     >
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-settings text-lg font-semibold text-white shadow-neu-raised-sm">
           {initials(name || user.name)}
         </div>
-        <button className="rounded-xl bg-base px-4 py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink">
+        <button className="rounded-xl bg-base px-4 py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink max-sm:min-h-10">
           {t("settings.profile.uploadAvatar", "Upload avatar")}
         </button>
       </div>
 
-      <div className="mt-6 grid max-w-2xl grid-cols-2 gap-4">
+      <div className="mt-6 grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField label={t("settings.profile.name", "Name")}>
           <TextInput value={name} onChange={setName} />
         </FormField>
@@ -111,12 +111,12 @@ export function ProfileTab() {
         </FormField>
       </div>
 
-      <div className="mt-6 flex items-center gap-3">
+      <div className="mt-6 flex flex-wrap items-center gap-3">
         <SaveButton onClick={handleSave} saved={saved} />
         {user.hasPassword && (
           <button
             onClick={() => setPwOpen(true)}
-            className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink"
+            className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink max-sm:min-h-10"
           >
             {t("settings.profile.changePassword", "Change password")}
           </button>
@@ -139,7 +139,7 @@ export function ProfileTab() {
           <>
             <button
               onClick={closePw}
-              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink"
+              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink max-sm:min-h-10"
             >
               {t("common.cancel", "Cancel")}
             </button>

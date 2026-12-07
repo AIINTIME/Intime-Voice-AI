@@ -1,16 +1,18 @@
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import Depends, APIRouter, HTTPException
 
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
 from app.providers.llm.registry import list_providers as list_llm_providers
 from app.providers.stt.registry import list_providers as list_stt_providers
 from app.providers.tts.registry import get_tts_provider, list_providers as list_tts_providers
 from app.schemas.provider import ProviderCatalogResponse, VoiceListResponse
+from app.services.tenancy import require_page
 
 logger = logging.getLogger("providers")
 
-router = APIRouter(prefix="/api/providers", tags=["providers"])
+# Agent Studio page: these call paid providers on the platform's keys, so they need a login and the page.
+router = APIRouter(prefix="/api/providers", tags=["providers"], dependencies=[Depends(require_page("agent_studio.agents"))])
 
 
 @router.get("", response_model=ProviderCatalogResponse)

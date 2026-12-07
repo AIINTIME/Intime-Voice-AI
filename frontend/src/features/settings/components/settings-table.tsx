@@ -16,7 +16,7 @@ export function SettingsTable({
 }) {
   return (
     <div className="scrollbar-thin min-h-0 flex-1 overflow-auto">
-      <table className="w-full table-fixed border-collapse text-sm">
+      <table className="w-full table-fixed border-collapse text-sm max-sm:min-w-[640px]">
         <thead className="sticky top-0 z-10 bg-white/90 backdrop-blur">
           <tr className="text-left text-xs text-ink-muted">
             {columns.map((col) => (
@@ -57,7 +57,7 @@ export function SettingsTableCell({
 }) {
   return (
     <td
-      className={`truncate py-2.5 pr-4 ${muted ? "text-ink-muted" : "text-ink"} ${align === "right" ? "text-right" : ""} ${className ?? ""}`}
+      className={`truncate py-2.5 pr-4 max-sm:py-3 ${muted ? "text-ink-muted" : "text-ink"} ${align === "right" ? "text-right" : ""} ${className ?? ""}`}
     >
       {children}
     </td>

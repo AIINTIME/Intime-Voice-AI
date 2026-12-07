@@ -1,11 +1,14 @@
 import { API_BASE_URL } from "@/lib/api/base-url";
 import { COOKIE_DOMAIN, SPLIT_HOSTS } from "@/lib/hosts";
 import type { AuthResponse, StoredSession } from "@/lib/auth/types";
+import { canUseApp } from "@/lib/auth/roles";
 
 /**
- * Browser-side session: the access token (30 min) + refresh token, kept in localStorage so a reload or a
- * second tab stays signed in. localStorage is readable by any script on the page, so the app must never
- * render untrusted HTML; the refresh token is rotated on every use, which limits what a copy is worth.
+ * Browser-side session: the access token (30 min) + refresh token. Kept in localStorage when "Keep me signed
+ * in" was ticked, so a reload, a second tab or re-opening the browser all stay signed in; kept in
+ * sessionStorage otherwise, so it disappears the moment this tab/window closes and a new one starts signed
+ * out. Either way it's readable by any script on the page, so the app must never render untrusted HTML; the
+ * refresh token is rotated on every use, which limits what a copy is worth.
  *
  * This file has no React in it on purpose — `lib/api/client.ts` uses it to attach the token to every request.
  */
@@ -20,14 +23,12 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
-export function readSession(): StoredSession | null {
-  if (typeof window === "undefined") return null;
+function parse(raw: string | null): StoredSession | null {
+  if (!raw) return null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
     const s = JSON.parse(raw) as Partial<StoredSession>;
     if (typeof s.accessToken === "string" && typeof s.refreshToken === "string" && typeof s.accessExpiresAt === "number") {
-      return s as StoredSession;
+      return { ...s, remember: s.remember ?? true } as StoredSession; // older entries predate `remember`: they were always localStorage, i.e. remembered
     }
   } catch {
     /* corrupt entry — treat as signed out */
@@ -35,12 +36,23 @@ export function readSession(): StoredSession | null {
   return null;
 }
 
-export function sessionFromResponse(res: Pick<AuthResponse, "accessToken" | "refreshToken" | "expiresIn" | "user">): StoredSession {
+/** localStorage first (the common case, and what an older entry without `remember` is already in), then this tab's sessionStorage. */
+export function readSession(): StoredSession | null {
+  if (typeof window === "undefined") return null;
+  return parse(window.localStorage.getItem(STORAGE_KEY)) ?? parse(window.sessionStorage.getItem(STORAGE_KEY));
+}
+
+export function sessionFromResponse(
+  res: Pick<AuthResponse, "accessToken" | "refreshToken" | "expiresIn" | "user">,
+  remember: boolean,
+): StoredSession {
   return {
     role: res.user.role,
+    app: canUseApp(res.user),
     accessToken: res.accessToken,
     refreshToken: res.refreshToken,
     accessExpiresAt: Date.now() + res.expiresIn * 1000,
+    remember,
   };
 }
 
@@ -50,28 +62,40 @@ export function sessionFromResponse(res: Pick<AuthResponse, "accessToken" | "ref
  * "Get Started" instead of "Log in" on the website. Cleared with the session.
  */
 const HINT_COOKIE = "hh_auth_hint";
-function setHint(role: string | null) {
+function setHint(role: string | null, app?: boolean, remember?: boolean) {
   if (!SPLIT_HOSTS || typeof document === "undefined") return;
   const base = `${HINT_COOKIE}=`;
   const attrs = `; path=/${COOKIE_DOMAIN ? `; domain=${COOKIE_DOMAIN}` : ""}; SameSite=Lax${window.location.protocol === "https:" ? "; Secure" : ""}`;
-  document.cookie = role === null
-    ? `${base}; max-age=0${attrs}`
-    : `${base}${encodeURIComponent(JSON.stringify({ role }))}; max-age=2592000${attrs}`;
+  if (role === null) {
+    document.cookie = `${base}; max-age=0${attrs}`;
+    return;
+  }
+  // Not remembered: no max-age, so this hint is itself a session cookie and disappears with the browser, same as the session.
+  const ttl = remember ? "; max-age=2592000" : "";
+  document.cookie = `${base}${encodeURIComponent(JSON.stringify({ role, app }))}${ttl}${attrs}`;
 }
 
 export function saveSession(session: StoredSession) {
+  const target = session.remember ? window.localStorage : window.sessionStorage;
+  const other = session.remember ? window.sessionStorage : window.localStorage;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    target.setItem(STORAGE_KEY, JSON.stringify(session));
   } catch {
     /* storage blocked (private mode) — the session then lasts until the page closes only */
   }
-  setHint(session.role ?? null);
+  try {
+    other.removeItem(STORAGE_KEY); // a fresh login can switch "remember" from a previous session; don't leave the old copy behind
+  } catch {
+    /* ignore */
+  }
+  setHint(session.role ?? null, session.app, session.remember);
   emit();
 }
 
 export function clearSession() {
   try {
     window.localStorage.removeItem(STORAGE_KEY);
+    window.sessionStorage.removeItem(STORAGE_KEY);
   } catch {
     /* ignore */
   }
@@ -112,7 +136,7 @@ export function refreshSession(): Promise<StoredSession | null> {
         body: JSON.stringify({ refreshToken: current.refreshToken }),
       });
       if (res.ok) {
-        const session = sessionFromResponse((await res.json()) as AuthResponse);
+        const session = sessionFromResponse((await res.json()) as AuthResponse, current.remember);
         saveSession(session);
         return session;
       }

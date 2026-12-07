@@ -1,4 +1,4 @@
-import { apiRequest } from "@/lib/api/client";
+import { apiRequest, apiUpload } from "@/lib/api/client";
 
 export type EmbeddingStatus = "synced" | "syncing";
 export type DocumentStatus = "indexed" | "indexing" | "failed";
@@ -39,7 +39,7 @@ export function listCollections(client?: string) {
   return apiRequest<{ collections: KnowledgeCollectionRecord[] }>(`/api/kb/collections${qs}`);
 }
 
-export function createCollection(input: { name: string; client: string }) {
+export function createCollection(input: { name: string; client?: string }) {
   return apiRequest<KnowledgeCollectionRecord>("/api/kb/collections", { method: "POST", body: JSON.stringify(input) });
 }
 
@@ -51,17 +51,11 @@ export function deleteCollection(id: string) {
   return apiRequest<void>(`/api/kb/collections/${id}`, { method: "DELETE" });
 }
 
-import { API_BASE_URL } from "@/lib/api/base-url";
-
 export async function uploadDocument(collectionId: string, file: File): Promise<KnowledgeDocumentRecord> {
   const formData = new FormData();
   formData.append("file", file);
-  const res = await fetch(`${API_BASE_URL}/api/kb/collections/${collectionId}/documents`, {
-    method: "POST",
-    body: formData,
-  });
-  if (!res.ok) throw new Error(await res.text());
-  return res.json();
+  // apiUpload sends the login token. Its error carries the server's own text, which errorReason() below reads.
+  return apiUpload<KnowledgeDocumentRecord>(`/api/kb/collections/${collectionId}/documents`, formData);
 }
 
 /** The server's own reason (the `detail` of an error response) from an error thrown by the calls above,

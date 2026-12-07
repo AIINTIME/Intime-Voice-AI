@@ -6,7 +6,7 @@
 # resolution pass (a clean venv, not just `pip install` on top of an existing environment) to
 # resolve and install with zero conflicts, then sanity-checked by importing fastapi/pydantic/
 # openai/anthropic/sqlalchemy/livekit.agents together in the same process.
-#
+
 # websockets is intentionally left unpinned: it used to be pinned to 16.1.1 (for Inworld STT's
 # realtime streaming), but that version conflicts with openai[realtime]'s `websockets<16`
 # requirement (surfaced by the dependency-resolution pass above) — letting pip resolve it lands on
@@ -35,6 +35,16 @@ xlrd==2.0.1
 python-pptx==1.0.2
 pinecone==9.1.0
 websockets
+
+# Celery + Redis (app/celery_app.py, app/tasks.py): runs the scheduler/campaign/integration-delivery
+# ticks that used to be in-process asyncio loops in app/main.py. redis-py also talks to the
+# existing Upstash REDIS_URL fine over `rediss://` (TLS) — no separate client library needed.
+# redis-py must be >=6.1.0: celery's kombu dependency (unpinned here, resolves to whatever is
+# newest at install time) enforces this floor itself and refuses to start otherwise
+# (kombu.exceptions.VersionMismatch) — hit for real on a fresh `docker compose build --no-cache`
+# on the VPS, which resolved a newer kombu than what was present during local dev testing.
+celery==5.4.0
+redis==6.2.0
 
 # Time-zone database for app/services/clock.py (zoneinfo); slim Docker images and Windows ship without one.
 tzdata==2025.2
@@ -81,3 +91,8 @@ boto3==1.35.36
 # Bengali, Arabic, Spanish, French, German. Hindi has its own tables there; Kannada/Telugu output was
 # checked and is wrong, so those fall back to digit-by-digit.
 num2words==0.5.14
+
+# The stdlib `audioop` module was removed in Python 3.13. app/providers/tts/openai_tts.py uses it to
+# resample OpenAI PCM audio. This drop-in backport supplies it on 3.13+ only; the Docker image runs
+# 3.10, where the marker skips it and the stdlib module is used.
+audioop-lts==0.2.2; python_version >= "3.13"

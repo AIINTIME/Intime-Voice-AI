@@ -1,3 +1,6 @@
+import os
+from typing import Literal
+
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -7,7 +10,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # without livekit_dispatch.py (used inside the main backend) needing the heavy livekit-agents SDK
 # the worker depends on. See livekit_dispatch.py's docstring for why explicit dispatch is used
 # instead of relying on LiveKit's "automatic dispatch" default.
-LIVEKIT_AGENT_NAME = "omnibound-agent"
+#
+# Prefixed with NAME_PREFIX (set by the CI deploy, e.g. "dev_" for the DEV-FINAL stack, empty for
+# main) so dev and prod workers register under different agent names on the same shared LiveKit
+# Cloud project. Without this, both stacks' workers compete for the same "omnibound-agent" jobs,
+# and LiveKit can hand a dev-originated call to the prod worker (or vice versa) — that worker then
+# can't find the Call row in its own database, logs LIVEKIT_JOB_NO_AGENT, and the caller gets a
+# connected call with no voice at all. Read directly from os.environ (not Settings) for the same
+# reason this stayed a plain constant: no heavy pydantic/livekit-agents coupling required.
+LIVEKIT_AGENT_NAME = f"{os.environ.get('NAME_PREFIX', '')}omnibound-agent"
 
 
 class Settings(BaseSettings):
@@ -24,6 +35,21 @@ class Settings(BaseSettings):
             return v.replace("postgresql://", "postgresql+psycopg://", 1)
         return v
     port: int = 8000
+
+    # CORS (app/main.py). "*" (default) is fine for local dev — nothing other than your own
+    # browser talks to a locally-running backend. Production must set this to the real dashboard
+    # origin(s), e.g. CORS_ALLOW_ORIGINS=["https://hiandhello.ai","https://app.hiandhello.ai"]
+    # (JSON array; pydantic-settings parses a list field from an env var the same way it already
+    # does for livekit_outbound_trunk_ids below). Least-privilege, not just style: a wildcard origin
+    # lets any arbitrary website's JavaScript call this API directly from a visitor's browser.
+    cors_allow_origins: list[str] = ["*"]
+
+    # Celery broker/result backend (app/celery_app.py) — the scheduler/campaign/integration-delivery
+    # ticks that used to run as in-process asyncio loops (app/main.py) now run as Celery Beat
+    # periodic tasks instead, so a Celery worker must be running alongside the API for calls to
+    # actually get dialed. Already provisioned as a real managed Redis (Upstash) in every .env that
+    # has one; defaults to a local Redis for a from-scratch dev setup.
+    redis_url: str = "redis://localhost:6379/0"
 
     # AliasChoices also accepts the AWS_-prefixed names already present in this deployment's real
     # .env (AWS_S3_BUCKET/AWS_REGION/AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY, added earlier for an
@@ -100,14 +126,36 @@ class Settings(BaseSettings):
     # outlive the access token; set refresh_token_days low to force a real re-login sooner.
     access_token_minutes: int = 30
     refresh_token_days: int = 7
-    # Whether POST /api/auth/register is open. The first account ever created becomes Super Admin.
+    # Whether POST /api/auth/register is open. Every sign-up is a plain User, never an Admin.
     allow_signup: bool = True
+    # How long a self-service password-reset link stays usable (app/routers/auth.py forgot-password/reset-password).
+    password_reset_token_hours: int = 1
+
+    # --- Email (app/services/email_service.py) — every outbound email (new-user notice, password reset, ...)
+    # goes through Mailtrap's Sending API (https://mailtrap.io), so there is exactly one place that knows how
+    # to send one. MAILTRAP_HOST/MAILTRAP_API_TOKEN are already in the real .env; mail_from_* and
+    # frontend_base_url have working local defaults but production must set its own (the sending address needs
+    # to be a domain verified in Mailtrap, and the link in an email must point at the real app, not localhost).
+    mailtrap_host: str = "send.api.mailtrap.io"
+    mailtrap_api_token: str | None = None
+    mail_from_email: str = "no-reply@hiandhello.ai"
+    mail_from_name: str = "Hi & Hello"
+    # Base URL of the frontend app a password-reset or new-account email links back to (no trailing slash).
+    frontend_base_url: str = "http://localhost:3000"
 
     # Fernet key that encrypts connector credentials (Salesforce / Microsoft 365 / Google Drive /
     # SQL passwords and keys) at rest. Generate one with:
     #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
     # Losing it makes saved credentials unreadable (they'd have to be re-entered), so back it up.
     integrations_encryption_key: str | None = None
+
+    # Root secret for Contact PII encryption (name/phone/email) — see app/services/pii_crypto.py.
+    # Not used directly: each tenant's actual key is derived from this one via HKDF, keyed by
+    # tenant_id, so no per-tenant key is ever stored anywhere (no "lost the key" failure mode
+    # beyond losing this one secret). No cloud KMS — generate it the same way as the key above:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # Losing or changing it makes every encrypted contact unreadable — back it up.
+    pii_encryption_master_key: str | None = None
 
     # --- "Buy Phone Numbers" (app/services/number_providers/) ---
     # Which carriers the Telephony page's "Buy Phone Numbers" pop-up searches and buys from: "all"
@@ -181,8 +229,54 @@ class Settings(BaseSettings):
     greeting_cache_enabled: bool = True
     greeting_presynth_enabled: bool = True
     s3_greeting_cache_prefix: str = "voiceai-greeting-cache"
+    # Shared Redis tier for static greeting audio (lookup order: in-process LRU, Redis, S3). Uses redis_url. Fails open:
+    # a short timeout per command and a 60s cool-down after any failure. Keys carry a hash only, never greeting text.
+    greeting_redis_cache_enabled: bool = True
+    greeting_redis_prefix: str = "voiceai:greeting"
+    greeting_redis_ttl_s: int = 7 * 24 * 3600
+    greeting_redis_timeout_s: float = 0.25
+    greeting_redis_max_bytes: int = 1_500_000  # a longer greeting stays in S3 only
     # How long an outbound call may ring before the greeting plays anyway (fail-open bound).
     greeting_answer_wait_s: float = 60.0
+    # H12 audio cache (app/tts/): fixed lines (acknowledgements, fillers, close) turned into audio once, stored encrypted per
+    # tenant, replayed on lookup. Off by default. Limits, expiry and word lists live in app/tts/audio_cache_config.json.
+    # Flag name proposed [TO CONFIRM with Swapnil].
+    audio_cache_enabled: bool = False
+    # H17 conversation dynamics (app/dynamics/): master switch plus one flag per behaviour. All off by default. A behaviour runs
+    # only when the master switch AND its own flag are on. Flag names are proposed [TO CONFIRM with Swapnil].
+    dynamics_enabled: bool = False
+    dynamics_bargein_enabled: bool = False
+    dynamics_acks_enabled: bool = False
+    dynamics_fillers_enabled: bool = False
+    dynamics_endpointing_enabled: bool = False
+    dynamics_pacing_enabled: bool = False
+    dynamics_lexicon_enabled: bool = False
+
+    # --- Call-start latency (docs: step 1 of the call-start latency plan) ---
+    # Database pool. The first three keep SQLAlchemy's own defaults so nothing changes until you tune them. A LiveKit worker
+    # holds one connection per live call, so size it from: worker processes x (pool_size + max_overflow) must stay well under
+    # the database's max_connections (run `SHOW max_connections;` in Adminer). For the worker try DB_POOL_SIZE=3,
+    # DB_POOL_MAX_OVERFLOW=2, DB_POOL_TIMEOUT_S=5 (a full pool then fails fast with a log line instead of hanging).
+    db_pool_size: int = 5
+    db_pool_max_overflow: int = 10
+    db_pool_timeout_s: float = 30.0
+    # Replace a connection older than this before the network or the server drops it quietly. 0 = never.
+    db_pool_recycle_s: int = 1800
+    # TCP keepalives, so a firewall or NAT does not silently drop an idle connection (libpq keepalives_* parameters).
+    db_tcp_keepalives_enabled: bool = True
+    # Open DB connections when a worker process starts (prewarm), before any call arrives, and keep them warm while idle.
+    # Off by default: switch on with DB_WARMUP_ENABLED=true. Fails open: a failed warm-up never stops the worker.
+    db_warmup_enabled: bool = False
+    db_warmup_connections: int = 2
+    db_warmup_timeout_s: float = 6.0  # prewarm never waits longer than this for the warm-up (a worker's prewarm has its own limit)
+    db_keepwarm_interval_s: int = 240  # one SELECT 1 per warmed connection this often while idle; 0 = no keep-warm thread
+    # Parallel call start. On: the greeting audio is prepared right after the agent is built (in parallel with the session
+    # start), call recording starts in the background instead of blocking the greeting, and the KB lookup reuses the call's
+    # DB session. Off by default: switch on with CALL_START_PARALLEL_ENABLED=true, try one internal agent first.
+    call_start_parallel_enabled: bool = False
+    # With parallel start on, the greeting waits for the recording to start for at most this long, then speaks anyway. Keeps
+    # most of the first seconds on the recording without bringing the old delay back. 0 = never wait.
+    recording_start_max_wait_s: float = 0.5
     # Text-to-speech normalizer (numbers, currency, abbreviations, URLs -> speakable text).
     tts_normalize_enabled: bool = True
     # Speculative KB retrieval: start the search on the live (interim) transcript.
@@ -227,8 +321,114 @@ class Settings(BaseSettings):
     pinecone_namespace: str = "__default__"
     # The index's text field (shown on the index's Schema tab in the Pinecone console). Must match it exactly.
     pinecone_text_field: str = "chunk_text"
+
+    # --- Dial gateway (app/services/dial_gateway.py) ---
+    # The one checkpoint every outbound call passes before it can reach the phone carrier.
+    #   off      (default) nothing is checked: behaviour is exactly what it was before the gateway existed.
+    #   shadow   every call is checked and the decision is logged ("would refuse"), but no call is stopped.
+    #   enforce  a number on the do-not-call list is refused and no call is placed.
+    # Roll out off -> shadow -> enforce, and read the DIAL_GATEWAY log lines in shadow before enforcing.
+    dial_gateway_mode: Literal["off", "shadow", "enforce"] = "off"
+
+    # --- Per-tenant storage (Settings > Database Setup, app/services/tenant_storage.py) ---
+    # OFF by default. While off, every Knowledge Base file and search uses the platform S3 bucket and Pinecone index
+    # above, exactly as before, and the Database Setup endpoints refuse changes. Turn on only after the migration has
+    # run and INTEGRATIONS_ENCRYPTION_KEY is set. Turning it off again sends everyone back to the platform storage.
+    tenant_storage_enabled: bool = False
+    # How long the voice worker (a separate process) may keep a tenant's storage settings before reading them again.
+    tenant_storage_cache_seconds: int = 60
     # Largest Knowledge Base file accepted, in MB. Keep it at or below nginx's client_max_body_size for /api/.
     kb_max_upload_mb: int = 20
+
+    # --- Blended model routing (app/livekit/model_router.py) ---
+    # Per agent (agents.llm_routing_mode column, set by engineering; there is no screen for it): off | shadow | on. Shadow only LOGS the tier each caller turn would
+    # get; "on" sends greetings to a canned reply, simple turns to the family's light model, the rest to the agent's own model.
+    # This is the master switch: false forces every agent to "off" without touching the database (kill switch).
+    llm_routing_enabled: bool = True
+    # A turn longer than this many words is never sent to the light model.
+    llm_routing_light_max_words: int = 20
+    # Light-tier models for families whose light model is not one of this app's own dropdown entries. Gemini's name
+    # is an alias; confirm it exists for your key (Google's model list) before turning routing "on" for Gemini agents. OpenRouter has no
+    # default: it is a router over many vendors, so routing stays off for it until a model slug is set here.
+    gemini_light_model: str = "gemini-flash-lite-latest"
+    openrouter_light_model: str = ""
+
+    # --- Struggle signals, escalation and human handoff (app/livekit/escalation.py) ---
+    # Runs only for agents whose llm_routing_mode is "shadow" or "on". In this phase everything is shadow: each caller turn
+    # is scored and LOGGED (LIVEKIT_ESCALATION), nothing is injected, no model is forced, no transfer is started.
+    # All numbers below are starting values [TO CONFIRM]; tune them on labelled shadow calls.
+    # Points added to a call's trouble score when a signal is seen (a clean turn takes 1 point off, floor 0).
+    llm_routing_weight_repeat: int = 2
+    llm_routing_weight_frustration: int = 3
+    llm_routing_weight_hedge: int = 2
+    llm_routing_weight_tool_failure: int = 2
+    llm_routing_weight_kb_empty: int = 1
+    llm_routing_weight_interruptions: int = 1
+    # Score at which the call would move to the agent's own (bigger) model, and for how many following turns it stays.
+    llm_routing_escalate_score: int = 2
+    llm_routing_sticky_turns: int = 3
+    # Score at which a human would be offered (only after the bigger model has answered at least once).
+    llm_routing_handoff_score: int = 5
+    llm_routing_handoff_cooldown_turns: int = 3
+    # "offer" asks the caller first; "now" transfers straight away. An explicit "get me a human" always transfers at once.
+    llm_routing_handoff_style: str = "offer"
+    # off | shadow | on. "off" (default) hides handoff decisions entirely. "shadow" logs what would happen. "on" is held at
+    # "shadow" unless the agent id is listed in llm_routing_handoff_agent_ids (comma separated). Acting on a handoff is a
+    # later phase; until then "on" behaves like "shadow".
+    llm_routing_handoff_mode: str = "off"
+    llm_routing_handoff_agent_ids: str = ""
+
+    # --- H19: tool guard and price guard (app/guard/) ---
+    # Per agent (agents.guard_mode column): off | shadow | on. Shadow only LOGS what the guards would block and changes nothing; on
+    # blocks. This is the master switch: false forces every agent to "off" without touching the database (kill switch).
+    guard_enabled: bool = True
+    # Optional code-level mode for EVERY agent. Empty (default) = each agent uses its own agents.guard_mode. off | shadow | on forces
+    # that mode for all agents without touching the database. guard_enabled=false still wins. An invalid value is ignored (logged).
+    guard_mode_override: str = ""
+    # Tool guard: a write tool needs the caller's clean yes to that exact action. The reservation of an action in flight expires
+    # after this many seconds (so a worker that died mid-call cannot block a retry for long); a finished action is remembered
+    # for the second number of seconds (a duplicate inside that time is blocked).
+    guard_reserve_s: int = 120
+    guard_done_s: int = 86_400
+    # Longest text value a tool argument may carry.
+    guard_max_arg_chars: int = 500
+    # Idempotency keys go to Redis when it is reachable; otherwise the guard uses memory inside the worker and logs it.
+    guard_redis_enabled: bool = True
+    guard_redis_timeout_s: float = 0.25
+    # Price guard. Numbers in a tool result count as evidence only under these JSON keys (case-insensitive, comma separated).
+    # The real tool schemas are H20 [TO CONFIRM]; free-text keys such as note or comment are deliberately not listed.
+    guard_evidence_tool_keys: str = "price,amount,fee,cost,rate,total,emi,availability,available,slots,slot,date,time"
+    # A number directly followed by one of these words is never checked (comma separated, case-insensitive) [TO CONFIRM].
+    guard_harmless_units: str = "bhk"
+    # Off (strict): only knowledge base chunks and tool results are evidence. On: numbers written in the agent's own prompt count too.
+    guard_trust_prompt_numbers: bool = False
+    # Played when a reply with an unverifiable number could not be regenerated without one.
+    guard_specialist_line: str = "I will have a specialist confirm that for you."
+
+    # --- Prompt caching (docs: h11-prompt-caching-implementation-plan) ---
+    # Cached-token logging: after every LLM turn, one LIVEKIT_LLM_CACHE log line (prompt, cached and cache-write tokens, the
+    # model that served the turn, time to first token) and one LIVEKIT_LLM_CACHE_SUMMARY line per model at call end. Numbers
+    # only, never caller words. It changes nothing about the call; false switches it off.
+    llm_cache_logging_enabled: bool = True
+    # Provider prompt caching. Today only Claude needs a switch (caching="ephemeral"); OpenAI and Gemini cache on their own.
+    # On for every agent (decision: platform-wide, no per-agent pilot). A Claude cache WRITE costs more than a normal read, so
+    # watch the LIVEKIT_LLM_CACHE_SUMMARY lines for short-call agents; LLM_PROMPT_CACHE_ENABLED=false in the env switches it off.
+    llm_prompt_cache_enabled: bool = True
+    # "light": with blended routing "on", only the light model is cached (it serves most turns); the bigger model is not.
+    # "all": every Claude model the call can use is cached. Without routing, the agent's own model is always cached.
+    llm_prompt_cache_scope: str = "light"
+
+    # --- Consumption logging (docs: PRD.md 3.74 and 3.75) ---
+    # This switch controls the LOG LINES only. On: every LLM request, STT audio report and TTS synthesis of a call prints one
+    # CALL_USAGE_EVENT line while the call runs, a CALL_USAGE_START line when it begins, and the call end prints CALL_USAGE_SUMMARY
+    # (per service, provider, model), CALL_USAGE_TOTAL (per service) and CALL_USAGE_CROSSCHECK (our sum against LiveKit's own session
+    # total) between two star banners. Phone calls and browser test calls both log. Off (default): none of these lines are printed.
+    # Numbers, provider and model names and ids only, never caller words, prompts or keys.
+    # The database save does NOT depend on this switch. Every call, switch on or off, saves its usage to call_usage and
+    # call_usage_items at call end (db_change.md section 22), after the call is finalized, so a slow database never holds the call
+    # up. A failed save is logged (CALL_USAGE_SAVE_FAILED) and never touches the call. CONSUMPTION_LOGGING_ENABLED=true in the env
+    # turns the log lines on, which is how to check while debugging that the usage reports are coming.
+    consumption_logging_enabled: bool = False
 
     # Sample rate for outbound TTS audio sent to Vobiz's playAudio (both greeting and per-turn
     # replies). Was hardcoded at 24000 — Vobiz's own docs warn a 24kHz payload isn't guaranteed to

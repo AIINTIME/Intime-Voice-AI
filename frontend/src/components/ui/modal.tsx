@@ -57,19 +57,19 @@ export function Modal({
 
   return (
     <Portal>
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6" style={centerInContent ? { paddingLeft: contentLeft + 24 } : undefined}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6" style={centerInContent && contentLeft > 80 ? { paddingLeft: contentLeft + 24 } : undefined}>
       <div
         className="absolute inset-0 bg-black/45"
         onClick={onClose}
       />
       <div
         className={cn(
-          "relative flex max-h-[85vh] w-full flex-col rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl",
+          "relative flex max-h-[92dvh] w-full flex-col rounded-b-none rounded-t-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl sm:max-h-[85vh] sm:rounded-[22px]",
           width
         )}
       >
-        <div className="flex shrink-0 items-start justify-between border-b border-ink/10 px-6 py-4">
-          <div>
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-ink/10 px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="min-w-0">
             <h2 className="font-display text-lg font-bold tracking-tight text-ink">
               {title}
             </h2>
@@ -87,11 +87,11 @@ export function Modal({
             <X size={18} />
           </button>
         </div>
-        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
           {children}
         </div>
         {footer && (
-          <div className="flex shrink-0 items-center justify-end gap-3 border-t border-ink/10 px-6 py-4">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-ink/10 px-4 py-3 sm:gap-3 sm:px-6 sm:py-4">
             {footer}
           </div>
         )}

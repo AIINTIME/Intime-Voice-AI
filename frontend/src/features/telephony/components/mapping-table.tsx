@@ -6,6 +6,7 @@ import type { AgentRoutingRuleRecord } from "@/features/telephony/api/agent-rout
 import { GlassSelect, rowIconButtonCls } from "@/features/telephony/components/telephony-ui";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
+import { EditOnly } from "@/lib/auth/use-access";
 
 const PAGE_SIZES = [10, 25, 50];
 
@@ -47,10 +48,10 @@ export function MappingTable({
   const start = (current - 1) * pageSize;
   const rows = filtered.slice(start, start + pageSize);
 
-  const cols = "grid-cols-[minmax(0,1.3fr)_minmax(0,1.5fr)_minmax(0,1.1fr)_110px_96px]";
+  const cols = "grid-cols-2 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.5fr)_minmax(0,1.1fr)_110px_96px]";
 
   return (
-    <div className={cn("flex min-h-0 flex-1 flex-col gap-4", className)}>
+    <div className={cn("flex min-h-0 flex-1 flex-col gap-4 max-md:flex-none", className)}>
       <div className="flex flex-wrap items-center gap-3">
         <label className="glass-pill flex h-11 min-w-[220px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
           <Search size={16} />
@@ -72,7 +73,7 @@ export function MappingTable({
             setDirection(v);
             setPage(1);
           }}
-          className="w-[170px]"
+          className="max-sm:min-w-[130px] max-sm:flex-1 sm:w-[170px]"
           options={[
             { value: "all", label: t("telephony.mapping.allDirections", "All Directions") },
             { value: "inbound", label: t("telephony.mapping.inbound", "Inbound") },
@@ -86,7 +87,7 @@ export function MappingTable({
             setStatus(v);
             setPage(1);
           }}
-          className="w-[150px]"
+          className="max-sm:min-w-[130px] max-sm:flex-1 sm:w-[150px]"
           options={[
             { value: "all", label: t("telephony.mapping.allStatus", "All Status") },
             { value: "active", label: t("telephony.mapping.active", "Active") },
@@ -95,8 +96,8 @@ export function MappingTable({
         />
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px] border border-white bg-white/45">
-        <div className={cn("grid items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#345746]", cols)}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px] border border-white bg-white/45 max-md:flex-none">
+        <div className={cn("grid items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 max-md:hidden text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#345746]", cols)}>
           <span>{t("telephony.agentMapping.agent", "Agent")}</span>
           <span>{t("telephony.mapping.callDirection", "Call Direction / Policy")}</span>
           <span>{t("telephony.agentMapping.number", "Phone Number")}</span>
@@ -104,7 +105,7 @@ export function MappingTable({
           <span className="text-right">{t("telephony.agentMapping.actions", "Actions")}</span>
         </div>
 
-        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto max-md:flex-none max-md:overflow-visible">
           {rows.length === 0 ? (
             <div className="flex h-full min-h-[180px] flex-col items-center justify-center gap-2 px-6 py-10 text-center">
               <PhoneCall className="text-ink-muted" size={28} />
@@ -119,18 +120,18 @@ export function MappingTable({
               return (
                 <div
                   key={rule.id}
-                  className={cn("grid items-center gap-3 border-b border-accent-violet-500/[0.07] px-4 py-3.5 transition-colors last:border-b-0 hover:bg-white/50", cols)}
+                  className={cn("grid items-center gap-x-3 gap-y-2.5 border-b border-accent-violet-500/[0.07] px-4 py-3.5 md:gap-3 transition-colors last:border-b-0 hover:bg-white/50", cols)}
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="col-span-2 flex min-w-0 items-center gap-3 md:col-span-1">
                     <span className="glass-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] text-accent-violet-600">
                       <User size={18} />
                     </span>
-                    <span className="truncate text-[14px] font-bold text-ink" title={rule.agentName ?? undefined}>
+                    <span className="truncate text-[14px] font-bold text-ink max-md:whitespace-normal max-md:break-words" title={rule.agentName ?? undefined}>
                       {rule.agentName ?? t("telephony.agentMapping.unknownAgent", "Unknown agent")}
                     </span>
                   </div>
 
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="col-span-2 flex min-w-0 items-center gap-3 md:col-span-1">
                     <span
                       className={cn(
                         "flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px]",
@@ -153,7 +154,7 @@ export function MappingTable({
                     </div>
                   </div>
 
-                  <span className="truncate font-mono text-[13.5px] text-ink" title={rule.phoneNumber ?? undefined}>
+                  <span className="col-span-2 truncate font-mono text-[13.5px] text-ink md:col-span-1" title={rule.phoneNumber ?? undefined}>
                     {rule.phoneNumber ?? t("telephony.agentMapping.unknownNumber", "Unknown number")}
                   </span>
 
@@ -171,25 +172,27 @@ export function MappingTable({
                     </span>
                   </span>
 
-                  <div className="flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onEdit(rule)}
-                      aria-label={t("common.edit", "Edit")}
-                      title={t("common.edit", "Edit")}
-                      className={cn(rowIconButtonCls, "border-accent-violet-500/25 bg-accent-violet-500/10 text-accent-violet-600 hover:bg-accent-violet-500/20")}
-                    >
-                      <Pencil size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDelete(rule)}
-                      aria-label={t("common.delete", "Delete")}
-                      title={t("common.delete", "Delete")}
-                      className={cn(rowIconButtonCls, "border-[#ef4444]/55 bg-[#ef4444]/10 text-[#dc2626] hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white hover:shadow-[0_8px_18px_rgba(239,68,68,0.32)]")}
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                  <div className="flex items-center justify-end gap-2 md:col-auto">
+                    <EditOnly sub="telephony.agent_mapping">
+                      <button
+                        type="button"
+                        onClick={() => onEdit(rule)}
+                        aria-label={t("common.edit", "Edit")}
+                        title={t("common.edit", "Edit")}
+                        className={cn(rowIconButtonCls, "border-accent-violet-500/25 bg-accent-violet-500/10 text-accent-violet-600 hover:bg-accent-violet-500/20")}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDelete(rule)}
+                        aria-label={t("common.delete", "Delete")}
+                        title={t("common.delete", "Delete")}
+                        className={cn(rowIconButtonCls, "border-[#ef4444]/55 bg-[#ef4444]/10 text-[#dc2626] hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white hover:shadow-[0_8px_18px_rgba(239,68,68,0.32)]")}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </EditOnly>
                   </div>
                 </div>
               );

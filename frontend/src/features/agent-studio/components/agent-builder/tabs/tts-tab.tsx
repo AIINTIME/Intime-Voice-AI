@@ -128,7 +128,7 @@ export function TtsTab({
           <button
             type="button"
             onClick={() => setComparing((c) => !c)}
-            className="rounded-lg bg-accent-violet-50 px-2.5 py-1 text-[11px] font-medium text-accent-violet-700 hover:brightness-95"
+            className="shrink-0 rounded-lg bg-accent-violet-50 px-2.5 py-1 text-[11px] font-medium text-accent-violet-700 hover:brightness-95 max-sm:min-h-10 max-sm:px-3.5 max-sm:text-xs"
           >
             {comparing
               ? t("agentStudio.builder.tabs.tts.hideCompare", "Hide comparison")
@@ -144,12 +144,12 @@ export function TtsTab({
       {comparing && (
         <div className="flex flex-col gap-2">
           {providers.map((p) => (
-            <div key={p.id} className="flex items-center justify-between px-4 py-2.5 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
+            <div key={p.id} className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
               <span className="text-sm text-ink">{p.label}</span>
               <button
                 onClick={() => play(p.id)}
                 disabled={!p.configured || playingId === p.id}
-                className="flex items-center gap-1.5 rounded-lg bg-accent-violet-50 px-3 py-1.5 text-xs font-medium text-accent-violet-700 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex shrink-0 items-center gap-1.5 rounded-lg bg-accent-violet-50 px-3 py-1.5 text-xs font-medium text-accent-violet-700 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-10"
               >
                 {playingId === p.id ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
                 {playingId === p.id
@@ -172,7 +172,7 @@ export function TtsTab({
               hint={t("agentStudio.builder.tabs.tts.primaryVoiceHint", "Voice model for text-to-speech conversion.")}
             >
               <div className="flex items-center gap-2">
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                   <ProviderSelect
                     value={agent.ttsPrimaryVoice}
                     onChange={guard(agent.ttsFallbackVoice, "primary", (v) =>
@@ -258,7 +258,7 @@ export function TtsTab({
               hint={t("agentStudio.builder.tabs.tts.fallbackVoiceHint", "Optional fallback voice model if the primary model fails.")}
             >
               <div className="flex items-center gap-2">
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                   <ProviderSelect
                     value={agent.ttsFallbackVoice}
                     onChange={guard(agent.ttsPrimaryVoice, "fallback", (v) =>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeft,
   Clock,
   Database,
   EllipsisVertical,
@@ -31,6 +32,8 @@ import { useT } from "@/lib/i18n/language-provider";
 import { NewCollectionModal } from "@/features/agent-studio/components/new-collection-modal";
 import { TestRetrievalModal } from "@/features/agent-studio/components/test-retrieval-modal";
 import { PageLoader, Spinner } from "@/components/ui/loader";
+import { ItemGate, VIEW_ONLY_TIP, useAccess } from "@/lib/auth/use-access";
+import { ACTION_CAP, KNOWLEDGE_SUB } from "@/features/agent-studio/components/agent-builder/tab-caps";
 
 /** The file types the server reads (backend app/services/text_extraction.py). Keep the two lists in step. */
 const ACCEPTED_FILE_TYPES = ".pdf,.docx,.txt,.md,.markdown,.html,.htm,.json,.csv,.xlsx,.xls,.pptx";
@@ -50,7 +53,7 @@ function RowMenu({ label, deleteLabel, onDelete }: { label: string; deleteLabel:
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-8 w-8 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70"
+        className="flex h-10 w-10 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70 sm:h-8 sm:w-8"
       >
         <EllipsisVertical size={17} />
       </button>
@@ -69,7 +72,7 @@ function RowMenu({ label, deleteLabel, onDelete }: { label: string; deleteLabel:
                   setOpen(false);
                   onDelete();
                 }}
-                className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-status-danger-text hover:bg-status-danger-bg"
+                className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-status-danger-text hover:bg-status-danger-bg max-sm:py-3"
               >
                 <Trash2 size={14} />
                 {deleteLabel}
@@ -91,6 +94,8 @@ export default function KnowledgeBasePage() {
   const [search, setSearch] = useState("");
   const [newOpen, setNewOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // Phones show the list or the open collection, one at a time.
+  const [mobileDetail, setMobileDetail] = useState(false);
 
   const refresh = useCallback(() => {
     listCollections(clientFilter !== "all" ? clientFilter : undefined)
@@ -114,7 +119,10 @@ export default function KnowledgeBasePage() {
   function handleDeleteCollection(id: string) {
     setDeleteError(null);
     deleteCollection(id)
-      .then(() => setCollections((prev) => prev.filter((c) => c.id !== id)))
+      .then(() => {
+        setCollections((prev) => prev.filter((c) => c.id !== id));
+        setMobileDetail(false);
+      })
       .catch((err: unknown) => {
         setDeleteError(
           t("agentStudio.knowledgeBase.deleteError", "Could not delete the collection. {reason}").replace("{reason}", errorReason(err))
@@ -123,6 +131,8 @@ export default function KnowledgeBasePage() {
       });
   }
 
+  const showDetail = mobileDetail && activeId !== null;
+
   return (
     <>
       <AgentStudioPageHeader
@@ -130,25 +140,27 @@ export default function KnowledgeBasePage() {
         subtitle={t("agentStudio.header.knowledgeBase.subtitle", "Manage collections and documents in one workspace.")}
       />
       {deleteError && (
-        <p role="alert" className="mx-4 mt-3 shrink-0 rounded-[12px] border border-[#ef4444]/30 bg-[#fff1f1] px-4 py-2.5 text-[13px] text-status-danger-text">
+        <p role="alert" className="mx-3 mt-3 shrink-0 rounded-[12px] sm:mx-4 border border-[#ef4444]/30 bg-[#fff1f1] px-4 py-2.5 text-[13px] text-status-danger-text">
           {deleteError}
         </p>
       )}
 
-      <div className="flex min-h-0 flex-1 gap-4 p-4">
+      <div className="flex min-h-0 flex-1 gap-4 p-4 max-lg:flex-col max-lg:gap-3 max-sm:p-3">
         {/* ---- collections ---- */}
-        <aside className="glass-card flex w-[400px] shrink-0 flex-col gap-3.5 p-4 max-xl:w-[340px]">
+        <aside className={cn("glass-card flex w-full flex-col gap-3.5 p-4 max-lg:min-h-0 max-lg:flex-1 lg:w-[340px] lg:shrink-0 xl:w-[400px]", showDetail && "max-lg:hidden")}>
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">
               {t("agentStudio.knowledgeBase.collections", "Collections")}
             </h2>
-            <button
-              type="button"
-              onClick={() => setNewOpen(true)}
-              className="flex h-11 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105"
-            >
-              <Plus size={16} /> {t("agentStudio.knowledgeBase.newCollection", "New Collection")}
-            </button>
+            <ItemGate sub={KNOWLEDGE_SUB} item={ACTION_CAP.newCollection}>
+              <button
+                type="button"
+                onClick={() => setNewOpen(true)}
+                className="flex h-11 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105"
+              >
+                <Plus size={16} /> {t("agentStudio.knowledgeBase.newCollection", "New Collection")}
+              </button>
+            </ItemGate>
           </div>
 
           <div className="flex gap-2.5">
@@ -203,11 +215,15 @@ export default function KnowledgeBasePage() {
                     role="button"
                     tabIndex={0}
                     aria-current={selected ? "true" : undefined}
-                    onClick={() => setSelectedId(c.id)}
+                    onClick={() => {
+                      setSelectedId(c.id);
+                      setMobileDetail(true);
+                    }}
                     onKeyDown={(e) => {
                       if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
                         e.preventDefault();
                         setSelectedId(c.id);
+                        setMobileDetail(true);
                       }
                     }}
                     className={cn(
@@ -222,19 +238,21 @@ export default function KnowledgeBasePage() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[15px] font-bold text-ink">{c.name}</p>
-                      <div className="mt-1 flex items-center gap-2.5">
-                        <span className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
+                      <div className="mt-1 flex items-center gap-2.5 max-sm:flex-wrap max-sm:gap-y-1.5">
+                        <span className="flex items-center gap-1.5 text-[12.5px] text-ink-muted max-sm:whitespace-nowrap">
                           <Clock size={13} />
                           {c.documentCount} {c.documentCount === 1 ? t("agentStudio.knowledgeBase.document", "document") : t("agentStudio.knowledgeBase.documentsLower", "documents")}
                         </span>
                         <EmbeddingStatusPill status={c.embeddingStatus} />
                       </div>
                     </div>
-                    <RowMenu
-                      label={t("agentStudio.knowledgeBase.moreOptions", "More options")}
-                      deleteLabel={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
-                      onDelete={() => handleDeleteCollection(c.id)}
-                    />
+                    <ItemGate sub={KNOWLEDGE_SUB} item={ACTION_CAP.deleteCollection}>
+                      <RowMenu
+                        label={t("agentStudio.knowledgeBase.moreOptions", "More options")}
+                        deleteLabel={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
+                        onDelete={() => handleDeleteCollection(c.id)}
+                      />
+                    </ItemGate>
                   </div>
                 </li>
               );
@@ -243,7 +261,16 @@ export default function KnowledgeBasePage() {
         </aside>
 
         {/* ---- selected collection ---- */}
-        <section className="glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <section className={cn("glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", !showDetail && activeId && "max-lg:hidden")}>
+          {showDetail && (
+            <button
+              type="button"
+              onClick={() => setMobileDetail(false)}
+              className="flex h-11 shrink-0 items-center gap-2 border-b border-accent-violet-500/10 px-4 text-[13.5px] font-semibold text-accent-violet-600 lg:hidden"
+            >
+              <ArrowLeft size={16} /> {t("agentStudio.knowledgeBase.collections", "Collections")}
+            </button>
+          )}
           {activeId ? (
             <CollectionDetail
               key={activeId}
@@ -289,6 +316,11 @@ function CollectionDetail({
   onDelete: () => void;
 }) {
   const t = useT();
+  const { canEdit: canEditSub, canEditItem } = useAccess();
+  const canEdit = canEditSub(KNOWLEDGE_SUB);
+  // Upload documents and Delete documents are two buttons the platform can lower to View for the company.
+  const canUpload = canEditItem(KNOWLEDGE_SUB, ACTION_CAP.uploadDocuments);
+  const canDeleteDocs = canEditItem(KNOWLEDGE_SUB, ACTION_CAP.deleteDocuments);
   const [collection, setCollection] = useState<KnowledgeCollectionDetail | null>(null);
   const [queryOpen, setQueryOpen] = useState(false);
   const [uploading, setUploading] = useState<string[]>([]);
@@ -306,7 +338,7 @@ function CollectionDetail({
   useEffect(refresh, [refresh]);
 
   async function handleFiles(files: FileList | null) {
-    if (!files || files.length === 0) return;
+    if (!canUpload || !files || files.length === 0) return;
     setUploadError(null);
     for (const file of Array.from(files)) {
       setUploading((prev) => [...prev, file.name]);
@@ -326,6 +358,7 @@ function CollectionDetail({
   }
 
   async function removeDocuments(ids: string[]) {
+    if (!canDeleteDocs) return;
     await Promise.all(ids.map((id) => deleteDocument(id).catch(() => {})));
     setSelected(new Set());
     refresh();
@@ -350,13 +383,13 @@ function CollectionDetail({
   return (
     <>
       {/* collection header */}
-      <header className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-5">
-        <span className="glass-tile flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-[20px] shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff]">
+      <header className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-5 max-md:flex-wrap max-md:items-start max-md:gap-3 max-md:px-4 max-md:py-4">
+        <span className="glass-tile flex h-[68px] w-[68px] shrink-0 max-md:h-12 max-md:w-12 items-center justify-center rounded-[20px] shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff]">
           <Database size={32} />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-md:basis-[calc(100%-3.75rem)]">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="truncate font-display text-[24px] font-bold tracking-[-0.02em] text-ink">{collection.name}</h2>
+            <h2 className="truncate font-display text-[24px] max-md:text-[20px] font-bold tracking-[-0.02em] text-ink">{collection.name}</h2>
             <EmbeddingStatusPill status={collection.embeddingStatus} />
           </div>
           <div className="mt-1.5 flex flex-col gap-1 text-[13.5px] text-ink-muted">
@@ -373,18 +406,21 @@ function CollectionDetail({
         <button
           type="button"
           onClick={() => setQueryOpen(true)}
-          className="flex h-11 items-center gap-2.5 rounded-[14px] border border-accent-violet-500/55 bg-white/70 px-5 text-[13.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white"
+          className="flex h-11 items-center gap-2.5 rounded-[14px] border border-accent-violet-500/55 bg-white/70 px-5 text-[13.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white max-md:flex-1 max-md:justify-center"
         >
           <Search size={17} /> {t("agentStudio.knowledgeBase.detail.query", "Query")}
         </button>
-        <RowMenu
-          label={t("agentStudio.knowledgeBase.moreOptions", "More options")}
-          deleteLabel={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
-          onDelete={onDelete}
-        />
+        <ItemGate sub={KNOWLEDGE_SUB} item={ACTION_CAP.deleteCollection}>
+          <RowMenu
+            label={t("agentStudio.knowledgeBase.moreOptions", "More options")}
+            deleteLabel={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
+            onDelete={onDelete}
+          />
+        </ItemGate>
       </header>
 
-      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 max-md:p-3">
+        {canEdit && (<ItemGate sub={KNOWLEDGE_SUB} item={ACTION_CAP.uploadDocuments} className="flex shrink-0 flex-col">
         <input ref={fileInputRef} type="file" multiple accept={ACCEPTED_FILE_TYPES} className="hidden" onChange={(e) => handleFiles(e.target.files)} />
 
         {/* drop zone */}
@@ -404,7 +440,7 @@ function CollectionDetail({
             handleFiles(e.dataTransfer.files);
           }}
           className={cn(
-            "flex shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[18px] border-[1.5px] border-dashed px-6 py-6 text-center transition-all duration-200",
+            "flex shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[18px] border-[1.5px] border-dashed px-6 py-6 text-center transition-all duration-200 max-sm:px-4",
             dragging
               ? "scale-[1.01] border-accent-violet-500 bg-accent-violet-500/10"
               : "border-accent-violet-500/35 bg-white/40 hover:border-accent-violet-500 hover:bg-accent-violet-500/[0.06]"
@@ -419,18 +455,21 @@ function CollectionDetail({
             {t("agentStudio.knowledgeBase.detail.uploadHint", "PDF, DOCX, TXT, MD, HTML, JSON, CSV, XLSX, XLS, PPTX — up to 20 MB each")}
           </p>
         </div>
+        </ItemGate>)}
         {uploadError && <p className="shrink-0 text-[13px] text-status-danger-text">{uploadError}</p>}
 
         {/* bulk action bar */}
         {selected.size > 0 && (
-          <div className="flex shrink-0 items-center justify-between gap-3 rounded-[14px] border border-accent-violet-500/25 bg-accent-violet-500/[0.08] px-4 py-2.5">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[14px] border border-accent-violet-500/25 bg-accent-violet-500/[0.08] px-4 py-2.5">
             <span className="text-[13.5px] font-medium text-accent-violet-600">
               {selected.size} {t("agentStudio.knowledgeBase.detail.selected", "selected")}
             </span>
             <button
               type="button"
               onClick={() => removeDocuments([...selected])}
-              className="flex h-9 items-center gap-2 rounded-[11px] border border-[#ef4444]/40 bg-white/70 px-3.5 text-[13px] font-semibold text-[#dc2626] transition-colors hover:bg-[#fff1f1]"
+              disabled={!canDeleteDocs}
+              title={canDeleteDocs ? undefined : VIEW_ONLY_TIP}
+              className="flex h-9 items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50 rounded-[11px] border border-[#ef4444]/40 bg-white/70 px-3.5 max-md:h-10 text-[13px] font-semibold text-[#dc2626] transition-colors hover:bg-[#fff1f1]"
             >
               <Trash2 size={14} /> {t("agentStudio.knowledgeBase.detail.deleteSelected", "Delete selected")}
             </button>
@@ -439,8 +478,14 @@ function CollectionDetail({
 
         {/* documents table */}
         <div className="flex min-h-[300px] flex-1 flex-col overflow-hidden rounded-[18px] border border-white bg-white/55">
-          <div className="grid shrink-0 grid-cols-[44px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_44px] items-center gap-2 bg-accent-violet-500/[0.07] px-4 py-3.5 text-[12px] font-bold uppercase tracking-[0.06em] text-[#345746]">
-            <input type="checkbox" className={checkboxCls} checked={allSelected} onChange={toggleAll} disabled={docs.length === 0} aria-label="Select all documents" />
+          <div className="grid shrink-0 grid-cols-[44px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_44px] items-center gap-2 bg-accent-violet-500/[0.07] px-4 py-3.5 max-md:grid-cols-[40px_minmax(0,1fr)] max-md:px-3 max-md:[&>*:nth-child(n+3)]:hidden text-[12px] font-bold uppercase tracking-[0.06em] text-[#345746]">
+            {canEdit ? (
+              <label className="flex h-10 w-10 items-center justify-center md:contents">
+                <input type="checkbox" className={checkboxCls} checked={allSelected} onChange={toggleAll} disabled={docs.length === 0 || !canDeleteDocs} title={canDeleteDocs ? undefined : VIEW_ONLY_TIP} aria-label="Select all documents" />
+              </label>
+            ) : (
+              <span />
+            )}
             <span>{t("agentStudio.knowledgeBase.detail.columns.filename", "Filename")}</span>
             <span>{t("agentStudio.knowledgeBase.detail.columns.size", "Size")}</span>
             <span>{t("agentStudio.knowledgeBase.detail.columns.indexedStatus", "Indexed Status")}</span>
@@ -462,23 +507,29 @@ function CollectionDetail({
               <p className="max-w-[360px] text-[13.5px] leading-relaxed text-ink-muted">
                 {t("agentStudio.knowledgeBase.detail.emptyBody", "Upload files to add knowledge to this collection. Files will be processed and indexed automatically.")}
               </p>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="mt-3 flex h-12 items-center gap-2.5 rounded-2xl border border-white/35 bg-gradient-accent px-7 text-[14.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105"
-              >
-                <Upload size={17} /> {t("agentStudio.knowledgeBase.detail.upload", "Upload documents")}
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={!canUpload}
+                  title={canUpload ? undefined : VIEW_ONLY_TIP}
+                  className="mt-3 flex h-12 items-center gap-2.5 rounded-2xl border border-white/35 bg-gradient-accent px-7 text-[14.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Upload size={17} /> {t("agentStudio.knowledgeBase.detail.upload", "Upload documents")}
+                </button>
+              )}
             </div>
           ) : (
             <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
               {uploading.map((filename) => (
-                <div key={filename} className="grid grid-cols-[44px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_44px] items-center gap-2 border-b border-accent-violet-500/10 px-4 py-3 text-[13.5px]">
+                <div key={filename} className="grid grid-cols-[44px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_44px] items-center gap-2 border-b border-accent-violet-500/10 px-4 py-3 text-[13.5px] max-md:grid-cols-[40px_minmax(0,1fr)_40px] max-md:px-3">
                   <Spinner size={16} />
                   <span className="truncate text-ink">{filename}</span>
-                  <span className="text-ink-muted">—</span>
-                  <span className="text-xs font-semibold text-status-warning-text">{t("agentStudio.knowledgeBase.detail.indexing", "Indexing")}…</span>
-                  <span className="text-ink-muted">{t("agentStudio.knowledgeBase.detail.justNow", "just now")}</span>
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 max-md:col-start-2 md:contents">
+                    <span className="text-ink-muted">—</span>
+                    <span className="text-xs font-semibold text-status-warning-text">{t("agentStudio.knowledgeBase.detail.indexing", "Indexing")}…</span>
+                    <span className="text-ink-muted">{t("agentStudio.knowledgeBase.detail.justNow", "just now")}</span>
+                  </span>
                   <span />
                 </div>
               ))}
@@ -486,17 +537,24 @@ function CollectionDetail({
                 <div
                   key={d.id}
                   className={cn(
-                    "grid grid-cols-[44px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_44px] items-center gap-2 border-b border-accent-violet-500/10 px-4 py-3 text-[13.5px] transition-colors last:border-0 hover:bg-white/60",
+                    "grid grid-cols-[44px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_44px] items-center gap-2 border-b border-accent-violet-500/10 px-4 py-3 text-[13.5px] transition-colors last:border-0 hover:bg-white/60 max-md:grid-cols-[40px_minmax(0,1fr)_40px] max-md:px-3",
                     selected.has(d.id) && "bg-accent-violet-500/[0.06]"
                   )}
                 >
-                  <input type="checkbox" className={checkboxCls} checked={selected.has(d.id)} onChange={() => toggleOne(d.id)} aria-label={`Select ${d.filename}`} />
+                  {canEdit ? (
+                    <label className="flex h-10 w-10 items-center justify-center md:contents">
+                      <input type="checkbox" className={checkboxCls} checked={selected.has(d.id)} onChange={() => toggleOne(d.id)} disabled={!canDeleteDocs} title={canDeleteDocs ? undefined : VIEW_ONLY_TIP} aria-label={`Select ${d.filename}`} />
+                    </label>
+                  ) : (
+                    <span />
+                  )}
                   <span className="flex min-w-0 items-center gap-2.5">
                     <span className="glass-tile flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]">
                       <FileText size={15} />
                     </span>
                     <span className="truncate font-medium text-ink">{d.filename}</span>
                   </span>
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 max-md:col-start-2 md:contents">
                   <span className="text-ink-muted">{d.sizeKb} KB</span>
                   <span>
                     <span
@@ -512,15 +570,21 @@ function CollectionDetail({
                     </span>
                   </span>
                   <span className="text-ink-muted">{fmtDate(d.updatedAt)}</span>
-                  <button
-                    type="button"
-                    onClick={() => removeDocuments([d.id])}
-                    aria-label={t("common.delete", "Delete")}
-                    title={t("common.delete", "Delete")}
-                    className="flex h-8 w-8 items-center justify-center rounded-[10px] text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text"
-                  >
-                    <Trash2 size={15} />
-                  </button>
+                  </span>
+                  {canEdit ? (
+                    <button
+                      type="button"
+                      onClick={() => removeDocuments([d.id])}
+                      disabled={!canDeleteDocs}
+                      aria-label={t("common.delete", "Delete")}
+                      title={canDeleteDocs ? t("common.delete", "Delete") : VIEW_ONLY_TIP}
+                      className="flex h-8 w-8 items-center justify-center rounded-[10px] text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text disabled:cursor-not-allowed disabled:opacity-50 max-md:col-start-3 max-md:row-start-1 max-md:h-10 max-md:w-10"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  ) : (
+                    <span />
+                  )}
                 </div>
               ))}
             </div>

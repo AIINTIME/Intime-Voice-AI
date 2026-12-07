@@ -28,7 +28,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.guard import events as guard_events, output_guard
+from app.guard import tools as guard_tools
+from app.guard.state import GuardState, effective_guard_mode
+from app.livekit import escalation as escalation_mod
+from app.dynamics import flags as dyn_flags, session_hooks as dyn_hooks
+from app.dynamics.controller import build_dynamics
+from app.dynamics.lexicon import make_lexicon_transform
 from app.livekit import expressive, kb_gate, provider_mapping, thinking_phrases, tts_normalizer
+from app.livekit.call_usage_log import CallUsageLog
+from app.livekit.llm_cache_stats import LlmCacheStats
 from app.models.agent import Agent as AgentModel
 from app.models.call import Call as CallModel
 from app.models.contact import Contact as ContactModel
@@ -131,7 +140,9 @@ def _apply_spoken_style(system_prompt: str, agent: AgentModel) -> str:
 
 
 @functools.lru_cache(maxsize=256)
-def _cached_kb_search_texts(query: str, top_k: int, collection_ids: tuple[uuid.UUID, ...]) -> tuple[str, ...]:
+def _cached_kb_search_texts(
+    query: str, top_k: int, collection_ids: tuple[uuid.UUID, ...], tenant_id: uuid.UUID | None = None
+) -> tuple[str, ...]:
     """Exact-text KB cache — safe by construction: a cache miss (any query not seen verbatim
     before) always falls through to the real Pinecone search below, so a different question can
     never be answered from a stale/wrong cache entry. Only helps when the exact same question
@@ -145,11 +156,14 @@ def _cached_kb_search_texts(query: str, top_k: int, collection_ids: tuple[uuid.U
     served the same cached answer, or one collection's content would silently leak into another's
     conversation through the cache. Each collection is searched in its own namespace and merged
     by score, same approach as prompt_context.py::retrieve_kb_context.
+
+    `tenant_id` is part of the cache key too: a tenant that chose its own Pinecone index (Settings > Database
+    Setup) is searched there, and its answers must never be served from, or into, another tenant's entry.
     Thread-safe: functools.lru_cache serializes concurrent access internally, and this is called
     via asyncio.to_thread, possibly from more than one in-flight call at once."""
     results: list[dict] = []
     for collection_id in collection_ids:
-        results.extend(kb_retrieval.search_collection(None, collection_id, query, top_k))
+        results.extend(kb_retrieval.search_collection(None, collection_id, query, top_k, tenant_id=tenant_id))
     results.sort(key=lambda r: r.get("score", 0), reverse=True)
     return tuple(r["text"] for r in results[:top_k] if r.get("text"))
 
@@ -178,10 +192,28 @@ class OmniBoundAgent(agents.Agent):
         agent_row: AgentModel,
         kb_collection_ids: list[uuid.UUID],
         bridge: BridgeState | None = None,
+        escalation: escalation_mod.EscalationState | None = None,
+        guard: GuardState | None = None,
+        dynamics=None,
         **kwargs,
     ):
         super().__init__(instructions=instructions, **kwargs)
         self._agent_row = agent_row
+        # H17 conversation dynamics (app/dynamics/): None when every behaviour is off for this process. call_audio is the H12
+        # audio cache handle, set by the worker after the agent is built (None when the cache is off).
+        self.dynamics = dynamics
+        self.call_audio = None
+        try:
+            base_rate = float(getattr(agent_row, "tts_speaking_rate", 1.0) or 1.0)
+        except (TypeError, ValueError):
+            base_rate = 1.0
+        self._rate_applier = dyn_hooks.RateApplier(base_rate=base_rate)
+        self._detach_dynamics = None
+        # H19 tool guard and price guard state (app/guard/); None when guard_mode is "off" for this agent.
+        self.guard = guard
+        # Struggle-signal state for blended routing (app/livekit/escalation.py); None when routing is "off" for this agent.
+        # Phase 2: shadow only. Every caller turn is scored and logged; nothing is injected and no model is forced.
+        self.escalation = escalation
         # Shared with the transfer tool (which activates it) and the caller-silence watchdog (which pauses while active).
         self.bridge = bridge if bridge is not None else BridgeState()
         self._wake_words = wake_words(getattr(agent_row, "name", None))
@@ -205,15 +237,29 @@ class OmniBoundAgent(agents.Agent):
             self.session.on("user_input_transcribed", self._on_user_input_transcribed)
         except Exception:
             logger.exception("[agent=%s] LIVEKIT_KB_SPECULATIVE_ATTACH_FAILED — speculation disabled", self._agent_row.id)
+        if getattr(self, "dynamics", None) is not None:
+            try:
+                self._detach_dynamics = dyn_hooks.attach_listeners(self.session, self.dynamics)
+            except Exception:
+                logger.exception("[agent=%s] LIVEKIT_DYNAMICS_ATTACH_FAILED — dynamics disabled for this call", self._agent_row.id)
 
     async def on_exit(self) -> None:
+        if getattr(self, "_detach_dynamics", None) is not None:
+            with contextlib.suppress(Exception):
+                self._detach_dynamics()
         self._cancel_speculation()
         with contextlib.suppress(Exception):
             self.session.off("user_input_transcribed", self._on_user_input_transcribed)
 
     def _kb_search_task(self, query: str) -> "asyncio.Future[tuple[str, ...]]":
         task = asyncio.ensure_future(
-            asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT, self._kb_collection_ids)
+            asyncio.to_thread(
+                _cached_kb_search_texts,
+                query,
+                KB_MAX_CHUNKS_IN_PROMPT,
+                self._kb_collection_ids,
+                getattr(self._agent_row, "tenant_id", None),
+            )
         )
         # Retrieve the exception of a task nobody awaits (a discarded speculation), so asyncio
         # never logs "exception was never retrieved".
@@ -293,15 +339,39 @@ class OmniBoundAgent(agents.Agent):
         loop = asyncio.get_running_loop()
         deadline = loop.time() + settings.kb_timeout_s
         search = self._take_speculation(query) or self._kb_search_task(query)
+        # H17 fillers: only when a span is really running and has already run past the minimum (700 ms), so the wait is evidence
+        # that it is slow. The older delay still applies when it is longer. Off: exactly the old behaviour.
+        controller = getattr(self, "dynamics", None)
+        dyn = controller if (controller is not None and dyn_flags.behaviour_enabled("fillers")) else None
+        delay = settings.thinking_phrase_delay_s
+        if dyn is not None:
+            delay = max(delay, dyn.cfg.filler_min_expected_ms / 1000.0 + 0.001)
         try:
             if getattr(self._agent_row, "thinking_phrases_enabled", False) and not search.done():
-                done, _ = await asyncio.wait({search}, timeout=settings.thinking_phrase_delay_s)
+                done, _ = await asyncio.wait({search}, timeout=delay)
                 if not done:
-                    self._say_thinking_phrase()
+                    if dyn is not None:
+                        await self._say_filler_dynamic(dyn, delay * 1000.0)
+                    else:
+                        self._say_thinking_phrase()
             return await asyncio.wait_for(asyncio.shield(search), timeout=max(0.0, deadline - loop.time()))
         finally:
+            if dyn is not None:
+                dyn.on_tool_span_end()
             if not search.done():
                 search.cancel()
+
+    async def _say_filler_dynamic(self, dyn, expected_ms: float) -> None:
+        """H17 filler for a search that is really running: the caller's language, a cached clip when there is one, else the same
+        live line as before. Never raises, and the line stays out of the model's chat history."""
+        try:
+            phrase = dyn.on_tool_span_start(expected_ms)
+            if not phrase:
+                return
+            if not await dyn_hooks.play_cached_line(self.session, getattr(self, "call_audio", None), phrase, dyn.state.language):
+                self.session.say(phrase, allow_interruptions=True, add_to_chat_ctx=False)
+        except Exception:
+            logger.exception("[agent=%s] LIVEKIT_DYNAMICS_FILLER_FAILED", getattr(self._agent_row, "id", "?"))
 
     def _say_thinking_phrase(self) -> None:
         """Speak one filler. Never raises — a failed filler must not break the caller's turn."""
@@ -329,6 +399,96 @@ class OmniBoundAgent(agents.Agent):
             logger.exception("[agent=%s] LIVEKIT_THINKING_PHRASE_FAILED", getattr(row, "id", "?"))
 
     async def on_user_turn_completed(self, turn_ctx: agents.llm.ChatContext, new_message: agents.llm.ChatMessage) -> None:
+        # _ground_turn has several early returns (no KB, empty query, filler, timeout), so the escalation step is
+        # a separate call after it and runs on every one of those paths. A StopResponse raised for a bridged turn
+        # skips it on purpose: a human is on the call and the caller is not talking to the AI.
+        self._observe_guard_turn(new_message)
+        await self._apply_dynamics(turn_ctx, new_message)
+        kb_searched_empty = await self._ground_turn(turn_ctx, new_message)
+        self._observe_escalation(new_message, kb_searched_empty)
+
+    async def _apply_dynamics(self, turn_ctx: agents.llm.ChatContext, new_message: agents.llm.ChatMessage) -> None:
+        """H17: acts on the controller's decision for this caller turn. An ack plays first (a cached clip, never live TTS), an
+        interruption adds a one-turn instruction (answer first, then offer to continue), the speaking rate may change. Skipped
+        while a human is bridged in. Never raises: a failure here must not cost the caller their reply."""
+        dyn = getattr(self, "dynamics", None)
+        if dyn is None or self.bridge.active:
+            return
+        try:
+            decision = dyn.on_user_turn_completed(new_message.text_content or "")
+            if decision.add_instruction:
+                turn_ctx.add_message(role="system", content=decision.add_instruction)
+            if decision.speaking_rate is not None:
+                self._rate_applier.apply(self.tts, decision.speaking_rate)
+            if decision.ack_text:
+                await dyn_hooks.play_cached_line(self.session, getattr(self, "call_audio", None), decision.ack_text, dyn.state.language)
+        except Exception:
+            logger.exception("[agent=%s] LIVEKIT_DYNAMICS_TURN_FAILED", getattr(self._agent_row, "id", "?"))
+
+    def _observe_guard_turn(self, new_message: agents.llm.ChatMessage) -> None:
+        """H19: a clean yes to the pending action confirms it for this turn only, and last turn's KB evidence is forgotten.
+        While a human is bridged in, the caller is not talking to the AI, so nothing said now can confirm anything.
+        Never raises."""
+        guard = getattr(self, "guard", None)
+        if guard is None:
+            return
+        try:
+            heard = "" if self.bridge.active else (new_message.text_content or "")
+            guard.on_user_turn(heard)
+        except Exception:
+            logger.exception("[agent=%s] LIVEKIT_GUARD_TURN_FAILED", getattr(self._agent_row, "id", "?"))
+
+    def _default_llm_node(self, chat_ctx, tools, model_settings):
+        return agents.Agent.default.llm_node(self, chat_ctx, tools, model_settings)
+
+    async def llm_node(self, chat_ctx, tools, model_settings):
+        """H19 price guard: the model's raw reply is checked one sentence at a time before any text reaches the voice (see
+        app/guard/output_guard.py). Shadow mode passes everything through and only logs. With no guard this is the default
+        node, unchanged. Tool-call chunks always pass straight through."""
+        guard = getattr(self, "guard", None)
+        if guard is None or guard.mode == "off":
+            async for item in self._default_llm_node(chat_ctx, tools, model_settings):
+                yield item
+            return
+
+        def make_source(extra: str | None):
+            ctx = chat_ctx
+            if extra:
+                ctx = chat_ctx.copy()
+                ctx.add_message(role="system", content=extra)
+            return self._default_llm_node(ctx, tools, model_settings)
+
+        def on_event(event: dict) -> None:
+            guard.record_event(event)
+            logger.info(guard_events.log_line(getattr(self._agent_row, "id", "?"), guard.mode, event))
+
+        async for item in output_guard.guarded_stream(
+            make_source,
+            guard.evidence,
+            enforce=guard.enforcing,
+            specialist_line=settings.guard_specialist_line,
+            harmless_units=guard.harmless_units,
+            on_event=on_event,
+        ):
+            yield item
+
+    def _observe_escalation(self, new_message: agents.llm.ChatMessage, kb_searched_empty: bool) -> None:
+        """Shadow mode: score this caller turn and log the decision. Never changes the reply, never raises."""
+        state = self.escalation
+        if state is None or self.bridge.active:
+            return
+        try:
+            text = new_message.text_content or ""
+            decision = state.on_user_turn(
+                text, kb_empty=bool(kb_searched_empty) and escalation_mod.looks_like_question(text)
+            )
+            logger.info(escalation_mod.log_line(self._agent_row.id, "shadow", decision, state.handoff_mode))
+        except Exception:
+            logger.exception("[agent=%s] LIVEKIT_ESCALATION_FAILED", getattr(self._agent_row, "id", "?"))
+
+    async def _ground_turn(self, turn_ctx: agents.llm.ChatContext, new_message: agents.llm.ChatMessage) -> bool:
+        """The original turn hook (bridge handling, then Knowledge Base grounding). Returns True only when a KB search
+        ran and found nothing, which the escalation state counts as a weak "KB empty" signal."""
         if self.bridge.active:
             # A human is on the call with the caller. The AI hears only the caller here, so without this it answered every
             # sentence the caller said TO the human. Stay silent unless the caller speaks TO the AI (not merely ABOUT it:
@@ -363,15 +523,15 @@ class OmniBoundAgent(agents.Agent):
                 ),
             )
         if not self._kb_collection_ids:
-            return
+            return False
         query = new_message.text_content
         if not query:
-            return
+            return False
         if settings.kb_skip_fillers and kb_gate.is_filler_turn(query):
             # A bare acknowledgement ("yes", "haan", "ঠিক আছে") can't be answered from a KB, so
             # skip the ~1-1.5 s embedding+Pinecone round-trip and let the agent reply at once.
             logger.info("[agent=%s] LIVEKIT_KB_SKIPPED filler turn: %r", self._agent_row.id, query[:40])
-            return
+            return False
         try:
             texts = await self._search_kb(query)
         except asyncio.TimeoutError:
@@ -379,15 +539,20 @@ class OmniBoundAgent(agents.Agent):
                 "[agent=%s] LIVEKIT_KB_TIMEOUT after %.1fs — replying without KB context",
                 self._agent_row.id, settings.kb_timeout_s,
             )
-            return
+            return False
         except Exception:
             logger.exception("[agent=%s] LIVEKIT_KB_RETRIEVAL_FAILED", self._agent_row.id)
-            return
+            return False
         if not texts:
-            return
+            return True
+        guard = getattr(self, "guard", None)
+        if guard is not None:
+            with contextlib.suppress(Exception):
+                guard.evidence.add_kb_chunks(texts)  # only chunks retrieved THIS turn are evidence for a price
         context_text = "\n\n".join(texts)
         if context_text:
             turn_ctx.add_message(role="system", content=f"Relevant knowledge base context:\n{context_text}")
+        return False
 
 
 def _tool_parameters_to_json_schema(parameters: list[dict] | None) -> dict:
@@ -400,6 +565,67 @@ def _tool_parameters_to_json_schema(parameters: list[dict] | None) -> dict:
     return tool_names.sanitize_parameters(parameters)[0]
 
 
+# H19: what the model reads back when the tool guard stops a call. Fixed text, no call content. The model is told plainly that the
+# action has NOT happened, so it cannot tell the caller it did.
+_GUARD_TEXT_ASKED = (
+    "Not done yet. The caller has not confirmed this action. The confirmation question has just been asked to the caller. "
+    "Wait for the caller's answer. Do not repeat the question and do not say the action is done."
+)
+_GUARD_TEXT_WAITING = (
+    "Not done yet. Still waiting for the caller to answer the confirmation question. Do not call this tool again until "
+    "the caller says yes. Do not say the action is done."
+)
+_GUARD_TEXT_DUPLICATE = "This exact action was already done or is already in progress. Do not run it again. Tell the caller it is handled."
+_GUARD_TEXT_NOT_ALLOWED = "This tool is not available. Do not say the action is done."
+_GUARD_TEXT_INVALID = "The details given to this tool are not valid. Ask the caller for the missing or correct details, then try again."
+_GUARD_TEXT_ERROR = "This action could not be verified, so it was not done. Do not say it is done. Offer to have a colleague follow up."
+
+
+async def _run_tool_guard(guard: GuardState, name: str, args: dict, session) -> tuple[str | None, str | None]:
+    """(text for the model when the call is stopped, idempotency key when it may run). Shadow mode only records what the guard
+    would do and lets the call run. A bug inside the guard fails closed for a write tool and open for a read tool."""
+    try:
+        if not guard.enforcing:
+            await guard_tools.allow_tool(guard, name, args, dry_run=True)
+            return None, None
+        decision = await guard_tools.allow_tool(guard, name, args)
+        if decision.allowed:
+            return None, decision.key
+        if decision.question:
+            session.say(decision.question, allow_interruptions=True)  # the system speaks it, so "asked" is a fact, not a hope
+            guard.mark_question_asked()
+            return _GUARD_TEXT_ASKED, None
+        return {
+            guard_tools.R_NEEDS_CONFIRMATION: _GUARD_TEXT_WAITING,
+            guard_tools.R_DUPLICATE: _GUARD_TEXT_DUPLICATE,
+            guard_tools.R_NOT_ALLOWED: _GUARD_TEXT_NOT_ALLOWED,
+            guard_tools.R_INVALID: _GUARD_TEXT_INVALID,
+        }.get(decision.reason, _GUARD_TEXT_ERROR), None
+    except Exception:
+        logger.exception("LIVEKIT_GUARD_TOOL_FAILED tool=%s", name)
+        if guard.enforcing and guard.tool_write.get(name, True):
+            return _GUARD_TEXT_ERROR, None
+        return None, None
+
+
+async def _guard_tool_done(guard: GuardState, key: str | None, body: str) -> None:
+    """The tool succeeded: its structured fields become price evidence, and the action is remembered. Never raises."""
+    try:
+        guard.evidence.add_tool_result(body)
+        if key:
+            await guard_tools.mark_done(guard, key)
+    except Exception:
+        logger.exception("LIVEKIT_GUARD_TOOL_DONE_FAILED")
+
+
+async def _guard_tool_failed(guard: GuardState, key: str | None) -> None:
+    """The tool failed: free the key so a retry can run. Never raises."""
+    try:
+        await guard_tools.release(guard, key)
+    except Exception:
+        logger.exception("LIVEKIT_GUARD_TOOL_RELEASE_FAILED")
+
+
 def _make_webhook_tool(
     tool_row: ToolModel,
     *,
@@ -407,6 +633,7 @@ def _make_webhook_tool(
     message_before_tool_runs: str | None,
     call_context: dict | None = None,
     tool_name: str | None = None,
+    guard: GuardState | None = None,
 ) -> agents.llm.RawFunctionTool:
     """Wraps one Tool DB row as a real LiveKit tool the LLM can call mid-call. Confirmed via
     direct construction against the installed package: a dynamically (DB-)defined tool is built by
@@ -419,8 +646,18 @@ def _make_webhook_tool(
     method = (tool_row.http_method or "POST").upper()
     llm_name = tool_name or tool_names.tool_name(tool_row.name)  # what the model sees: always a name the LLM API accepts
     parameters_schema, original_names = tool_names.sanitize_parameters(tool_row.parameters)
+    if guard is not None:
+        # H19: only our own builders put a tool on the allowed list. A row without the flag follows its method (GET = lookup).
+        flag = getattr(tool_row, "requires_confirmation", None)
+        guard.register_tool(llm_name, write=(method != "GET") if flag is None else bool(flag), schema=parameters_schema)
 
     async def _call(raw_arguments: dict[str, object]) -> str:
+        guard_key: str | None = None
+        if guard is not None:
+            blocked_text, guard_key = await _run_tool_guard(guard, llm_name, raw_arguments, session)
+            if blocked_text is not None:
+                logger.info("LIVEKIT_GUARD_TOOL_STOPPED tool=%s", llm_name)
+                return blocked_text
         if message_before_tool_runs:
             # Not awaited — the webhook call can take a moment, and the caller shouldn't sit in
             # silence. Same session.say() primitive already proven for Call Transfers'
@@ -442,10 +679,14 @@ def _make_webhook_tool(
                 arguments=arguments,
             )
             result["response"].raise_for_status()
+            if guard is not None:
+                await _guard_tool_done(guard, guard_key, result["body"] or "")
             # Truncated so a large/binary response can't blow up the LLM's context on the next turn. An empty body (a
             # workflow that answers with nothing) must not reach the model as an empty tool result.
             return result["body"] or f"The tool ran successfully (HTTP {result.get('status', 200)}) and returned no content."
         except Exception as e:
+            if guard is not None:
+                await _guard_tool_failed(guard, guard_key)
             logger.exception("LIVEKIT_TOOL_CALL_FAILED tool=%s url=%s", tool_row.name, tool_row.url)
             # ToolError's message is the one thing the LLM actually sees back — a plain exception
             # would surface as an opaque failure it can't react to or explain to the caller.
@@ -462,7 +703,12 @@ def _make_webhook_tool(
 
 
 def build_custom_tools(
-    agent_row: AgentModel, db: Session, *, session: agents.AgentSession, call_context: dict | None = None
+    agent_row: AgentModel,
+    db: Session,
+    *,
+    session: agents.AgentSession,
+    call_context: dict | None = None,
+    guard: GuardState | None = None,
 ) -> list[agents.llm.RawFunctionTool]:
     """Loads this agent's enabled Tools-tab webhook tools (app/models/tool.py rows referenced by
     agent_row.tool_configs) and wraps each as a real callable LiveKit tool. A tool_configs entry
@@ -477,8 +723,18 @@ def build_custom_tools(
     }
     if not messages_by_id:
         return []
-    rows = db.scalars(select(ToolModel).where(ToolModel.id.in_(messages_by_id.keys()))).all()
+    # Only tools of the agent's own tenant: a tool id saved on the agent that belongs to another tenant is dropped, never called
+    # (a Tool carries a webhook URL and its headers, which are secrets).
+    # Ordered by name then id so the tool list is the same on every call. The tools are part of the prefix a provider caches,
+    # so an order the database chooses at random would break the cache (and made the unique tool names depend on that order).
+    rows = db.scalars(
+        select(ToolModel)
+        .where(ToolModel.id.in_(messages_by_id.keys()), ToolModel.tenant_id == agent_row.tenant_id)
+        .order_by(ToolModel.name, ToolModel.id)
+    ).all()
     extra = {"call_context": call_context} if call_context is not None else {}
+    if guard is not None:
+        extra["guard"] = guard  # H19: each tool registers itself on the guard's allowed list and runs through it
     used: set[str] = set()
     tools = []
     shown = []
@@ -839,6 +1095,83 @@ def build_clock_tools() -> list[agents.llm.RawFunctionTool]:
     ]
 
 
+def build_escalation_state(agent_row: AgentModel, session: agents.AgentSession) -> escalation_mod.EscalationState | None:
+    """The call's EscalationState, with its session listeners attached, or None when blended routing is off for this agent
+    (the agent's own setting, or the master kill switch `llm_routing_enabled`)."""
+    mode = provider_mapping.effective_routing_mode(getattr(agent_row, "llm_routing_mode", "off"))
+    if mode == "off":
+        return None
+    try:
+        has_transfer = any(
+            isinstance(t, dict) and t.get("enabled", True) for t in (getattr(agent_row, "call_transfers", None) or [])
+        )
+        state = escalation_mod.EscalationState(
+            escalation_mod.EscalationConfig.from_settings(settings),
+            handoff_mode=escalation_mod.effective_handoff_mode(
+                settings.llm_routing_handoff_mode, agent_row.id, settings.llm_routing_handoff_agent_ids
+            ),
+            has_transfer=has_transfer,
+        )
+        attach_escalation_hooks(session, state)
+        logger.info(
+            "[agent=%s] LIVEKIT_ESCALATION_ENABLED routing=%s handoff_mode=%s has_transfer=%s",
+            agent_row.id, mode, state.handoff_mode, has_transfer,
+        )
+        return state
+    except Exception:
+        # Never let a scoring problem stop a call from starting.
+        logger.exception("[agent=%s] LIVEKIT_ESCALATION_SETUP_FAILED", getattr(agent_row, "id", "?"))
+        return None
+
+
+def attach_escalation_hooks(session: agents.AgentSession, state: escalation_mod.EscalationState) -> None:
+    """Feeds the call's EscalationState from three LiveKit session events. Each handler is wrapped so a bug here can
+    never break the call. Event shapes confirmed in livekit-agents 1.8.2 (livekit.agents.voice.events)."""
+
+    @session.on("conversation_item_added")
+    def _esc_item(ev) -> None:
+        try:
+            item = ev.item
+            if getattr(item, "role", None) == "assistant":
+                state.observe_agent_reply(getattr(item, "text_content", None))
+        except Exception:
+            logger.exception("LIVEKIT_ESCALATION_HOOK_FAILED event=conversation_item_added")
+
+    @session.on("function_tools_executed")
+    def _esc_tools(ev) -> None:
+        try:
+            for call, output in ev.zipped():
+                state.observe_tool_result(getattr(output, "name", None) or getattr(call, "name", None), bool(output.is_error))
+        except Exception:
+            logger.exception("LIVEKIT_ESCALATION_HOOK_FAILED event=function_tools_executed")
+
+    @session.on("overlapping_speech")
+    def _esc_overlap(ev) -> None:
+        try:
+            if getattr(ev, "is_interruption", False):
+                state.observe_interruption()
+        except Exception:
+            logger.exception("LIVEKIT_ESCALATION_HOOK_FAILED event=overlapping_speech")
+
+
+def build_guard_state(agent_row: AgentModel, call_id: uuid.UUID) -> GuardState | None:
+    """The call's GuardState (H19), or None when the guard is off for this agent (its own setting, or the master switch
+    `guard_enabled`). An "off" agent gets no state, no hooks and no log lines, so it behaves exactly as before."""
+    mode = effective_guard_mode(getattr(agent_row, "guard_mode", "off"))
+    if mode == "off":
+        return None
+    try:
+        state = GuardState(tenant_id=getattr(agent_row, "tenant_id", None), session_id=call_id, mode=mode)
+        if settings.guard_trust_prompt_numbers:
+            state.evidence.add_trusted_text(getattr(agent_row, "system_prompt", "") or "")
+        logger.info("[agent=%s] LIVEKIT_GUARD_ENABLED mode=%s", getattr(agent_row, "id", "?"), mode)
+        return state
+    except Exception:
+        # Never let a guard setup problem stop a call from starting.
+        logger.exception("[agent=%s] LIVEKIT_GUARD_SETUP_FAILED", getattr(agent_row, "id", "?"))
+        return None
+
+
 def build_agent(
     agent_row: AgentModel,
     *,
@@ -870,6 +1203,8 @@ def build_agent(
     transfer_from_number, transfer_trunk_id = _transfer_dial_route(db, agent_row) if agent_row.call_transfers else (None, None)
     # set by a successful bridge transfer; read by the agent's turn hook, the silence watchdog and the human listener
     bridge = BridgeState(follow_up_s=settings.transfer_follow_up_s, hush_s=settings.transfer_hush_s)
+    # H19 tool guard and price guard (app/guard/). None when guard_mode is "off": nothing changes for that agent.
+    guard_state = build_guard_state(agent_row, call_id)
     tools: list = [
         *build_clock_tools(),
         *build_custom_tools(
@@ -877,6 +1212,7 @@ def build_agent(
             db,
             session=session,
             call_context=call_context.tool_call_context(call_vars, call_id=call_id, agent_id=agent_row.id),
+            guard=guard_state,
         ),
         *build_mcp_toolsets(agent_row),
         *build_transfer_tools(
@@ -890,11 +1226,19 @@ def build_agent(
             bridge=bridge,
         ),
     ]
+    # Struggle signals for blended routing (app/livekit/escalation.py). Only for agents whose routing is not "off"; an "off"
+    # agent gets no state, no listeners and no log lines, so it behaves exactly as before.
+    escalation_state = build_escalation_state(agent_row, session)
+    # H17 conversation dynamics. None when every behaviour is off: the agent then runs exactly as before.
+    dynamics = _build_dynamics_for(agent_row, call_id)
     return OmniBoundAgent(
         instructions=system_prompt,
         agent_row=agent_row,
         kb_collection_ids=kb_collection_ids,
         bridge=bridge,
+        escalation=escalation_state,
+        guard=guard_state,
+        dynamics=dynamics,
         tools=tools,
         stt=provider_mapping.build_stt(
             agent_row.stt_primary,
@@ -915,6 +1259,9 @@ def build_agent(
             max_tokens=agent_row.max_tokens,
             fallback_temperature=agent_row.llm_fallback_temperature,
             fallback_max_tokens=agent_row.llm_fallback_max_tokens,
+            routing_mode=getattr(agent_row, "llm_routing_mode", "off"),
+            agent_id=agent_row.id,
+            escalation=escalation_state,
         ),
         tts=provider_mapping.build_tts(
             agent_row.tts_primary_voice,
@@ -928,6 +1275,32 @@ def build_agent(
             instructions=expressive.openai_note(agent_row),
         ),
     )
+
+
+def _build_dynamics_for(agent_row: AgentModel, call_id):
+    """The H17 controller for one call, or None when every behaviour is off. Runs inside build_agent, which the worker already runs in
+    a thread, so the tenant's lexicon (a short DB read, cached for a few seconds) is loaded here and never on the event loop. The lexicon
+    is fixed for the life of the call; the next call sees any change. A failed load means no lexicon, never a failed call."""
+    if not dyn_flags.any_enabled():
+        return None
+    lexicon_getter = None
+    if dyn_flags.behaviour_enabled("lexicon"):
+        try:
+            from app.dynamics import lexicon_db
+
+            lexicon = lexicon_db.lexicon_for_tenant(getattr(agent_row, "tenant_id", None))
+            lexicon_getter = lambda: lexicon  # noqa: E731
+        except Exception:
+            logger.warning("[agent=%s] LIVEKIT_DYNAMICS_LEXICON_LOAD_FAILED — no lexicon for this call", getattr(agent_row, "id", "?"))
+    dyn_hooks.register_ack_lines()
+    return build_dynamics(agent_row, call_id=call_id, lexicon_getter=lexicon_getter)
+
+
+def _live_lexicon(session):
+    """The lexicon of the controller on the agent that is currently active, or None. Read at speak time, so the TTS transform (built
+    before the agent exists) follows whichever agent is live."""
+    dyn = getattr(getattr(session, "current_agent", None), "dynamics", None)
+    return dyn.get_lexicon() if dyn is not None else None
 
 
 def _resolve_turn_detection(model: str) -> str | inference.TurnDetector:
@@ -1051,6 +1424,11 @@ def _apply_content_aware_endpointing(session: agents.AgentSession, agent_text: s
     agent-level taking precedence — exactly the mechanism EndpointingOptions' own docstring
     describes ("Missing keys inherit from the session default (at the Agent level)")."""
     profile = _PATIENT_ENDPOINTING if _is_dictation_prone_prompt(agent_text) else _FAST_ENDPOINTING
+    # H17: this caller's adaptive offset is added to the profile's min_delay, then clamped to 300-900 ms (one write path, one clamp).
+    # The module constants are never mutated: apply_to_profile returns a copy.
+    dyn = getattr(session.current_agent, "dynamics", None)
+    if dyn is not None:
+        profile = dyn.apply_to_profile(profile)
     session.current_agent._turn_handling["endpointing"] = profile
 
 
@@ -1099,6 +1477,11 @@ def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession
                 "cannot use tags, so none are requested or spoken",
                 getattr(agent_row, "id", "?"), skip_reason,
             )
+    # H17 pronunciation lexicon: BEFORE the normaliser, so a spoken form such as "bee aitch kay" is not touched by the normaliser's own
+    # whole-word dictionary. Reads the live agent's lexicon at speak time (the session does not exist yet here).
+    session_holder: dict = {}
+    if dyn_flags.behaviour_enabled("lexicon"):
+        transforms.append(make_lexicon_transform(lambda: _live_lexicon(session_holder.get("session"))))
     if settings.tts_normalize_enabled:
         language = thinking_phrases.resolve_language(
             getattr(agent_row, "primary_language", None),
@@ -1108,7 +1491,7 @@ def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession
         transforms.append(tts_normalizer.make_tts_transform(language))
     if transforms:
         session_kwargs["tts_text_transforms"] = ["filter_markdown", "filter_emoji", *transforms]
-    return agents.AgentSession(
+    built_session = agents.AgentSession(
         vad=vad,
         **session_kwargs,
         turn_handling=agents.TurnHandlingOptions(
@@ -1123,6 +1506,8 @@ def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession
             },
         ),
     )
+    session_holder["session"] = built_session
+    return built_session
 
 
 def build_noise_cancellation(agent_row: AgentModel) -> rtc.FrameProcessor | None:
@@ -1268,7 +1653,13 @@ def attach_error_diagnostics(session: agents.AgentSession, call_id: uuid.UUID) -
             logger.exception("[call=%s] LIVEKIT_SESSION_ERROR_HANDLER_FAILED", call_id)
 
 
-def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID, events_log: list[dict] | None = None) -> None:
+def attach_call_diagnostics(
+    session: agents.AgentSession,
+    call_id: uuid.UUID,
+    events_log: list[dict] | None = None,
+    cache_stats: "LlmCacheStats | None" = None,
+    usage_log: "CallUsageLog | None" = None,
+) -> None:
     """Logs LiveKit's own real per-stage timing and interruption-decision events for one call —
     the LiveKit-engine equivalent of the custom engine's TurnTiming (conversation_turn.py). Not
     guessed at: every event name and field here was confirmed by introspecting the real, installed
@@ -1322,12 +1713,38 @@ def attach_call_diagnostics(session: agents.AgentSession, call_id: uuid.UUID, ev
         elif kind == "llm_metrics":
             logger.info("[call=%s] LIVEKIT_METRIC llm ttft=%.3fs duration=%.3fs tokens_per_second=%.1f", call_id, m.ttft, m.duration, m.tokens_per_second)
             data = {"ttft": m.ttft, "duration": m.duration, "tokens_per_second": m.tokens_per_second}
+            if cache_stats is not None:
+                # Cached-token logging (docs: h11-prompt-caching-implementation-plan). Additive: the three keys above are
+                # unchanged, and a failure here must never stop the existing metric handling.
+                try:
+                    info = cache_stats.record_metrics(m)
+                    logger.info(cache_stats.turn_line(call_id, info))
+                    data.update(
+                        {
+                            "model": info["model"],
+                            "prompt_tokens": info["prompt_tokens"],
+                            "cached_tokens": info["cached_tokens"],
+                            "cache_creation_tokens": info["cache_creation_tokens"],
+                        }
+                    )
+                except Exception:
+                    logger.exception("[call=%s] LIVEKIT_LLM_CACHE_FAILED", call_id)
         elif kind == "tts_metrics":
             logger.info("[call=%s] LIVEKIT_METRIC tts ttfb=%.3fs duration=%.3fs audio_duration=%.3fs", call_id, m.ttfb, m.duration, m.audio_duration)
             data = {"ttfb": m.ttfb, "duration": m.duration, "audio_duration": m.audio_duration}
         else:
             logger.info("[call=%s] LIVEKIT_METRIC %s %s", call_id, kind, m)
             data = {}
+        if usage_log is not None:
+            # Every LLM, STT and TTS usage report is added to the call's totals (saved to the database at call end). The
+            # CALL_USAGE_EVENT line is printed only when the collector's log_lines is on (CONSUMPTION_LOGGING_ENABLED). Additive: a
+            # failure here must never stop the existing metric handling.
+            try:
+                usage_line = usage_log.record(call_id, m)
+                if usage_line and usage_log.log_lines:
+                    logger.info(usage_line)
+            except Exception:
+                logger.exception("[call=%s] CALL_USAGE_FAILED", call_id)
         if events_log is not None:
             events_log.append(
                 {"id": _new_event_id(), "type": kind, "lane": "delay", "start": _elapsed(), "data": data}
@@ -1568,6 +1985,7 @@ async def speak_protected_greeting(
     *,
     prepared: "asyncio.Task | None" = None,
     prepared_grace_s: float = 0.0,
+    on_started=None,
 ) -> str:
     """Plays the agent's greeting with allow_interruptions=False — the LiveKit-engine equivalent
     of the custom engine's CallSession.greeting_in_progress flag (app/routers/telephony.py),
@@ -1581,7 +1999,11 @@ async def speak_protected_greeting(
     `prepared` (PRD §3.43) is an already-running `prepare_opening_greeting` task. If it has finished
     (optionally after waiting at most `prepared_grace_s`, used only for cache lookups) its audio is
     played directly via `session.say(text, audio=...)`; if not, we speak normally — the pickup path
-    NEVER waits on a slow synthesis."""
+    NEVER waits on a slow synthesis.
+
+    `on_started` (optional, no arguments) is called right before the greeting is handed to the session to play, the moment
+    the worker's own part of call start is over. The worker uses it to log how long call start took (LIVEKIT_CALL_START_MS).
+    An error inside it is logged and never affects the call."""
     from app.livekit import greeting_audio
 
     greeting_text: str | None = None
@@ -1606,6 +2028,11 @@ async def speak_protected_greeting(
     if greeting_text is None:
         greeting_text = await resolve_greeting_text(agent_row)
     logger.info("[call=%s] LIVEKIT_GREETING_STARTED", call_id)
+    if on_started is not None:
+        try:
+            on_started()
+        except Exception:
+            logger.exception("[call=%s] LIVEKIT_GREETING_ON_STARTED_FAILED", call_id)
     if frames:
         try:
             handle = session.say(

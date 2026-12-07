@@ -31,6 +31,8 @@ from app.services.connectors import sql as sqlmod
 from app.services.connectors.base import file_name, summary_text
 from app.services.webhook_security import WebhookUrlError
 
+pytestmark = pytest.mark.usefixtures("legacy_tenancy")
+
 
 def _patch_http(monkeypatch, module, handler):
     monkeypatch.setattr(

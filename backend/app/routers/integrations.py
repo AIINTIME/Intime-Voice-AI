@@ -20,9 +20,13 @@ from app.schemas.integration import (
 )
 from app.services import integration_events, secret_box
 from app.services.connectors import Connector, ConnectorError, connector_catalog, get_connector
+from app.services.tenancy import Context, get_context, get_scoped, require_page, scope, stamp_new
 from app.services.webhook_security import WebhookUrlError, validate_webhook_url
 
-router = APIRouter(prefix="/api/integrations", tags=["integrations"])
+# Integrations page. Every route needs a login and the page, and only touches this tenant's integrations (a User: only those
+# assigned to or created by them). An integration with no agents listed sends EVERY call of the tenant to its webhook, so
+# only an Admin may create, or change, one like that; a User must name agents they can see.
+router = APIRouter(prefix="/api/integrations", tags=["integrations"], dependencies=[Depends(require_page("integrations.main"))])
 
 DELIVERY_LOG_LIMIT = 50
 
@@ -60,6 +64,16 @@ def _to_out(db: Session, integration: Integration) -> IntegrationOut:
         created_at=integration.created_at,
         updated_at=integration.updated_at,
     )
+
+
+def _check_agents(db: Session, ctx: Context, agent_ids) -> None:
+    """Every named agent must be visible to the caller. A non-Admin must name at least one: "no agents" means every agent."""
+    ids = list(agent_ids or [])
+    if not ctx.is_admin and not ids:
+        raise HTTPException(status_code=403, detail="Only an Admin can set up an integration that covers every agent. Pick the agents it should cover.")
+    for agent_id in ids:
+        if not get_scoped(db, Agent, agent_id, ctx):
+            raise HTTPException(status_code=404, detail="Agent not found")
 
 
 def _check_url(url: str) -> None:
@@ -120,13 +134,14 @@ def list_connector_kinds():
 
 
 @router.get("", response_model=IntegrationListResponse)
-def list_integrations(db: Session = Depends(get_db)):
-    integrations = db.scalars(select(Integration).order_by(Integration.created_at.desc())).all()
+def list_integrations(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    integrations = db.scalars(scope(select(Integration), Integration, ctx).order_by(Integration.created_at.desc())).all()
     return IntegrationListResponse(integrations=[_to_out(db, i) for i in integrations])
 
 
 @router.post("", response_model=IntegrationOut, status_code=201)
-def create_integration(payload: IntegrationCreate, db: Session = Depends(get_db)):
+def create_integration(payload: IntegrationCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    _check_agents(db, ctx, payload.agent_ids)
     common = dict(
         name=payload.name,
         agent_ids=[str(a) for a in payload.agent_ids],
@@ -159,6 +174,7 @@ def create_integration(payload: IntegrationCreate, db: Session = Depends(get_db)
             config=config,
             secrets_enc=_encrypt(secrets),
         )
+    stamp_new(ctx, integration)
     db.add(integration)
     db.commit()
     db.refresh(integration)
@@ -166,10 +182,14 @@ def create_integration(payload: IntegrationCreate, db: Session = Depends(get_db)
 
 
 @router.patch("/{integration_id}", response_model=IntegrationOut)
-def update_integration(integration_id: uuid.UUID, payload: IntegrationUpdate, db: Session = Depends(get_db)):
-    integration = db.get(Integration, integration_id)
+def update_integration(integration_id: uuid.UUID, payload: IntegrationUpdate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    integration = get_scoped(db, Integration, integration_id, ctx)
     if not integration:
         raise HTTPException(status_code=404, detail="Integration not found")
+    if not ctx.is_admin and not (integration.agent_ids or []):
+        raise HTTPException(status_code=403, detail="Only an Admin can change an integration that covers every agent.")
+    if payload.agent_ids is not None:
+        _check_agents(db, ctx, payload.agent_ids)
 
     if integration.kind == "webhook":
         if payload.url is not None:
@@ -209,8 +229,8 @@ def update_integration(integration_id: uuid.UUID, payload: IntegrationUpdate, db
 
 
 @router.delete("/{integration_id}", status_code=204)
-def delete_integration(integration_id: uuid.UUID, db: Session = Depends(get_db)):
-    integration = db.get(Integration, integration_id)
+def delete_integration(integration_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    integration = get_scoped(db, Integration, integration_id, ctx)
     if not integration:
         raise HTTPException(status_code=404, detail="Integration not found")
     db.delete(integration)
@@ -219,13 +239,13 @@ def delete_integration(integration_id: uuid.UUID, db: Session = Depends(get_db))
 
 
 @router.post("/{integration_id}/test", response_model=IntegrationTestResponse)
-async def test_integration(integration_id: uuid.UUID, db: Session = Depends(get_db)):
+async def test_integration(integration_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Webhook: sends a signed SAMPLE `call.ended` event (livemode=false, obviously fake data) through
     exactly the code a real delivery uses, so a green result means the URL, headers and signature path
     all work and n8n/Make/Zapier get a realistic payload to map fields from.
     Connector: logs in / connects with the saved credentials and checks the target, reporting what it
     found. Neither is queued or retried: you see the result immediately."""
-    integration = db.get(Integration, integration_id)
+    integration = get_scoped(db, Integration, integration_id, ctx)
     if not integration:
         raise HTTPException(status_code=404, detail="Integration not found")
 
@@ -276,9 +296,9 @@ def _delivery_out(d: IntegrationDelivery) -> IntegrationDeliveryOut:
 
 
 @router.get("/{integration_id}/deliveries", response_model=IntegrationDeliveryListResponse)
-def list_deliveries(integration_id: uuid.UUID, db: Session = Depends(get_db)):
+def list_deliveries(integration_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """The most recent deliveries for one integration — what the UI's delivery log shows."""
-    if not db.get(Integration, integration_id):
+    if not get_scoped(db, Integration, integration_id, ctx):
         raise HTTPException(status_code=404, detail="Integration not found")
     rows = db.scalars(
         select(IntegrationDelivery)
@@ -290,8 +310,8 @@ def list_deliveries(integration_id: uuid.UUID, db: Session = Depends(get_db)):
 
 
 @router.post("/deliveries/{delivery_id}/retry", response_model=IntegrationDeliveryOut)
-def retry_delivery(delivery_id: uuid.UUID, db: Session = Depends(get_db)):
-    delivery = db.get(IntegrationDelivery, delivery_id)
+def retry_delivery(delivery_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    delivery = get_scoped(db, IntegrationDelivery, delivery_id, ctx)
     if not delivery:
         raise HTTPException(status_code=404, detail="Delivery not found")
     if delivery.status == "success":

@@ -1,3 +1,4 @@
+import uuid
 from types import SimpleNamespace
 
 import pytest
@@ -37,7 +38,13 @@ def test_builtins_win_over_custom_fields_and_empty_builtins_are_absent():
 
 
 def test_context_for_call_prefers_contact_then_ad_hoc():
-    contact = SimpleNamespace(name="Rahul", phone="+91", email="r@x.com", custom_fields={"caller_whatsapp_no": "9198"})
+    # tenant_id/pii_encrypted: context_for_call reads name/phone/email through
+    # app/services/contact_pii.py now (Contact PII encryption), which needs both on any
+    # contact-like object, plaintext (pii_encrypted=False) here since this test isn't about that.
+    contact = SimpleNamespace(
+        tenant_id=uuid.uuid4(), pii_encrypted=False,
+        name="Rahul", phone="+91", email="r@x.com", custom_fields={"caller_whatsapp_no": "9198"},
+    )
     call = SimpleNamespace(ad_hoc_caller_name="Other", ad_hoc_caller_phone="+1", ad_hoc_context={"email": "o@x.com", "custom": {"a": "b"}})
     assert cc.context_for_call(contact, call)["candidate_email"] == "r@x.com"
     ad_hoc = cc.context_for_call(None, call)

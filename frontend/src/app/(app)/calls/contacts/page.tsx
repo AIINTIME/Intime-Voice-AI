@@ -26,6 +26,7 @@ import { fmtDateTime } from "@mock/calls/calls";
 import { listContacts, deleteContact, type Contact } from "@/features/calls/api/contacts";
 import { PageLoader } from "@/components/ui/loader";
 import { useT } from "@/lib/i18n/language-provider";
+import { useAccess } from "@/lib/auth/use-access";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 10;
@@ -56,6 +57,10 @@ async function fetchAllContacts(): Promise<Contact[]> {
 
 export default function ContactsPage() {
   const t = useT();
+  const { canEdit } = useAccess();
+  const canEditContacts = canEdit("contacts.main");
+  // Schedule Calls posts to the scheduled-calls route, so it needs Edit on both sub-pages. Row selection only exists for it.
+  const canSchedule = canEditContacts && canEdit("call_history.bulk_and_scheduled");
   const [search, setSearch] = useState("");
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -172,27 +177,29 @@ export default function ContactsPage() {
 
   const cols = "44px minmax(0,2fr) minmax(0,1.4fr) minmax(0,1.7fr) minmax(0,1.4fr) 96px";
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto">
       <TopBar
         title={t("calls.contacts.title", "Contacts")}
         subtitle={t("calls.contacts.subtitle", "Manage your contacts and view their call history.")}
         icon={<ContactIcon size={24} />}
         actions={
-          <>
-            <button type="button" onClick={() => setImportOpen(true)} className={cn(headerButtonCls, "h-11 px-4 text-[13.5px]")}>
-              <UploadCloud size={16} /> {t("calls.contacts.importCsv", "Import CSV")}
-            </button>
-            <button type="button" onClick={() => setAddContactOpen(true)} className={cn(headerPrimaryButtonCls, "h-11 px-5 text-[13.5px]")}>
-              <UserPlus size={16} /> {t("calls.contacts.addContact", "Add Contact")}
-            </button>
-          </>
+          canEditContacts ? (
+            <>
+              <button type="button" onClick={() => setImportOpen(true)} className={cn(headerButtonCls, "h-11 px-4 text-[13.5px]")}>
+                <UploadCloud size={16} /> {t("calls.contacts.importCsv", "Import CSV")}
+              </button>
+              <button type="button" onClick={() => setAddContactOpen(true)} className={cn(headerPrimaryButtonCls, "h-11 px-5 text-[13.5px]")}>
+                <UserPlus size={16} /> {t("calls.contacts.addContact", "Add Contact")}
+              </button>
+            </>
+          ) : undefined
         }
       />
 
-      <div className="flex min-h-0 flex-1 gap-4 p-4">
-        <section className="glass-card flex min-h-0 min-w-0 flex-1 flex-col gap-4 p-4">
+      <div className="flex min-h-0 flex-1 gap-4 p-4 max-lg:flex-none max-sm:p-3">
+        <section className="glass-card flex min-h-0 min-w-0 flex-1 flex-col gap-4 p-4 max-sm:gap-3 max-sm:p-3">
           <div className="flex shrink-0 flex-wrap items-center gap-3">
-            <label className="glass-pill flex h-11 min-w-[240px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
+            <label className="glass-pill flex h-11 min-w-[240px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow max-sm:min-w-0 max-sm:basis-full focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
               <Search size={16} />
               <input
                 value={search}
@@ -204,7 +211,7 @@ export default function ContactsPage() {
             </label>
             <GlassMultiSelect
               icon={Filter}
-              className="w-[170px]"
+              className="w-[170px] max-sm:w-full"
               label={t("calls.contacts.filters.tags", "Tags")}
               allLabel={t("calls.contacts.allTags", "All Tags")}
               selected={tagFilter}
@@ -214,25 +221,25 @@ export default function ContactsPage() {
             />
           </div>
 
-          {selectedIds.length > 0 && (
+          {canSchedule && selectedIds.length > 0 && (
             <div className="flex shrink-0 flex-wrap items-center gap-3 rounded-[14px] border border-accent-violet-500/25 bg-accent-violet-500/10 px-4 py-2.5">
               <span className="text-[13.5px] font-semibold text-accent-violet-600">
                 {selectedIds.length} {t("calls.contacts.selected", "selected")}
               </span>
-              <button type="button" onClick={() => setScheduleOpen(true)} className={cn(glassButtonCls, "h-9 px-3.5 text-[13px]")}>
+              <button type="button" onClick={() => setScheduleOpen(true)} className={cn(glassButtonCls, "h-9 px-3.5 text-[13px] max-sm:h-10")}>
                 <CalendarClock size={14} /> {t("calls.contacts.scheduleCalls", "Schedule Calls")}
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedIds([])}
-                className="ml-auto flex h-9 items-center gap-1.5 rounded-[11px] px-3 text-[13px] font-medium text-ink-muted transition-colors hover:bg-white/70"
+                className="ml-auto flex h-9 items-center gap-1.5 rounded-[11px] px-3 text-[13px] font-medium text-ink-muted transition-colors hover:bg-white/70 max-sm:h-10"
               >
                 <X size={14} /> {t("calls.contacts.clearSelection", "Clear")}
               </button>
             </div>
           )}
 
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px] border border-white bg-white/45">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[16px] border border-white bg-white/45 max-lg:min-h-[220px]">
             {loading ? (
               <PageLoader label={t("common.loading", "Loading…")} />
             ) : result?.error ? (
@@ -250,21 +257,27 @@ export default function ContactsPage() {
             ) : (
               <>
                 <div
-                  className="grid shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3 text-[12.5px] font-bold text-[#345746]"
-                  style={{ gridTemplateColumns: cols }}
+                  className="flex shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-4 py-1 text-[12.5px] font-bold text-[#345746] md:grid md:py-3 md:[grid-template-columns:var(--contacts-cols)]"
+                  style={{ "--contacts-cols": cols } as React.CSSProperties}
                 >
-                  <input
-                    type="checkbox"
-                    checked={allChecked}
-                    onChange={toggleAllOnPage}
-                    aria-label={t("calls.contacts.selectAll", "Select all on this page")}
-                    className="h-4 w-4 rounded accent-accent-blue-500"
-                  />
-                  <span className="pl-[52px]">{t("calls.contacts.columns.name", "Name")}</span>
-                  <span>{t("calls.contacts.columns.phone", "Phone")}</span>
-                  <span>{t("calls.contacts.columns.tags", "Tags")}</span>
-                  <span>{t("calls.contacts.columns.lastCall", "Last Call")}</span>
-                  <span />
+                  {canSchedule ? (
+                    <label className="flex h-10 w-8 shrink-0 items-center justify-center md:contents">
+                      <input
+                        type="checkbox"
+                        checked={allChecked}
+                        onChange={toggleAllOnPage}
+                        aria-label={t("calls.contacts.selectAll", "Select all on this page")}
+                        className="h-4 w-4 rounded accent-accent-blue-500 max-md:h-5 max-md:w-5"
+                      />
+                    </label>
+                  ) : (
+                    <span className="max-md:hidden" />
+                  )}
+                  <span className="pl-[52px] max-md:pl-0">{t("calls.contacts.columns.name", "Name")}</span>
+                  <span className="max-md:hidden">{t("calls.contacts.columns.phone", "Phone")}</span>
+                  <span className="max-md:hidden">{t("calls.contacts.columns.tags", "Tags")}</span>
+                  <span className="max-md:hidden">{t("calls.contacts.columns.lastCall", "Last Call")}</span>
+                  <span className="max-md:hidden" />
                 </div>
 
                 <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
@@ -279,24 +292,31 @@ export default function ContactsPage() {
                           </div>
                         )}
                         <div
-                          className="grid items-center gap-3 border-b border-accent-violet-500/[0.07] px-4 py-3 transition-colors hover:bg-white/55"
-                          style={{ gridTemplateColumns: cols }}
+                          className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-accent-violet-500/[0.07] px-4 py-2.5 transition-colors hover:bg-white/55 md:grid md:gap-3 md:py-3 md:[grid-template-columns:var(--contacts-cols)]"
+                          style={{ "--contacts-cols": cols } as React.CSSProperties}
                         >
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.includes(c.id)}
-                            onChange={() => toggleOne(c.id)}
-                            aria-label={`${t("calls.contacts.select", "Select")} ${c.name}`}
-                            className="h-4 w-4 rounded accent-accent-blue-500"
-                          />
-                          <button type="button" onClick={() => setActiveContact(c)} className="flex min-w-0 items-center gap-3 text-left">
-                            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-bold", avatarTone(c.name))}>{initials(c.name)}</span>
-                            <span className="truncate text-[14px] font-bold text-ink" title={c.name}>
+                          {canSchedule ? (
+                            <label className="flex h-10 w-8 shrink-0 items-center justify-center md:contents">
+                              <input
+                                type="checkbox"
+                                checked={selectedIds.includes(c.id)}
+                                onChange={() => toggleOne(c.id)}
+                                aria-label={`${t("calls.contacts.select", "Select")} ${c.name}`}
+                                className="h-4 w-4 rounded accent-accent-blue-500 max-md:h-5 max-md:w-5"
+                              />
+                            </label>
+                          ) : (
+                            <span className="max-md:hidden" />
+                          )}
+                          <button type="button" onClick={() => setActiveContact(c)} className={cn("flex min-w-0 items-center gap-3 text-left max-md:min-h-11 max-md:flex-1", canSchedule ? "max-md:basis-[calc(100%-2.75rem)]" : "max-md:basis-full")}>
+                            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-bold max-sm:h-9 max-sm:w-9", avatarTone(c.name))}>{initials(c.name)}</span>
+                            <span className="min-w-0 truncate text-[14px] font-bold text-ink max-md:overflow-visible max-md:whitespace-normal max-md:break-words" title={c.name}>
                               {c.name}
                             </span>
                           </button>
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 max-md:order-1 max-md:max-w-[calc(100%-6.75rem)] md:contents">
                           <span className="truncate text-[13.5px] text-ink-muted">{c.phone}</span>
-                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                          <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-md:order-last max-md:basis-full">
                             {c.tags.slice(0, 2).map((tag) => (
                               <span key={tag} className={cn("max-w-[120px] truncate rounded-full border px-3 py-1 text-[12px] font-semibold", tagTone(tag))} title={tag}>
                                 {tag}
@@ -309,25 +329,30 @@ export default function ContactsPage() {
                             )}
                           </div>
                           <span className="truncate text-[13.5px] text-ink-muted">{c.lastCallAt ? fmtDateTime(c.lastCallAt) : "—"}</span>
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setEditContact(c)}
-                              aria-label={t("common.edit", "Edit")}
-                              title={t("common.edit", "Edit")}
-                              className={cn(rowIconButtonCls, "border-accent-violet-500/25 bg-accent-violet-500/10 text-accent-violet-600 hover:bg-accent-violet-500/20")}
-                            >
-                              <Pencil size={15} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(c)}
-                              aria-label={t("common.delete", "Delete")}
-                              title={t("common.delete", "Delete")}
-                              className={cn(rowIconButtonCls, "border-[#ef4444]/55 bg-[#ef4444]/10 text-[#dc2626] hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white hover:shadow-[0_8px_18px_rgba(239,68,68,0.32)]")}
-                            >
-                              <Trash2 size={15} />
-                            </button>
+                          </div>
+                          <div className="flex items-center justify-end gap-2 max-md:order-2 max-md:ml-auto max-sm:gap-1.5">
+                            {canEditContacts && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditContact(c)}
+                                  aria-label={t("common.edit", "Edit")}
+                                  title={t("common.edit", "Edit")}
+                                  className={cn(rowIconButtonCls, "border-accent-violet-500/25 bg-accent-violet-500/10 text-accent-violet-600 hover:bg-accent-violet-500/20 max-md:h-10 max-md:w-10")}
+                                >
+                                  <Pencil size={15} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(c)}
+                                  aria-label={t("common.delete", "Delete")}
+                                  title={t("common.delete", "Delete")}
+                                  className={cn(rowIconButtonCls, "max-md:h-10 max-md:w-10 border-[#ef4444]/55 bg-[#ef4444]/10 text-[#dc2626] hover:border-white/50 hover:bg-[linear-gradient(145deg,rgba(255,138,138,0.9),rgba(239,68,68,0.86))] hover:text-white hover:shadow-[0_8px_18px_rgba(239,68,68,0.32)]")}
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -335,18 +360,18 @@ export default function ContactsPage() {
                   })}
                 </div>
 
-                <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-accent-violet-500/10 px-4 py-3 text-[13px]">
-                  <p className="text-ink-muted">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-accent-violet-500/10 px-4 py-3 text-[13px] max-sm:justify-center">
+                  <p className="text-ink-muted max-sm:w-full max-sm:text-center">
                     {t("calls.contacts.showing", "Showing")} {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, sorted.length)} {t("calls.contacts.of", "of")} {sorted.length}{" "}
                     {t("calls.contacts.contactsLower", "contacts")}
                   </p>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 max-sm:flex-wrap max-sm:justify-center">
                     <button
                       type="button"
                       onClick={() => goToPage(currentPage - 1)}
                       disabled={currentPage === 1}
                       aria-label={t("common.previous", "Previous page")}
-                      className="flex h-9 w-9 items-center justify-center rounded-[11px] text-ink-muted transition-colors hover:bg-white/70 disabled:opacity-40"
+                      className="flex h-9 w-9 items-center justify-center rounded-[11px] text-ink-muted transition-colors hover:bg-white/70 disabled:opacity-40 max-sm:h-10 max-sm:w-10"
                     >
                       <ChevronLeft size={16} />
                     </button>
@@ -362,7 +387,7 @@ export default function ContactsPage() {
                           onClick={() => goToPage(n)}
                           aria-current={n === currentPage ? "page" : undefined}
                           className={cn(
-                            "flex h-9 min-w-9 items-center justify-center rounded-[11px] px-2 text-[13.5px] font-semibold transition-colors",
+                            "flex h-9 min-w-9 items-center justify-center rounded-[11px] px-2 text-[13.5px] font-semibold transition-colors max-sm:h-10 max-sm:min-w-10",
                             n === currentPage
                               ? "border-white/35 bg-gradient-accent text-white shadow-[0_8px_18px_rgba(41,123,85,0.3)]"
                               : "text-ink-muted hover:bg-white/70"
@@ -377,7 +402,7 @@ export default function ContactsPage() {
                       onClick={() => goToPage(currentPage + 1)}
                       disabled={currentPage === pageCount}
                       aria-label={t("common.next", "Next page")}
-                      className="flex h-9 w-9 items-center justify-center rounded-[11px] text-ink-muted transition-colors hover:bg-white/70 disabled:opacity-40"
+                      className="flex h-9 w-9 items-center justify-center rounded-[11px] text-ink-muted transition-colors hover:bg-white/70 disabled:opacity-40 max-sm:h-10 max-sm:w-10"
                     >
                       <ChevronRight size={16} />
                     </button>
@@ -435,6 +460,6 @@ export default function ContactsPage() {
           {t("calls.contacts.deleteConfirm", "Delete {name}? This cannot be undone.").replace("{name}", deleteTarget?.name ?? "")}
         </p>
       </GlassDialog>
-    </>
+    </div>
   );
 }

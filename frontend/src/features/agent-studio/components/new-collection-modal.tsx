@@ -44,13 +44,13 @@ export function NewCollectionModal({
     onClose();
   };
 
-  const canSave = name.trim().length > 0 && client.trim().length > 0 && !saving;
+  const canSave = name.trim().length > 0 && !saving;
 
   const handleSave = async () => {
     setSaving(true);
     setError(null);
     try {
-      const collection = await createCollection({ name: name.trim(), client: client.trim() });
+      const collection = await createCollection({ name: name.trim(), client: client.trim() || undefined });
       onCreated(collection);
       close();
     } catch {
@@ -71,11 +71,11 @@ export function NewCollectionModal({
         <>
           <button
             onClick={close}
-            className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink"
+            className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink max-sm:h-11 max-sm:flex-1"
           >
             {t("common.cancel", "Cancel")}
           </button>
-          <BlueButton disabled={!canSave} onClick={handleSave}>
+          <BlueButton disabled={!canSave} onClick={handleSave} className="max-sm:h-11 max-sm:flex-1 max-sm:justify-center">
             {saving ? t("common.saving", "Saving…") : t("agentStudio.newCollectionModal.create", "Create Collection")}
           </BlueButton>
         </>
@@ -107,7 +107,7 @@ export function NewCollectionModal({
             ))}
           </datalist>
         </div>
-        {error && <p className="text-xs text-status-danger-text">{error}</p>}
+        {error && <p className="break-words text-xs text-status-danger-text">{error}</p>}
       </div>
     </Modal>
   );

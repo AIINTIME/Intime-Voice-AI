@@ -5,6 +5,7 @@ import { FileText, ShieldCheck } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { authErrorMessage, withdrawConsent } from "@/lib/auth/api";
 import { useAuth } from "@/lib/auth/auth-context";
+import { isAdmin } from "@/lib/auth/roles";
 import { AGREEMENT_TITLE, AgreementText } from "./agreement-content";
 
 function fmt(iso: string | null | undefined): string {
@@ -17,7 +18,7 @@ function Detail({ label, children, muted }: { label: string; children: ReactNode
   return (
     <div className="min-w-0">
       <dt className={`text-[12px] font-semibold uppercase tracking-[0.08em] ${muted}`}>{label}</dt>
-      <dd className="mt-1 truncate text-[15px] font-medium">{children}</dd>
+      <dd className="mt-1 break-words text-[15px] font-medium sm:truncate">{children}</dd>
     </div>
   );
 }
@@ -37,6 +38,8 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
   const consent = user?.consent;
   if (!user || !consent?.enabled || !consent.accepted) return null;
 
+  const covered = !!consent.coveredByOrganisation;
+  const canWithdraw = isAdmin(user); // only the Admin signs the agreement for the organisation, so only the Admin can take it back
   const glass = variant === "glass";
   const muted = glass ? "text-slate-400" : "text-ink-muted";
   const strong = glass ? "text-[#0c1c15]" : "text-ink";
@@ -44,10 +47,10 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
 
   const secondaryBtn = glass
     ? "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white bg-white/80 px-5 text-[14.5px] font-bold text-[#0c1c15] shadow-[0_4px_14px_rgba(41,123,85,0.12),inset_0_1px_0_#fff] transition hover:bg-white"
-    : "inline-flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink";
+    : "inline-flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink max-sm:min-h-10";
   const dangerBtn = glass
     ? "inline-flex h-11 items-center justify-center rounded-full border border-red-200 bg-white/80 px-5 text-[14.5px] font-bold text-red-600 transition hover:bg-red-50"
-    : "inline-flex items-center rounded-xl px-4 py-2 text-sm font-medium text-red-600 ring-1 ring-red-200 transition hover:bg-red-50";
+    : "inline-flex items-center rounded-xl px-4 py-2 text-sm font-medium text-red-600 ring-1 ring-red-200 transition hover:bg-red-50 max-sm:min-h-10";
 
   async function withdraw() {
     setBusy(true);
@@ -72,33 +75,37 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
           Accepted
         </span>
       </div>
-      <p className={`mt-1.5 max-w-[640px] text-[14px] leading-relaxed ${soft}`}>
-        You accepted the {AGREEMENT_TITLE} for your organisation. You can read it again or withdraw your consent at any time.
-      </p>
-
-      <dl className={`mt-5 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 ${strong}`}>
-        <Detail label="Organisation" muted={muted}>{consent.organisationName ?? "—"}</Detail>
-        <Detail label="Designation" muted={muted}>{consent.designation ?? "—"}</Detail>
-        <Detail label="Accepted on" muted={muted}>{fmt(consent.acceptedAt)}</Detail>
-        <Detail label="Agreement version" muted={muted}>{consent.version}</Detail>
-      </dl>
-
-      <div className="mt-5 flex flex-wrap items-center gap-3">
+      {/* The buttons sit right under the title so they are never below the fold of the Settings card. */}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => setViewOpen(true)} className={secondaryBtn}>
           <FileText className="h-4 w-4" aria-hidden="true" />
           View agreement
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            setError(null);
-            setWithdrawOpen(true);
-          }}
-          className={dangerBtn}
-        >
-          Withdraw consent
-        </button>
+        {canWithdraw && (
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setWithdrawOpen(true);
+            }}
+            className={dangerBtn}
+          >
+            Withdraw consent
+          </button>
+        )}
       </div>
+      <p className={`mt-3 max-w-[640px] text-[14px] leading-relaxed ${soft}`}>
+        {covered
+          ? `Your organisation's Admin accepted the ${AGREEMENT_TITLE} for your organisation, and it covers your account. Only an Admin can withdraw it.`
+          : `You accepted the ${AGREEMENT_TITLE} for your organisation. You can read it again or withdraw your consent at any time. If you withdraw it, your team cannot use the app until an Admin accepts it again.`}
+      </p>
+
+      <dl className={`mt-5 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 ${strong}`}>
+        <Detail label="Organisation" muted={muted}>{consent.organisationName ?? "—"}</Detail>
+        {!consent.coveredByOrganisation && <Detail label="Designation" muted={muted}>{consent.designation ?? "—"}</Detail>}
+        <Detail label={consent.coveredByOrganisation ? "Accepted by your Admin on" : "Accepted on"} muted={muted}>{fmt(consent.acceptedAt)}</Detail>
+        <Detail label="Agreement version" muted={muted}>{consent.version}</Detail>
+      </dl>
 
       <Modal
         open={viewOpen}
@@ -127,7 +134,7 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
               type="button"
               onClick={() => setWithdrawOpen(false)}
               disabled={busy}
-              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink disabled:opacity-60"
+              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink disabled:opacity-60 max-sm:min-h-10"
             >
               Cancel
             </button>
@@ -135,7 +142,7 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
               type="button"
               onClick={withdraw}
               disabled={busy}
-              className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 disabled:opacity-60"
+              className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 disabled:opacity-60 max-sm:min-h-10"
             >
               {busy ? "Withdrawing…" : "Withdraw & sign out"}
             </button>
@@ -146,6 +153,10 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" }) {
           <p>
             Without your consent you can’t use Hi &amp; Hello. The agreement will be shown again the next time you sign in, and
             you’ll need to accept it again to continue.
+          </p>
+          <p>
+            Everyone in your organisation is affected: your team will not be able to log in or use the app until an Admin accepts
+            the agreement again.
           </p>
           <p>We keep a record that you withdrew your consent. To ask for your data to be exported or deleted, email support@intimeinc.co.in.</p>
           {error && (

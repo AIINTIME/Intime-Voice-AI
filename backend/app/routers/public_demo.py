@@ -29,6 +29,7 @@ from app.routers.outbound import trigger_outbound_call
 from app.schemas.agent_version import TestCallTokenResponse
 from app.schemas.base import CamelModel
 from app.schemas.telephony import PlaceCallRequest
+from app.services.api_keys import CallCaller
 from app.services.dial_codes import COUNTRY_NAMES, DIAL_CODES, country_of_number
 from app.services.livekit_inbound import outbound_numbers_for_agent
 
@@ -197,6 +198,17 @@ def _resolve_demo_agent_id() -> uuid.UUID | None:
         db.close()
 
 
+def _agent_tenant_id(agent_id: uuid.UUID) -> uuid.UUID | None:
+    """The tenant that owns the demo agent. The public demo has no login, so its call is placed as a caller inside that tenant
+    (the call row, the number lookup and the calling-window check all stay in it)."""
+    db = SessionLocal()
+    try:
+        agent = db.get(Agent, agent_id)
+        return agent.tenant_id if agent is not None else None
+    finally:
+        db.close()
+
+
 @router.get("/demo-countries", response_model=list[DemoCountryOut])
 async def list_demo_countries():
     """Countries the landing hero's phone box offers: the unique countries of the numbers mapped to the hero agent."""
@@ -219,8 +231,16 @@ async def place_demo_call(payload: DemoCallRequest, request: Request):
         logger.error("Demo call requested but the hero agent (AGENT_FOR_HERO_PAGE / DEMO_AGENT_*) was not found")
         raise HTTPException(status_code=503, detail="The demo agent is not available right now.")
 
+    tenant_id = await asyncio.to_thread(_agent_tenant_id, agent_id)
+    if tenant_id is None:
+        logger.error("Demo call requested but the demo agent %s has no tenant or was deleted", agent_id)
+        raise HTTPException(status_code=503, detail="The demo agent is not available right now.")
+
     try:
-        await trigger_outbound_call(PlaceCallRequest(to=number, agent_id=str(agent_id)))
+        # trigger_outbound_call is a route whose `caller` normally comes from the login token or an API key. This public route has
+        # neither, so it passes the caller itself: no user, the demo agent's own tenant (the same shape an API key has).
+        # Leaving `caller` out made the function read the FastAPI `Depends` placeholder and fail with a 500 (2026-11-23).
+        await trigger_outbound_call(PlaceCallRequest(to=number, agent_id=str(agent_id)), caller=CallCaller(tenant_id=tenant_id))
     except HTTPException as e:
         if e.status_code == 409:
             raise HTTPException(
@@ -229,6 +249,10 @@ async def place_demo_call(payload: DemoCallRequest, request: Request):
         # Real reason (no mapped number, outside working hours, provider failure) stays in the logs;
         # the visitor gets a generic message.
         logger.warning("Demo call to %s failed: %s", number[:6] + "****", e.detail)
+        raise HTTPException(status_code=503, detail="We couldn't place the call right now. Please try again later.") from e
+    except Exception as e:
+        # Anything unexpected must still give the visitor the friendly message (not a bare 500) and leave a traceback in the log.
+        logger.exception("Demo call to %s failed unexpectedly", number[:6] + "****")
         raise HTTPException(status_code=503, detail="We couldn't place the call right now. Please try again later.") from e
 
     return DemoCallResponse(message="Calling you now. Please pick up your phone.")

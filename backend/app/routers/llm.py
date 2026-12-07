@@ -1,10 +1,12 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import Depends, APIRouter, HTTPException
 
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
 from app.providers.llm.registry import get_llm_provider
 from app.schemas.provider import LLMGenerateRequest, LLMGenerateResponse
+from app.services.tenancy import require_page
 
-router = APIRouter(prefix="/api/llm", tags=["llm"])
+# Agent Studio page: these call paid providers on the platform's keys, so they need a login and the page.
+router = APIRouter(prefix="/api/llm", tags=["llm"], dependencies=[Depends(require_page("agent_studio.agents"))])
 
 
 @router.post("/generate", response_model=LLMGenerateResponse)

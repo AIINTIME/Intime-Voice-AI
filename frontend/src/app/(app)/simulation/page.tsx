@@ -15,6 +15,7 @@ import {
   type HistoryEntry, type Message, type Persona, type Session as SessionData, type Tone,
 } from "@mock/simulation/simulation";
 import { cn } from "@/lib/utils";
+import { EditOnly, ReadOnlyScope } from "@/lib/auth/use-access";
 import "@/features/simulation/simulation.css";
 
 const toSeconds = (t: string) => {
@@ -272,7 +273,12 @@ function SessionPanel({ persona, session, autoEval, onAutoEval }: { persona: Per
     return () => pending.forEach(clearTimeout);
   }, []);
   useEffect(() => {
-    listEnd.current?.scrollIntoView({ block: "nearest" });
+    const end = listEnd.current;
+    const list = end?.parentElement;
+    if (!end || !list) return;
+    // On a phone only the chat list scrolls, so opening a scenario does not throw the whole page down to the chat.
+    if (window.matchMedia("(min-width: 1024px)").matches) end.scrollIntoView({ block: "nearest" });
+    else list.scrollTop = list.scrollHeight;
   }, [messages]);
 
   const last = toSeconds(messages[messages.length - 1]?.time ?? "00:00");
@@ -652,22 +658,24 @@ export default function SimulationPage() {
             <button type="button" className={cn(headerButtonCls, "cursor-not-allowed")} disabled title="Coming soon">
               <GitCompare size={16} /> Compare Versions
             </button>
-            <button type="button" className={cn(headerPrimaryButtonCls, "disabled:opacity-60")} onClick={run} disabled={running}>
-              {running ? (
-                <>
-                  <Loader size={16} className="animate-spin" /> Running…
-                </>
-              ) : (
-                <>
-                  <Play size={16} /> Run Simulation
-                </>
-              )}
-            </button>
+            <EditOnly sub="simulation.main">
+              <button type="button" className={cn(headerPrimaryButtonCls, "disabled:opacity-60")} onClick={run} disabled={running}>
+                {running ? (
+                  <>
+                    <Loader size={16} className="animate-spin" /> Running…
+                  </>
+                ) : (
+                  <>
+                    <Play size={16} /> Run Simulation
+                  </>
+                )}
+              </button>
+            </EditOnly>
           </>
         }
       />
 
-      <div className="simulation-page scrollbar-thin min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="simulation-page scrollbar-thin min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-4">
         <section className="card card-pad templates" ref={templatesRef}>
           <div className="card-head">
             <div>
@@ -679,9 +687,11 @@ export default function SimulationPage() {
                 <Search size={15} />
                 <input type="search" placeholder="Search scenarios..." value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" />
               </label>
-              <button type="button" className="btn btn-outline" onClick={() => setCreating(true)}>
-                <Plus size={16} /> Create Custom Scenario
-              </button>
+              <EditOnly sub="simulation.main">
+                <button type="button" className="btn btn-outline" onClick={() => setCreating(true)}>
+                  <Plus size={16} /> Create Custom Scenario
+                </button>
+              </EditOnly>
             </div>
           </div>
           <PersonaScroller itemCount={filtered.length}>
@@ -693,9 +703,13 @@ export default function SimulationPage() {
         </section>
 
         <div className="sim-layout">
-          <SessionPanel key={persona.id} persona={persona} session={session} autoEval={autoEval} onAutoEval={setAutoEval} />
+          <ReadOnlyScope sub="simulation.main">
+            <SessionPanel key={persona.id} persona={persona} session={session} autoEval={autoEval} onAutoEval={setAutoEval} />
+          </ReadOnlyScope>
           <div className="side-col">
-            <ConfigPanel personas={personas} selectedId={persona.id} onSelectScenario={setSelectedId} config={config} setConfig={setConfig} />
+            <ReadOnlyScope sub="simulation.main">
+              <ConfigPanel personas={personas} selectedId={persona.id} onSelectScenario={setSelectedId} config={config} setConfig={setConfig} />
+            </ReadOnlyScope>
             <History history={history} onSelect={setSelectedId} />
           </div>
         </div>

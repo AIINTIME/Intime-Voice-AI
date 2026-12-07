@@ -9,6 +9,8 @@ import { deleteTool, listTools, type ToolRecord } from "@/features/agent-studio/
 import { useT } from "@/lib/i18n/language-provider";
 import { PageLoader } from "@/components/ui/loader";
 import { TighteningWrench } from "@/components/ui/tightening-wrench";
+import { EditOnly, ItemGate } from "@/lib/auth/use-access";
+import { ACTION_CAP, TOOLS_SUB } from "@/features/agent-studio/components/agent-builder/tab-caps";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -66,7 +68,7 @@ export default function ToolsPage() {
         subtitle={t("agentStudio.header.tools.subtitle", "Create and manage the tools your voice agents can call during conversations.")}
       />
 
-      <ToolbarRow className="!border-white/60 !px-[22px] !py-3.5">
+      <ToolbarRow className="!border-white/60 !px-4 !py-3 sm:!px-[22px] sm:!py-3.5">
         <label className="glass-pill flex h-11 w-full max-w-[360px] items-center gap-2.5 rounded-2xl px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
           <Search size={17} />
           <input
@@ -82,13 +84,15 @@ export default function ToolsPage() {
           </span>
         )}
         <div className="ml-auto">
-          <BlueButton onClick={openNew} className="h-11 !rounded-2xl !px-5">
-            <Plus size={16} /> {t("agentStudio.tools.newTool", "New Tool")}
-          </BlueButton>
+          <ItemGate sub={TOOLS_SUB} item={ACTION_CAP.newTool}>
+            <BlueButton onClick={openNew} className="h-11 !rounded-2xl !px-5">
+              <Plus size={16} /> {t("agentStudio.tools.newTool", "New Tool")}
+            </BlueButton>
+          </ItemGate>
         </div>
       </ToolbarRow>
 
-      <ContentRegion className="p-[22px]">
+      <ContentRegion className="p-3 sm:p-[22px]">
         {loading ? (
           <PageLoader label={t("common.loading", "Loading…")} />
         ) : filtered.length === 0 ? (
@@ -143,9 +147,13 @@ function EmptyTools({ onCreate }: { onCreate: () => void }) {
         {t("agentStudio.tools.empty.body", "Create a tool to let your voice agents securely call APIs and perform actions during conversations.")}
       </p>
 
-      <BlueButton onClick={onCreate} className="mt-6 h-12 !rounded-2xl !px-7 !text-[14.5px]">
-        <Plus size={17} /> {t("agentStudio.tools.empty.cta", "Create your first tool")}
-      </BlueButton>
+      <div className="mt-6">
+        <ItemGate sub={TOOLS_SUB} item={ACTION_CAP.newTool}>
+          <BlueButton onClick={onCreate} className="h-12 !rounded-2xl !px-7 !text-[14.5px]">
+            <Plus size={17} /> {t("agentStudio.tools.empty.cta", "Create your first tool")}
+          </BlueButton>
+        </ItemGate>
+      </div>
 
       <div className="mt-6 flex w-[340px] max-w-full items-center gap-3 text-[13px] text-ink-muted">
         <span className="h-px flex-1 bg-accent-violet-500/20" />
@@ -175,10 +183,11 @@ function ToolCard({ tool, onEdit, onDelete }: { tool: ToolRecord; onEdit: () => 
           </span>
           <p className="min-w-0 truncate font-display text-base font-bold text-ink">{tool.name}</p>
         </div>
+        <EditOnly sub="agent_studio.tools">
         <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
           <button
             onClick={() => setMenuOpen((v) => !v)}
-            className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink"
+            className="rounded-lg p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink max-sm:-mr-2 max-sm:-mt-2 max-sm:flex max-sm:h-10 max-sm:w-10 max-sm:items-center max-sm:justify-center"
             aria-label={t("agentStudio.tools.catalogTools.rowMenu", "Row actions")}
           >
             <EllipsisVertical size={15} />
@@ -187,28 +196,33 @@ function ToolCard({ tool, onEdit, onDelete }: { tool: ToolRecord; onEdit: () => 
             <>
               <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
               <div className="absolute right-0 top-9 z-20 w-36 overflow-hidden rounded-[14px] border border-white bg-white/90 p-1 shadow-glass-lg backdrop-blur-2xl">
-                <button
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onEdit();
-                  }}
-                  className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
-                >
-                  <Pencil size={13} /> {t("common.edit", "Edit")}
-                </button>
-                <button
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onDelete();
-                  }}
-                  className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-status-danger-text hover:bg-status-danger-bg"
-                >
-                  <Trash2 size={13} /> {t("common.delete", "Delete")}
-                </button>
+                <ItemGate sub={TOOLS_SUB} item={ACTION_CAP.editTool} className="flex w-full">
+                  <button
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onEdit();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600 max-sm:py-3"
+                  >
+                    <Pencil size={13} /> {t("common.edit", "Edit")}
+                  </button>
+                </ItemGate>
+                <ItemGate sub={TOOLS_SUB} item={ACTION_CAP.deleteTool} className="flex w-full">
+                  <button
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onDelete();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-status-danger-text hover:bg-status-danger-bg max-sm:py-3"
+                  >
+                    <Trash2 size={13} /> {t("common.delete", "Delete")}
+                  </button>
+                </ItemGate>
               </div>
             </>
           )}
         </div>
+        </EditOnly>
       </div>
 
       <div className="flex items-center gap-2">

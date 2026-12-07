@@ -35,6 +35,7 @@ import {
 import type { Locale } from "@/lib/i18n/config";
 import { useLanguage } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
+import { useAccess } from "@/lib/auth/use-access";
 import "@/features/dashboard/dashboard.css";
 
 type TFn = (key: string, fallback?: string) => string;
@@ -432,7 +433,7 @@ function CallsChart({ data, ariaLabel }: { data: CallsOutcomes; ariaLabel: strin
         </svg>
 
         {hover !== null && (
-          <div className="chart-tip" style={{ left: `${Math.min(80, Math.max(20, (x(hover) / W) * 100))}%` }}>
+          <div className="chart-tip" style={{ left: `clamp(86px, ${Math.min(80, Math.max(20, (x(hover) / W) * 100))}%, calc(100% - 86px))` }}>
             <strong>{labels[hover].full ?? `${labels[hover].day} · ${labels[hover].weekday}`}</strong>
             {visible.map((s) => (
               <div key={s.key}>
@@ -701,6 +702,7 @@ function AlertsCard({ alerts, t }: { alerts: DashboardAlert[] | null; t: TFn }) 
 
 export default function DashboardPage() {
   const { locale, t } = useLanguage();
+  const { canView } = useAccess();
   const [trend, setTrend] = useState<{ data: DailyTrendPoint[]; granularity: TrendGranularity } | null>(null);
   const [trendFailed, setTrendFailed] = useState(false);
   const [dateFilter, setDateFilter] = useState<DateFilterValue>({ mode: "preset", days: 1 });
@@ -855,17 +857,19 @@ export default function DashboardPage() {
               ariaLabel={t("dashboard.agent.label", "Agent")}
               value={agentId}
               onChange={setAgentId}
-              className="w-[210px]"
+              className="w-[210px] max-sm:min-w-0 max-sm:flex-1"
               options={[{ value: "", label: t("dashboard.agent.all", "All Agents") }, ...agents.map((a) => ({ value: a.id, label: a.name }))]}
             />
-            <Link href="/calls/campaigns" className={headerPrimaryButtonCls}>
-              <Plus size={17} /> {t("dashboard.createCampaign", "Create Campaign")}
-            </Link>
+            {canView("outbound_campaigns.main") && (
+              <Link href="/calls/campaigns" className={cn(headerPrimaryButtonCls, "max-sm:h-11 max-sm:w-full max-sm:justify-center")}>
+                <Plus size={17} /> {t("dashboard.createCampaign", "Create Campaign")}
+              </Link>
+            )}
           </>
         }
       />
 
-      <div className="dashboard-page scrollbar-thin min-h-0 flex-1 overflow-y-auto p-[18px]">
+      <div className="dashboard-page scrollbar-thin min-h-0 flex-1 overflow-y-auto p-3 sm:p-[18px]">
         {language && (
         <section className="flex shrink-0 flex-wrap items-center gap-3 pb-1">
             <button

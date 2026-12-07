@@ -295,7 +295,13 @@
   .simulation-page .persona-row { gap: 10px; }
   .simulation-page .persona-card { padding: 6px 6px 10px; }
   .simulation-page .persona-card.is-selected, .simulation-page .persona-card[aria-pressed="true"] { padding: 5px 5px 9px; }
-  .simulation-page .scroll-arrow { width: 34px; height: 34px; }
+  .simulation-page .scroll-arrow { width: 40px; height: 40px; }
+  .simulation-page .card-pad { padding: 16px 14px; }
+  .simulation-page .btn-sm { height: 40px; }
+  .simulation-page .link-btn { min-height: 40px; padding: 0 4px; }
+  .simulation-page .toggle-label { height: 40px; }
+  .simulation-page .send-btn { width: 40px; height: 40px; }
+  .simulation-page .speed select { height: 36px; }
   .simulation-page .session-card { padding: 16px 14px; }
   .simulation-page .session-actions { width: 100%; }
   .simulation-page .session-actions > * { flex: 1 1 auto; justify-content: center; }
@@ -329,7 +335,7 @@
 .simulation-page .persona-scroller.is-compact { position: relative; display: block; }
 .simulation-page .persona-scroller.is-compact .persona-row { margin: 0 auto; }
 .simulation-page .persona-scroller.is-compact .scroll-arrow {
-  position: absolute; top: 62px; transform: translateY(-50%); width: 34px; height: 34px; z-index: 5;
+  position: absolute; top: 62px; transform: translateY(-50%); width: 40px; height: 40px; z-index: 5;
   box-shadow: 0 8px 20px rgba(41, 123, 85, 0.35), inset 0 1px 0 #fff;
 }
 .simulation-page .persona-scroller.is-compact .scroll-arrow.prev { left: -12px; }

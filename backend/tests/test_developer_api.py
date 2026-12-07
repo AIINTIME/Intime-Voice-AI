@@ -151,9 +151,10 @@ def test_every_public_route_is_guarded_by_the_right_scope():
     assert actual == expected
 
 
-def test_changing_an_agents_status():
+def test_changing_an_agents_status(monkeypatch):
+    monkeypatch.setattr(public_v1.access_service, "company_item_caps", lambda db, tenant_id: frozenset())
     db = MagicMock()
-    agent = SimpleNamespace(id=uuid.uuid4(), deleted_at=None, status="draft", name="A", type="inbound", client=None, industry=None,
+    agent = SimpleNamespace(id=uuid.uuid4(), tenant_id=uuid.uuid4(), deleted_at=None, status="draft", name="A", type="inbound", client=None, industry=None,
                             languages=[], primary_language=None, realtime_engine="livekit", created_at=None, updated_at=None)
     db.get.return_value = agent
     out = public_v1.set_agent_status(agent.id, public_v1.AgentStatusBody(status="paused"), db=db)
@@ -163,6 +164,20 @@ def test_changing_an_agents_status():
     with pytest.raises(HTTPException) as e:
         public_v1.set_agent_status(agent.id, public_v1.AgentStatusBody(status="active"), db=db)
     assert e.value.status_code == 404
+
+
+def test_the_developer_api_cannot_change_status_while_publish_is_view_only(monkeypatch):
+    """The platform lowered Publish and Unpublish to View for this company: the API key route is a way in too, so it is closed."""
+    from app.models.catalogue import ACTION_PUBLISH
+
+    monkeypatch.setattr(public_v1.access_service, "company_item_caps", lambda db, tenant_id: frozenset({ACTION_PUBLISH}))
+    db = MagicMock()
+    agent = SimpleNamespace(id=uuid.uuid4(), tenant_id=uuid.uuid4(), deleted_at=None, status="draft")
+    db.get.return_value = agent
+    with pytest.raises(HTTPException) as e:
+        public_v1.set_agent_status(agent.id, public_v1.AgentStatusBody(status="active"), db=db)
+    assert e.value.status_code == 403 and "Publish" in e.value.detail
+    assert agent.status == "draft"
 
 
 # =============================================================================== data exposure
@@ -378,7 +393,7 @@ def mcp_env(monkeypatch):
     db = MagicMock()
     monkeypatch.setattr(mcp_srv, "SessionLocal", lambda: db)
     monkeypatch.setattr(mcp_srv, "write_audit", lambda db_, **kw: audits.append(kw))
-    conn = SimpleNamespace(id=uuid.uuid4(), name="Cursor", groups=[], last_used_at=None)
+    conn = SimpleNamespace(id=uuid.uuid4(), name="Cursor", groups=[], last_used_at=None, tenant_id=uuid.uuid4())
     state = {"conn": conn}
     monkeypatch.setattr(mcp_srv, "_bearer_token", lambda ctx: "tok")
     monkeypatch.setattr(mcp_srv, "find_active_connection", lambda db_, raw: state["conn"] if raw == "tok" else None)

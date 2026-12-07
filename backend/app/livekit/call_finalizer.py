@@ -14,6 +14,7 @@ import uuid
 from datetime import datetime, timezone
 
 from app.database import SessionLocal
+from app.tenant_guard import bind_session
 from app.models.agent import Agent
 from app.models.call import Call
 from app.models.campaign import Campaign
@@ -46,6 +47,8 @@ def finalize_livekit_call(
         if not call:
             logger.warning("[call=%s] LIVEKIT_FINALIZE_CALL: no matching Call row found", call_id)
             return
+        # The evaluator, the campaign and the integration events below all belong to the call's own tenant.
+        bind_session(db, call.tenant_id)
         now = datetime.now(timezone.utc)
         call.ended_at = now
         started = call.started_at

@@ -13,8 +13,10 @@ from app.database import get_db
 from app.models.api_key import ApiAuditLog, ApiKey
 from app.schemas.base import CamelModel
 from app.services import api_keys as keys
+from app.services.tenancy import require_admin_page
 
-router = APIRouter(prefix="/api/developer", tags=["developer"])
+# Admin only. API keys are not scoped to a tenant yet (Role_update_prd.md, deferred), so a User must never see or make them.
+router = APIRouter(prefix="/api/developer", tags=["developer"], dependencies=[Depends(require_admin_page("developers.api_keys"))])
 
 
 class ApiKeyOut(CamelModel):

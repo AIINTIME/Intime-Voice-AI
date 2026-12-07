@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
+from app.models.catalogue import ACTION_DELETE_COLLECTION, ACTION_DELETE_DOCUMENTS, ACTION_NEW_COLLECTION, ACTION_UPLOAD_DOCUMENTS
 from app.models.knowledge import AgentKnowledgeBase, KnowledgeBase, KnowledgeDocument
 from app.providers.errors import ProviderNotConfigured
 from app.schemas.knowledge import (
@@ -24,15 +25,21 @@ from app.schemas.knowledge import (
 from app.services import storage, vector_store
 from app.services.chunking import chunk_text
 from app.services.kb_retrieval import search_collection
+from app.services.tenancy import Context, get_context, get_scoped, require_access, require_item, scope, stamp_new
+from app.services.tenant_storage import TenantStorageError
 from app.services.text_extraction import UnreadableFile, UnsupportedFileType, extract_pages
 
 logger = logging.getLogger("knowledge")
 
-router = APIRouter(prefix="/api/kb", tags=["knowledge-base"])
+# Agent Studio page. Every route needs a login and the page; collections and their documents are this tenant's, and a
+# User only gets the collections assigned to or created by them (documents follow their collection).
+router = APIRouter(prefix="/api/kb", tags=["knowledge-base"], dependencies=[Depends(require_access(read=("agent_studio.knowledge_base", "agent_studio.agents"), write=("agent_studio.knowledge_base",)))])
 
 
 def _store_error(action: str, exc: Exception) -> HTTPException:
     """A readable error for a Pinecone / vector-store failure, instead of a bare 500 with no reason."""
+    if isinstance(exc, TenantStorageError):
+        return HTTPException(status_code=409, detail=str(exc))
     if isinstance(exc, ProviderNotConfigured):
         return HTTPException(status_code=503, detail="The knowledge base search service (Pinecone) is not configured on the server.")
     reason = " ".join(str(exc).split())[:200] or type(exc).__name__
@@ -81,17 +88,17 @@ def _to_document_out(doc: KnowledgeDocument) -> DocumentOut:
 
 
 @router.get("/collections", response_model=CollectionListResponse)
-def list_collections(client: str | None = None, db: Session = Depends(get_db)):
-    stmt = select(KnowledgeBase)
+def list_collections(client: str | None = None, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    stmt = scope(select(KnowledgeBase), KnowledgeBase, ctx)
     if client:
         stmt = stmt.where(KnowledgeBase.client == client)
     collections = db.scalars(stmt.order_by(KnowledgeBase.updated_at.desc())).all()
     return CollectionListResponse(collections=[_to_collection_out(db, c) for c in collections])
 
 
-@router.post("/collections", response_model=CollectionOut, status_code=201)
-def create_collection(payload: CollectionCreate, db: Session = Depends(get_db)):
-    collection = KnowledgeBase(name=payload.name, client=payload.client)
+@router.post("/collections", response_model=CollectionOut, status_code=201, dependencies=[Depends(require_item(ACTION_NEW_COLLECTION))])
+def create_collection(payload: CollectionCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    collection = stamp_new(ctx, KnowledgeBase(name=payload.name, client=payload.client))
     db.add(collection)
     db.commit()
     db.refresh(collection)
@@ -99,8 +106,8 @@ def create_collection(payload: CollectionCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/collections/{collection_id}", response_model=CollectionDetailOut)
-def get_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
-    collection = db.get(KnowledgeBase, collection_id)
+def get_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
@@ -114,9 +121,9 @@ def get_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
     return CollectionDetailOut(**base.model_dump(), documents=[_to_document_out(d) for d in docs])
 
 
-@router.delete("/collections/{collection_id}", status_code=204)
-def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
-    collection = db.get(KnowledgeBase, collection_id)
+@router.delete("/collections/{collection_id}", status_code=204, dependencies=[Depends(require_item(ACTION_DELETE_COLLECTION))])
+def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
@@ -134,14 +141,14 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
         # so a partial failure can't wipe more than the specific document it failed on.
         for doc in docs:
             try:
-                vector_store.delete_by_prefix(_chunk_id_prefix(doc.id), namespace=str(collection_id))
+                vector_store.delete_by_prefix(_chunk_id_prefix(doc.id), namespace=str(collection_id), tenant_id=ctx.tenant_id)
             except Exception:
                 logger.exception(
                     "Pinecone delete failed for document %s in collection %s — Postgres rows still removed",
                     doc.id,
                     collection_id,
                 )
-            storage.delete_kb_document(doc.storage_url)
+            storage.delete_kb_document(doc.storage_url, tenant_id=ctx.tenant_id)
         db.query(KnowledgeDocument).filter(KnowledgeDocument.id.in_([d.id for d in docs])).delete(synchronize_session=False)
     try:
         db.delete(collection)
@@ -153,8 +160,8 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db)):
     return None
 
 
-@router.post("/collections/{collection_id}/documents", response_model=DocumentOut, status_code=201)
-async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...), db: Session = Depends(get_db)):
+@router.post("/collections/{collection_id}/documents", response_model=DocumentOut, status_code=201, dependencies=[Depends(require_item(ACTION_UPLOAD_DOCUMENTS))])
+async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...), db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Real upload → extract → chunk → embed pipeline (synchronous — Phase 1 has no background
     job queue, so this request blocks until indexing finishes or fails). Pinecone embeds the text
     itself (llama-text-embed-v2, see vector_store.py).
@@ -162,7 +169,7 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
     A file that cannot be read (wrong type, damaged, scanned PDF, too big) is refused up front with a
     clear message and leaves no row behind. Only a failure of the search service itself leaves a
     "failed" row."""
-    collection = db.get(KnowledgeBase, collection_id)
+    collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
@@ -192,7 +199,7 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
     db.refresh(document)
 
     try:
-        document.storage_url = storage.save_kb_document(document.id, filename, data)
+        document.storage_url = storage.save_kb_document(document.id, filename, data, tenant_id=ctx.tenant_id)
     except Exception as exc:
         logger.exception("KB_UPLOAD_STORAGE_FAILED document=%s file=%s", document.id, filename)
         document.status = "failed"
@@ -225,7 +232,9 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
                 pinecone_records.append(record)
             # Namespaced per collection so one client's documents are never visible to a search
             # scoped to a different collection (see vector_store.py's namespace support).
-            await asyncio.to_thread(vector_store.upsert, pinecone_records, namespace=str(collection_id))
+            await asyncio.to_thread(
+                vector_store.upsert, pinecone_records, namespace=str(collection_id), tenant_id=ctx.tenant_id
+            )
 
         document.status = "indexed"
         db.commit()
@@ -239,32 +248,34 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
     return _to_document_out(document)
 
 
-@router.delete("/documents/{document_id}", status_code=204)
-def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db)):
-    document = db.get(KnowledgeDocument, document_id)
+@router.delete("/documents/{document_id}", status_code=204, dependencies=[Depends(require_item(ACTION_DELETE_DOCUMENTS))])
+def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    document = get_scoped(db, KnowledgeDocument, document_id, ctx)
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
 
     try:
-        vector_store.delete_by_prefix(_chunk_id_prefix(document_id), namespace=str(document.collection_id))
+        vector_store.delete_by_prefix(
+            _chunk_id_prefix(document_id), namespace=str(document.collection_id), tenant_id=ctx.tenant_id
+        )
     except Exception:
         logger.exception("Pinecone delete failed for document %s — Postgres rows still removed", document_id)
-    storage.delete_kb_document(document.storage_url)
+    storage.delete_kb_document(document.storage_url, tenant_id=ctx.tenant_id)
     db.delete(document)
     db.commit()
     return None
 
 
 @router.post("/collections/{collection_id}/retrieve", response_model=RetrievalResponse)
-def retrieve(collection_id: uuid.UUID, payload: RetrievalRequest, db: Session = Depends(get_db)):
+def retrieve(collection_id: uuid.UUID, payload: RetrievalRequest, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Real vector similarity search — replaces the old mockRetrieval() which returned the
     same 4 hardcoded chunks regardless of query."""
-    collection = db.get(KnowledgeBase, collection_id)
+    collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
     if not collection:
         raise HTTPException(status_code=404, detail="Collection not found")
 
     try:
-        results = search_collection(db, collection_id, payload.query, top_k=payload.top_k)
+        results = search_collection(db, collection_id, payload.query, top_k=payload.top_k, tenant_id=ctx.tenant_id)
     except Exception as exc:
         logger.exception("KB_RETRIEVE_FAILED collection=%s", collection_id)
         raise _store_error("search", exc) from exc

@@ -1,34 +1,46 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { TopBar } from "@/components/layout/top-bar";
 import { useT } from "@/lib/i18n/language-provider";
+import { useAccess } from "@/lib/auth/use-access";
 
-const subTabs = [
-  { label: "Agents", href: "/agent-studio/agents", key: "agentStudio.shell.tabs.agents" },
-  { label: "Tools", href: "/agent-studio/tools", key: "agentStudio.shell.tabs.tools" },
-  { label: "Knowledge Base", href: "/agent-studio/knowledge-base", key: "agentStudio.shell.tabs.knowledgeBase" },
-  { label: "Regression Tests", href: "/agent-studio/regression-tests", key: "agentStudio.shell.tabs.regressionTests" },
+// `sub` is the sub-page an Admin gives access to; a tab is shown only to someone who may open it.
+const allTabs = [
+  { label: "Agents", href: "/agent-studio/agents", key: "agentStudio.shell.tabs.agents", sub: "agent_studio.agents" },
+  { label: "Tools", href: "/agent-studio/tools", key: "agentStudio.shell.tabs.tools", sub: "agent_studio.tools" },
+  { label: "Knowledge Base", href: "/agent-studio/knowledge-base", key: "agentStudio.shell.tabs.knowledgeBase", sub: "agent_studio.knowledge_base" },
+  { label: "Regression Tests", href: "/agent-studio/regression-tests", key: "agentStudio.shell.tabs.regressionTests", sub: "agent_studio.regression_tests" },
 ];
 
 export function AgentStudioSubTabs() {
   const t = useT();
   const pathname = usePathname();
+  const { canView } = useAccess();
+  const subTabs = allTabs.filter((tab) => canView(tab.sub));
   const activeIdx = subTabs.findIndex((tab) => pathname?.startsWith(tab.href));
-  const activeHref = activeIdx === -1 ? subTabs[0].href : subTabs[activeIdx].href;
+  const activeHref = activeIdx === -1 ? subTabs[0]?.href : subTabs[activeIdx].href;
+
+  // On a phone the tabs sit in one row you can swipe; keep the open tab in view.
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    rowRef.current?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [activeHref]);
 
   return (
-    <div className="flex w-full flex-wrap items-center gap-2">
+    <div ref={rowRef} className="scrollbar-none flex w-full items-center gap-2 max-sm:-mx-1 max-sm:overflow-x-auto max-sm:px-1 max-sm:pb-1 sm:flex-wrap">
       {subTabs.map((tab) => {
         const active = tab.href === activeHref;
         return (
           <Link
             key={tab.href}
             href={tab.href}
+            aria-current={active ? "page" : undefined}
             className={cn(
-              "flex h-10 items-center justify-center whitespace-nowrap rounded-xl border px-4 text-[13.5px] transition-all duration-200 ease-soft",
+              "flex h-10 shrink-0 items-center justify-center whitespace-nowrap sm:shrink rounded-xl border px-4 max-sm:px-3.5 text-[13.5px] transition-all duration-200 ease-soft",
               active
                 ? "border-white/35 bg-gradient-accent font-semibold text-white shadow-[0_10px_22px_rgba(41,123,85,0.32)]"
                 : "border-white bg-white/70 font-medium text-ink shadow-[0_4px_12px_rgba(41,123,85,0.07)] hover:-translate-y-px hover:bg-white"
@@ -74,7 +86,7 @@ export function ToolbarRow({
   return (
     <div
       className={cn(
-        "flex shrink-0 flex-wrap items-center gap-3 border-b border-white/60 bg-white/25 px-6 py-3",
+        "flex shrink-0 flex-wrap items-center gap-3 border-b border-white/60 bg-white/25 px-6 py-3 max-sm:px-4",
         className
       )}
     >
@@ -157,7 +169,7 @@ export function TealButton({
       disabled={disabled}
       title={title}
       className={cn(
-        "flex items-center gap-2 bg-accent-violet-50 px-4 py-2 text-sm font-medium text-accent-violet-700 shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-95 active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]",
+        "flex items-center gap-2 bg-accent-violet-50 px-4 py-2 text-sm font-medium max-sm:min-h-10 text-accent-violet-700 shadow-neu-raised-sm transition-all duration-200 ease-soft hover:brightness-95 active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]",
         className
       )}
     >

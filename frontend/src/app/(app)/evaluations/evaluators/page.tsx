@@ -17,6 +17,7 @@ import {
   type EvaluationCriterion,
 } from "@/features/evaluations/api/evaluators";
 import { PageLoader } from "@/components/ui/loader";
+import { EditOnly, ReadOnlyScope } from "@/lib/auth/use-access";
 
 function newCriterion(): EvaluationCriterion {
   return { id: "", name: "", description: "" };
@@ -82,14 +83,16 @@ export default function EvaluatorsPage() {
       />
 
       <ToolbarRow>
-        <div className="ml-auto">
-          <BlueButton onClick={openNew}>
-            <Plus size={15} /> {t("evaluations.evaluators.new", "New Evaluator")}
-          </BlueButton>
-        </div>
+        <EditOnly sub="evaluations.evaluators">
+          <div className="ml-auto">
+            <BlueButton onClick={openNew}>
+              <Plus size={15} /> {t("evaluations.evaluators.new", "New Evaluator")}
+            </BlueButton>
+          </div>
+        </EditOnly>
       </ToolbarRow>
 
-      <ContentRegion className="p-6">
+      <ContentRegion className="p-4 sm:p-6">
         {loading ? (
           <PageLoader label={t("common.loading", "Loading…")} />
         ) : evaluators.length === 0 ? (
@@ -105,15 +108,17 @@ export default function EvaluatorsPage() {
               <GlassCard key={e.id} className="flex cursor-pointer flex-col gap-3 p-5" onClick={() => openEdit(e)}>
                 <div className="flex items-start justify-between gap-2">
                   <p className="truncate font-display text-base font-bold text-ink">{e.name}</p>
-                  <button
-                    onClick={(ev) => {
-                      ev.stopPropagation();
-                      handleDelete(e.id);
-                    }}
-                    className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text"
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                  <EditOnly sub="evaluations.evaluators">
+                    <button
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        handleDelete(e.id);
+                      }}
+                      className="flex shrink-0 items-center justify-center rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text max-sm:-m-2 max-sm:h-11 max-sm:w-11"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </EditOnly>
                 </div>
                 <p className="text-sm text-ink-muted">
                   {e.criteria.length} {t("evaluations.evaluators.criteria", "criteria")}
@@ -139,16 +144,19 @@ export default function EvaluatorsPage() {
           <>
             <button
               onClick={() => setEditing(null)}
-              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink"
+              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink max-sm:py-2.5"
             >
               {t("common.cancel", "Cancel")}
             </button>
-            <BlueButton disabled={!canSave || saving} onClick={handleSave}>
-              {saving ? t("common.saving", "Saving...") : t("common.save", "Save")}
-            </BlueButton>
+            <EditOnly sub="evaluations.evaluators">
+              <BlueButton disabled={!canSave || saving} onClick={handleSave}>
+                {saving ? t("common.saving", "Saving...") : t("common.save", "Save")}
+              </BlueButton>
+            </EditOnly>
           </>
         }
       >
+        <ReadOnlyScope sub="evaluations.evaluators">
         <div className="flex flex-col gap-5">
           <Field label={t("evaluations.evaluators.name", "Evaluator Name")}>
             <input
@@ -190,6 +198,7 @@ export default function EvaluatorsPage() {
             )}
           />
         </div>
+        </ReadOnlyScope>
       </Modal>
     </>
   );

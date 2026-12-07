@@ -140,11 +140,11 @@ export function BasicSettingsTab({
     // fills the free height when there is room, and it keeps a usable minimum height, with space below, when there is not.
     <div className="bs-split flex min-h-full flex-col gap-3 p-4 pb-10">
       {/* Heading row: the title and its description. */}
-      <div className="flex shrink-0 items-center gap-4">
+      <div className="flex shrink-0 items-center gap-4 max-sm:flex-wrap max-sm:gap-y-1">
         <h3 className="whitespace-nowrap text-[20px] font-bold tracking-[-0.015em] text-accent-violet-600">
           {t("agentStudio.builder.tabs.basicSettings.sectionTitle", "Basic Settings")}
         </h3>
-        <p className="min-w-0 truncate text-[13px] text-[#3d564a]">
+        <p className="min-w-0 truncate text-[13px] text-[#3d564a] max-sm:basis-full max-sm:whitespace-normal">
           {t(
             "agentStudio.builder.tabs.basicSettings.description",
             "Configure the fundamental settings for your agent including name, status, and main prompt."
@@ -154,9 +154,9 @@ export function BasicSettingsTab({
 
       {/* Tool bar: Primary Language, the Main Prompt label with its formatting tools, and the character count, with dividers between them.
           One row when the panel is wide (see .bs-sep and .bs-tools in globals.css), wrapping onto more rows when it is not. */}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-white bg-white/60 px-5 py-2.5 shadow-[0_6px_16px_rgba(41,123,85,0.06)]">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-white bg-white/60 px-5 py-2.5 max-sm:px-3.5 shadow-[0_6px_16px_rgba(41,123,85,0.06)]">
         <label
-          className="flex items-center gap-3"
+          className="flex items-center gap-3 max-sm:w-full"
           title={t(
             "agentStudio.builder.tabs.basicSettings.primaryLanguageHint",
             "The language this agent primarily speaks. Used to filter dashboard reporting by language."
@@ -165,7 +165,7 @@ export function BasicSettingsTab({
           <span className="whitespace-nowrap text-[13px] font-bold text-ink">
             {t("agentStudio.builder.tabs.basicSettings.primaryLanguage", "Primary Language")}
           </span>
-          <span className="block w-[9.5rem]">
+          <span className="block w-[9.5rem] max-sm:min-w-0 max-sm:flex-1">
             {/* The browser's own list can't be limited in height, so this is the app's dropdown: a fixed-height list that scrolls inside itself,
                 drawn dark grey like the system menu it replaces. */}
             <FormSelect
@@ -198,7 +198,7 @@ export function BasicSettingsTab({
               aria-label={title}
               onMouseDown={(e) => e.preventDefault()} // keep the textarea selection alive
               onClick={() => applyMarkdown(action)}
-              className="bs-tool flex h-[30px] items-center justify-center rounded-lg text-[#345746] transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-500"
+              className="bs-tool flex h-[30px] items-center justify-center rounded-lg max-sm:h-10 max-sm:w-10 text-[#345746] transition-colors hover:bg-accent-violet-500/10 hover:text-accent-violet-500"
             >
               <Icon size={17} />
             </button>

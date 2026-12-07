@@ -14,10 +14,11 @@ from app.database import SessionLocal
 from app.models.agent import Agent
 from app.models.call import Call
 from app.models.scheduled_call import ScheduledCall
-from app.services import livekit_dispatch
+from app.services import dial_gateway, livekit_dispatch
 from app.services.integration_events import emit_call_ended
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot, within_outbound_window
 from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
+from app.tenant_guard import bind_session, unbind_session
 
 logger = logging.getLogger("scheduler")
 
@@ -41,6 +42,9 @@ def _place_due_calls() -> None:
         skipped: set = set()
 
         while True:
+            # One session works through the due rows of EVERY tenant. Forget the previous row's tenant before looking at the
+            # next one (the capacity check below counts the whole platform), then bind to the tenant of the row picked.
+            unbind_session(db)
             # reserve_call_slot() takes a Postgres advisory lock around the capacity check —
             # see call_guard.py. Every iteration re-checks capacity, since a slot may have freed
             # (or another entry point may have taken one) since the last iteration.
@@ -58,6 +62,9 @@ def _place_due_calls() -> None:
             if sc is None:
                 db.rollback()  # release the reservation's lock — nothing due to dial with it
                 break
+            # From here on everything this row touches is read from, and created in, ITS tenant (the Call row, its contact,
+            # the agent's phone numbers, the integration events); see app/tenant_guard.py.
+            bind_session(db, sc.tenant_id)
 
             # Left `pending` rather than failed, so the call goes out on the first poll after
             # the agent's window opens instead of needing to be rescheduled by hand.
@@ -87,9 +94,23 @@ def _place_due_calls() -> None:
             # Create the Call row before placing the call so its id can be embedded in the
             # LiveKit room name (call-{call.id}) — that's how the dispatched worker job later
             # resolves which Agent (prompt/voice/LLM/STT config) is attached to this specific call.
+            # Dial gateway (app/services/dial_gateway.py): a number that must not be called is refused here, before a
+            # Call row or a call slot is used. The row is marked failed (not left pending), because retrying it every
+            # tick would never make the number callable. Committing releases the reservation's lock.
+            try:
+                ticket = dial_gateway.authorize(db, tenant_id=sc.tenant_id, phone=sc.phone, origin="scheduler")
+            except dial_gateway.DialRefused as e:
+                sc.status = "failed"
+                sc.error = e.message
+                db.commit()
+                logger.warning("[scheduled_call=%s] DIAL_GATEWAY_REFUSED reason=%s", sc.id, e.reason)
+                continue
+
             call = Call(
+                tenant_id=sc.tenant_id,
                 contact_id=sc.contact_id,
                 agent_id=sc.agent_id,
+                placed_by_user_id=sc.scheduled_by_user_id,  # the person who scheduled it (None for older rows and API-key calls)
                 direction="outbound",
                 started_at=now,
                 disposition="in_progress",
@@ -111,6 +132,7 @@ def _place_due_calls() -> None:
                 result = livekit_dispatch.place_call_sync(
                     to=sc.phone,
                     call_id=call.id,
+                    ticket=ticket,
                     from_number=from_number,
                     trunk_id=resolve_outbound_trunk_id(db, from_number),
                 )
@@ -137,6 +159,7 @@ def _place_due_calls() -> None:
                 break  # no point checking for another slot — we already know none are free
             time.sleep(CPS_SPACING_SECONDS)
     finally:
+        unbind_session(db)
         db.close()
 
 

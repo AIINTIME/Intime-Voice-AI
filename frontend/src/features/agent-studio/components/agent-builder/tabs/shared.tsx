@@ -143,11 +143,11 @@ export function SliderField({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <label className="text-xs font-bold uppercase tracking-[0.06em] text-[#345746]">
           {label}
         </label>
-        <span className="rounded-lg bg-accent-violet-500/10 px-2 py-0.5 text-xs font-bold text-accent-violet-600">
+        <span className="shrink-0 rounded-lg bg-accent-violet-500/10 px-2 py-0.5 text-xs font-bold text-accent-violet-600">
           {value}
           {unit}
         </span>
@@ -195,7 +195,7 @@ export function Toggle({
 /** `wide` panels (Voice & Models) fill the whole tab with the same 16px side gap as Basic Settings; the others stay a centred, narrower column. */
 export function TabPanel({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className={cn("flex w-full flex-col gap-5 py-[18px]", wide ? "px-4" : "mx-auto max-w-[940px] px-[22px]")}>
+    <div className={cn("flex w-full flex-col gap-5 py-[18px]", wide ? "px-4" : "mx-auto max-w-[940px] px-[22px] max-sm:px-3.5")}>
       {children}
     </div>
   );
@@ -394,7 +394,7 @@ export function Collapsible({
             setOpen((o) => !o);
             if (!open && cardRef.current) keepCardInView(cardRef.current); // opening: bring the whole card into view
           }}
-          className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-bold uppercase tracking-[0.06em] text-[#345746]"
+          className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-bold uppercase tracking-[0.06em] text-[#345746] max-sm:min-h-11"
         >
           <span className="flex items-baseline gap-2">
             {label}
@@ -717,7 +717,7 @@ export function KeyValueRows({
         <button
           type="button"
           onClick={() => onChange([...rows, { key: "", value: "" }])}
-          className="flex items-center gap-1 text-xs font-medium text-accent-violet-600 hover:underline"
+          className="flex items-center gap-1 text-xs font-medium text-accent-violet-600 hover:underline max-sm:min-h-10"
         >
           <Plus size={12} /> {addLabel}
         </button>
@@ -727,7 +727,7 @@ export function KeyValueRows({
       ) : (
         <div ref={listRef} className={cn("flex flex-col gap-2", maxRowsClassName && cn("scrollbar-thin -m-1 overflow-y-auto p-1", maxRowsClassName))}>
         {rows.map((row, i) => (
-          <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2">
+          <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 max-sm:grid-cols-[minmax(0,1fr)_auto]">
             <input
               value={row.key}
               placeholder="Name"
@@ -743,7 +743,7 @@ export function KeyValueRows({
             <button
               type="button"
               onClick={() => onChange(rows.filter((_, j) => j !== i))}
-              className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text"
+              className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text max-sm:flex max-sm:items-center max-sm:justify-center max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1 max-sm:h-10 max-sm:w-10 max-sm:p-0"
             >
               <Trash2 size={13} />
             </button>
@@ -801,7 +801,7 @@ export function RepeatableList<T>({
               <button
                 type="button"
                 onClick={() => onChange(items.filter((_, i) => i !== index))}
-                className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text"
+                className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text max-sm:flex max-sm:items-center max-sm:justify-center max-sm:h-10 max-sm:w-10 max-sm:p-0"
               >
                 <Trash2 size={13} />
               </button>

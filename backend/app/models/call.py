@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.models.tenant import TenantMixin
 
 
-class Call(Base):
+class Call(TenantMixin, Base):
     __tablename__ = "calls"
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -28,6 +29,11 @@ class Call(Base):
     # stats, the Call Log tab and webhook payloads can filter by campaign. No ON DELETE needed beyond SET NULL.
     campaign_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("campaigns.id", ondelete="SET NULL"), nullable=True, index=True)
     campaign_contact_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("campaign_contacts.id", ondelete="SET NULL"), nullable=True)
+    # The logged-in person who placed this outbound call (a manual call, a Bulk Call, a campaign's creator, or whoever scheduled it).
+    # Empty for inbound calls, for API-key calls and for rows from before this column. Read by the voice worker to say who a call's
+    # stored usage belongs to (call_usage.user_id). Not named created_by_user_id on purpose: that name is reserved for the
+    # assignable root tables and changes who may see a record.
+    placed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     direction: Mapped[str] = mapped_column(String, nullable=False)  # "inbound" | "outbound"
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -36,11 +42,16 @@ class Call(Base):
     breach_tags: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=False)
     # Despite the name, this holds the S3 OBJECT KEY the recording is stored at
     # (app/services/s3_storage.py::recording_object_key), not a directly playable URL — the
-    # bucket is private (real recordings are sensitive candidate/customer audio), so
-    # app/routers/calls.py generates a fresh, short-lived presigned URL from this key on every
-    # request instead. Column name kept as-is (not renamed) since this is the exact field the
+    # bucket is private (real recordings are sensitive candidate/customer audio). This app's own
+    # frontend never gets any S3 URL from this key, presigned or otherwise (2026-11-24) — instead
+    # app/routers/calls.py::get_call_recording streams the object through this backend on every
+    # request (CallOut.recording_url is that route's own path, not derived from this key
+    # directly). Column name kept as-is (not renamed) since this is the exact field the
     # pre-LiveKit "custom" engine used for a real playable URL, and every existing consumer
-    # (dashboard, exports) already expects this name.
+    # (dashboard, exports) already expects this name. The public /api/v1 API and webhook
+    # deliveries (app/services/public_data.py, integration_events.py) are a different trust
+    # boundary — those genuinely external consumers still get a short-lived presigned URL from
+    # this key directly, since they can't carry this app's own session auth.
     recording_url: Mapped[str | None] = mapped_column(String, nullable=True)
     # Vobiz's own call identifier (place_call()'s response, e.g. request_uuid) — needed to hang
     # up a call programmatically via DELETE /Account/{auth_id}/Call/{call_uuid}/ (see

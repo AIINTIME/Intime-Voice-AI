@@ -33,10 +33,11 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.models.campaign import Campaign, CampaignContact
 from app.models.contact import Contact
-from app.services import call_context, campaign_csv, livekit_dispatch
+from app.services import call_context, campaign_csv, contact_pii, dial_gateway, livekit_dispatch
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot, within_outbound_window
 from app.services.integration_events import emit_call_ended
 from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
+from app.tenant_guard import bind_session, unbind_session
 
 logger = logging.getLogger("campaign_runner")
 
@@ -129,8 +130,15 @@ def can_transition(status: str, action: str) -> bool:
 # --------------------------------------------------------------------------------------------
 
 
-def audience_query(client: str | None, tags: list[str]):
+def audience_query(client: str | None, tags: list[str], visible_to=None):
+    """The contacts a campaign would dial. `visible_to` is the signed-in caller's tenancy Context when a person starts or
+    previews a campaign from the app: a User then only reaches the contacts they may see (an Admin: the whole tenant).
+    The background runner passes nothing and works on the campaign's own saved list, as before."""
     stmt = select(Contact).where(Contact.deleted_at.is_(None))
+    if visible_to is not None:
+        from app.services.tenancy import scope  # local import: tenancy pulls in the login service
+
+        stmt = scope(stmt, Contact, visible_to)
     if client:
         stmt = stmt.where(Contact.client == client)
     if tags:
@@ -140,7 +148,7 @@ def audience_query(client: str | None, tags: list[str]):
 
 def classify_contact(contact: Contact, *, skip_dnd: bool, require_consent: bool) -> str | None:
     """None = dialable, otherwise the reason it is skipped."""
-    if not (contact.phone or "").strip():
+    if not (contact_pii.plain_phone(contact) or "").strip():
         return "no_phone"
     if skip_dnd and contact.dnd_status == "flagged":
         return "dnd"
@@ -149,12 +157,12 @@ def classify_contact(contact: Contact, *, skip_dnd: bool, require_consent: bool)
     return None
 
 
-def preview_audience(db: Session, *, client: str | None, tags: list[str], skip_dnd: bool, require_consent: bool) -> dict:
+def preview_audience(db: Session, *, client: str | None, tags: list[str], skip_dnd: bool, require_consent: bool, visible_to=None) -> dict:
     seen: set[str] = set()
     out = {"matching": 0, "dialable": 0, "duplicates": 0, "skipped": {"dnd": 0, "no_consent": 0, "no_phone": 0}}
-    for contact in db.scalars(audience_query(client, tags)).all():
+    for contact in db.scalars(audience_query(client, tags, visible_to)).all():
         out["matching"] += 1
-        phone = (contact.phone or "").strip()
+        phone = (contact_pii.plain_phone(contact) or "").strip()
         if phone and phone in seen:
             out["duplicates"] += 1
             continue
@@ -168,15 +176,15 @@ def preview_audience(db: Session, *, client: str | None, tags: list[str], skip_d
     return out
 
 
-def build_contacts(db: Session, c: Campaign) -> int:
+def build_contacts(db: Session, c: Campaign, visible_to=None) -> int:
     """Snapshots the audience into campaign_contacts (deduplicated by phone). Skipped contacts are kept, with
     the reason, so the compliance work is visible. Returns how many are dialable."""
     now = _now()
     seen: set[str] = set()
     dialable = 0
     position = 0
-    for contact in db.scalars(audience_query(c.client, list(c.audience_tags or []))).all():
-        phone = (contact.phone or "").strip()
+    for contact in db.scalars(audience_query(c.client, list(c.audience_tags or []), visible_to)).all():
+        phone = (contact_pii.plain_phone(contact) or "").strip()
         if phone and phone in seen:
             continue
         position += 1
@@ -188,7 +196,7 @@ def build_contacts(db: Session, c: Campaign) -> int:
                 campaign_id=c.id,
                 contact_id=contact.id,
                 phone=phone or f"missing-{contact.id}",
-                name=contact.name or "",
+                name=contact_pii.plain_name(contact) or "",
                 status="skipped" if reason else "pending",
                 skip_reason=reason,
                 # Due immediately, and a microsecond per row keeps the dial order equal to the list order (the engine dials by
@@ -243,7 +251,7 @@ def import_csv_rows(db: Session, c: Campaign, rows: list[dict], country: str) ->
 # --------------------------------------------------------------------------------------------
 
 
-def launch(db: Session, c: Campaign, *, start_at: datetime | None) -> None:
+def launch(db: Session, c: Campaign, *, start_at: datetime | None, visible_to=None) -> None:
     """draft -> running (now) or scheduled (start_at in the future). Builds the contact snapshot."""
     if not can_transition(c.status, "start"):
         raise CampaignError(f"A {c.status} campaign can't be started.")
@@ -262,7 +270,7 @@ def launch(db: Session, c: Campaign, *, start_at: datetime | None) -> None:
     else:
         if has_list:
             raise CampaignError("This campaign already has its contact list.")
-        if build_contacts(db, c) == 0:
+        if build_contacts(db, c, visible_to) == 0:
             db.rollback()
             raise CampaignError("No dialable contacts match this audience (check the client/tags, DND and consent settings).")
     now = _now()
@@ -422,11 +430,29 @@ def dial_for_campaign(db: Session, c: Campaign, now: datetime) -> int:
                 db.commit()
                 continue
 
+        # Dial gateway (app/services/dial_gateway.py): the one checkpoint before the carrier. It covers numbers that are on
+        # the do-not-call list but are not a saved contact, and a contact deleted after being flagged. Checked before a Call
+        # row is created. A refused number is skipped as "dnd" and the slot is released by the commit.
+        try:
+            ticket = dial_gateway.authorize(db, tenant_id=c.tenant_id, phone=cc.phone, origin="campaign")
+        except dial_gateway.DialRefused as e:
+            logger.warning("[campaign=%s] DIAL_GATEWAY_REFUSED reason=%s", c.id, e.reason)
+            if e.reason == dial_gateway.REASON_ERROR:
+                # The check itself broke (not this person's fault): try this contact again in a minute instead of
+                # skipping them for good, and do not pick the same row again in this pass.
+                cc.next_attempt_at = _now() + timedelta(minutes=1)
+            else:
+                _skip(cc, "dnd")
+            db.commit()
+            continue
+
         call = Call(
+            tenant_id=c.tenant_id,
             contact_id=cc.contact_id,
             agent_id=agent.id,
             campaign_id=c.id,
             campaign_contact_id=cc.id,
+            placed_by_user_id=c.created_by_user_id,  # the campaign's creator (None for an old campaign or a deleted user)
             direction="outbound",
             started_at=now,
             disposition="in_progress",
@@ -442,7 +468,11 @@ def dial_for_campaign(db: Session, c: Campaign, now: datetime) -> int:
 
         try:
             result = livekit_dispatch.place_call_sync(
-                to=cc.phone, call_id=call.id, from_number=from_number, trunk_id=resolve_outbound_trunk_id(db, from_number)
+                to=cc.phone,
+                call_id=call.id,
+                ticket=ticket,
+                from_number=from_number,
+                trunk_id=resolve_outbound_trunk_id(db, from_number),
             )
         except livekit_dispatch.LiveKitNotConfigured as e:
             # A setup problem, not this contact's fault: undo the attempt and pause so the list isn't burned.
@@ -492,10 +522,15 @@ def tick(only: set[uuid.UUID] | None = None) -> dict:
             running = running.where(Campaign.id.in_(only))
         for c in db.scalars(running).all():
             try:
+                # Each campaign is dialed inside ITS tenant: its contacts, its agent's numbers, its Do-Not-Disturb list and the
+                # Call rows it creates never mix with another tenant's (app/tenant_guard.py).
+                bind_session(db, c.tenant_id)
                 dialed += dial_for_campaign(db, c, now)
             except Exception:
                 db.rollback()
                 logger.exception("[campaign=%s] CAMPAIGN_TICK_FAILED", c.id)  # one bad campaign never stalls the others
+            finally:
+                unbind_session(db)
         completed = complete_finished(db, _now(), only)
         return {"reconciled": reconciled, "activated": activated, "dialed": dialed, "completed": completed}
     finally:

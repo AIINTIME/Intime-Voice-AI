@@ -26,7 +26,7 @@ export interface CreateScenarioInput {
 }
 
 export function listScenarios(agentId: string) {
-  return apiRequest<{ scenarios: RegressionScenarioRecord[] }>(`/api/regression/scenarios?agentId=${agentId}`);
+  return apiRequest<{ scenarios: RegressionScenarioRecord[] }>(`/api/regression/scenarios?agent_id=${encodeURIComponent(agentId)}`);
 }
 
 export function createScenario(input: CreateScenarioInput) {

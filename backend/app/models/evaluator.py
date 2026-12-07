@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.tenant import CreatedByMixin, TenantMixin
 
 
-class Evaluator(Base):
+class Evaluator(TenantMixin, CreatedByMixin, Base):
     """A reusable quality rubric — a named list of pass/fail criteria an agent's real calls get
     graded against. `criteria` is a JSON array of {id, name, description}, same "JSON array on
     one row" convention as every other structured-list field in this schema

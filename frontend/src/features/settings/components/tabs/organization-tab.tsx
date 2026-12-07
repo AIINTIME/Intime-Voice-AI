@@ -7,6 +7,7 @@ import { FormField, TextInput } from "@/features/settings/components/form-field"
 import { SettingsSection, SaveButton } from "@/features/settings/components/settings-section";
 import { useSettings } from "@/features/settings/context/settings-context";
 import type { IndustryType, OrgStatus } from "@mock/settings/settings";
+import { useAuth } from "@/lib/auth/auth-context";
 import { useT } from "@/lib/i18n/language-provider";
 
 const statusVariant: Record<OrgStatus, "success" | "warning" | "neutral"> = {
@@ -18,8 +19,11 @@ const statusVariant: Record<OrgStatus, "success" | "warning" | "neutral"> = {
 export function OrganizationTab() {
   const t = useT();
   const { activeOrg, setActiveOrgIndustry } = useSettings();
+  // The organization the person actually belongs to. Only an active organization can sign in, so its status is Active.
+  const { user } = useAuth();
+  const orgName = user?.tenant.name ?? activeOrg.name;
 
-  const [name, setName] = useState(activeOrg.name);
+  const [name, setName] = useState(orgName);
   const [industry, setIndustry] = useState<string>(activeOrg.industryType ?? "");
   const [timezone, setTimezone] = useState(activeOrg.timezone);
   const [registrationNo, setRegistrationNo] = useState(activeOrg.registrationNo);
@@ -45,12 +49,12 @@ export function OrganizationTab() {
       bodyClassName="overflow-y-auto scrollbar-thin"
     >
       <div className="max-w-2xl">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-base shadow-neu-raised-sm">
             <Building2 size={26} className="text-ink-muted" />
           </div>
           <div>
-            <button className="flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink">
+            <button className="flex items-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink max-sm:min-h-10">
               <ImageUp size={15} /> {t("settings.organization.uploadLogo", "Upload logo")}
             </button>
             <p className="mt-1.5 text-[11px] text-ink-muted">
@@ -61,9 +65,9 @@ export function OrganizationTab() {
 
         <div className="mt-6 h-px bg-ink/10" />
 
-        <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5">
-          <FormField label={t("settings.organization.firmName", "Firm name")} className="col-span-2">
-            <TextInput value={name} onChange={setName} />
+        <div className="mt-6 grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+          <FormField label={t("settings.organization.firmName", "Firm name")} className="sm:col-span-2">
+            <TextInput value={name} onChange={setName} disabled />
           </FormField>
 
           <FormField label={t("settings.organization.registrationNo", "Firm registration no. (FRN)")}>
@@ -102,14 +106,14 @@ export function OrganizationTab() {
 
           <FormField label={t("settings.organization.status", "Status")}>
             <div>
-              <StatusPill status={statusVariant[activeOrg.status]}>
-                {t(`settings.organization.statusValue.${activeOrg.status}`, activeOrg.status)}
+              <StatusPill status={statusVariant.active}>
+                {t("settings.organization.statusValue.active", "active")}
               </StatusPill>
             </div>
           </FormField>
         </div>
 
-        <div className="mt-6 flex items-center justify-end gap-3">
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
           {confirmation && (
             <span className="flex items-center gap-1.5 text-xs font-medium text-accent-deepblue-600">
               <CheckCircle2 size={14} />

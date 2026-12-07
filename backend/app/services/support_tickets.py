@@ -70,7 +70,8 @@ def check_attachment_type(filename: str) -> str:
 
 
 def record_event(db: Session, ticket: SupportTicket, actor: str, kind: str, from_value: str | None = None, to_value: str | None = None) -> None:
-    db.add(SupportTicketEvent(ticket_id=ticket.id, actor=actor or "System", kind=kind, from_value=from_value, to_value=to_value))
+    # tenant_id must equal the ticket's (the database refuses a mismatch); actor_type is written on purpose (contract rule 1).
+    db.add(SupportTicketEvent(ticket_id=ticket.id, tenant_id=ticket.tenant_id, actor=actor or "System", actor_type="tenant", kind=kind, from_value=from_value, to_value=to_value))
 
 
 def ticket_event_data(ticket: SupportTicket, **extra) -> dict:
@@ -98,7 +99,7 @@ def ticket_event_data(ticket: SupportTicket, **extra) -> dict:
 
 
 def emit(db: Session, event_type: str, ticket: SupportTicket, **extra) -> None:
-    ie.emit_ticket_event(db, event_type, ticket_event_data(ticket, **extra))
+    ie.emit_ticket_event(db, event_type, ticket_event_data(ticket, **extra), ticket.tenant_id)
 
 
 def new_id() -> uuid.UUID:

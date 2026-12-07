@@ -71,13 +71,13 @@ export default function AuditLogsPage() {
             setReloads((n) => n + 1);
           }}
           title={t("evaluations.auditLogs.refresh", "Refresh")}
-          className="ml-auto rounded-lg p-2 text-ink-muted hover:bg-ink/5 hover:text-ink"
+          className="ml-auto rounded-lg p-2 text-ink-muted hover:bg-ink/5 hover:text-ink max-sm:p-3"
         >
           <RefreshCw size={16} />
         </button>
       </ToolbarRow>
 
-      <ContentRegion className="p-6">
+      <ContentRegion className="p-4 sm:p-6">
         {entries === null ? (
           <PageLoader label={t("common.loading", "Loading…")} />
         ) : error ? (
@@ -92,7 +92,23 @@ export default function AuditLogsPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm">
+          <>
+          <ul className="flex list-none flex-col gap-3 md:hidden">
+            {entries.map((e) => (
+              <li key={e.id} className="rounded-2xl border border-ink/10 bg-white/70 p-3.5 shadow-neu-raised-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="min-w-0 break-words text-sm font-semibold text-ink">{e.actorLabel}</p>
+                  <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold", STATUS_STYLES[e.status] ?? STATUS_STYLES.ok)}>{e.status}</span>
+                </div>
+                <p className="mt-1.5 break-all font-mono text-xs text-ink">{e.action}</p>
+                <p className="mt-1.5 text-xs text-ink-muted">
+                  {e.actorType === "mcp" ? "MCP" : "API key"} · {fmtDateTime(e.ts)}
+                </p>
+                {e.detail && <p className="mt-1 break-words text-xs text-ink-muted">{e.detail}</p>}
+              </li>
+            ))}
+          </ul>
+          <div className="overflow-hidden rounded-2xl border border-ink/10 bg-white/70 shadow-neu-raised-sm max-md:hidden">
             <table className="w-full table-fixed border-collapse text-sm">
               <thead>
                 <tr className="text-left text-xs font-semibold uppercase tracking-wide text-ink-muted [&>th]:bg-[#F0F3F2] [&>th]:px-4 [&>th]:py-3">
@@ -126,6 +142,7 @@ export default function AuditLogsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </ContentRegion>
     </>

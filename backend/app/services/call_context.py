@@ -14,6 +14,8 @@ Pure functions only (no DB / LiveKit imports) so they are cheap to test.
 """
 
 import re
+
+from app.services import contact_pii
 from typing import Any
 
 BUILTIN_KEYS = ("candidate_name", "candidate_email", "caller_number")
@@ -84,8 +86,8 @@ def context_for_call(contact: Any, call: Any) -> dict[str, str]:
     """Context from a linked Contact when there is one, else from the Call's ad-hoc row data. Either argument may be None."""
     if contact is not None:
         return build_call_context(
-            name=contact.name, phone=contact.phone, email=getattr(contact, "email", None),
-            custom=getattr(contact, "custom_fields", None),
+            name=contact_pii.plain_name(contact), phone=contact_pii.plain_phone(contact),
+            email=contact_pii.plain_email(contact), custom=getattr(contact, "custom_fields", None),
         )
     if call is None:
         return {}

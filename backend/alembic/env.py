@@ -15,6 +15,20 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
+# Tables written by other services on this database: never modelled here, never dropped by autogenerate.
+EXTERNAL_TABLE_PREFIXES = ("hh_", "sa_")
+
+
+def include_object(obj, name, type_, reflected, compare_to):
+    """Keep `alembic revision --autogenerate` away from tables this app does not own. The hh_* tables (lead and
+    demo funnel) are written by a separate service and have no model here, so without this filter autogenerate
+    would propose dropping them. The same goes for the sa_* tables (Super Admin sessions and support tickets): they are
+    owned by the Super Admin backend, whose two migrations (b5e2a8c1d647, b6f3a9d2e758) are kept here, unchanged, only so
+    the one shared alembic_version chain stays linear."""
+    if type_ == "table" and reflected and name.startswith(EXTERNAL_TABLE_PREFIXES):
+        return False
+    return True
+
 
 def run_migrations_offline() -> None:
     url = config.get_main_option("sqlalchemy.url")
@@ -23,6 +37,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        include_object=include_object,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -35,7 +50,7 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
+        context.configure(connection=connection, target_metadata=target_metadata, include_object=include_object)
         with context.begin_transaction():
             context.run_migrations()
 

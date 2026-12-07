@@ -137,7 +137,7 @@ export function EngineTab({
           </Field>
 
           {isDynamic ? (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <NumberField
                 label={t("agentStudio.builder.tabs.engine.endpointingMinSec", "Min Delay (seconds)")}
                 value={msToSec(agent.endpointingMinMs)}
@@ -194,7 +194,7 @@ export function EngineTab({
             )}
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <NumberField
               label={t("agentStudio.builder.tabs.engine.interruptionMinDuration", "Min Duration (seconds)")}
               value={agent.interruptionMinDurationSec}

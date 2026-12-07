@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Bell, Bot, Check, ChevronDown, Command, Globe, Search, Sparkles, UserRound } from "lucide-react";
+import { AlertTriangle, Bell, Bot, Check, ChevronDown, Command, Globe, Menu, Search, Sparkles, UserRound, X } from "lucide-react";
 import { AccountMenu } from "@/components/layout/account-menu";
+import { useMobileNav } from "@/components/layout/mobile-nav";
 import { languageOptions, localeLabels } from "@/lib/i18n/config";
 import { useLanguage } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth/auth-context";
+import { canOpenPage } from "@/lib/auth/roles";
 import { listAgents, type AgentRecord } from "@/features/agent-studio/api/agents";
 import { listContacts } from "@/features/calls/api/contacts";
 import type { Contact } from "@/features/calls/api/contacts";
@@ -16,7 +19,7 @@ const NOTIFICATIONS_SINCE_KEY = "intime-notifications-since";
 const POLL_INTERVAL_MS = 30_000;
 
 const pillBtn =
-  "glass-pill flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-[14px] px-3.5 text-[13px] text-[#345746] transition-shadow hover:shadow-neu-raised";
+  "glass-pill flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-[14px] px-3.5 text-[13px] text-[#345746] transition-shadow hover:shadow-neu-raised max-sm:w-10 max-sm:justify-center max-sm:px-0";
 const iconBtn =
   "relative flex h-10 w-10 items-center justify-center rounded-[14px] text-[#345746] transition-all hover:bg-white/65 active:scale-95";
 
@@ -43,8 +46,8 @@ function LanguageMenu() {
     <div className="relative" ref={ref}>
       <button type="button" className={pillBtn} aria-label="Language" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Globe size={18} />
-        <span className="text-[13.5px] font-medium text-ink">{localeLabels[locale].replace(/\s*\(.*\)$/, "")}</span>
-        <ChevronDown size={14} />
+        <span className="text-[13.5px] font-medium text-ink max-sm:hidden">{localeLabels[locale].replace(/\s*\(.*\)$/, "")}</span>
+        <ChevronDown size={14} className="max-sm:hidden" />
       </button>
       {open && (
         <ul className="absolute right-0 top-full z-50 mt-1.5 min-w-[180px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl" role="menu">
@@ -72,14 +75,21 @@ function LanguageMenu() {
 
 type SearchResults = { agents: AgentRecord[]; contacts: Contact[] };
 
-function GlobalSearch() {
+function GlobalSearch({ className, autoFocus = false }: { className?: string; autoFocus?: boolean }) {
   const router = useRouter();
+  const { user } = useAuth();
+  const canSearchContacts = canOpenPage(user, "contacts"); // a User without the Contacts page is not offered contact results
   const searchRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResults>({ agents: [], contacts: [] });
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+
+  // On phones the search row opens from an icon; put the cursor in it.
+  useEffect(() => {
+    if (autoFocus) searchRef.current?.focus();
+  }, [autoFocus]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -114,14 +124,16 @@ function GlobalSearch() {
     const timer = setTimeout(() => {
       Promise.all([
         listAgents({ search: trimmed, pageSize: 5 }).catch(() => ({ agents: [] as AgentRecord[] })),
-        listContacts({ search: trimmed, pageSize: 5 }).catch(() => ({ contacts: [] as Contact[] })),
+        canSearchContacts
+          ? listContacts({ search: trimmed, pageSize: 5 }).catch(() => ({ contacts: [] as Contact[] }))
+          : Promise.resolve({ contacts: [] as Contact[] }),
       ]).then(([a, c]) => {
         setResults({ agents: a.agents, contacts: c.contacts });
         setLoading(false);
       });
     }, 250);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, canSearchContacts]);
 
   const hasResults = results.agents.length > 0 || results.contacts.length > 0;
 
@@ -140,7 +152,7 @@ function GlobalSearch() {
   }
 
   return (
-    <div ref={boxRef} className="relative max-w-[480px] flex-1">
+    <div ref={boxRef} className={cn("relative max-w-[480px] flex-1", className)}>
       <label className="glass-pill flex h-10 items-center gap-2.5 rounded-[14px] px-3 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
         <Search size={17} />
         <input
@@ -162,7 +174,7 @@ function GlobalSearch() {
       </label>
 
       {open && query.trim().length >= 2 && (
-        <div className="absolute left-0 top-full z-50 mt-1.5 w-full min-w-[320px] rounded-[14px] border border-white bg-white/95 p-1.5 shadow-glass-lg backdrop-blur-2xl">
+        <div className="absolute left-0 top-full z-50 mt-1.5 w-full rounded-[14px] md:min-w-[320px] border border-white bg-white/95 p-1.5 shadow-glass-lg backdrop-blur-2xl">
           {loading && <p className="px-2.5 py-2 text-[12.5px] text-ink-muted">Searching…</p>}
           {!loading && !hasResults && <p className="px-2.5 py-2 text-[12.5px] text-ink-muted">No agents or contacts found.</p>}
           {!loading && results.agents.length > 0 && (
@@ -288,7 +300,7 @@ function NotificationMenu() {
       </button>
       {open && (
         <div
-          className="absolute right-0 top-full z-50 mt-1.5 w-[320px] rounded-[14px] border border-white bg-white/95 p-1.5 shadow-glass-lg backdrop-blur-2xl"
+          className="z-50 rounded-[14px] border border-white bg-white/95 p-1.5 shadow-glass-lg backdrop-blur-2xl max-sm:fixed max-sm:inset-x-2 max-sm:top-[62px] sm:absolute sm:right-0 sm:top-full sm:mt-1.5 sm:w-[320px]"
           role="menu"
         >
           <p className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-muted">Notifications</p>
@@ -318,11 +330,36 @@ function NotificationMenu() {
 }
 
 export function GlobalBar() {
-  return (
-    <div className="flex shrink-0 items-center justify-between gap-3 pb-2.5 pr-0.5">
-      <GlobalSearch />
+  const { open: navOpen, toggle } = useMobileNav();
+  // Under `md` the search is an icon that opens a full-width row under the bar, so the buttons are not squeezed.
+  const [searchOpen, setSearchOpen] = useState(false);
 
-      <div className="flex items-center gap-2.5">
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 pb-2 pr-0.5 sm:gap-x-3 sm:pb-2.5">
+      {/* Phone and tablet: opens the sidebar drawer */}
+      <button
+        type="button"
+        className="glass-pill flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-[#345746] active:scale-95 lg:hidden"
+        aria-label="Open menu"
+        aria-controls="app-sidebar"
+        aria-expanded={navOpen}
+        onClick={toggle}
+      >
+        <Menu size={20} />
+      </button>
+
+      <GlobalSearch className={cn("max-md:order-last max-md:max-w-none max-md:basis-full", searchOpen ? "" : "max-md:hidden")} autoFocus={searchOpen} />
+
+      <div className="ml-auto flex items-center gap-1.5 sm:gap-2.5">
+        <button
+          type="button"
+          className={cn(iconBtn, "md:hidden")}
+          aria-label={searchOpen ? "Close search" : "Search"}
+          aria-expanded={searchOpen}
+          onClick={() => setSearchOpen((o) => !o)}
+        >
+          {searchOpen ? <X size={19} /> : <Search size={19} />}
+        </button>
         <LanguageMenu />
         <NotificationMenu />
         <span className="hidden h-7 w-px bg-accent-violet-500/20 lg:block" aria-hidden="true" />

@@ -1,5 +1,5 @@
-/* Signed-in CTA: "Get Started" for super admins, "View profile" for other roles.
-   Opens the app dashboard, whose auth gate sends other roles to their profile page.
+/* Signed-in CTA: "Get Started" for anyone who can use the app (an Admin, or a User with pages switched on), else "View profile".
+   Opens the app dashboard, whose auth gate sends a User to the first page they may open, or to their profile page.
    "Log in" opens /login and "Sign up" /signup.
    1) Rewrites the links' href, so plain navigation, middle-click and "open in new tab" all work.
    2) Capture-phase click handler as a backstop, in case React re-renders the original href. */
@@ -25,8 +25,8 @@
     try {
       // this origin's saved login, or the shared "signed in" hint cookie when the app is on another host (see hi-hello-hosts.js)
       var a = window.hhAuth ? window.hhAuth() : null;
-      if (a) { authed = a.authed; if (a.role && a.role !== 'admin' && a.role !== 'super_admin') ctaLabel = 'View profile'; }
-      else { var raw = window.localStorage.getItem('intime-auth-session'); authed = !!raw; var session = raw && JSON.parse(raw); if (session && session.role && session.role !== 'admin' && session.role !== 'super_admin') ctaLabel = 'View profile'; }
+      if (a) { authed = a.authed; if (a.app === false || (a.app == null && a.role && a.role !== 'admin')) ctaLabel = 'View profile'; }
+      else { var raw = window.localStorage.getItem('intime-auth-session'); authed = !!raw; var session = raw && JSON.parse(raw); if (session && (session.app === false || (session.app == null && session.role && session.role !== 'admin'))) ctaLabel = 'View profile'; }
     } catch (e) {}
     document.documentElement.classList.toggle('hh-authed', authed);
     fixLinks();
