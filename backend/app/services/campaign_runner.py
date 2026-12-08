@@ -34,6 +34,7 @@ from app.models.call import Call
 from app.models.campaign import Campaign, CampaignContact
 from app.models.contact import Contact
 from app.services import call_context, campaign_csv, contact_pii, dial_gateway, livekit_dispatch
+from app.services import leads as leads_service
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot, within_outbound_window
 from app.services.integration_events import emit_call_ended
 from app.services.livekit_inbound import resolve_outbound_caller_number, resolve_outbound_trunk_id
@@ -62,7 +63,16 @@ def _now() -> datetime:
 
 
 def validate_settings(
-    *, window_days: list[str], window_start: str, window_end: str, tz: str, max_concurrency: int, max_attempts: int, retry_delay_minutes: int
+    *,
+    window_days: list[str],
+    window_start: str,
+    window_end: str,
+    tz: str,
+    max_concurrency: int,
+    max_attempts: int,
+    retry_delay_minutes: int,
+    follow_up_delay_hours: int = 24,
+    max_follow_ups: int = 2,
 ) -> None:
     """Raises CampaignError if the calling window / pacing / retry settings aren't acceptable. The hour limits
     (settings.campaign_earliest_hour / latest_hour) are enforced here AND again at dial time."""
@@ -85,6 +95,10 @@ def validate_settings(
         raise CampaignError("Attempts per contact must be between 1 and 5.")
     if not 1 <= retry_delay_minutes <= 1440:
         raise CampaignError("Retry delay must be between 1 minute and 24 hours.")
+    if not 1 <= follow_up_delay_hours <= 168:
+        raise CampaignError("Follow-up delay must be between 1 hour and 7 days.")
+    if not 1 <= max_follow_ups <= 5:
+        raise CampaignError("Follow-up calls per lead must be between 1 and 5.")
 
 
 def window_open(c: Campaign, now_utc: datetime) -> bool:
@@ -516,6 +530,13 @@ def tick(only: set[uuid.UUID] | None = None) -> dict:
         reap_stale_active_call(db)
         reconciled = reconcile_finished_calls(db, now, only)
         activated = activate_due_scheduled(db, now, only)
+        try:
+            # Leads due for an automatic follow-up go back in their campaign's queue (app/services/leads.py); the dial
+            # loop below then calls them under the usual window, consent, do-not-disturb and gateway rules.
+            leads_service.requeue_due_follow_ups(db, now, only)
+        except Exception:
+            db.rollback()
+            logger.exception("LEAD_FOLLOW_UP_PASS_FAILED")
         dialed = 0
         running = select(Campaign).where(Campaign.status == "running")
         if only is not None:

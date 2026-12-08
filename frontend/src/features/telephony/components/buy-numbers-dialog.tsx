@@ -84,6 +84,15 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Changing the carrier tab can remove the chosen country from the list: move to India, else the first one left.
+  function selectCarrier(key: string) {
+    setFilter(key);
+    const allowed = countries.filter((c) => key === "all" || !c.providers || c.providers.includes(key));
+    if (allowed.length && !allowed.some((c) => c.code === country)) {
+      setCountry((allowed.find((c) => c.code === "IN") ?? allowed[0]).code);
+    }
+  }
+
   // Re-search whenever the country or the typed digits change (debounced while typing).
   useEffect(() => {
     if (!country || !anyConfigured) return undefined;
@@ -126,6 +135,8 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
   const configuredProviders = (providers ?? []).filter((p) => p.configured);
   const notConfigured = (providers ?? []).filter((p) => !p.configured);
   const visibleNumbers = numbers?.filter((n) => filter === "all" || n.provider === filter) ?? null;
+  // The country list follows the carrier tab: "All carriers" shows every country, a carrier shows only its own.
+  const visibleCountries = countries.filter((c) => filter === "all" || !c.providers || c.providers.includes(filter));
   const perMonth = t("telephony.buy.perMonth", "/mo");
   const onPurchase = t("telephony.buy.priceOnPurchase", "Price on purchase");
 
@@ -164,7 +175,7 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[220px_1fr]">
             <SelectField icon={Globe} value={country} onChange={setCountry}>
-              {countries.map((c) => (
+              {visibleCountries.map((c) => (
                 <option key={c.code} value={c.code}>
                   {c.name}
                 </option>
@@ -189,7 +200,7 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
                 <button
                   key={p.key}
                   type="button"
-                  onClick={() => setFilter(p.key)}
+                  onClick={() => selectCarrier(p.key)}
                   aria-pressed={filter === p.key}
                   className={cn(
                     "h-8 rounded-full border px-3 text-[12.5px] max-sm:h-10 max-sm:px-4 font-semibold transition-colors",

@@ -66,6 +66,9 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [maxAttempts, setMaxAttempts] = useState(2);
   const [retryDelay, setRetryDelay] = useState(60);
+  const [autoFollowUp, setAutoFollowUp] = useState(false);
+  const [followUpDelayHours, setFollowUpDelayHours] = useState(24);
+  const [maxFollowUps, setMaxFollowUps] = useState(2);
   const [startMode, setStartMode] = useState<"now" | "later">("now");
   const [startAtLocal, setStartAtLocal] = useState("");
 
@@ -178,6 +181,9 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
         maxConcurrency,
         maxAttempts,
         retryDelayMinutes: retryDelay,
+        autoFollowUp,
+        followUpDelayHours,
+        maxFollowUps,
       });
       if (!launch) {
         onDone(created, null);
@@ -417,6 +423,24 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
               </Field>
             </>
             <p className="text-xs text-ink-muted lg:col-span-2">{t("calls.campaignWizard.retryHint", "A contact is retried when the call isn't answered or fails to connect, until the attempts are used up.")}</p>
+            <div className="lg:col-span-2">
+              <Check2
+                checked={autoFollowUp}
+                onChange={setAutoFollowUp}
+                title={t("calls.campaignWizard.autoFollowUp", "Call hot and warm leads again automatically")}
+                hint={t("calls.campaignWizard.autoFollowUpHint", "Turning this on approves the follow-up calls. They use the same calling hours, do-not-disturb and consent checks as the campaign. Off by default.")}
+              />
+            </div>
+            {autoFollowUp && (
+              <>
+                <Field label={t("calls.campaignWizard.followUpDelay", "Call again after (hours)")}>
+                  <input type="number" value={followUpDelayHours} onChange={(e) => setFollowUpDelayHours(Math.max(1, Math.min(168, Number(e.target.value) || 1)))} min={1} max={168} className={cn(inputCls, "w-28")} />
+                </Field>
+                <Field label={t("calls.campaignWizard.maxFollowUps", "Follow-up calls per lead")}>
+                  <input type="number" value={maxFollowUps} onChange={(e) => setMaxFollowUps(Math.max(1, Math.min(5, Number(e.target.value) || 1)))} min={1} max={5} className={cn(inputCls, "w-28")} />
+                </Field>
+              </>
+            )}
           </div>
         )}
 
@@ -498,6 +522,10 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
             <ReviewRow label={t("calls.campaignWizard.callingHoursReview", "Calling Hours")} value={`${windowStart} – ${windowEnd} (${timezone}) · ${windowDays.map((d) => DAY_LABELS[d]).join(" ")}`} />
             <ReviewRow label={t("calls.campaignWizard.concurrency", "Calls at the same time")} value={String(maxConcurrency)} />
             <ReviewRow label={t("calls.campaignWizard.retries", "Retries")} value={`${maxAttempts} ${t("calls.campaignWizard.attemptsWord", "attempts")}, ${retryDelay} min ${t("calls.campaignWizard.apart", "apart")}`} />
+            <ReviewRow
+              label={t("calls.campaignWizard.followUpReview", "Lead follow-up")}
+              value={autoFollowUp ? `${t("calls.campaignWizard.followUpOn", "Automatic")}: ${followUpDelayHours} h, ${maxFollowUps}x` : t("calls.campaignWizard.followUpOff", "Off (a person decides)")}
+            />
             <ReviewRow label={t("calls.campaignWizard.startLabel", "Start")} value={startMode === "now" ? t("calls.campaignWizard.startNow", "Start right away") : startAtLocal ? new Date(startAtLocal).toLocaleString() : "—"} />
             <ReviewRow label={t("calls.campaignWizard.complianceGate", "Compliance Gate")} value={gatePassed ? t("calls.campaignWizard.passed", "Passed") : t("calls.campaignWizard.notPassed", "Not passed")} />
             {error && (

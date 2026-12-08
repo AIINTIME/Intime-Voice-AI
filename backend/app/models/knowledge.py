@@ -21,6 +21,13 @@ class KnowledgeBase(TenantMixin, CreatedByMixin, Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+    # Two-layer soft delete, for the recycle bin. `deleted_at`: the user deleted it from the Knowledge
+    # Base page — it moves to the recycle bin, still fully usable again by `restore`. `purged_at`: the
+    # user then deleted it from the recycle bin too — gone from their view for good, but the row, its
+    # documents and its Pinecone vectors are left untouched so a future Super Admin screen can still
+    # bring it back. Nothing here ever hard-deletes the row.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     documents: Mapped[list["KnowledgeDocument"]] = relationship(back_populates="collection")
 

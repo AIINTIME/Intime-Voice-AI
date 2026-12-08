@@ -51,15 +51,15 @@ a[data-track-item="log_in_cta"]{
 }
 a[data-track-item="log_in_cta"]:hover{filter:brightness(1.15);box-shadow:0 6px 16px rgba(10,37,87,.3)}
 
-/* Hero "Talk with Ola" button + form shadow */
-button[aria-label="Talk with Ola"]{
+/* Hero "Talk with Tara" button + form shadow */
+button[aria-label="Talk with Tara"]{
   background:linear-gradient(135deg,#10408f 0%,#0a2557 100%);
   color:#fff;
   font-weight:600;
   box-shadow:0 4px 12px rgba(10,37,87,.25);
   transition:filter .2s ease,box-shadow .2s ease;
 }
-button[aria-label="Talk with Ola"]:hover{filter:brightness(1.15)}
+button[aria-label="Talk with Tara"]:hover{filter:brightness(1.15)}
 section[data-track-section="hero"] form{
   box-shadow:0 12px 32px -4px rgba(66,137,245,.28),0 4px 12px -2px rgba(66,137,245,.18) !important;
   border-color:#dbe7fb;

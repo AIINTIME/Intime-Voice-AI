@@ -298,4 +298,6 @@ def test_there_is_one_alembic_head_and_it_is_the_new_revision():
         revs.add(re.search(r"^revision[^=]*=\s*[\"'](\w+)", body, re.M).group(1))
         downs.update(re.findall(r"[\"'](\w+)[\"']", re.search(r"^down_revision[^=]*=\s*(.+)", body, re.M).group(1)))
     assert downs <= revs, f"a migration points at a revision that has no file: {sorted(downs - revs)}"  # the chain must have no gap
-    assert revs - downs == {"y9f5b1d3e847"}
+    # y9f5b1d3e847 was the tip when this test was written; later migrations (knowledge_bases recycle bin,
+    # leads/follow-up, tools soft delete) have since extended the chain onto a1b7d3f9c024.
+    assert revs - downs == {"a1b7d3f9c024"}

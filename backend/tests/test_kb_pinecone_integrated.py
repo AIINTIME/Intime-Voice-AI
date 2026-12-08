@@ -97,7 +97,7 @@ def _upload(name: str, data: bytes, content_type: str = ""):
 
 def _db_with_collection():
     db = MagicMock()
-    db.get.return_value = SimpleNamespace(id=uuid.uuid4())
+    db.get.return_value = SimpleNamespace(id=uuid.uuid4(), deleted_at=None)
 
     def fill(row):  # what the database does on commit and refresh
         row.id = row.id or uuid.uuid4()
@@ -181,43 +181,85 @@ async def test_a_good_csv_is_indexed_into_its_own_collection_namespace():
     assert out is not None
 
 
-# ---- delete collection ------------------------------------------------------------------------------
+# ---- delete collection (recycle bin, two-layer soft delete) ------------------------------------------
 
 
-def _scalars(rows):
-    result = MagicMock()
-    result.all.return_value = rows
-    return result
-
-
-def test_delete_collection_detaches_its_agents_before_deleting_it():
+def test_delete_collection_only_sets_deleted_at_nothing_else_is_touched():
     collection_id = uuid.uuid4()
-    collection = MagicMock(id=collection_id)
-    doc = MagicMock(id=uuid.uuid4(), storage_url="voiceai-kb-documents/a.pdf")
+    collection = MagicMock(id=collection_id, deleted_at=None, purged_at=None)
     db = MagicMock()
     db.get.return_value = collection
-    db.scalars.side_effect = [_scalars([uuid.uuid4()]), _scalars([doc])]  # linked agents, then documents
-    calls = []
-    db.execute.side_effect = lambda *a, **k: calls.append("detach")
-    db.delete.side_effect = lambda *a, **k: calls.append("delete")
 
-    with patch.object(kb, "vector_store"), patch.object(kb, "storage"):
-        assert kb.delete_collection(collection_id, db=db) is None
+    assert kb.delete_collection(collection_id, db=db) is None
 
-    assert calls == ["detach", "delete"]  # the link rows go first, or the database refuses the delete
+    assert collection.deleted_at is not None
+    db.delete.assert_not_called()  # the row itself is never removed
     db.commit.assert_called_once()
 
 
-def test_delete_collection_failure_rolls_back_and_says_why_with_409():
+def test_delete_collection_404s_on_a_collection_already_in_the_recycle_bin():
     db = MagicMock()
-    db.get.return_value = MagicMock(id=uuid.uuid4())
-    db.scalars.side_effect = [_scalars([]), _scalars([])]
-    db.commit.side_effect = RuntimeError("fk violation")
-    with patch.object(kb, "vector_store"), patch.object(kb, "storage"):
-        with pytest.raises(HTTPException) as err:
-            kb.delete_collection(uuid.uuid4(), db=db)
-    assert err.value.status_code == 409 and "still depends" in err.value.detail
-    db.rollback.assert_called_once()
+    db.get.return_value = MagicMock(deleted_at=datetime.now(timezone.utc), purged_at=None)
+    with pytest.raises(HTTPException) as err:
+        kb.delete_collection(uuid.uuid4(), db=db)
+    assert err.value.status_code == 404
+
+
+def test_restore_collection_clears_deleted_at():
+    now = datetime.now(timezone.utc)
+    collection = MagicMock(id=uuid.uuid4(), client="Acme", created_at=now, updated_at=now, deleted_at=now, purged_at=None)
+    collection.name = "Policies"  # MagicMock(name=...) sets the mock's own repr name, not an attribute
+    db = MagicMock()
+    db.get.return_value = collection
+    out = kb.restore_collection(uuid.uuid4(), db=db)
+    assert collection.deleted_at is None
+    assert out.deleted_at is None
+    db.commit.assert_called_once()
+
+
+def test_restore_collection_404s_when_not_in_the_recycle_bin():
+    db = MagicMock()
+    db.get.return_value = MagicMock(deleted_at=None, purged_at=None)
+    with pytest.raises(HTTPException) as err:
+        kb.restore_collection(uuid.uuid4(), db=db)
+    assert err.value.status_code == 404
+
+
+def test_restore_collection_404s_once_purged():
+    db = MagicMock()
+    db.get.return_value = MagicMock(deleted_at=datetime.now(timezone.utc), purged_at=datetime.now(timezone.utc))
+    with pytest.raises(HTTPException) as err:
+        kb.restore_collection(uuid.uuid4(), db=db)
+    assert err.value.status_code == 404
+
+
+def test_purge_collection_sets_purged_at_but_leaves_the_row_and_its_data_alone():
+    collection_id = uuid.uuid4()
+    collection = MagicMock(id=collection_id, deleted_at=datetime.now(timezone.utc), purged_at=None)
+    db = MagicMock()
+    db.get.return_value = collection
+
+    assert kb.purge_collection(collection_id, db=db) is None
+
+    assert collection.purged_at is not None
+    db.delete.assert_not_called()
+    db.commit.assert_called_once()
+
+
+def test_purge_collection_404s_when_not_in_the_recycle_bin():
+    db = MagicMock()
+    db.get.return_value = MagicMock(deleted_at=None, purged_at=None)
+    with pytest.raises(HTTPException) as err:
+        kb.purge_collection(uuid.uuid4(), db=db)
+    assert err.value.status_code == 404
+
+
+def test_purge_collection_404s_if_already_purged():
+    db = MagicMock()
+    db.get.return_value = MagicMock(deleted_at=datetime.now(timezone.utc), purged_at=datetime.now(timezone.utc))
+    with pytest.raises(HTTPException) as err:
+        kb.purge_collection(uuid.uuid4(), db=db)
+    assert err.value.status_code == 404
 
 
 # ---- query ---------------------------------------------------------------------------------------------
@@ -225,7 +267,7 @@ def test_delete_collection_failure_rolls_back_and_says_why_with_409():
 
 def test_query_failure_returns_a_readable_502_and_not_configured_returns_503():
     db = MagicMock()
-    db.get.return_value = MagicMock(id=uuid.uuid4())
+    db.get.return_value = MagicMock(id=uuid.uuid4(), deleted_at=None)
     payload = SimpleNamespace(query="hello", top_k=3)
     with patch.object(kb, "search_collection", side_effect=RuntimeError("index unreachable")):
         with pytest.raises(HTTPException) as err:

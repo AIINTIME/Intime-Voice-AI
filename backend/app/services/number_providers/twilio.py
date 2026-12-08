@@ -54,7 +54,7 @@ class TwilioProvider(NumberProvider):
                 raise NumberProviderError(f"Couldn't reach Twilio: {e}") from e
         if r.status_code >= 400:
             raise NumberProviderError(error_message(r, "Twilio couldn't list countries"))
-        countries = [Country(code=c["country_code"], name=c["country"]) for c in r.json().get("countries", [])]
+        countries = [Country(code=c["country_code"], name=c["country"]) for c in r.json().get("countries") or []]
         return sorted(countries, key=lambda c: c.name)
 
     async def _prices(self, client: httpx.AsyncClient, country: str) -> tuple[dict[str, float], str | None]:
@@ -67,7 +67,7 @@ class TwilioProvider(NumberProvider):
             body = r.json()
             prices = {
                 p["number_type"]: to_float(p.get("current_price") or p.get("base_price"))
-                for p in body.get("phone_number_prices", [])
+                for p in body.get("phone_number_prices") or []
                 if to_float(p.get("current_price") or p.get("base_price")) is not None
             }
             return prices, body.get("price_unit")
@@ -97,7 +97,7 @@ class TwilioProvider(NumberProvider):
                     continue  # this country has no numbers of this type — normal, not an error
                 if r.status_code >= 400:
                     raise NumberProviderError(error_message(r, "Twilio couldn't search numbers"))
-                for n in r.json().get("available_phone_numbers", []):
+                for n in r.json().get("available_phone_numbers") or []:
                     results.append(
                         AvailableNumber(
                             number=n["phone_number"],
@@ -123,14 +123,14 @@ class TwilioProvider(NumberProvider):
         try:
             async with httpx.AsyncClient(timeout=TIMEOUT, auth=self._auth()) as client:
                 r = await client.get(trunk, params={"PageSize": 1000})
-                if r.status_code < 400 and any(p.get("phone_number") == number for p in r.json().get("phone_numbers", [])):
+                if r.status_code < 400 and any(p.get("phone_number") == number for p in r.json().get("phone_numbers") or []):
                     return None  # already on the trunk
                 found = await client.get(
                     f"{API}/Accounts/{settings.twilio_account_sid}/IncomingPhoneNumbers.json", params={"PhoneNumber": number}
                 )
                 if found.status_code >= 400:
                     return error_message(found, f"Couldn't look up {number} in your Twilio account")
-                sids = [p.get("sid") for p in found.json().get("incoming_phone_numbers", []) if p.get("sid")]
+                sids = [p.get("sid") for p in found.json().get("incoming_phone_numbers") or [] if p.get("sid")]
                 if not sids:
                     return f"{number} isn't in your Twilio account, so it can't be added to the SIP trunk."
                 a = await client.post(trunk, data={"PhoneNumberSid": sids[0]})

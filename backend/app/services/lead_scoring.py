@@ -15,6 +15,7 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
 from app.providers.llm.registry import get_llm_provider
+from app.services import leads
 from app.services.integration_events import EVENT_LEAD_QUALIFIED, QUALIFIED_DISPOSITION, emit_call_event
 from app.services.post_call_analysis import _parse_json_object, _transcript_to_text
 
@@ -89,9 +90,10 @@ def score_transcript(agent: Agent | None, transcript: list[dict], rubric: str | 
     return None
 
 
-def apply_score(db: Session, call: Call, temperature: str, reason: str, source: str) -> bool:
+def apply_score(db: Session, call: Call, temperature: str, reason: str, source: str, *, actor_user_id=None) -> bool:
     """Writes the score onto the call (no commit). A hot lead becomes the 'Qualified Lead' disposition and queues
-    the lead.qualified event. Returns False (and changes nothing) if a person already set this call's score and the
+    the lead.qualified event. The person's lead card (app/services/leads.py) is updated too, in a savepoint so a failure
+    there never breaks this. Returns False (and changes nothing) if a person already set this call's score and the
     new one comes from the AI."""
     if temperature not in TEMPERATURES:
         raise ValueError(f"unknown temperature {temperature!r}")
@@ -108,6 +110,7 @@ def apply_score(db: Session, call: Call, temperature: str, reason: str, source: 
     elif temperature != "hot" and call.disposition == QUALIFIED_DISPOSITION and source == "manual":
         # a person downgraded a lead the AI had called hot: it is no longer a qualified lead
         call.disposition = "completed"
+    leads.record_score_safely(db, call, temperature, call.lead_reason or "", source, actor_user_id=actor_user_id)
     return True
 
 

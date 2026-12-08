@@ -39,6 +39,7 @@ class NumberProviderOut(CamelModel):
 class CountryOut(CamelModel):
     code: str
     name: str
+    providers: list[str] = []  # keys of the carriers that sell numbers here, so the pop-up can filter by carrier
 
 
 class ProviderErrorOut(CamelModel):
