@@ -33,7 +33,7 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.models.campaign import Campaign, CampaignContact
 from app.models.contact import Contact
-from app.services import call_context, campaign_csv, dial_gateway, livekit_dispatch
+from app.services import call_context, campaign_csv, contact_pii, dial_gateway, livekit_dispatch
 from app.services import leads as leads_service
 from app.services.call_guard import reap_stale_active_call, reserve_call_slot, within_outbound_window
 from app.services.integration_events import emit_call_ended
@@ -162,7 +162,7 @@ def audience_query(client: str | None, tags: list[str], visible_to=None):
 
 def classify_contact(contact: Contact, *, skip_dnd: bool, require_consent: bool) -> str | None:
     """None = dialable, otherwise the reason it is skipped."""
-    if not (contact.phone or "").strip():
+    if not (contact_pii.plain_phone(contact) or "").strip():
         return "no_phone"
     if skip_dnd and contact.dnd_status == "flagged":
         return "dnd"
@@ -176,7 +176,7 @@ def preview_audience(db: Session, *, client: str | None, tags: list[str], skip_d
     out = {"matching": 0, "dialable": 0, "duplicates": 0, "skipped": {"dnd": 0, "no_consent": 0, "no_phone": 0}}
     for contact in db.scalars(audience_query(client, tags, visible_to)).all():
         out["matching"] += 1
-        phone = (contact.phone or "").strip()
+        phone = (contact_pii.plain_phone(contact) or "").strip()
         if phone and phone in seen:
             out["duplicates"] += 1
             continue
@@ -198,7 +198,7 @@ def build_contacts(db: Session, c: Campaign, visible_to=None) -> int:
     dialable = 0
     position = 0
     for contact in db.scalars(audience_query(c.client, list(c.audience_tags or []), visible_to)).all():
-        phone = (contact.phone or "").strip()
+        phone = (contact_pii.plain_phone(contact) or "").strip()
         if phone and phone in seen:
             continue
         position += 1
@@ -210,7 +210,7 @@ def build_contacts(db: Session, c: Campaign, visible_to=None) -> int:
                 campaign_id=c.id,
                 contact_id=contact.id,
                 phone=phone or f"missing-{contact.id}",
-                name=contact.name or "",
+                name=contact_pii.plain_name(contact) or "",
                 status="skipped" if reason else "pending",
                 skip_reason=reason,
                 # Due immediately, and a microsecond per row keeps the dial order equal to the list order (the engine dials by
@@ -466,6 +466,7 @@ def dial_for_campaign(db: Session, c: Campaign, now: datetime) -> int:
             agent_id=agent.id,
             campaign_id=c.id,
             campaign_contact_id=cc.id,
+            placed_by_user_id=c.created_by_user_id,  # the campaign's creator (None for an old campaign or a deleted user)
             direction="outbound",
             started_at=now,
             disposition="in_progress",

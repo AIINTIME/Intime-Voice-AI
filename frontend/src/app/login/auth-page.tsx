@@ -5,15 +5,16 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Building2, Eye, EyeOff, Lock, Mail, User, X } from "lucide-react";
-import { authErrorMessage } from "@/lib/auth/api";
+import { ArrowRight, Building2, Eye, EyeOff, FileText, Lock, Mail, ShieldCheck, User, X } from "lucide-react";
+import { authErrorMessage, registerCompany, type RegisterResult } from "@/lib/auth/api";
 import { useAuth } from "@/lib/auth/auth-context";
 import { homePathFor } from "@/lib/auth/roles";
 import { LoginBackdrop } from "./login-backdrop";
 import { LoginIllustration } from "./login-illustration";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 8;
+// A GSTIN: 15 characters (state code, PAN, entity, Z, check character). Format only; the server checks it again.
+const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 const inputCls =
   "w-full rounded-[14px] border border-transparent bg-white/80 py-[13px] pl-12 pr-4 text-[15px] text-[#0f1f45] " +
@@ -41,14 +42,20 @@ function destination(): string {
 }
 
 /** The login and sign-up screen. `/login` and `/signup` render it in the matching mode, so each has its own page
- *  and address; the link at the bottom swaps between them (keeping `?next=`). */
+ *  and address; the link at the bottom swaps between them (keeping `?next=`).
+ *  Sign-up is for a COMPANY: it creates the company and its first account, an Admin, with NO password. The company
+ *  then waits "on verification": the Super Admin activates it and shares a password, so sign-up ends on a confirmation,
+ *  not in the app. */
 export function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
-  const { status, user, login, register } = useAuth();
+  const { status, user, login } = useAuth();
+  const [done, setDone] = useState<RegisterResult | null>(null);
   const [tenant, setTenant] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [gstin, setGstin] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -75,7 +82,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!tenant.trim()) {
-      setError("Enter your tenant name.");
+      setError(signup ? "Enter your company name." : "Enter your tenant name.");
       return;
     }
     if (signup && !name.trim()) {
@@ -86,20 +93,25 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
       setError("Enter a valid email address.");
       return;
     }
-    if (!password) {
+    if (signup) {
+      const cleaned = gstin.replace(/\s+/g, "").toUpperCase();
+      if (cleaned && !GSTIN_RE.test(cleaned)) {
+        setError("Enter a valid 15-character GSTIN, or leave it empty.");
+        return;
+      }
+    } else if (!password) {
       setError("Enter your password.");
-      return;
-    }
-    if (signup && password.length < MIN_PASSWORD_LENGTH) {
-      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
       return;
     }
     setError(null);
     setSubmitting(true);
     try {
-      const me = signup
-        ? await register(tenant.trim(), name.trim(), email.trim(), password)
-        : await login(tenant.trim(), email.trim(), password);
+      if (signup) {
+        setDone(await registerCompany(tenant.trim(), name.trim(), email.trim(), gstin));
+        setSubmitting(false);
+        return;
+      }
+      const me = await login(tenant.trim(), email.trim(), password, remember);
       router.replace(homePathFor(me, destination()));
     } catch (err) {
       setError(authErrorMessage(err));
@@ -108,7 +120,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[linear-gradient(135deg,#f6fbf8_0%,#e9f4ee_35%,#d9ebe1_65%,#f1f8f4_100%)] px-4 py-10 font-sans">
+    <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[linear-gradient(135deg,#f6fbf8_0%,#e9f4ee_35%,#d9ebe1_65%,#f1f8f4_100%)] px-3 py-4 font-sans xs:px-4 sm:py-10">
       <div className="aurora aurora-green" aria-hidden="true">
         <i />
         <i />
@@ -152,27 +164,44 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
         </section>
 
         {/* form panel */}
-        <section className="flex flex-col justify-center bg-white/55 px-7 py-10 sm:px-[46px] md:py-[50px]">
+        <section className="flex min-w-0 flex-col justify-center bg-white/55 px-5 py-8 xs:px-7 sm:px-[46px] sm:py-10 md:py-[50px]">
           <Link href={siteHref("/")} aria-label="Hi & Hello home" className="relative mb-6 block h-11 w-[150px] md:hidden">
             <Image src="/brand/hi-hello-logo-nav.png" alt="Hi & Hello" fill sizes="150px" className="object-contain object-left" priority />
           </Link>
 
-          <h1 className="text-[34px] font-extrabold leading-tight tracking-tight text-[#0b1739]">
-            {signup ? "Create your account" : "Welcome back"} <span aria-hidden="true">👋</span>
+          {done ? (
+            <div role="status" className="py-6">
+              <ShieldCheck className="h-10 w-10 text-[#1c7a4b]" aria-hidden="true" />
+              <h1 className="mt-4 text-[26px] font-extrabold leading-tight tracking-tight text-[#0b1739] sm:text-[30px]">Thank you for registering</h1>
+              <p className="mt-3 text-[15px] leading-relaxed text-slate-500">
+                We have registered <strong className="font-bold text-[#0b1739]">{done.company}</strong>. {done.message}
+              </p>
+              <Link
+                href={`/login${typeof window !== "undefined" ? window.location.search : ""}`}
+                className="mt-7 flex h-[54px] w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-br from-[#1d7a4e] to-[#125a38] text-[16px] font-bold text-white shadow-[0_10px_24px_rgba(18,90,56,0.26)] transition hover:brightness-110"
+              >
+                Back to log in
+                <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />
+              </Link>
+            </div>
+          ) : (
+          <>
+          <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-[#0b1739] sm:text-[34px]">
+            {signup ? "Register your company" : "Welcome back"} <span aria-hidden="true">👋</span>
           </h1>
           <p className="mt-1.5 text-[15px] text-slate-500">
-            {signup ? "Sign up to start using Hi & Hello." : "Log in to your Hi & Hello account."}
+            {signup ? "You become the Admin. We verify your company, then share your login details." : "Log in to your Hi & Hello account."}
           </p>
 
-          <form method="post" onSubmit={handleSubmit} noValidate className="mt-8 space-y-4">
-            <Field label="Tenant" htmlFor="tenant">
+          <form method="post" onSubmit={handleSubmit} noValidate className="mt-6 space-y-4 sm:mt-8">
+            <Field label={signup ? "Company name" : "Tenant"} htmlFor="tenant">
               <Building2 className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <input
                 id="tenant"
                 name="tenant"
                 type="text"
                 autoComplete="organization"
-                placeholder="Your company name"
+                placeholder={signup ? "Your company's registered name" : "Your company name"}
                 value={tenant}
                 onChange={(e) => setTenant(e.target.value)}
                 className={inputCls}
@@ -180,14 +209,14 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
             </Field>
 
             {signup && (
-              <Field label="Name" htmlFor="name">
+              <Field label="Your name" htmlFor="name">
                 <User className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />
                 <input
                   id="name"
                   name="name"
                   type="text"
                   autoComplete="name"
-                  placeholder="Your full name"
+                  placeholder="Your full name (you will be the Admin)"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className={inputCls}
@@ -210,15 +239,31 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
               />
             </Field>
 
+            {signup && (
+              <Field label="GSTIN (optional)" htmlFor="gstin">
+                <FileText className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                <input
+                  id="gstin"
+                  name="gstin"
+                  type="text"
+                  autoComplete="off"
+                  maxLength={20}
+                  placeholder="22AAAAA0000A1Z5"
+                  value={gstin}
+                  onChange={(e) => setGstin(e.target.value)}
+                  className={`${inputCls} uppercase placeholder:normal-case`}
+                />
+              </Field>
+            )}
+
+            {!signup && (
             <Field
               label="Password"
               htmlFor="password"
               aside={
-                !signup && (
-                  <button type="button" className="text-[13px] font-bold text-[#1b6f45] transition hover:text-[#14573a]">
-                    Forgot password?
-                  </button>
-                )
+                <Link href="/forgot-password" className="py-2 text-[13px] font-bold text-[#1b6f45] transition hover:text-[#14573a] sm:py-0">
+                  Forgot password?
+                </Link>
               }
             >
               <Lock className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />
@@ -226,8 +271,8 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
                 id="password"
                 name="password"
                 type={showPassword ? "text" : "password"}
-                autoComplete={signup ? "new-password" : "current-password"}
-                placeholder={signup ? `At least ${MIN_PASSWORD_LENGTH} characters` : "Enter your password"}
+                autoComplete="current-password"
+                placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className={`${inputCls} pr-12`}
@@ -236,15 +281,22 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
                 type="button"
                 onClick={() => setShowPassword((s) => !s)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:text-slate-600"
+                className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg sm:right-3 sm:h-8 sm:w-8 text-slate-400 transition hover:text-slate-600"
               >
                 {showPassword ? <EyeOff className="h-[18px] w-[18px]" aria-hidden="true" /> : <Eye className="h-[18px] w-[18px]" aria-hidden="true" />}
               </button>
             </Field>
+            )}
 
             {!signup && (
-              <label className="flex cursor-pointer items-center gap-2.5 text-[14px] text-[#1b2a4e]">
-                <input type="checkbox" name="remember" className="h-[18px] w-[18px] rounded-[5px] border-slate-300 accent-[#25905a]" />
+              <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-[14px] text-[#1b2a4e] sm:min-h-0">
+                <input
+                  type="checkbox"
+                  name="remember"
+                  checked={remember}
+                  onChange={(e) => setRemember(e.target.checked)}
+                  className="h-[18px] w-[18px] rounded-[5px] border-slate-300 accent-[#25905a]"
+                />
                 Keep me signed in
               </label>
             )}
@@ -260,21 +312,23 @@ export function AuthPage({ mode }: { mode: "login" | "signup" }) {
               disabled={submitting || !ready}
               className="flex h-[54px] w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-br from-[#1d7a4e] to-[#125a38] text-[16px] font-bold text-white shadow-[0_10px_24px_rgba(18,90,56,0.26)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {submitting ? (signup ? "Creating account…" : "Logging in…") : signup ? "Create account" : "Log in"}
+              {submitting ? (signup ? "Registering…" : "Logging in…") : signup ? "Register company" : "Log in"}
               {!submitting && <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />}
             </button>
           </form>
 
           <p className="mt-6 text-center text-[14.5px] text-slate-500">
-            {signup ? "Already have an account?" : "Don't have an account?"}{" "}
+            {signup ? "Already registered?" : "New company?"}{" "}
             <button
               type="button"
               onClick={switchMode}
-              className="font-bold text-[#1b6f45] transition hover:text-[#14573a]"
+              className="min-h-10 px-1 font-bold text-[#1b6f45] transition hover:text-[#14573a] sm:min-h-0 sm:px-0"
             >
               {signup ? "Log in" : "Sign up"}
             </button>
           </p>
+          </>
+          )}
         </section>
       </div>
     </main>

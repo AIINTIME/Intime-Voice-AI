@@ -1,15 +1,16 @@
 import asyncio
 import logging
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.models.knowledge import AgentKnowledgeBase, KnowledgeBase, KnowledgeDocument
+from app.models.catalogue import ACTION_DELETE_COLLECTION, ACTION_DELETE_DOCUMENTS, ACTION_NEW_COLLECTION, ACTION_UPLOAD_DOCUMENTS
+from app.models.knowledge import KnowledgeBase, KnowledgeDocument
 from app.providers.errors import ProviderNotConfigured
 from app.schemas.knowledge import (
     CollectionCreate,
@@ -24,7 +25,7 @@ from app.schemas.knowledge import (
 from app.services import storage, vector_store
 from app.services.chunking import chunk_text
 from app.services.kb_retrieval import search_collection
-from app.services.tenancy import Context, get_context, get_scoped, require_page, scope, stamp_new
+from app.services.tenancy import Context, get_context, get_scoped, require_access, require_item, scope, stamp_new
 from app.services.tenant_storage import TenantStorageError
 from app.services.text_extraction import UnreadableFile, UnsupportedFileType, extract_pages
 
@@ -32,7 +33,7 @@ logger = logging.getLogger("knowledge")
 
 # Agent Studio page. Every route needs a login and the page; collections and their documents are this tenant's, and a
 # User only gets the collections assigned to or created by them (documents follow their collection).
-router = APIRouter(prefix="/api/kb", tags=["knowledge-base"], dependencies=[Depends(require_page("agent_studio"))])
+router = APIRouter(prefix="/api/kb", tags=["knowledge-base"], dependencies=[Depends(require_access(read=("agent_studio.knowledge_base", "agent_studio.agents"), write=("agent_studio.knowledge_base",)))])
 
 
 def _store_error(action: str, exc: Exception) -> HTTPException:
@@ -72,6 +73,7 @@ def _to_collection_out(db: Session, collection: KnowledgeBase) -> CollectionOut:
         last_synced_at=last_synced_at,
         created_at=collection.created_at,
         updated_at=collection.updated_at,
+        deleted_at=collection.deleted_at,
     )
 
 
@@ -87,15 +89,21 @@ def _to_document_out(doc: KnowledgeDocument) -> DocumentOut:
 
 
 @router.get("/collections", response_model=CollectionListResponse)
-def list_collections(client: str | None = None, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
-    stmt = scope(select(KnowledgeBase), KnowledgeBase, ctx)
+def list_collections(
+    client: str | None = None, trash: bool = False, db: Session = Depends(get_db), ctx: Context = Depends(get_context)
+):
+    """The working list (default): collections nobody has deleted. `trash=true`: the recycle bin —
+    collections someone deleted but has not also deleted from the recycle bin (and so can still
+    restore). Once it is also deleted from the recycle bin (`purged_at` set) it drops out of both."""
+    stmt = scope(select(KnowledgeBase), KnowledgeBase, ctx).where(KnowledgeBase.purged_at.is_(None))
+    stmt = stmt.where(KnowledgeBase.deleted_at.is_not(None) if trash else KnowledgeBase.deleted_at.is_(None))
     if client:
         stmt = stmt.where(KnowledgeBase.client == client)
     collections = db.scalars(stmt.order_by(KnowledgeBase.updated_at.desc())).all()
     return CollectionListResponse(collections=[_to_collection_out(db, c) for c in collections])
 
 
-@router.post("/collections", response_model=CollectionOut, status_code=201)
+@router.post("/collections", response_model=CollectionOut, status_code=201, dependencies=[Depends(require_item(ACTION_NEW_COLLECTION))])
 def create_collection(payload: CollectionCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     collection = stamp_new(ctx, KnowledgeBase(name=payload.name, client=payload.client))
     db.add(collection)
@@ -107,7 +115,7 @@ def create_collection(payload: CollectionCreate, db: Session = Depends(get_db), 
 @router.get("/collections/{collection_id}", response_model=CollectionDetailOut)
 def get_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
-    if not collection:
+    if not collection or collection.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Collection not found")
 
     docs = db.scalars(
@@ -120,46 +128,60 @@ def get_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ctx:
     return CollectionDetailOut(**base.model_dump(), documents=[_to_document_out(d) for d in docs])
 
 
-@router.delete("/collections/{collection_id}", status_code=204)
+@router.delete("/collections/{collection_id}", status_code=204, dependencies=[Depends(require_item(ACTION_DELETE_COLLECTION))])
 def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Moves the collection to the recycle bin (`deleted_at`) — not a real row delete. Its documents,
+    agent attachments and Pinecone vectors are all left exactly as they are, so `restore_collection`
+    below can bring it back whole. It drops out of `list_collections`' default list and out of a live
+    call's retrieval (prompt_context.get_agent_kb_collection_ids) the moment this commits."""
     collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
-    if not collection:
+    if not collection or collection.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Collection not found")
 
-    # Agents that use this collection hold a row in agent_knowledge_bases that points at it with no cascade, so the
-    # database refused to delete the collection (a 500) and it reappeared on refresh. Detach the agents first.
-    linked_agents = db.scalars(select(AgentKnowledgeBase.agent_id).where(AgentKnowledgeBase.collection_id == collection_id)).all()
-    if linked_agents:
-        logger.info("KB_COLLECTION_DELETE detaching %d agent(s) from collection %s: %s", len(linked_agents), collection_id, [str(a) for a in linked_agents])
-        db.execute(delete(AgentKnowledgeBase).where(AgentKnowledgeBase.collection_id == collection_id))
-
-    docs = db.scalars(select(KnowledgeDocument).where(KnowledgeDocument.collection_id == collection_id)).all()
-    if docs:
-        # Each collection has its own Pinecone namespace (str(collection_id)) — delete each
-        # document's own id prefix within that namespace, never the whole namespace in one call,
-        # so a partial failure can't wipe more than the specific document it failed on.
-        for doc in docs:
-            try:
-                vector_store.delete_by_prefix(_chunk_id_prefix(doc.id), namespace=str(collection_id), tenant_id=ctx.tenant_id)
-            except Exception:
-                logger.exception(
-                    "Pinecone delete failed for document %s in collection %s — Postgres rows still removed",
-                    doc.id,
-                    collection_id,
-                )
-            storage.delete_kb_document(doc.storage_url, tenant_id=ctx.tenant_id)
-        db.query(KnowledgeDocument).filter(KnowledgeDocument.id.in_([d.id for d in docs])).delete(synchronize_session=False)
-    try:
-        db.delete(collection)
-        db.commit()
-    except Exception as exc:
-        db.rollback()
-        logger.exception("KB_COLLECTION_DELETE_FAILED collection=%s", collection_id)
-        raise HTTPException(status_code=409, detail="This collection could not be deleted because something still depends on it. Try again, or contact support.") from exc
+    collection.deleted_at = datetime.now(timezone.utc)
+    db.commit()
     return None
 
 
-@router.post("/collections/{collection_id}/documents", response_model=DocumentOut, status_code=201)
+@router.post(
+    "/collections/{collection_id}/restore",
+    response_model=CollectionOut,
+    dependencies=[Depends(require_item(ACTION_DELETE_COLLECTION))],
+)
+def restore_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Takes the collection back out of the recycle bin. Refused once it has also been deleted from
+    the recycle bin (`purged_at` set) — at that point only a future Super Admin screen can bring it
+    back, which is out of scope here."""
+    collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
+    if not collection or collection.deleted_at is None or collection.purged_at is not None:
+        raise HTTPException(status_code=404, detail="Collection not found in the recycle bin")
+
+    collection.deleted_at = None
+    db.commit()
+    db.refresh(collection)
+    return _to_collection_out(db, collection)
+
+
+@router.delete(
+    "/collections/{collection_id}/purge",
+    status_code=204,
+    dependencies=[Depends(require_item(ACTION_DELETE_COLLECTION))],
+)
+def purge_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Deletes the collection from the recycle bin — the second, final layer of soft delete. The row,
+    its documents and its Pinecone vectors are still kept (nothing here touches them): a future Super
+    Admin screen is meant to be able to restore this for the user, which is out of scope here. From
+    this tenant's own side it is simply gone — it cannot list it, restore it or see it again."""
+    collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
+    if not collection or collection.deleted_at is None or collection.purged_at is not None:
+        raise HTTPException(status_code=404, detail="Collection not found in the recycle bin")
+
+    collection.purged_at = datetime.now(timezone.utc)
+    db.commit()
+    return None
+
+
+@router.post("/collections/{collection_id}/documents", response_model=DocumentOut, status_code=201, dependencies=[Depends(require_item(ACTION_UPLOAD_DOCUMENTS))])
 async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...), db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Real upload → extract → chunk → embed pipeline (synchronous — Phase 1 has no background
     job queue, so this request blocks until indexing finishes or fails). Pinecone embeds the text
@@ -169,7 +191,7 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
     clear message and leaves no row behind. Only a failure of the search service itself leaves a
     "failed" row."""
     collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
-    if not collection:
+    if not collection or collection.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Collection not found")
 
     max_bytes = settings.kb_max_upload_mb * 1024 * 1024
@@ -247,7 +269,7 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
     return _to_document_out(document)
 
 
-@router.delete("/documents/{document_id}", status_code=204)
+@router.delete("/documents/{document_id}", status_code=204, dependencies=[Depends(require_item(ACTION_DELETE_DOCUMENTS))])
 def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     document = get_scoped(db, KnowledgeDocument, document_id, ctx)
     if not document:
@@ -270,7 +292,7 @@ def retrieve(collection_id: uuid.UUID, payload: RetrievalRequest, db: Session = 
     """Real vector similarity search — replaces the old mockRetrieval() which returned the
     same 4 hardcoded chunks regardless of query."""
     collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
-    if not collection:
+    if not collection or collection.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Collection not found")
 
     try:

@@ -18,6 +18,7 @@ from app.models.call import Call
 from app.models.contact import Contact
 from app.models.regression import RegressionRun
 from app.models.scheduled_call import ScheduledCall
+from app.services import contact_pii
 
 MAX_PAGE = 100
 
@@ -44,8 +45,8 @@ def call_summary(call: Call, agent: Agent | None, contact: Contact | None) -> di
         "agentId": str(agent.id) if agent else None,
         "agentName": agent.name if agent else None,
         "contactId": str(contact.id) if contact else None,
-        "contactName": contact.name if contact else call.ad_hoc_caller_name,
-        "contactPhone": contact.phone if contact else call.ad_hoc_caller_phone,
+        "contactName": contact_pii.plain_name(contact) if contact else call.ad_hoc_caller_name,
+        "contactPhone": contact_pii.plain_phone(contact) if contact else call.ad_hoc_caller_phone,
         "breachTags": list(call.breach_tags or []),
         "extractedData": call.extracted_data,
         "hasRecording": call.recording_url is not None,

@@ -23,6 +23,34 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Full history (not the default shallow fetch-depth 1) — the Gitleaks step below scans
+          # this push's new commits via github.event.before..github.sha, which needs that history
+          # actually present locally to resolve.
+          fetch-depth: 0
+
+      # ── Secrets ──────────────────────────────────────────────────────────
+      - name: Gitleaks secret scan
+        # Plain gitleaks CLI via a pinned Docker image, not the gitleaks/gitleaks-action wrapper —
+        # that wrapper requires a paid/trial GITLEAKS_LICENSE secret for organization-owned repos
+        # (confirmed against its own README), which this repo is (AIINTIME/Intime-Voice-AI). The
+        # underlying tool itself has no such requirement.
+        #
+        # Scans only the commits THIS push introduces, not the repo's full history on every run —
+        # a real secret was found in an old, already-reviewed/documented commit during the first
+        # full-history audit (2026-11-24, see dev_related_docs/doables.md §3 row 21); re-scanning
+        # all of history on every future push would fail CI forever over something already
+        # handled, not catch anything new. github.event.before is the all-zero sentinel on a
+        # branch's first-ever push, handled by falling back to just the pushed commit itself.
+        run: |
+          BEFORE="${{ github.event.before }}"
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            LOG_OPTS="-1 ${{ github.sha }}"
+          else
+            LOG_OPTS="$BEFORE..${{ github.sha }}"
+          fi
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 detect \
+            --source=/repo --log-opts="$LOG_OPTS" --redact -v
 
       # ── Next.js ──────────────────────────────────────────────────────────
       - name: Setup Node.js
@@ -62,7 +90,11 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          # Pinned to the exact patch backend/Dockerfile uses (python:3.10.22-slim-bookworm) so
+          # CI, the deployed image, and local dev venvs can't drift onto different 3.10.x patches
+          # or, worse, a different minor version — confirmed as a real split before this pin
+          # (Docker/CI ran 3.10, a locally created venv ran 3.11).
+          python-version: "3.10.22"
 
       - name: Install Python dependencies
         # requirements-dev.txt pulls in requirements.txt itself, plus pytest/pytest-asyncio — the
@@ -138,6 +170,14 @@ jobs:
       NAME_PREFIX: ${{ github.ref_name == 'DEV-FINAL' && 'dev_' || '' }}
       BACKEND_PORT: ${{ github.ref_name == 'DEV-FINAL' && '8050' || '' }}
       FRONTEND_PORT: ${{ github.ref_name == 'DEV-FINAL' && '8051' || '' }}
+      # Keyed by run id, not a fixed name: a plain-branch deploy and a DEV-FINAL deploy can target
+      # the same VPS host (see VPS_APP_DIR's own comment below) and their jobs can overlap in time.
+      # A shared fixed /tmp path let one run's "rm -f" (or a second scp overwriting mid-transfer)
+      # delete or corrupt the other run's still-uploading archive before its own tar -xzf read it —
+      # seen for real: main's "Prepare release on VPS" failed with "tar: Cannot open: No such file
+      # or directory" because a concurrent DEV-FINAL run's cleanup step deleted it first (run
+      # 47545817312, 2026-12-05).
+      RELEASE_ARCHIVE: /tmp/intime-voice-ai-release-${{ github.run_id }}.tar.gz
 
     steps:
       - name: Validate secrets for this branch
@@ -181,7 +221,7 @@ jobs:
           for attempt in 1 2 3; do
             if scp -P "${{ env.VPS_PORT }}" \
                 -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
-                release.tar.gz "${{ env.VPS_USER }}@${{ env.VPS_HOST }}:/tmp/intime-voice-ai-release.tar.gz"; then
+                release.tar.gz "${{ env.VPS_USER }}@${{ env.VPS_HOST }}:${{ env.RELEASE_ARCHIVE }}"; then
               exit 0
             fi
             echo "scp attempt ${attempt} failed; retrying in 15s..."
@@ -207,10 +247,11 @@ jobs:
             # commit's files, confusing module resolution during next build.
             find . -mindepth 1 -delete
 
-            tar -xzf /tmp/intime-voice-ai-release.tar.gz
-            rm -f /tmp/intime-voice-ai-release.tar.gz
+            tar -xzf "${{ env.RELEASE_ARCHIVE }}"
+            rm -f "${{ env.RELEASE_ARCHIVE }}"
 
             printf '%s' "${ENV_B64}" | base64 -d > .env
+            chmod 600 .env  # this file holds every real credential (DB, JWT, provider keys) — don't leave it at the account's default umask
 
             # DEV-FINAL only: separate image/container names, compose project and host ports so
             # the dev stack never touches the main one. Appended last, so these win over the same
@@ -283,4 +324,40 @@ jobs:
             docker ps -a --filter "name=${NAME_PREFIX}intime_voice_ai_lkworker" --format "table {{.Names}}\t{{.Status}}"
             echo "--- livekit-worker logs (last 100 lines) ---"
             docker compose logs livekit-worker --tail=100
+            # celery-worker runs the scheduler/campaign/integration-delivery ticks (app/celery_app.py)
+            # — added after a real incident where this container crash-looped on deploy
+            # (kombu.exceptions.VersionMismatch) with no visibility in this workflow's output at
+            # all; the only earlier sign was demo calls silently not placing. A restart loop here
+            # now shows up in every deploy's own log, not just a report from whoever notices later.
+            echo "--- celery-worker container status ---"
+            docker ps -a --filter "name=${NAME_PREFIX}intime_voice_ai_celery" --format "table {{.Names}}\t{{.Status}}"
+            echo "--- celery-worker logs (last 100 lines) ---"
+            docker compose logs celery-worker --tail=100
+          EOF
+
+      - name: Smoke test (diagnostic — does not fail this job)
+        # Same real signal as .github/workflows/rollback.yml's own smoke test (/health, /ready,
+        # container status, scripts/smoke_test.py's WebRTC dispatch round-trip), but reporting
+        # only here, not gating — every other step in this job already follows that pattern
+        # (`|| true`, logs rather than fails). Turning a routine automatic deploy into a hard
+        # failure on every push is a bigger behavior change than this task's scope; the gated,
+        # fails-for-real version lives in the manual rollback workflow instead.
+        #
+        # Uses the job's own env.VPS_* / env.DEPLOY_PATH (not a step-level override reading plain
+        # secrets.VPS_*) and ${BACKEND_PORT:-8065} for the curl target — DEV-FINAL deploys to its
+        # own dev VPS on host port 8050, not the shared default 8065 (see this job's env: block);
+        # hardcoding 8065 here would have hit whatever else is listening on that port on a
+        # DEV-FINAL run, possibly production if both share a host.
+        run: |
+          ssh -p "${{ env.VPS_PORT }}" "${{ env.VPS_USER }}@${{ env.VPS_HOST }}" << EOF || true
+            cd "${DEPLOY_PATH}"
+            PORT="${BACKEND_PORT:-8065}"
+            echo "--- /health ---"
+            curl -sf --max-time 10 "http://localhost:\${PORT}/health" || echo "FAILED"
+            echo
+            echo "--- /ready ---"
+            curl -sf --max-time 10 "http://localhost:\${PORT}/ready" || echo "FAILED"
+            echo
+            echo "--- WebRTC dispatch round-trip ---"
+            docker compose run --rm --entrypoint python backend scripts/smoke_test.py || echo "FAILED"
           EOF

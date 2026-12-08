@@ -42,7 +42,7 @@ def test_resolve_call_setup_test_session_loads_published_version():
     with patch.object(worker, "SessionLocal", return_value=fake_db), patch.object(
         worker.agent_versions, "resolve_effective_agent"
     ) as resolve_mock:
-        db, call_id, agent_row, caller_phone, is_test = worker._resolve_call_setup(ctx, None)
+        db, call_id, agent_row, caller_phone, is_test, caller_name = worker._resolve_call_setup(ctx, None)
 
     assert is_test is True
     assert agent_row is fake_agent
@@ -60,7 +60,7 @@ def test_resolve_call_setup_test_session_missing_agent_returns_none():
     fake_db.get.return_value = None
 
     with patch.object(worker, "SessionLocal", return_value=fake_db):
-        db, call_id, agent_row, caller_phone, is_test = worker._resolve_call_setup(ctx, None)
+        db, call_id, agent_row, caller_phone, is_test, caller_name = worker._resolve_call_setup(ctx, None)
 
     assert agent_row is None
     assert is_test is False

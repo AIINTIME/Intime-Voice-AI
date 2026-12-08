@@ -8,6 +8,7 @@ import { ToolbarButton } from "@/features/calls/components/form-controls";
 import { dispositionStatus, fmtDuration, fmtDate } from "@mock/calls/calls";
 import { getContact, deleteContact, type Contact } from "@/features/calls/api/contacts";
 import { useT } from "@/lib/i18n/language-provider";
+import { EditOnly } from "@/lib/auth/use-access";
 
 interface CallHistoryEntry {
   id: string;
@@ -62,15 +63,15 @@ export function ContactDetailDrawer({
 
   return (
     <Drawer open={!!contact} onClose={onClose} title={contact.name} subtitle={contact.phone}>
-      <div className="flex flex-col gap-6 p-6">
+      <div className="flex flex-col gap-6 p-4 sm:p-6">
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <p className="text-[11px] text-ink-muted">{t("calls.contactDrawer.source", "Source")}</p>
-            <p className="font-medium text-ink">{contact.source ?? "—"}</p>
+            <p className="break-words font-medium text-ink">{contact.source ?? "—"}</p>
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-[11px] text-ink-muted">{t("calls.contactDrawer.email", "Email")}</p>
-            <p className="font-medium text-ink">{contact.email ?? "—"}</p>
+            <p className="break-all font-medium text-ink">{contact.email ?? "—"}</p>
           </div>
           <div>
             <p className="text-[11px] text-ink-muted">{t("calls.contactDrawer.dndStatus", "DND Status")}</p>
@@ -82,7 +83,7 @@ export function ContactDetailDrawer({
             <p className="text-[11px] text-ink-muted">{t("calls.contactDrawer.tags", "Tags")}</p>
             <div className="flex flex-wrap gap-1">
               {contact.tags.map((tag) => (
-                <span key={tag} className="rounded-full bg-ink/5 px-2 py-0.5 text-[11px] text-ink-muted">
+                <span key={tag} className="max-w-full break-words rounded-full bg-ink/5 px-2 py-0.5 text-[11px] text-ink-muted">
                   {tag}
                 </span>
               ))}
@@ -95,7 +96,7 @@ export function ContactDetailDrawer({
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
             {t("calls.contactDrawer.dpdpConsentRecord", "DPDP Consent Record")}
           </h3>
-          <div className="flex items-center justify-between rounded-xl bg-base px-4 py-3 shadow-neu-pressed">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-base px-4 py-3 shadow-neu-pressed">
             <div className="flex items-center gap-2">
               {contact.consentStatus === "captured" ? (
                 <ShieldCheck size={18} className="text-status-success" />
@@ -115,9 +116,11 @@ export function ContactDetailDrawer({
                 )}
               </div>
             </div>
-            <ToolbarButton variant="danger" onClick={() => setConfirmingErasure(true)}>
-              <Trash2 size={13} /> {t("calls.contactDrawer.requestErasure", "Request Erasure")}
-            </ToolbarButton>
+            <EditOnly sub="contacts.main">
+              <ToolbarButton variant="danger" onClick={() => setConfirmingErasure(true)}>
+                <Trash2 size={13} /> {t("calls.contactDrawer.requestErasure", "Request Erasure")}
+              </ToolbarButton>
+            </EditOnly>
           </div>
 
           {confirmingErasure && (
@@ -128,7 +131,7 @@ export function ContactDetailDrawer({
                   "This submits a DPDP erasure request. All recordings, transcripts, and call history for {name} will be permanently deleted per retention policy. This cannot be undone."
                 ).replace("{name}", contact.name)}
               </p>
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 <ToolbarButton variant="secondary" onClick={() => setConfirmingErasure(false)} disabled={erasing}>
                   {t("common.cancel", "Cancel")}
                 </ToolbarButton>
@@ -156,7 +159,7 @@ export function ContactDetailDrawer({
                   ) : (
                     <PhoneOutgoing size={13} className="shrink-0 text-accent-blue-500" />
                   )}
-                  <span className="flex-1 text-ink-muted">
+                  <span className="min-w-0 flex-1 text-ink-muted">
                     {fmtDate(c.startedAt)} · {c.disposition === "no_answer" ? "—" : fmtDuration(c.durationSec ?? 0)}
                   </span>
                   <StatusPill status={dispositionStatus[c.disposition as keyof typeof dispositionStatus] ?? "neutral"}>

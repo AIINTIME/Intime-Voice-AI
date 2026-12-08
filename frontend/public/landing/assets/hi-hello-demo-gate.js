@@ -1,8 +1,9 @@
-/* Live-agent gate. Frontend only: no request is made and nothing is stored.
+/* Live-agent gate. Frontend only: no request is made. After a valid submit only a "done" status is kept in localStorage
+ * (hh_demo_gate_v1), so the same browser is not asked again; the details themselves are never stored.
  *
  * Every button that starts a live agent on the home page first opens the "Try a Live AI Employee" form:
  *   - the carousel "Try Live" buttons (button[data-hha-demo], hi-hello-agents-platform.js)
- *   - the hero "Talk with Ola" button (hi-hello-ola.js)
+ *   - the hero "Talk with Tara" button (hi-hello-ola.js)
  *   - .hhv-play (hi-hello-voice-call.js)
  * The agent starts only after the visitor submits a valid form. The listener sits on window in the capture phase, so it runs before
  * the page's own handlers (some of them stop propagation) and the agent cannot be started around it. After a valid submit the same
@@ -25,6 +26,21 @@
   var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   var all = null, passing = null, st = null;
 
+  /* One status for the whole site: a visitor who has submitted the form once is not asked again, on any agent or either form, on
+     later visits too. Only the status is kept in this browser's localStorage (key below). The name, phone and email are never stored. */
+  var DONE_KEY = 'hh_demo_gate_v1', doneInMemory = false;
+  function isDone() {
+    if (doneInMemory) return true;
+    try {
+      var raw = window.localStorage.getItem(DONE_KEY), rec = raw && JSON.parse(raw);
+      return !!(rec && rec.done === true);
+    } catch (e) { return false; } // storage blocked or the value is damaged: ask again
+  }
+  function markDone() {
+    doneInMemory = true; // still honoured for this page view when storage is blocked (private mode)
+    try { window.localStorage.setItem(DONE_KEY, JSON.stringify({ done: true, consent: true, at: new Date().toISOString() })); } catch (e) { /* blocked or full */ }
+  }
+
   var ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
   var ICON_CHEVRON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>';
   var ICON_ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>';
@@ -42,13 +58,13 @@
   function agentName(btn) {
     var card = btn.closest('.hha-card'), h = card && card.querySelector('h3');
     if (h) return h.textContent.trim();
-    if (btn.matches('[data-hx-call="talk"]')) return 'Ola';
+    if (btn.matches('[data-hx-call="talk"]')) return 'Tara';
     return btn.getAttribute('data-name') || '';
   }
 
-  // The heading follows the button: the hero "Talk with Ola" button gets its own, every other trigger keeps "Try a Live AI Employee".
+  // The heading follows the button: the hero "Talk with Tara" button gets its own, every other trigger keeps "Try a Live AI Employee".
   function heading(btn) {
-    return btn && btn.matches('[data-hx-call="talk"]') ? 'Talk with <span>Ola</span>' : 'Try a Live <span>AI Employee</span>';
+    return btn && btn.matches('[data-hx-call="talk"]') ? 'Talk with <span>Tara</span>' : 'Try a Live <span>AI Employee</span>';
   }
 
   function markup(trigger) {
@@ -227,6 +243,7 @@
   function proceed(s, v) {
     var trigger = s.trigger;
     closeForm(s, false);
+    markDone();
     try {
       window.dispatchEvent(new CustomEvent('hh:demo-lead', { detail: {
         name: v.name, phone: v.phone, countryIso: v.countryIso, email: v.email,
@@ -243,6 +260,7 @@
     var t = e.target, b = t && t.closest && t.closest(TRIGGERS);
     if (!b || b === passing) return;
     if (b.getAttribute('aria-expanded') === 'true') return; // the hero button while it reads "End preview": ending is not starting
+    if (isDone()) return; // the visitor already submitted the form: the page's own handler starts the agent straight away
     e.preventDefault(); e.stopImmediatePropagation();
     if (!st) openForm(b);
   }, true);

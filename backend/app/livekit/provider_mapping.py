@@ -66,12 +66,16 @@ def _openai_llm_kwargs(temperature: float | None, max_tokens: int | None) -> dic
     return kwargs
 
 
-def _anthropic_llm_kwargs(temperature: float | None, max_tokens: int | None) -> dict:
+def _anthropic_llm_kwargs(temperature: float | None, max_tokens: int | None, prompt_cache: bool = False) -> dict:
     kwargs: dict = {}
     if temperature is not None:
         kwargs["temperature"] = temperature
     if max_tokens is not None:
         kwargs["max_tokens"] = max_tokens
+    if prompt_cache:
+        # Confirmed in the installed livekit-plugins-anthropic: "ephemeral" marks the system prompt, the tools and the chat
+        # history for Anthropic's prompt cache. Claude does not cache anything without this.
+        kwargs["caching"] = "ephemeral"
     return kwargs
 
 
@@ -85,7 +89,11 @@ def _google_llm_kwargs(temperature: float | None, max_tokens: int | None) -> dic
     return kwargs
 
 
-def _build_llm_leaf(provider_id: str, *, temperature: float | None = None, max_tokens: int | None = None) -> lk_llm.LLM:
+def _build_llm_leaf(
+    provider_id: str, *, temperature: float | None = None, max_tokens: int | None = None, prompt_cache: bool = False
+) -> lk_llm.LLM:
+    """`prompt_cache` only matters for Claude (see _anthropic_llm_kwargs). It is passed ONLY when true, so callers and test
+    doubles that do not know about it keep working."""
     if provider_id == "openai-gpt-4o":
         return openai.LLM(model="gpt-4o", api_key=settings.openai_api_key, **_openai_llm_kwargs(temperature, max_tokens))
     if provider_id == "openai-gpt-4o-mini":
@@ -98,17 +106,21 @@ def _build_llm_leaf(provider_id: str, *, temperature: float | None = None, max_t
         )
     if provider_id == "claude-sonnet-5":
         return anthropic.LLM(
-            model="claude-sonnet-5", api_key=settings.anthropic_api_key, **_anthropic_llm_kwargs(temperature, max_tokens)
+            model="claude-sonnet-5",
+            api_key=settings.anthropic_api_key,
+            **_anthropic_llm_kwargs(temperature, max_tokens, prompt_cache),
         )
     if provider_id == "claude-haiku-4-5":
         return anthropic.LLM(
             model="claude-haiku-4-5-20251001",
             api_key=settings.anthropic_api_key,
-            **_anthropic_llm_kwargs(temperature, max_tokens),
+            **_anthropic_llm_kwargs(temperature, max_tokens, prompt_cache),
         )
     if provider_id == "claude-opus-5":
         return anthropic.LLM(
-            model="claude-opus-5", api_key=settings.anthropic_api_key, **_anthropic_llm_kwargs(temperature, max_tokens)
+            model="claude-opus-5",
+            api_key=settings.anthropic_api_key,
+            **_anthropic_llm_kwargs(temperature, max_tokens, prompt_cache),
         )
     if provider_id == "groq-gpt-oss-120b":
         return openai.LLM(
@@ -396,6 +408,26 @@ _LIGHT_TIER_FOR = {
 }
 
 
+def _prompt_cache_kwargs(role: str, mode: str, primary_id: str) -> dict:
+    """{"prompt_cache": True} when Claude prompt caching should be switched on for the model in this role, else {}.
+
+    role "primary": the agent's own model. It serves every turn unless blended routing is "on" and a lighter model exists to
+        serve most of them; then it is cached only when settings.llm_prompt_cache_scope is "all".
+    role "light": the routing light model. It serves most turns, so it is always cached when caching is on.
+    role "fallback": a model that only runs when another one failed. Cached only for scope "all".
+    Nothing is passed when caching is off, so the default build is exactly what it was before."""
+    if not settings.llm_prompt_cache_enabled:
+        return {}
+    scope = settings.llm_prompt_cache_scope
+    if role == "light":
+        wanted = True
+    elif role == "primary":
+        wanted = mode != "on" or scope == "all" or primary_id not in _LIGHT_TIER_FOR
+    else:
+        wanted = scope == "all"
+    return {"prompt_cache": True} if wanted else {}
+
+
 def _build_light_leaf(primary_id: str, *, temperature: float | None, max_tokens: int | None) -> lk_llm.LLM | None:
     """The light-tier model for this agent's family, or None when the family has none configured."""
     if primary_id == "gemini-2.5-flash":
@@ -416,7 +448,9 @@ def _build_light_leaf(primary_id: str, *, temperature: float | None, max_tokens:
     light_id = _LIGHT_TIER_FOR.get(primary_id)
     if light_id is None:
         return None
-    return _build_llm_leaf(light_id, temperature=temperature, max_tokens=max_tokens)
+    return _build_llm_leaf(
+        light_id, temperature=temperature, max_tokens=max_tokens, **_prompt_cache_kwargs("light", "on", primary_id)
+    )
 
 
 def effective_routing_mode(mode: str | None) -> str:
@@ -434,6 +468,7 @@ def _wrap_with_routing(
     agent_id: object,
     temperature: float | None,
     max_tokens: int | None,
+    escalation: object = None,
 ) -> lk_llm.LLM:
     light: lk_llm.LLM | None = None
     try:
@@ -442,7 +477,15 @@ def _wrap_with_routing(
             # a light call that fails (wrong model name, quota) falls back to the agent's own model: a SEPARATE instance of
             # it, so the same object is not wired to two adapters (its metrics would be counted twice)
             light = lk_llm.FallbackAdapter(
-                [light, _build_llm_leaf(primary_id, temperature=temperature, max_tokens=max_tokens)]
+                [
+                    light,
+                    _build_llm_leaf(
+                        primary_id,
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                        **_prompt_cache_kwargs("fallback", mode, primary_id),
+                    ),
+                ]
             )
     except Exception:
         logger.exception("[agent=%s] LIVEKIT_ROUTE_LIGHT_UNAVAILABLE primary=%s", agent_id, primary_id)
@@ -455,6 +498,7 @@ def _wrap_with_routing(
         mode=mode,
         agent_id=agent_id,
         light_max_words=settings.llm_routing_light_max_words,
+        escalation=escalation,
     )
 
 
@@ -468,19 +512,28 @@ def build_llm(
     fallback_max_tokens: int | None = None,
     routing_mode: str | None = "off",
     agent_id: object = None,
+    escalation: object = None,
 ) -> lk_llm.LLM:
     if not primary_id:
         raise UnmappedProvider("llm", "<none configured>")
-    primary = _build_llm_leaf(primary_id, temperature=temperature, max_tokens=max_tokens)
     mode = effective_routing_mode(routing_mode)
+    primary = _build_llm_leaf(
+        primary_id, temperature=temperature, max_tokens=max_tokens, **_prompt_cache_kwargs("primary", mode, primary_id)
+    )
     if mode != "off":
         primary = _wrap_with_routing(
-            primary_id, primary, mode=mode, agent_id=agent_id, temperature=temperature, max_tokens=max_tokens
+            primary_id, primary, mode=mode, agent_id=agent_id, temperature=temperature, max_tokens=max_tokens,
+            escalation=escalation,
         )
     if not fallback_id:
         return primary
     try:
-        fallback = _build_llm_leaf(fallback_id, temperature=fallback_temperature, max_tokens=fallback_max_tokens)
+        fallback = _build_llm_leaf(
+            fallback_id,
+            temperature=fallback_temperature,
+            max_tokens=fallback_max_tokens,
+            **_prompt_cache_kwargs("fallback", mode, fallback_id),
+        )
     except UnmappedProvider:
         return primary
     return lk_llm.FallbackAdapter([primary, fallback])

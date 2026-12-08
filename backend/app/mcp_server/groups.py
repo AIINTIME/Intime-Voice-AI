@@ -49,6 +49,12 @@ def find_active_connection(db: Session, raw: str) -> McpConnection | None:
     )
 
 
+def find_connection(db: Session, raw: str) -> McpConnection | None:
+    """The connection whose token is `raw` in ANY state (revoked or not), or None. Used only to know whose refused call this
+    was, so the refusal is recorded under the right company."""
+    return db.scalar(select(McpConnection).where(McpConnection.token_hash == hash_token(raw)))
+
+
 def touch_last_used(conn: McpConnection) -> None:
     """Stamp last_used_at, at most once a minute per connection (caller commits)."""
     now = datetime.now(timezone.utc)

@@ -50,7 +50,8 @@
     for (var k = 0; k < uls.length; k++) {
       var ul = uls[k];
       if (ul.classList.contains('hh-mnav') || ul.classList.contains('hh-nav')) continue;
-      if (ul.querySelector('a[data-track-item="api_docs"]') && ul.querySelector('a[data-track-item="log_in_cta"]')) build(ul);
+      // The menu is the list that holds the "Log in" item. (It used to also need an "API docs" item, which the site no longer has.)
+      if (ul.querySelector('a[data-track-item="log_in_cta"]')) build(ul);
     }
   }
   var pend = false;

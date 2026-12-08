@@ -14,11 +14,13 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.database import get_db  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models.access import ResourceAssignment, UserPageAccess  # noqa: E402
+from app.models import catalogue as cat  # noqa: E402
+from app.models.access import Page, ResourceAssignment, SubPage, TenantPageAccess, UserPageAccess  # noqa: E402
 from app.models.do_not_call import DoNotCallNumber  # noqa: E402
 from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
 from app.models.user import AuthIdentity, RefreshToken, User  # noqa: E402
 from app.services import auth as svc  # noqa: E402
+from app.services.catalogue import seed_catalogue  # noqa: E402
 
 PW = "correct horse"
 OTHER = uuid.uuid4()
@@ -35,8 +37,8 @@ def env():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     md = MetaData()
     for table in (
-        Tenant.__table__, User.__table__, UserPageAccess.__table__, ResourceAssignment.__table__, AuthIdentity.__table__,
-        RefreshToken.__table__, DoNotCallNumber.__table__,
+        Tenant.__table__, User.__table__, Page.__table__, TenantPageAccess.__table__, SubPage.__table__, UserPageAccess.__table__,
+        ResourceAssignment.__table__, AuthIdentity.__table__, RefreshToken.__table__, DoNotCallNumber.__table__,
     ):
         copy = table.to_metadata(md)
         for col in copy.columns:
@@ -49,6 +51,7 @@ def env():
     md.create_all(engine)
     maker = sessionmaker(bind=engine)
     with maker() as s:
+        seed_catalogue(s)
         s.add(Tenant(id=DEFAULT_TENANT_ID, name="Sharma Traders", slug="sharma", status="active"))
         s.add(Tenant(id=OTHER, name="Acme Corp", slug="acme", status="active"))
         s.commit()
@@ -57,7 +60,8 @@ def env():
         nopage = svc.create_password_user(s, email="nopage@x.com", name="NoPage", password=PW, tenant_id=DEFAULT_TENANT_ID)
         boss2 = svc.create_password_user(s, email="boss@acme.com", name="Boss", password=PW, role="admin", tenant_id=OTHER)
         s.commit()
-        s.add(UserPageAccess(user_id=staff.id, tenant_id=DEFAULT_TENANT_ID, page_key="contacts"))  # may use Contacts, not remove numbers
+        # may use Contacts, not remove numbers
+        s.add(UserPageAccess(user_id=staff.id, tenant_id=DEFAULT_TENANT_ID, sub_page_id=cat.sub_page_id("contacts.main"), level="edit"))
         s.commit()
         tokens = {n: svc.issue_tokens(s, u).access_token for n, u in (("admin", admin), ("staff", staff), ("nopage", nopage), ("boss2", boss2))}
         s.commit()

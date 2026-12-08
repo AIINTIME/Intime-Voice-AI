@@ -10,14 +10,19 @@ SQLAlchemy (already a shared dependency) and app.services.vector_store.
 import logging
 import uuid
 
+from typing import TYPE_CHECKING
+
 from sqlalchemy import select
 
 from app.database import SessionLocal
 from app.services.call_context import apply_context_placeholders, sanitize_value
-from app.models.knowledge import AgentKnowledgeBase
+from app.models.knowledge import AgentKnowledgeBase, KnowledgeBase
 from app.services import vector_store
 from app.models.agent import Agent
 from app.tenant_guard import bind_session
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 logger = logging.getLogger("prompt_context")
 
@@ -70,26 +75,45 @@ def apply_known_context_vars(
     return system_prompt + UNRESOLVED_TEMPLATE_GUARDRAIL + PROPER_NOUN_SCRIPT_GUARDRAIL
 
 
-def get_agent_kb_collection_ids(agent_id: uuid.UUID, call_id: uuid.UUID | None = None) -> list[uuid.UUID]:
+def get_agent_kb_collection_ids(
+    agent_id: uuid.UUID, call_id: uuid.UUID | None = None, db: "Session | None" = None
+) -> list[uuid.UUID]:
     """Every Knowledge Base collection attached to this agent — each one is its own Pinecone
     namespace (see app/services/vector_store.py), so this is what a caller needs to actually
     search the right data, not just a yes/no existence check. Split out from the actual retrieval
     so a live call can resolve this once per call (see CallSession.has_kb) instead of once per
     turn: for an agent with no KB attached (the common case), that's a wasted Postgres round-trip
-    on every single turn otherwise."""
-    db = SessionLocal()
+    on every single turn otherwise.
+
+    `db` (optional): the call's own, already tenant-bound session. The LiveKit worker keeps that session open for the whole
+    call, so opening a second one here costs a second connection, which on a cold process is a full new TLS + login round
+    trip (about 0.8 s measured). With `db` given, it is reused and left open for the caller to close; without it a short-lived
+    session is opened and closed exactly as before."""
+    own_session = db is None
+    if own_session:
+        db = SessionLocal()
     try:
         agent = db.get(Agent, agent_id)
         if agent is not None:
             bind_session(db, agent.tenant_id)  # only the collections of the agent's own tenant
+        # Joined so a collection someone moved to the recycle bin (KnowledgeBase.deleted_at) stops being
+        # searched on live calls immediately, without having to also detach it from every agent — see
+        # app/routers/knowledge.py::delete_collection.
         return list(
-            db.scalars(select(AgentKnowledgeBase.collection_id).where(AgentKnowledgeBase.agent_id == agent_id)).all()
+            db.scalars(
+                select(AgentKnowledgeBase.collection_id)
+                .join(KnowledgeBase, KnowledgeBase.id == AgentKnowledgeBase.collection_id)
+                .where(AgentKnowledgeBase.agent_id == agent_id, KnowledgeBase.deleted_at.is_(None))
+            ).all()
         )
     except Exception:
         logger.exception("[call=%s] KB collection lookup failed for agent %s — assuming no KB", call_id, agent_id)
+        if not own_session:
+            db.rollback()  # a failed query leaves the shared session unusable until rolled back
         return []
     finally:
-        db.close()
+        if own_session:
+            db.close()
 
 
 def retrieve_kb_context(

@@ -6,7 +6,7 @@
 # resolution pass (a clean venv, not just `pip install` on top of an existing environment) to
 # resolve and install with zero conflicts, then sanity-checked by importing fastapi/pydantic/
 # openai/anthropic/sqlalchemy/livekit.agents together in the same process.
-#
+
 # websockets is intentionally left unpinned: it used to be pinned to 16.1.1 (for Inworld STT's
 # realtime streaming), but that version conflicts with openai[realtime]'s `websockets<16`
 # requirement (surfaced by the dependency-resolution pass above) — letting pip resolve it lands on

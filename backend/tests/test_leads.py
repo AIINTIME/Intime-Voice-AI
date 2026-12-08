@@ -16,7 +16,8 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.database import get_db  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models.access import ResourceAssignment, UserPageAccess  # noqa: E402
+from app.models.access import Page, ResourceAssignment, SubPage, TenantPageAccess, UserPageAccess  # noqa: E402
+from app.models.catalogue import sub_page_id  # noqa: E402
 from app.models.call import Call  # noqa: E402
 from app.models.campaign import Campaign, CampaignContact  # noqa: E402
 from app.models.contact import Contact  # noqa: E402
@@ -25,6 +26,7 @@ from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
 from app.models.user import AuthIdentity, RefreshToken, User  # noqa: E402
 from app.services import auth as auth_svc  # noqa: E402
 from app.services import campaign_runner, leads as svc  # noqa: E402
+from app.services.catalogue import seed_catalogue  # noqa: E402
 
 PW = "correct horse"
 OTHER = uuid.uuid4()
@@ -37,7 +39,7 @@ def _array_as_text(type_, compiler, **kw):  # the tests never read these columns
 
 
 TABLES = (
-    Tenant, User, UserPageAccess, ResourceAssignment, AuthIdentity, RefreshToken,
+    Tenant, User, Page, SubPage, TenantPageAccess, UserPageAccess, ResourceAssignment, AuthIdentity, RefreshToken,
     Contact, Campaign, CampaignContact, Call, Lead, LeadActivity,
 )
 
@@ -75,6 +77,7 @@ def db_env():
     engine = _make_engine()
     maker = sessionmaker(bind=engine)
     with maker() as s:
+        seed_catalogue(s)
         s.add(Tenant(id=DEFAULT_TENANT_ID, name="Sharma Traders", slug="sharma", status="active"))
         s.add(Tenant(id=OTHER, name="Acme Corp", slug="acme", status="active"))
         s.commit()
@@ -279,7 +282,7 @@ def api(db_env):
         boss2 = auth_svc.create_password_user(s, email="boss@acme.com", name="Boss", password=PW, role="admin", tenant_id=OTHER)
         s.execute(text("UPDATE users SET is_active = 1"))  # the column default is the string "true", which SQLite does not read as a boolean
         s.commit()
-        s.add(UserPageAccess(user_id=staff.id, tenant_id=DEFAULT_TENANT_ID, page_key="campaign_results"))
+        s.add(UserPageAccess(user_id=staff.id, tenant_id=DEFAULT_TENANT_ID, sub_page_id=sub_page_id("campaign_results.main"), level="edit"))
         s.commit()
         ids = {"admin": admin.id, "staff": staff.id, "boss2": boss2.id}
         tokens = {n: auth_svc.issue_tokens(s, u).access_token for n, u in (("admin", admin), ("staff", staff), ("nopage", nopage), ("boss2", boss2))}
@@ -433,5 +436,6 @@ def test_there_is_one_migration_head_and_it_follows_the_do_not_call_one():
     from alembic.script import ScriptDirectory
 
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["e4c9a7b1d205"]
-    assert scripts.get_revision("e4c9a7b1d205").down_revision == "d7b3f9a2c418"
+    assert scripts.get_heads() == ["a1b7d3f9c024"]  # tools soft delete, the chain's current tip
+    assert scripts.get_revision("a1b7d3f9c024").down_revision == "e4c9a7b1d205"
+    assert scripts.get_revision("e4c9a7b1d205").down_revision == "k3f8a2c9d716"

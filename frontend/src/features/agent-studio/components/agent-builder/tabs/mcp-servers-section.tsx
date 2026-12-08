@@ -83,7 +83,7 @@ export function McpServersSection({
         itemTitle={(server) => server.name || t("agentStudio.builder.tabs.tools.mcpServer", "MCP Server")}
         renderItem={(server, update, index) => (
           <>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label={t("agentStudio.builder.tabs.tools.mcpName", "Name")}>
                 <input
                   value={server.name}
@@ -106,13 +106,13 @@ export function McpServersSection({
                   value={server.url}
                   onChange={(e) => update({ url: e.target.value })}
                   placeholder="https://example.com/mcp/api/v1/sse"
-                  className="flex-1 px-3.5 py-2.5 font-mono text-xs text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
+                  className="min-w-0 flex-1 px-3.5 py-2.5 font-mono text-xs text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
                 />
                 <button
                   type="button"
                   onClick={() => testServer(index, server)}
                   disabled={!server.url || testing === index}
-                  className="flex items-center gap-1.5 rounded-lg bg-accent-violet-50 px-3 py-2 text-xs font-medium text-accent-violet-700 hover:brightness-95 disabled:opacity-50"
+                  className="flex shrink-0 items-center gap-1.5 rounded-lg bg-accent-violet-50 px-3 py-2 text-xs font-medium text-accent-violet-700 hover:brightness-95 disabled:opacity-50 max-sm:min-h-10"
                 >
                   {testing === index ? (
                     <Loader2 size={12} className="animate-spin" />

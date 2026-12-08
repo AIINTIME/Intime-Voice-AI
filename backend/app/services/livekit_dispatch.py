@@ -21,6 +21,7 @@ open question entirely rather than trying to explain it.
 
 import asyncio
 import logging
+import re
 import uuid
 from datetime import timedelta
 
@@ -32,6 +33,42 @@ from app.services import dial_gateway
 from app.services.dial_gateway import DialTicket
 
 logger = logging.getLogger("livekit_dispatch")
+
+# A bare 10-digit Indian mobile (starts 6-9) or the same with a leading 91, no "+". Contacts are
+# very often saved this way (no country code entered) and this trunk's default market is India.
+_BARE_INDIAN_MOBILE = re.compile(r"^[6-9]\d{9}$")
+_INDIA_PREFIXED = re.compile(r"^91[6-9]\d{9}$")
+_E164_RE = re.compile(r"^\+[1-9]\d{6,14}$")
+
+
+def normalize_dial_number(raw: str) -> str:
+    """Returns `raw` as a full E.164 number LiveKit/Vobiz can actually route, or raises ValueError.
+
+    A number with no country code looks, to the SIP trunk, like a different (often invalid)
+    destination — it gets rejected at the carrier before the real phone ever rings, while
+    place_call() itself still reports success (it only confirms the INVITE was accepted, see this
+    module's docstring), so the failure was invisible until logs were checked by hand (seen for
+    real 2026-11-27: a contact saved as "9330415895" dialed clean, was never received, and the SIP
+    leg came back `USER_REJECTED` ~20s later).
+
+    Tolerates spaces, dashes, brackets and a leading "00" the same way
+    app/routers/public_demo.py::normalize_indian_number does; a bare/91-prefixed Indian mobile is
+    normalized to +91XXXXXXXXXX, anything else must already carry its own + country code (so a
+    Dhaka or Dubai number already in E.164 is passed through unchanged, not assumed Indian).
+    """
+    cleaned = re.sub(r"[\s\-().]", "", raw or "")
+    if cleaned.startswith("00"):
+        cleaned = "+" + cleaned[2:]
+    if _BARE_INDIAN_MOBILE.fullmatch(cleaned):
+        cleaned = "+91" + cleaned
+    elif _INDIA_PREFIXED.fullmatch(cleaned):
+        cleaned = "+" + cleaned
+    if not _E164_RE.fullmatch(cleaned):
+        raise ValueError(
+            f"'{raw}' is not a dialable number — use full international format such as "
+            "+919876543210, or a bare 10-digit Indian mobile."
+        )
+    return cleaned
 
 
 class LiveKitNotConfigured(Exception):
@@ -87,9 +124,15 @@ async def place_call(
 
     `ticket` is the proof from app/services/dial_gateway.py::authorize() that this number went through the dial
     gateway. Without a ticket for this same number the call is refused (GatewayBypass): this is the single door to
-    the carrier, so a dial path that skips the gateway cannot dial.
+    the carrier, so a dial path that skips the gateway cannot dial. The ticket is for the number as the caller gave
+    it, so it is checked BEFORE the number is normalised (normalising can add +91, which would change its digits).
+
+    Raises ValueError (via normalize_dial_number) if `to` cannot be made into a real E.164 number —
+    every caller already wraps this in a broad `except Exception` that marks the Call row failed
+    with the message, so this surfaces as a clear, visible failure instead of a silent SIP reject.
     """
     dial_gateway.require_ticket(ticket, to)
+    to = normalize_dial_number(to)
     room_name = f"call-{call_id}"
     lk_api = build_lk_api()
     try:
@@ -264,14 +307,22 @@ async def start_call_recording(room_name: str, call_id: uuid.UUID) -> str | None
         await lk_api.aclose()
 
 
-async def stop_call_recording(egress_id: str, call_id: uuid.UUID) -> None:
+async def stop_call_recording(egress_id: str, call_id: uuid.UUID, *, timeout_s: float = 8.0) -> None:
     """Best-effort: LiveKit also auto-stops a room composite egress when the room itself closes
     (every participant gone), so this is a belt-and-braces explicit stop for the common case where
-    our own code already knows the call is over, not the only way it ever ends."""
+    our own code already knows the call is over, not the only way it ever ends.
+
+    Bounded by `timeout_s` (2026-12-02): this call used to be able to hang indefinitely on a slow
+    LiveKit API response, which was long enough for the Agents worker's own "entrypoint didn't exit
+    in time" watchdog to force-cancel the call's entrypoint — see the finalize/stop-recording
+    ordering note in app/livekit/worker.py for why that's dangerous on its own, but this still
+    shouldn't be the thing causing the overrun in the first place."""
     lk_api = build_lk_api()
     try:
-        await lk_api.egress.stop_egress(api.StopEgressRequest(egress_id=egress_id))
+        await asyncio.wait_for(lk_api.egress.stop_egress(api.StopEgressRequest(egress_id=egress_id)), timeout=timeout_s)
         logger.info("[call=%s] LIVEKIT_RECORDING_STOPPED egress_id=%s", call_id, egress_id)
+    except asyncio.TimeoutError:
+        logger.warning("[call=%s] LIVEKIT_RECORDING_STOP_TIMEOUT egress_id=%s timeout_s=%s", call_id, egress_id, timeout_s)
     except Exception:
         logger.exception("[call=%s] LIVEKIT_RECORDING_STOP_FAILED egress_id=%s", call_id, egress_id)
     finally:

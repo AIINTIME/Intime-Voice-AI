@@ -36,15 +36,20 @@ from app.services.tenancy import Context, get_context, get_scoped, require_page,
 
 # Customer Support page. Every route needs a login and the page, and only touches this tenant's tickets (a User: only those
 # assigned to or created by them; comments, attachments and the activity log follow their ticket).
-router = APIRouter(prefix="/api/support", tags=["support"], dependencies=[Depends(require_page("customer_support"))])
+router = APIRouter(prefix="/api/support", tags=["support"], dependencies=[Depends(require_page("customer_support.main"))])
 
 OVERDUE_AFTER = timedelta(days=3)  # an open ticket nobody touched for this long counts as overdue
 READ_CHUNK = 1024 * 1024
 
 
+def _live(stmt):
+    """Skip soft-deleted tickets. Tickets are never hard deleted (the Super Admin app relies on the same rule)."""
+    return stmt.where(SupportTicket.deleted_at.is_(None))
+
+
 def _get_ticket(db: Session, ticket_id: uuid.UUID, ctx: Context) -> SupportTicket:
     ticket = get_scoped(db, SupportTicket, ticket_id, ctx)
-    if ticket is None:
+    if ticket is None or ticket.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Ticket not found")
     return ticket
 
@@ -82,12 +87,12 @@ def _detail(db: Session, t: SupportTicket) -> TicketDetail:
 def _stats(db: Session, ctx: Context) -> TicketStats:
     n = st.now()
     open_filter = SupportTicket.status.notin_(st.CLOSED_STATUSES)
-    open_count = db.scalar(scope(select(func.count()).select_from(SupportTicket), SupportTicket, ctx).where(open_filter)) or 0
+    open_count = db.scalar(_live(scope(select(func.count()).select_from(SupportTicket), SupportTicket, ctx)).where(open_filter)) or 0
     overdue = db.scalar(
-        scope(select(func.count()).select_from(SupportTicket), SupportTicket, ctx).where(open_filter, or_(SupportTicket.priority == "urgent", SupportTicket.updated_at < n - OVERDUE_AFTER))
+        _live(scope(select(func.count()).select_from(SupportTicket), SupportTicket, ctx)).where(open_filter, or_(SupportTicket.priority == "urgent", SupportTicket.updated_at < n - OVERDUE_AFTER))
     ) or 0
-    resolved_week = db.scalar(scope(select(func.count()).select_from(SupportTicket), SupportTicket, ctx).where(SupportTicket.resolved_at >= n - timedelta(days=7))) or 0
-    rows = db.execute(scope(select(SupportTicket.created_at, SupportTicket.resolved_at), SupportTicket, ctx).where(SupportTicket.resolved_at >= n - timedelta(days=30))).all()
+    resolved_week = db.scalar(_live(scope(select(func.count()).select_from(SupportTicket), SupportTicket, ctx)).where(SupportTicket.resolved_at >= n - timedelta(days=7))) or 0
+    rows = db.execute(_live(scope(select(SupportTicket.created_at, SupportTicket.resolved_at), SupportTicket, ctx)).where(SupportTicket.resolved_at >= n - timedelta(days=30))).all()
     hours = [(r - c).total_seconds() / 3600 for c, r in rows if r and c]
     return TicketStats(open_tickets=open_count, urgent_overdue=overdue, resolved_this_week=resolved_week, avg_resolution_hours=round(sum(hours) / len(hours), 1) if hours else None)
 
@@ -102,7 +107,7 @@ def list_tickets(
     limit: int = Query(default=200, ge=1, le=500),
     db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
-    stmt = scope(select(SupportTicket), SupportTicket, ctx).order_by(SupportTicket.updated_at.desc()).limit(limit)
+    stmt = _live(scope(select(SupportTicket), SupportTicket, ctx)).order_by(SupportTicket.updated_at.desc()).limit(limit)
     if status:
         stmt = stmt.where(SupportTicket.status == status)
     if priority:
@@ -116,12 +121,12 @@ def list_tickets(
         stmt = stmt.where(or_(SupportTicket.subject.ilike(f"%{term}%"), cast(SupportTicket.number, String).ilike(f"%{term.lstrip('#')}%")))
     rows = db.scalars(stmt).all()
     comments, files = _counts(db, [r.id for r in rows])
-    clients = [c for (c,) in db.execute(scope(select(SupportTicket.client), SupportTicket, ctx).where(SupportTicket.client.is_not(None)).distinct().order_by(SupportTicket.client)).all()]
+    clients = [c for (c,) in db.execute(_live(scope(select(SupportTicket.client), SupportTicket, ctx)).where(SupportTicket.client.is_not(None)).distinct().order_by(SupportTicket.client)).all()]
     # Clients also come from agents, so a client with no ticket yet can still be picked in New Ticket.
     for (c,) in db.execute(scope(select(Agent.client), Agent, ctx).where(Agent.client.is_not(None)).distinct()).all():
         if c and c not in clients:
             clients.append(c)
-    assignees = [a for (a,) in db.execute(scope(select(SupportTicket.assigned_to), SupportTicket, ctx).where(SupportTicket.assigned_to.is_not(None)).distinct().order_by(SupportTicket.assigned_to)).all()]
+    assignees = [a for (a,) in db.execute(_live(scope(select(SupportTicket.assigned_to), SupportTicket, ctx)).where(SupportTicket.assigned_to.is_not(None)).distinct().order_by(SupportTicket.assigned_to)).all()]
     return TicketList(
         tickets=[_summary(r, comments.get(r.id, 0), files.get(r.id, 0)) for r in rows],
         stats=_stats(db, ctx),
@@ -182,6 +187,19 @@ def update_ticket(ticket_id: uuid.UUID, payload: TicketUpdate, db: Session = Dep
         st.record_event(db, ticket, actor, kind, old, new)
         changes[kind] = {"from": old, "to": new}
 
+    if payload.subject is not None:
+        subject = payload.subject.strip()
+        if not subject:
+            raise HTTPException(status_code=422, detail="Give the ticket a subject")
+        change("subject", "subject", subject)
+    if payload.description is not None:
+        # The text can be long and the activity log is shown to the Super Admin too, so the log keeps only the lengths, never the text.
+        new_description = payload.description.strip()
+        old_description = ticket.description
+        if new_description != old_description:
+            ticket.description = new_description
+            st.record_event(db, ticket, actor, "description", f"{len(old_description)} characters", f"{len(new_description)} characters")
+            changes["description"] = {"from": None, "to": None}  # webhook: say that it changed, never send the text
     if payload.status is not None:
         before_closed = ticket.status in st.CLOSED_STATUSES
         change("status", "status", payload.status)
@@ -215,7 +233,10 @@ def add_comment(ticket_id: uuid.UUID, payload: CommentCreate, db: Session = Depe
     if not body:
         raise HTTPException(status_code=422, detail="Write a message first")
     author = payload.author.strip() or "Staff"
-    comment = SupportTicketComment(ticket_id=ticket.id, author=author, body=body, is_internal_note=payload.is_internal_note)
+    comment = SupportTicketComment(
+        ticket_id=ticket.id, tenant_id=ticket.tenant_id, author=author, author_user_id=ctx.user.id,
+        sender_type="tenant", body=body, is_internal_note=payload.is_internal_note,
+    )
     db.add(comment)
     db.flush()
     st.record_event(db, ticket, author, "note" if payload.is_internal_note else "comment", None, None)
@@ -274,9 +295,9 @@ async def upload_attachments(
     try:
         for name, content_type, data in staged:
             att_id = st.new_id()
-            key = storage.save_ticket_attachment(ticket.id, att_id, name, data)
+            key = storage.save_ticket_attachment(ticket.id, att_id, name, data, tenant_id=ticket.tenant_id)
             saved_keys.append(key)
-            db.add(SupportTicketAttachment(id=att_id, ticket_id=ticket.id, comment_id=comment_id, filename=name, content_type=content_type, size_bytes=len(data), storage_key=key))
+            db.add(SupportTicketAttachment(id=att_id, ticket_id=ticket.id, tenant_id=ticket.tenant_id, comment_id=comment_id, filename=name, content_type=content_type, size_bytes=len(data), storage_key=key))
         st.record_event(db, ticket, uploaded_by.strip() or "Staff", "attachment", None, ", ".join(n for n, _, _ in staged)[:300])
         ticket.updated_at = st.now()
         db.commit()

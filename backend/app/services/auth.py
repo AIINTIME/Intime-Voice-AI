@@ -30,8 +30,8 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.models.tenant import TENANT_STATUS_ACTIVE, Tenant
-from app.models.user import ROLE_ADMIN, ROLE_USER, ROLES, AuthIdentity, RefreshToken, User
+from app.models.tenant import TENANT_STATUS_ACTIVE, TENANT_STATUS_ONBOARDING, TENANT_STATUS_SUSPENDED, Tenant
+from app.models.user import ROLE_ADMIN, ROLE_USER, ROLES, AuthIdentity, PasswordResetToken, RefreshToken, User
 
 ROLE_LABELS = {ROLE_ADMIN: "Admin", ROLE_USER: "User"}
 
@@ -46,6 +46,46 @@ _EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 class AuthError(Exception):
     """A login-flow failure whose message is safe to show the user."""
+
+
+# What a person is told when their password is right but their company cannot log in yet (or any more). Only someone who
+# proves they know the password ever sees this, so nobody can probe which company names exist.
+TENANT_NOT_ACTIVE_MESSAGES = {
+    TENANT_STATUS_ONBOARDING: "Your organization is on verification. You can log in once it has been activated.",
+    TENANT_STATUS_SUSPENDED: "Your organization is inactive. Please contact support.",
+}
+
+
+class TenantNotActive(AuthError):
+    """The credentials are right but the company's status does not allow a login (on verification, or inactive)."""
+
+    def __init__(self, status: str):
+        self.status = status
+        super().__init__(TENANT_NOT_ACTIVE_MESSAGES.get(status, "Your organization cannot log in right now."))
+
+
+class SignupConflict(AuthError):
+    """The company name, the email or the GSTIN is already registered (answered with 409)."""
+
+
+GSTIN_TAKEN_MESSAGE = "This GSTIN is already registered. Please contact support."
+
+
+class ConsentRequired(AuthError):
+    """The person is a User of a company whose Admin has not accepted the agreement (answered with 403). A User never signs
+    it; the Admin has to."""
+
+    def __init__(self):
+        from app.services.consent import CONSENT_REQUIRED_MESSAGE  # imported here: consent.py imports this module
+
+        super().__init__(CONSENT_REQUIRED_MESSAGE)
+
+
+def _user_may_use_app(db: Session, user: User) -> bool:
+    """False for a User whose company's Admin has not accepted the current agreement (see app/services/consent.py)."""
+    from app.services.consent import organisation_consent_ok  # imported here: consent.py imports this module
+
+    return organisation_consent_ok(db, user)
 
 
 def utcnow() -> datetime:
@@ -65,6 +105,21 @@ def normalize_email(email: str) -> str:
 
 def is_valid_email(email: str) -> bool:
     return bool(_EMAIL_RE.match(email)) and len(email) <= 254
+
+
+# A GSTIN is 15 characters: 2-digit state code, the 10-character PAN (5 letters, 4 digits, 1 letter), an entity digit or
+# letter, the letter Z, and a check character. Only the FORMAT is checked here, never the check digit or the register.
+_GSTIN_RE = re.compile(r"^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
+
+
+def normalize_gstin(gstin: str | None) -> str | None:
+    """The GSTIN as stored: spaces removed, upper-case; None when nothing was given. Raises AuthError for a wrong format."""
+    cleaned = "".join((gstin or "").split()).upper()
+    if not cleaned:
+        return None
+    if not _GSTIN_RE.match(cleaned):
+        raise AuthError("Enter a valid 15-character GSTIN, or leave it empty.")
+    return cleaned
 
 
 def check_password_strength(password: str) -> None:
@@ -191,6 +246,8 @@ def rotate_refresh_token(db: Session, refresh_token: str, request: Request | Non
     user = db.get(User, row.user_id)
     if user is None or not user.is_active or not tenant_is_active(db.get(Tenant, user.tenant_id)):
         raise AuthError("Your session has expired. Please log in again.")
+    if not _user_may_use_app(db, user):
+        raise ConsentRequired()
 
     pair = issue_tokens(db, user, family_id=row.family_id, request=request)
     row.revoked_at = now
@@ -219,35 +276,93 @@ def revoke_refresh_token(db: Session, refresh_token: str) -> None:
         revoke_family(db, row.family_id)
 
 
+# ---------- self-service password reset ----------
+
+RESET_TOKEN_GENERIC_ERROR = "This reset link is invalid or has expired. Please request a new one."
+
+
+def _hash_reset_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def create_password_reset_token(db: Session, user: User) -> str:
+    """Issues a fresh one-time reset token for `user` and invalidates any still-open ones for them
+    (an old, forwarded link stops working the moment a new one is requested). Returns the RAW token —
+    it is never stored, only its hash is (app/models/user.py::PasswordResetToken); the caller emails
+    it (app/services/email_service.py) and must not log or persist it anywhere else."""
+    db.execute(
+        update(PasswordResetToken)
+        .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))
+        .values(used_at=utcnow())
+    )
+    raw = secrets.token_urlsafe(32)
+    db.add(
+        PasswordResetToken(
+            user_id=user.id,
+            token_hash=_hash_reset_token(raw),
+            expires_at=utcnow() + timedelta(hours=settings.password_reset_token_hours),
+        )
+    )
+    return raw
+
+
+def consume_password_reset_token(db: Session, token: str) -> User:
+    """Validates a reset token (exists, unused, unexpired) and marks it used in the same step — a
+    token can only ever succeed once, even if two requests race. Raises AuthError (safe to show) for
+    every kind of failure with the SAME message, so nobody can tell a wrong token from an expired or
+    already-used one."""
+    row = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == _hash_reset_token(token)))
+    now = utcnow()
+    if row is None or row.used_at is not None or _aware(row.expires_at) <= now:
+        raise AuthError(RESET_TOKEN_GENERIC_ERROR)
+    user = db.get(User, row.user_id)
+    if user is None or not user.is_active:
+        raise AuthError(RESET_TOKEN_GENERIC_ERROR)
+    row.used_at = now
+    return user
+
+
 # ---------- users ----------
 
 def get_user_by_email(db: Session, email: str) -> User | None:
-    return db.scalar(select(User).where(User.email == normalize_email(email)))
+    """The account with this email, whichever company it belongs to: an email is unique across ALL companies, so this lookup must
+    not be limited to the caller's own company (a session bound to a tenant would otherwise miss another company's account and
+    the database would reject the insert instead)."""
+    from app.tenant_guard import PLATFORM_WIDE
+
+    return db.scalar(select(User).where(User.email == normalize_email(email)).execution_options(**PLATFORM_WIDE))
 
 
 def _default_role_for_new_user() -> str:
-    # Every new account (sign-up form or first Google login) is a plain User. Admin accounts are created by hand
-    # (scripts/create_user.py) or by the separate Super Admin application.
+    # An account added to a company is a plain User (the Admin adds people in Users & Access). The first account of a
+    # company, an Admin, is made by company sign-up (register_company below), by hand (scripts/create_user.py) or by the
+    # separate Super Admin application.
     return ROLE_USER
 
 
 def create_password_user(
-    db: Session, *, email: str, name: str, password: str, role: str | None = None, tenant_id: uuid.UUID | None = None
+    db: Session, *, email: str, name: str, password: str | None, tenant_id: uuid.UUID, role: str | None = None
 ) -> User:
-    """`tenant_id` None leaves the database default (the default tenant)."""
+    """`tenant_id` is required: the database has no default tenant, so every account says which company it belongs to.
+    `password=None` makes an account that cannot log in yet (company sign-up: the Super Admin sets the first password)."""
     email = normalize_email(email)
     if not is_valid_email(email):
         raise AuthError("Enter a valid email address.")
     if not name.strip():
         raise AuthError("Enter your name.")
-    check_password_strength(password)
+    if password is not None:
+        check_password_strength(password)
     if role is not None and role not in ROLES:
         raise AuthError(f"Unknown role '{role}'.")
     if get_user_by_email(db, email) is not None:
         raise AuthError("An account with this email already exists.")
-    user = User(email=email, name=name.strip(), password_hash=hash_password(password), role=role or _default_role_for_new_user())
-    if tenant_id is not None:
-        user.tenant_id = tenant_id
+    user = User(
+        email=email,
+        name=name.strip(),
+        password_hash=hash_password(password) if password is not None else None,
+        role=role or _default_role_for_new_user(),
+        tenant_id=tenant_id,
+    )
     db.add(user)
     db.flush()
     return user
@@ -276,24 +391,63 @@ def tenant_is_active(tenant: Tenant | None) -> bool:
     return tenant is not None and tenant.status == TENANT_STATUS_ACTIVE
 
 
+def requires_password_change(user: User) -> bool:
+    """True for an Admin who has never completed a login: the Super Admin assigns their first password out of
+    band (over email), so `last_login_at` is still NULL. The frontend gates the whole app behind a mandatory
+    "change your password" screen until they set one of their own (change-password or reset-password), which
+    clears this by setting `last_login_at`. Not enforced for a User: an Admin assigns their password directly
+    today, so this would need its own product decision."""
+    return user.role == ROLE_ADMIN and user.last_login_at is None
+
+
 def authenticate_password(db: Session, email: str, password: str, tenant: str | None) -> User:
     """Return the user for a correct tenant + email + password, else raise the same generic error for every failure:
-    unknown tenant, inactive tenant, unknown email, an email that belongs to another tenant, a wrong password, a
-    disabled account. Nobody can tell which part was wrong, or whether a tenant name exists."""
+    unknown tenant, unknown email, an email that belongs to another tenant, a wrong password, a disabled account.
+    Nobody can tell which part was wrong, or whether a tenant name exists.
+
+    Only when the tenant, the email and the password are ALL right, and the company is not active (on verification, or
+    inactive), is the reason given (`TenantNotActive`): that person already knows the company exists."""
     found = resolve_tenant(db, tenant)
     user = get_user_by_email(db, email)
-    belongs = (
-        user is not None
-        and user.password_hash
-        and tenant_is_active(found)
-        and user.tenant_id == found.id
-    )
+    belongs = user is not None and user.password_hash and found is not None and user.tenant_id == found.id
     if not belongs:
         burn_password_check(password)
         raise AuthError("Invalid tenant, email or password.")
     if not verify_password(password, user.password_hash) or not user.is_active:
         raise AuthError("Invalid tenant, email or password.")
+    if not tenant_is_active(found):
+        raise TenantNotActive(found.status)
+    if not _user_may_use_app(db, user):
+        raise ConsentRequired()
     return user
+
+
+def register_company(db: Session, *, company_name: str, name: str, email: str, gstin: str | None = None) -> tuple[Tenant, User]:
+    """Company sign-up: a new tenant in the `onboarding` state ("on verification") and its first account, an Admin, with NO
+    password. Nobody can log in until the Super Admin sets the tenant to `active` and gives the Admin a password; the Admin
+    then changes it in Settings > Profile. Raises SignupConflict if the company name, the email or the GSTIN is already
+    registered, AuthError for anything else wrong. The caller commits (all or nothing)."""
+    company = " ".join((company_name or "").split())
+    if len(company) < 2:
+        raise AuthError("Enter your company name.")
+    slug = _slugify(company)
+    if not slug:
+        raise AuthError("Enter a company name with letters or numbers.")
+    # Checked before anything is created, so a refused sign-up leaves nothing behind.
+    email = normalize_email(email)
+    if is_valid_email(email) and get_user_by_email(db, email) is not None:
+        raise SignupConflict("An account with this email already exists.")
+    taken = db.scalar(select(Tenant.id).where((Tenant.slug == slug) | (func.lower(Tenant.name) == company.lower())).limit(1))
+    if taken is not None:
+        raise SignupConflict("A company with this name is already registered. If it is yours, ask its Admin to add you.")
+    gstin = normalize_gstin(gstin)
+    if gstin is not None and db.scalar(select(Tenant.id).where(Tenant.gstin == gstin).limit(1)) is not None:
+        raise SignupConflict(GSTIN_TAKEN_MESSAGE)
+    tenant = Tenant(name=company, slug=slug, status=TENANT_STATUS_ONBOARDING, gstin=gstin)
+    db.add(tenant)
+    db.flush()
+    user = create_password_user(db, email=email, name=name, password=None, role=ROLE_ADMIN, tenant_id=tenant.id)
+    return tenant, user
 
 
 def resolve_user_for_identity(
@@ -305,6 +459,7 @@ def resolve_user_for_identity(
     email_verified: bool,
     name: str | None = None,
     avatar_url: str | None = None,
+    tenant_id: uuid.UUID | None = None,
 ) -> User:
     """Find or create the account for a provider login (the entry point for "Sign in with Google").
 
@@ -314,7 +469,7 @@ def resolve_user_for_identity(
          anyone's, and trusting it would let a stranger sign in to someone else's account.
       3. A user with that email already exists (e.g. signed up with a password) -> link to THAT account.
          This is the "same email = same account" rule.
-      4. Otherwise create a new, password-less user.
+      4. Otherwise create a new, password-less user in `tenant_id` (required: there is no default company).
     """
     email = normalize_email(email)
 
@@ -345,12 +500,15 @@ def resolve_user_for_identity(
         if not user.avatar_url and avatar_url:
             user.avatar_url = avatar_url
     else:
+        if tenant_id is None:
+            raise AuthError("A new account needs a company to belong to.")
         user = User(
             email=email,
             name=(name or email.split("@")[0]).strip(),
             avatar_url=avatar_url,
             password_hash=None,
             role=_default_role_for_new_user(),
+            tenant_id=tenant_id,
             email_verified_at=utcnow(),
         )
         db.add(user)
@@ -374,11 +532,8 @@ def _unauthorized(detail: str) -> HTTPException:
     return HTTPException(status_code=401, detail=detail, headers={"WWW-Authenticate": "Bearer"})
 
 
-def get_current_user(
-    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
-    db: Session = Depends(get_db),
-) -> User:
-    """Dependency: the logged-in user from the `Authorization: Bearer <access token>` header, or 401."""
+def _user_from_token(creds: HTTPAuthorizationCredentials | None, db: Session) -> User:
+    """The logged-in user from the `Authorization: Bearer <access token>` header, or 401."""
     if creds is None:
         raise _unauthorized("Not authenticated.")
     try:
@@ -389,6 +544,27 @@ def get_current_user(
     if user is None or not user.is_active or not tenant_is_active(db.get(Tenant, user.tenant_id)):
         raise _unauthorized("Not authenticated.")
     return user
+
+
+def get_current_user(
+    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: Session = Depends(get_db),
+) -> User:
+    """Dependency: the logged-in user, or 401. A User whose company's Admin has not accepted the agreement is refused here on
+    EVERY request (403, code `consent_required`): one small check per request, none for an Admin."""
+    user = _user_from_token(creds, db)
+    if not _user_may_use_app(db, user):
+        raise HTTPException(status_code=403, detail={"code": "consent_required", "message": ConsentRequired().args[0]})
+    return user
+
+
+def get_current_user_even_if_blocked(
+    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: Session = Depends(get_db),
+) -> User:
+    """Like get_current_user but without the agreement check. Only for GET /api/auth/me: the app reads it to learn WHY a User is
+    waiting ("waiting for your Admin") and to show that screen instead of treating the person as signed out."""
+    return _user_from_token(creds, db)
 
 
 def require_roles(*allowed: str):

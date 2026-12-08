@@ -19,9 +19,9 @@
       '<p class="hh-faq-intro">Everything you need to know about our AI employees, capabilities, integration, security, deployment and support.</p>' +
       '<div class="hh-faq-art" aria-hidden="true">' + waves('left') + '<div class="hh-faq-orb"><img class="hh-faq-orb-glass" src="/assets/faq/glass-orb.webp?v=1" alt="" width="1254" height="1254" loading="lazy" decoding="async"><span class="hh-faq-brand"><img src="/brand/hi-hello-logo-nav.png?v=1" alt="" width="959" height="259" loading="lazy" decoding="async"></span></div>' + waves('right') + '</div>' +
       '<aside class="hh-faq-card" aria-labelledby="hh-faq-help-title"><div class="hh-faq-card-copy"><h3 id="hh-faq-help-title">Have a specific question?</h3>' +
-      '<p>Talk with Ola, our AI sales agent. Get instant answers, a product walkthrough and implementation guidance.</p></div>' +
-      '<div class="hh-faq-actions"><button type="button" class="hh-faq-cta" data-hh-faq-talk data-track-item="faq_talk_with_ola">' + icon('phone') + '<span>Talk with Ola</span></button>' +
-      '<a class="hh-faq-cta hh-faq-cta-outline" href="/contact-sales" data-track-item="faq_ask_ola">' + icon('chat') + '<span>Ask Ola Your Queries</span></a></div></aside></div>';
+      '<p>Talk with Tara, our AI sales agent. Get instant answers, a product walkthrough and implementation guidance.</p></div>' +
+      '<div class="hh-faq-actions"><button type="button" class="hh-faq-cta" data-hh-faq-talk data-track-item="faq_talk_with_ola">' + icon('phone') + '<span>Talk with Tara</span></button>' +
+      '<a class="hh-faq-cta hh-faq-cta-outline" href="/contact-sales" data-track-item="faq_ask_ola">' + icon('chat') + '<span>Ask Tara Your Queries</span></a></div></aside></div>';
   }
   // Let React own every original question and answer, including its height/fade animation.
   var ICONS = ['message-circle','headset','layers','receipt','messages-square','book-open','user-round-check','flask-conical','users-round','code-xml','calendar-days'];
@@ -120,7 +120,7 @@
     }
     if(++tries<200)setTimeout(poll,100);
   }
-  // "Talk with Ola" in the help card takes the visitor to the hero's own "Talk with Ola" and presses it, so the same form and the same
+  // "Talk with Tara" in the help card takes the visitor to the hero's own "Talk with Tara" and presses it, so the same form and the same
   // live session open (hi-hello-demo-gate.js, hi-hello-ola.js). Nothing starts here. If a session is already running or connecting,
   // the visitor is only taken back to the hero: pressing the hero button then would end it.
   document.addEventListener('click',function(e){

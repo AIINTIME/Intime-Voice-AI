@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, Integer, String, func, text
+from sqlalchemy import JSON, Boolean, DateTime, Integer, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -32,8 +32,24 @@ class Tool(TenantMixin, CreatedByMixin, Base):
     # the actual HTTP request body/query params at call time.
     parameters: Mapped[list | None] = mapped_column(JSON, nullable=True)
     timeout_ms: Mapped[int] = mapped_column(Integer, server_default="10000", nullable=False)
+    # H19 tool guard (app/guard/tools.py): true = this tool changes something in the real world (books, updates, cancels, sends),
+    # so the agent may run it only after the caller clearly says yes to that exact action. false = a lookup, runs without asking.
+    # Only read for agents whose guard_mode is "shadow" or "on". The migration sets GET tools to false.
+    requires_confirmation: Mapped[bool] = mapped_column(Boolean, server_default="true", nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+    # A tool is never deleted from the database. Three states:
+    #   Active            deleted_at NULL, removed_at NULL   listed, editable, offered to calls
+    #   In Deleted tools  deleted_at set, removed_at NULL    only in the Deleted tools view; its company can restore it
+    #   Removed           removed_at set                     hidden everywhere in this application; only the Super Admin
+    #                                                        application can give it back (it clears removed_at and deleted_at)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    @property
+    def is_active(self) -> bool:
+        return self.deleted_at is None and self.removed_at is None

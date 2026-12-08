@@ -22,6 +22,9 @@ class CallOut(CamelModel):
     duration_sec: int | None
     disposition: str
     breach_tags: list[str]
+    # This app's own GET /api/calls/{id}/recording path, not an S3 link of any kind — see
+    # app/routers/calls.py::_to_call_out and get_call_recording. Needs the usual Authorization
+    # header, same as every other route.
     recording_url: str | None
     transcript: list[dict[str, Any]] | None
     # Multi-lane Recording timeline data (Audio/Agent/Delay/User/Events) — see

@@ -1,5 +1,5 @@
 from app.models.tenant import Tenant
-from app.models.access import ResourceAssignment, UserPageAccess
+from app.models.access import Page, ResourceAssignment, SubPage, TenantPageAccess, UserPageAccess
 from app.models.contact import Contact, ContactAuditLog
 from app.models.agent import Agent
 from app.models.agent_routing_rule import AgentRoutingRule
@@ -7,6 +7,7 @@ from app.models.phone_number import PhoneNumber
 from app.models.tool import Tool
 from app.models.knowledge import KnowledgeBase, KnowledgeDocument, AgentKnowledgeBase
 from app.models.call import Call
+from app.models.call_usage import CallUsage, CallUsageItem
 from app.models.scheduled_call import ScheduledCall
 from app.models.agent_version import AgentVersion
 from app.models.playground_session import PlaygroundSession
@@ -16,6 +17,7 @@ from app.models.integration import Integration
 from app.models.integration_delivery import IntegrationDelivery
 from app.models.tenant_storage import TenantStorageConsent, TenantStorageSettings
 from app.models.do_not_call import DoNotCallNumber
+from app.models.dynamics_lexicon import DynamicsLexicon
 from app.models.lead import Lead, LeadActivity
 from app.models.api_key import ApiAuditLog, ApiKey
 from app.models.api_idempotency import ApiIdempotencyKey
@@ -29,7 +31,10 @@ from app import tenant_guard  # noqa: E402,F401  (registers the tenant safety ne
 
 __all__ = [
     "Tenant",
+    "Page",
+    "SubPage",
     "UserPageAccess",
+    "TenantPageAccess",
     "ResourceAssignment",
     "AgentRoutingRule",
     "PhoneNumber",
@@ -56,6 +61,8 @@ __all__ = [
     "KnowledgeDocument",
     "AgentKnowledgeBase",
     "Call",
+    "CallUsage",
+    "CallUsageItem",
     "ScheduledCall",
     "AgentVersion",
     "PlaygroundSession",
@@ -68,4 +75,7 @@ __all__ = [
     "TenantStorageSettings",
     "TenantStorageConsent",
     "DoNotCallNumber",
+    "DynamicsLexicon",
+    "Lead",
+    "LeadActivity",
 ]

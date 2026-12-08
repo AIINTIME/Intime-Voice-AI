@@ -39,6 +39,7 @@ import {
   type CampaignTargetStage,
 } from "@mock/campaigns/campaigns";
 import { useT } from "@/lib/i18n/language-provider";
+import { EditOnly, useCanEdit } from "@/lib/auth/use-access";
 
 type ViewMode = "kanban" | "list";
 type Priority = CampaignTarget["priority"];
@@ -112,6 +113,7 @@ function Chip({ className, children }: { className?: string; children: React.Rea
 
 export function CampaignKanban() {
   const t = useT();
+  const canEdit = useCanEdit("campaign_management.main");
   const [targets, setTargets] = useState<CampaignTarget[]>(campaignTargets);
   const [view, setView] = useState<ViewMode>("kanban");
   const [search, setSearch] = useState("");
@@ -181,7 +183,7 @@ export function CampaignKanban() {
             toggle();
           }}
           aria-label={t("campaigns.kanban.ticketOptions", "Ticket options")}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-accent-violet-500/10"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-accent-violet-500/10 max-sm:h-10 max-sm:w-10"
         >
           <EllipsisVertical size={16} />
         </button>
@@ -236,7 +238,7 @@ export function CampaignKanban() {
   );
 
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto">
       <TopBar
         title={t("campaigns.management.title", "Campaign Management")}
         subtitle={t("campaigns.management.subtitle", "Track and manage campaign requests across different stages.")}
@@ -248,10 +250,10 @@ export function CampaignKanban() {
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 max-lg:flex-none max-sm:gap-3 max-sm:p-3">
         {/* ---- toolbar ---- */}
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <label className="glass-pill flex h-11 min-w-[260px] max-w-[480px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
+          <label className="glass-pill flex h-11 min-w-[260px] max-w-[480px] flex-1 max-sm:min-w-0 max-sm:max-w-none max-sm:basis-full items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
             <Search size={16} />
             <input
               value={search}
@@ -262,7 +264,7 @@ export function CampaignKanban() {
             />
           </label>
 
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-3 max-sm:ml-0 max-sm:grid max-sm:w-full max-sm:auto-cols-fr max-sm:grid-flow-col">
             <PopoverMenu
               align="right"
               panelClassName="w-56"
@@ -271,7 +273,7 @@ export function CampaignKanban() {
                   type="button"
                   onClick={toggle}
                   aria-expanded={open}
-                  className={cn("glass-pill relative flex h-11 items-center gap-2 rounded-[14px] px-4 text-[13.5px] font-medium text-ink", activeFilters > 0 && "border-accent-violet-500")}
+                  className={cn("glass-pill relative flex h-11 items-center gap-2 rounded-[14px] px-4 text-[13.5px] font-medium text-ink max-sm:w-full max-sm:justify-center", activeFilters > 0 && "border-accent-violet-500")}
                 >
                   <Filter size={16} className="text-accent-violet-600" /> {t("campaigns.kanban.filter", "Filter")}
                   {activeFilters > 0 && <span className="rounded-full bg-accent-blue-500 px-1.5 py-0.5 text-[10px] font-semibold text-white">{activeFilters}</span>}
@@ -309,15 +311,17 @@ export function CampaignKanban() {
                 </>
               )}
             </PopoverMenu>
-            <button type="button" onClick={() => openNew()} className={cn(headerPrimaryButtonCls, "h-11 px-5 text-[13.5px]")}>
-              <Plus size={16} /> {t("campaigns.kanban.newTicket", "New Ticket")}
-            </button>
+            <EditOnly sub="campaign_management.main">
+              <button type="button" onClick={() => openNew()} className={cn(headerPrimaryButtonCls, "h-11 px-5 text-[13.5px] max-sm:w-full max-sm:justify-center")}>
+                <Plus size={16} /> {t("campaigns.kanban.newTicket", "New Ticket")}
+              </button>
+            </EditOnly>
           </div>
         </div>
 
         {/* ---- kanban ---- */}
         {view === "kanban" && (
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 max-sm:flex max-sm:h-[68dvh] max-sm:min-h-[420px] max-sm:flex-none max-sm:snap-x max-sm:snap-mandatory max-sm:gap-3 max-sm:overflow-x-auto max-sm:pb-2">
             {campaignTargetStages.map((stage) => {
               const stageTargets = filtered.filter((tg) => tg.stage === stage);
               const isDragOver = dragOverStage === stage;
@@ -334,12 +338,12 @@ export function CampaignKanban() {
                   onDragLeave={() => setDragOverStage((s) => (s === stage ? null : s))}
                   onDrop={(e) => {
                     e.preventDefault();
-                    if (draggingId) moveTarget(draggingId, stage);
+                    if (canEdit && draggingId) moveTarget(draggingId, stage);
                     setDraggingId(null);
                     setDragOverStage(null);
                   }}
                   className={cn(
-                    "flex min-h-0 flex-col overflow-hidden rounded-[20px] border transition-colors duration-150",
+                    "flex min-h-0 flex-col overflow-hidden rounded-[20px] border transition-colors duration-150 max-sm:w-[84%] max-sm:shrink-0 max-sm:snap-center",
                     style.column,
                     isDragOver && "border-dashed border-accent-violet-500"
                   )}
@@ -348,33 +352,35 @@ export function CampaignKanban() {
                     <StageIcon size={18} className={style.iconCls} />
                     <h4 className="font-display text-[15px] font-bold text-ink">{stage}</h4>
                     <span className="ml-auto flex h-7 min-w-7 items-center justify-center rounded-full bg-white/90 px-2 text-[12.5px] font-bold text-ink">{stageTargets.length}</span>
-                    <PopoverMenu
-                      align="right"
-                      panelClassName="w-44"
-                      trigger={({ toggle }) => (
-                        <button
-                          type="button"
-                          onClick={toggle}
-                          aria-label={t("campaigns.kanban.columnOptions", "Column options")}
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/60"
-                        >
-                          <EllipsisVertical size={16} />
-                        </button>
-                      )}
-                    >
-                      {(close) => (
-                        <MenuItem
-                          onClick={() => {
-                            close();
-                            openNew(stage);
-                          }}
-                        >
-                          <span className="flex items-center gap-2">
-                            <Plus size={14} /> {t("campaigns.kanban.addTicketHere", "Add ticket here")}
-                          </span>
-                        </MenuItem>
-                      )}
-                    </PopoverMenu>
+                    {canEdit && (
+                      <PopoverMenu
+                        align="right"
+                        panelClassName="w-44"
+                        trigger={({ toggle }) => (
+                          <button
+                            type="button"
+                            onClick={toggle}
+                            aria-label={t("campaigns.kanban.columnOptions", "Column options")}
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/60 max-sm:h-10 max-sm:w-10"
+                          >
+                            <EllipsisVertical size={16} />
+                          </button>
+                        )}
+                      >
+                        {(close) => (
+                          <MenuItem
+                            onClick={() => {
+                              close();
+                              openNew(stage);
+                            }}
+                          >
+                            <span className="flex items-center gap-2">
+                              <Plus size={14} /> {t("campaigns.kanban.addTicketHere", "Add ticket here")}
+                            </span>
+                          </MenuItem>
+                        )}
+                      </PopoverMenu>
+                    )}
                   </div>
 
                   <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
@@ -383,7 +389,7 @@ export function CampaignKanban() {
                       return (
                         <div
                           key={target.id}
-                          draggable
+                          draggable={canEdit}
                           onDragStart={() => setDraggingId(target.id)}
                           onDragEnd={() => {
                             setDraggingId(null);
@@ -396,7 +402,7 @@ export function CampaignKanban() {
                         >
                           <div className="flex items-start justify-between gap-2">
                             <p className="text-[14.5px] font-bold leading-snug text-ink">{target.title}</p>
-                            {ticketMenu(target)}
+                            {canEdit && ticketMenu(target)}
                           </div>
                           <Chip className={cn("mt-2", priorityStyles[target.priority])}>{target.priority}</Chip>
                           <div className="mt-3 flex flex-col gap-2 text-[13px] text-ink-muted">
@@ -433,8 +439,8 @@ export function CampaignKanban() {
 
         {/* ---- list ---- */}
         {view === "list" && (
-          <section className="glass-card flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="grid shrink-0 grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_44px] items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#345746]">
+          <section className="glass-card flex min-h-0 flex-1 flex-col overflow-hidden max-lg:min-h-[220px]">
+            <div className="grid shrink-0 max-md:hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_44px] items-center gap-3 border-b border-accent-violet-500/10 px-5 py-3.5 text-[12.5px] font-bold text-[#345746]">
               <span>{t("campaigns.kanban.form.title", "Title")}</span>
               <span>{t("campaigns.kanban.form.stage", "Stage")}</span>
               <span>{t("campaigns.kanban.form.priority", "Priority")}</span>
@@ -453,11 +459,12 @@ export function CampaignKanban() {
                   return (
                     <div
                       key={target.id}
-                      className="grid grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_44px] items-center gap-3 border-b border-accent-violet-500/[0.07] px-5 py-3 transition-colors last:border-b-0 hover:bg-white/55"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-accent-violet-500/[0.07] px-4 py-3 transition-colors last:border-b-0 hover:bg-white/55 md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_44px] md:gap-3 md:px-5"
                     >
-                      <span className="truncate text-[14px] font-bold text-ink" title={target.title}>
+                      <span className="truncate text-[14px] font-bold text-ink max-md:min-w-0 max-md:flex-1" title={target.title}>
                         {target.title}
                       </span>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 max-md:order-2 max-md:basis-full md:contents">
                       <span>
                         <Chip className={stageStyles[target.stage].pill}>{target.stage}</Chip>
                       </span>
@@ -467,10 +474,20 @@ export function CampaignKanban() {
                       <span className={cn("flex items-center gap-2 text-[13px] font-semibold", channelText[target.channel])}>
                         <ChIcon size={15} /> {target.channel}
                       </span>
-                      <span className="truncate text-[13.5px] text-ink-muted">{target.campaign}</span>
-                      <span className="truncate text-[13.5px] text-ink-muted">{target.owner}</span>
-                      <span className="text-[13.5px] text-ink-muted">{target.dueDate}</span>
-                      <div className="flex justify-end">{ticketMenu(target)}</div>
+                      <span className="truncate text-[13.5px] text-ink-muted max-md:max-w-full">
+                        <Megaphone size={13} className="mr-1.5 inline md:hidden" />
+                        {target.campaign}
+                      </span>
+                      <span className="truncate text-[13.5px] text-ink-muted max-md:max-w-full">
+                        <User size={13} className="mr-1.5 inline md:hidden" />
+                        {target.owner}
+                      </span>
+                      <span className="text-[13.5px] text-ink-muted">
+                        <Calendar size={13} className="mr-1.5 inline md:hidden" />
+                        {target.dueDate}
+                      </span>
+                      </div>
+                      <div className="flex justify-end max-md:order-1">{canEdit && ticketMenu(target)}</div>
                     </div>
                   );
                 })
@@ -579,6 +596,6 @@ export function CampaignKanban() {
           {t("campaigns.kanban.deleteModal.body", "This ticket will be permanently removed from the board. This action cannot be undone.")}
         </p>
       </GlassDialog>
-    </>
+    </div>
   );
 }

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.agent import Agent
+from app.models.catalogue import ACTION_BUILD_SCENARIO, ACTION_DELETE_SCENARIO, ACTION_NEW_SCENARIO, ACTION_RUN_SUITE
 from app.models.regression import RegressionRun, RegressionRunResult, RegressionScenario
 from app.schemas.regression import (
     BuildScenarioResponse,
@@ -19,10 +20,10 @@ from app.schemas.regression import (
     RegressionScenarioOut,
 )
 from app.services.regression_testing import resolve_effective_agent_for_testing, run_scenario
-from app.services.tenancy import Context, get_context, get_scoped, require_page, scope, stamp_new
+from app.services.tenancy import Context, get_context, get_scoped, require_item, require_page, scope, stamp_new
 
 # Agent Studio page (the Regression Tests tab). The agent must be visible to the caller for every route that names one.
-router = APIRouter(prefix="/api/regression", tags=["regression"], dependencies=[Depends(require_page("agent_studio"))])
+router = APIRouter(prefix="/api/regression", tags=["regression"], dependencies=[Depends(require_page("agent_studio.regression_tests"))])
 
 
 @router.get("/scenarios", response_model=RegressionScenarioListResponse)
@@ -37,7 +38,7 @@ def list_scenarios(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Cont
     return RegressionScenarioListResponse(scenarios=[RegressionScenarioOut.model_validate(s) for s in scenarios])
 
 
-@router.post("/scenarios", response_model=RegressionScenarioOut, status_code=201)
+@router.post("/scenarios", response_model=RegressionScenarioOut, status_code=201, dependencies=[Depends(require_item(ACTION_NEW_SCENARIO))])
 def create_scenario(payload: RegressionScenarioCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     agent = get_scoped(db, Agent, payload.agent_id, ctx)
     if not agent:
@@ -49,7 +50,7 @@ def create_scenario(payload: RegressionScenarioCreate, db: Session = Depends(get
     return RegressionScenarioOut.model_validate(scenario)
 
 
-@router.delete("/scenarios/{scenario_id}", status_code=204)
+@router.delete("/scenarios/{scenario_id}", status_code=204, dependencies=[Depends(require_item(ACTION_DELETE_SCENARIO))])
 def delete_scenario(scenario_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     scenario = get_scoped(db, RegressionScenario, scenario_id, ctx)
     if not scenario:
@@ -59,7 +60,7 @@ def delete_scenario(scenario_id: uuid.UUID, db: Session = Depends(get_db), ctx: 
     return None
 
 
-@router.post("/scenarios/{scenario_id}/build", response_model=BuildScenarioResponse)
+@router.post("/scenarios/{scenario_id}/build", response_model=BuildScenarioResponse, dependencies=[Depends(require_item(ACTION_BUILD_SCENARIO))])
 def build_scenario(scenario_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """"Build" + "Judge" for ONE scenario, on demand — replays its saved caller input through the
     same engine as the Test Agent's text-chat tab against the agent's current published version,
@@ -85,7 +86,7 @@ def build_scenario(scenario_id: uuid.UUID, db: Session = Depends(get_db), ctx: C
     return BuildScenarioResponse(scenario=RegressionScenarioOut.model_validate(scenario), passed=passed)
 
 
-@router.post("/agents/{agent_id}/run", response_model=RegressionRunDetail)
+@router.post("/agents/{agent_id}/run", response_model=RegressionRunDetail, dependencies=[Depends(require_item(ACTION_RUN_SUITE))])
 def run_all_scenarios(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Runs every saved scenario for this agent in one go — the "Run All" action. Records a
     RegressionRun + one RegressionRunResult per scenario, so Run History can later show exactly

@@ -89,14 +89,47 @@ def test_presigned_recording_url_returns_none_on_client_error(monkeypatch):
         assert s3_storage.presigned_recording_url("voiceai-recordings/x.mp3") is None
 
 
-def test_to_call_out_presigns_when_recording_url_set():
+def test_stream_recording_returns_none_when_not_configured(monkeypatch):
+    monkeypatch.setattr(s3_storage, "is_configured", lambda: False)
+    assert s3_storage.stream_recording("voiceai-recordings/x.mp3") is None
+
+
+def test_stream_recording_returns_body_length_and_type(monkeypatch):
+    monkeypatch.setattr(s3_storage, "is_configured", lambda: True)
+    fake_body = MagicMock()
+    fake_client = MagicMock()
+    fake_client.get_object.return_value = {"Body": fake_body, "ContentLength": 1234, "ContentType": "audio/mpeg"}
+    with patch.object(s3_storage, "_client", return_value=fake_client):
+        result = s3_storage.stream_recording("voiceai-recordings/x.mp3")
+    assert result == (fake_body, 1234, "audio/mpeg")
+    fake_client.get_object.assert_called_once_with(Bucket=s3_storage.settings.s3_bucket, Key="voiceai-recordings/x.mp3")
+
+
+def test_stream_recording_defaults_content_type_when_s3_omits_it(monkeypatch):
+    monkeypatch.setattr(s3_storage, "is_configured", lambda: True)
+    fake_body = MagicMock()
+    fake_client = MagicMock()
+    fake_client.get_object.return_value = {"Body": fake_body, "ContentLength": 1234}
+    with patch.object(s3_storage, "_client", return_value=fake_client):
+        _, _, content_type = s3_storage.stream_recording("voiceai-recordings/x.mp3")
+    assert content_type == "audio/mpeg"
+
+
+def test_stream_recording_returns_none_on_client_error(monkeypatch):
+    monkeypatch.setattr(s3_storage, "is_configured", lambda: True)
+    broken_client = MagicMock()
+    broken_client.get_object.side_effect = RuntimeError("NoSuchKey")
+    with patch.object(s3_storage, "_client", return_value=broken_client):
+        assert s3_storage.stream_recording("voiceai-recordings/missing.mp3") is None
+
+
+def test_to_call_out_points_at_this_app_s_own_recording_route_when_set():
+    """Never an S3 URL, presigned or otherwise (2026-11-24) — the browser is handed this app's
+    own backend path, authenticated the same way every other request is."""
     call = _fake_call(recording_url="voiceai-recordings/call-1.mp3")
-    expected_filename = calls_router._recording_download_filename(call, None)
-    with patch.object(calls_router, "presigned_recording_url", return_value="https://signed.example/x") as presign:
-        out = calls_router._to_call_out(call, contact=None, agent=None)
-    presign.assert_called_once_with("voiceai-recordings/call-1.mp3", download_filename=expected_filename)
-    assert out.recording_url == "https://signed.example/x"
-    assert out.has_recording is True  # true based on the stored key, independent of presign success
+    out = calls_router._to_call_out(call, contact=None, agent=None)
+    assert out.recording_url == f"/api/calls/{call.id}/recording"
+    assert out.has_recording is True  # true based on the stored key, independent of S3 reachability
 
 
 def test_recording_download_filename_falls_back_to_call_when_no_name():
@@ -110,16 +143,18 @@ def test_recording_download_filename_uses_contact_name_and_sanitizes_it():
     call = _fake_call(recording_url="voiceai-recordings/call-1.mp3")
     contact = MagicMock()
     contact.name = "Keshav Choudhary!"  # MagicMock(name=...) sets the mock's own repr name, not an attribute
+    # Explicitly plain, not a (truthy) MagicMock auto-attribute — _recording_download_filename now
+    # reads the name through app/services/contact_pii.py (Contact PII encryption), which would
+    # otherwise treat this mock as "encrypted" and try to Fernet-decrypt a plain test string.
+    contact.pii_encrypted = False
     filename = calls_router._recording_download_filename(call, contact)
     assert filename.startswith("Keshav_Choudhary-")
     assert filename.endswith(".mp3")
 
 
-def test_to_call_out_skips_presign_when_no_recording():
+def test_to_call_out_no_recording_route_when_no_recording():
     call = _fake_call(recording_url=None)
-    with patch.object(calls_router, "presigned_recording_url") as presign:
-        out = calls_router._to_call_out(call, contact=None, agent=None)
-    presign.assert_not_called()
+    out = calls_router._to_call_out(call, contact=None, agent=None)
     assert out.recording_url is None
     assert out.has_recording is False
 

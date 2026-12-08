@@ -25,6 +25,7 @@ class TicketCommentOut(CamelModel):
     author: str
     body: str
     is_internal_note: bool
+    sender_type: str = "tenant"  # tenant = this app, support = the platform's Super Admin
     created_at: datetime
     attachments: list[TicketAttachmentOut] = []
 
@@ -35,6 +36,7 @@ class TicketEventOut(CamelModel):
     kind: str
     from_value: str | None
     to_value: str | None
+    actor_type: str = "tenant"  # tenant | support
     created_at: datetime
 
 
@@ -54,6 +56,7 @@ class TicketSummary(CamelModel):
     created_at: datetime
     updated_at: datetime
     resolved_at: datetime | None
+    last_message_at: datetime | None = None
     comment_count: int = 0
     attachment_count: int = 0
 
@@ -93,6 +96,9 @@ class TicketCreate(CamelModel):
 
 
 class TicketUpdate(CamelModel):
+    # Same limits as TicketCreate. A blank subject is refused: a ticket always keeps a title.
+    subject: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=10000)
     status: TicketStatus | None = None
     priority: TicketPriority | None = None
     category: TicketCategory | None = None

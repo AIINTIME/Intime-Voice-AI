@@ -42,9 +42,9 @@ from app.services.tenancy import Context, get_context, get_scoped, require_any_p
 # only the contacts they may see when a campaign is built). The Outbound Campaigns page runs them; the Campaign Results page
 # also reads them and owns the results, lead-scoring and rubric routes.
 router = APIRouter(prefix="/api/campaigns", tags=["campaigns"], dependencies=[Depends(get_context)])
-_RUN = [Depends(require_any_page("outbound_campaigns"))]
-_READ = [Depends(require_any_page("outbound_campaigns", "campaign_results"))]
-_RESULTS = [Depends(require_any_page("campaign_results"))]
+_RUN = [Depends(require_any_page("outbound_campaigns.main"))]
+_READ = [Depends(require_any_page("outbound_campaigns.main", "campaign_results.main"))]
+_RESULTS = [Depends(require_any_page("campaign_results.main"))]
 
 _ACTION_NAMES = {"pause": "paused", "resume": "running"}
 

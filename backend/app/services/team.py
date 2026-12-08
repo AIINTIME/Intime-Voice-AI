@@ -9,7 +9,18 @@ from fastapi import HTTPException
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.models.access import PAGE_KEYS, RESOURCE_TYPES, ResourceAssignment, UserPageAccess
+from app.models.access import RESOURCE_TYPES, ResourceAssignment, SubPage, UserPageAccess
+from app.models.catalogue import (
+    ADMIN_ONLY_SUB_PAGES,
+    CATALOGUE,
+    CHILDREN,
+    GRANTABLE_PAGES,
+    GRANTABLE_SUB_PAGES,
+    LEVELS,
+    SUB_PAGE_KEYS,
+    level_at_least,
+    sub_page_id,
+)
 from app.models.agent import Agent
 from app.models.agent_routing_rule import AgentRoutingRule
 from app.models.campaign import Campaign
@@ -21,14 +32,47 @@ from app.models.phone_number import PhoneNumber
 from app.models.regression import RegressionScenario
 from app.models.support_ticket import SupportTicket
 from app.models.tool import Tool
-from app.models.user import ROLE_USER, User
+from app.models.user import ROLE_ADMIN, ROLE_USER, User
+from app.services import access as access_service
 from app.services.tenancy import Context
 
-# The Developers page (API keys, MCP) is for Admins only for now, so an Admin cannot switch it on for a User.
-ADMIN_ONLY_PAGES = ("developers",)
-GRANTABLE_PAGES = tuple(key for key in PAGE_KEYS if key not in ADMIN_ONLY_PAGES)
+# GRANTABLE_PAGES / GRANTABLE_SUB_PAGES (app/models/catalogue.py) are what an Admin may give a User. The Developers page
+# (API Keys, MCP), Users & Access and the Audit Logs tab are for Admins only, so no grant can ever include them.
 
 OPTIONS_LIMIT = 500  # records listed per type in the assignment picker
+
+# Free and personal mail providers. An address at one of these says nothing about a company, so it is never a company's
+# domain: a company whose Admins all use one has no email rule (it cannot be enforced) and its Admin may add any address.
+FREE_MAIL_DOMAINS = frozenset(
+    {
+        "gmail.com", "googlemail.com", "yahoo.com", "yahoo.in", "yahoo.co.in", "yahoo.co.uk", "ymail.com", "rocketmail.com",
+        "outlook.com", "hotmail.com", "live.com", "msn.com", "icloud.com", "me.com", "mac.com", "aol.com", "proton.me",
+        "protonmail.com", "pm.me", "zoho.com", "rediffmail.com", "mail.com", "gmx.com", "yandex.com", "tutanota.com",
+    }
+)
+
+
+def email_domain(email: str) -> str:
+    """The part after the last @, lower-cased ("" if there is no @)."""
+    return email.rsplit("@", 1)[1].strip().lower() if "@" in email else ""
+
+
+def allowed_email_domains(db: Session, tenant_id: uuid.UUID) -> list[str]:
+    """The domains a User of this company's email must be at: the domains of its active Admins' own addresses, without free
+    mail providers. An empty list means no rule (every Admin uses free mail, so no company domain can be enforced)."""
+    rows = db.execute(select(User.email, User.is_active).where(User.tenant_id == tenant_id, User.role == ROLE_ADMIN)).all()
+    domains = {email_domain(email) for email, active in rows if active}  # filtered here: same on PostgreSQL and the SQLite of the tests
+    return sorted(d for d in domains if d and d not in FREE_MAIL_DOMAINS)
+
+
+def check_member_email(db: Session, tenant_id: uuid.UUID, email: str) -> None:
+    """422 unless the new User's email is at the company's domain (see allowed_email_domains). An address with no @ is left to
+    the normal email validation."""
+    domain = email_domain(email)
+    allowed = allowed_email_domains(db, tenant_id)
+    if domain and allowed and domain not in allowed:
+        shown = " or ".join("@" + d for d in allowed)
+        raise HTTPException(status_code=422, detail=f"Use an email address at your company's domain: {shown}.")
 
 # resource type -> (model, column shown as the record's name). Agents and contacts are soft-deleted: deleted ones are hidden.
 _SIMPLE = {
@@ -50,16 +94,39 @@ def validate_resource_type(resource_type: str) -> None:
         raise HTTPException(status_code=422, detail=f"Unknown record type '{resource_type}'.")
 
 
+def _expand(key: str) -> list[str]:
+    """The sub-pages a grant key stands for: a page key means all of its sub-pages that can be granted (422 if it has none)."""
+    if key in CHILDREN:
+        grantable = [c for c in CHILDREN[key] if c not in ADMIN_ONLY_SUB_PAGES]
+        if not grantable:
+            raise HTTPException(status_code=422, detail=f"The {key.replace('_', ' ').title()} page is for Admins only.")
+        return grantable
+    if key in SUB_PAGE_KEYS:
+        if key in ADMIN_ONLY_SUB_PAGES:
+            raise HTTPException(status_code=422, detail=f"{key} is for Admins only.")
+        return [key]
+    raise HTTPException(status_code=422, detail=f"Unknown page: {key}.")
+
+
+def validate_access(access: dict[str, str]) -> dict[str, str]:
+    """The cleaned {sub_page_key: level}. Keys may be sub-pages or whole pages (a page key sets all its sub-pages); a
+    sub-page key overrides the page key regardless of order. 422 for an unknown key, an Admin-only one or a bad level."""
+    out: dict[str, str] = {}
+    for key, level in sorted(access.items(), key=lambda kv: kv[0] not in CHILDREN):  # pages first, then sub-pages override
+        if level not in LEVELS:
+            raise HTTPException(status_code=422, detail=f"Unknown access level '{level}'. Use view or edit.")
+        for sub in _expand(key):
+            out[sub] = level
+    return {key: out[key] for key in GRANTABLE_SUB_PAGES if key in out}  # catalogue order
+
+
 def validate_pages(pages: list[str]) -> list[str]:
-    """The cleaned list (no repeats, sidebar order). 422 for an unknown page; the Developers page cannot be granted."""
-    unknown = [p for p in pages if p not in PAGE_KEYS]
-    if unknown:
-        raise HTTPException(status_code=422, detail=f"Unknown page: {unknown[0]}.")
-    admin_only = [p for p in pages if p in ADMIN_ONLY_PAGES]
-    if admin_only:
-        raise HTTPException(status_code=422, detail="The Developers page is for Admins only.")
+    """The cleaned list (no repeats, sidebar order). 422 for an unknown page; an Admin-only page cannot be granted.
+    (The older, simpler grant: a list of pages, each at Edit. Sub-page keys are accepted too.)"""
+    for key in pages:
+        _expand(key)  # raises 422
     wanted = set(pages)
-    return [p for p in GRANTABLE_PAGES if p in wanted]
+    return [p for p in GRANTABLE_PAGES if p in wanted] + [s for s in GRANTABLE_SUB_PAGES if s in wanted]
 
 
 def get_member(db: Session, ctx: Context, user_id: uuid.UUID) -> User:
@@ -78,27 +145,92 @@ def get_managed_user(db: Session, ctx: Context, user_id: uuid.UUID) -> User:
     return user
 
 
-def set_pages(db: Session, ctx: Context, user: User, pages: list[str]) -> list[str]:
-    """Replace the pages switched on for `user` with exactly `pages`."""
-    wanted = validate_pages(pages)
-    existing = set(db.scalars(select(UserPageAccess.page_key).where(UserPageAccess.user_id == user.id)))
-    stale = existing - set(wanted)
-    if stale:
-        db.execute(delete(UserPageAccess).where(UserPageAccess.user_id == user.id, UserPageAccess.page_key.in_(stale)))
-    for key in wanted:
-        if key not in existing:
-            db.add(UserPageAccess(tenant_id=ctx.tenant_id, user_id=user.id, page_key=key, granted_by=ctx.user.id))
+def set_access(db: Session, ctx: Context, user: User, access: dict[str, str]) -> dict[str, str]:
+    """Replace what `user` may do with exactly `access` ({sub_page_key: "view" | "edit"}; a sub-page that is left out has
+    no access). Returns the cleaned map that was stored.
+
+    The company is the ceiling: a sub-page the company does not have, or a level above the company's, is refused (422). A
+    grant that is already stored for a sub-page the company does not have is left exactly as it is: it does nothing now, and
+    it works again if the platform switches the page back on."""
+    company = access_service.company_levels(db, ctx.tenant_id)
+    wanted = validate_access(access)
+    rows = db.execute(
+        select(UserPageAccess, SubPage.key).join(SubPage, SubPage.id == UserPageAccess.sub_page_id).where(UserPageAccess.user_id == user.id)
+    ).all()
+    existing = {key: row for row, key in rows}
+    refuse_above_company(company, wanted, {key: row.level for key, row in existing.items()})
+    for key, row in existing.items():
+        if key not in company:
+            continue  # closed page: leave the stored grant alone
+        if key not in wanted:
+            db.delete(row)
+        elif row.level != wanted[key]:
+            row.level = wanted[key]
+    for key, level in wanted.items():
+        if key not in existing and key in company:
+            db.add(UserPageAccess(tenant_id=ctx.tenant_id, user_id=user.id, sub_page_id=sub_page_id(key), level=level, granted_by=ctx.user.id))
     db.flush()
+    return {key: level for key, level in wanted.items() if key in company}
+
+
+def refuse_above_company(company: dict[str, str], wanted: dict[str, str], existing: dict[str, str]) -> None:
+    """422 if `wanted` gives a sub-page the company does not have, or a level above the company's. `existing` is what is
+    already stored for this person: a grant on a closed page that comes back unchanged is not refused."""
+    for key, level in wanted.items():
+        if key not in company:
+            if existing.get(key) == level:
+                continue
+            raise HTTPException(status_code=422, detail=f"{_label(key)} is not enabled for your organization. Contact support to have it switched on.")
+        if not level_at_least(company[key], level):
+            raise HTTPException(status_code=422, detail=f"{_label(key)} is enabled for your organization at View only, so Edit cannot be given.")
+
+
+def check_new_access(db: Session, ctx: Context, access: dict[str, str]) -> dict[str, str]:
+    """The cleaned `access` for a person who has nothing stored yet (a new User), or 422 if it goes past the company."""
+    wanted = validate_access(access)
+    refuse_above_company(access_service.company_levels(db, ctx.tenant_id), wanted, {})
     return wanted
 
 
-def pages_by_user(db: Session, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, set[str]]:
-    out: dict[uuid.UUID, set[str]] = {}
+def _label(key: str) -> str:
+    """A readable name for a page or sub-page key, for an error message."""
+    for page in CATALOGUE:
+        if page.key == key:
+            return f"The {page.name} page"
+        for sub in page.sub_pages:
+            if sub.key == key:
+                return sub.name if len(page.sub_pages) == 1 else f"{page.name}, {sub.name}"
+    return key
+
+
+def set_pages(db: Session, ctx: Context, user: User, pages: list[str]) -> list[str]:
+    """The older grant: exactly these pages, each at Edit. Returns the page keys that are open afterwards."""
+    from app.services.access import pages_from
+
+    return pages_from(set_access(db, ctx, user, {key: "edit" for key in validate_pages(pages)}))
+
+
+def access_by_user(db: Session, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[str, str]]:
+    """user id -> {sub_page_key: level} for these Users (Admin-only sub-pages and unknown keys are dropped)."""
+    out: dict[uuid.UUID, dict[str, str]] = {}
     if not user_ids:
         return out
-    for uid, key in db.execute(select(UserPageAccess.user_id, UserPageAccess.page_key).where(UserPageAccess.user_id.in_(user_ids))):
-        out.setdefault(uid, set()).add(key)
+    rows = db.execute(
+        select(UserPageAccess.user_id, SubPage.key, UserPageAccess.level)
+        .join(SubPage, SubPage.id == UserPageAccess.sub_page_id)
+        .where(UserPageAccess.user_id.in_(user_ids))
+    )
+    for uid, key, level in rows:
+        if key in SUB_PAGE_KEYS and key not in ADMIN_ONLY_SUB_PAGES and level in LEVELS:
+            out.setdefault(uid, {})[key] = level
     return out
+
+
+def pages_by_user(db: Session, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, set[str]]:
+    """user id -> the page keys that have at least one sub-page open."""
+    from app.services.access import pages_from
+
+    return {uid: set(pages_from(levels)) for uid, levels in access_by_user(db, user_ids).items()}
 
 
 def assigned_counts(db: Session, ctx: Context) -> dict[uuid.UUID, int]:

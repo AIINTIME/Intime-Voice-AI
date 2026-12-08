@@ -243,6 +243,29 @@
   }
 }
 
+@media (max-width: 639px) {
+  .recommended {
+    top: 12px;
+    right: 12px;
+  }
+
+  .featureLabel {
+    font-size: 12px;
+  }
+
+  .custom .featureLabel {
+    max-width: none;
+  }
+
+  .feature:last-child .featureLabel {
+    white-space: normal;
+  }
+
+  .button {
+    min-height: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .screen,
   .screenLeaving {

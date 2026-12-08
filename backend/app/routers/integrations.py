@@ -26,7 +26,7 @@ from app.services.webhook_security import WebhookUrlError, validate_webhook_url
 # Integrations page. Every route needs a login and the page, and only touches this tenant's integrations (a User: only those
 # assigned to or created by them). An integration with no agents listed sends EVERY call of the tenant to its webhook, so
 # only an Admin may create, or change, one like that; a User must name agents they can see.
-router = APIRouter(prefix="/api/integrations", tags=["integrations"], dependencies=[Depends(require_page("integrations"))])
+router = APIRouter(prefix="/api/integrations", tags=["integrations"], dependencies=[Depends(require_page("integrations.main"))])
 
 DELIVERY_LOG_LIMIT = 50
 

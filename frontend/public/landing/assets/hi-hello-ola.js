@@ -1,5 +1,5 @@
-/* "Talk with Ola": the hero animation plus a real browser voice session (hi-hello-voice-session.js, slug "ola").
-   The phone callback ("Get a Call from Ola", hi-hello-india-only.js) and the carousel demos keep their own handlers. */
+/* "Talk with Tara": the hero animation plus a real browser voice session (hi-hello-voice-session.js, slug "ola").
+   The phone callback ("Get a Call from Tara", hi-hello-india-only.js) and the carousel demos keep their own handlers. */
 (function () {
   'use strict';
   if (window.__hhOlaPreview) return;
@@ -86,7 +86,7 @@
   function controls() {
     var region = document.createElement('div');
     region.className = 'hx-ola-controls'; region.id = 'hx-ola-controls'; region.hidden = true;
-    region.setAttribute('role', 'group'); region.setAttribute('aria-label', 'Ola agent preview controls');
+    region.setAttribute('role', 'group'); region.setAttribute('aria-label', 'Tara agent preview controls');
     region.innerHTML = '<div class="hx-ola-control-row">' +
       '<button type="button" class="hx-ola-control" data-ola-action="mute" aria-pressed="false"><span class="hx-ola-control-icon">' + icon('mute') + '</span><span class="hx-ola-control-label">Mute</span></button>' +
       '<button type="button" class="hx-ola-control hx-ola-end" data-ola-action="end" aria-label="End preview and restore H"><span class="hx-ola-control-icon">' + icon('end') + '</span><span class="hx-ola-control-label">End Call</span></button>' +
@@ -103,9 +103,9 @@
     }).join('');
     var el = document.createElement('div');
     el.className = 'hx-ola-dock';
-    el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Ola call controls'); el.setAttribute('aria-hidden', 'true');
+    el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Tara call controls'); el.setAttribute('aria-hidden', 'true');
     el.innerHTML = '<span class="hx-ola-dock-avatar" aria-hidden="true"><svg viewBox="0 0 41 34" fill="#fff">' + bars + '</svg></span>' +
-      '<span class="hx-ola-dock-text"><strong>Ola</strong><span class="hx-ola-dock-sub">AI Voice Agent</span></span>' +
+      '<span class="hx-ola-dock-text"><strong>Tara</strong><span class="hx-ola-dock-sub">AI Voice Agent</span></span>' +
       '<span class="hx-ola-dock-sep" aria-hidden="true"></span>' +
       '<button type="button" class="hx-ola-dock-btn" data-ola-action="mute" aria-pressed="false" aria-label="Mute">' + icon('mute') + '</button>' +
       '<button type="button" class="hx-ola-dock-btn hx-ola-dock-end" data-ola-action="end" aria-label="End call">' + icon('end') + '</button>' +
@@ -325,7 +325,7 @@
     pause.querySelector('.hx-ola-control-icon').innerHTML = icon(m.paused ? 'resume' : 'pause');
     pause.querySelector('.hx-ola-control-label').textContent = m.paused ? 'Resume' : 'Pause';
     mute.disabled = pause.disabled = m.state !== 'active';
-    m.ui.querySelector('.hx-ola-status').textContent = m.state === 'merging' ? 'Restoring H…' : m.state === 'separating' ? 'Opening Ola preview…' : m.paused ? 'Call paused' : m.muted ? 'Microphone muted' : (m.voiceText || 'Connecting…');
+    m.ui.querySelector('.hx-ola-status').textContent = m.state === 'merging' ? 'Restoring H…' : m.state === 'separating' ? 'Opening Tara preview…' : m.paused ? 'Call paused' : m.muted ? 'Microphone muted' : (m.voiceText || 'Connecting…');
     // Keep the corner call bar in step with the same state.
     var dm = m.dock.querySelector('[data-ola-action="mute"]'), dp = m.dock.querySelector('[data-ola-action="pause"]');
     dm.setAttribute('aria-pressed', String(m.muted)); dm.setAttribute('aria-label', m.muted ? 'Unmute' : 'Mute'); dm.innerHTML = icon(m.muted ? 'unmute' : 'mute');
@@ -351,7 +351,7 @@
       if (!target) {
         m.muted = false; m.paused = false;
         m.ui.hidden = true; m.visual.classList.remove('hx-ola-active', 'hx-ola-shifted'); m.visual.setAttribute('aria-hidden', 'true');
-        if (m.trigger && m.trigger.isConnected) { m.trigger.setAttribute('aria-expanded', 'false'); m.trigger.querySelector('span').textContent = 'Talk with Ola'; m.trigger.focus({ preventScroll: true }); }
+        if (m.trigger && m.trigger.isConnected) { m.trigger.setAttribute('aria-expanded', 'false'); m.trigger.querySelector('span').textContent = 'Talk with Tara'; m.trigger.focus({ preventScroll: true }); }
       }
       sync(m);
     }
@@ -365,7 +365,7 @@
     layout(m); sync(m); animate(m, 1);
     startVoice(m, trigger);
   }
-  // "Talk with Ola" is a real browser voice session with the LIVE-Hi&HelloSales agent (slug "ola" on the server), the same pipeline
+  // "Talk with Tara" is a real browser voice session with the LIVE-Hi&HelloSales agent (slug "ola" on the server), the same pipeline
   // as Agent Studio > Test Agent > Voice. The animation above is just its face: mute / pause / end drive the live call.
   function showNote(trigger, text) {
     var copy = trigger && trigger.closest && trigger.closest('.hx-copy'); if (!copy) return;
@@ -401,16 +401,16 @@
       if (mine !== generation || !visual.isConnected) return;
       model = createModel(text, visual); open(model, button);
     }).catch(function (error) {
-      console.warn('Ola preview could not open:', error);
+      console.warn('Tara preview could not open:', error);
       if (model && model.visual === visual) {
         cancelAnimationFrame(model.raf);
         if (model.hostTarget) paint(model, 0);
         model.state = 'idle'; model.ui.hidden = true;
         model.visual.classList.remove('hx-ola-active', 'hx-ola-shifted'); model.visual.setAttribute('aria-hidden', 'true');
-        button.setAttribute('aria-expanded', 'false'); button.querySelector('span').textContent = 'Talk with Ola';
+        button.setAttribute('aria-expanded', 'false'); button.querySelector('span').textContent = 'Talk with Tara';
       }
       var copy = button.closest('.hx-copy');
-      if (!copy.querySelector('.hx-ola-error')) { var note = document.createElement('p'); note.className = 'hx-ola-error'; note.setAttribute('role', 'status'); note.textContent = 'The preview is unavailable. Use the phone field to get a call from Ola.'; copy.appendChild(note); }
+      if (!copy.querySelector('.hx-ola-error')) { var note = document.createElement('p'); note.className = 'hx-ola-error'; note.setAttribute('role', 'status'); note.textContent = 'The preview is unavailable. Use the phone field to get a call from Tara.'; copy.appendChild(note); }
     }).finally(function () { loading = false; if (!model || model.visual !== visual || model.state === 'idle') button.disabled = false; });
   }, true);
   document.addEventListener('keydown', function (e) {

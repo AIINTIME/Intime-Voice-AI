@@ -52,7 +52,7 @@ section[data-track-section="hero"]::before{
 .hx-title em svg{position:absolute;left:11.5%;width:58.5%;height:.208em;bottom:-.23em;overflow:visible}
 .hx-sub{margin:0 0 calc(54*var(--u));font-size:calc(25.6*var(--u));line-height:1.32;font-weight:400;letter-spacing:0;color:#394b6a;white-space:nowrap}
 /* Button row. --cu is the row's own scale (hero unit x .78). --bh / --bw / --bf are the ONE height / width / font size shared by
-   "Talk with Ola" and "Call me", so the two buttons always match; the breakpoints below only change these three values. */
+   "Talk with Tara" and "Call me", so the two buttons always match; the breakpoints below only change these three values. */
 .hx-cta{
   --cu:calc(var(--u)*.78);--bh:max(42px,calc(66*var(--cu)));--bw:max(160px,calc(270*var(--cu)));--bf:max(14px,calc(22.5*var(--cu)));
   display:flex;align-items:center;gap:calc(25*var(--cu));
@@ -92,12 +92,12 @@ section[data-track-section="hero"]::before{
 /* Inline callback pill: country picker + number field + "Call me", shown by default.
    It shares the existing India-only phone validation and callback endpoint (hi-hello-india-only.js). */
 section[data-track-section="hero"] form.hx-phone-form{
-  /* ONE gradient-outlined pill around the whole control (country + number + call button), exactly as tall as "Talk with Ola" (--bh).
-     Outline: a white padding-box layer over the same blue-to-green gradient as "Talk with Ola" in the border-box layer, which shows
+  /* ONE gradient-outlined pill around the whole control (country + number + call button), exactly as tall as "Talk with Tara" (--bh).
+     Outline: a white padding-box layer over the same blue-to-green gradient as "Talk with Tara" in the border-box layer, which shows
      through the 2px transparent border. */
   position:relative;display:flex;align-items:center;flex:none;width:calc(var(--bw) + max(210px,calc(300*var(--cu))));min-width:0;height:var(--bh);margin:0;
   padding:0 0 0 14px;gap:9px;border:2px solid transparent;border-radius:999px;
-  /* The pill's blue-to-green, ~10% softer than the "Talk with Ola" button's (shared by the outline and the label via the variable). */
+  /* The pill's blue-to-green, ~10% softer than the "Talk with Tara" button's (shared by the outline and the label via the variable). */
   --hx-pill-grad:linear-gradient(105deg,#1a73ff 0%,#1a60d8 28%,#1a926a 66%,#2abf1a 100%);
   background:linear-gradient(#fff,#fff) padding-box,var(--hx-pill-grad) border-box;
   box-shadow:0 6px 12px #0070d117,0 12px 24px -14px #007ceb8c !important;
@@ -257,9 +257,13 @@ section[data-track-section="hero"] form.hx-phone-form{
 }
 @media (min-width:1500px) and (max-height:740px){.hx-visual.hx-ola-shifted{left:45%}}
 /* ---------- phones and small tablets (900px and below) ----------
-   One column in this order: pill, headline, subtitle, glass H, "Talk with Ola", phone field, then the four benefits as one card. */
+   One column in this order: pill, headline, subtitle, glass H, "Talk with Tara", phone field, then the four benefits as one card. */
 @media (max-width:900px){
   section[data-track-section="hero"]{--hx-nav-height:70px;min-height:0}
+  /* Until hi-hello-hero.js has built .hx-wrap the original hero markup is hidden, so the section is 0px tall and the FAQ and the
+     "Get started now" block sit at the top of the screen (then jump down when the hero appears). Hold the hero's own height in the
+     meantime, equal to .hx-wrap's min-height below, so the first screen is always the hero. It drops away once .hx-wrap exists. */
+  section[data-track-section="hero"]:not(:has(> .hx-wrap)){min-height:min(calc(100svh - var(--hx-nav-height)),840px)}
   /* Phone background: the desktop art is one wide picture squeezed to fit, which warped it on a tall narrow screen. These two pieces
      keep their proportions (top art pinned to the top, waves pinned to the bottom, both sized by the screen width). */
   section[data-track-section="hero"]::before{
@@ -286,7 +290,7 @@ section[data-track-section="hero"] form.hx-phone-form{
   .hx-cta{order:5;margin-top:auto;flex-direction:column;flex-wrap:nowrap;align-items:center;gap:20px;--bh:50px;--bf:18px;--cta-w:max(70%,min(100%,310px))}   /* --cta-w: the one width both buttons share */      /* --bh: the button is exactly as tall as the phone field below it */
   .hx-ola-error{order:6;margin:14px auto 0;text-align:center}
 
-  /* "Talk with Ola": a centred, wider button - wave left, label, arrow right */
+  /* "Talk with Tara": a centred, wider button - wave left, label, arrow right */
   .hx-btn{gap:0}
   .hx-btn-primary{width:max(58%,min(100%,250px));height:46px;justify-content:space-between;padding:0 20px 0 22px;font-size:17px}   /* smaller than the phone field */
   .hx-btn-primary .hx-wave{width:30px;height:25px}.hx-btn-primary .hx-arrow{width:22px;height:22px}

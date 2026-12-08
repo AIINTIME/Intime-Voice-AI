@@ -30,7 +30,7 @@ from app.services.tenancy import Context, get_context, get_scoped, require_any_p
 router = APIRouter(
     prefix="/api/outbound",
     tags=["bulk-calls"],
-    dependencies=[Depends(get_context), Depends(require_any_page("call_history"))],
+    dependencies=[Depends(get_context), Depends(require_any_page("call_history.bulk_and_scheduled"))],
 )
 
 
@@ -172,6 +172,7 @@ def place_bulk_calls(
             scheduled_call = ScheduledCall(
                 contact_id=None,
                 agent_id=agent_uuid,
+                scheduled_by_user_id=ctx.user.id,
                 phone=validation.phone,
                 caller_name=row.get("name"),
                 caller_phone=validation.phone,

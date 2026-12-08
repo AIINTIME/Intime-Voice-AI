@@ -141,9 +141,9 @@ export default function McpPage() {
     <>
       <DevelopersPageHeader />
 
-      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 max-sm:p-3">
         {/* ---- server banner ---- */}
-        <section className="glass-card flex items-center gap-4 p-5">
+        <section className="glass-card flex items-center gap-4 p-5 max-sm:gap-3 max-sm:p-4">
           <span className="glass-tile flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-accent-blue-600">
             <Boxes size={26} />
           </span>
@@ -176,7 +176,7 @@ export default function McpPage() {
 
             {/* ---- the new token, shown exactly once ---- */}
             {fresh && (
-              <section className="glass-card flex flex-col gap-4 border-[#f59e0b]/40 p-5">
+              <section className="glass-card flex flex-col gap-4 border-[#f59e0b]/40 p-5 max-sm:p-4">
                 <div className="flex items-start gap-3">
                   <AlertTriangle size={18} className="mt-0.5 shrink-0 text-[#d97706]" />
                   <p className="text-[13.5px] font-medium text-[#b45309]">
@@ -196,7 +196,7 @@ export default function McpPage() {
                   </pre>
                 </div>
                 <div>
-                  <button type="button" onClick={() => setFresh(null)} className={cn(headerPrimaryButtonCls, "h-10 px-5 text-[13.5px]")}>
+                  <button type="button" onClick={() => setFresh(null)} className={cn(headerPrimaryButtonCls, "h-11 px-5 text-[13.5px] sm:h-10")}>
                     {t("developers.mcp.newToken.done", "I've copied it")}
                   </button>
                 </div>
@@ -204,7 +204,7 @@ export default function McpPage() {
             )}
 
             {/* ---- endpoint ---- */}
-            <section className="glass-card p-5">
+            <section className="glass-card p-5 max-sm:p-4">
               <p className="mb-2.5 text-[14px] font-semibold text-ink">{t("developers.mcp.serverEndpointLabel", "Server Endpoint")}</p>
               <CodeBlock value={config.endpointUrl} icon={<Link2 size={17} />} className="py-3" />
               <p className="mt-2 text-[12.5px] text-ink-muted">
@@ -214,7 +214,7 @@ export default function McpPage() {
             </section>
 
             {/* ---- connections ---- */}
-            <section className="glass-card p-5">
+            <section className="glass-card p-5 max-sm:p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="font-display text-[19px] font-bold tracking-[-0.01em] text-ink">{t("developers.mcp.connections", "Connections")}</h3>
@@ -225,7 +225,7 @@ export default function McpPage() {
                     )}
                   </p>
                 </div>
-                <button type="button" onClick={openNew} className={cn(headerPrimaryButtonCls, "h-10 px-5 text-[13.5px]")}>
+                <button type="button" onClick={openNew} className={cn(headerPrimaryButtonCls, "h-11 px-5 text-[13.5px] sm:h-10")}>
                   <Plus size={16} /> {t("developers.mcp.newConnection", "New connection")}
                 </button>
               </div>
@@ -258,10 +258,10 @@ export default function McpPage() {
             </section>
 
             {/* ---- connected clients ---- */}
-            <section className="glass-card p-5">
+            <section className="glass-card p-5 max-sm:p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="font-display text-[19px] font-bold tracking-[-0.01em] text-ink">{t("developers.mcp.connectedClients", "Connected Clients")}</h3>
-                <div className="flex items-center gap-4 text-[13px]">
+                <div className="flex items-center gap-x-4 gap-y-1 text-[13px] max-sm:flex-wrap">
                   <Link href="/evaluations/audit-logs" className="flex items-center gap-1 font-semibold text-accent-blue-600 hover:underline">
                     {t("developers.mcp.fullTrailLink", "Full trail in Audit Logs")} <ArrowUpRight size={13} />
                   </Link>
@@ -277,9 +277,9 @@ export default function McpPage() {
               ) : (
                 <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
                   {config.clients.map((c) => (
-                    <div key={c.label} className="flex items-center gap-4 rounded-[16px] border border-white bg-white/55 p-4">
+                    <div key={c.label} className="flex items-center gap-4 rounded-[16px] border border-white bg-white/55 p-4 max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-2">
                       <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] text-[14px] font-bold", avatarTone(c.label))}>{clientInitials(c.label)}</span>
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 max-sm:basis-32">
                         <p className="truncate text-[14.5px] font-bold text-ink" title={c.label}>
                           {c.label}
                         </p>
@@ -287,7 +287,7 @@ export default function McpPage() {
                           {t("developers.mcp.lastActive", "Last active")} {fmtRelative(c.lastConnectedAt)}
                         </p>
                       </div>
-                      <span className="shrink-0 rounded-full border border-accent-blue-500/25 bg-accent-blue-500/10 px-3 py-1 text-[12px] font-semibold text-accent-blue-700">
+                      <span className="shrink-0 rounded-full border border-accent-blue-500/25 bg-accent-blue-500/10 px-3 py-1 text-[12px] font-semibold text-accent-blue-700 max-sm:ml-14">
                         {c.toolCalls7d} {t("developers.mcp.toolCalls7d", "tool calls (7d)")}
                       </span>
                     </div>
@@ -418,7 +418,7 @@ function ConnectionRow({
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-[16px] border border-white bg-white/55 p-4">
       <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] text-[14px] font-bold", avatarTone(c.name))}>{clientInitials(c.name)}</span>
-      <div className="min-w-0 flex-1 basis-60">
+      <div className="min-w-0 flex-1 basis-60 max-sm:basis-40">
         <p className="flex items-center gap-2 text-[14.5px] font-bold text-ink" title={c.name}>
           <span className="truncate">{c.name}</span>
           {c.status === "revoked" && (
@@ -463,14 +463,14 @@ function ConnectionRow({
         </div>
       </div>
       {c.status === "active" && (
-        <div className="flex shrink-0 items-center gap-2">
-          <button type="button" onClick={onEdit} className={glassButtonCls}>
+        <div className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:flex-wrap">
+          <button type="button" onClick={onEdit} className={cn(glassButtonCls, "max-sm:flex-1")}>
             <Pencil size={14} /> {t("developers.mcp.edit", "Edit")}
           </button>
-          <button type="button" onClick={onRotate} className={glassButtonCls}>
+          <button type="button" onClick={onRotate} className={cn(glassButtonCls, "max-sm:flex-1")}>
             <RotateCw size={14} /> {t("developers.mcp.rotate", "Rotate")}
           </button>
-          <button type="button" onClick={onRevoke} className={cn(glassButtonCls, "text-status-danger-text")}>
+          <button type="button" onClick={onRevoke} className={cn(glassButtonCls, "text-status-danger-text max-sm:flex-1")}>
             <ShieldX size={14} /> {t("developers.mcp.revoke", "Revoke")}
           </button>
         </div>

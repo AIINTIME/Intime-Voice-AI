@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "status_note": "Tier names, ack and filler wording, thresholds and word lists are starting values. [TO CONFIRM] with Swapnil (tiers, flags), the conversation design lead (wording) and a native speaker per language (word lists).",
+
+  "default_tier": "standard",
+  "tiers": {
+    "economy": {"endpoint_ms": 600},
+    "standard": {"endpoint_ms": 550},
+    "premium": {"endpoint_ms": 500}
+  },
+
+  "endpointing": {
+    "min_ms": 300,
+    "max_ms": 900,
+    "cutoff_add_ms": 100,
+    "long_wait_sub_ms": 50,
+    "long_wait_ms": 1200,
+    "cutoff_resume_within_ms": 1000,
+    "cutoff_agent_played_max_ms": 1500
+  },
+
+  "ack": {
+    "min_turn_s": 6.0,
+    "min_gap_s": 8.0,
+    "wording": {
+      "hindi": ["haan ji"],
+      "english": ["Okay"],
+      "bengali": ["ঠিক আছে"]
+    }
+  },
+
+  "filler": {"min_expected_ms": 700},
+
+  "pacing": {
+    "min": 0.9,
+    "max": 1.1,
+    "normal": 1.0,
+    "slow": 0.9,
+    "fast": 1.05,
+    "repeat_requests_for_slow": 2,
+    "fast_wps": 3.5,
+    "min_words_for_rate": 4,
+    "min_seconds_for_rate": 1.0,
+    "rate_smoothing": 0.5,
+    "repeat_phrases": [
+      "repeat", "say that again", "say it again", "come again", "pardon", "sorry what", "once more", "can you say that again",
+      "phir se", "fir se", "dobara", "dubara", "kya kaha", "kya bola", "samajh nahi aaya", "ek baar aur",
+      "फिर से", "फ़िर से", "दोबारा", "दुबारा", "क्या कहा", "क्या बोला", "एक बार और", "समझ नहीं आया",
+      "abar bolen", "abar bolun", "abar bol", "ki bollen", "ki bolle", "aro ekbar", "bujhte parlam na",
+      "আবার বল", "আরেকবার", "আরেক বার", "আরো একবার", "কী বললেন", "কি বললেন", "বুঝতে পারলাম না"
+    ]
+  },
+
+  "backchannel": {
+    "words": [
+      "hmm", "hm", "hmmm", "mhm", "mm", "mmm", "uh", "um", "uhh", "umm", "ah", "oh", "okay", "ok", "yeah", "yep", "right", "sure",
+      "haan", "han", "ji", "achha", "accha", "theek", "hmm.",
+      "हम्म", "हाँ", "हां", "जी", "अच्छा", "ठीक",
+      "হুম", "হ্যাঁ", "হ্যা", "জি", "আচ্ছা", "ঠিক"
+    ],
+    "max_tokens": 3,
+    "noise_markers": ["[noise]", "(noise)", "<noise>", "[silence]", "[music]"],
+    "echo_overlap_ratio": 0.8,
+    "echo_min_tokens": 2
+  },
+
+  "digit_words": {
+    "english": ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "double", "triple"],
+    "hindi_roman": ["shunya", "ek", "do", "teen", "char", "chaar", "paanch", "panch", "chhe", "chhah", "che", "saat", "sat", "aath", "ath", "nau", "das"],
+    "hindi": ["शून्य", "एक", "दो", "तीन", "चार", "पांच", "पाँच", "छह", "छः", "छे", "सात", "आठ", "नौ", "दस"],
+    "bengali_roman": ["shunyo", "ek", "dui", "tin", "char", "panch", "choy", "chhoy", "shat", "saat", "aat", "noy", "dosh"],
+    "bengali": ["শূন্য", "এক", "দুই", "তিন", "চার", "পাঁচ", "ছয়", "সাত", "আট", "নয়", "দশ"]
+  },
+
+  "line_kinds": {
+    "compliance": [
+      "\\brecorded\\b", "\\brecording\\b", "\\bconsent\\b", "\\bdisclaimer\\b", "terms and conditions", "\\bai assistant\\b", "virtual assistant",
+      "रिकॉर्ड", "रेकॉर्ड", "सहमति", "রেকর্ড", "সম্মতি"
+    ],
+    "confirmation": [
+      "\\bconfirm\\b", "\\bconfirmed\\b", "is that (correct|right)", "is this (correct|right)", "\\bcorrect\\?",
+      "सही है", "कन्फर्म", "पक्का", "ঠিক আছে কি", "নিশ্চিত", "কনফার্ম"
+    ],
+    "number": [
+      "\\bnumber\\b", "\\bnumbers\\b", "\\botp\\b", "pin\\s*code", "\\bzip\\b", "\\baadhaar\\b", "\\baadhar\\b",
+      "नंबर", "नम्बर", "ओटीपी", "পিন কোড", "নম্বর", "নাম্বার", "ওটিপি"
+    ],
+    "name": [
+      "\\bname\\b", "\\bnaam\\b", "नाम", "নাম"
+    ],
+    "slot": [
+      "\\bwhich (date|day|time)\\b", "\\bwhat (date|day|time)\\b", "\\bhow many\\b", "\\bwhen would\\b", "\\bwhen can\\b", "\\bemail\\b", "\\be-mail\\b",
+      "\\baddress\\b", "\\bbudget\\b", "\\bdate of birth\\b",
+      "तारीख", "कितने बजे", "कितने", "ईमेल", "पता", "बजट",
+      "তারিখ", "কখন", "কয়টা", "কটার", "ইমেল", "ঠিকানা", "বাজেট"
+    ],
+    "price": [
+      "\\blakh\\b", "\\blakhs\\b", "\\bcrore\\b", "\\bcrores\\b", "\\brupees?\\b", "\\bprice\\b", "\\bcost\\b", "\\bemi\\b", "\\brs\\b", "\\bstarts from\\b", "₹",
+      "लाख", "करोड़", "करोड", "रुपये", "रुपए", "कीमत", "दाम",
+      "লাখ", "কোটি", "টাকা", "দাম", "মূল্য"
+    ]
+  },
+
+  "language_by_script": {"devanagari": "hindi", "bengali": "bengali"},
+
+  "protected_line_kinds": ["compliance", "price", "confirmation"],
+  "no_ack_after_kinds": ["name", "number", "slot", "confirmation", "compliance", "price"],
+
+  "instructions": {
+    "after_interruption": "The caller interrupted you. Answer what they just said first, then briefly offer to continue from where you stopped."
+  }
+}

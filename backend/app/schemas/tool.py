@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 
 from app.schemas.base import CamelModel
 from app.services.tool_names import normalize_param_name_for_save, normalize_tool_name_for_save
@@ -44,6 +44,15 @@ class ToolBase(CamelModel):
     headers: list[KeyValuePair] = []
     parameters: list[ToolParameter] = []
     timeout_ms: int = 10000
+    # H19 tool guard: true = changes something real, so the agent needs the caller's yes first. Left out, it follows the method:
+    # a GET is a lookup (false), anything else changes something (true).
+    requires_confirmation: bool | None = None
+
+    @model_validator(mode="after")
+    def _default_requires_confirmation(self):
+        if self.requires_confirmation is None:
+            self.requires_confirmation = self.http_method != "GET"
+        return self
 
 
 class ToolCreate(ToolBase):
@@ -68,6 +77,7 @@ class ToolUpdate(CamelModel):
     headers: list[KeyValuePair] | None = None
     parameters: list[ToolParameter] | None = None
     timeout_ms: int | None = None
+    requires_confirmation: bool | None = None
 
     @field_validator("name")
     @classmethod
@@ -84,6 +94,8 @@ class ToolOut(ToolBase):
     id: uuid.UUID
     created_at: datetime
     updated_at: datetime
+    # Set only for a tool in the Deleted tools view (when it was moved there).
+    deleted_at: datetime | None = None
 
 
 class ToolListResponse(CamelModel):

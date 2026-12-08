@@ -79,20 +79,6 @@ export const dataComplianceConfig = {
   dataResidencyRegion: "India",
 };
 
-export type ProviderCategory = "llm" | "stt" | "tts";
-
-export const modelAiPreferences = {
-  llm: { primary: "Gemini 2.5 Flash", fallback: "GPT-4.1-mini" },
-  stt: { primary: "Sarvam", fallback: "Google STT" },
-  tts: { primary: "ElevenLabs", fallback: "Fallback TTS" },
-};
-
-export const providerOptions: Record<ProviderCategory, string[]> = {
-  llm: ["Gemini 2.5 Flash", "GPT-4.1-mini", "GPT-4o", "Claude Sonnet 5"],
-  stt: ["Sarvam", "Google STT", "Deepgram", "Whisper"],
-  tts: ["ElevenLabs", "Fallback TTS", "Google TTS", "Sarvam TTS"],
-};
-
 export type NotificationChannel = "email" | "inApp" | "slack";
 
 export interface NotificationEvent {

@@ -5,6 +5,7 @@ import { Modal } from "@/components/ui/modal";
 import { BlueButton } from "@/features/agent-studio/components/agent-studio-shell";
 import { useT } from "@/lib/i18n/language-provider";
 import { createCollection, type KnowledgeCollectionRecord } from "@/features/agent-studio/api/knowledge";
+import { clients } from "@mock/calls/calls";
 
 const inputClass =
   "w-full px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-muted rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]";
@@ -28,11 +29,13 @@ export function NewCollectionModal({
 }) {
   const t = useT();
   const [name, setName] = useState("");
+  const [client, setClient] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const reset = () => {
     setName("");
+    setClient("");
     setError(null);
   };
 
@@ -47,7 +50,7 @@ export function NewCollectionModal({
     setSaving(true);
     setError(null);
     try {
-      const collection = await createCollection({ name: name.trim() });
+      const collection = await createCollection({ name: name.trim(), client: client.trim() || undefined });
       onCreated(collection);
       close();
     } catch {
@@ -68,11 +71,11 @@ export function NewCollectionModal({
         <>
           <button
             onClick={close}
-            className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink"
+            className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink max-sm:h-11 max-sm:flex-1"
           >
             {t("common.cancel", "Cancel")}
           </button>
-          <BlueButton disabled={!canSave} onClick={handleSave}>
+          <BlueButton disabled={!canSave} onClick={handleSave} className="max-sm:h-11 max-sm:flex-1 max-sm:justify-center">
             {saving ? t("common.saving", "Saving…") : t("agentStudio.newCollectionModal.create", "Create Collection")}
           </BlueButton>
         </>
@@ -89,7 +92,22 @@ export function NewCollectionModal({
             autoFocus
           />
         </div>
-        {error && <p className="text-xs text-status-danger-text">{error}</p>}
+        <div>
+          <FieldLabel>{t("agentStudio.newCollectionModal.client", "Client")}</FieldLabel>
+          <input
+            className={inputClass}
+            list="new-collection-client-suggestions"
+            value={client}
+            onChange={(e) => setClient(e.target.value)}
+            placeholder="e.g. Horizon Institute of Technology"
+          />
+          <datalist id="new-collection-client-suggestions">
+            {clients.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+        </div>
+        {error && <p className="break-words text-xs text-status-danger-text">{error}</p>}
       </div>
     </Modal>
   );

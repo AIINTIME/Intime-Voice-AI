@@ -217,6 +217,12 @@
 
   /* ---------- Entrance choreography ---------- */
   .fade-in { animation: rise 0.6s var(--ease) both; }
+  /* Side panel: slides in from the right while the backdrop fades in. */
+  .drawer-panel { animation: drawer-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .drawer-backdrop { animation: drawer-backdrop-in 0.3s ease-out both; }
+  /* Closing: the panel slides back out to the right and the backdrop fades away. The time matches DRAWER_CLOSE_MS in ui/drawer.tsx. */
+  .drawer-panel[data-state="closed"] { animation: drawer-out 0.3s cubic-bezier(0.4, 0, 1, 1) both; }
+  .drawer-backdrop[data-state="closed"] { animation: drawer-backdrop-out 0.3s ease-in both; }
 }
 
 @keyframes drift-a { to { transform: translate3d(9vmax, 7vmax, 0) scale(1.12); } }
@@ -272,11 +278,54 @@
   from { opacity: 0; transform: translateY(18px) scale(0.985); }
   to { opacity: 1; transform: none; }
 }
+@keyframes drawer-in {
+  from { transform: translateX(48px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes drawer-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes drawer-out {
+  from { transform: none; opacity: 1; }
+  to { transform: translateX(64px); opacity: 0; }
+}
+@keyframes drawer-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* Dropdown menus: the list eases in from the button and eases out again; the options follow one after another.
+   --menu-shift is the starting offset, so a list that opens upward slides up instead of down. */
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(var(--menu-shift, -8px)) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes menu-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(calc(var(--menu-shift, -8px) * 0.6)) scale(0.97); }
+}
+@keyframes menu-item-in {
+  from { opacity: 0; transform: translateY(calc(var(--menu-shift, -8px) * 0.6)); }
+  to { opacity: 1; transform: none; }
+}
+.menu-pop { transform-origin: top; }
+.menu-pop[data-state="open"] { animation: menu-in 170ms var(--ease) both; }
+.menu-pop[data-state="closed"] { animation: menu-out 120ms ease-in both; pointer-events: none; }
+.menu-pop[data-state="open"] .menu-item { animation: menu-item-in 220ms var(--ease) both; animation-delay: calc(var(--i, 0) * 24ms + 40ms); }
+.menu-pop-up { transform-origin: bottom; --menu-shift: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-pop,
+  .menu-pop .menu-item { animation: none !important; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .aurora i,
   .login-float,
   .fade-in,
+  .drawer-panel,
+  .drawer-backdrop,
   .loader-label,
   .star-twinkle,
   .tw-wrench,
@@ -476,4 +525,30 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+}
+
+/* =========================================================
+   Phone and tablet layout
+   Below Tailwind's `lg` (1024px) the sidebar is a slide-in drawer (see components/layout/sidebar.tsx and mobile-nav.tsx).
+   ========================================================= */
+@media (max-width: 1023.98px) {
+  .glass-sidebar {
+    border-radius: 0 26px 26px 0;
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.97), rgba(232, 245, 238, 0.97));
+  }
+  .nav-item { padding: 11px 12px; }
+}
+
+@media (max-width: 639.98px) {
+  .glass-shell { border-radius: 20px; }
+  /* iOS zooms the page when a field under 16px is focused. Keep text fields at 16px on phones so it does not. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  /* Thin scrollbars are hard to see and grab on touch; let content scroll without them taking space. */
+  .scrollbar-thin::-webkit-scrollbar { width: 3px; height: 3px; }
+  /* Tables and wide blocks that scroll sideways keep momentum scrolling. */
+  .overflow-x-auto { -webkit-overflow-scrolling: touch; }
 }

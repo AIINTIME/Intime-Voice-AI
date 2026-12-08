@@ -203,7 +203,7 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
                   onClick={() => selectCarrier(p.key)}
                   aria-pressed={filter === p.key}
                   className={cn(
-                    "h-8 rounded-full border px-3 text-[12.5px] font-semibold transition-colors",
+                    "h-8 rounded-full border px-3 text-[12.5px] max-sm:h-10 max-sm:px-4 font-semibold transition-colors",
                     filter === p.key
                       ? "border-accent-violet-500 bg-accent-violet-500/15 text-accent-violet-500"
                       : "border-white/80 bg-white/55 text-ink-muted hover:bg-white"

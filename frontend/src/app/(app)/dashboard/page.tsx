@@ -1,17 +1,26 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import {
-  ArrowDown, ArrowRight, ArrowUp, ChartLine, CircleCheck, Ellipsis, Filter, Languages as LanguagesIcon, MessageSquareText, Plus, X,
+  ArrowDown, ArrowRight, ArrowUp, ChartLine, Check, CircleCheck, Ellipsis, Filter, Languages as LanguagesIcon, MessageSquareText, Plus, X,
 } from "lucide-react";
 import { TopBar } from "@/components/layout/top-bar";
+import { requestSidebarCollapse } from "@/components/layout/sidebar-collapse";
+import { useRightDockElement } from "@/components/layout/right-dock";
 import { Modal } from "@/components/ui/modal";
 import { headerPrimaryButtonCls } from "@/features/calls/components/calls-glass";
-import { CountUp } from "@/features/dashboard/components/count-up";
 import { DashIcon } from "@/features/dashboard/components/dash-icon";
 import { GeminiSpark } from "@/features/dashboard/components/gemini-spark";
-import { Sparkline } from "@/features/dashboard/components/sparkline";
+import { KpiBoard, type KpiVariant } from "@/features/dashboard/components/kpi-board";
+import { KpiCard, type KpiView } from "@/features/dashboard/components/kpi-card";
+import {
+  KPI_META, KPI_PREVIEW_SAMPLES, LIVE_KPI_IDS, getLayoutServerSnapshot, getLayoutSnapshot, parseLayout, saveLayout, subscribeLayout,
+} from "@/features/dashboard/lib/kpi-catalog";
+import {
+  PREVIEW_ALERTS, PREVIEW_CALLS_OUTCOMES, PREVIEW_FUNNEL, PREVIEW_LANGUAGES, PREVIEW_RECENT, PREVIEW_TOP_AGENTS,
+  type AlertItem, type RecentRow,
+} from "@/features/dashboard/lib/preview-data";
 import { smoothPath, type Point } from "@/features/dashboard/lib/smooth-path";
 import {
   getDailyTrend,
@@ -29,8 +38,8 @@ import { listCalls, type CallRecord } from "@/features/calls/api/calls";
 import { DateRangeFilter, dateFilterToParams, todayIsoIst, type DateFilterValue } from "@/components/ui/date-range-filter";
 import { GlassSelect } from "@/features/telephony/components/telephony-ui";
 import {
-  campaignFunnel, kpis, rankColors,
-  type CallsOutcomes, type Kpi,
+  campaignFunnel, rankColors,
+  type CallsOutcomes, type FunnelStage, type Kpi,
 } from "@mock/dashboard/dashboard";
 import type { Locale } from "@/lib/i18n/config";
 import { useLanguage } from "@/lib/i18n/language-provider";
@@ -138,23 +147,21 @@ function dateFilterToTrendParams(filter: DateFilterValue): { days?: number; star
 // Below this line: real-data wiring for the 3 KPIs/chart lines backed by the actual database
 // (Calls Today, Connected Calls, Qualified Leads) — see GET /api/dashboard/daily-trend
 // (backend/app/routers/dashboard.py). Appointments/Revenue/Conversion Rate and the Campaign
-// Funnel widget stay on the mock data: those concepts don't exist anywhere in the real schema yet
-// (no appointment/billing field, no real Campaign model) — see the dashboard KPI audit this
-// change is based on. Flip them over once those features are real.
+// Funnel widget show a zero state (see ZERO_KPI_VALUES / ZERO_FUNNEL below): those concepts don't exist
+// anywhere in the real schema yet (no appointment/billing field, no real Campaign model) — see the
+// dashboard KPI audit this change is based on. Flip them over once those features are real.
 
 const REAL_KPI_KEYS = ["calls", "connected", "qualified"] as const;
 type RealKpiKey = (typeof REAL_KPI_KEYS)[number];
 
-const KPI_LABELS: Record<string, { i18n: string; fallback: string }> = {
-  connected: { i18n: "dashboard.kpi.connected", fallback: "Connected Calls" },
-  qualified: { i18n: "dashboard.kpi.qualified", fallback: "Qualified Leads" },
-  appointments: { i18n: "dashboard.kpi.appointments", fallback: "Appointments" },
-  revenue: { i18n: "dashboard.kpi.revenue", fallback: "Revenue" },
-  conversion: { i18n: "dashboard.kpi.conversion", fallback: "Conversion Rate" },
-};
-
 const FUNNEL_KEYS = ["uploaded", "attempted", "connected", "qualified", "appointments", "converted"] as const;
 const FUNNEL_FALLBACKS = ["Uploaded Contacts", "Calls Attempted", "Connected", "Qualified", "Appointments", "Converted"];
+
+// Zero state for the widgets that have no real data yet. The sample numbers in the mock file are no longer shown:
+// Appointments, Revenue and Conversion Rate read 0 with a flat line, and every Campaign Funnel stage counts 0.
+// The funnel keeps its labels, colours and decorative shape. Replace these with real values when those features exist.
+const ZERO_KPI_VALUES: Record<string, string> = { appointments: "0", revenue: "₹ 0", conversion: "0%" };
+const ZERO_FUNNEL = campaignFunnel.map((s) => ({ ...s, value: 0 }));
 
 function formatCount(n: number): string {
   return n.toLocaleString("en-IN");
@@ -218,6 +225,26 @@ function buildRealKpiOverrides(
   return out;
 }
 
+const rateOf = (num: number, den: number) => (den > 0 ? (num / den) * 100 : 0);
+const fmtRate = (n: number) => `${Math.round(n * 10) / 10}%`;
+
+/** Same today/range rules as buildRealKpiOverrides, for KPIs that are a ratio of two trend series. */
+function buildRateOverride(
+  trend: DailyTrendPoint[],
+  pick: (p: DailyTrendPoint) => [number, number],
+  mode: "today" | "range"
+): { value: string; delta: Kpi["delta"]; trend: number[] } {
+  const series = trend.map((p) => rateOf(...pick(p)));
+  if (mode === "today") {
+    const last = series.length - 1;
+    const prev = Math.max(0, last - 1);
+    return { value: fmtRate(series[last]), delta: pctDelta(series[last], series[prev]), trend: series };
+  }
+  const num = trend.reduce((sum, p) => sum + pick(p)[0], 0);
+  const den = trend.reduce((sum, p) => sum + pick(p)[1], 0);
+  return { value: fmtRate(rateOf(num, den)), delta: NO_COMPARISON_DELTA, trend: series };
+}
+
 function isoLocalDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
@@ -267,46 +294,6 @@ function buildRealCallsOutcomes(
   return { range: rangeLabel, labels, series, yMax, yTicks };
 }
 
-function KpiCard({ kpi, label, vsYesterday, rangeTotal, loading = false }: { kpi: Kpi; label: string; vsYesterday: string; rangeTotal: string; loading?: boolean }) {
-  const Arrow = kpi.delta.dir === "up" ? ArrowUp : ArrowDown;
-  const hasComparison = kpi.delta.pct !== "—";
-  return (
-    <div className="card kpi lift">
-      <div className="kpi-label">
-        <span className="kpi-icon" style={{ color: kpi.color, background: `${kpi.color}1f` }}>
-          <DashIcon name={kpi.icon} size={18} />
-        </span>
-        <span>{label}</span>
-      </div>
-      <div className="kpi-value">{loading ? <span className="skel skel-value" aria-label="Loading" /> : <CountUp value={kpi.value} />}</div>
-      <div className="kpi-delta">
-        {loading ? (
-          <span className="skel skel-line" />
-        ) : hasComparison ? (
-          <>
-            <span className={`delta-pill ${kpi.delta.good ? "good" : "bad"}`}>
-              <Arrow size={12} strokeWidth={2.8} />
-              {kpi.delta.pct}
-            </span>
-            <span>{vsYesterday}</span>
-          </>
-        ) : (
-          <span>{rangeTotal}</span>
-        )}
-      </div>
-      <div className="kpi-spark">
-        {loading ? (
-          <span className="skel skel-spark" />
-        ) : (
-          <div className="spark-reveal">
-            <Sparkline values={kpi.trend} color={kpi.color} />
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function CardHead({ icon, title, sub, children }: { icon?: ReactNode; title: string; sub: string; children?: ReactNode }) {
   return (
     <div className="card-head">
@@ -326,6 +313,7 @@ const AXIS_LABEL_MIN_PX = 62; // horizontal room one x-axis label needs before n
 const DOTS_MAX_POINTS = 24; // beyond this the per-point dots turn the lines into a blur — hover shows one
 
 function CallsChart({ data, ariaLabel }: { data: CallsOutcomes; ariaLabel: string }) {
+  const uid = useId(); // gradient ids must be unique: a preview of this chart can be on screen at the same time as the real one
   const { labels, series, yMax, yTicks } = data;
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const [hover, setHover] = useState<number | null>(null);
@@ -373,7 +361,7 @@ function CallsChart({ data, ariaLabel }: { data: CallsOutcomes; ariaLabel: strin
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="line-chart" role="img" aria-label={ariaLabel}>
           <defs>
             {series.map((s) => (
-              <linearGradient key={s.key} id={`area-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+              <linearGradient key={s.key} id={`${uid}-area-${s.key}`} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={s.color} stopOpacity="0.34" />
                 <stop offset="100%" stopColor={s.color} stopOpacity="0.02" />
               </linearGradient>
@@ -407,7 +395,7 @@ function CallsChart({ data, ariaLabel }: { data: CallsOutcomes; ariaLabel: strin
               const line = smoothPath(pts);
               return (
                 <g key={s.key}>
-                  <path d={`${line} L${x(labels.length - 1)},${y(0)} L${x(0)},${y(0)} Z`} fill={`url(#area-${s.key})`} />
+                  <path d={`${line} L${x(labels.length - 1)},${y(0)} L${x(0)},${y(0)} Z`} fill={`url(#${uid}-area-${s.key})`} />
                   <path d={line} fill="none" stroke={s.color} strokeWidth={lineWidth} strokeLinecap="round" strokeLinejoin="round" />
                   {pts.map(([px, py], i) =>
                     showDots || hover === i ? <circle key={i} cx={px} cy={py} r={hover === i ? 6 : 4.5} fill={s.color} stroke="#fff" strokeWidth="2" className="dot" /> : null
@@ -432,7 +420,7 @@ function CallsChart({ data, ariaLabel }: { data: CallsOutcomes; ariaLabel: strin
         </svg>
 
         {hover !== null && (
-          <div className="chart-tip" style={{ left: `${Math.min(80, Math.max(20, (x(hover) / W) * 100))}%` }}>
+          <div className="chart-tip" style={{ left: `clamp(86px, ${Math.min(80, Math.max(20, (x(hover) / W) * 100))}%, calc(100% - 86px))` }}>
             <strong>{labels[hover].full ?? `${labels[hover].day} · ${labels[hover].weekday}`}</strong>
             {visible.map((s) => (
               <div key={s.key}>
@@ -457,9 +445,10 @@ function CallsChart({ data, ariaLabel }: { data: CallsOutcomes; ariaLabel: strin
   );
 }
 
-function Funnel({ t }: { t: TFn }) {
+function Funnel({ t, stages }: { t: TFn; stages: FunnelStage[] }) {
+  const uid = useId(); // unique gradient ids (see CallsChart)
   // Decorative taper: width steps down evenly, independent of the (very skewed) real values.
-  const n = campaignFunnel.length;
+  const n = stages.length;
   const W = 200;
   const rowH = 44;
   const gap = 4;
@@ -470,19 +459,19 @@ function Funnel({ t }: { t: TFn }) {
     <div className="funnel">
       <svg viewBox={`0 0 ${W} ${H}`} className="funnel-svg" aria-hidden="true">
         <defs>
-          {campaignFunnel.map((s, i) => (
-            <linearGradient key={s.label} id={`fun-${i}`} x1="0" y1="0" x2="0" y2="1">
+          {stages.map((s, i) => (
+            <linearGradient key={s.label} id={`${uid}-fun-${i}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={s.color2} />
               <stop offset="100%" stopColor={s.color} />
             </linearGradient>
           ))}
-          <linearGradient id="fun-sheen" x1="0" y1="0" x2="1" y2="0">
+          <linearGradient id={`${uid}-sheen`} x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="#fff" stopOpacity="0.38" />
             <stop offset="45%" stopColor="#fff" stopOpacity="0" />
             <stop offset="100%" stopColor="#000" stopOpacity="0.07" />
           </linearGradient>
         </defs>
-        {campaignFunnel.map((s, i) => {
+        {stages.map((s, i) => {
           const top = widthAt(i);
           const bottom = widthAt(i + 1);
           const yy = i * (rowH + gap);
@@ -490,14 +479,14 @@ function Funnel({ t }: { t: TFn }) {
           const pts = `${cx - top / 2},${yy} ${cx + top / 2},${yy} ${cx + bottom / 2},${yy + rowH} ${cx - bottom / 2},${yy + rowH}`;
           return (
             <g key={s.label} className="funnel-seg" style={{ animationDelay: `${0.25 + i * 0.09}s` }}>
-              <polygon fill={`url(#fun-${i})`} points={pts} />
-              <polygon fill="url(#fun-sheen)" points={pts} />
+              <polygon fill={`url(#${uid}-fun-${i})`} points={pts} />
+              <polygon fill="url(#${uid}-sheen)" points={pts} />
             </g>
           );
         })}
       </svg>
       <ul className="funnel-list" style={{ gap: `${gap}px` }}>
-        {campaignFunnel.map((s, i) => (
+        {stages.map((s, i) => (
           <li key={s.label} style={{ height: rowH }}>
             <i style={{ background: s.color, color: s.color }} />
             <div>
@@ -620,14 +609,14 @@ const MODAL_BADGE_CLS = {
 
 /** Alert copy comes from the backend as a `code` + `params`; the page translates by code and only
  *  falls back to the server's English text if a locale has no entry for it. */
-function alertCopy(a: DashboardAlert, t: TFn): { title: string; detail: string } {
+function alertCopy(a: AlertItem, t: TFn): { title: string; detail: string } {
   return {
     title: t(`dashboard.alerts.${a.code}.title`, a.title),
     detail: fmt(t(`dashboard.alerts.${a.code}.detail`, a.detail), a.params),
   };
 }
 
-function AlertsCard({ alerts, t }: { alerts: DashboardAlert[] | null; t: TFn }) {
+function AlertsCard({ alerts, t }: { alerts: AlertItem[] | null; t: TFn }) {
   const [open, setOpen] = useState(false);
   const shown = (alerts ?? []).slice(0, ALERTS_IN_CARD);
 
@@ -699,12 +688,121 @@ function AlertsCard({ alerts, t }: { alerts: DashboardAlert[] | null; t: TFn }) 
   );
 }
 
+function RecentConversationsCard({
+  rows, languageOf, locale, t,
+}: {
+  rows: RecentRow[] | null;
+  languageOf: (row: RecentRow) => string | null | undefined;
+  locale: string;
+  t: TFn;
+}) {
+  return (
+    <div className="card card-pad lift">
+      <CardHead icon={<MessageSquareText size={20} />} title={t("dashboard.recent.title", "Recent Conversations")} sub={t("dashboard.recent.sub", "Latest completed and in-progress interactions")}>
+        <Link href="/calls" className="btn btn-sm">
+          {t("dashboard.recent.viewAll", "View all")} <ArrowRight size={14} />
+        </Link>
+      </CardHead>
+      <div className="table-scroll">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>{t("dashboard.recent.contact", "Contact")}</th>
+              <th>{t("dashboard.recent.agent", "Agent")}</th>
+              <th>{t("dashboard.recent.language", "Language")}</th>
+              <th>{t("dashboard.recent.duration", "Duration")}</th>
+              <th>{t("dashboard.recent.outcome", "Outcome")}</th>
+              <th>{t("dashboard.recent.status", "Status")}</th>
+              <th aria-label="Actions" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows === null ? (
+              <tr>
+                <td colSpan={7} className="py-6 text-center text-ink-muted">
+                  {t("dashboard.recent.loading", "Loading…")}
+                </td>
+              </tr>
+            ) : rows.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="py-6 text-center text-ink-muted">
+                  {t("dashboard.recent.none", "No calls yet.")}
+                </td>
+              </tr>
+            ) : (
+              rows.map((c) => {
+                const name = c.contactName ?? "Unknown";
+                const initials = name
+                  .split(" ")
+                  .map((p) => p[0])
+                  .slice(0, 2)
+                  .join("")
+                  .toUpperCase();
+                const statusLabel = c.isLive
+                  ? t("dashboard.recent.live", "Live")
+                  : c.disposition === "in_progress"
+                    ? t("dashboard.recent.pending", "Pending")
+                    : t("dashboard.recent.completed", "Completed");
+                // Calls have no detected-language field; this is the placing agent's
+                // configured Primary Language, or "—" when the agent has none set.
+                const agentLanguage = languageOf(c);
+                return (
+                  <tr key={c.id}>
+                    <td data-label={t("dashboard.recent.contact", "Contact")}>
+                      <div className="contact">
+                        <span className="contact-avatar">{initials}</span>
+                        <div className="stack">
+                          <strong>{name}</strong>
+                          <small>{c.contactPhone ?? "—"}</small>
+                        </div>
+                      </div>
+                    </td>
+                    <td data-label={t("dashboard.recent.agent", "Agent")}>{c.agentName ?? "—"}</td>
+                    <td data-label={t("dashboard.recent.language", "Language")}>{agentLanguage ? localizedLanguageName(agentLanguage, locale) : "—"}</td>
+                    <td data-label={t("dashboard.recent.duration", "Duration")}>{fmtCallDuration(c.durationSec)}</td>
+                    <td data-label={t("dashboard.recent.outcome", "Outcome")}>
+                      <span className={`badge tone-${outcomeTone(c.disposition)}`}>{c.disposition}</span>
+                    </td>
+                    <td data-label={t("dashboard.recent.status", "Status")}>
+                      <span className={`badge tone-${c.isLive ? "blue" : "green"}${c.isLive ? " is-live" : ""}`}>{statusLabel}</span>
+                    </td>
+                    <td className="cell-actions">
+                      <button type="button" className="icon-btn sm" aria-label={`More actions for ${name}`}>
+                        <Ellipsis size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const { locale, t } = useLanguage();
   const [trend, setTrend] = useState<{ data: DailyTrendPoint[]; granularity: TrendGranularity } | null>(null);
   const [trendFailed, setTrendFailed] = useState(false);
   const [dateFilter, setDateFilter] = useState<DateFilterValue>({ mode: "preset", days: 1 });
   const [agents, setAgents] = useState<AgentRecord[]>([]);
+  const [agentsLoaded, setAgentsLoaded] = useState(false);
+  const [editingKpis, setEditingKpis] = useState(false);
+  // The Add KPI panel lives in the app shell's right-hand slot, outside this page's card (like the left navigation).
+  const kpiDock = useRightDockElement();
+  // The KPI layout is saved in this browser. `undefined` = not read yet (server render), so nothing flashes.
+  const savedLayout = useSyncExternalStore(subscribeLayout, getLayoutSnapshot, getLayoutServerSnapshot);
+  const layoutReady = savedLayout !== undefined;
+  const layout = useMemo(() => parseLayout(savedLayout), [savedLayout]);
+
+  // While the Add KPI panel is open the main sidebar folds to its icon rail; it springs back (to the user's own
+  // setting) when the panel closes, and also if the user leaves the page with the panel open.
+  useEffect(() => {
+    if (!editingKpis) return undefined;
+    return requestSidebarCollapse();
+  }, [editingKpis]);
   const [agentId, setAgentId] = useState<string>("");
   const [languageFilterOffFor, setLanguageFilterOffFor] = useState<Locale | null>(null);
   const [leaderboard, setLeaderboard] = useState<AgentLeaderboardItem[]>([]);
@@ -720,7 +818,10 @@ export default function DashboardPage() {
     let cancelled = false;
     listAgents({ pageSize: 100 })
       .then((res) => {
-        if (!cancelled) setAgents(res.agents);
+        if (!cancelled) {
+          setAgents(res.agents);
+          setAgentsLoaded(true);
+        }
       })
       .catch(() => {});
     return () => {
@@ -822,16 +923,127 @@ export default function DashboardPage() {
   // Only the cards backed by the trend endpoint wait on it; the rest still use placeholder data.
   const trendLoading = trend === null && !trendFailed;
   const realKpiOverrides = hasRealData ? buildRealKpiOverrides(trendData, isTodayFilter ? "today" : "range") : null;
-  const kpiLabel = (k: Kpi): string => {
-    if (k.key === "calls") return isTodayFilter ? t("dashboard.kpi.callsToday", "Calls Today") : t("dashboard.kpi.totalCalls", "Total Calls");
-    const entry = KPI_LABELS[k.key];
-    return entry ? t(entry.i18n, entry.fallback) : k.label;
+  const kpiLabel = (id: string): string => {
+    if (id === "calls") return isTodayFilter ? t("dashboard.kpi.callsToday", "Calls Today") : t("dashboard.kpi.totalCalls", "Total Calls");
+    const label = KPI_META[id].label;
+    return t(label.key, label.fallback);
   };
-  const displayKpis = kpis.map((k) => {
-    if (!REAL_KPI_KEYS.includes(k.key as RealKpiKey)) return k;
-    const real = realKpiOverrides?.[k.key as RealKpiKey];
-    return real ? { ...k, value: real.value, delta: real.delta, trend: real.trend } : { ...k, value: "—", delta: NO_COMPARISON_DELTA, trend: [0, 0] };
+  const kpiDescription = (id: string): string => {
+    const d = KPI_META[id].description;
+    return t(d.key, d.fallback);
+  };
+
+  const mode = isTodayFilter ? "today" : "range";
+  const rateOverrides = hasRealData
+    ? {
+        connectRate: buildRateOverride(trendData, (p) => [p.connectedCalls, p.totalCalls], mode),
+        qualRate: buildRateOverride(trendData, (p) => [p.qualifiedLeads, p.connectedCalls], mode),
+      }
+    : null;
+  const namedLanguages = (languageShare ?? []).filter((l) => l.language !== "" && l.language !== "__other__").length;
+  const hasOtherLanguages = (languageShare ?? []).some((l) => l.language === "__other__");
+  const topLeaderboardAgent = [...leaderboard].sort((a, b) => b.qualifiedLeads - a.qualifiedLeads || b.dials - a.dials)[0];
+  const highAlerts = (alerts ?? []).filter((a) => a.severity === "High").length;
+
+  // One ready-to-draw KPI per catalogue entry; the board shows the ones the user placed on the page.
+  const makeView = (id: string, patch: Partial<KpiView> = {}): KpiView => ({
+    key: id,
+    label: kpiLabel(id),
+    icon: KPI_META[id].icon,
+    color: KPI_META[id].color,
+    design: KPI_META[id].design,
+    value: "—",
+    delta: NO_COMPARISON_DELTA,
+    trend: [0, 0],
+    ...patch,
   });
+  const fromTrend = (id: RealKpiKey): KpiView => {
+    const real = realKpiOverrides?.[id];
+    return makeView(id, real ? { value: real.value, delta: real.delta, trend: real.trend, loading: trendLoading } : { loading: trendLoading });
+  };
+  const fromRate = (id: "connectRate" | "qualRate"): KpiView => {
+    const real = rateOverrides?.[id];
+    return makeView(id, real ? { value: real.value, delta: real.delta, trend: real.trend, loading: trendLoading } : { loading: trendLoading });
+  };
+  // Real-data version of every KPI (what a KPI shows once it is switched on in LIVE_KPI_IDS).
+  const liveViews: Record<string, KpiView> = {
+    calls: fromTrend("calls"),
+    connected: fromTrend("connected"),
+    qualified: fromTrend("qualified"),
+    connectRate: fromRate("connectRate"),
+    qualRate: fromRate("qualRate"),
+    appointments: makeView("appointments", { value: ZERO_KPI_VALUES.appointments, trend: [0, 0] }),
+    revenue: makeView("revenue", { value: ZERO_KPI_VALUES.revenue, trend: [0, 0] }),
+    conversion: makeView("conversion", { value: ZERO_KPI_VALUES.conversion, trend: [0, 0] }),
+    activeAgents: makeView("activeAgents", {
+      value: formatCount(agents.filter((a) => a.status === "active").length),
+      caption: fmt(t("dashboard.kpi.agentsTotal", "{n} in total"), { n: agents.length }),
+      noSpark: true,
+      loading: !agentsLoaded,
+    }),
+    openAlerts: makeView("openAlerts", {
+      value: formatCount((alerts ?? []).length),
+      caption: highAlerts > 0 ? fmt(t("dashboard.kpi.alertsHigh", "{n} high priority"), { n: highAlerts }) : t("dashboard.kpi.alertsNone", "No high priority alerts"),
+      noSpark: true,
+      loading: alerts === null,
+    }),
+    languagesUsed: makeView("languagesUsed", {
+      value: `${namedLanguages}${hasOtherLanguages ? "+" : ""}`,
+      caption: t("dashboard.kpi.languagesCaption", "Languages with calls"),
+      noSpark: true,
+      loading: languageShare === null,
+    }),
+    topAgent: makeView("topAgent", {
+      value: topLeaderboardAgent && (topLeaderboardAgent.qualifiedLeads > 0 || topLeaderboardAgent.dials > 0) ? topLeaderboardAgent.agentName : "—",
+      caption: topLeaderboardAgent && topLeaderboardAgent.qualifiedLeads > 0 ? fmt(t("dashboard.kpi.topAgentLeads", "{n} qualified leads"), { n: formatCount(topLeaderboardAgent.qualifiedLeads) }) : t("dashboard.kpi.topAgentNone", "No qualified leads yet"),
+      noSpark: true,
+      textValue: true,
+    }),
+  };
+  // What a KPI shows when it is added to the page but has no live data behind it yet: a blank zero state.
+  const noData = t("dashboard.kpi.noData", "No data yet");
+  const zeroPatch: Record<string, Partial<KpiView>> = {
+    connectRate: { value: "0%" },
+    qualRate: { value: "0%" },
+    appointments: { value: ZERO_KPI_VALUES.appointments },
+    revenue: { value: ZERO_KPI_VALUES.revenue },
+    conversion: { value: ZERO_KPI_VALUES.conversion },
+    activeAgents: { value: "0", caption: noData, noSpark: true },
+    openAlerts: { value: "0", caption: noData, noSpark: true },
+    languagesUsed: { value: "0", caption: noData, noSpark: true },
+    topAgent: { value: "—", caption: noData, noSpark: true, textValue: true },
+  };
+  const kpiViews: Record<string, KpiView> = Object.fromEntries(
+    Object.keys(KPI_META).filter((id) => KPI_META[id].zone === "kpi").map((id) => [id, LIVE_KPI_IDS.has(id) ? liveViews[id] : makeView(id, zeroPatch[id])])
+  );
+
+  // The Add KPI panel previews every KPI with SAMPLE numbers, so people can see what they are adding. These never reach the page.
+  const previewView = (id: string): KpiView => {
+    const sample = KPI_PREVIEW_SAMPLES[id];
+    return makeView(id, {
+      value: sample.value,
+      delta: sample.delta,
+      trend: sample.trend,
+      noSpark: sample.noSpark,
+      textValue: sample.textValue,
+      chips: sample.chips,
+      caption: sample.caption ? fmt(t(sample.caption.key, sample.caption.fallback), sample.caption.params) : undefined,
+    });
+  };
+
+  const renderKpiCard = (id: string, variant: KpiVariant) => {
+    const view = variant === "preview" ? previewView(id) : kpiViews[id];
+    if (!view) return null;
+    return (
+      <KpiCard
+        kpi={view}
+        label={kpiLabel(id)}
+        vsYesterday={t("dashboard.kpi.vsYesterday", "vs. yesterday")}
+        rangeTotal={t("dashboard.kpi.rangeTotal", "Selected range total")}
+        plain={variant !== "grid"}
+      />
+    );
+  };
   // "Today" still plots a trailing week (see dateFilterToTrendParams), so the chart's own chip says so.
   const rangeLabel = isTodayFilter ? presetLabel(7, t) : presetLabel(dateFilter.mode === "custom" ? -1 : dateFilter.days, t);
   const displayCallsOutcomes = hasRealData ? buildRealCallsOutcomes(trendData, rangeLabel, granularity, locale, t) : null;
@@ -839,13 +1051,68 @@ export default function DashboardPage() {
     granularity === "week" ? t("dashboard.chart.weekly", "Showing weekly totals") : granularity === "month" ? t("dashboard.chart.monthly", "Showing monthly totals") : "";
   const chartSub = [t("dashboard.chart.sub", "Volume and conversion trends for the selected period"), granularityNote].filter(Boolean).join(" · ");
 
+  // The large widgets. On the page they use real data (or their own empty state); in the Add KPI panel they get mock data so the preview is a full card.
+  const renderWidget = (id: string, variant: KpiVariant): ReactNode => {
+    const preview = variant === "preview";
+    switch (id) {
+      case "callsChart": {
+        const data = preview ? PREVIEW_CALLS_OUTCOMES : displayCallsOutcomes;
+        return (
+          <div className="card card-pad lift">
+            <CardHead icon={<ChartLine size={20} />} title={t("dashboard.chart.title", "Calls & Outcomes")} sub={chartSub} />
+            {data ? (
+              <CallsChart data={data} ariaLabel={t("dashboard.chart.aria", "Calls and outcomes chart")} />
+            ) : trendLoading ? (
+              <div className="chart-wrap">
+                <span className="skel skel-chart" aria-label={t("common.loading", "Loading…")} />
+              </div>
+            ) : (
+              <p className="chart-error">{t("dashboard.chart.error", "Couldn't load chart data.")}</p>
+            )}
+          </div>
+        );
+      }
+      case "funnel":
+        return (
+          <div className="card card-pad lift">
+            <CardHead icon={<Filter size={20} />} title={t("dashboard.funnel.title", "Campaign Funnel")} sub={t("dashboard.funnel.sub", "From uploaded contacts to converted customers")} />
+            <Funnel t={t} stages={preview ? PREVIEW_FUNNEL : ZERO_FUNNEL} />
+          </div>
+        );
+      case "languages":
+        return (
+          <div className="card card-pad lift">
+            <CardHead title={t("dashboard.langDist.title", "Language Distribution")} sub={t("dashboard.langDist.sub", "Share of calls by agent language")} />
+            <Languages items={preview ? PREVIEW_LANGUAGES : languageShare} locale={locale} t={t} />
+          </div>
+        );
+      case "recent":
+        return (
+          <RecentConversationsCard
+            rows={preview ? PREVIEW_RECENT : recentCalls}
+            // Calls have no detected-language field; this is the placing agent's configured Primary Language, or "—" when it has none.
+            languageOf={preview ? (r) => r.language : (r) => (r.agentId ? agentLanguageById.get(r.agentId) : null)}
+            locale={locale}
+            t={t}
+          />
+        );
+      case "topAgents":
+        return <TopAgents items={preview ? PREVIEW_TOP_AGENTS : leaderboard} t={t} />;
+      case "alerts":
+        return <AlertsCard alerts={preview ? PREVIEW_ALERTS : alerts} t={t} />;
+      default:
+        return null;
+    }
+  };
+  const renderItem = (id: string, variant: KpiVariant): ReactNode => (KPI_META[id]?.zone === "widget" ? renderWidget(id, variant) : renderKpiCard(id, variant));
+
   const presets = DATE_RANGE_PRESET_KEYS.map((p) => ({ key: p.key, label: t(p.i18n, p.fallback) }));
   const languageChipName = language ? localizedLanguageName(language, locale) : "";
 
   return (
     <>
       <TopBar
-        title={t("dashboard.title", "Executive Dashboard")}
+        title={t("dashboard.title", "Dashboard")}
         subtitle={t("dashboard.subtitle", "Overview of voice AI operations, campaign outcomes and platform health.")}
         icon={<GeminiSpark size={32} />}
         actions={
@@ -855,17 +1122,24 @@ export default function DashboardPage() {
               ariaLabel={t("dashboard.agent.label", "Agent")}
               value={agentId}
               onChange={setAgentId}
-              className="w-[210px]"
+              className="w-[210px] max-sm:min-w-0 max-sm:flex-1"
               options={[{ value: "", label: t("dashboard.agent.all", "All Agents") }, ...agents.map((a) => ({ value: a.id, label: a.name }))]}
             />
-            <Link href="/calls/campaigns" className={headerPrimaryButtonCls}>
-              <Plus size={17} /> {t("dashboard.createCampaign", "Create Campaign")}
-            </Link>
+            <button
+              type="button"
+              onClick={() => setEditingKpis((v) => !v)}
+              aria-expanded={editingKpis}
+              aria-haspopup="dialog"
+              className={cn(headerPrimaryButtonCls, "max-sm:h-11 max-sm:w-full max-sm:justify-center")}
+            >
+              {editingKpis ? <Check size={17} strokeWidth={2.6} /> : <Plus size={17} />}{" "}
+              {editingKpis ? t("dashboard.doneKpi", "Done") : t("dashboard.addKpi", "Add KPI")}
+            </button>
           </>
         }
       />
 
-      <div className="dashboard-page scrollbar-thin min-h-0 flex-1 overflow-y-auto p-[18px]">
+      <div className={cn("dashboard-page scrollbar-thin min-h-0 flex-1 overflow-y-auto p-3 sm:p-[18px]", editingKpis && "kpi-editing")}>
         {language && (
         <section className="flex shrink-0 flex-wrap items-center gap-3 pb-1">
             <button
@@ -881,132 +1155,19 @@ export default function DashboardPage() {
         </section>
         )}
 
-        <section className="kpi-grid rise">
-          {displayKpis.map((k) => (
-            <KpiCard
-              key={k.key}
-              kpi={k}
-              label={kpiLabel(k)}
-              vsYesterday={t("dashboard.kpi.vsYesterday", "vs. yesterday")}
-              rangeTotal={t("dashboard.kpi.rangeTotal", "Selected range total")}
-              loading={trendLoading && REAL_KPI_KEYS.includes(k.key as RealKpiKey)}
-            />
-          ))}
-        </section>
-
-        <section className="grid-3 rise">
-          <div className="card card-pad span-chart lift">
-            <CardHead icon={<ChartLine size={20} />} title={t("dashboard.chart.title", "Calls & Outcomes")} sub={chartSub} />
-            {displayCallsOutcomes ? (
-              <CallsChart data={displayCallsOutcomes} ariaLabel={t("dashboard.chart.aria", "Calls and outcomes chart")} />
-            ) : trendLoading ? (
-              <div className="chart-wrap">
-                <span className="skel skel-chart" aria-label={t("common.loading", "Loading…")} />
-              </div>
-            ) : (
-              <p className="chart-error">{t("dashboard.chart.error", "Couldn't load chart data.")}</p>
-            )}
-          </div>
-
-          <div className="card card-pad lift">
-            <CardHead icon={<Filter size={20} />} title={t("dashboard.funnel.title", "Campaign Funnel")} sub={t("dashboard.funnel.sub", "From uploaded contacts to converted customers")} />
-            <Funnel t={t} />
-          </div>
-
-          <div className="card card-pad lift">
-            <CardHead title={t("dashboard.langDist.title", "Language Distribution")} sub={t("dashboard.langDist.sub", "Share of calls by agent language")} />
-            <Languages items={languageShare} locale={locale} t={t} />
-          </div>
-        </section>
-
-        <section className="grid-3 bottom rise">
-          <div className="card card-pad span-wide lift">
-            <CardHead icon={<MessageSquareText size={20} />} title={t("dashboard.recent.title", "Recent Conversations")} sub={t("dashboard.recent.sub", "Latest completed and in-progress interactions")}>
-              <Link href="/calls" className="btn btn-sm">
-                {t("dashboard.recent.viewAll", "View all")} <ArrowRight size={14} />
-              </Link>
-            </CardHead>
-            <div className="table-scroll">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>{t("dashboard.recent.contact", "Contact")}</th>
-                    <th>{t("dashboard.recent.agent", "Agent")}</th>
-                    <th>{t("dashboard.recent.language", "Language")}</th>
-                    <th>{t("dashboard.recent.duration", "Duration")}</th>
-                    <th>{t("dashboard.recent.outcome", "Outcome")}</th>
-                    <th>{t("dashboard.recent.status", "Status")}</th>
-                    <th aria-label="Actions" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentCalls === null ? (
-                    <tr>
-                      <td colSpan={7} className="py-6 text-center text-ink-muted">
-                        {t("dashboard.recent.loading", "Loading…")}
-                      </td>
-                    </tr>
-                  ) : recentCalls.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-6 text-center text-ink-muted">
-                        {t("dashboard.recent.none", "No calls yet.")}
-                      </td>
-                    </tr>
-                  ) : (
-                    recentCalls.map((c) => {
-                      const name = c.contactName ?? "Unknown";
-                      const initials = name
-                        .split(" ")
-                        .map((p) => p[0])
-                        .slice(0, 2)
-                        .join("")
-                        .toUpperCase();
-                      const statusLabel = c.isLive
-                        ? t("dashboard.recent.live", "Live")
-                        : c.disposition === "in_progress"
-                          ? t("dashboard.recent.pending", "Pending")
-                          : t("dashboard.recent.completed", "Completed");
-                      // Calls have no detected-language field; this is the placing agent's
-                      // configured Primary Language, or "—" when the agent has none set.
-                      const agentLanguage = c.agentId ? agentLanguageById.get(c.agentId) : null;
-                      return (
-                        <tr key={c.id}>
-                          <td data-label={t("dashboard.recent.contact", "Contact")}>
-                            <div className="contact">
-                              <span className="contact-avatar">{initials}</span>
-                              <div className="stack">
-                                <strong>{name}</strong>
-                                <small>{c.contactPhone ?? "—"}</small>
-                              </div>
-                            </div>
-                          </td>
-                          <td data-label={t("dashboard.recent.agent", "Agent")}>{c.agentName ?? "—"}</td>
-                          <td data-label={t("dashboard.recent.language", "Language")}>{agentLanguage ? localizedLanguageName(agentLanguage, locale) : "—"}</td>
-                          <td data-label={t("dashboard.recent.duration", "Duration")}>{fmtCallDuration(c.durationSec)}</td>
-                          <td data-label={t("dashboard.recent.outcome", "Outcome")}>
-                            <span className={`badge tone-${outcomeTone(c.disposition)}`}>{c.disposition}</span>
-                          </td>
-                          <td data-label={t("dashboard.recent.status", "Status")}>
-                            <span className={`badge tone-${c.isLive ? "blue" : "green"}${c.isLive ? " is-live" : ""}`}>{statusLabel}</span>
-                          </td>
-                          <td className="cell-actions">
-                            <button type="button" className="icon-btn sm" aria-label={`More actions for ${name}`}>
-                              <Ellipsis size={16} />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <TopAgents items={leaderboard} t={t} />
-
-          <AlertsCard alerts={alerts} t={t} />
-        </section>
+        {layoutReady && (
+          <KpiBoard
+            layout={layout}
+            onChange={saveLayout}
+            editing={editingKpis}
+            dock={kpiDock}
+            onClose={() => setEditingKpis(false)}
+            labelOf={kpiLabel}
+            describeOf={kpiDescription}
+            renderCard={renderItem}
+            t={t}
+          />
+        )}
       </div>
     </>
   );

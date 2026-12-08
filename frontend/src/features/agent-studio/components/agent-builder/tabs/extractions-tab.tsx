@@ -149,14 +149,14 @@ export function ExtractionsTab({
           <button
             type="button"
             onClick={() => onChange({ analysisSystemPrompt: DEFAULT_ANALYSIS_PROMPT })}
-            className="rounded-lg bg-accent-violet-50 px-2.5 py-1 text-[11px] font-medium text-accent-violet-700 hover:brightness-95"
+            className="rounded-lg bg-accent-violet-50 px-2.5 py-1 text-[11px] font-medium text-accent-violet-700 hover:brightness-95 max-sm:min-h-10 max-sm:px-3.5 max-sm:text-xs"
           >
             {t("agentStudio.builder.tabs.extractions.loadDefault", "Load Default")}
           </button>
           <button
             type="button"
             onClick={() => onChange({ analysisSystemPrompt: "" })}
-            className="rounded-lg bg-ink/5 px-2.5 py-1 text-[11px] font-medium text-ink-muted hover:bg-ink/10"
+            className="rounded-lg bg-ink/5 px-2.5 py-1 text-[11px] font-medium text-ink-muted hover:bg-ink/10 max-sm:min-h-10 max-sm:px-3.5 max-sm:text-xs"
           >
             {t("agentStudio.builder.tabs.extractions.clear", "Clear")}
           </button>
@@ -185,7 +185,7 @@ export function ExtractionsTab({
             type="button"
             onClick={generateSummary}
             disabled={generating || !agent.systemPrompt}
-            className="flex items-center gap-1.5 rounded-lg bg-accent-violet-50 px-2.5 py-1 text-[11px] font-medium text-accent-violet-700 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg bg-accent-violet-50 px-2.5 py-1 text-[11px] font-medium text-accent-violet-700 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-10 max-sm:px-3.5 max-sm:text-xs"
             title={!agent.systemPrompt ? t("agentStudio.builder.tabs.extractions.needPrompt", "Write a main prompt first") : undefined}
           >
             {generating ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
@@ -265,12 +265,12 @@ export function ExtractionsTab({
                         onChange={(e) =>
                           update({ enumValues: field.enumValues.map((v, j) => (j === vi ? e.target.value : v)) })
                         }
-                        className="flex-1 px-2.5 py-1.5 text-xs text-ink outline-none rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
+                        className="min-w-0 flex-1 px-2.5 py-1.5 text-xs text-ink outline-none max-sm:min-h-10 rounded-[10px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
                       />
                       <button
                         type="button"
                         onClick={() => update({ enumValues: field.enumValues.filter((_, j) => j !== vi) })}
-                        className="rounded-lg px-2 py-1 text-[11px] text-ink-muted hover:text-status-danger-text"
+                        className="shrink-0 rounded-lg px-2 py-1 text-[11px] text-ink-muted hover:text-status-danger-text max-sm:min-h-10 max-sm:text-xs"
                       >
                         {t("common.remove", "Remove")}
                       </button>
@@ -279,7 +279,7 @@ export function ExtractionsTab({
                   <button
                     type="button"
                     onClick={() => update({ enumValues: [...field.enumValues, ""] })}
-                    className="self-start text-xs font-medium text-accent-violet-600 hover:underline"
+                    className="self-start text-xs font-medium text-accent-violet-600 hover:underline max-sm:min-h-10"
                   >
                     + {t("agentStudio.builder.tabs.extractions.addEnumValue", "Add Enum Value")}
                   </button>

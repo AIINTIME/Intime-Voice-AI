@@ -28,7 +28,7 @@ export function DataComplianceTab() {
       )}
       bodyClassName="overflow-y-auto scrollbar-thin"
     >
-      <div className="grid max-w-2xl grid-cols-2 gap-4">
+      <div className="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField
           label={t("settings.dataCompliance.retentionDays", "Recording Retention (days)")}
           hint={t("settings.dataCompliance.retentionDaysHint", "Recordings past this age become eligible for deletion.")}

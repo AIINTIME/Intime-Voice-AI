@@ -45,7 +45,7 @@ export function PersonalizationTab() {
       )}
       bodyClassName="overflow-y-auto scrollbar-thin"
     >
-      <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-6 sm:gap-y-8 lg:grid-cols-2">
         <div className="flex flex-col gap-5">
           <FormField
             label={t("settings.personalization.landingTab", "Default Landing Tab Group")}
@@ -68,7 +68,7 @@ export function PersonalizationTab() {
                   key={d}
                   onClick={() => setDensity(d)}
                   className={cn(
-                    "rounded-lg px-3.5 py-1.5 text-sm font-medium capitalize transition-all duration-200 ease-soft",
+                    "rounded-lg px-3.5 py-1.5 text-sm font-medium capitalize transition-all duration-200 ease-soft max-sm:py-2.5",
                     density === d
                       ? "bg-gradient-settings text-white shadow-neu-raised-sm"
                       : "text-ink-muted hover:text-ink"
@@ -94,7 +94,7 @@ export function PersonalizationTab() {
                   className="flex items-center justify-between rounded-lg bg-base px-3 py-2 text-sm text-ink shadow-neu-raised-sm"
                 >
                   {f.name}
-                  <button onClick={() => removeFilter(f.id)} aria-label={`${t("common.remove", "Remove")} ${f.name}`}>
+                  <button className="max-sm:-m-2.5 max-sm:p-2.5" onClick={() => removeFilter(f.id)} aria-label={`${t("common.remove", "Remove")} ${f.name}`}>
                     <X size={13} className="text-ink-muted hover:text-status-danger" />
                   </button>
                 </div>
@@ -104,11 +104,11 @@ export function PersonalizationTab() {
                   value={newFilter}
                   onChange={(e) => setNewFilter(e.target.value)}
                   placeholder={t("settings.personalization.newFilterPlaceholder", "Name a saved filter…")}
-                  className="flex-1 rounded-xl bg-base px-3.5 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
+                  className="min-w-0 flex-1 rounded-xl bg-base px-3.5 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted"
                 />
                 <button
                   onClick={addFilter}
-                  className="flex shrink-0 items-center gap-1 rounded-xl bg-base px-3 py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink"
+                  className="flex shrink-0 items-center gap-1 rounded-xl bg-base px-3 py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink max-sm:min-h-11"
                 >
                   <Plus size={13} /> {t("common.add", "Add")}
                 </button>
@@ -147,7 +147,7 @@ export function PersonalizationTab() {
                   key={tf}
                   onClick={() => setTimeFormat(tf)}
                   className={cn(
-                    "rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all duration-200 ease-soft",
+                    "rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all duration-200 ease-soft max-sm:py-2.5",
                     timeFormat === tf
                       ? "bg-gradient-settings text-white shadow-neu-raised-sm"
                       : "text-ink-muted hover:text-ink"

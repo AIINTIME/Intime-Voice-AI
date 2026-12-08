@@ -28,7 +28,7 @@
     }
   },
   "dashboard": {
-    "title": "Executive Dashboard",
+    "title": "Dashboard",
     "subtitle": "Overview of voice AI operations, campaign outcomes and platform health.",
     "createCampaign": "Create Campaign",
     "agent": {

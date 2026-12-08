@@ -16,6 +16,7 @@ import {
 } from "@mock/second-brain/second-brain";
 import { useT } from "@/lib/i18n/language-provider";
 import { useAuth } from "@/lib/auth/auth-context";
+import { EditOnly, ReadOnlyScope } from "@/lib/auth/use-access";
 
 const citationIcon: Record<CitationSourceType, typeof FileText> = {
   "kb-doc": FileText,
@@ -34,7 +35,7 @@ function CitationChip({ citation, onOpen }: { citation: Citation; onOpen: (c: Ci
   return (
     <button
       onClick={() => onOpen(citation)}
-      className="inline-flex items-center gap-2 rounded-full border border-accent-violet-500/20 bg-accent-violet-500/10 px-3 py-1.5 text-[12px] font-medium text-accent-violet-600 transition-colors hover:bg-accent-violet-500/20"
+      className="inline-flex items-center gap-2 rounded-full border border-accent-violet-500/20 bg-accent-violet-500/10 px-3 py-1.5 text-[12px] font-medium text-accent-violet-600 transition-colors hover:bg-accent-violet-500/20 max-sm:min-h-10"
     >
       <Icon size={14} />
       {citation.label}
@@ -56,10 +57,10 @@ function PatchProposalCard({
   if (!patch) return null;
 
   return (
-    <div className="mt-3 w-full max-w-[640px] rounded-2xl border border-white bg-white/70 p-4 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="flex items-center gap-2.5 text-[14px] font-semibold text-ink">
-          <span className="glass-tile flex h-8 w-8 items-center justify-center rounded-[10px]">
+    <div className="mt-3 w-full max-w-[640px] rounded-2xl border border-white bg-white/70 p-3 shadow-[0_6px_16px_rgba(41,123,85,0.07)] sm:p-4">
+      <div className="mb-3 flex items-center justify-between gap-3 max-sm:flex-wrap">
+        <p className="flex min-w-0 items-center gap-2.5 text-[14px] font-semibold text-ink [overflow-wrap:anywhere]">
+          <span className="glass-tile flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]">
             <Sparkles size={15} />
           </span>
           {t("secondBrain.telephoneGpt.proposedPatch", "Proposed Patch")} — {patch.targetLabel}
@@ -73,28 +74,29 @@ function PatchProposalCard({
           <span className="shrink-0 text-[12px] font-medium text-ink-muted">{t("secondBrain.telephoneGpt.discarded", "Discarded")}</span>
         )}
       </div>
-      <div className="flex flex-col gap-2.5 text-[13px] leading-relaxed">
-        <div className="flex gap-3 rounded-xl bg-status-danger-bg px-3.5 py-3 text-status-danger-text">
+      <div className="flex flex-col gap-2.5 text-[13px] leading-relaxed [overflow-wrap:anywhere]">
+        <div className="flex gap-3 rounded-xl bg-status-danger-bg px-3 py-3 text-status-danger-text sm:px-3.5">
           <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-status-danger text-white">
             <Minus size={14} strokeWidth={3} />
           </span>
-          <div>
+          <div className="min-w-0">
             <p className="font-semibold">{t("secondBrain.telephoneGpt.beforeLabel", "Before")}</p>
             <p>{patch.diffBefore}</p>
           </div>
         </div>
-        <div className="flex gap-3 rounded-xl bg-status-success-bg px-3.5 py-3 text-status-success-text">
+        <div className="flex gap-3 rounded-xl bg-status-success-bg px-3 py-3 text-status-success-text sm:px-3.5">
           <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-status-success text-white">
             <Check size={14} strokeWidth={3} />
           </span>
-          <div>
+          <div className="min-w-0">
             <p className="font-semibold">{t("secondBrain.telephoneGpt.afterLabel", "After")}</p>
             <p>{patch.diffAfter}</p>
           </div>
         </div>
       </div>
       {patch.status === "pending" && (
-        <div className="mt-3.5 flex items-center gap-2.5">
+        <ReadOnlyScope sub="second_brain.telephone_gpt">
+        <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => onSend(message.id)}
             className="h-10 rounded-[12px] border border-white/35 bg-gradient-accent px-4 text-[13px] font-semibold text-white shadow-[0_10px_22px_rgba(41,123,85,0.3),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105"
@@ -108,6 +110,7 @@ function PatchProposalCard({
             {t("secondBrain.telephoneGpt.discard", "Discard")}
           </button>
         </div>
+        </ReadOnlyScope>
       )}
     </div>
   );
@@ -123,7 +126,7 @@ function ThreadMenu({ onDelete, label, deleteLabel }: { onDelete: () => void; la
         aria-label={label}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-8 w-8 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70"
+        className="flex h-8 w-8 items-center justify-center rounded-[10px] text-[#345746] transition-colors hover:bg-white/70 max-sm:h-10 max-sm:w-10"
       >
         <EllipsisVertical size={17} />
       </button>
@@ -138,7 +141,7 @@ function ThreadMenu({ onDelete, label, deleteLabel }: { onDelete: () => void; la
                   setOpen(false);
                   onDelete();
                 }}
-                className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-status-danger-text hover:bg-status-danger-bg"
+                className="flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-status-danger-text hover:bg-status-danger-bg max-sm:min-h-10"
               >
                 <Trash2 size={14} /> {deleteLabel}
               </button>
@@ -195,6 +198,14 @@ export default function TelephoneGptPage() {
     setThreads((prev) => prev.map((th) => (th.id === threadId ? updater(th) : th)));
   };
 
+  // On a phone the chat sits below the conversation list, so bring it into view after a pick.
+  const chatRef = useRef<HTMLElement>(null);
+  const revealChat = () => {
+    if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
+      requestAnimationFrame(() => chatRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+  };
+
   const handleNewChat = () => {
     const newThread: GPTThread = {
       id: `th_${Date.now()}`,
@@ -205,6 +216,7 @@ export default function TelephoneGptPage() {
     };
     setThreads((prev) => [newThread, ...prev]);
     setActiveThreadId(newThread.id);
+    revealChat();
   };
 
   const handleDeleteThread = (id: string) => {
@@ -288,13 +300,14 @@ export default function TelephoneGptPage() {
         icon={<Phone size={24} />}
       />
 
-      <div className="flex min-h-0 flex-1 gap-4 p-4">
+      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2.5 sm:p-3 lg:flex-row lg:gap-4 lg:overflow-visible lg:p-4">
           {/* ---- conversations (full height) ---- */}
-          <aside className="glass-card flex w-[420px] shrink-0 flex-col gap-3.5 p-4 max-xl:w-[340px]">
+          <aside className="glass-card flex w-[420px] shrink-0 flex-col gap-3.5 p-4 max-xl:w-[340px] max-lg:max-h-[42dvh] max-lg:w-full max-sm:p-3">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">
                 {t("secondBrain.telephoneGpt.conversations", "Conversations")}
               </h2>
+              <EditOnly sub="second_brain.telephone_gpt">
               <button
                 type="button"
                 onClick={handleNewChat}
@@ -302,6 +315,7 @@ export default function TelephoneGptPage() {
               >
                 <Plus size={16} /> {t("secondBrain.telephoneGpt.newChat", "New Chat")}
               </button>
+              </EditOnly>
             </div>
 
             <label className="glass-pill flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
@@ -333,11 +347,15 @@ export default function TelephoneGptPage() {
                             role="button"
                             tabIndex={0}
                             aria-current={selected ? "true" : undefined}
-                            onClick={() => setActiveThreadId(th.id)}
+                            onClick={() => {
+                              setActiveThreadId(th.id);
+                              revealChat();
+                            }}
                             onKeyDown={(e) => {
                               if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
                                 e.preventDefault();
                                 setActiveThreadId(th.id);
+                                revealChat();
                               }
                             }}
                             className={cn(
@@ -359,11 +377,13 @@ export default function TelephoneGptPage() {
                               </div>
                               <p className="mt-0.5 truncate text-[12.5px] text-ink-muted">{preview(th)}</p>
                             </div>
-                            <ThreadMenu
-                              label={t("secondBrain.telephoneGpt.moreOptions", "More options")}
-                              deleteLabel={t("secondBrain.telephoneGpt.deleteChat", "Delete chat")}
-                              onDelete={() => handleDeleteThread(th.id)}
-                            />
+                            <EditOnly sub="second_brain.telephone_gpt">
+                              <ThreadMenu
+                                label={t("secondBrain.telephoneGpt.moreOptions", "More options")}
+                                deleteLabel={t("secondBrain.telephoneGpt.deleteChat", "Delete chat")}
+                                onDelete={() => handleDeleteThread(th.id)}
+                              />
+                            </EditOnly>
                           </div>
                         </li>
                       );
@@ -375,8 +395,8 @@ export default function TelephoneGptPage() {
           </aside>
 
           {/* ---- conversation ---- */}
-          <section className="glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-            <div ref={messageListRef} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-6">
+          <section ref={chatRef} className="glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden max-lg:h-[68dvh] max-lg:min-h-[420px] max-lg:flex-none">
+            <div ref={messageListRef} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6">
               {!activeThread || activeThread.messages.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
                   <span className="glass-tile flex h-16 w-16 items-center justify-center rounded-[20px]">
@@ -392,16 +412,16 @@ export default function TelephoneGptPage() {
               ) : (
                 <div className="mx-auto flex max-w-[860px] flex-col gap-5">
                   {activeThread.messages.map((m) => (
-                    <div key={m.id} className={cn("flex items-start gap-3", m.role === "user" ? "justify-end" : "justify-start")}>
+                    <div key={m.id} className={cn("flex items-start gap-2 sm:gap-3", m.role === "user" ? "justify-end" : "justify-start")}>
                       {m.role === "assistant" && (
-                        <span className="glass-tile flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px]">
+                        <span className="glass-tile flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] max-sm:h-9 max-sm:w-9">
                           <Phone size={19} />
                         </span>
                       )}
-                      <div className={cn("flex max-w-[88%] flex-col", m.role === "user" ? "items-end" : "items-start")}>
+                      <div className={cn("flex min-w-0 max-w-[88%] flex-col max-sm:max-w-[calc(100%-2.75rem)]", m.role === "user" ? "items-end" : "items-start")}>
                         <div
                           className={cn(
-                            "px-4 py-3 text-[14px] leading-relaxed",
+                            "px-4 py-3 text-[14px] leading-relaxed [overflow-wrap:anywhere]",
                             m.role === "user"
                               ? "rounded-[18px] rounded-br-md bg-gradient-accent text-white shadow-[0_8px_20px_rgba(41,123,85,0.28)]"
                               : "rounded-[18px] rounded-tl-md border border-white bg-white/80 text-ink shadow-[0_6px_16px_rgba(41,123,85,0.07)]"
@@ -419,15 +439,15 @@ export default function TelephoneGptPage() {
                         )}
                       </div>
                       {m.role === "user" && (
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-accent text-[14px] font-bold text-white shadow-[0_6px_14px_rgba(41,123,85,0.3),0_0_0_3px_rgba(255,255,255,0.8)]">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-accent text-[14px] font-bold max-sm:h-8 max-sm:w-8 text-white shadow-[0_6px_14px_rgba(41,123,85,0.3),0_0_0_3px_rgba(255,255,255,0.8)]">
                           {activeThread.createdBy.charAt(0)}
                         </span>
                       )}
                     </div>
                   ))}
                   {streaming && (
-                    <div className="flex items-start gap-3">
-                      <span className="glass-tile flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px]">
+                    <div className="flex items-start gap-2 sm:gap-3">
+                      <span className="glass-tile flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] max-sm:h-9 max-sm:w-9">
                         <Phone size={19} />
                       </span>
                       <div className="flex items-center gap-2.5 rounded-[18px] rounded-tl-md border border-white bg-white/80 px-4 py-3 text-[14px] text-ink-muted">
@@ -440,7 +460,8 @@ export default function TelephoneGptPage() {
             </div>
 
             {/* ---- composer (lives in the chat column) ---- */}
-        <div className="flex shrink-0 items-center gap-3 border-t border-accent-violet-500/10 p-3">
+        <ReadOnlyScope sub="second_brain.telephone_gpt">
+        <div className="flex shrink-0 items-center gap-2 border-t border-accent-violet-500/10 p-2.5 sm:gap-3 sm:p-3">
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -459,6 +480,7 @@ export default function TelephoneGptPage() {
             <Send size={19} />
           </button>
         </div>
+        </ReadOnlyScope>
           </section>
       </div>
 
@@ -471,7 +493,7 @@ export default function TelephoneGptPage() {
         width="w-[440px]"
       >
         {citationDrawer && (
-          <div className="flex flex-col gap-3 px-6 py-5">
+          <div className="flex flex-col gap-3 px-4 py-5 sm:px-6">
             <p className="text-sm text-ink">{citationDrawer.detail}</p>
           </div>
         )}

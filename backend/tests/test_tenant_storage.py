@@ -20,7 +20,8 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.database import get_db  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models.access import ResourceAssignment, UserPageAccess  # noqa: E402
+from app.models.access import Page, ResourceAssignment, SubPage, UserPageAccess  # noqa: E402
+from app.models.access import TenantPageAccess  # noqa: E402
 from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
 from app.models.tenant_storage import TenantStorageConsent, TenantStorageSettings  # noqa: E402
 from app.models.user import AuthIdentity, RefreshToken, User  # noqa: E402
@@ -60,8 +61,8 @@ def env(monkeypatch):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     md = MetaData()
     tables = (
-        Tenant.__table__, User.__table__, UserPageAccess.__table__, ResourceAssignment.__table__, AuthIdentity.__table__,
-        RefreshToken.__table__, TenantStorageSettings.__table__, TenantStorageConsent.__table__,
+        Tenant.__table__, User.__table__, Page.__table__, TenantPageAccess.__table__, SubPage.__table__, UserPageAccess.__table__, ResourceAssignment.__table__,
+        AuthIdentity.__table__, RefreshToken.__table__, TenantStorageSettings.__table__, TenantStorageConsent.__table__,
     )
     for table in tables:
         copy = table.to_metadata(md)

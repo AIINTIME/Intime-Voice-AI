@@ -119,7 +119,7 @@ export function DateRangeFilter({
       </summary>
       <div
         className={cn(
-          "absolute top-full z-20 mt-2 w-64 rounded-xl border p-2",
+          "absolute top-full z-20 mt-2 w-64 max-w-[calc(100vw-32px)] rounded-xl border p-2",
           glass
             ? "rounded-[14px] border-white bg-white/[0.97] shadow-glass-lg backdrop-blur-2xl"
             : "border-ink/10 bg-white shadow-2xl",
