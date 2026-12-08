@@ -14,6 +14,7 @@ from app.models.phone_number import PhoneNumber
 from app.schemas.phone_number import (
     AvailableNumberOut,
     AvailableNumbersResponse,
+    CarrierNumberStatusOut,
     CountryOut,
     NumberProviderOut,
     ProviderErrorOut,
@@ -24,6 +25,7 @@ from app.schemas.phone_number import (
     PurchaseRequest,
     PurchaseResponse,
 )
+from app.services import number_status
 from app.services.livekit_inbound import register_outbound_number, unregister_outbound_number
 from app.services.number_providers import NumberProvider, NumberProviderError, get_enabled_providers, get_provider
 from app.services.number_providers.base import ProviderNotConfigured
@@ -102,6 +104,17 @@ def _failure_message(e: Exception) -> str:
     return e.message if isinstance(e, NumberProviderError) else "The carrier didn't respond. Try again."
 
 
+@router.get("/carrier-status", response_model=list[CarrierNumberStatusOut])
+async def carrier_status(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """The numbers of THIS account that their carrier says cannot make calls yet (identity or KYC pending, blocked,
+    inactive). Only those are listed: a number that is fine, or whose carrier says nothing, does not appear. The carrier
+    account is shared by every organisation, so only this organisation's own numbers are ever looked up or returned.
+    A carrier that cannot be reached is skipped, never an error."""
+    mine = [n for (n,) in db.execute(scope(select(PhoneNumber.number), PhoneNumber, ctx)).all()]
+    found = await number_status.blocking_statuses(mine)
+    return [CarrierNumberStatusOut(number=num, state=s.state, message=s.message) for num, s in sorted(found.items())]
+
+
 @router.get("/providers", response_model=list[NumberProviderOut])
 def list_number_providers():
     """Every carrier "Buy Phone Numbers" can use (NUMBER_PROVIDER: all, a list, or one), and whether
@@ -176,6 +189,7 @@ async def search_available_numbers(
                 setup_fee=n.setup_fee,
                 currency=n.currency,
                 needs_verification=n.needs_verification,
+                minimum_commitment_months=n.minimum_commitment_months,
             )
             for n in res
         )
@@ -224,7 +238,10 @@ async def purchase_phone_number(payload: PurchaseRequest, db: Session = Depends(
     # Make it dial-out-ready with no trip to the LiveKit dashboard. A failure here is only a warning:
     # the number is already paid for and saved, and must never be lost over a LiveKit hiccup.
     trunk_warning = await register_outbound_number(provider.key, number)
-    warnings = [w for w in (result.warning, trunk_warning) if w]
+    # Say it now if the carrier already says this number cannot make calls (identity / KYC pending, ...). Only then.
+    blocked = (await number_status.blocking_statuses([number], fresh=True)).get(number)
+    status_warning = f"Bought, but it cannot make calls yet. {blocked.message}" if blocked and blocked.message else None
+    warnings = [w for w in (result.warning, trunk_warning, status_warning) if w]
     return PurchaseResponse(number=_to_out(phone), warning=" ".join(warnings) or None)
 
 

@@ -39,6 +39,25 @@ class AvailableNumber:
     currency: str | None = None
     # True when the carrier needs an address/identity on file before the number activates.
     needs_verification: bool = False
+    # Months the number must be kept (and paid for) once bought. None or 0: no minimum.
+    minimum_commitment_months: int | None = None
+
+
+# What a carrier says about a number this account already owns, in words every carrier shares. A carrier maps its own
+# fields to these states in its own module; the Telephony page, the purchase warning and the campaign check read only
+# these. UNKNOWN (the default for a carrier that has no mapping yet) shows nothing and blocks nothing.
+STATE_READY = "ready"
+STATE_VERIFICATION_REQUIRED = "verification_required"  # identity / address / KYC not approved yet: calls are refused
+STATE_BLOCKED = "blocked"
+STATE_INACTIVE = "inactive"
+STATE_UNKNOWN = "unknown"
+BLOCKING_STATES = (STATE_VERIFICATION_REQUIRED, STATE_BLOCKED, STATE_INACTIVE)
+
+
+@dataclass
+class NumberStatus:
+    state: str
+    message: str | None = None  # plain words for the user, set for the blocking states
 
 
 @dataclass
@@ -65,6 +84,11 @@ class NumberProvider(ABC):
 
     @abstractmethod
     async def purchase(self, number: str) -> PurchaseResult: ...
+
+    async def number_statuses(self) -> dict[str, "NumberStatus"]:
+        """What the carrier says about each number this account owns, keyed by E.164 number. A carrier that has not
+        mapped its own fields yet keeps this default (nothing known), which shows nothing and blocks nothing."""
+        return {}
 
     async def attach_inbound(self, number: str) -> str | None:
         """Makes sure the carrier sends calls for `number` to LiveKit (used when the number is mapped for inbound
