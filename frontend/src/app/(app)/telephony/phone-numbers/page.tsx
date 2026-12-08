@@ -355,14 +355,14 @@ export default function PhoneNumbersPage() {
                   </div>
                 </header>
 
-                {notReady[selected.number] && (
-                  <p role="status" className="rounded-[12px] border border-status-warning/30 bg-status-warning/10 px-3.5 py-2.5 text-[13px] text-status-warning-text">
-                    {`${notReady[selected.number].message ?? t("telephony.phoneNumbers.notReadyFallback", "The carrier says this number cannot make calls yet.")} ${t("telephony.phoneNumbers.notReadyHint", "Do not use it for outbound calls or campaigns until this is fixed.")}`}
-                  </p>
-                )}
-
                 {canViewMapping && (
                   <>
+                  {/* Only people who may see Agent Mapping get this notice. It appears only for a number its carrier says cannot make calls yet. */}
+                  {notReady[selected.number] && (
+                    <p role="status" className="shrink-0 rounded-[12px] border border-status-warning/30 bg-status-warning/10 px-3.5 py-2.5 text-[13px] text-status-warning-text">
+                      {`${notReady[selected.number].message ?? t("telephony.phoneNumbers.notReadyFallback", "The carrier says this number cannot make calls yet.")} ${t("telephony.phoneNumbers.notReadyHint", "Do not use it for outbound calls or campaigns until this is fixed.")}`}
+                    </p>
+                  )}
                   <nav className="flex shrink-0 flex-wrap items-center gap-2" role="tablist">
                     <button
                       type="button"
