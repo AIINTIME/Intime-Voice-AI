@@ -29,6 +29,7 @@ app/services/livekit_dispatch.py's docstring) — only verified at the "does it 
 without raising" level, which is as far as verification can go without live LiveKit/SIP credentials.
 """
 
+import dataclasses
 import logging
 
 from livekit.agents import llm as lk_llm
@@ -39,9 +40,8 @@ from app.providers.tts import models
 from livekit.plugins import anthropic, cartesia, deepgram, elevenlabs, fishaudio, google, inworld, openai, sarvam, silero, soniox
 
 from app.config import settings
-
-GROQ_BASE_URL = "https://api.groq.com/openai/v1"
-OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+from app.services.llm_resolver import ResolvedLLM, deepseek_protocol
+from app.services.speech_resolver import ResolvedSpeech
 
 logger = logging.getLogger("livekit_provider_mapping")
 
@@ -90,60 +90,33 @@ def _google_llm_kwargs(temperature: float | None, max_tokens: int | None) -> dic
 
 
 def _build_llm_leaf(
-    provider_id: str, *, temperature: float | None = None, max_tokens: int | None = None, prompt_cache: bool = False
+    llm: ResolvedLLM, *, temperature: float | None = None, max_tokens: int | None = None, prompt_cache: bool = False
 ) -> lk_llm.LLM:
-    """`prompt_cache` only matters for Claude (see _anthropic_llm_kwargs). It is passed ONLY when true, so callers and test
-    doubles that do not know about it keep working."""
-    if provider_id == "openai-gpt-4o":
-        return openai.LLM(model="gpt-4o", api_key=settings.openai_api_key, **_openai_llm_kwargs(temperature, max_tokens))
-    if provider_id == "openai-gpt-4o-mini":
-        return openai.LLM(
-            model="gpt-4o-mini", api_key=settings.openai_api_key, **_openai_llm_kwargs(temperature, max_tokens)
-        )
-    if provider_id == "gemini-2.5-flash":
-        return google.LLM(
-            model="gemini-flash-latest", api_key=settings.gemini_api_key, **_google_llm_kwargs(temperature, max_tokens)
-        )
-    if provider_id == "claude-sonnet-5":
+    """One LiveKit LLM for a model resolved from the Super Admin's registry (app/services/llm_resolver.py). The model name, the endpoint
+    and the API key all come from `llm`; nothing is read from the server's own provider keys.
+
+    `prompt_cache` only matters for Claude (see _anthropic_llm_kwargs). It is passed ONLY when true, so callers and test doubles that do
+    not know about it keep working."""
+    code = llm.provider_code
+    url = {"base_url": llm.base_url} if llm.base_url else {}
+    if code in ("openai", "groq", "openrouter"):
+        if code != "openai" and not llm.base_url:
+            raise UnmappedProvider("llm", f"{code} (no endpoint URL stored for the model)")
+        return openai.LLM(model=llm.model_code, api_key=llm.api_key, **url, **_openai_llm_kwargs(temperature, max_tokens))
+    if code == "deepseek":
+        # Two protocols at two URLs; the stored URL says which. No prompt caching on the Anthropic-style endpoint: it is a Claude feature.
+        if not llm.base_url:
+            raise UnmappedProvider("llm", "deepseek (no endpoint URL stored for the model)")
+        if deepseek_protocol(llm.base_url) == "anthropic":
+            return anthropic.LLM(model=llm.model_code, api_key=llm.api_key, **url, **_anthropic_llm_kwargs(temperature, max_tokens))
+        return openai.LLM(model=llm.model_code, api_key=llm.api_key, **url, **_openai_llm_kwargs(temperature, max_tokens))
+    if code == "anthropic":
         return anthropic.LLM(
-            model="claude-sonnet-5",
-            api_key=settings.anthropic_api_key,
-            **_anthropic_llm_kwargs(temperature, max_tokens, prompt_cache),
+            model=llm.model_code, api_key=llm.api_key, **url, **_anthropic_llm_kwargs(temperature, max_tokens, prompt_cache)
         )
-    if provider_id == "claude-haiku-4-5":
-        return anthropic.LLM(
-            model="claude-haiku-4-5-20251001",
-            api_key=settings.anthropic_api_key,
-            **_anthropic_llm_kwargs(temperature, max_tokens, prompt_cache),
-        )
-    if provider_id == "claude-opus-5":
-        return anthropic.LLM(
-            model="claude-opus-5",
-            api_key=settings.anthropic_api_key,
-            **_anthropic_llm_kwargs(temperature, max_tokens, prompt_cache),
-        )
-    if provider_id == "groq-gpt-oss-120b":
-        return openai.LLM(
-            model="openai/gpt-oss-120b",
-            api_key=settings.groq_api_key,
-            base_url=GROQ_BASE_URL,
-            **_openai_llm_kwargs(temperature, max_tokens),
-        )
-    if provider_id == "groq-gpt-oss-20b":
-        return openai.LLM(
-            model="openai/gpt-oss-20b",
-            api_key=settings.groq_api_key,
-            base_url=GROQ_BASE_URL,
-            **_openai_llm_kwargs(temperature, max_tokens),
-        )
-    if provider_id == "openrouter":
-        return openai.LLM(
-            model="openai/gpt-4o-mini",
-            api_key=settings.openrouter_api_key,
-            base_url=OPENROUTER_BASE_URL,
-            **_openai_llm_kwargs(temperature, max_tokens),
-        )
-    raise UnmappedProvider("llm", provider_id)
+    if code == "google":  # the Google plugin has no endpoint option: it uses its own, which is the stored one
+        return google.LLM(model=llm.model_code, api_key=llm.api_key, **_google_llm_kwargs(temperature, max_tokens))
+    raise UnmappedProvider("llm", code)
 
 
 # "Strict language" (Agent Builder's STT tab) only forces detect_language=False (or elevenlabs'
@@ -152,9 +125,19 @@ def _build_llm_leaf(
 # such flag at all, so the toggle is a no-op for those (nothing to disable). Left unset (not
 # explicitly True) when not strict, so a vendor's own default behavior is preserved for anyone
 # who's never touched this toggle.
-def _build_stt_leaf(provider_id: str, language: str | None, *, strict: bool = False, mode: str | None = None) -> lk_stt.STT:
+#
+# STT and TTS models come from the Super Admin's registry (app/services/speech_resolver.py). `speech.version_code` picks the vendor
+# branch (the tuning below is vendor specific and stays here), `speech.api_key` is the key stored for the provider and
+# `speech.model_code` is the vendor's model name. Nothing is read from the server's own provider keys. `_model` keeps the name this
+# branch always used only for a row the Super Admin marks "no model provided".
+def _model(speech: ResolvedSpeech, default: str) -> str:
+    return speech.model_code or default
+
+
+def _build_stt_leaf(speech: ResolvedSpeech, language: str | None, *, strict: bool = False, mode: str | None = None) -> lk_stt.STT:
+    provider_id, key = speech.version_code, speech.api_key
     if provider_id == "sarvam-saaras-v3":
-        kwargs = {"model": "saaras:v3", "language": language or "en-IN", "api_key": settings.sarvam_api_key}
+        kwargs = {"model": _model(speech, "saaras:v3"), "language": language or "en-IN", "api_key": key}
         # Real, confirmed parameter (installed livekit-plugins-sarvam==1.8.2, inspected directly):
         # sarvam.STT.__init__'s `mode: SarvamSTTModes | str = "transcribe"`, where
         # `SarvamSTTModes = Literal["transcribe", "translate", "verbatim", "translit",
@@ -167,44 +150,37 @@ def _build_stt_leaf(provider_id: str, language: str | None, *, strict: bool = Fa
             kwargs["mode"] = mode
         return sarvam.STT(**kwargs)
     if provider_id == "openai-gpt-4o-transcribe":
-        return openai.STT(model="gpt-4o-transcribe", api_key=settings.openai_api_key, **_openai_stt_kwargs(language, strict))
+        return openai.STT(model=_model(speech, "gpt-4o-transcribe"), api_key=key, **_openai_stt_kwargs(language, strict))
     if provider_id == "openai-mini-transcribe":
-        return openai.STT(
-            model="gpt-4o-mini-transcribe", api_key=settings.openai_api_key, **_openai_stt_kwargs(language, strict)
-        )
+        return openai.STT(model=_model(speech, "gpt-4o-mini-transcribe"), api_key=key, **_openai_stt_kwargs(language, strict))
     if provider_id == "openai-gpt-transcribe":
-        return openai.STT(model="gpt-transcribe", api_key=settings.openai_api_key, **_openai_stt_kwargs(language, strict))
+        return openai.STT(model=_model(speech, "gpt-transcribe"), api_key=key, **_openai_stt_kwargs(language, strict))
     if provider_id == "openai-whisper-1":
-        return openai.STT(model="whisper-1", api_key=settings.openai_api_key, **_openai_stt_kwargs(language, strict))
-    if provider_id == "google-stt":
-        kwargs = {"languages": language} if language else {}
-        if strict:
-            kwargs["detect_language"] = False
-        return google.STT(**kwargs)
+        return openai.STT(model=_model(speech, "whisper-1"), api_key=key, **_openai_stt_kwargs(language, strict))
     if provider_id == "inworld-stt-1":
-        kwargs = {"api_key": settings.inworld_api_key}
+        kwargs = {"api_key": key}
         if language:
             kwargs["language"] = language
         return inworld.STT(**kwargs)
     if provider_id == "deepgram-nova-3":
-        kwargs = {"model": "nova-3", "api_key": settings.deepgram_api_key}
+        kwargs = {"model": _model(speech, "nova-3"), "api_key": key}
         if language:
             kwargs["language"] = language
         if strict:
             kwargs["detect_language"] = False
         return deepgram.STT(**kwargs)
     if provider_id == "cartesia-ink-whisper":
-        kwargs = {"model": "ink-whisper", "api_key": settings.cartesia_api_key}
+        kwargs = {"model": _model(speech, "ink-whisper"), "api_key": key}
         if language:
             kwargs["language"] = language
         return cartesia.STT(**kwargs)
     if provider_id == "cartesia-ink-2":
-        kwargs = {"model": "ink-2", "api_key": settings.cartesia_api_key}
+        kwargs = {"model": _model(speech, "ink-2"), "api_key": key}
         if language:
             kwargs["language"] = language
         return cartesia.STT(**kwargs)
     if provider_id == "elevenlabs-scribe":
-        kwargs = {"api_key": settings.elevenlabs_api_key}
+        kwargs = {"api_key": key}
         if language:
             kwargs["language_code"] = language
         if strict:
@@ -214,7 +190,7 @@ def _build_stt_leaf(provider_id: str, language: str | None, *, strict: bool = Fa
         # soniox.STT takes a single `params: STTOptions | None` object rather than top-level
         # kwargs (confirmed via inspect.signature) — no language override wired here since that
         # would mean constructing soniox's own STTOptions type, out of scope for this pass.
-        return soniox.STT(api_key=settings.soniox_api_key)
+        return soniox.STT(api_key=key)
     if provider_id == "smallest-pulse":
         # No official livekit-plugins-* package exists for Smallest AI (confirmed via PyPI
         # lookup) — smallest_stt.py is this project's own plugin, written directly against the
@@ -222,7 +198,8 @@ def _build_stt_leaf(provider_id: str, language: str | None, *, strict: bool = Fa
         # via package introspection, not guessed — see that file's own docstring).
         from app.livekit.smallest_stt import STT as SmallestSTT
 
-        return SmallestSTT(api_key=settings.smallest_api_key, model="pulse", language=language or "en")
+        return SmallestSTT(api_key=key, model=_model(speech, "pulse"), language=language or "en")
+    # google-stt is not in the Super Admin's registry, and the Google plugin has no API key option: it cannot be resolved here.
     raise UnmappedProvider("stt", provider_id)
 
 
@@ -258,22 +235,23 @@ class _TTSTuning:
         self.instructions = instructions
 
 
-def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning | None = None) -> lk_tts.TTS:
+def _build_tts_leaf(speech: ResolvedSpeech, voice_id: str | None, tuning: _TTSTuning | None = None) -> lk_tts.TTS:
     tuning = tuning or _TTSTuning()
+    provider_id, key = speech.version_code, speech.api_key
     if provider_id == "openai-tts":
-        kwargs = {"model": models.OPENAI_TTS_MODEL, "voice": voice_id or "ash", "api_key": settings.openai_api_key}
+        kwargs = {"model": _model(speech, models.OPENAI_TTS_MODEL), "voice": voice_id or "ash", "api_key": key}
         if tuning.speaking_rate is not None:
             kwargs["speed"] = tuning.speaking_rate
         return openai.TTS(**kwargs)
     if provider_id == "openai-gpt-4o-mini-tts":
-        kwargs = {"model": models.OPENAI_MINI_TTS_MODEL, "voice": voice_id or "ash", "api_key": settings.openai_api_key}
+        kwargs = {"model": _model(speech, models.OPENAI_MINI_TTS_MODEL), "voice": voice_id or "ash", "api_key": key}
         if tuning.speaking_rate is not None:
             kwargs["speed"] = tuning.speaking_rate
         if tuning.instructions:
             kwargs["instructions"] = tuning.instructions
         return openai.TTS(**kwargs)
     if provider_id == "openai-tts-hd":
-        kwargs = {"model": models.OPENAI_TTS_HD_MODEL, "voice": voice_id or "ash", "api_key": settings.openai_api_key}
+        kwargs = {"model": _model(speech, models.OPENAI_TTS_HD_MODEL), "voice": voice_id or "ash", "api_key": key}
         if tuning.speaking_rate is not None:
             kwargs["speed"] = tuning.speaking_rate
         return openai.TTS(**kwargs)
@@ -281,7 +259,7 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
         # elevenlabs.TTS has no speaking-rate/temperature/emotion kwarg at all (confirmed via
         # inspect.signature) — those only take effect through voice_settings, a per-voice object
         # this project doesn't currently expose a UI for; language is supported and applied.
-        kwargs = {"model": models.ELEVENLABS_MODEL, "api_key": settings.elevenlabs_api_key}
+        kwargs = {"model": _model(speech, models.ELEVENLABS_MODEL), "api_key": key}
         if voice_id:
             kwargs["voice_id"] = voice_id
         if tuning.language:
@@ -291,7 +269,7 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
         # eleven_v3_conversational goes through ElevenLabs' text-to-dialogue API, which ignores speed,
         # language normalization and most voice settings (the plugin warns), so only the model, key and
         # voice are passed. Expression comes from audio tags in the text (app/livekit/expressive.py).
-        kwargs = {"model": models.ELEVENLABS_V3_MODEL, "api_key": settings.elevenlabs_api_key}
+        kwargs = {"model": _model(speech, models.ELEVENLABS_V3_MODEL), "api_key": key}
         if voice_id:
             kwargs["voice_id"] = voice_id
         return elevenlabs.TTS(**kwargs)
@@ -300,12 +278,12 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
         # so the same rules as v3 apply: only the model, key and voice are passed. The pinned plugin only knows v3
         # models, so make sure v4 is routed to that API too (no-op when the plugin already does).
         elevenlabs_compat.ensure_v4_dialogue_routing()
-        kwargs = {"model": models.ELEVENLABS_V4_TURBO_MODEL, "api_key": settings.elevenlabs_api_key}
+        kwargs = {"model": _model(speech, models.ELEVENLABS_V4_TURBO_MODEL), "api_key": key}
         if voice_id:
             kwargs["voice_id"] = voice_id
         return elevenlabs.TTS(**kwargs)
     if provider_id == "cartesia-sonic":
-        kwargs = {"model": models.CARTESIA_MODEL, "api_key": settings.cartesia_api_key}
+        kwargs = {"model": _model(speech, models.CARTESIA_MODEL), "api_key": key}
         if voice_id:
             kwargs["voice"] = voice_id
         if tuning.speaking_rate is not None:
@@ -316,7 +294,7 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
             kwargs["language"] = tuning.language
         return cartesia.TTS(**kwargs)
     if provider_id == "inworld-tts-1":
-        kwargs = {"model": models.INWORLD_MODEL, "api_key": settings.inworld_api_key}
+        kwargs = {"model": _model(speech, models.INWORLD_MODEL), "api_key": key}
         if voice_id:
             kwargs["voice"] = voice_id
         if tuning.speaking_rate is not None:
@@ -328,7 +306,7 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
         return inworld.TTS(**kwargs)
     if provider_id == "inworld-tts-2":
         # inworld-tts-2 ignores `temperature` (the plugin documents it as 1.5-Max-only), so it is not passed.
-        kwargs = {"model": models.INWORLD_TTS2_MODEL, "api_key": settings.inworld_api_key}
+        kwargs = {"model": _model(speech, models.INWORLD_TTS2_MODEL), "api_key": key}
         if voice_id:
             kwargs["voice"] = voice_id
         if tuning.speaking_rate is not None:
@@ -336,21 +314,13 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
         if tuning.language:
             kwargs["language"] = tuning.language
         return inworld.TTS(**kwargs)
-    if provider_id == "google-tts":
-        kwargs = {}
-        if voice_id:
-            kwargs["voice_name"] = voice_id
-        if tuning.speaking_rate is not None:
-            kwargs["speaking_rate"] = tuning.speaking_rate
-        if tuning.language:
-            kwargs["language"] = tuning.language
-        return google.TTS(**kwargs)
     if provider_id == "deepgram-aura":
         # deepgram.TTS has no speaking-rate/temperature/emotion/language kwarg at all (confirmed
         # via inspect.signature) — Aura voices don't expose these controls in this plugin version.
-        return deepgram.TTS(model=voice_id or "aura-2-thalia-en", api_key=settings.deepgram_api_key)
+        # The Aura voice is the model name in Deepgram's API: the agent's voice wins over the registry's model name.
+        return deepgram.TTS(model=voice_id or _model(speech, "aura-2-thalia-en"), api_key=key)
     if provider_id == "sarvam-bulbul":
-        kwargs = {"model": models.SARVAM_MODEL, "speaker": voice_id, "api_key": settings.sarvam_api_key}
+        kwargs = {"model": _model(speech, models.SARVAM_MODEL), "speaker": voice_id, "api_key": key}
         if tuning.speaking_rate is not None:
             kwargs["pace"] = tuning.speaking_rate  # sarvam's own name for this concept
         if tuning.temperature is not None:
@@ -366,9 +336,9 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
 
         speaker = voice_id or sarvam_v4_voices.DEFAULT_V4_SPEAKER
         kwargs = {
-            "model": models.SARVAM_V4_MODEL,
+            "model": _model(speech, models.SARVAM_V4_MODEL),
             "speaker": speaker,
-            "api_key": settings.sarvam_api_key,
+            "api_key": key,
             "target_language_code": sarvam_v4_voices.language_code_for_voice(speaker, tuning.language),
         }
         if tuning.speaking_rate is not None:
@@ -378,14 +348,15 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
         # Fish plugin streams over wss://api.fish.audio/v1/tts/live. `temperature` is deliberately not passed:
         # the agent-level slider is 0-2 for other vendors while Fish's is 0-1 (plugin default 0.7). Expression
         # comes from free-form [bracket] cues written by the LLM (app/livekit/expressive.py).
-        kwargs = {"model": models.FISH_MODEL, "api_key": settings.fish_api_key, "latency_mode": "balanced"}
+        # Not in the Super Admin's registry today, so it only resolves if the Super Admin adds it.
+        kwargs = {"model": _model(speech, models.FISH_MODEL), "api_key": key, "latency_mode": "balanced"}
         if voice_id:
             kwargs["voice_id"] = voice_id
         if tuning.speaking_rate is not None:
             kwargs["speed"] = tuning.speaking_rate
         return fishaudio.TTS(**kwargs)
     if provider_id == "soniox-tts":
-        kwargs = {"model": models.SONIOX_MODEL, "api_key": settings.soniox_api_key}
+        kwargs = {"model": _model(speech, models.SONIOX_MODEL), "api_key": key}
         if voice_id:
             kwargs["voice"] = voice_id
         if tuning.speaking_rate is not None:
@@ -393,6 +364,7 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
         if tuning.language:
             kwargs["language"] = tuning.language
         return soniox.TTS(**kwargs)
+    # google-tts is not in the Super Admin's registry, and the Google plugin has no API key option: it cannot be resolved here.
     raise UnmappedProvider("tts", provider_id)
 
 
@@ -401,14 +373,14 @@ def _build_tts_leaf(provider_id: str, voice_id: str | None, tuning: _TTSTuning |
 # A chosen model that is already the lightest of its family (gpt-4o-mini, haiku, gpt-oss-20b) has no entry: there is
 # nothing lighter to route to. Gemini and OpenRouter take their light model from settings (see _build_light_leaf).
 _LIGHT_TIER_FOR = {
-    "openai-gpt-4o": "openai-gpt-4o-mini",
-    "claude-sonnet-5": "claude-haiku-4-5",
+    "gpt-4o": "gpt-4o-mini",
+    "claude-sonnet-5": "claude-haiku-4-5-20251001",
     "claude-opus-5": "claude-sonnet-5",
-    "groq-gpt-oss-120b": "groq-gpt-oss-20b",
+    "openai/gpt-oss-120b": "openai/gpt-oss-20b",
 }
 
 
-def _prompt_cache_kwargs(role: str, mode: str, primary_id: str) -> dict:
+def _prompt_cache_kwargs(role: str, mode: str, primary_id: str) -> dict:  # primary_id: the agent's model_code
     """{"prompt_cache": True} when Claude prompt caching should be switched on for the model in this role, else {}.
 
     role "primary": the agent's own model. It serves every turn unless blended routing is "on" and a lighter model exists to
@@ -428,28 +400,29 @@ def _prompt_cache_kwargs(role: str, mode: str, primary_id: str) -> dict:
     return {"prompt_cache": True} if wanted else {}
 
 
-def _build_light_leaf(primary_id: str, *, temperature: float | None, max_tokens: int | None) -> lk_llm.LLM | None:
-    """The light-tier model for this agent's family, or None when the family has none configured."""
-    if primary_id == "gemini-2.5-flash":
+def _build_light_leaf(primary: ResolvedLLM, *, temperature: float | None, max_tokens: int | None) -> lk_llm.LLM | None:
+    """The light-tier model for this agent's family, or None when the family has none configured. It runs on the same provider, URL and
+    key as the agent's own model: only the model name differs."""
+    if primary.provider_code == "google":
         if not settings.gemini_light_model:
             return None
-        return google.LLM(
-            model=settings.gemini_light_model, api_key=settings.gemini_api_key, **_google_llm_kwargs(temperature, max_tokens)
+        return _build_llm_leaf(
+            dataclasses.replace(primary, model_code=settings.gemini_light_model), temperature=temperature, max_tokens=max_tokens
         )
-    if primary_id == "openrouter":
+    if primary.provider_code == "openrouter":
         if not settings.openrouter_light_model:
             return None
-        return openai.LLM(
-            model=settings.openrouter_light_model,
-            api_key=settings.openrouter_api_key,
-            base_url=OPENROUTER_BASE_URL,
-            **_openai_llm_kwargs(temperature, max_tokens),
+        return _build_llm_leaf(
+            dataclasses.replace(primary, model_code=settings.openrouter_light_model), temperature=temperature, max_tokens=max_tokens
         )
-    light_id = _LIGHT_TIER_FOR.get(primary_id)
-    if light_id is None:
+    light_code = _LIGHT_TIER_FOR.get(primary.model_code)
+    if light_code is None:
         return None
     return _build_llm_leaf(
-        light_id, temperature=temperature, max_tokens=max_tokens, **_prompt_cache_kwargs("light", "on", primary_id)
+        dataclasses.replace(primary, model_code=light_code),
+        temperature=temperature,
+        max_tokens=max_tokens,
+        **_prompt_cache_kwargs("light", "on", primary.model_code),
     )
 
 
@@ -461,7 +434,7 @@ def effective_routing_mode(mode: str | None) -> str:
 
 
 def _wrap_with_routing(
-    primary_id: str,
+    primary_llm: ResolvedLLM,
     primary: lk_llm.LLM,
     *,
     mode: str,
@@ -472,7 +445,7 @@ def _wrap_with_routing(
 ) -> lk_llm.LLM:
     light: lk_llm.LLM | None = None
     try:
-        light = _build_light_leaf(primary_id, temperature=temperature, max_tokens=max_tokens)
+        light = _build_light_leaf(primary_llm, temperature=temperature, max_tokens=max_tokens)
         if light is not None:
             # a light call that fails (wrong model name, quota) falls back to the agent's own model: a SEPARATE instance of
             # it, so the same object is not wired to two adapters (its metrics would be counted twice)
@@ -480,18 +453,18 @@ def _wrap_with_routing(
                 [
                     light,
                     _build_llm_leaf(
-                        primary_id,
+                        primary_llm,
                         temperature=temperature,
                         max_tokens=max_tokens,
-                        **_prompt_cache_kwargs("fallback", mode, primary_id),
+                        **_prompt_cache_kwargs("fallback", mode, primary_llm.model_code),
                     ),
                 ]
             )
     except Exception:
-        logger.exception("[agent=%s] LIVEKIT_ROUTE_LIGHT_UNAVAILABLE primary=%s", agent_id, primary_id)
+        logger.exception("[agent=%s] LIVEKIT_ROUTE_LIGHT_UNAVAILABLE primary=%s", agent_id, primary_llm.model_code)
         light = None
     if light is None:
-        logger.info("[agent=%s] LIVEKIT_ROUTE_NO_LIGHT_MODEL primary=%s: turns are classified and logged only", agent_id, primary_id)
+        logger.info("[agent=%s] LIVEKIT_ROUTE_NO_LIGHT_MODEL primary=%s: turns are classified and logged only", agent_id, primary_llm.model_code)
     return model_router.RoutingLLM(
         standard=primary,
         light=light,
@@ -503,8 +476,8 @@ def _wrap_with_routing(
 
 
 def build_llm(
-    primary_id: str | None,
-    fallback_id: str | None,
+    primary_llm: ResolvedLLM | None,
+    fallback_llm: ResolvedLLM | None,
     *,
     temperature: float | None = None,
     max_tokens: int | None = None,
@@ -514,25 +487,27 @@ def build_llm(
     agent_id: object = None,
     escalation: object = None,
 ) -> lk_llm.LLM:
-    if not primary_id:
+    """The agent's LLM from the two models resolved for it (llm_resolver.resolve_llm_for_tenant). The primary is required: with none, the call
+    cannot start (UnmappedProvider). A fallback that cannot be built leaves the agent on the primary alone."""
+    if primary_llm is None:
         raise UnmappedProvider("llm", "<none configured>")
     mode = effective_routing_mode(routing_mode)
     primary = _build_llm_leaf(
-        primary_id, temperature=temperature, max_tokens=max_tokens, **_prompt_cache_kwargs("primary", mode, primary_id)
+        primary_llm, temperature=temperature, max_tokens=max_tokens, **_prompt_cache_kwargs("primary", mode, primary_llm.model_code)
     )
     if mode != "off":
         primary = _wrap_with_routing(
-            primary_id, primary, mode=mode, agent_id=agent_id, temperature=temperature, max_tokens=max_tokens,
+            primary_llm, primary, mode=mode, agent_id=agent_id, temperature=temperature, max_tokens=max_tokens,
             escalation=escalation,
         )
-    if not fallback_id:
+    if fallback_llm is None:
         return primary
     try:
         fallback = _build_llm_leaf(
-            fallback_id,
+            fallback_llm,
             temperature=fallback_temperature,
             max_tokens=fallback_max_tokens,
-            **_prompt_cache_kwargs("fallback", mode, fallback_id),
+            **_prompt_cache_kwargs("fallback", mode, fallback_llm.model_code),
         )
     except UnmappedProvider:
         return primary
@@ -540,8 +515,8 @@ def build_llm(
 
 
 def build_stt(
-    primary_id: str | None,
-    fallback_id: str | None,
+    primary: ResolvedSpeech | None,
+    fallback: ResolvedSpeech | None,
     language: str | None = None,
     *,
     strict: bool = False,
@@ -549,11 +524,11 @@ def build_stt(
     fallback_mode: str | None = None,
     vad: silero.VAD | None = None,
 ) -> lk_stt.STT:
-    if not primary_id:
+    if primary is None:
         raise UnmappedProvider("stt", "<none configured>")
-    primary = _build_stt_leaf(primary_id, language, strict=strict)
-    if not fallback_id:
-        return primary
+    primary_leaf = _build_stt_leaf(primary, language, strict=strict)
+    if fallback is None:
+        return primary_leaf
     try:
         # fallback_language of "unknown" (the Agent Builder's own sentinel, meaning "automatic
         # language detection" per that field's own hint text) or unset both mean "no override" —
@@ -563,9 +538,9 @@ def build_stt(
         # no primary-STT equivalent field in the Agent Builder, by design (see stt-tab.tsx: it
         # lives in the Fallback STT's own "Advanced Configuration" block, next to
         # fallback_language/fallback_prompt).
-        fallback = _build_stt_leaf(fallback_id, resolved_fallback_language, strict=strict, mode=fallback_mode)
+        fallback_leaf = _build_stt_leaf(fallback, resolved_fallback_language, strict=strict, mode=fallback_mode)
     except UnmappedProvider:
-        return primary
+        return primary_leaf
     # Real, confirmed bug this fixes: some STT vendors (e.g. openai.STT) don't support real
     # streaming at all (only one-shot batch recognition) — FallbackAdapter raises immediately at
     # construction time if handed a non-streaming STT with no way to fake streaming for it. Per
@@ -574,12 +549,12 @@ def build_stt(
     # detects utterance boundaries, batch-recognizes each one) instead of crashing. Confirmed by
     # actually constructing FallbackAdapter([openai.STT(...)], vad=silero.VAD.load()) — it raises
     # without `vad=` and succeeds with it.
-    return lk_stt.FallbackAdapter([primary, fallback], vad=vad)
+    return lk_stt.FallbackAdapter([primary_leaf, fallback_leaf], vad=vad)
 
 
 def build_tts(
-    primary_id: str | None,
-    fallback_id: str | None,
+    primary: ResolvedSpeech | None,
+    fallback: ResolvedSpeech | None,
     primary_voice_id: str | None = None,
     fallback_voice_id: str | None = None,
     *,
@@ -589,22 +564,22 @@ def build_tts(
     fallback_language: str | None = None,
     instructions: str | None = None,
 ) -> lk_tts.TTS:
-    if not primary_id:
+    if primary is None:
         raise UnmappedProvider("tts", "<none configured>")
-    primary = _build_tts_leaf(
-        primary_id, primary_voice_id, _TTSTuning(speaking_rate, temperature, emotions, instructions=instructions)
+    primary_leaf = _build_tts_leaf(
+        primary, primary_voice_id, _TTSTuning(speaking_rate, temperature, emotions, instructions=instructions)
     )
-    if not fallback_id:
-        return primary
+    if fallback is None:
+        return primary_leaf
     try:
         # Only fallback_language has its own distinct Agent Builder field (see tts-tab.tsx) —
         # speaking_rate/temperature/emotions apply to both legs identically, matching how the
         # tab presents them as one set of tuning knobs, not separate primary/fallback ones.
-        fallback = _build_tts_leaf(
-            fallback_id,
+        fallback_leaf = _build_tts_leaf(
+            fallback,
             fallback_voice_id,
             _TTSTuning(speaking_rate, temperature, emotions, fallback_language, instructions=instructions),
         )
     except UnmappedProvider:
-        return primary
-    return lk_tts.FallbackAdapter([primary, fallback])
+        return primary_leaf
+    return lk_tts.FallbackAdapter([primary_leaf, fallback_leaf])

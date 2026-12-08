@@ -16,7 +16,8 @@ from app.config import settings
 from app.livekit import expressive as ex
 from app.livekit import provider_mapping as pm
 from app.providers.tts import models, sarvam_v4_voices as v4
-from app.providers.tts.registry import CATALOG, _HAS_ADAPTER, _SUPPORTS_STREAMING, get_tts_provider
+from app.providers.tts.registry import CATALOG, _HAS_ADAPTER, _SUPPORTS_STREAMING
+from llm_helpers import SP, tts_adapter
 
 
 @pytest.fixture(autouse=True)
@@ -25,7 +26,6 @@ def keys(monkeypatch):
         monkeypatch.setattr(settings, k, "test-key")
     from app.providers.tts import registry
 
-    monkeypatch.setattr(registry, "_instances", {})
     for pid in ("sarvam-bulbul", "sarvam-bulbul-v4", "elevenlabs-v3"):
         monkeypatch.setitem(registry.CATALOG[pid], "configured", True)  # restored after each test
 
@@ -76,8 +76,8 @@ def test_dropdown_lists_the_new_items_and_relabels_v3():
 
 
 def test_v4_provider_lists_the_catalog_and_v3_is_unchanged():
-    assert len(get_tts_provider("sarvam-bulbul-v4").list_voices()) == 222
-    assert len(get_tts_provider("sarvam-bulbul").list_voices()) == 37
+    assert len(tts_adapter("sarvam-bulbul-v4").list_voices()) == 222
+    assert len(tts_adapter("sarvam-bulbul").list_voices()) == 37
 
 
 def _post_capture(provider):
@@ -90,7 +90,7 @@ def _post_capture(provider):
 
 
 def test_v4_preview_uses_the_model_the_default_voice_and_its_language():
-    p = get_tts_provider("sarvam-bulbul-v4")
+    p = tts_adapter("sarvam-bulbul-v4")
     body = _post_capture(p)
     p.synthesize("नमस्ते")
     assert body["model"] == "bulbul:v4-flash" and body["speaker"] == "shubh_enhi_ads" and body["target_language_code"] == "hi-IN"
@@ -99,7 +99,7 @@ def test_v4_preview_uses_the_model_the_default_voice_and_its_language():
 
 
 def test_v3_preview_behaviour_is_unchanged_and_accepts_a_language():
-    p = get_tts_provider("sarvam-bulbul")
+    p = tts_adapter("sarvam-bulbul")
     body = _post_capture(p)
     p.synthesize("Hello")
     assert body["model"] == "bulbul:v3" and body["speaker"] == "anand" and body["target_language_code"] == "en-IN"
@@ -111,35 +111,35 @@ def test_v3_preview_behaviour_is_unchanged_and_accepts_a_language():
 
 def test_sarvam_v4_leaf_uses_v4_model_speaker_language_and_no_temperature():
     with patch.object(pm.sarvam, "TTS") as tts:
-        pm._build_tts_leaf("sarvam-bulbul-v4", None, pm._TTSTuning(speaking_rate=1.1, temperature=0.9, language="en-IN"))
+        pm._build_tts_leaf(SP("tts", "sarvam-bulbul-v4"), None, pm._TTSTuning(speaking_rate=1.1, temperature=0.9, language="en-IN"))
         kwargs = tts.call_args.kwargs
         assert kwargs["model"] == "bulbul:v4-flash" and kwargs["speaker"] == "shubh_enhi_ads"
         assert kwargs["target_language_code"] == "hi-IN" and kwargs["pace"] == 1.1 and "temperature" not in kwargs
-        pm._build_tts_leaf("sarvam-bulbul-v4", "arnab_bn_conversation", pm._TTSTuning())
+        pm._build_tts_leaf(SP("tts", "sarvam-bulbul-v4"), "arnab_bn_conversation", pm._TTSTuning())
         assert tts.call_args.kwargs["target_language_code"] == "bn-IN" and "pace" not in tts.call_args.kwargs
 
 
 def test_sarvam_v3_leaf_is_unchanged():
     with patch.object(pm.sarvam, "TTS") as tts:
-        pm._build_tts_leaf("sarvam-bulbul", "ritu", pm._TTSTuning(temperature=0.7, speaking_rate=1.0, language="hi-IN"))
+        pm._build_tts_leaf(SP("tts", "sarvam-bulbul"), "ritu", pm._TTSTuning(temperature=0.7, speaking_rate=1.0, language="hi-IN"))
     kwargs = tts.call_args.kwargs
     assert kwargs["model"] == "bulbul:v3" and kwargs["temperature"] == 0.7 and kwargs["target_language_code"] == "hi-IN"
 
 
 def test_elevenlabs_v3_leaf_passes_only_model_key_and_voice():
     with patch.object(pm.elevenlabs, "TTS") as tts:
-        pm._build_tts_leaf("elevenlabs-v3", "voiceX", pm._TTSTuning(speaking_rate=1.2, language="hi"))
+        pm._build_tts_leaf(SP("tts", "elevenlabs-v3"), "voiceX", pm._TTSTuning(speaking_rate=1.2, language="hi"))
     kwargs = tts.call_args.kwargs
     assert kwargs == {"model": "eleven_v3_conversational", "api_key": "test-key", "voice_id": "voiceX"}
 
 
 def test_elevenlabs_v3_preview_adapter_uses_the_same_model_as_live():
-    assert get_tts_provider("elevenlabs-v3")._model_id == models.ELEVENLABS_V3_MODEL == "eleven_v3_conversational"
+    assert tts_adapter("elevenlabs-v3")._model_id == models.ELEVENLABS_V3_MODEL == "eleven_v3_conversational"
 
 
 def test_the_old_elevenlabs_item_is_unchanged():
     with patch.object(pm.elevenlabs, "TTS") as tts:
-        pm._build_tts_leaf("elevenlabs", "voiceX", pm._TTSTuning(language="hi"))
+        pm._build_tts_leaf(SP("tts", "elevenlabs"), "voiceX", pm._TTSTuning(language="hi"))
     assert tts.call_args.kwargs["model"] == "eleven_flash_v2_5" and tts.call_args.kwargs["language"] == "hi"
 
 

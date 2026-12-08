@@ -15,7 +15,6 @@ import { useT } from "@/lib/i18n/language-provider";
 import { generateLLMReply } from "@/features/agent-studio/api/llm";
 import type { AgentRecord, ExtractionField } from "@/features/agent-studio/api/agents";
 
-const DEFAULT_SUMMARY_PROVIDER = "openai-gpt-4o-mini";
 
 const FIELD_TYPES: { value: ExtractionField["type"]; label: string }[] = [
   { value: "string", label: "String" },
@@ -92,11 +91,17 @@ export function ExtractionsTab({
   }
 
   async function generateSummary() {
-    setGenerating(true);
     setGenerateError(null);
+    if (!agent.llmPrimary) {
+      setGenerateError(
+        t("agentStudio.builder.tabs.extractions.pickModelFirst", "Pick an LLM model in Voice & Models first.")
+      );
+      return;
+    }
+    setGenerating(true);
     try {
       const { reply } = await generateLLMReply({
-        providerId: agent.llmPrimary || DEFAULT_SUMMARY_PROVIDER,
+        providerId: agent.llmPrimary,
         systemPrompt:
           "Summarise the following voice-agent system prompt into a compact brief for a post-call analyst: the agent's goal, what it asks the caller, and the outcomes worth recording. Under 200 words, no preamble.",
         messages: [{ role: "user", content: agent.systemPrompt ?? "" }],

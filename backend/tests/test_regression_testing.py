@@ -82,7 +82,7 @@ def test_judge_reply_uses_primary_provider():
     with patch.object(regression_testing, "get_llm_provider", return_value=fake_provider) as mock_get:
         passed, reason = regression_testing.judge_reply(agent, "Q", "expected X", "actual Y")
     assert (passed, reason) == (True, "covers it")
-    mock_get.assert_called_once_with("openai-gpt-4o")
+    mock_get.assert_called_once_with(agent.tenant_id, "openai-gpt-4o")
 
 
 def test_judge_reply_falls_back_to_second_provider_on_failure():

@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DropdownPanel, FormSelect, useDropdownPanel } from "@/components/ui/form-select";
+import { useT } from "@/lib/i18n/language-provider";
+import type { AllocatedProvider } from "@/features/agent-studio/api/providers";
 
 export function Field({
   label,
@@ -85,6 +87,92 @@ export function ProviderSelect({
       maxPanelHeight={220}
       className="rounded-[14px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2.5 text-sm leading-5 text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] aria-expanded:border-accent-violet-500 aria-expanded:bg-white"
     />
+  );
+}
+
+const PICKER_CLASS =
+  "rounded-[14px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2.5 text-sm leading-5 text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] aria-expanded:border-accent-violet-500 aria-expanded:bg-white";
+
+/** Two-step picker for the LLM, STT and TTS models: Provider first, then the Model under it. The options are the models the platform (Super Admin)
+ *  allocated to this company, read from the database. The stored value is the model's own id (see AllocatedModel).
+ *  Picking a provider only opens its model list: nothing is selected for the user, and the saved value changes only when a model is picked.
+ *  `excludeId` is the model chosen in the paired slot (the fallback for the primary picker, the primary for the fallback picker): it is left
+ *  out of the model list, so the same model can never be both. A provider with no model left shows greyed out.
+ *  A model with no stored key, or one this application cannot call yet, stays in the list greyed out with the reason. A saved value that is
+ *  no longer allocated is never blanked: the pickers show empty and say so. */
+export function ProviderModelSelect({
+  value,
+  onChange,
+  catalog,
+  loaded,
+  excludeId = null,
+  ariaLabel = "Model",
+}: {
+  value: string | null;
+  onChange: (v: string) => void;
+  catalog: AllocatedProvider[];
+  loaded: boolean;
+  excludeId?: string | null;
+  ariaLabel?: string;
+}) {
+  const t = useT();
+  // The provider the user opened without having picked a model yet. It only counts while the saved value is still the one it was opened
+  // over, so any change of the value (a model picked, a version reverted) hands control back to the provider the value belongs to.
+  const [opened, setOpened] = useState<{ providerId: string; over: string | null } | null>(null);
+  const owner = value ? catalog.find((p) => p.models.some((m) => m.id === value)) : undefined;
+  const providerId = opened && opened.over === value ? opened.providerId : owner?.id ?? "";
+  const provider = catalog.find((p) => p.id === providerId);
+  const offered = (p: AllocatedProvider) => p.models.filter((m) => m.id !== excludeId || m.id === value);
+
+  const providerItems = [
+    { value: "", label: t("agentStudio.builder.pickers.selectProvider", "Select a provider…"), disabled: true },
+    ...catalog.map((p) => {
+      const models = offered(p);
+      const usable = models.some((m) => m.configured);
+      const reason = usable ? null : models.length === 0 ? t("agentStudio.builder.pickers.alreadyChosen", "already chosen") : models[0]?.reason ?? "unavailable";
+      return { value: p.id, label: reason ? `${p.name} (${reason})` : p.name, disabled: !usable };
+    }),
+  ];
+  const modelItems = [
+    { value: "", label: t("agentStudio.builder.pickers.selectModel", "Select a model…"), disabled: true },
+    ...(provider ? offered(provider) : []).map((m) => ({
+      value: m.id,
+      label: m.configured ? m.label : `${m.label} (${m.reason ?? "unavailable"})`,
+      disabled: !m.configured,
+    })),
+  ];
+  return (
+    <div className="flex flex-col gap-2">
+      <FormSelect
+        value={providerId}
+        onChange={(id) => setOpened({ providerId: id, over: value })}
+        options={providerItems}
+        ariaLabel={`${ariaLabel} provider`}
+        tone="graphite"
+        maxPanelHeight={220}
+        className={PICKER_CLASS}
+      />
+      <FormSelect
+        value={provider && provider.models.some((m) => m.id === value) ? (value ?? "") : ""}
+        onChange={(id) => {
+          setOpened(null);
+          onChange(id);
+        }}
+        options={modelItems}
+        ariaLabel={ariaLabel}
+        tone="graphite"
+        maxPanelHeight={220}
+        className={PICKER_CLASS}
+      />
+      {loaded && value && !owner && !opened && (
+        <p className="text-xs text-status-danger-text">
+          {t(
+            "agentStudio.builder.pickers.notAllocated",
+            "The saved model is not allocated to your organization. Pick a provider and a model."
+          )}
+        </p>
+      )}
+    </div>
   );
 }
 

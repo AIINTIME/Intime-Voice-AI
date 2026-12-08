@@ -34,3 +34,34 @@ export interface VoiceInfo {
 export function getTtsVoices(providerId: string) {
   return apiRequest<{ voices: VoiceInfo[] }>(`/api/providers/tts/${encodeURIComponent(providerId)}/voices`);
 }
+
+/** One option in the Provider then Model pickers. For an LLM, `id` is the model's id in the Super Admin's registry; for STT and TTS it is the
+ *  version code an agent saves (for example "deepgram-nova-3"). `configured: false` means it is shown greyed out, with `reason`. */
+export interface AllocatedModel {
+  id: string;
+  label: string;
+  configured: boolean;
+  reason: string | null;
+}
+
+export interface AllocatedProvider {
+  id: string;
+  name: string;
+  models: AllocatedModel[];
+}
+
+export interface AllocatedCatalog {
+  llm: AllocatedProvider[];
+  stt: AllocatedProvider[];
+  tts: AllocatedProvider[];
+}
+
+/** The models the platform allocated to the signed-in company, grouped by provider. Read from the database, never from a hardcoded list. */
+export function getAllocatedCatalog() {
+  return apiRequest<AllocatedCatalog>("/api/providers/allocated");
+}
+
+/** The same models as one flat list ("Provider, Model"), for code that works on single options (duplicate-fallback guard, sample list). */
+export function flattenAllocated(providers: AllocatedProvider[]) {
+  return providers.flatMap((p) => p.models.map((m) => ({ id: m.id, label: `${p.name}, ${m.label}`, configured: m.configured })));
+}

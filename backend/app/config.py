@@ -157,6 +157,12 @@ class Settings(BaseSettings):
     # Losing or changing it makes every encrypted contact unreadable — back it up.
     pii_encryption_master_key: str | None = None
 
+    # Key that opens the provider API keys the Super Admin application stores in its `sa_*_providers` rows (AES-256-GCM, 32 bytes,
+    # base64). The same value as LLM_KEY_ENCRYPTION_KEY there. This application only DECRYPTS with it, in memory, for one call: see
+    # app/services/provider_key_crypto.py. Never log it. There is no fallback to the server's own provider keys: with no key here, or
+    # a key that does not open a row, the call fails with a clear error.
+    llm_key_encryption_key: str | None = None
+
     # --- "Buy Phone Numbers" (app/services/number_providers/) ---
     # Which carriers the Telephony page's "Buy Phone Numbers" pop-up searches and buys from: "all"
     # (default), a comma list ("vobiz,twilio"), or one key of number_providers.PROVIDERS

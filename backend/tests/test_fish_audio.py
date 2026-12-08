@@ -15,12 +15,12 @@ from app.livekit import expressive as ex
 from app.livekit import provider_mapping as pm
 from app.providers.tts import models, registry
 from app.providers.tts.fish_tts import FISH_MODELS_URL, FISH_TTS_URL, FishTTS
+from llm_helpers import SP, tts_adapter
 
 
 @pytest.fixture(autouse=True)
 def key(monkeypatch):
     monkeypatch.setattr(settings, "fish_api_key", "test-key")
-    monkeypatch.setattr(registry, "_instances", {})
     monkeypatch.setitem(registry.CATALOG["fish-audio-s2"], "configured", True)
 
 
@@ -38,18 +38,10 @@ def test_dropdown_lists_fish_and_marks_it_configured_only_with_a_key():
     assert models.FISH_MODEL == "s2.1-pro"
 
 
-def test_provider_not_configured_without_a_key(monkeypatch):
-    from app.providers.errors import ProviderNotConfigured
-
-    monkeypatch.setitem(registry.CATALOG["fish-audio-s2"], "configured", False)
-    with pytest.raises(ProviderNotConfigured):
-        registry.get_tts_provider("fish-audio-s2")
-
-
 # ---------- preview adapter ----------
 
 def _adapter():
-    p = registry.get_tts_provider("fish-audio-s2")
+    p = tts_adapter("fish-audio-s2")
     assert isinstance(p, FishTTS)
     p._client = MagicMock()
     return p
@@ -76,7 +68,7 @@ def test_preview_without_a_voice_omits_reference_id_and_pcm_asks_for_the_telepho
 
 
 def test_preview_sends_the_bearer_key():
-    p = registry.get_tts_provider("fish-audio-s2")
+    p = tts_adapter("fish-audio-s2")
     assert p._client.headers["Authorization"] == "Bearer test-key"
 
 
@@ -96,7 +88,7 @@ def test_voice_list_is_parsed_defensively():
 
 def test_leaf_uses_the_pinned_model_key_voice_and_speed_but_never_temperature():
     with patch.object(pm.fishaudio, "TTS") as tts:
-        pm._build_tts_leaf("fish-audio-s2", "voice9", pm._TTSTuning(speaking_rate=1.1, temperature=1.0))
+        pm._build_tts_leaf(SP("tts", "fish-audio-s2"), "voice9", pm._TTSTuning(speaking_rate=1.1, temperature=1.0))
     assert tts.call_args.kwargs == {
         "model": "s2.1-pro", "api_key": "test-key", "latency_mode": "balanced", "voice_id": "voice9", "speed": 1.1,
     }
@@ -104,12 +96,12 @@ def test_leaf_uses_the_pinned_model_key_voice_and_speed_but_never_temperature():
 
 def test_leaf_without_voice_or_rate_passes_only_the_basics():
     with patch.object(pm.fishaudio, "TTS") as tts:
-        pm._build_tts_leaf("fish-audio-s2", None, pm._TTSTuning())
+        pm._build_tts_leaf(SP("tts", "fish-audio-s2"), None, pm._TTSTuning())
     assert tts.call_args.kwargs == {"model": "s2.1-pro", "api_key": "test-key", "latency_mode": "balanced"}
 
 
 def test_real_plugin_object_builds_with_the_pinned_model():
-    assert pm._build_tts_leaf("fish-audio-s2", None).model == "s2.1-pro"
+    assert pm._build_tts_leaf(SP("tts", "fish-audio-s2"), None).model == "s2.1-pro"
 
 
 # ---------- expression tags ----------

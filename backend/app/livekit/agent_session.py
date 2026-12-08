@@ -44,6 +44,8 @@ from app.models.contact import Contact as ContactModel
 from app.models.tool import Tool as ToolModel
 from app.schemas.call_transfer import CallTransfer
 from app.services import kb_retrieval, livekit_dispatch
+from app.services.llm_resolver import LLMResolveError, resolve_llm
+from app.services.speech_resolver import SpeechResolveError, resolve_stt, resolve_tts
 from app.livekit.bridge import (
     ANSWER,
     CHECK_IN,
@@ -1232,7 +1234,34 @@ def build_agent(
             bridge=bridge,
         ),
     ]
-    # Struggle signals for blended routing (app/livekit/escalation.py). Only for agents whose routing is not "off"; an "off"
+    # The LLM comes from the Super Admin's registry: the model name, endpoint and API key of the model this agent saved, for THIS company
+    # (app/services/llm_resolver.py). A primary that cannot be resolved stops the call from starting, with a clear error and no fallback to
+    # the server's own keys. A fallback that cannot be resolved is skipped: the agent runs on the primary alone, and the log says why.
+    primary_llm = resolve_llm(db, agent_row.tenant_id, agent_row.llm_primary)
+    fallback_llm = None
+    if agent_row.llm_fallback:
+        try:
+            fallback_llm = resolve_llm(db, agent_row.tenant_id, agent_row.llm_fallback)
+        except LLMResolveError as exc:
+            logger.warning("[agent=%s] LLM_FALLBACK_UNUSABLE %s", agent_row.id, exc)
+    # STT and TTS come from the same registry (app/services/speech_resolver.py): the model name and the stored API key of the model this agent
+    # saved, for THIS company. Same rules as the LLM: no fallback to the server's own keys, a primary that cannot be resolved stops the call
+    # from starting, a fallback that cannot be resolved is skipped and logged.
+    primary_stt = resolve_stt(db, agent_row.tenant_id, agent_row.stt_primary)
+    fallback_stt = None
+    if agent_row.stt_fallback:
+        try:
+            fallback_stt = resolve_stt(db, agent_row.tenant_id, agent_row.stt_fallback)
+        except SpeechResolveError as exc:
+            logger.warning("[agent=%s] STT_FALLBACK_UNUSABLE %s", agent_row.id, exc)
+    primary_tts = resolve_tts(db, agent_row.tenant_id, agent_row.tts_primary_voice)
+    fallback_tts = None
+    if agent_row.tts_fallback_voice:
+        try:
+            fallback_tts = resolve_tts(db, agent_row.tenant_id, agent_row.tts_fallback_voice)
+        except SpeechResolveError as exc:
+            logger.warning("[agent=%s] TTS_FALLBACK_UNUSABLE %s", agent_row.id, exc)
+    # Struggle signals for blended routing (app/livekit/escalation.py). Only for agents whose routing is not "off"
     # agent gets no state, no listeners and no log lines, so it behaves exactly as before.
     escalation_state = build_escalation_state(agent_row, session)
     # H17 conversation dynamics. None when every behaviour is off: the agent then runs exactly as before.
@@ -1247,8 +1276,8 @@ def build_agent(
         dynamics=dynamics,
         tools=tools,
         stt=provider_mapping.build_stt(
-            agent_row.stt_primary,
-            agent_row.stt_fallback,
+            primary_stt,
+            fallback_stt,
             agent_row.stt_language,
             strict=agent_row.stt_strict_language_hints,
             fallback_language=agent_row.stt_fallback_language,
@@ -1259,8 +1288,8 @@ def build_agent(
             vad=vad,
         ),
         llm=provider_mapping.build_llm(
-            agent_row.llm_primary,
-            agent_row.llm_fallback,
+            primary_llm,
+            fallback_llm,
             temperature=agent_row.temperature,
             max_tokens=agent_row.max_tokens,
             fallback_temperature=agent_row.llm_fallback_temperature,
@@ -1270,8 +1299,8 @@ def build_agent(
             escalation=escalation_state,
         ),
         tts=provider_mapping.build_tts(
-            agent_row.tts_primary_voice,
-            agent_row.tts_fallback_voice,
+            primary_tts,
+            fallback_tts,
             agent_row.tts_primary_voice_id,
             agent_row.tts_fallback_voice_id,
             speaking_rate=agent_row.tts_speaking_rate,
@@ -1900,7 +1929,7 @@ def _strip_unresolved_placeholders(text: str) -> str:
 
 def _generate_opening_line(agent_row: AgentModel) -> str:
     """Asks the configured LLM for a dynamic opening line when the agent has no static
-    welcome_message set. Uses app.providers.llm.registry.get_llm_provider directly — the same
+    welcome_message set. Uses app.services.llm_text.get_llm_provider directly — the same
     synchronous call this project's other LLM-preview features make, NOT any
     livekit-agents-specific API (AgentSession.say() just needs a plain text string up front;
     nothing here touches the LiveKit SDK at all). Now that the whole backend shares one
@@ -1909,7 +1938,7 @@ def _generate_opening_line(agent_row: AgentModel) -> str:
     Returns "" (not an exception) on total failure, so the caller can fall back to a static
     greeting."""
     from app.providers.errors import ProviderNotConfigured, ProviderUnknown
-    from app.providers.llm.registry import get_llm_provider
+    from app.services.llm_text import get_llm_provider
 
     system_prompt = _apply_guardrails(agent_row.system_prompt or "", agent_row)
     system_prompt = _apply_delivery_style(system_prompt, agent_row)
@@ -1925,7 +1954,7 @@ def _generate_opening_line(agent_row: AgentModel) -> str:
         if not provider_id:
             continue
         try:
-            provider = get_llm_provider(provider_id)
+            provider = get_llm_provider(agent_row.tenant_id, provider_id)
             reply = provider.generate_reply(
                 system_prompt=system_prompt,
                 messages=kickoff,

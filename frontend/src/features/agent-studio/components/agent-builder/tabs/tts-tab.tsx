@@ -9,7 +9,7 @@ import {
   ModelNote,
   MultiSelect,
   NumberField,
-  ProviderSelect,
+  ProviderModelSelect,
   SectionHeading,
   TabPanel,
   ModelPair,
@@ -17,7 +17,8 @@ import {
 } from "./shared";
 import { DuplicateFallbackWarning, FallbackConflictDialog, useFallbackGuard } from "./fallback-guard";
 import { PROVIDER_NOTES, STT_LANGUAGE_OPTIONS, TTS_EMOTION_OPTIONS } from "./provider-notes";
-import { getProviderCatalog, getTtsVoices, type ProviderInfo, type VoiceInfo } from "@/features/agent-studio/api/providers";
+import { getTtsVoices, type VoiceInfo } from "@/features/agent-studio/api/providers";
+import { useAllocatedCatalog } from "./use-allocated-catalog";
 import { synthesizeSpeech } from "@/features/agent-studio/api/tts";
 import { useT } from "@/lib/i18n/language-provider";
 import type { AgentRecord } from "@/features/agent-studio/api/agents";
@@ -43,19 +44,13 @@ export function TtsTab({
   onChange: (patch: Partial<AgentRecord>) => void;
 }) {
   const t = useT();
-  const [providers, setProviders] = useState<ProviderInfo[]>([]);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [comparing, setComparing] = useState(false);
   const [primaryVoices, setPrimaryVoices] = useState<VoiceInfo[]>([]);
   const [fallbackVoices, setFallbackVoices] = useState<VoiceInfo[]>([]);
-  const { conflict, guard, dismiss, labelFor, duplicated } = useFallbackGuard(providers);
-
-  useEffect(() => {
-    getProviderCatalog()
-      .then((catalog) => setProviders(catalog.tts))
-      .catch(() => setProviders([]));
-  }, []);
+  const { catalog, flat, loaded } = useAllocatedCatalog("tts");
+  const { conflict, guard, dismiss, labelFor, duplicated } = useFallbackGuard(flat);
 
   // Each vendor's voice catalog (ElevenLabs voice_ids, Cartesia voice UUIDs, etc.) is fetched
   // fresh whenever the selected provider changes — an empty result means that provider has no
@@ -143,7 +138,7 @@ export function TtsTab({
           isn't dominated by it. */}
       {comparing && (
         <div className="flex flex-col gap-2">
-          {providers.map((p) => (
+          {flat.map((p) => (
             <div key={p.id} className="flex items-center justify-between px-4 py-2.5 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
               <span className="text-sm text-ink">{p.label}</span>
               <button
@@ -173,12 +168,18 @@ export function TtsTab({
             >
               <div className="flex items-center gap-2">
                 <div className="flex-1">
-                  <ProviderSelect
+                  <ProviderModelSelect
                     value={agent.ttsPrimaryVoice}
-                    onChange={guard(agent.ttsFallbackVoice, "primary", (v) =>
-                      onChange({ ttsPrimaryVoice: v, ttsPrimaryVoiceId: null })
-                    )}
-                    options={providers}
+                    onChange={(v) =>
+                      onChange(
+                        v === agent.ttsFallbackVoice
+                          ? { ttsPrimaryVoice: v, ttsPrimaryVoiceId: null, ttsFallbackVoice: null, ttsFallbackVoiceId: null }
+                          : { ttsPrimaryVoice: v, ttsPrimaryVoiceId: null }
+                      )
+                    }
+                    catalog={catalog}
+                    loaded={loaded}
+                    ariaLabel="Primary voice model"
                   />
                 </div>
                 <button
@@ -259,12 +260,15 @@ export function TtsTab({
             >
               <div className="flex items-center gap-2">
                 <div className="flex-1">
-                  <ProviderSelect
+                  <ProviderModelSelect
                     value={agent.ttsFallbackVoice}
                     onChange={guard(agent.ttsPrimaryVoice, "fallback", (v) =>
                       onChange({ ttsFallbackVoice: v, ttsFallbackVoiceId: null })
                     )}
-                    options={providers}
+                    catalog={catalog}
+                    loaded={loaded}
+                    excludeId={agent.ttsPrimaryVoice}
+                    ariaLabel="Fallback voice model"
                   />
                 </div>
                 <button

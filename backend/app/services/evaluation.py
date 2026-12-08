@@ -15,7 +15,7 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.models.evaluator import Evaluator
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
-from app.providers.llm.registry import get_llm_provider
+from app.services.llm_text import get_llm_provider
 from app.schemas.evaluator import EvaluationCriterionResult, EvaluationResult
 
 logger = logging.getLogger("evaluation")
@@ -98,7 +98,7 @@ def grade_call(agent: Agent, evaluator: Evaluator, transcript: list[dict]) -> di
         if not provider_id:
             continue
         try:
-            provider = get_llm_provider(provider_id)
+            provider = get_llm_provider(agent.tenant_id, provider_id)
             raw = provider.generate_reply(
                 system_prompt=system_prompt,
                 messages=[{"role": "user", "content": transcript_text}],

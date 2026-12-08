@@ -12,6 +12,7 @@ from livekit.agents.metrics.base import Metadata
 from app.config import settings
 from app.livekit import provider_mapping as pm
 from app.livekit.llm_cache_stats import LlmCacheStats, percentile, share_pct
+from llm_helpers import R
 
 
 def _m(model="gpt-4o", provider="openai", prompt=1000, cached=0, created=0, completion=50, ttft=0.4, cancelled=False):
@@ -189,7 +190,7 @@ def _cached(built):
 
 def test_switched_off_by_default_nothing_is_passed(claude_clients, monkeypatch):
     monkeypatch.setattr(settings, "llm_prompt_cache_enabled", False)
-    pm.build_llm("claude-sonnet-5", None, routing_mode="off")
+    pm.build_llm(R("claude-sonnet-5"), None, routing_mode="off")
     assert _cached(claude_clients) == {"claude-sonnet-5": None}
 
 
@@ -200,18 +201,18 @@ def test_the_setting_defaults_are_on_and_light():
 
 
 def test_without_routing_the_agents_own_claude_model_is_cached(claude_clients):
-    pm.build_llm("claude-sonnet-5", None, routing_mode="off")
+    pm.build_llm(R("claude-sonnet-5"), None, routing_mode="off")
     assert _cached(claude_clients) == {"claude-sonnet-5": "ephemeral"}
 
 
 def test_in_shadow_mode_the_agents_own_model_still_serves_every_turn_so_it_is_cached(claude_clients):
-    pm.build_llm("claude-sonnet-5", None, routing_mode="shadow")
+    pm.build_llm(R("claude-sonnet-5"), None, routing_mode="shadow")
     sonnet = [kw["caching"] for kind, kw in claude_clients if kw["model"] == "claude-sonnet-5"]
     assert sonnet[0] == "ephemeral"  # the first one built is the agent's own model, the one serving every turn in shadow
 
 
 def test_with_routing_on_and_scope_light_only_the_light_model_is_cached(claude_clients):
-    pm.build_llm("claude-sonnet-5", None, routing_mode="on")
+    pm.build_llm(R("claude-sonnet-5"), None, routing_mode="on")
     got = {}
     for kind, kw in claude_clients:
         got.setdefault(kw["model"], []).append(kw.get("caching"))
@@ -221,25 +222,25 @@ def test_with_routing_on_and_scope_light_only_the_light_model_is_cached(claude_c
 
 def test_scope_all_caches_every_claude_model_in_the_call(claude_clients, monkeypatch):
     monkeypatch.setattr(settings, "llm_prompt_cache_scope", "all")
-    pm.build_llm("claude-sonnet-5", None, routing_mode="on")
+    pm.build_llm(R("claude-sonnet-5"), None, routing_mode="on")
     assert all(kw.get("caching") == "ephemeral" for kind, kw in claude_clients if kind == "anthropic")
 
 
 def test_a_model_with_no_lighter_partner_serves_every_turn_so_it_is_cached(claude_clients):
-    pm.build_llm("claude-haiku-4-5", None, routing_mode="on")
+    pm.build_llm(R("claude-haiku-4-5"), None, routing_mode="on")
     assert _cached(claude_clients) == {"claude-haiku-4-5-20251001": "ephemeral"}
 
 
 def test_the_fallback_model_is_cached_only_for_scope_all(claude_clients, monkeypatch):
-    pm.build_llm("openai-gpt-4o", "claude-sonnet-5", routing_mode="off")
+    pm.build_llm(R("openai-gpt-4o"), R("claude-sonnet-5"), routing_mode="off")
     assert _cached(claude_clients) == {"claude-sonnet-5": None}
     claude_clients.clear()
     monkeypatch.setattr(settings, "llm_prompt_cache_scope", "all")
-    pm.build_llm("openai-gpt-4o", "claude-sonnet-5", routing_mode="off")
+    pm.build_llm(R("openai-gpt-4o"), R("claude-sonnet-5"), routing_mode="off")
     assert _cached(claude_clients) == {"claude-sonnet-5": "ephemeral"}
 
 
 def test_openai_and_gemini_clients_never_receive_a_caching_argument(claude_clients):
-    pm.build_llm("openai-gpt-4o", None, routing_mode="off")
+    pm.build_llm(R("openai-gpt-4o"), None, routing_mode="off")
     openai_clients = [kw for kind, kw in claude_clients if kind == "openai"]
     assert openai_clients and all(kw["caching"] is None and kw["prompt_cache"] is None for kw in openai_clients)

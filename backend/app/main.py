@@ -1,9 +1,11 @@
 import logging
+import warnings
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic.warnings import UnsupportedFieldAttributeWarning
 from sqlalchemy import text
 
 from app.config import settings
@@ -51,6 +53,12 @@ from app.services.tenancy import AccessError
 # making live-call incidents undiagnosable from production logs alone. Confirmed missing, not
 # assumed, while debugging a real "no response after greeting" incident.
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+# FastAPI 0.115.6 with pydantic 2.12 warns on every request body about aliases (camelCase fields) that still work. Only these three
+# messages are hidden; every other warning stays visible. Remove this with the FastAPI upgrade.
+warnings.filterwarnings(
+    "ignore", message=r"The '(alias|validation_alias|serialization_alias)' attribute", category=UnsupportedFieldAttributeWarning
+)
 
 
 @asynccontextmanager

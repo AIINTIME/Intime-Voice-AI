@@ -1,11 +1,14 @@
 from fastapi import Depends, APIRouter, File, Form, HTTPException, UploadFile
+from sqlalchemy.orm import Session
+
+from app.database import get_db
 
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
-from app.providers.stt.registry import get_stt_provider
 from app.schemas.provider import STTTranscribeResponse
-from app.services.tenancy import require_page
+from app.services.speech_text import get_stt_provider
+from app.services.tenancy import Context, get_context, require_page
 
-# Agent Studio page: these call paid providers on the platform's keys, so they need a login and the page.
+# Agent Studio page: these call paid providers on the key the platform stored for the company's model, so they need a login and the page.
 router = APIRouter(prefix="/api/stt", tags=["stt"], dependencies=[Depends(require_page("agent_studio.agents"))])
 
 
@@ -14,11 +17,14 @@ async def transcribe(
     provider_id: str = Form(...),
     language: str | None = Form(default=None),
     file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    ctx: Context = Depends(get_context),
 ):
     """Real replacement for the fake recording player/transcript in the Call Detail Drawer —
-    upload a real audio clip, get a real transcript back from the selected STT provider."""
+    upload a real audio clip, get a real transcript back from the selected STT provider. The model must be allocated to the signed-in
+    company; the key is the one stored for it (never the server's own)."""
     try:
-        provider = get_stt_provider(provider_id)
+        provider = get_stt_provider(db, ctx.tenant_id, provider_id)
     except ProviderUnknown as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     except ProviderNotConfigured as e:

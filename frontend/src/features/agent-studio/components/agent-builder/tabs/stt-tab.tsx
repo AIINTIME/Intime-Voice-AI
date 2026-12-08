@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Mic } from "lucide-react";
 import {
   Collapsible,
   Field,
   LabeledSelect,
   ModelNote,
-  ProviderSelect,
+  ProviderModelSelect,
   SectionHeading,
   Select,
   TabPanel,
@@ -16,7 +15,7 @@ import {
 } from "./shared";
 import { DuplicateFallbackWarning, FallbackConflictDialog, useFallbackGuard } from "./fallback-guard";
 import { PROVIDER_NOTES, STT_LANGUAGE_OPTIONS } from "./provider-notes";
-import { getProviderCatalog, type ProviderInfo } from "@/features/agent-studio/api/providers";
+import { useAllocatedCatalog } from "./use-allocated-catalog";
 import { useT } from "@/lib/i18n/language-provider";
 import type { AgentRecord, SttMode } from "@/features/agent-studio/api/agents";
 
@@ -49,14 +48,8 @@ export function SttTab({
   onChange: (patch: Partial<AgentRecord>) => void;
 }) {
   const t = useT();
-  const [providers, setProviders] = useState<ProviderInfo[]>([]);
-  const { conflict, guard, dismiss, labelFor, duplicated } = useFallbackGuard(providers);
-
-  useEffect(() => {
-    getProviderCatalog()
-      .then((catalog) => setProviders(catalog.stt))
-      .catch(() => setProviders([]));
-  }, []);
+  const { catalog, flat, loaded } = useAllocatedCatalog("stt");
+  const { conflict, guard, dismiss, labelFor, duplicated } = useFallbackGuard(flat);
 
   const primaryNote = agent.sttPrimary ? PROVIDER_NOTES[agent.sttPrimary] : undefined;
   const fallbackNote = agent.sttFallback ? PROVIDER_NOTES[agent.sttFallback] : undefined;
@@ -81,10 +74,12 @@ export function SttTab({
               label={t("agentStudio.builder.tabs.stt.primaryProvider", "Primary STT")}
               hint={t("agentStudio.builder.tabs.stt.primaryProviderHint", "Model for converting speech to text.")}
             >
-              <ProviderSelect
+              <ProviderModelSelect
                 value={agent.sttPrimary}
-                onChange={guard(agent.sttFallback, "primary", (v) => onChange({ sttPrimary: v }))}
-                options={providers}
+                onChange={(v) => onChange(v === agent.sttFallback ? { sttPrimary: v, sttFallback: null } : { sttPrimary: v })}
+                catalog={catalog}
+                loaded={loaded}
+                ariaLabel="Primary STT model"
               />
             </Field>
 
@@ -120,10 +115,13 @@ export function SttTab({
               label={t("agentStudio.builder.tabs.stt.fallbackProvider", "Fallback STT")}
               hint={t("agentStudio.builder.tabs.stt.fallbackProviderHint", "Optional fallback if the primary model fails.")}
             >
-              <ProviderSelect
+              <ProviderModelSelect
                 value={agent.sttFallback}
                 onChange={guard(agent.sttPrimary, "fallback", (v) => onChange({ sttFallback: v }))}
-                options={providers}
+                catalog={catalog}
+                loaded={loaded}
+                excludeId={agent.sttPrimary}
+                ariaLabel="Fallback STT model"
               />
               {duplicated(agent.sttPrimary, agent.sttFallback) && (
                 <DuplicateFallbackWarning

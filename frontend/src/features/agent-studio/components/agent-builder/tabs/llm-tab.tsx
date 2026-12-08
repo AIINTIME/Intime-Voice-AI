@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Cpu } from "lucide-react";
 import {
   Collapsible,
   Field,
   ModelNote,
   NumberField,
-  ProviderSelect,
+  ProviderModelSelect,
   SectionHeading,
   SliderField,
   TabPanel,
@@ -15,7 +14,7 @@ import {
 } from "./shared";
 import { DuplicateFallbackWarning, FallbackConflictDialog, useFallbackGuard } from "./fallback-guard";
 import { PROVIDER_NOTES } from "./provider-notes";
-import { getProviderCatalog, type ProviderInfo } from "@/features/agent-studio/api/providers";
+import { useAllocatedCatalog } from "./use-allocated-catalog";
 import { useT } from "@/lib/i18n/language-provider";
 import type { AgentRecord } from "@/features/agent-studio/api/agents";
 
@@ -27,14 +26,8 @@ export function LlmTab({
   onChange: (patch: Partial<AgentRecord>) => void;
 }) {
   const t = useT();
-  const [providers, setProviders] = useState<ProviderInfo[]>([]);
-  const { conflict, guard, dismiss, labelFor, duplicated } = useFallbackGuard(providers);
-
-  useEffect(() => {
-    getProviderCatalog()
-      .then((catalog) => setProviders(catalog.llm))
-      .catch(() => setProviders([]));
-  }, []);
+  const { catalog, flat, loaded } = useAllocatedCatalog("llm");
+  const { conflict, guard, dismiss, labelFor, duplicated } = useFallbackGuard(flat);
 
   const primaryNote = agent.llmPrimary ? PROVIDER_NOTES[agent.llmPrimary] : undefined;
   const fallbackNote = agent.llmFallback ? PROVIDER_NOTES[agent.llmFallback] : undefined;
@@ -58,10 +51,12 @@ export function LlmTab({
               label={t("agentStudio.builder.tabs.llm.primaryModel", "Primary LLM Model")}
               hint={t("agentStudio.builder.tabs.llm.primaryModelHint", "The primary language model used for generating responses.")}
             >
-              <ProviderSelect
+              <ProviderModelSelect
                 value={agent.llmPrimary}
-                onChange={guard(agent.llmFallback, "primary", (v) => onChange({ llmPrimary: v }))}
-                options={providers}
+                onChange={(v) => onChange(v === agent.llmFallback ? { llmPrimary: v, llmFallback: null } : { llmPrimary: v })}
+                catalog={catalog}
+                loaded={loaded}
+                ariaLabel="Primary LLM model"
               />
             </Field>
 
@@ -97,10 +92,13 @@ export function LlmTab({
               label={t("agentStudio.builder.tabs.llm.fallbackModel", "Fallback LLM Model")}
               hint={t("agentStudio.builder.tabs.llm.fallbackModelHint", "Optional fallback model if the primary model fails.")}
             >
-              <ProviderSelect
+              <ProviderModelSelect
                 value={agent.llmFallback}
                 onChange={guard(agent.llmPrimary, "fallback", (v) => onChange({ llmFallback: v }))}
-                options={providers}
+                catalog={catalog}
+                loaded={loaded}
+                excludeId={agent.llmPrimary}
+                ariaLabel="Fallback LLM model"
               />
               {duplicated(agent.llmPrimary, agent.llmFallback) && (
                 <DuplicateFallbackWarning
