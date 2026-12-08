@@ -35,7 +35,7 @@ const TIMEZONES = ["Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Europe/Londo
 const DAY_LABELS: Record<string, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 
 const inputCls =
-  "rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted";
+  "min-w-0 rounded-xl bg-base px-3 py-2 text-sm text-ink shadow-neu-pressed outline-none placeholder:text-ink-muted max-sm:min-h-11";
 
 export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campaign, note: string | null) => void; onCancel: () => void }) {
   const t = useT();
@@ -66,6 +66,9 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [maxAttempts, setMaxAttempts] = useState(2);
   const [retryDelay, setRetryDelay] = useState(60);
+  const [autoFollowUp, setAutoFollowUp] = useState(false);
+  const [followUpDelayHours, setFollowUpDelayHours] = useState(24);
+  const [maxFollowUps, setMaxFollowUps] = useState(2);
   const [startMode, setStartMode] = useState<"now" | "later">("now");
   const [startAtLocal, setStartAtLocal] = useState("");
 
@@ -178,6 +181,9 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
         maxConcurrency,
         maxAttempts,
         retryDelayMinutes: retryDelay,
+        autoFollowUp,
+        followUpDelayHours,
+        maxFollowUps,
       });
       if (!launch) {
         onDone(created, null);
@@ -203,24 +209,24 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
   return (
     <div className="flex h-full flex-col">
       {/* Step indicator */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-ink/10 px-6 py-4">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-ink/10 px-4 py-3 max-sm:flex-nowrap sm:px-6 sm:py-4">
         {steps.map((s, i) => (
-          <div key={s} className="flex items-center gap-2">
+          <div key={s} className="flex min-w-0 items-center gap-2">
             <div
               className={cn(
-                "flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition-colors",
+                "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors",
                 i < stepIdx ? "bg-status-success text-white" : i === stepIdx ? "bg-gradient-accent text-white" : "bg-ink/10 text-ink-muted"
               )}
             >
               {i < stepIdx ? <Check size={13} /> : i + 1}
             </div>
-            <span className={cn("text-sm font-medium", i === stepIdx ? "text-ink" : "text-ink-muted")}>{t(stepKeys[s], s)}</span>
-            {i < steps.length - 1 && <ChevronRight size={14} className="text-ink-muted" />}
+            <span className={cn("text-sm font-medium max-sm:truncate", i === stepIdx ? "text-ink" : "text-ink-muted max-sm:hidden")}>{t(stepKeys[s], s)}</span>
+            {i < steps.length - 1 && <ChevronRight size={14} className="text-ink-muted max-sm:hidden" />}
           </div>
         ))}
       </div>
 
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-6">
+      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
         {loadError && (
           <p role="alert" className="mb-4 w-full rounded-xl border border-[#ef4444]/25 bg-[#ef4444]/10 px-4 py-3 text-sm text-status-danger-text">
             {loadError}
@@ -242,7 +248,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
                     key={key}
                     type="button"
                     onClick={() => chooseSource(key)}
-                    className={cn("rounded-xl px-4 py-2 text-sm font-semibold transition-colors", source === key ? "bg-accent-blue-500 text-white" : "bg-ink/5 text-ink-muted hover:bg-ink/10")}
+                    className={cn("rounded-xl px-4 py-2 text-sm font-semibold transition-colors max-sm:min-h-10", source === key ? "bg-accent-blue-500 text-white" : "bg-ink/5 text-ink-muted hover:bg-ink/10")}
                   >
                     {label}
                   </button>
@@ -260,7 +266,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
                       setCsvPreview(null);
                       setCsvFileName("");
                     }}
-                    className={inputCls}
+                    className={cn(inputCls, "max-sm:w-full")}
                     aria-label={t("calls.campaignWizard.csvCountry", "Country of the phone numbers")}
                   >
                     {countries.map((ctry) => (
@@ -269,7 +275,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
                       </option>
                     ))}
                   </select>
-                  <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-accent-blue-500 px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90">
+                  <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-accent-blue-500 px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 max-sm:min-h-11">
                     <FileSpreadsheet size={15} /> {csvBusy ? t("calls.campaignWizard.csvReading", "Reading…") : csvFileName ? t("calls.campaignWizard.csvChange", "Choose another file") : t("calls.campaignWizard.csvChoose", "Choose CSV file")}
                     <input
                       type="file"
@@ -283,7 +289,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
                       }}
                     />
                   </label>
-                  {csvFileName && <span className="truncate text-sm text-ink-muted">{csvFileName}</span>}
+                  {csvFileName && <span className="max-w-full truncate text-sm text-ink-muted">{csvFileName}</span>}
                 </div>
                 <p className="text-xs text-ink-muted">
                   {t("calls.campaignWizard.csvColumns", "Columns: phone (required), name, email, tags (separate several tags with , or ;).")}{" "}
@@ -344,7 +350,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
                     type="button"
                     onClick={() => setTagFilter((p) => toggle(p, tag))}
                     className={cn(
-                      "rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
+                      "rounded-full px-2.5 py-1 text-xs font-medium transition-colors max-sm:min-h-10 max-sm:px-3.5",
                       tagFilter.includes(tag) ? "bg-accent-blue-500 text-white" : "bg-ink/5 text-ink-muted hover:bg-ink/10"
                     )}
                   >
@@ -417,6 +423,24 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
               </Field>
             </>
             <p className="text-xs text-ink-muted lg:col-span-2">{t("calls.campaignWizard.retryHint", "A contact is retried when the call isn't answered or fails to connect, until the attempts are used up.")}</p>
+            <div className="lg:col-span-2">
+              <Check2
+                checked={autoFollowUp}
+                onChange={setAutoFollowUp}
+                title={t("calls.campaignWizard.autoFollowUp", "Call hot and warm leads again automatically")}
+                hint={t("calls.campaignWizard.autoFollowUpHint", "Turning this on approves the follow-up calls. They use the same calling hours, do-not-disturb and consent checks as the campaign. Off by default.")}
+              />
+            </div>
+            {autoFollowUp && (
+              <>
+                <Field label={t("calls.campaignWizard.followUpDelay", "Call again after (hours)")}>
+                  <input type="number" value={followUpDelayHours} onChange={(e) => setFollowUpDelayHours(Math.max(1, Math.min(168, Number(e.target.value) || 1)))} min={1} max={168} className={cn(inputCls, "w-28")} />
+                </Field>
+                <Field label={t("calls.campaignWizard.maxFollowUps", "Follow-up calls per lead")}>
+                  <input type="number" value={maxFollowUps} onChange={(e) => setMaxFollowUps(Math.max(1, Math.min(5, Number(e.target.value) || 1)))} min={1} max={5} className={cn(inputCls, "w-28")} />
+                </Field>
+              </>
+            )}
           </div>
         )}
 
@@ -429,7 +453,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
                     key={d}
                     type="button"
                     onClick={() => setWindowDays((p) => toggle(p, d))}
-                    className={cn("rounded-full px-3 py-1 text-xs font-semibold transition-colors", windowDays.includes(d) ? "bg-accent-blue-500 text-white" : "bg-ink/5 text-ink-muted hover:bg-ink/10")}
+                    className={cn("rounded-full px-3 py-1 text-xs font-semibold transition-colors max-sm:min-h-10 max-sm:px-4", windowDays.includes(d) ? "bg-accent-blue-500 text-white" : "bg-ink/5 text-ink-muted hover:bg-ink/10")}
                   >
                     {DAY_LABELS[d]}
                   </button>
@@ -437,11 +461,11 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
               </div>
             </Field>
             <Field label={t("calls.campaignWizard.callingHours", "Calling Hours")}>
-              <div className="flex items-center gap-2">
-                <input type="time" value={windowStart} onChange={(e) => setWindowStart(e.target.value)} className={inputCls} />
+              <div className="flex items-center gap-2 max-sm:flex-wrap">
+                <input type="time" value={windowStart} onChange={(e) => setWindowStart(e.target.value)} className={cn(inputCls, "max-sm:flex-1")} />
                 <span className="text-ink-muted">{t("calls.campaignWizard.to", "to")}</span>
-                <input type="time" value={windowEnd} onChange={(e) => setWindowEnd(e.target.value)} className={inputCls} />
-                <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className={inputCls}>
+                <input type="time" value={windowEnd} onChange={(e) => setWindowEnd(e.target.value)} className={cn(inputCls, "max-sm:flex-1")} />
+                <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className={cn(inputCls, "max-sm:w-full")}>
                   {TIMEZONES.map((z) => (
                     <option key={z} value={z}>
                       {z}
@@ -459,13 +483,13 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
             </Field>
             <Field label={t("calls.campaignWizard.startLabel", "Start")}>
               <div className="flex flex-wrap items-center gap-3">
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-ink max-sm:min-h-10">
                   <input type="radio" checked={startMode === "now"} onChange={() => setStartMode("now")} className="accent-accent-blue-500" /> {t("calls.campaignWizard.startNow", "Start right away")}
                 </label>
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-ink max-sm:min-h-10">
                   <input type="radio" checked={startMode === "later"} onChange={() => setStartMode("later")} className="accent-accent-blue-500" /> {t("calls.campaignWizard.startLater", "Schedule for later")}
                 </label>
-                {startMode === "later" && <input type="datetime-local" value={startAtLocal} onChange={(e) => setStartAtLocal(e.target.value)} className={inputCls} />}
+                {startMode === "later" && <input type="datetime-local" value={startAtLocal} onChange={(e) => setStartAtLocal(e.target.value)} className={cn(inputCls, "max-sm:w-full")} />}
               </div>
             </Field>
 
@@ -498,6 +522,10 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
             <ReviewRow label={t("calls.campaignWizard.callingHoursReview", "Calling Hours")} value={`${windowStart} – ${windowEnd} (${timezone}) · ${windowDays.map((d) => DAY_LABELS[d]).join(" ")}`} />
             <ReviewRow label={t("calls.campaignWizard.concurrency", "Calls at the same time")} value={String(maxConcurrency)} />
             <ReviewRow label={t("calls.campaignWizard.retries", "Retries")} value={`${maxAttempts} ${t("calls.campaignWizard.attemptsWord", "attempts")}, ${retryDelay} min ${t("calls.campaignWizard.apart", "apart")}`} />
+            <ReviewRow
+              label={t("calls.campaignWizard.followUpReview", "Lead follow-up")}
+              value={autoFollowUp ? `${t("calls.campaignWizard.followUpOn", "Automatic")}: ${followUpDelayHours} h, ${maxFollowUps}x` : t("calls.campaignWizard.followUpOff", "Off (a person decides)")}
+            />
             <ReviewRow label={t("calls.campaignWizard.startLabel", "Start")} value={startMode === "now" ? t("calls.campaignWizard.startNow", "Start right away") : startAtLocal ? new Date(startAtLocal).toLocaleString() : "—"} />
             <ReviewRow label={t("calls.campaignWizard.complianceGate", "Compliance Gate")} value={gatePassed ? t("calls.campaignWizard.passed", "Passed") : t("calls.campaignWizard.notPassed", "Not passed")} />
             {error && (
@@ -510,7 +538,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
       </div>
 
       {/* Footer nav */}
-      <div className="flex shrink-0 items-center justify-between border-t border-ink/10 px-6 py-4">
+      <div className="flex shrink-0 items-center justify-between border-t border-ink/10 px-4 py-3 max-sm:flex-wrap max-sm:gap-2 sm:px-6 sm:py-4">
         <ToolbarButton variant="secondary" onClick={stepIdx === 0 ? onCancel : () => setStepIdx((i) => i - 1)} disabled={busy}>
           {stepIdx === 0 ? t("common.cancel", "Cancel") : t("calls.campaignWizard.back", "Back")}
         </ToolbarButton>
@@ -519,7 +547,7 @@ export function CampaignWizard({ onDone, onCancel }: { onDone: (campaign: Campai
             {t("calls.campaignWizard.next", "Next")}
           </ToolbarButton>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-sm:flex-wrap max-sm:justify-end">
             <ToolbarButton variant="secondary" disabled={busy || !name.trim() || !agentId || !hoursOk || windowDays.length === 0} onClick={() => submit(false)}>
               {t("calls.campaignWizard.saveDraft", "Save as draft")}
             </ToolbarButton>
@@ -558,7 +586,7 @@ function ReviewRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-ink/10 py-2 text-sm">
       <span className="shrink-0 text-ink-muted">{label}</span>
-      <span className="text-right font-medium text-ink">{value}</span>
+      <span className="min-w-0 break-words text-right font-medium text-ink">{value}</span>
     </div>
   );
 }

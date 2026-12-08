@@ -96,6 +96,9 @@ class TicketCreate(CamelModel):
 
 
 class TicketUpdate(CamelModel):
+    # Same limits as TicketCreate. A blank subject is refused: a ticket always keeps a title.
+    subject: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=10000)
     status: TicketStatus | None = None
     priority: TicketPriority | None = None
     category: TicketCategory | None = None

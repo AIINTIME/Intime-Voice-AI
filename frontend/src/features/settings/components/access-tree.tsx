@@ -41,7 +41,7 @@ function Segmented({
   company?: Company;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex shrink-0 overflow-hidden rounded-lg bg-base shadow-neu-pressed">
+    <div role="radiogroup" aria-label={label} className="inline-flex shrink-0 overflow-hidden rounded-lg bg-base shadow-neu-pressed max-sm:flex max-sm:w-full">
       {CHOICES.filter((c) => !pastCompany(c.value, company)).map((c) => {
         const on = value === c.value;
         return (
@@ -52,7 +52,7 @@ function Segmented({
             aria-checked={on}
             onClick={() => onChange(c.value)}
             className={cn(
-              "px-2.5 py-1 text-xs font-medium transition-colors",
+              "px-2.5 py-1 text-xs font-medium transition-colors max-sm:flex-1 max-sm:py-2.5 max-sm:text-sm",
               on ? (c.value === "none" ? "bg-ink/10 text-ink" : "bg-gradient-settings text-white shadow-neu-raised-sm") : "text-ink-muted hover:text-ink",
             )}
           >
@@ -88,7 +88,7 @@ function PageRow({ page, value, onChange }: { page: CataloguePage; value: Access
   if (subs.length === 1) {
     const sub = subs[0];
     return (
-      <li className="flex items-center justify-between gap-3 py-1.5">
+      <li className="flex items-center justify-between gap-3 py-1.5 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:py-2.5">
         <span className="min-w-0 truncate text-sm text-ink">
           {page.name}
           {!sub.serverEnforced && <ScreenOnly />}
@@ -100,12 +100,12 @@ function PageRow({ page, value, onChange }: { page: CataloguePage; value: Access
 
   return (
     <li className="py-1.5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-2">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="flex min-w-0 items-center gap-1 text-left text-sm text-ink"
+          className="flex min-w-0 items-center gap-1 text-left text-sm text-ink max-sm:min-h-10"
         >
           {open ? <ChevronDown size={14} className="shrink-0" /> : <ChevronRight size={14} className="shrink-0" />}
           <span className="truncate">{page.name}</span>
@@ -114,9 +114,9 @@ function PageRow({ page, value, onChange }: { page: CataloguePage; value: Access
         <Segmented value={shared} onChange={(next) => onChange(withLevel(value, keys, next))} label={`${page.name}: all`} company={page.companyLevel} />
       </div>
       {open && (
-        <ul className="ml-5 mt-1 flex flex-col gap-0.5 border-l border-ink/10 pl-3">
+        <ul className="ml-3 mt-1 flex flex-col gap-0.5 border-l border-ink/10 pl-3 sm:ml-5">
           {subs.map((sub) => (
-            <li key={sub.key} className="flex items-center justify-between gap-3 py-1">
+            <li key={sub.key} className="flex items-center justify-between gap-3 py-1 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:py-2">
               <span className="min-w-0 truncate text-sm text-ink-muted">
                 {sub.name}
                 {!sub.serverEnforced && <ScreenOnly />}

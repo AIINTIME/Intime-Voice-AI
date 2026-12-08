@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Filter, Pencil, Phone, PhoneCall, Plus, Search, ShoppingCart, Tag, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Filter, Pencil, Phone, PhoneCall, Plus, Search, ShoppingCart, Tag, Trash2 } from "lucide-react";
 import { TelephonyPageHeader } from "@/features/telephony/components/telephony-shell";
 import {
   createPhoneNumber,
@@ -46,6 +46,8 @@ export default function PhoneNumbersPage() {
   const [agents, setAgents] = useState<AgentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Phones show the list or the detail, one at a time.
+  const [showDetail, setShowDetail] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [filterOpen, setFilterOpen] = useState(false);
@@ -149,9 +151,9 @@ export default function PhoneNumbersPage() {
           <PageLoader label={t("common.loading", "Loading…")} />
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 gap-4 p-4">
+        <div className="flex min-h-0 flex-1 gap-4 p-4 max-sm:p-3">
           {/* ---- numbers list ---- */}
-          <aside className="glass-card flex w-[400px] shrink-0 flex-col gap-3.5 p-4 max-2xl:w-[360px] max-xl:w-[320px]">
+          <aside className={cn("glass-card flex w-[400px] shrink-0 flex-col gap-3.5 p-4 max-2xl:w-[360px] max-xl:w-[320px] max-md:w-full max-md:min-w-0 max-md:shrink", showDetail && "max-md:hidden")}>
             <div>
               <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">{t("telephony.phoneNumbers.title", "Phone Numbers")}</h2>
               <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">
@@ -256,7 +258,10 @@ export default function PhoneNumbersPage() {
                     <button
                       type="button"
                       aria-current={isSelected ? "true" : undefined}
-                      onClick={() => setSelectedId(n.id)}
+                      onClick={() => {
+                        setSelectedId(n.id);
+                        setShowDetail(true);
+                      }}
                       className={cn(
                         "flex w-full items-center gap-3.5 rounded-2xl border p-3 text-left transition-all duration-200",
                         isSelected
@@ -283,12 +288,19 @@ export default function PhoneNumbersPage() {
           </aside>
 
           {/* ---- number detail ---- */}
-          <section className="glass-card flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden p-5">
+          <section className={cn("glass-card flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-hidden p-5 max-md:overflow-y-auto max-sm:p-4", !showDetail && "max-md:hidden")}>
             {selected ? (
               <>
-                <header className="flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => setShowDetail(false)}
+                  className="-mb-1 flex h-10 w-fit shrink-0 items-center gap-1 rounded-xl text-[13.5px] font-semibold text-accent-violet-600 md:hidden"
+                >
+                  <ChevronLeft size={18} /> {t("telephony.phoneNumbers.title", "Phone Numbers")}
+                </button>
+                <header className="flex shrink-0 flex-wrap items-center gap-4 max-md:gap-3">
                   <FlagTile number={selected.number} size={64} />
-                  <div className="min-w-0 flex-1 basis-[240px]">
+                  <div className="min-w-0 flex-1 basis-[240px] max-sm:basis-[160px]">
                     <div className="flex flex-wrap items-center gap-3">
                       <h2 className="truncate font-display text-[24px] font-bold tracking-[-0.02em] text-ink">{selected.number}</h2>
                       <EnabledPill enabled={selected.enabled} />
@@ -304,7 +316,7 @@ export default function PhoneNumbersPage() {
                       )}
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-3">
+                  <div className="flex shrink-0 items-center gap-3 max-md:w-full max-md:flex-wrap">
                     <EditOnly sub="telephony.phone_numbers">
                       <button type="button" onClick={() => setEditOpen(true)} className={glassButtonCls}>
                         <Pencil size={15} /> {t("common.edit", "Edit")}
@@ -335,7 +347,7 @@ export default function PhoneNumbersPage() {
 
                 {canViewMapping && (
                   <>
-                  <nav className="flex flex-wrap items-center gap-2" role="tablist">
+                  <nav className="flex shrink-0 flex-wrap items-center gap-2" role="tablist">
                     <button
                       type="button"
                       role="tab"
@@ -346,7 +358,7 @@ export default function PhoneNumbersPage() {
                     </button>
                   </nav>
 
-                  <div className="flex min-h-0 flex-1 flex-col gap-4 rounded-[18px] border border-white bg-white/35 p-4">
+                  <div className="flex min-h-0 flex-1 flex-col gap-4 rounded-[18px] border border-white bg-white/35 p-4 max-md:flex-none max-sm:p-3">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <h3 className="font-display text-[20px] font-bold tracking-[-0.02em] text-ink">
@@ -399,6 +411,7 @@ export default function PhoneNumbersPage() {
         onClose={() => setAddOpen(false)}
         onSaved={(n) => {
           setSelectedId(n.id);
+          setShowDetail(true);
           reload();
         }}
       />
@@ -408,6 +421,7 @@ export default function PhoneNumbersPage() {
         onPurchased={({ number, warning }) => {
           // A bought number lands in the same list as a manually added one, ready for Add Mapping.
           setBuyWarning(warning);
+          // The list stays in view on phones so the warning is read.
           setSelectedId(number.id);
           reload();
         }}
@@ -422,6 +436,7 @@ export default function PhoneNumbersPage() {
             onClose={() => setDeleteOpen(false)}
             onDeleted={() => {
               setSelectedId(null);
+              setShowDetail(false);
               reload();
             }}
           />

@@ -28,7 +28,7 @@
     }
   },
   "dashboard": {
-    "title": "Panel ejecutivo",
+    "title": "Panel",
     "subtitle": "Resumen de las operaciones de IA de voz, los resultados de campañas y el estado de la plataforma.",
     "createCampaign": "Crear campaña",
     "agent": {

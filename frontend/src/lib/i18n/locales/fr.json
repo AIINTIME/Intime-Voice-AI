@@ -28,7 +28,7 @@
     }
   },
   "dashboard": {
-    "title": "Tableau de bord exécutif",
+    "title": "Tableau de bord",
     "subtitle": "Aperçu des opérations d'IA vocale, des résultats de campagne et de l'état de la plateforme.",
     "createCampaign": "Créer une campagne",
     "agent": {

@@ -170,6 +170,14 @@ jobs:
       NAME_PREFIX: ${{ github.ref_name == 'DEV-FINAL' && 'dev_' || '' }}
       BACKEND_PORT: ${{ github.ref_name == 'DEV-FINAL' && '8050' || '' }}
       FRONTEND_PORT: ${{ github.ref_name == 'DEV-FINAL' && '8051' || '' }}
+      # Keyed by run id, not a fixed name: a plain-branch deploy and a DEV-FINAL deploy can target
+      # the same VPS host (see VPS_APP_DIR's own comment below) and their jobs can overlap in time.
+      # A shared fixed /tmp path let one run's "rm -f" (or a second scp overwriting mid-transfer)
+      # delete or corrupt the other run's still-uploading archive before its own tar -xzf read it —
+      # seen for real: main's "Prepare release on VPS" failed with "tar: Cannot open: No such file
+      # or directory" because a concurrent DEV-FINAL run's cleanup step deleted it first (run
+      # 47545817312, 2026-12-05).
+      RELEASE_ARCHIVE: /tmp/intime-voice-ai-release-${{ github.run_id }}.tar.gz
 
     steps:
       - name: Validate secrets for this branch
@@ -213,7 +221,7 @@ jobs:
           for attempt in 1 2 3; do
             if scp -P "${{ env.VPS_PORT }}" \
                 -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
-                release.tar.gz "${{ env.VPS_USER }}@${{ env.VPS_HOST }}:/tmp/intime-voice-ai-release.tar.gz"; then
+                release.tar.gz "${{ env.VPS_USER }}@${{ env.VPS_HOST }}:${{ env.RELEASE_ARCHIVE }}"; then
               exit 0
             fi
             echo "scp attempt ${attempt} failed; retrying in 15s..."
@@ -239,8 +247,8 @@ jobs:
             # commit's files, confusing module resolution during next build.
             find . -mindepth 1 -delete
 
-            tar -xzf /tmp/intime-voice-ai-release.tar.gz
-            rm -f /tmp/intime-voice-ai-release.tar.gz
+            tar -xzf "${{ env.RELEASE_ARCHIVE }}"
+            rm -f "${{ env.RELEASE_ARCHIVE }}"
 
             printf '%s' "${ENV_B64}" | base64 -d > .env
             chmod 600 .env  # this file holds every real credential (DB, JWT, provider keys) — don't leave it at the account's default umask

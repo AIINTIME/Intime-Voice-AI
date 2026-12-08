@@ -12,6 +12,8 @@ export interface KnowledgeCollectionRecord {
   lastSyncedAt: string;
   createdAt: string;
   updatedAt: string;
+  /** Set only when this record came from the recycle bin (listCollections(client, { trash: true })). */
+  deletedAt?: string | null;
 }
 
 export interface KnowledgeDocumentRecord {
@@ -34,9 +36,12 @@ export interface RetrievedChunk {
   score: number;
 }
 
-export function listCollections(client?: string) {
-  const qs = client ? `?client=${encodeURIComponent(client)}` : "";
-  return apiRequest<{ collections: KnowledgeCollectionRecord[] }>(`/api/kb/collections${qs}`);
+export function listCollections(client?: string, opts?: { trash?: boolean }) {
+  const params = new URLSearchParams();
+  if (client) params.set("client", client);
+  if (opts?.trash) params.set("trash", "true");
+  const qs = params.toString();
+  return apiRequest<{ collections: KnowledgeCollectionRecord[] }>(`/api/kb/collections${qs ? `?${qs}` : ""}`);
 }
 
 export function createCollection(input: { name: string; client?: string }) {
@@ -47,8 +52,20 @@ export function getCollection(id: string) {
   return apiRequest<KnowledgeCollectionDetail>(`/api/kb/collections/${id}`);
 }
 
+/** Moves the collection to the recycle bin — it is not removed, just hidden from the working list. */
 export function deleteCollection(id: string) {
   return apiRequest<void>(`/api/kb/collections/${id}`, { method: "DELETE" });
+}
+
+/** Brings a collection back out of the recycle bin. */
+export function restoreCollection(id: string) {
+  return apiRequest<KnowledgeCollectionRecord>(`/api/kb/collections/${id}/restore`, { method: "POST" });
+}
+
+/** Deletes a collection from the recycle bin — still kept in the database, just no longer visible or
+ *  restorable from here (see backend/app/routers/knowledge.py::purge_collection). */
+export function purgeCollection(id: string) {
+  return apiRequest<void>(`/api/kb/collections/${id}/purge`, { method: "DELETE" });
 }
 
 export async function uploadDocument(collectionId: string, file: File): Promise<KnowledgeDocumentRecord> {

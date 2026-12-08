@@ -1,4 +1,4 @@
-/* Ola's interactive hero preview. No call or microphone is started by this interface. */
+/* Tara's interactive hero preview. No call or microphone is started by this interface. */
 .hx-ola-art{display:block;width:100%;height:auto;overflow:visible;pointer-events:none}
 .hx-ola-art .hx-glass-pane,.hx-ola-art .hx-assembly-shadow{animation:none !important}
 .hx-ola-art .hx-pane-top{transform-origin:0 0}

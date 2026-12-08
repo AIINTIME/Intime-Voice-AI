@@ -77,10 +77,10 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
 
   return (
     <Portal>
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-      <div className="flex h-[70vh] w-full max-w-lg flex-col rounded-[22px] border border-white bg-white/95 shadow-glass-lg backdrop-blur-2xl">
-        <div className="flex shrink-0 items-start justify-between border-b border-ink/10 p-4">
-          <div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 max-sm:items-end max-sm:p-0">
+      <div className="flex h-[70vh] w-full max-w-lg flex-col rounded-[22px] max-sm:h-[88dvh] max-sm:rounded-b-none border border-white bg-white/95 shadow-glass-lg backdrop-blur-2xl">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-ink/10 p-4">
+          <div className="min-w-0">
             <h2 className="font-display text-lg font-bold text-ink">
               {t("agentStudio.builder.testAgent.title", "Test Agent")}
             </h2>
@@ -92,7 +92,7 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
                   : t("agentStudio.builder.testAgent.voiceDescription", "Voice test of the published version — no phone call is placed.")}
             </p>
           </div>
-          <button onClick={onClose} className="text-ink-muted hover:text-ink">
+          <button onClick={onClose} className="shrink-0 text-ink-muted hover:text-ink max-sm:-m-2 max-sm:p-2.5">
             <X size={18} />
           </button>
         </div>
@@ -107,7 +107,7 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
               key={tabDef.key}
               onClick={() => setMode(tabDef.key)}
               className={cn(
-                "flex items-center gap-1.5 rounded-t-lg px-3 py-2 text-sm font-medium transition-colors",
+                "flex items-center gap-1.5 rounded-t-lg px-3 py-2 text-sm font-medium transition-colors max-sm:min-h-11",
                 mode === tabDef.key
                   ? "border-b-2 border-accent-blue-500 text-ink"
                   : "text-ink-muted hover:text-ink"
@@ -149,7 +149,7 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
                     e.stopPropagation();
                     removeSession(s.id);
                   }}
-                  className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text"
+                  className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text max-sm:flex max-sm:h-10 max-sm:w-10 max-sm:items-center max-sm:justify-center max-sm:p-0"
                 >
                   <Trash2 size={14} />
                 </span>
@@ -168,7 +168,7 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
             <div
               key={i}
               className={cn(
-                "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
+                "max-w-[85%] break-words rounded-2xl px-3 py-2 text-sm",
                 m.role === "user"
                   ? "ml-auto bg-accent-blue-500 text-white"
                   : "bg-ink/5 text-ink"
@@ -192,12 +192,12 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && send()}
             placeholder={t("agentStudio.builder.testAgent.placeholder", "Type a message…")}
-            className="flex-1 px-3.5 py-2.5 text-sm text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
+            className="min-w-0 flex-1 px-3.5 py-2.5 text-sm text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
           />
           <button
             onClick={send}
             disabled={sending || !input.trim()}
-            className="rounded-xl bg-accent-blue-500 p-2.5 text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+            className="shrink-0 rounded-xl bg-accent-blue-500 p-2.5 text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 max-sm:p-3"
           >
             <Send size={16} />
           </button>

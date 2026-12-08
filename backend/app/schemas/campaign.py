@@ -69,6 +69,9 @@ class CampaignOut(CamelModel):
     max_concurrency: int
     max_attempts: int
     retry_delay_minutes: int
+    auto_follow_up: bool = False
+    follow_up_delay_hours: int = 24
+    max_follow_ups: int = 2
     created_by: str
     created_at: datetime
     started_at: datetime | None
@@ -100,6 +103,10 @@ class CampaignCreate(CamelModel):
     max_concurrency: int = 1
     max_attempts: int = 2
     retry_delay_minutes: int = 60
+    # Automatic follow-up of hot and warm leads. Off unless a person turns it on (that is the approval).
+    auto_follow_up: bool = False
+    follow_up_delay_hours: int = 24
+    max_follow_ups: int = 2
     created_by: str = Field(default="Admin", max_length=100)
 
 
@@ -114,6 +121,9 @@ class CampaignUpdate(CamelModel):
     max_concurrency: int | None = None
     max_attempts: int | None = None
     retry_delay_minutes: int | None = None
+    auto_follow_up: bool | None = None
+    follow_up_delay_hours: int | None = None
+    max_follow_ups: int | None = None
 
 
 class LaunchRequest(CamelModel):

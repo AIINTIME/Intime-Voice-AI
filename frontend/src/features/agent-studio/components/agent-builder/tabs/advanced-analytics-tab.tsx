@@ -123,7 +123,7 @@ export function AdvancedAnalyticsTab({
                 )}
               />
               {agent.autoEvaluateCalls && (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <NumberField
                     label={t("agentStudio.builder.tabs.advancedAnalytics.samplePercentage", "Sample Percentage")}
                     value={agent.evaluationSamplePercentage}
@@ -162,15 +162,15 @@ export function AdvancedAnalyticsTab({
       ) : (
         <>
           <div className="grid grid-cols-3 gap-3">
-            <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
+            <div className="p-4 max-sm:p-3 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
               <p className="text-[11px] uppercase tracking-wide text-ink-muted">{t("agentStudio.builder.tabs.advancedAnalytics.totalCalls", "Total Calls")}</p>
               <p className="mt-1 font-display text-2xl font-bold text-ink">{data.totalCalls}</p>
             </div>
-            <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
+            <div className="p-4 max-sm:p-3 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
               <p className="text-[11px] uppercase tracking-wide text-ink-muted">{t("agentStudio.builder.tabs.advancedAnalytics.answeredCalls", "Answered")}</p>
               <p className="mt-1 font-display text-2xl font-bold text-ink">{data.answeredCalls}</p>
             </div>
-            <div className="p-4 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
+            <div className="p-4 max-sm:p-3 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]">
               <p className="text-[11px] uppercase tracking-wide text-ink-muted">{t("agentStudio.builder.tabs.advancedAnalytics.avgDuration", "Avg Duration")}</p>
               <p className="mt-1 font-display text-2xl font-bold text-ink">
                 {data.avgDurationSec != null ? fmtDuration(data.avgDurationSec) : "—"}

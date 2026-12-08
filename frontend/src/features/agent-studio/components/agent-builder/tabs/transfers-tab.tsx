@@ -148,15 +148,15 @@ function TransferRow({
       <div className="flex items-start justify-between gap-3 p-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-sm font-medium text-ink">{transfer.name}</span>
-            <span className="text-xs text-ink-muted">{subtitle}</span>
+            <span className="break-all font-mono text-sm font-medium text-ink">{transfer.name}</span>
+            <span className="break-all text-xs text-ink-muted">{subtitle}</span>
             <span className="rounded-full bg-accent-violet-50 px-2 py-0.5 text-[10px] font-semibold text-accent-violet-700">
               {badge}
             </span>
           </div>
           {transfer.description && <p className="mt-1 text-xs text-ink-muted">{transfer.description}</p>}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1 max-sm:-my-1.5 max-sm:-mr-1.5">
           <button
             type="button"
             aria-label={t("agentStudio.builder.tabs.transfers.editTransfer", "Edit transfer")}
@@ -167,7 +167,7 @@ function TransferRow({
               if (!editing) requestAnimationFrame(() => cardRef.current && keepCardInView(cardRef.current));
             }}
             className={cn(
-              "rounded-lg p-1.5 hover:bg-ink/5 hover:text-ink",
+              "rounded-lg p-1.5 hover:bg-ink/5 hover:text-ink max-sm:flex max-sm:h-10 max-sm:w-10 max-sm:items-center max-sm:justify-center max-sm:p-0",
               editing ? "bg-accent-violet-500/10 text-accent-violet-600" : "text-ink-muted"
             )}
           >
@@ -178,7 +178,7 @@ function TransferRow({
             aria-label={t("agentStudio.builder.tabs.transfers.deleteTransfer", "Delete transfer")}
             title={t("agentStudio.builder.tabs.transfers.deleteTransfer", "Delete transfer")}
             onClick={onDelete}
-            className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text"
+            className="rounded-lg p-1.5 text-ink-muted hover:bg-status-danger-bg hover:text-status-danger-text max-sm:flex max-sm:h-10 max-sm:w-10 max-sm:items-center max-sm:justify-center max-sm:p-0"
           >
             <Trash2 size={13} />
           </button>

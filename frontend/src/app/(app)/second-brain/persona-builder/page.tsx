@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { EllipsisVertical, FileText, FlaskConical, MessageCircle, Mic, Play, Plus, Search, Trash2, User, Users, X } from "lucide-react";
 import { SecondBrainPageHeader } from "@/features/second-brain/components/second-brain-shell";
@@ -31,7 +31,7 @@ function Menu({ label, items }: { label: string; items: { label: string; icon: R
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70"
+        className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70 max-sm:h-10 max-sm:w-10"
       >
         <EllipsisVertical size={17} />
       </button>
@@ -49,7 +49,7 @@ function Menu({ label, items }: { label: string; items: { label: string; icon: R
                     it.onSelect();
                   }}
                   className={cn(
-                    "flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] transition-colors",
+                    "flex w-full items-center gap-2 rounded-[9px] px-2.5 py-2 text-left text-[13px] transition-colors max-sm:min-h-10",
                     it.danger
                       ? "text-status-danger-text hover:bg-status-danger-bg"
                       : "text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
@@ -98,14 +98,14 @@ function ListEditor({
             key={`${item}-${i}`}
             className="flex items-center justify-between gap-2 rounded-[12px] border border-accent-violet-500/20 bg-white/70 px-3.5 py-2 text-[13.5px] text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.04)]"
           >
-            <span className="min-w-0 truncate" title={item}>
+            <span className="min-w-0 truncate max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]" title={item}>
               {item}
             </span>
             <button
               type="button"
               aria-label={`Remove ${item}`}
               onClick={() => onChange(items.filter((_, idx) => idx !== i))}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger-text max-sm:-my-1.5 max-sm:-mr-1.5 max-sm:h-10 max-sm:w-10"
             >
               <X size={14} />
             </button>
@@ -161,7 +161,7 @@ function ToneEditor({ items, onChange, label, addLabel }: { items: string[]; onC
         {items.map((tone, i) => (
           <span key={`${tone}-${i}`} className={toneChipCls}>
             {tone}
-            <button type="button" aria-label={`Remove ${tone}`} onClick={() => onChange(items.filter((_, idx) => idx !== i))} className="rounded-full p-0.5 hover:bg-accent-violet-500/20">
+            <button type="button" aria-label={`Remove ${tone}`} onClick={() => onChange(items.filter((_, idx) => idx !== i))} className="rounded-full p-0.5 hover:bg-accent-violet-500/20 max-sm:-my-2 max-sm:-mr-2 max-sm:p-3">
               <X size={12} />
             </button>
           </span>
@@ -183,13 +183,13 @@ function ToneEditor({ items, onChange, label, addLabel }: { items: string[]; onC
             onBlur={commit}
             placeholder="e.g. Calm"
             autoComplete="off"
-            className="h-8 w-32 rounded-full border border-accent-violet-500/40 bg-white px-3 text-[13px] text-ink outline-none"
+            className="h-8 w-32 max-sm:h-10 rounded-full border border-accent-violet-500/40 bg-white px-3 text-[13px] text-ink outline-none"
           />
         ) : (
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="flex h-8 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-accent-violet-500/40 px-3 text-[12.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-accent-violet-500/10"
+            className="flex h-8 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-accent-violet-500/40 px-3 max-sm:h-10 text-[12.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-accent-violet-500/10"
           >
             <Plus size={13} /> {addLabel}
           </button>
@@ -225,11 +225,20 @@ export default function PersonaBuilderPage() {
 
   const filtered = useMemo(() => personas.filter((p) => p.name.toLowerCase().includes(search.toLowerCase())), [personas, search]);
 
+  // On a phone the editor sits below the list, so bring it into view after a pick.
+  const editorRef = useRef<HTMLElement>(null);
+  const revealEditor = () => {
+    if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) {
+      requestAnimationFrame(() => editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+  };
+
   const select = (p: Persona) => {
     setDraft(structuredClone(p));
     setIsNew(false);
     setTestInput("");
     setTestOutput(null);
+    revealEditor();
   };
 
   const startNew = () => {
@@ -237,6 +246,7 @@ export default function PersonaBuilderPage() {
     setIsNew(true);
     setTestInput("");
     setTestOutput(null);
+    revealEditor();
   };
 
   const saved = !isNew && draft ? personas.find((p) => p.id === draft.id) : undefined;
@@ -287,9 +297,9 @@ export default function PersonaBuilderPage() {
         icon={<Users size={24} />}
       />
 
-      <div className="flex min-h-0 flex-1 gap-4 p-4">
+      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2.5 sm:p-3 lg:flex-row lg:gap-4 lg:overflow-visible lg:p-4">
         {/* ---- personas list ---- */}
-        <aside className="glass-card flex w-[460px] shrink-0 flex-col gap-3.5 p-4 max-2xl:w-[400px] max-xl:w-[350px]">
+        <aside className="glass-card flex w-[460px] shrink-0 flex-col gap-3.5 p-4 max-2xl:w-[400px] max-xl:w-[350px] max-lg:max-h-[40dvh] max-lg:w-full max-sm:p-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">{t("secondBrain.personaBuilder.personas", "Personas")}</h2>
@@ -366,7 +376,7 @@ export default function PersonaBuilderPage() {
                             e.stopPropagation();
                             setUsedByTarget(p);
                           }}
-                          className="hover:text-accent-violet-600 hover:underline"
+                          className="hover:text-accent-violet-600 hover:underline max-sm:-my-3 max-sm:inline-block max-sm:py-3"
                         >
                           {t("secondBrain.personaBuilder.usedByShort", "Used by")} {agentCount(p.usedByAgentIds.length)}
                         </button>
@@ -391,16 +401,16 @@ export default function PersonaBuilderPage() {
         </aside>
 
         {/* ---- editor ---- */}
-        <section className="glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <section ref={editorRef} className="glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden max-lg:flex-none max-lg:overflow-visible">
           {draft ? (
             <ReadOnlyScope sub="second_brain.persona_builder">
-            <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
+            <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3.5 max-lg:flex-none max-lg:overflow-visible sm:p-5">
               <header className="flex flex-wrap items-center gap-4">
                 <span className="glass-tile flex h-[64px] w-[64px] shrink-0 items-center justify-center rounded-[18px]">
                   <User size={28} />
                 </span>
-                <div className="min-w-0 flex-1 basis-[240px]">
-                  <h2 className="truncate font-display text-[22px] font-bold tracking-[-0.02em] text-ink">
+                <div className="min-w-0 flex-1 basis-[160px] sm:basis-[240px]">
+                  <h2 className="truncate font-display text-[22px] font-bold tracking-[-0.02em] text-ink max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]">
                     {draft.name || t("secondBrain.personaBuilder.newPersona", "New Persona")}
                   </h2>
                   {draft.toneDescriptors.length > 0 && (
@@ -418,7 +428,7 @@ export default function PersonaBuilderPage() {
                       : t("secondBrain.personaBuilder.unsaved", "Not saved yet")}
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-2.5">
+                <div className="flex shrink-0 items-center gap-2.5 max-sm:w-full max-sm:flex-wrap">
                   {saved && (
                     <Menu
                       label={t("secondBrain.personaBuilder.moreOptions", "More options")}
@@ -428,7 +438,7 @@ export default function PersonaBuilderPage() {
                   <button
                     type="button"
                     onClick={() => document.getElementById("persona-test-input")?.focus()}
-                    className="flex h-11 items-center gap-2.5 rounded-[14px] border border-white bg-white/80 px-5 text-[13.5px] font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.08)] transition-colors hover:bg-white"
+                    className="flex h-11 items-center gap-2.5 rounded-[14px] border border-white bg-white/80 px-5 text-[13.5px] max-sm:flex-1 max-sm:justify-center max-sm:gap-2 max-sm:whitespace-nowrap max-sm:px-3 max-sm:[&>svg]:hidden font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.08)] transition-colors hover:bg-white"
                   >
                     <Play size={16} /> {t("secondBrain.personaBuilder.testPersona", "Test Persona")}
                   </button>
@@ -436,7 +446,7 @@ export default function PersonaBuilderPage() {
                     type="button"
                     onClick={handleSave}
                     disabled={!canSave}
-                    className="flex h-11 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
+                    className="flex h-11 items-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-5 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50 max-sm:flex-1 max-sm:justify-center max-sm:whitespace-nowrap max-sm:px-3"
                   >
                     {isNew ? t("secondBrain.personaBuilder.savePersona", "Save Persona") : t("secondBrain.personaBuilder.saveChanges", "Save Changes")}
                   </button>
@@ -524,7 +534,7 @@ export default function PersonaBuilderPage() {
                     <p className="text-[12.5px] text-ink-muted">{t("secondBrain.personaBuilder.testHint", "Send a sample turn through just this persona — not a full agent conversation.")}</p>
                   </div>
                 </div>
-                <div className="mt-3 flex items-stretch gap-3">
+                <div className="mt-3 flex items-stretch gap-3 max-sm:flex-col">
                   <textarea
                     id="persona-test-input"
                     value={testInput}
@@ -537,7 +547,7 @@ export default function PersonaBuilderPage() {
                     type="button"
                     onClick={runTest}
                     disabled={!testInput.trim() || testing}
-                    className="flex shrink-0 items-center gap-2.5 self-center rounded-[14px] border border-white/35 bg-gradient-accent px-5 py-3 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
+                    className="flex shrink-0 items-center gap-2.5 self-center rounded-[14px] border border-white/35 bg-gradient-accent px-5 py-3 text-[13.5px] max-sm:min-h-11 max-sm:justify-center max-sm:self-stretch font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:pointer-events-none disabled:opacity-50"
                   >
                     {testing ? <Spinner size={15} className="!border-white/30 !border-t-white" /> : <Play size={16} />}
                     {testing ? t("secondBrain.personaBuilder.running", "Running…") : t("secondBrain.personaBuilder.runTest", "Run Test Turn")}
@@ -590,7 +600,7 @@ export default function PersonaBuilderPage() {
 
       <Drawer open={!!usedByTarget} onClose={() => setUsedByTarget(null)} title={t("secondBrain.personaBuilder.usedByTitle", "Used By")} subtitle={usedByTarget?.name} width="w-[420px]">
         {usedByTarget && (
-          <div className="flex flex-col gap-2 px-6 py-5">
+          <div className="flex flex-col gap-2 px-4 py-5 sm:px-6">
             {usedByAgentNames(usedByTarget.usedByAgentIds).length === 0 ? (
               <p className="text-sm text-ink-muted">{t("secondBrain.personaBuilder.noAgentsAttached", "Not yet attached to any agent.")}</p>
             ) : (

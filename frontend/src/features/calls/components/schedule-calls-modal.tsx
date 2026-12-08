@@ -123,7 +123,7 @@ export function ScheduleCallsModal({
               ) : (
                 <CheckCircle2 size={15} className="shrink-0 text-status-success" />
               )}
-              <span className="text-ink">
+              <span className="min-w-0 break-words text-ink">
                 {r.status === "placed" && t("calls.scheduleCallsModal.callPlaced", "Call placed")}
                 {r.status === "scheduled" && t("calls.scheduleCallsModal.callScheduled", "Call scheduled")}
                 {r.status === "failed" && (r.error ?? t("calls.scheduleCallsModal.callFailed", "Failed"))}
@@ -153,13 +153,13 @@ export function ScheduleCallsModal({
             </select>
           </div>
 
-          <div className="flex items-center justify-between rounded-lg bg-base px-3 py-2.5">
+          <div className="flex items-center justify-between gap-3 rounded-lg bg-base px-3 py-2.5">
             <span className="text-sm font-medium text-ink">
               {t("calls.scheduleCallsModal.scheduleImmediately", "Schedule calls immediately")}
             </span>
             <button
               onClick={() => setImmediate((v) => !v)}
-              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${immediate ? "bg-accent-blue-500" : "bg-ink/15"}`}
+              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors max-sm:before:absolute max-sm:before:-inset-2.5 max-sm:before:content-[''] ${immediate ? "bg-accent-blue-500" : "bg-ink/15"}`}
             >
               <span
                 className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${immediate ? "translate-x-4" : "translate-x-0.5"}`}
@@ -169,13 +169,13 @@ export function ScheduleCallsModal({
 
           {!immediate && (
             <div className="flex gap-3">
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <label className="mb-1 block text-xs font-medium text-ink-muted">
                   {t("calls.scheduleCallsModal.date", "Date")}
                 </label>
                 <input type="date" className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} />
               </div>
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <label className="mb-1 block text-xs font-medium text-ink-muted">
                   {t("calls.scheduleCallsModal.time", "Time")}
                 </label>

@@ -85,7 +85,7 @@ export function ToolsKbTab({
               key={tool.id}
               onClick={() => toggleTool(tool.id)}
               className={cn(
-                "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+                "rounded-full px-3 py-1.5 text-xs font-medium transition-colors max-sm:min-h-10 max-sm:px-4",
                 attached
                   ? "bg-accent-blue-500 text-white"
                   : "bg-ink/5 text-ink-muted hover:bg-ink/10"
@@ -106,14 +106,14 @@ export function ToolsKbTab({
                 key={attachment.toolId}
                 className="flex flex-col gap-2 px-4 py-3 rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]"
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-ink">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 break-words text-sm font-medium text-ink">
                       {tool?.name ?? t("agentStudio.builder.tabs.tools.unknownTool", "Deleted tool")}
                     </span>
                     <button
                       onClick={() => toggleTool(attachment.toolId)}
-                      className="text-ink-muted hover:text-status-danger-text"
+                      className="shrink-0 text-ink-muted hover:text-status-danger-text max-sm:-m-2 max-sm:p-2"
                     >
                       <X size={13} />
                     </button>
@@ -127,11 +127,11 @@ export function ToolsKbTab({
                 {tool?.description && (
                   <p className="text-[11px] text-ink-muted">{tool.description}</p>
                 )}
-                <div className="flex items-center gap-2">
-                  <span className="whitespace-nowrap text-[11px] text-ink-muted">
+                <div className="flex min-w-0 items-center gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
+                  <span className="whitespace-nowrap text-[11px] text-ink-muted max-sm:whitespace-normal max-sm:text-xs">
                     {t("agentStudio.builder.tabs.tools.messageBeforeToolRuns", "Message before tool runs")}
                   </span>
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     <LabeledSelect
                       value={attachment.messageBeforeToolRuns}
                       onChange={(v) => updateAttachment(attachment.toolId, { messageBeforeToolRuns: v })}

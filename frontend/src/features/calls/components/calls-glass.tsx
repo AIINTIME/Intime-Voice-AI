@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
@@ -12,7 +12,7 @@ export const headerPrimaryButtonCls =
   "flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-white/35 bg-gradient-accent px-4 text-[13px] font-semibold text-white shadow-[0_10px_22px_rgba(41,123,85,0.34),inset_0_1px_0_rgba(255,255,255,0.4)] transition-all duration-200 ease-soft [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 active:translate-y-0 active:scale-[0.98]";
 
 const panelCls =
-  "absolute z-30 rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl";
+  "absolute z-30 max-w-[calc(100vw-1.5rem)] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl";
 
 /** A button that opens a small glass panel; click outside or Escape closes it. */
 export function PopoverMenu({
@@ -27,6 +27,7 @@ export function PopoverMenu({
   children: (close: () => void) => React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -35,13 +36,26 @@ export function PopoverMenu({
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  // On narrow screens a panel can poke past either screen edge; nudge it back inside.
+  useLayoutEffect(() => {
+    const el = panelRef.current;
+    if (!open || !el) return;
+    el.style.transform = "";
+    const r = el.getBoundingClientRect();
+    const pad = 12;
+    let dx = 0;
+    if (r.right > window.innerWidth - pad) dx = window.innerWidth - pad - r.right;
+    if (r.left + dx < pad) dx = pad - r.left;
+    if (dx) el.style.transform = `translateX(${dx}px)`;
+  }, [open]);
+
   return (
     <div className="relative">
       {trigger({ open, toggle: () => setOpen((o) => !o) })}
       {open && (
         <>
           <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
-          <div className={cn(panelCls, "top-full mt-1.5", align === "right" ? "right-0" : "left-0", panelClassName)}>
+          <div ref={panelRef} className={cn(panelCls, "top-full mt-1.5", align === "right" ? "right-0" : "left-0", panelClassName)}>
             {children(() => setOpen(false))}
           </div>
         </>
@@ -56,7 +70,7 @@ export function MenuItem({ onClick, children, active }: { onClick: () => void; c
       type="button"
       onClick={onClick}
       className={cn(
-        "flex w-full items-center justify-between gap-3 whitespace-nowrap rounded-[9px] px-2.5 py-2 text-left text-[13px] transition-colors",
+        "flex w-full items-center justify-between gap-3 whitespace-nowrap rounded-[9px] px-2.5 py-2 text-left text-[13px] transition-colors max-sm:min-h-10",
         active
           ? "bg-accent-violet-500/10 font-semibold text-accent-violet-600"
           : "text-ink hover:bg-accent-violet-500/10 hover:text-accent-violet-600"
@@ -184,15 +198,15 @@ export function StatCard({
   }[tone];
 
   return (
-    <div className="glass-card flex items-center gap-4 p-4">
-      <span className={cn("flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl", tones.tile)}>
-        <Icon size={26} />
+    <div className="glass-card flex items-center gap-4 p-4 max-sm:gap-2.5 max-sm:p-3">
+      <span className={cn("flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl max-sm:h-10 max-sm:w-10 max-sm:rounded-xl", tones.tile)}>
+        <Icon size={26} className="max-sm:h-5 max-sm:w-5" />
       </span>
       <div className="min-w-0">
-        <p className="font-display text-[28px] font-bold leading-none tracking-[-0.02em] text-ink">{value}</p>
-        <p className="mt-1.5 text-[13.5px] text-ink-muted">{label}</p>
+        <p className="font-display text-[28px] font-bold leading-none tracking-[-0.02em] text-ink max-sm:text-[22px]">{value}</p>
+        <p className="mt-1.5 text-[13.5px] text-ink-muted max-sm:mt-1 max-sm:text-[12px] max-sm:leading-tight">{label}</p>
       </div>
-      {series && <Sparkline values={series} className={cn("ml-auto w-[88px] shrink-0 justify-end", tones.bars)} />}
+      {series && <Sparkline values={series} className={cn("ml-auto w-[88px] shrink-0 justify-end max-sm:hidden", tones.bars)} />}
     </div>
   );
 }

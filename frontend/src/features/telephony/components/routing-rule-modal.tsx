@@ -128,7 +128,7 @@ function RoutingRuleForm({
       </FormField>
 
       <FormField label={t("telephony.agentMapping.policy", "Policy")}>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {(["inbound", "outbound", "both"] as const).map((dir) => {
             const Icon = dir === "inbound" ? PhoneIncoming : dir === "outbound" ? PhoneOutgoing : PhoneCall;
             const label =

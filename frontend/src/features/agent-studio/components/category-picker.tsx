@@ -51,14 +51,14 @@ export function CategorySelect({
   const CurrentIcon = current?.icon;
 
   return (
-    <div className={cn("relative", className)} ref={ref}>
+    <div className={cn("relative max-md:static", className)} ref={ref}>
       <button
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex h-9 items-center gap-2 rounded-[10px] border py-0 pl-1.5 pr-2.5 text-[13px] font-semibold leading-none transition-all duration-200",
+          "flex h-9 max-w-full items-center gap-2 rounded-[10px] border py-0 pl-1.5 pr-2.5 text-[13px] font-semibold leading-none transition-all duration-200 max-md:h-10",
           current
             ? tintStyles[current.tint].chip
             : "glass-pill !border-white/80 text-[#345746] hover:bg-white"
@@ -72,7 +72,7 @@ export function CategorySelect({
         >
           {CurrentIcon ? <CurrentIcon size={13} /> : <Tag size={13} />}
         </span>
-        <span className="max-w-[180px] truncate">{current ? current.label : (custom ?? "Select category")}</span>
+        <span className="max-w-[180px] truncate max-md:max-w-[min(180px,45vw)]">{current ? current.label : (custom ?? "Select category")}</span>
         <ChevronDown size={14} className={cn("transition-transform", open && "rotate-180")} />
       </button>
 
@@ -80,7 +80,7 @@ export function CategorySelect({
         <ul
           role="listbox"
           aria-label="Agent category"
-          className="scrollbar-thin absolute left-0 top-full z-40 mt-1.5 max-h-[320px] w-[300px] overflow-y-auto rounded-[14px] border border-white bg-white/95 p-1.5 shadow-glass-lg backdrop-blur-2xl"
+          className="scrollbar-thin absolute left-0 top-full z-40 mt-1.5 max-h-[320px] w-[300px] overflow-y-auto max-md:inset-x-3 max-md:top-auto max-md:w-auto rounded-[14px] border border-white bg-white/95 p-1.5 shadow-glass-lg backdrop-blur-2xl"
         >
           <li role="none">
             <button
@@ -177,7 +177,7 @@ export function CategorySelect({
                   type="button"
                   onClick={saveOther}
                   disabled={!otherText.trim()}
-                  className="h-9 rounded-[10px] bg-accent-violet-500 px-3 text-[13px] font-semibold text-white transition-opacity disabled:opacity-40"
+                  className="h-9 shrink-0 rounded-[10px] bg-accent-violet-500 px-3 text-[13px] font-semibold text-white transition-opacity disabled:opacity-40 max-md:h-10"
                 >
                   Save
                 </button>

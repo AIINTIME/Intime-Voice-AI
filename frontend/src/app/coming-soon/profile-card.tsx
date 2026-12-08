@@ -26,7 +26,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return (
     <div className="min-w-0">
       <dt className="text-[12px] font-semibold uppercase tracking-[0.08em] text-slate-400">{label}</dt>
-      <dd className="mt-1 truncate text-[15.5px] font-medium text-[#0c1c15]">{children}</dd>
+      <dd className="mt-1 break-words text-[15.5px] font-medium text-[#0c1c15] sm:truncate">{children}</dd>
     </div>
   );
 }
@@ -48,10 +48,10 @@ export function ProfileCard({ user }: { user: AuthUser }) {
           </div>
         )}
         <div className="min-w-0">
-          <h1 id="profile-title" className="truncate text-[28px] font-bold leading-tight tracking-tight text-[#0c1c15] sm:text-[32px]">
+          <h1 id="profile-title" className="break-words text-[28px] sm:truncate sm:text-[32px] font-bold leading-tight tracking-tight text-[#0c1c15]">
             {user.name}
           </h1>
-          <p className="truncate text-[15.5px] text-slate-500">{user.email}</p>
+          <p className="break-words text-[15.5px] text-slate-500 sm:truncate">{user.email}</p>
         </div>
       </div>
 
@@ -63,7 +63,7 @@ export function ProfileCard({ user }: { user: AuthUser }) {
         <Field label="Last sign-in">{fmtDate(user.lastLoginAt, true)}</Field>
         <Field label="Member since">{fmtDate(user.createdAt)}</Field>
         <Field label="Account ID">
-          <span className="font-mono text-[13.5px]" title={user.id}>{user.id}</span>
+          <span className="break-all font-mono text-[13.5px] sm:break-normal" title={user.id}>{user.id}</span>
         </Field>
       </dl>
     </section>

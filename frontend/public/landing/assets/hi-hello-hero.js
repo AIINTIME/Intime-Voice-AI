@@ -22,8 +22,8 @@
     line2b: 'Executes.',
     sub1: 'Voice, WhatsApp and web — powered by AI agents',
     sub2: 'that run enterprise workflows and get real business done.',
-    talk: 'Talk with Ola',
-    call: 'Get a Call from Ola',
+    talk: 'Talk with Tara',
+    call: 'Get a Call from Tara',
     callShort: 'Get a Call'            // shown instead on phones, where the button is narrower
   };
 
@@ -38,7 +38,7 @@
     }).join('') + '</svg>';
   var ARROW = '<svg class="hx-arrow" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 5.5l6.5 6.5-6.5 6.5"/></svg>';
   var PHONE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.75 3C3.78 3 3 3.78 3 4.75v1.06C3 14.2 9.8 21 18.19 21h1.06c.97 0 1.75-.78 1.75-1.75v-3.54c0-.66-.37-1.27-.97-1.56l-2.92-1.46a1.75 1.75 0 0 0-2.02.33l-.57.57c-.08.08-.17.08-.23.06a8.4 8.4 0 0 1-3.92-3.92c-.03-.06-.02-.15.06-.23l.57-.57a1.75 1.75 0 0 0 .33-2.02L9.85 3.97C9.56 3.37 8.95 3 8.29 3H4.75z"/></svg>';
-  // Same icon filled with the "Talk with Ola" gradient, for the outlined "Get a Call from Ola" button.
+  // Same icon filled with the "Talk with Tara" gradient, for the outlined "Get a Call from Tara" button.
   var PHONE_GRAD = PHONE.replace('fill="currentColor"', 'fill="url(#hxPhG)"').replace('aria-hidden="true">',
     'aria-hidden="true"><defs><linearGradient id="hxPhG" x1="0" y1="0.15" x2="1" y2="0.85">' +
     '<stop offset="0" stop-color="#1a73ff"/><stop offset=".28" stop-color="#1a60d8"/><stop offset=".66" stop-color="#1a926a"/><stop offset="1" stop-color="#2abf1a"/></linearGradient></defs>');
@@ -249,7 +249,7 @@
       if (e.key === 'ArrowDown') { e.preventDefault(); setActive(active + 1, true); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1, true); }
       else if (e.key === 'Enter') { e.preventDefault(); if (shown[active]) choose(shown[active].iso); } // Enter must not submit the call form
-      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }          // and must not end the Ola preview
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }          // and must not end the Tara preview
       else if (e.key === 'Tab') close(false);
     });
     list.addEventListener('mouseover', function (e) {
@@ -266,8 +266,8 @@
     });
   }
 
-  /* ---------- "Talk with Ola" wave ---------- */
-  // The icon's bars dance while the Ola preview is open (hi-hello-ola.js sets aria-expanded="true" on the button for exactly that
+  /* ---------- "Talk with Tara" wave ---------- */
+  // The icon's bars dance while the Tara preview is open (hi-hello-ola.js sets aria-expanded="true" on the button for exactly that
   // long, and back to "false" once the preview has fully ended) and then settle at rest. Pause / Mute on the preview freeze them,
   // the same as the preview's own waveform. Every loop starts and ends at the bar's resting height, so stopping can finish the
   // current loop instead of snapping.
@@ -379,8 +379,8 @@
 
   /* ---------- "call me" dialog ---------- */
   var CALL_COPY = {
-    talk: ['Talk with Ola', 'Enter your mobile number and Ola, our AI voice agent, will call you right now. No sign up needed.'],
-    call: ['Get a call from Ola', 'Enter your mobile number and Ola, our AI voice agent, will call you right now.']
+    talk: ['Talk with Tara', 'Enter your mobile number and Tara, our AI voice agent, will call you right now. No sign up needed.'],
+    call: ['Get a call from Tara', 'Enter your mobile number and Tara, our AI voice agent, will call you right now.']
   };
   var callObserver = null;
 

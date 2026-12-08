@@ -178,7 +178,7 @@ export function BulkCallFromCsvModal({ open, onClose }: { open: boolean; onClose
           <a
             href={`data:text/csv;charset=utf-8,${encodeURIComponent(SAMPLE_BULK_CALL_CSV)}`}
             download="bulk-call-sample.csv"
-            className="text-xs font-medium text-accent-blue-600 underline"
+            className="text-xs font-medium text-accent-blue-600 underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center"
           >
             {t("calls.bulkCallModal.downloadSample", "Download a sample CSV")}
           </a>
@@ -189,7 +189,7 @@ export function BulkCallFromCsvModal({ open, onClose }: { open: boolean; onClose
 
       {step === "validate" && validation && (
         <div className="flex flex-col gap-4">
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <div className="flex items-center gap-2 rounded-xl bg-status-success-bg px-4 py-2.5 text-status-success-text">
               <CheckCircle2 size={16} />
               <span className="text-sm font-semibold">
@@ -257,7 +257,7 @@ export function BulkCallFromCsvModal({ open, onClose }: { open: boolean; onClose
               ) : (
                 <CheckCircle2 size={15} className="shrink-0 text-status-success" />
               )}
-              <span className="text-ink">
+              <span className="min-w-0 break-words text-ink">
                 {r.name ?? r.phone}:{" "}
                 {r.status === "placed" && t("calls.bulkCallModal.callPlaced", "Call placed")}
                 {r.status === "queued" && t("calls.bulkCallModal.callQueued", "Queued — will dial automatically shortly")}

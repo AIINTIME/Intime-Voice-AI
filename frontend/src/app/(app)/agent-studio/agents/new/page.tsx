@@ -28,7 +28,7 @@ export default function NewAgentPage() {
         </p>
         <Link
           href="/agent-studio/agents"
-          className="mt-2 flex items-center gap-1.5 text-sm font-medium text-accent-violet-600 hover:underline"
+          className="mt-2 flex items-center gap-1.5 text-sm font-medium text-accent-violet-600 hover:underline max-md:min-h-10"
         >
           <ArrowLeft size={14} /> {t("agentStudio.builder.notFound.backLink", "Back to Agents")}
         </Link>

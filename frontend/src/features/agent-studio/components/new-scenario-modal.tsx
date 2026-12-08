@@ -175,16 +175,16 @@ export function NewScenarioModal({
   return (
     <Portal>
       {/* centred over the page content (to the right of the sidebar) */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 sm:p-6 lg:pl-[272px]">
+      <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-6 lg:pl-[272px]">
         <div className="absolute inset-0" onClick={close} />
         <div
           role="dialog"
           aria-modal="true"
-          className="relative flex max-h-[92vh] w-full max-w-[680px] flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl"
+          className="relative flex max-h-[92dvh] w-full max-w-[680px] flex-col overflow-hidden rounded-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl max-sm:rounded-b-none sm:max-h-[92vh]"
         >
           {/* header */}
-          <div className="flex shrink-0 items-center gap-4 border-b border-accent-violet-500/10 px-6 py-4">
-            <span className="glass-tile flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff]">
+          <div className="flex shrink-0 items-center gap-3 border-b border-accent-violet-500/10 px-4 py-3.5 sm:gap-4 sm:px-6 sm:py-4">
+            <span className="glass-tile flex h-11 w-11 shrink-0 sm:h-[52px] sm:w-[52px] items-center justify-center rounded-2xl shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff]">
               <ClipboardList size={24} />
             </span>
             <div className="min-w-0 flex-1">
@@ -199,14 +199,14 @@ export function NewScenarioModal({
               type="button"
               onClick={close}
               aria-label={t("common.close", "Close")}
-              className="flex h-9 w-9 items-center justify-center rounded-[11px] text-[#345746] transition-colors hover:bg-white/70"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] text-[#345746] sm:h-9 sm:w-9 transition-colors hover:bg-white/70"
             >
               <X size={20} />
             </button>
           </div>
 
           {/* body */}
-          <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
+          <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <FieldLabel required>{t("agentStudio.newScenarioModal.agent", "Agent")}</FieldLabel>
@@ -248,7 +248,7 @@ export function NewScenarioModal({
                     disabled={turn.role === "assistant"}
                     onClick={() => pickMoment(i)}
                     className={cn(
-                      "rounded-[10px] px-3 py-1.5 text-left text-xs transition-all",
+                      "rounded-[10px] px-3 py-2.5 text-left text-xs transition-all sm:py-1.5",
                       turn.role === "assistant"
                         ? "bg-accent-violet-500/10 text-ink-muted"
                         : "bg-gradient-accent text-white hover:brightness-105"
@@ -292,9 +292,9 @@ export function NewScenarioModal({
           </div>
 
           {/* footer */}
-          <div className="flex shrink-0 items-center gap-3 border-t border-accent-violet-500/10 px-6 py-3.5">
-            {error && <p className="min-w-0 flex-1 text-[13px] text-status-danger-text">{error}</p>}
-            <div className="ml-auto flex items-center gap-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-accent-violet-500/10 px-4 py-3.5 sm:px-6">
+            {error && <p className="min-w-0 flex-1 break-words text-[13px] text-status-danger-text max-sm:basis-full">{error}</p>}
+            <div className="ml-auto flex items-center gap-3 max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center">
               <button
                 type="button"
                 onClick={close}
