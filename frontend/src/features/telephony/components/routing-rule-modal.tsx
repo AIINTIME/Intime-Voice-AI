@@ -8,7 +8,7 @@ import {
   type AgentRoutingRuleRecord,
   type RoutingDirection,
 } from "@/features/telephony/api/agent-routing-rules";
-import type { PhoneNumberRecord } from "@/features/telephony/api/phone-numbers";
+import type { CarrierNumberStatus, PhoneNumberRecord } from "@/features/telephony/api/phone-numbers";
 import type { AgentRecord } from "@/features/agent-studio/api/agents";
 import { DialogFooter, FormField, GlassDialog, SelectField, Switch, extractErrorDetail } from "@/features/telephony/components/telephony-ui";
 import { useT } from "@/lib/i18n/language-provider";
@@ -27,6 +27,8 @@ interface RoutingRuleModalProps {
   presetNumberId?: string;
   agents: AgentRecord[];
   numbers: PhoneNumberRecord[];
+  /** Numbers their carrier says cannot make calls yet, by number. A number that is fine is not in it. */
+  notReady?: Record<string, CarrierNumberStatus>;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -37,6 +39,7 @@ function RoutingRuleForm({
   presetNumberId,
   agents,
   numbers,
+  notReady,
   onClose,
   onSaved,
 }: RoutingRuleModalProps) {
@@ -48,6 +51,10 @@ function RoutingRuleForm({
   const [enabled, setEnabled] = useState(editingRule?.enabled ?? true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Only an outbound mapping needs the number to be able to call out, and only a number its carrier flagged is warned about.
+  const chosenNumber = numbers.find((n) => n.id === phoneNumberId)?.number;
+  const warnNotReady = direction !== "inbound" && chosenNumber ? notReady?.[chosenNumber] : undefined;
 
   async function handleSave() {
     if (!agentId || !phoneNumberId) {
@@ -162,6 +169,12 @@ function RoutingRuleForm({
         <span className="text-[14px] font-semibold text-ink">{t("telephony.agentMapping.ruleEnabled", "Enabled")}</span>
         <Switch checked={enabled} onChange={setEnabled} label={t("telephony.agentMapping.ruleEnabled", "Enabled")} />
       </div>
+
+      {warnNotReady && (
+        <p role="status" className="rounded-[12px] border border-status-warning/30 bg-status-warning/10 px-3.5 py-2.5 text-[13px] text-status-warning-text">
+          {`${warnNotReady.message ?? t("telephony.agentMapping.notReadyFallback", "The carrier says this number cannot make calls yet.")} ${t("telephony.agentMapping.notReadyHint", "Outbound calls and campaigns from it will be refused until this is fixed.")}`}
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text">
