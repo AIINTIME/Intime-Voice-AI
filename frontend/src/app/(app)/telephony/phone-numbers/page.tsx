@@ -6,8 +6,10 @@ import { TelephonyPageHeader } from "@/features/telephony/components/telephony-s
 import {
   createPhoneNumber,
   deletePhoneNumber,
+  getCarrierStatus,
   listPhoneNumbers,
   updatePhoneNumber,
+  type CarrierNumberStatus,
   type PhoneNumberRecord,
 } from "@/features/telephony/api/phone-numbers";
 import { deleteAgentRoutingRule, listAgentRoutingRules, type AgentRoutingRuleRecord } from "@/features/telephony/api/agent-routing-rules";
@@ -47,6 +49,8 @@ export default function PhoneNumbersPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [buyOpen, setBuyOpen] = useState(false);
   const [buyWarning, setBuyWarning] = useState<string | null>(null);
+  // Numbers their carrier says cannot make calls yet (identity / KYC pending, blocked, inactive), by number. Others are absent.
+  const [notReady, setNotReady] = useState<Record<string, CarrierNumberStatus>>({});
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
@@ -62,6 +66,10 @@ export default function PhoneNumbersPage() {
         setRules(rls);
         setAgents(agentsRes.agents);
         setLoadError(null);
+        // Best effort and separate from the list: if the carrier cannot be reached nothing is shown, never an error.
+        getCarrierStatus()
+          .then((list) => setNotReady(Object.fromEntries(list.map((s) => [s.number, s]))))
+          .catch(() => undefined);
       })
       .catch(() => {
         // Keep what is already on screen: wiping it would make real mappings look deleted.
@@ -256,6 +264,7 @@ export default function PhoneNumbersPage() {
                         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                           <span className="truncate text-[14.5px] font-bold text-ink">{n.number}</span>
                           <EnabledPill enabled={n.enabled} />
+                          <NotReadyPill status={notReady[n.number]} />
                         </div>
                         <p className="mt-0.5 truncate text-[12.5px] text-ink-muted">
                           {agent ?? n.label ?? t("telephony.phoneNumbers.unassigned", "No agent assigned")}
@@ -279,6 +288,7 @@ export default function PhoneNumbersPage() {
                     <div className="flex flex-wrap items-center gap-3">
                       <h2 className="truncate font-display text-[24px] font-bold tracking-[-0.02em] text-ink">{selected.number}</h2>
                       <EnabledPill enabled={selected.enabled} />
+                      <NotReadyPill status={notReady[selected.number]} />
                     </div>
                     <p className="mt-1 text-[13.5px] text-ink-muted">
                       {assignedAgent(selected.id) ? (
@@ -317,6 +327,12 @@ export default function PhoneNumbersPage() {
                     </div>
                   </div>
                 </header>
+
+                {notReady[selected.number] && (
+                  <p role="status" className="rounded-[12px] border border-status-warning/30 bg-status-warning/10 px-3.5 py-2.5 text-[13px] text-status-warning-text">
+                    {`${notReady[selected.number].message ?? t("telephony.phoneNumbers.notReadyFallback", "The carrier says this number cannot make calls yet.")} ${t("telephony.phoneNumbers.notReadyHint", "Do not use it for outbound calls or campaigns until this is fixed.")}`}
+                  </p>
+                )}
 
                 <nav className="flex flex-wrap items-center gap-2" role="tablist">
                   <button
@@ -412,10 +428,32 @@ export default function PhoneNumbersPage() {
         presetNumberId={selected?.id}
         agents={agents}
         numbers={numbers}
+        notReady={notReady}
         onClose={() => setRuleModalOpen(false)}
         onSaved={reload}
       />
     </>
+  );
+}
+
+/** Shown only for a number its carrier says cannot make calls yet. Nothing at all for a number that is fine. */
+function NotReadyPill({ status }: { status: CarrierNumberStatus | undefined }) {
+  const t = useT();
+  if (!status) return null;
+  const label =
+    status.state === "verification_required"
+      ? t("telephony.phoneNumbers.verificationRequired", "Verification required")
+      : status.state === "blocked"
+        ? t("telephony.phoneNumbers.blocked", "Blocked")
+        : t("telephony.phoneNumbers.notActive", "Not active");
+  return (
+    <span
+      title={status.message ?? undefined}
+      className="inline-flex items-center gap-1.5 rounded-full bg-status-warning-bg px-2.5 py-0.5 text-[12px] font-semibold text-status-warning-text"
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-status-warning" />
+      {label}
+    </span>
   );
 }
 

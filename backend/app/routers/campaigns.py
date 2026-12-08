@@ -32,7 +32,8 @@ from app.schemas.campaign import (
     LaunchRequest,
 )
 from app.schemas.campaign_results import CampaignResultsList, LeadRubricUpdate, ScoreLeadsResult
-from app.services import campaign_csv, campaign_runner as runner, lead_scoring
+from app.services import campaign_csv, campaign_runner as runner, lead_scoring, number_status
+from app.services.livekit_inbound import resolve_outbound_caller_number
 from app.services.campaign_results import MIN_ANSWERED_FOR_RANKING, build_results
 from app.services.phone_validation import COUNTRY_RULES
 from app.services.tenancy import Context, get_context, get_scoped, require_any_page, scope, stamp_new
@@ -66,6 +67,22 @@ def _out(db: Session, c: Campaign) -> CampaignOut:
         }
     )
     return base
+
+
+def _check_outbound_number_ready(db: Session, c: Campaign) -> None:
+    """Refuses to start or resume a campaign whose agent would call from a number its carrier says cannot make calls yet
+    (identity or KYC pending, blocked, inactive): every call would be refused and the whole list would be burned. Reads
+    the carrier's own answer; if that is unknown or the carrier cannot be reached, the campaign is allowed."""
+    number = resolve_outbound_caller_number(db, c.agent_id)
+    if not number:
+        return
+    status = number_status.blocking_status_sync(number)
+    if status is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"The agent's outbound number {number} can't make calls yet. {status.message or ''}".strip()
+            + " Map another number to this agent, or fix the number first.",
+        )
 
 
 def _check_settings(**kw) -> None:
@@ -268,6 +285,7 @@ def update_campaign(campaign_id: uuid.UUID, payload: CampaignUpdate, db: Session
 def start_campaign(campaign_id: uuid.UUID, payload: LaunchRequest | None = None, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Builds the contact list and starts now, or schedules for a future `startAt`."""
     c = _get(db, campaign_id, ctx)
+    _check_outbound_number_ready(db, c)
     try:
         runner.launch(db, c, start_at=payload.start_at if payload else None, visible_to=ctx)
     except runner.CampaignError as e:
@@ -282,6 +300,8 @@ def _transition(db: Session, campaign_id: uuid.UUID, action: str, ctx: Context) 
     c = _get(db, campaign_id, ctx)
     if not runner.can_transition(c.status, action):
         raise HTTPException(status_code=409, detail=f"Can't {action} a campaign that is {c.status}.")
+    if action == "resume":
+        _check_outbound_number_ready(db, c)
     if action == "stop":
         runner.stop(db, c)
     else:

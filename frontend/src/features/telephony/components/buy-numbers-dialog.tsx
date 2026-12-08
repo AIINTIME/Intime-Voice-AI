@@ -261,9 +261,14 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
                     </p>
                     {n.needsVerification && (
                       <p className="mt-0.5 flex items-center gap-1 text-[12px] text-status-warning-text">
-                        <ShieldAlert size={12} /> {t("telephony.buy.needsVerification", "Needs identity/address verification before it activates")}
+                        <ShieldAlert size={12} /> {t("telephony.buy.needsVerification", "Needs identity/address verification (KYC). It cannot make calls until the carrier approves it.")}
                       </p>
                     )}
+                    {n.minimumCommitmentMonths ? (
+                      <p className="mt-0.5 text-[12px] text-ink-muted">
+                        {`${t("telephony.buy.minimum", "Minimum")} ${n.minimumCommitmentMonths} ${t("telephony.buy.months", "months")}${n.monthlyFee !== null ? `, ${t("telephony.buy.atLeast", "at least")} ${formatFee(n.monthlyFee * n.minimumCommitmentMonths, n.currency, "", onPurchase)}` : ""}`}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="text-right">
                     <p className="text-[13.5px] font-semibold text-ink">{formatFee(n.monthlyFee, n.currency, perMonth, onPurchase)}</p>

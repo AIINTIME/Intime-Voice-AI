@@ -66,6 +66,16 @@ export interface AvailableNumber {
   currency: string | null;
   /** The carrier needs an address/identity on file before this number activates. */
   needsVerification: boolean;
+  /** Months the number must be kept (and paid for) once bought. Empty means no minimum. */
+  minimumCommitmentMonths?: number | null;
+}
+
+/** A number of this account that its carrier says cannot make calls yet. Only such numbers are returned. */
+export interface CarrierNumberStatus {
+  number: string;
+  /** "verification_required" | "blocked" | "inactive" */
+  state: string;
+  message: string | null;
 }
 
 export interface PurchaseResult {
@@ -88,6 +98,10 @@ export interface AvailableNumbersResult {
 
 export function listNumberProviders() {
   return apiRequest<NumberProviderInfo[]>("/api/phone-numbers/providers");
+}
+
+export function getCarrierStatus() {
+  return apiRequest<CarrierNumberStatus[]>("/api/phone-numbers/carrier-status");
 }
 
 export function listAvailableCountries() {

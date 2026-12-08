@@ -60,6 +60,15 @@ class AvailableNumberOut(CamelModel):
     setup_fee: float | None
     currency: str | None
     needs_verification: bool
+    minimum_commitment_months: int | None = None  # months it must be kept once bought; empty = no minimum
+
+
+class CarrierNumberStatusOut(CamelModel):
+    """A number of this account that its carrier says cannot make calls yet. Only such numbers are listed."""
+
+    number: str
+    state: str  # verification_required | blocked | inactive
+    message: str | None
 
 
 class AvailableNumbersResponse(CamelModel):

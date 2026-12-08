@@ -11,10 +11,16 @@ import httpx
 
 from app.config import settings
 from app.services.number_providers.base import (
+    STATE_BLOCKED,
+    STATE_INACTIVE,
+    STATE_READY,
+    STATE_UNKNOWN,
+    STATE_VERIFICATION_REQUIRED,
     AvailableNumber,
     Country,
     NumberProvider,
     NumberProviderError,
+    NumberStatus,
     PurchaseResult,
     error_message,
     to_float,
@@ -24,6 +30,32 @@ logger = logging.getLogger("number_providers.vobiz")
 
 BASE_URL = "https://api.vobiz.ai/api/v1"
 TIMEOUT = httpx.Timeout(20.0)
+
+
+def _months(value: object) -> int | None:
+    try:
+        n = int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return n if n > 0 else None
+
+
+def vobiz_status(item: dict) -> NumberStatus:
+    """Vobiz's own fields for one owned number, in the shared words. Checked against real output (8 Dec 2026): a number
+    whose KYC is pending still says status "active", so the Aadhaar fields come first. A response with none of these
+    fields is UNKNOWN (never blocks)."""
+    if item.get("aadhaar_verification_required") and not item.get("aadhaar_verified"):
+        return NumberStatus(
+            STATE_VERIFICATION_REQUIRED,
+            "KYC (Aadhaar) verification is pending at Vobiz. The number cannot make calls until Vobiz approves it.",
+        )
+    if item.get("is_blocked"):
+        return NumberStatus(STATE_BLOCKED, "Vobiz has blocked this number.")
+    status = item.get("status")
+    if isinstance(status, str) and status and status.lower() != "active":
+        return NumberStatus(STATE_INACTIVE, f"Vobiz lists this number as {status}.")
+    known = any(k in item for k in ("aadhaar_verification_required", "is_blocked", "status"))
+    return NumberStatus(STATE_READY if known else STATE_UNKNOWN)
 
 
 class VobizProvider(NumberProvider):
@@ -75,9 +107,28 @@ class VobizProvider(NumberProvider):
                     setup_fee=to_float(it.get("setup_fee")),
                     currency=it.get("currency") or "INR",
                     needs_verification=bool(it.get("aadhaar_verification_required")),
+                    minimum_commitment_months=_months(it.get("minimum_commitment_months")),
                 )
             )
         return results[:limit]
+
+    async def number_statuses(self) -> dict[str, NumberStatus]:
+        self.require_config()
+        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+            try:
+                r = await client.get(f"{BASE_URL}/Account/{settings.vobiz_auth_id}/numbers", headers=self._headers())
+            except httpx.HTTPError as e:
+                raise NumberProviderError(f"Couldn't reach Vobiz: {e}") from e
+        if r.status_code >= 400:
+            raise NumberProviderError(error_message(r, "Vobiz couldn't list your numbers"))
+        body = r.json()
+        items = body if isinstance(body, list) else (body.get("items") or body.get("data") or body.get("numbers") or [])
+        out: dict[str, NumberStatus] = {}
+        for it in items or []:
+            number = it.get("e164") or it.get("phone_number") or it.get("number")
+            if number:
+                out[number] = vobiz_status(it)
+        return out
 
     async def attach_inbound(self, number: str) -> str | None:
         """Vobiz: the number must be attached to the inbound trunk group (VOBIZ_TRUNK_GROUP_ID) whose destination is
