@@ -66,6 +66,18 @@ def _openai_llm_kwargs(temperature: float | None, max_tokens: int | None) -> dic
     return kwargs
 
 
+def _deepseek_llm_kwargs(temperature: float | None, max_tokens: int | None) -> dict:
+    # DeepSeek's chat API validates `max_tokens` but ignores `max_completion_tokens` (checked on the real API: an invalid value for the
+    # first is refused with 422, for the second it is treated like an unknown field). The plugin's own max_completion_tokens option would
+    # therefore leave the agent's "Max output tokens" unenforced, so the limit goes in the request body as `max_tokens` instead.
+    kwargs: dict = {}
+    if temperature is not None:
+        kwargs["temperature"] = temperature
+    if max_tokens is not None:
+        kwargs["extra_body"] = {"max_tokens": max_tokens}
+    return kwargs
+
+
 def _anthropic_llm_kwargs(temperature: float | None, max_tokens: int | None, prompt_cache: bool = False) -> dict:
     kwargs: dict = {}
     if temperature is not None:
@@ -109,7 +121,7 @@ def _build_llm_leaf(
             raise UnmappedProvider("llm", "deepseek (no endpoint URL stored for the model)")
         if deepseek_protocol(llm.base_url) == "anthropic":
             return anthropic.LLM(model=llm.model_code, api_key=llm.api_key, **url, **_anthropic_llm_kwargs(temperature, max_tokens))
-        return openai.LLM(model=llm.model_code, api_key=llm.api_key, **url, **_openai_llm_kwargs(temperature, max_tokens))
+        return openai.LLM(model=llm.model_code, api_key=llm.api_key, **url, **_deepseek_llm_kwargs(temperature, max_tokens))
     if code == "anthropic":
         return anthropic.LLM(
             model=llm.model_code, api_key=llm.api_key, **url, **_anthropic_llm_kwargs(temperature, max_tokens, prompt_cache)

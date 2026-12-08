@@ -353,8 +353,58 @@ def test_deepseek_openai_endpoint_builds_the_openai_plugin_at_the_stored_url(mon
     created = []
     monkeypatch.setattr(pm.openai, "LLM", lambda **kw: created.append(kw) or _FakeLLM(kw["model"]))
     pm._build_llm_leaf(R("deepseek-chat", key="k-ds"), temperature=0.3, max_tokens=128)
+    # DeepSeek ignores max_completion_tokens, so the limit goes in the body as max_tokens (see _deepseek_llm_kwargs).
     assert created == [{"model": "deepseek-chat", "api_key": "k-ds", "base_url": "https://api.deepseek.com", "temperature": 0.3,
-                        "max_completion_tokens": 128}]
+                        "extra_body": {"max_tokens": 128}}]
+    assert "max_completion_tokens" not in created[0]
+
+
+def test_deepseek_sends_max_tokens_on_the_wire_and_groq_still_sends_max_completion_tokens():
+    """What the request body really contains, through a local fake server: the field DeepSeek honours, and no change for Groq."""
+    import asyncio
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from app.services.llm_resolver import ResolvedLLM
+
+    bodies = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            bodies.append(json.loads(self.rfile.read(int(self.headers.get("content-length", 0)))))
+            chunk = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "m",
+                     "choices": [{"index": 0, "delta": {"role": "assistant", "content": "hi"}, "finish_reason": None}]}
+            end = {**chunk, "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+            out = f"data: {json.dumps(chunk)}\n\ndata: {json.dumps(end)}\n\ndata: [DONE]\n\n".encode()
+            self.send_response(200)
+            self.send_header("content-type", "text/event-stream")
+            self.send_header("content-length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    async def run(code):
+        leaf = pm._build_llm_leaf(ResolvedLLM("id", code, "m", f"http://127.0.0.1:{server.server_port}", "k"), temperature=0.7, max_tokens=100)
+        ctx = lk_llm.ChatContext()
+        ctx.add_message(role="user", content="hello")
+        async with leaf.chat(chat_ctx=ctx) as stream:
+            async for _ in stream:
+                pass
+        return bodies[-1]
+
+    try:
+        deepseek = asyncio.run(run("deepseek"))
+        groq = asyncio.run(run("groq"))
+    finally:
+        server.shutdown()
+    assert deepseek["max_tokens"] == 100 and "max_completion_tokens" not in deepseek and deepseek["temperature"] == 0.7
+    assert groq["max_completion_tokens"] == 100 and "max_tokens" not in groq
 
 
 def test_deepseek_anthropic_endpoint_builds_the_anthropic_plugin_with_no_prompt_cache(monkeypatch):

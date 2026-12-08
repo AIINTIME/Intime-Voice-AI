@@ -91,6 +91,11 @@ export function TtsTab({
     }
   }
 
+  // `playingId` is null while nothing plays, and an unset voice is null too: compare only when a voice is actually chosen, or the
+  // spinner shows forever for an empty fallback (null === null).
+  const primaryPlaying = !!agent.ttsPrimaryVoice && playingId === agent.ttsPrimaryVoice;
+  const fallbackPlaying = !!agent.ttsFallbackVoice && playingId === agent.ttsFallbackVoice;
+
   const primaryNote = agent.ttsPrimaryVoice ? PROVIDER_NOTES[agent.ttsPrimaryVoice] : undefined;
   const fallbackNote = agent.ttsFallbackVoice ? PROVIDER_NOTES[agent.ttsFallbackVoice] : undefined;
 
@@ -185,12 +190,12 @@ export function TtsTab({
                 <button
                   type="button"
                   onClick={() => agent.ttsPrimaryVoice && play(agent.ttsPrimaryVoice, agent.ttsPrimaryVoiceId)}
-                  disabled={!agent.ttsPrimaryVoice || playingId === agent.ttsPrimaryVoice}
+                  disabled={!agent.ttsPrimaryVoice || primaryPlaying}
                   aria-label={t("agentStudio.builder.tabs.tts.playSample", "Play sample")}
                   className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-accent-violet-500/30 bg-accent-violet-50 text-accent-violet-700 transition-[transform,filter,background-color] hover:brightness-95 active:scale-95 disabled:opacity-40"
                   title={t("agentStudio.builder.tabs.tts.playSample", "Play sample")}
                 >
-                  {playingId === agent.ttsPrimaryVoice ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} className="translate-x-px" />}
+                  {primaryPlaying ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} className="translate-x-px" />}
                 </button>
               </div>
               {primaryVoices.length > 0 && (
@@ -274,12 +279,12 @@ export function TtsTab({
                 <button
                   type="button"
                   onClick={() => agent.ttsFallbackVoice && play(agent.ttsFallbackVoice, agent.ttsFallbackVoiceId)}
-                  disabled={!agent.ttsFallbackVoice || playingId === agent.ttsFallbackVoice}
+                  disabled={!agent.ttsFallbackVoice || fallbackPlaying}
                   aria-label={t("agentStudio.builder.tabs.tts.playSample", "Play sample")}
                   className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-accent-violet-500/30 bg-accent-violet-50 text-accent-violet-700 transition-[transform,filter,background-color] hover:brightness-95 active:scale-95 disabled:opacity-40"
                   title={t("agentStudio.builder.tabs.tts.playSample", "Play sample")}
                 >
-                  {playingId === agent.ttsFallbackVoice ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} className="translate-x-px" />}
+                  {fallbackPlaying ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} className="translate-x-px" />}
                 </button>
               </div>
               {fallbackVoices.length > 0 && (
