@@ -1,17 +1,19 @@
 "use client";
 
-import { Mic } from "lucide-react";
+import { Languages, Lock, Mic, Settings2, Shield } from "lucide-react";
 import {
   Collapsible,
   Field,
   LabeledSelect,
   ModelNote,
+  ModelPickerCard,
   ProviderModelSelect,
+  SettingRow,
+  SwitchControl,
   SectionHeading,
   Select,
   TabPanel,
   ModelPair,
-  Toggle,
 } from "./shared";
 import { DuplicateFallbackWarning, FallbackConflictDialog, useFallbackGuard } from "./fallback-guard";
 import { PROVIDER_NOTES, STT_LANGUAGE_OPTIONS } from "./provider-notes";
@@ -70,10 +72,7 @@ export function SttTab({
       <ModelPair
         primary={
           <>
-            <Field
-              label={t("agentStudio.builder.tabs.stt.primaryProvider", "Primary STT")}
-              hint={t("agentStudio.builder.tabs.stt.primaryProviderHint", "Model for converting speech to text.")}
-            >
+            <ModelPickerCard icon={Mic} title={t("agentStudio.builder.tabs.stt.primaryProvider", "Primary STT")} description={t("agentStudio.builder.tabs.stt.primaryProviderHint", "Model for converting speech to text.")}>
               <ProviderModelSelect
                 value={agent.sttPrimary}
                 onChange={(v) => onChange(v === agent.sttFallback ? { sttPrimary: v, sttFallback: null } : { sttPrimary: v })}
@@ -81,40 +80,41 @@ export function SttTab({
                 loaded={loaded}
                 ariaLabel="Primary STT model"
               />
-            </Field>
+            </ModelPickerCard>
 
             <Collapsible
               label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}
               tag={t("agentStudio.builder.tabs.primaryTag", "Primary")}
+              rows
             >
               {primaryNote && <ModelNote title={primaryNote.title}>{primaryNote.body}</ModelNote>}
 
-              <Field label={t("agentStudio.builder.tabs.stt.language", "Language")}>
+              <SettingRow icon={Languages} label={t("agentStudio.builder.tabs.stt.language", "Language")}>
+                <div className="w-[220px] max-w-full [&>select]:w-full">
                 <Select
                   value={agent.sttLanguage ?? LANGUAGE_OPTIONS[0]}
                   onChange={(v) => onChange({ sttLanguage: v })}
                   options={LANGUAGE_OPTIONS}
                 />
-              </Field>
+                </div>
+              </SettingRow>
 
-              <Toggle
+              <SettingRow
+                icon={Lock}
                 label={t("agentStudio.builder.tabs.stt.strictLanguageHints", "Strict language")}
-                checked={agent.sttStrictLanguageHints}
-                onChange={(v) => onChange({ sttStrictLanguageHints: v })}
-                description={t(
+                hint={t(
                   "agentStudio.builder.tabs.stt.strictLanguageHintsHint",
                   "When enabled, recognition is locked to the Language selected above — auto-detection of other languages is disabled. Useful when you are certain of the caller's language and want to prevent false detections."
                 )}
-              />
+              >
+                <SwitchControl checked={agent.sttStrictLanguageHints} onChange={(v) => onChange({ sttStrictLanguageHints: v })} label={t("agentStudio.builder.tabs.stt.strictLanguageHints", "Strict language")} />
+              </SettingRow>
             </Collapsible>
           </>
         }
         fallback={
           <>
-            <Field
-              label={t("agentStudio.builder.tabs.stt.fallbackProvider", "Fallback STT")}
-              hint={t("agentStudio.builder.tabs.stt.fallbackProviderHint", "Optional fallback if the primary model fails.")}
-            >
+            <ModelPickerCard icon={Shield} title={t("agentStudio.builder.tabs.stt.fallbackProvider", "Fallback STT")} description={t("agentStudio.builder.tabs.stt.fallbackProviderHint", "Optional fallback if the primary model fails.")}>
               <ProviderModelSelect
                 value={agent.sttFallback}
                 onChange={guard(agent.sttPrimary, "fallback", (v) => onChange({ sttFallback: v }))}
@@ -131,29 +131,34 @@ export function SttTab({
                   )}
                 />
               )}
-            </Field>
+            </ModelPickerCard>
 
             <Collapsible
               label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}
               tag={t("agentStudio.builder.tabs.fallbackTag", "Fallback")}
+              rows
             >
               {fallbackNote && <ModelNote title={fallbackNote.title}>{fallbackNote.body}</ModelNote>}
 
-              <Field
+              <SettingRow
+                icon={Languages}
                 label={t("agentStudio.builder.tabs.stt.fallbackLanguage", "Language")}
                 hint={t(
                   "agentStudio.builder.tabs.stt.fallbackLanguageHint",
                   "BCP-47 language code of the expected input speech. Use 'unknown' for automatic language detection, or specify a language code for best accuracy when the caller's language is known."
                 )}
               >
+                <div className="w-[220px] max-w-full [&>select]:w-full">
                 <LabeledSelect
                   value={agent.sttFallbackLanguage}
                   onChange={(v) => onChange({ sttFallbackLanguage: v })}
                   options={FALLBACK_LANGUAGES}
                 />
-              </Field>
+                </div>
+              </SettingRow>
 
-              <Field
+              <SettingRow
+                icon={Settings2}
                 label={t("agentStudio.builder.tabs.stt.fallbackMode", "Mode")}
                 hint={
                   isSarvamFallback
@@ -167,13 +172,15 @@ export function SttTab({
                       )
                 }
               >
+                <div className="w-[220px] max-w-full [&>select]:w-full">
                 <LabeledSelect
                   value={agent.sttFallbackMode}
                   onChange={(v) => onChange({ sttFallbackMode: v })}
                   options={STT_MODES}
                   disabled={!isSarvamFallback}
                 />
-              </Field>
+                </div>
+              </SettingRow>
             </Collapsible>
           </>
         }

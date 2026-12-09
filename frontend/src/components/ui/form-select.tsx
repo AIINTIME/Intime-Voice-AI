@@ -10,6 +10,8 @@ export interface FormSelectOption {
   label: string;
   /** Shown greyed out and not selectable (for example a "Not set" header above the real choices). */
   disabled?: boolean;
+  /** Small picture shown before the label in the open list (a provider logo, for example). */
+  icon?: React.ReactNode;
 }
 
 /** "graphite" is the dark grey system-menu look: the list is a dark panel with light text and a blue selected row. */
@@ -139,6 +141,7 @@ export function FormSelect({
   className,
   tone = "default",
   maxPanelHeight = PANEL_MAX_H,
+  leading,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -151,6 +154,8 @@ export function FormSelect({
   tone?: DropdownTone;
   /** Tallest the open list gets, in px. The list is a fixed-size box that scrolls inside itself once the options need more. */
   maxPanelHeight?: number;
+  /** Picture shown before the chosen label inside the field itself. */
+  leading?: React.ReactNode;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panel = useDropdownPanel(triggerRef, options.length * (tone === "graphite" ? 32 : 40) + 12, maxPanelHeight);
@@ -244,7 +249,8 @@ export function FormSelect({
           className
         )}
       >
-        <span className={cn("truncate", !current && "text-ink-muted")}>{current?.label ?? placeholder ?? ""}</span>
+        {leading}
+        <span className={cn("min-w-0 flex-1 truncate", !current && "text-ink-muted")}>{current?.label ?? placeholder ?? ""}</span>
         <ChevronDown size={16} className={cn("shrink-0 text-ink-muted transition-transform duration-200", shown && "rotate-180")} />
       </button>
 
@@ -270,6 +276,7 @@ export function FormSelect({
                   )}
                 >
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center">{selected && <Check size={14} strokeWidth={2.6} />}</span>
+                  {o.icon}
                   <span className="truncate">{o.label}</span>
                 </button>
               ) : (
