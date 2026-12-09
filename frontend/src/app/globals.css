@@ -343,9 +343,23 @@
 }
 
 @layer utilities {
-  .scrollbar-thin {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(41, 123, 85, 0.28) transparent;
+  /* Chromium/Safari: only the ::-webkit-scrollbar rules apply (scrollbar-width/color would make Chrome
+     ignore them and draw the up/down arrow buttons). Firefox has no arrows and uses the standard properties. */
+  .scrollbar-thin::-webkit-scrollbar-button,
+  .scrollbar-visible::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    .scrollbar-thin {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(41, 123, 85, 0.28) transparent;
+    }
+    .scrollbar-visible {
+      scrollbar-width: auto;
+      scrollbar-color: rgba(41, 123, 85, 0.55) rgba(19, 43, 32, 0.06);
+    }
   }
   .scrollbar-thin::-webkit-scrollbar {
     width: 6px;
@@ -364,10 +378,6 @@
   /* Deliberately heavier than .scrollbar-thin: for panes where the scrollbar is the only
      affordance telling the user there is more content below the fold (e.g. a knowledge-base
      collection holding dozens of files), so it needs a track you can see and a thumb you can grab. */
-  .scrollbar-visible {
-    scrollbar-width: auto;
-    scrollbar-color: rgba(41, 123, 85, 0.55) rgba(19, 43, 32, 0.06);
-  }
   .scrollbar-visible::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -384,6 +394,41 @@
   }
   .scrollbar-visible::-webkit-scrollbar-thumb:hover {
     background-color: rgba(41, 123, 85, 0.85);
+  }
+
+  /* Sideways strips: a visible track and slider with no arrow buttons.
+     Chromium/Safari use the ::-webkit-scrollbar rules only (setting scrollbar-width or scrollbar-color
+     there would make Chrome ignore them and bring the arrow buttons back); Firefox has no arrows and
+     uses the standard properties. */
+  .scrollbar-slider::-webkit-scrollbar {
+    height: 10px;
+  }
+  .scrollbar-slider::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  .scrollbar-slider::-webkit-scrollbar-track {
+    background: rgba(19, 43, 32, 0.06);
+    border-radius: 999px;
+  }
+  .scrollbar-slider::-webkit-scrollbar-thumb {
+    background-color: rgba(41, 123, 85, 0.55);
+    border: 2px solid transparent;
+    background-clip: content-box;
+    border-radius: 999px;
+  }
+  .scrollbar-slider::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(41, 123, 85, 0.85);
+  }
+  .scrollbar-slider::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    .scrollbar-slider {
+      scrollbar-width: auto;
+      scrollbar-color: rgba(41, 123, 85, 0.55) rgba(19, 43, 32, 0.06);
+    }
   }
 
   .scrollbar-none {

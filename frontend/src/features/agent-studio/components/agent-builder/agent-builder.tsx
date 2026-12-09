@@ -27,6 +27,7 @@ import { CategoryBadge, CategorySelect } from "@/features/agent-studio/component
 import { findCategory, tintStyles } from "@mock/agent-studio/categories";
 import { useAgentListToggle, useSaveStateReporter } from "@/features/agent-studio/components/agents-workspace/agents-context";
 import { BotOffCircleIcon } from "@/components/ui/bot-off-icon";
+import { HScrollStrip } from "@/components/ui/h-scroll-strip";
 import { useT } from "@/lib/i18n/language-provider";
 import { CreateVersionModal } from "./create-version-modal";
 import { TestAgentModal } from "./test-agent-modal";
@@ -107,9 +108,8 @@ export function AgentBuilder({
   }
   const [activeTab, setActiveTab] = useState<InternalTab>("Basic Settings");
   const tabBarRef = useRef<HTMLDivElement>(null);
-  // Phones: the tab strip scrolls sideways, so keep the chosen tab in view.
+  // The tab strip scrolls sideways at every width, so keep the chosen tab in view.
   useEffect(() => {
-    if (!window.matchMedia("(max-width: 767px)").matches) return;
     tabBarRef.current?.querySelector<HTMLElement>("[data-active=true]")?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   }, [activeTab]);
   // A brand-new agent opens with the name + category editor showing; existing ones via the pencil.
@@ -478,10 +478,14 @@ export function AgentBuilder({
       )}
 
       {/* Internal tab bar — underline tabs */}
-      <div
+      {/* HScrollStrip: visible scrollbar + arrows, so the last tab is always reachable. */}
+      <HScrollStrip
         ref={tabBarRef}
         role="tablist"
-        className="scrollbar-none flex shrink-0 items-stretch gap-[22px] overflow-x-auto overscroll-x-contain border-b border-accent-violet-500/15 px-[22px] max-md:sticky max-md:top-0 max-md:z-10 max-md:gap-5 max-md:bg-white/90 max-md:px-4 max-md:backdrop-blur-md"
+        leftLabel={t("agentStudio.builder.tabsScrollLeft", "Scroll tabs left")}
+        rightLabel={t("agentStudio.builder.tabsScrollRight", "Scroll tabs right")}
+        className="w-full max-md:sticky max-md:top-0 max-md:z-10 max-md:bg-white/90 max-md:backdrop-blur-md"
+        scrollerClassName="gap-[22px] border-b border-accent-violet-500/15 px-[22px] max-md:gap-5 max-md:px-4"
       >
         {internalTabs.map((tab) => (
           <button
@@ -505,7 +509,7 @@ export function AgentBuilder({
             )}
           </button>
         ))}
-      </div>
+      </HScrollStrip>
 
       {/* Inner content region — the scroll region for every tab, Basic Settings included (its prompt box keeps its own scrollbar for very long prompts) */}
       <div className="builder-scope scrollbar-thin min-h-0 flex-1 overflow-y-auto max-md:flex-none max-md:overflow-visible">
