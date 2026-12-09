@@ -20,6 +20,7 @@ from app.models.do_not_call import DoNotCallNumber
 from app.models.dynamics_lexicon import DynamicsLexicon
 from app.models.lead import Lead, LeadActivity
 from app.models.api_key import ApiAuditLog, ApiKey
+from app.models.app_audit_log import AppAuditLog
 from app.models.api_idempotency import ApiIdempotencyKey
 from app.models.developer_setting import DeveloperSetting
 from app.models.mcp_connection import McpConnection

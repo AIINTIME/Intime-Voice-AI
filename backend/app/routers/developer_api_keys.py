@@ -13,6 +13,7 @@ from app.database import get_db
 from app.models.api_key import ApiAuditLog, ApiKey
 from app.schemas.base import CamelModel
 from app.services import api_keys as keys
+from app.services import audit
 from app.services.tenancy import require_admin_page
 
 # Admin only. API keys are not scoped to a tenant yet (Role_update_prd.md, deferred), so a User must never see or make them.
@@ -98,6 +99,11 @@ def create_api_key(payload: ApiKeyCreate, db: Session = Depends(get_db)):
         raise HTTPException(status_code=422, detail=f"Scope(s) not available: {', '.join(bad)}")
 
     row, full_key = keys.create_key(db, name=name, scopes=payload.scopes, created_by=(payload.created_by.strip() or "Platform admin")[:100])
+    # Never the key itself: its name, visible prefix and scopes only. The signed-in Admin is taken from the request (audit.note_actor).
+    audit.record_separately(
+        "apikey.created", entity_type="api_key", entity_id=row.id,
+        details={"name": row.name, "keyPrefix": row.key_prefix, "scopes": list(row.scopes or [])},
+    )
     return ApiKeyCreated(key=_key_out(row), full_key=full_key)
 
 
@@ -109,6 +115,7 @@ def revoke_api_key(key_id: uuid.UUID, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="API key not found")
     if row.revoked_at is None:
         row.revoked_at = datetime.now(timezone.utc)
+        audit.record(db, "apikey.revoked", entity_type="api_key", entity_id=row.id, details={"name": row.name, "keyPrefix": row.key_prefix})
         db.commit()
         db.refresh(row)
     return _key_out(row)

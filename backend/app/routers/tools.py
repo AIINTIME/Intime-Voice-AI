@@ -10,7 +10,7 @@ from app.database import get_db
 from app.models.catalogue import ACTION_DELETE_TOOL, ACTION_EDIT_TOOL, ACTION_NEW_TOOL, ACTION_TEST_TOOL
 from app.models.tool import Tool
 from app.schemas.tool import ToolCreate, ToolListResponse, ToolOut, ToolTestRequest, ToolTestResponse, ToolUpdate
-from app.services import retention
+from app.services import audit, retention
 from app.services.tenancy import Context, get_context, get_scoped, require_access, require_item, scope, stamp_new
 from app.services.tool_webhook import call_tool_webhook
 from app.services.webhook_security import WebhookUrlError, validate_webhook_url
@@ -55,6 +55,8 @@ def create_tool(payload: ToolCreate, db: Session = Depends(get_db), ctx: Context
         raise HTTPException(status_code=422, detail=str(e))
     tool = stamp_new(ctx, Tool(**payload.model_dump()))
     db.add(tool)
+    db.flush()
+    audit.record(db, "tool.created", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="tool", entity_id=tool.id, details={"name": tool.name})
     db.commit()
     db.refresh(tool)
     return ToolOut.model_validate(tool)
@@ -77,6 +79,8 @@ def update_tool(tool_id: uuid.UUID, payload: ToolUpdate, db: Session = Depends(g
     for field, value in fields.items():
         setattr(tool, field, value)
 
+    # Field names only: a tool's headers and URL can carry a secret, so their values are not copied into the log.
+    audit.record(db, "tool.updated", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="tool", entity_id=tool.id, details={"name": tool.name, "fields": sorted(fields)})
     db.commit()
     db.refresh(tool)
     return ToolOut.model_validate(tool)
@@ -119,6 +123,7 @@ def delete_tool(tool_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context 
     if not tool or not tool.is_active:
         raise HTTPException(status_code=404, detail="Tool not found")
     tool.deleted_at = datetime.now(timezone.utc)
+    audit.record(db, "tool.deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="tool", entity_id=tool.id, details={"name": tool.name, "to": "deleted_tools"})
     db.commit()
     return None
 
@@ -130,6 +135,7 @@ def restore_tool(tool_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context
     if not tool or not _in_deleted_tools(tool):
         raise HTTPException(status_code=404, detail="Tool not found")
     tool.deleted_at = None
+    audit.record(db, "tool.restored", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="tool", entity_id=tool.id, details={"name": tool.name})
     db.commit()
     db.refresh(tool)
     return ToolOut.model_validate(tool)
@@ -146,9 +152,12 @@ def remove_tool(tool_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context 
     tool = get_scoped(db, Tool, tool_id, ctx)
     if not tool or not _in_deleted_tools(tool):
         raise HTTPException(status_code=404, detail="Tool not found")
-    if retention.keep_after_purge(db, ctx.tenant_id, retention.KIND_TOOLS):
+    kept = retention.keep_after_purge(db, ctx.tenant_id, retention.KIND_TOOLS)
+    name, tool_key = tool.name, tool.id
+    if kept:
         tool.removed_at = datetime.now(timezone.utc)
     else:
         retention.delete_tool_for_good(db, tool)
+    audit.record(db, "tool.removed", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="tool", entity_id=tool_key, details={"name": name, "keptForSuperAdmin": kept, "destroyed": not kept})
     db.commit()
     return None

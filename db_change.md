@@ -587,3 +587,32 @@ Schema:
 - `consents.kb_consent_proof` json, nullable, no default.
 
 Idempotent (`ADD COLUMN IF NOT EXISTS`, `DROP COLUMN IF EXISTS`). Code deployed before this migration: the Retention card shows "not available" and a purge keeps the row, because the retention read fails safely. Rollback: `alembic downgrade -1` drops both columns; the proof saved meanwhile is lost with them.
+
+
+## 31. app_audit_log: the application audit log (migration `d4e0a6c3f257`, from dev-parna)
+
+Status: BUILT. Applied to `voice_ai_db_develop` on 2026-12-09 with the user's approval (`alembic upgrade d4e0a6c3f257`, lock timeout 15 seconds). Checked before: version `c3d9f5b2e146`, no table, tenants 6, users 7, agents 124. Checked after: version `d4e0a6c3f257`, table present, same counts. Before applying, the SQL was syntax-checked with pglast and run inside one rolled-back transaction (26 checks). After applying, two real test rows (failed sign-ins of a person who does not exist, no company) were written through the real app: seq 1 and 2 of the no-company chain, linked, `app_audit_verify(null)` ok. They are permanent (append-only). Other databases: not applied. Revises `c3d9f5b2e146` (section 30).
+
+Usage. What happened in this application, by whom, for which company, from where, and whether it worked (ISO/IEC 27002:2022 control 8.15). Built like the Super Admin's `sa_audit_log` (same hashing technique, append-only, tamper-evident), but with ONE HASH CHAIN PER COMPANY so companies never wait for each other. Rows with no company (a failed sign-in by an unknown person) form one chain of their own. The old `api_audit_log` is untouched in this step (the user will decide later whether its writers move here).
+
+What a row means: one event. Written by `app/services/audit.py`: `record()` in the caller's transaction for changes (the change and its row commit together; if the insert fails the change fails), `record_separately()` in its own commit for refusals and sign-ins (never changes the answer), and a middleware that adds one generic row (`api.post`, `api.put`, `api.patch`, `api.delete`) for a change by a signed-in person when no router wrote its own row. Reads (GET) are not logged. The public API (`/api/v1`), MCP and token refresh are not logged here.
+
+Schema (no foreign keys, so the log outlives any company, user or record):
+- `id` uuid pk (default gen_random_uuid()), `tenant_id` uuid NULL, `seq` bigint (set by the trigger, gap free per company), `occurred_at` timestamptz (set by the trigger from the database clock).
+- Actor: `actor_user_id` uuid NULL, `actor_email` varchar(320) (a snapshot), `actor_role` varchar(32), `actor_type` varchar(10) (user, api_key, mcp, system), `actor_label` varchar(120).
+- What: `action` varchar(64) (dotted lower case, checked by a format rule; the list lives in code), `category` varchar(24) (first part of the action unless given), `outcome` varchar(10) (success, refused, failure), `reason` varchar(200), `entity_type` varchar(48), `entity_id` varchar(64), `details` jsonb (field names and non-secret before and after values; never a request body, password, token or key).
+- Where and how: `source_ip` inet (stored MASKED by the application: IPv4 as a /16 network, 203.0.113.9 becomes 203.0.0.0/16; IPv6 as a /48; never the full address), `user_agent` varchar(256), `request_id` uuid (also sent back as the X-Request-ID header), `route` varchar(200) (method and route template, never the real path), `app_version` varchar(32).
+- Chain: `prev_hash` varchar(64) NULL (first row of a chain), `row_hash` varchar(64) NOT NULL (sha256 hex over a JSON array of every column above plus the previous hash; time in UTC text).
+- Indexes: unique on (COALESCE(tenant_id, nil uuid), seq); (tenant_id, occurred_at DESC); actor_user_id; (entity_type, entity_id); request_id; category.
+- Triggers: BEFORE INSERT sets seq, occurred_at, category (when empty), prev_hash, row_hash under `pg_advisory_xact_lock(727011, hashtext(tenant))`; BEFORE UPDATE or DELETE and BEFORE TRUNCATE refuse (`insufficient_privilege`).
+- Functions: `app_audit_hash(row, prev)`, `app_audit_log_before_insert()`, `app_audit_log_no_change()`, `app_audit_verify(tenant, from, to)` (returns ok, checked, head_seq, head_hash, first_bad_seq, reason: a row missing, a broken link, or a row changed).
+
+Events written today (phase 1): `auth.login`, `auth.login_failed`, `auth.login_refused`, `auth.logout`, `auth.password_changed`, `auth.password_reset_requested`, `auth.password_reset`, `tenant.signed_up`, `consent.accepted`, `consent.withdrawn`, `access.denied`, `retention.changed` (before and after, consent version, organisation, designation, counts), `retention.item_deleted` (one per tool or knowledge base destroyed), and the generic `api.*` row.
+
+Events written today (phase 2): `user.created`, `user.access_changed`, `user.activated`, `user.deactivated`, `user.renamed`, `user.password_reset_by_admin`, `tool.created`, `tool.updated`, `tool.deleted`, `tool.restored`, `tool.removed`, `knowledge.created`, `knowledge.deleted`, `knowledge.restored`, `knowledge.purged`, `knowledge.document_uploaded`, `knowledge.document_deleted`, `phone_number.added`, `phone_number.updated`, `phone_number.deleted`, `phone_number.purchased`, `apikey.created`, `apikey.revoked`.
+
+Stated limit (same as the Super Admin's): the table owner can switch the triggers off, edit and switch them on again, or drop the table. The chain makes this detectable (`app_audit_verify` names the first bad row); it does not prevent it. To decide later: a separate low-privilege database role for the application, and saving each company's head hash outside the database.
+
+Dev note: to clear test rows an owner can run `ALTER TABLE app_audit_log DISABLE TRIGGER USER`, delete, then `ENABLE TRIGGER USER`.
+
+Idempotent (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, `CREATE OR REPLACE FUNCTION`, triggers dropped and created). Code deployed before this migration and the code of this step without it: every audit write fails; a change that writes an audit row (retention, sign-in, password) fails with it (fail closed), a refusal still answers 403. Apply the migration before the code. Rollback: `alembic downgrade -1` drops the triggers, the functions and the table; the audit rows are lost with it.

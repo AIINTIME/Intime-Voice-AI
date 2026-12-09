@@ -25,7 +25,7 @@ from app.schemas.phone_number import (
     PurchaseRequest,
     PurchaseResponse,
 )
-from app.services import number_status
+from app.services import audit, number_status
 from app.services.livekit_inbound import register_outbound_number, unregister_outbound_number
 from app.services.number_providers import NumberProvider, NumberProviderError, get_enabled_providers, get_provider
 from app.services.number_providers.base import ProviderNotConfigured
@@ -75,6 +75,8 @@ def create_phone_number(payload: PhoneNumberCreate, db: Session = Depends(get_db
     phone = stamp_new(ctx, PhoneNumber(number=payload.number, label=payload.label))
     db.add(phone)
     try:
+        db.flush()
+        audit.record(db, "phone_number.added", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="phone_number", entity_id=phone.id, details={"number": phone.number, "label": phone.label})
         db.commit()
     except IntegrityError:  # someone added the same number a moment ago
         db.rollback()
@@ -224,6 +226,11 @@ async def purchase_phone_number(payload: PurchaseRequest, db: Session = Depends(
         db.add(phone)
         db.commit()
         db.refresh(phone)
+        # Its own commit, after the number is saved: the money is already spent, so a problem with the audit table must never lose the number.
+        audit.record_separately(
+            "phone_number.purchased", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="phone_number", entity_id=phone.id,
+            details={"number": number, "provider": provider.key, "label": payload.label},
+        )
     except Exception as e:
         db.rollback()
         logger.exception("PURCHASED_NUMBER_NOT_SAVED provider=%s number=%s ref=%s", provider.key, number, result.provider_ref)
@@ -251,8 +258,10 @@ def update_phone_number(phone_id: uuid.UUID, payload: PhoneNumberUpdate, db: Ses
     if not phone:
         raise HTTPException(status_code=404, detail="Phone number not found")
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    for field, value in changes.items():
         setattr(phone, field, value)
+    audit.record(db, "phone_number.updated", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="phone_number", entity_id=phone.id, details={"number": phone.number, "fields": sorted(changes)})
     db.commit()
     db.refresh(phone)
     return _to_out(phone)
@@ -271,6 +280,7 @@ async def delete_phone_number(phone_id: uuid.UUID, db: Session = Depends(get_db)
         )
 
     provider, number = phone.provider, phone.number
+    audit.record(db, "phone_number.deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="phone_number", entity_id=phone_id, details={"number": number, "provider": provider})
     db.delete(phone)
     db.commit()
     # Keep the carrier's LiveKit outbound trunk in step (numbers added by hand have no provider: skipped).

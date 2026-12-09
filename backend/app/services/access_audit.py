@@ -21,6 +21,8 @@ import logging
 import threading
 import time
 
+from app.services import audit
+
 logger = logging.getLogger("access")
 
 READ_WINDOW_SECONDS = 15 * 60
@@ -54,6 +56,11 @@ def record_denied(ctx, key: str, code: str) -> None:
     method = route.split(" ", 1)[0].upper()
     if method in _READ_METHODS and not _read_row_due(str(ctx.user.id), key, route):
         return
+    # The application audit log (app_audit_log, hash-chained): its own session, so it never touches the request's transaction.
+    audit.record_separately(
+        "access.denied", tenant_id=getattr(ctx.tenant, "id", None), user=ctx.user, outcome="refused", reason=code,
+        entity_type="access_item", entity_id=key, details={"key": key, "code": code},
+    )
     # Safe to commit here: every access guard runs before the route changes anything, so only this audit row is pending.
     try:
         from app.services.api_keys import write_audit

@@ -32,6 +32,7 @@ from app.config import settings
 from app.database import get_db
 from app.models.tenant import TENANT_STATUS_ACTIVE, TENANT_STATUS_ONBOARDING, TENANT_STATUS_SUSPENDED, Tenant
 from app.models.user import ROLE_ADMIN, ROLE_USER, ROLES, AuthIdentity, PasswordResetToken, RefreshToken, User
+from app.services import audit
 
 ROLE_LABELS = {ROLE_ADMIN: "Admin", ROLE_USER: "User"}
 
@@ -265,15 +266,18 @@ def revoke_all_for_user(db: Session, user_id: uuid.UUID) -> None:
     db.execute(update(RefreshToken).where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None)).values(revoked_at=utcnow()))
 
 
-def revoke_refresh_token(db: Session, refresh_token: str) -> None:
-    """Logout. Quietly does nothing for a token that is already invalid — logging out must never fail."""
+def revoke_refresh_token(db: Session, refresh_token: str) -> User | None:
+    """Logout. Quietly does nothing for a token that is already invalid — logging out must never fail. Returns the person who was
+    signed out (for the audit log), or None when the token was not a live one."""
     try:
         claims = _decode(refresh_token, "refresh")
         row = db.get(RefreshToken, uuid.UUID(claims["jti"]))
     except (AuthError, KeyError, ValueError):
-        return
-    if row is not None:
-        revoke_family(db, row.family_id)
+        return None
+    if row is None:
+        return None
+    revoke_family(db, row.family_id)
+    return db.get(User, row.user_id)
 
 
 # ---------- self-service password reset ----------
@@ -543,6 +547,7 @@ def _user_from_token(creds: HTTPAuthorizationCredentials | None, db: Session) ->
         raise _unauthorized(str(e) if isinstance(e, AuthError) else "Invalid token.")
     if user is None or not user.is_active or not tenant_is_active(db.get(Tenant, user.tenant_id)):
         raise _unauthorized("Not authenticated.")
+    audit.note_actor(user)  # the audit log records who this request was from (app/services/audit.py)
     return user
 
 

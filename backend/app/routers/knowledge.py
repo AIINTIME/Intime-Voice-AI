@@ -22,7 +22,7 @@ from app.schemas.knowledge import (
     RetrievalResponse,
     RetrievedChunkOut,
 )
-from app.services import retention, storage, vector_store
+from app.services import audit, retention, storage, vector_store
 from app.services.chunking import chunk_text
 from app.services.kb_retrieval import search_collection
 from app.services.tenancy import Context, get_context, get_scoped, require_access, require_item, scope, stamp_new
@@ -107,6 +107,8 @@ def list_collections(
 def create_collection(payload: CollectionCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     collection = stamp_new(ctx, KnowledgeBase(name=payload.name, client=payload.client))
     db.add(collection)
+    db.flush()
+    audit.record(db, "knowledge.created", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection.id, details={"name": collection.name})
     db.commit()
     db.refresh(collection)
     return _to_collection_out(db, collection)
@@ -139,6 +141,7 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), c
         raise HTTPException(status_code=404, detail="Collection not found")
 
     collection.deleted_at = datetime.now(timezone.utc)
+    audit.record(db, "knowledge.deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection.id, details={"name": collection.name, "to": "recycle_bin"})
     db.commit()
     return None
 
@@ -157,6 +160,7 @@ def restore_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), 
         raise HTTPException(status_code=404, detail="Collection not found in the recycle bin")
 
     collection.deleted_at = None
+    audit.record(db, "knowledge.restored", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection.id, details={"name": collection.name})
     db.commit()
     db.refresh(collection)
     return _to_collection_out(db, collection)
@@ -178,7 +182,9 @@ def purge_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ct
     if not collection or collection.deleted_at is None or collection.purged_at is not None:
         raise HTTPException(status_code=404, detail="Collection not found in the recycle bin")
 
-    if retention.keep_after_purge(db, ctx.tenant_id, retention.KIND_KB):
+    kept = retention.keep_after_purge(db, ctx.tenant_id, retention.KIND_KB)
+    name, collection_key = collection.name, collection.id
+    if kept:
         collection.purged_at = datetime.now(timezone.utc)
     else:
         try:
@@ -186,6 +192,7 @@ def purge_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ct
         except retention.RetentionDeleteFailed as exc:
             db.rollback()
             raise HTTPException(status_code=502, detail=str(exc)) from exc
+    audit.record(db, "knowledge.purged", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection_key, details={"name": name, "keptForSuperAdmin": kept, "destroyed": not kept})
     db.commit()
     return None
 
@@ -267,6 +274,10 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
             )
 
         document.status = "indexed"
+        audit.record(
+            db, "knowledge.document_uploaded", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_document", entity_id=document.id,
+            details={"fileName": filename, "knowledgeBaseId": collection_id},
+        )
         db.commit()
     except Exception as exc:
         logger.exception("KB_UPLOAD_FAILED document=%s collection=%s file=%s", document.id, collection_id, filename)
@@ -291,6 +302,10 @@ def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db), ctx: 
     except Exception:
         logger.exception("Pinecone delete failed for document %s — Postgres rows still removed", document_id)
     storage.delete_kb_document(document.storage_url, tenant_id=ctx.tenant_id)
+    audit.record(
+        db, "knowledge.document_deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_document", entity_id=document_id,
+        details={"fileName": document.filename, "knowledgeBaseId": document.collection_id},
+    )
     db.delete(document)
     db.commit()
     return None

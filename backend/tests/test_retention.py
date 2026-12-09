@@ -596,3 +596,75 @@ def test_consent_does_not_change_the_agreement_state(env):
     me = env.client.get("/api/auth/me", headers=env.admin).json()
     assert me["consent"]["accepted"] is True and me["consent"]["version"] == CONSENT_VERSION
     assert [r.action for r in _proof_rows(env)] == ["accepted"]  # no row was added
+
+
+# ---------------------------------------------------------------- the audit log (app/services/audit.py, table app_audit_log)
+@pytest.fixture()
+def audit_rows(env, monkeypatch):
+    """Switch the application audit log on, with its table on the same in-memory database, and return a reader for the rows."""
+    from app.models.app_audit_log import AppAuditLog
+    from app.services import audit
+
+    md = MetaData()
+    copy = AppAuditLog.__table__.to_metadata(md)
+    for col in copy.columns:
+        col.server_default = None
+    md.create_all(env.maker.kw["bind"], tables=[copy])
+    monkeypatch.setattr(audit, "ENABLED", True)
+    monkeypatch.setattr(audit, "_open_session", env.maker)
+
+    def read(**where):
+        with env.maker() as s:
+            stmt = select(AppAuditLog)
+            for key, value in where.items():
+                stmt = stmt.where(getattr(AppAuditLog, key) == value)
+            return s.scalars(stmt).all()
+
+    return read
+
+
+def test_a_save_writes_one_audit_row_with_before_after_and_the_consent_version(env, audit_rows):
+    assert _put(env, True, False).status_code == 200
+    (row,) = audit_rows(action="retention.changed")
+    assert (row.outcome, row.actor_email, row.tenant_id, row.entity_type) == ("success", "admin@x.com", DEFAULT_TENANT_ID, "company")
+    assert row.details["tools"] == {"from": None, "to": True} and row.details["knowledgeBase"] == {"from": None, "to": False}
+    assert row.details["turnedOn"] == ["tools"] and row.details["turnedOff"] == []
+    assert row.details["consentVersion"] == RETENTION_CONSENT_VERSION
+    assert (row.details["organisationName"], row.details["designation"]) == ("Intime IT Services", "Director")
+    assert row.route == "PUT /api/settings/retention"
+    assert audit_rows(action="api.put") == []  # the service wrote its own row, so the middleware added none
+
+
+def test_a_refused_save_leaves_no_retention_row_only_the_generic_refusal(env, audit_rows):
+    assert _put(env, True, False, consent=None).status_code == 409  # a box turned on without a consent form
+    assert audit_rows(action="retention.changed") == []
+    (row,) = audit_rows(action="api.put")
+    assert (row.outcome, row.reason) == ("failure", "http_409")
+
+
+def test_unchecking_with_confirmation_writes_a_row_for_every_item_destroyed_and_one_for_the_change(env, vectors, audit_rows):
+    _put(env, True, True)
+    tool = _tool(env, "invoice-tool", removed_at=datetime.now(timezone.utc))
+    kb = _kb(env, "contracts", purged_at=datetime.now(timezone.utc))
+    assert _put(env, False, False, confirm=True).status_code == 200
+    deleted = {r.entity_type: r for r in audit_rows(action="retention.item_deleted")}
+    assert set(deleted) == {"tool", "knowledge_base"}
+    assert deleted["tool"].entity_id == str(tool) and deleted["tool"].details == {"kind": "tools", "name": "invoice-tool"}
+    assert deleted["knowledge_base"].entity_id == str(kb) and deleted["knowledge_base"].details["name"] == "contracts"
+    changed = audit_rows(action="retention.changed")[-1]
+    assert changed.details["turnedOff"] == ["tools", "kb"] and changed.details["deletedTools"] == 1 and changed.details["deletedKnowledgeBases"] == 1
+    assert changed.details["consentVersion"] is None
+
+
+def test_a_failed_vector_delete_leaves_no_item_deleted_row_and_no_new_change_row(env, vectors, audit_rows):
+    _put(env, True, True)
+    _kb(env, "contracts", purged_at=datetime.now(timezone.utc))
+    vectors.fail = True
+    assert _put(env, True, False, confirm=True).status_code == 502
+    assert audit_rows(action="retention.item_deleted") == []
+    assert [r.details["tools"]["to"] for r in audit_rows(action="retention.changed")] == [True]  # only the first save
+
+
+def test_audit_rows_belong_to_the_company_that_made_the_change(env, audit_rows):
+    _put(env, True, False)
+    assert {r.tenant_id for r in audit_rows()} == {DEFAULT_TENANT_ID}

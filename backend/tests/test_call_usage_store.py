@@ -323,8 +323,8 @@ def test_the_migration_is_the_single_head_after_the_support_merge():
     # then the drop of the unused tenant_ai_defaults table, then the support tickets CHECK constraints, then the knowledge bases
     # recycle bin, then leads (CRM cards) and automatic follow-up, then the soft delete of tools (deleted_at, removed_at), then the
     # consents table (renamed from user_consents, with tenant_id and the retention choice).
-    assert scripts.get_heads() == ["c3d9f5b2e146"]
-    assert scripts.get_revision("c3d9f5b2e146").down_revision == "b2c8e4a1d935"
+    assert scripts.get_heads() == ["d4e0a6c3f257"]
+    assert scripts.get_revision("d4e0a6c3f257").down_revision == "c3d9f5b2e146"
     assert scripts.get_revision("a1b7d3f9c024").down_revision == "e4c9a7b1d205"
     assert scripts.get_revision("e4c9a7b1d205").down_revision == "k3f8a2c9d716"
     assert scripts.get_revision("k3f8a2c9d716").down_revision == "y9f5b1d3e847"

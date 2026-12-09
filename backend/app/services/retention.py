@@ -21,8 +21,8 @@ Consent. Turning a box ON (off or never set, to on) needs a consent: the organis
 and give consent on behalf of the organisation", and the version of the wording the person saw (RETENTION_CONSENT_VERSION). Without
 it the save is refused and nothing changes. The proof (who, which wording, from where, when) is stored per box in
 `tools_consent_proof` / `kb_consent_proof`, written by UPDATE with the flag, on the same rows. After an uncheck the proof says who
-withdrew, when and how many items were deleted. It is the LATEST proof only: the full history will come from the application audit log
-(`_audit` below is where that plugs in; today it only logs).
+withdrew, when and how many items were deleted. It is the LATEST proof only: the full history is in the application audit log
+(app/services/audit.py): one `retention.changed` row per save and one `retention.item_deleted` row per item destroyed.
 
 Turning a box from on to off deletes every item of that company that was purged and is still held. It needs `confirm=True`
 whenever there is something to delete (the screen shows the number first). Items still in the company's own recycle bin are not touched.
@@ -43,6 +43,7 @@ from sqlalchemy.orm import Session
 from app.models.knowledge import AgentKnowledgeBase, KnowledgeBase, KnowledgeDocument
 from app.models.tool import Tool
 from app.models.user import RETENTION_CONSENT_VERSION, ROLE_ADMIN, Consent, User
+from app.services import audit
 
 logger = logging.getLogger("retention")
 
@@ -191,17 +192,22 @@ def delete_knowledge_base_for_good(db: Session, collection: KnowledgeBase, tenan
     db.delete(collection)
 
 
-def _delete_all_purged(db: Session, tenant_id: uuid.UUID, kind: str) -> int:
+def _delete_all_purged(db: Session, tenant_id: uuid.UUID, kind: str, actor: User | None = None) -> int:
+    """Deletes every purged item of the kind for good. Each item gets its own audit row (retention.item_deleted) in the same
+    commit as its delete: the log can say exactly what was destroyed, by whom and when."""
     if kind == KIND_TOOLS:
         tools = db.scalars(select(Tool).where(Tool.tenant_id == tenant_id, Tool.removed_at.is_not(None))).all()
         for tool in tools:
             delete_tool_for_good(db, tool)
+            audit.record(db, "retention.item_deleted", tenant_id=tenant_id, user=actor, entity_type="tool", entity_id=tool.id, details={"kind": kind, "name": tool.name})
         db.commit()
         return len(tools)
     collections = db.scalars(select(KnowledgeBase).where(KnowledgeBase.tenant_id == tenant_id, KnowledgeBase.purged_at.is_not(None))).all()
     done = 0
     for collection in collections:
+        name = collection.name
         delete_knowledge_base_for_good(db, collection, tenant_id)
+        audit.record(db, "retention.item_deleted", tenant_id=tenant_id, user=actor, entity_type="knowledge_base", entity_id=collection.id, details={"kind": kind, "name": name})
         db.commit()  # one at a time: a row is gone only when its vectors are gone
         done += 1
     return done
@@ -219,7 +225,7 @@ def _admin_rows(db: Session, tenant_id: uuid.UUID) -> list[Consent]:
 
 
 def _audit(event: str, **fields) -> None:
-    """The one place the application audit log will plug in (planned). Today it writes the log line only."""
+    """The log line. The audit table row (app/services/audit.py) is written by set_retention itself, in the same transaction."""
     logger.info("%s %s", event, " ".join(f"{key}={value}" for key, value in fields.items()))
 
 
@@ -260,7 +266,7 @@ def set_retention(
     if not rows:
         raise RetentionNoAgreementRecord()
 
-    deleted = {kind: (_delete_all_purged(db, tenant_id, kind) if counts.get(kind) else 0) for kind in turning_off}
+    deleted = {kind: (_delete_all_purged(db, tenant_id, kind, actor) if counts.get(kind) else 0) for kind in turning_off}
 
     now = now or datetime.now(timezone.utc)
     for kind in KINDS:
@@ -279,6 +285,21 @@ def set_retention(
             setattr(row, _VALUE[kind], wanted[kind])
             setattr(row, _DATE[kind], stamp)
             setattr(row, _PROOF[kind], proof)
+    # The audit row is added last, so the company's chain lock is held for the shortest time, and it commits with the change.
+    audit.record(
+        db, "retention.changed", tenant_id=tenant_id, user=actor, entity_type="company", entity_id=tenant_id,
+        details={
+            "tools": {"from": current.tools, "to": wanted[KIND_TOOLS]},
+            "knowledgeBase": {"from": current.kb, "to": wanted[KIND_KB]},
+            "turnedOn": turning_on,
+            "turnedOff": turning_off,
+            "consentVersion": consent.version if turning_on and consent else None,
+            "organisationName": consent.organisation_name.strip() if turning_on and consent else None,
+            "designation": consent.designation.strip() if turning_on and consent else None,
+            "deletedTools": deleted.get(KIND_TOOLS, 0),
+            "deletedKnowledgeBases": deleted.get(KIND_KB, 0),
+        },
+    )
     db.commit()
 
     after = get_retention(db, tenant_id)
