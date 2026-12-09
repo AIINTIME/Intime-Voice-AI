@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { personalizationPreference, tabGroupOptions, dateFormatOptions } from "@mock/settings/settings";
 import { useLanguage, useT } from "@/lib/i18n/language-provider";
 import { languageOptions, type Locale } from "@/lib/i18n/config";
+import { RetentionCard } from "@/features/settings/components/tabs/retention-card";
 
 export function PersonalizationTab() {
   const [landing, setLanding] = useState(personalizationPreference.defaultLandingTabGroup);
@@ -158,6 +159,10 @@ export function PersonalizationTab() {
               ))}
             </div>
           </FormField>
+        </div>
+
+        <div className="lg:col-span-2">
+          <RetentionCard />
         </div>
 
         <div className="lg:col-span-2">

@@ -8,7 +8,7 @@
   * the Admin's first login meets the consent form; a User the Admin adds does not (the Admin's acceptance covers them)
   * a refused sign-up leaves nothing behind; one address cannot flood the table
 
-Runs on in-memory SQLite (the auth tables plus user_consents), like test_consent."""
+Runs on in-memory SQLite (the auth tables plus consents), like test_consent."""
 
 import os
 
@@ -26,7 +26,7 @@ from app.database import get_db  # noqa: E402
 from app.models.access import Page, SubPage, UserPageAccess  # noqa: E402
 from app.models.access import TenantPageAccess  # noqa: E402
 from app.models.tenant import TENANT_STATUS_ACTIVE, TENANT_STATUS_ONBOARDING, TENANT_STATUS_SUSPENDED, Tenant  # noqa: E402
-from app.models.user import AuthIdentity, RefreshToken, User, UserConsent  # noqa: E402
+from app.models.user import AuthIdentity, RefreshToken, User, Consent  # noqa: E402
 from app.routers import auth as auth_router  # noqa: E402
 from app.services import auth as svc  # noqa: E402
 from app.services import consent as consent_service  # noqa: E402
@@ -53,7 +53,7 @@ def _setup(monkeypatch):
 def db():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     md = MetaData()
-    for table in (Tenant.__table__, User.__table__, Page.__table__, TenantPageAccess.__table__, SubPage.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__, UserConsent.__table__):
+    for table in (Tenant.__table__, User.__table__, Page.__table__, TenantPageAccess.__table__, SubPage.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__, Consent.__table__):
         copy = table.to_metadata(md)
         for col in copy.columns:
             if col.server_default is not None:
@@ -267,7 +267,7 @@ def test_a_user_added_by_the_admin_is_not_shown_the_consent_form(client, db):
     assert after.status_code == 200
     consent = after.json()["user"]["consent"]
     assert consent["accepted"] is True and consent["coveredByOrganisation"] is True
-    assert db.scalars(select(UserConsent).where(UserConsent.user_id == db.scalar(select(User.id).where(User.email == "ravi@acme.example")))).all() == []
+    assert db.scalars(select(Consent).where(Consent.user_id == db.scalar(select(User.id).where(User.email == "ravi@acme.example")))).all() == []
 
 
 def test_the_cover_never_crosses_companies(client, db):

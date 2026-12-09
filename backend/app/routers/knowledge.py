@@ -22,7 +22,7 @@ from app.schemas.knowledge import (
     RetrievalResponse,
     RetrievedChunkOut,
 )
-from app.services import storage, vector_store
+from app.services import retention, storage, vector_store
 from app.services.chunking import chunk_text
 from app.services.kb_retrieval import search_collection
 from app.services.tenancy import Context, get_context, get_scoped, require_access, require_item, scope, stamp_new
@@ -168,15 +168,24 @@ def restore_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), 
     dependencies=[Depends(require_item(ACTION_DELETE_COLLECTION))],
 )
 def purge_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
-    """Deletes the collection from the recycle bin — the second, final layer of soft delete. The row,
-    its documents and its Pinecone vectors are still kept (nothing here touches them): a future Super
-    Admin screen is meant to be able to restore this for the user, which is out of scope here. From
-    this tenant's own side it is simply gone — it cannot list it, restore it or see it again."""
+    """Deletes the collection from the recycle bin — the second, final layer. From this tenant's own side it is simply gone: it cannot
+    list it, restore it or see it again.
+
+    What happens to the data follows the company's Knowledge base retention box (Settings > Personalization,
+    app/services/retention.py), read at this moment. On: the row, its documents and its Pinecone vectors are kept (`purged_at`), so the
+    Super Admin application can restore it. Off: all of it is deleted for real (row, documents, vectors, stored files)."""
     collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
     if not collection or collection.deleted_at is None or collection.purged_at is not None:
         raise HTTPException(status_code=404, detail="Collection not found in the recycle bin")
 
-    collection.purged_at = datetime.now(timezone.utc)
+    if retention.keep_after_purge(db, ctx.tenant_id, retention.KIND_KB):
+        collection.purged_at = datetime.now(timezone.utc)
+    else:
+        try:
+            retention.delete_knowledge_base_for_good(db, collection, ctx.tenant_id)
+        except retention.RetentionDeleteFailed as exc:
+            db.rollback()
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
     db.commit()
     return None
 

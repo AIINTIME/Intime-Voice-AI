@@ -37,6 +37,7 @@ from app.routers import (
     public_demo,
     public_v1,
     regression,
+    retention,
     scheduled_calls,
     stt,
     support_tickets,
@@ -119,6 +120,7 @@ app.include_router(campaigns.router)
 app.include_router(users.router)
 app.include_router(users.organization_router)
 app.include_router(organization_storage.router)
+app.include_router(retention.router)
 app.include_router(ai_preferences.router)
 app.include_router(do_not_call.router)
 app.include_router(leads.router)

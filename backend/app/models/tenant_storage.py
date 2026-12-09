@@ -49,7 +49,7 @@ class TenantStorageSettings(TenantMixin, Base):
 
 class TenantStorageConsent(TenantMixin, Base):
     """Append-only record that an Admin agreed (or withdrew) to keep this tenant's data on Hi & Hello managed
-    infrastructure. One row per action; the newest row is the current state. Same approach as user_consents."""
+    infrastructure. One row per action; the newest row is the current state. Same approach as the `consents` table (formerly user_consents)."""
 
     __tablename__ = "tenant_storage_consents"
     __table_args__ = (

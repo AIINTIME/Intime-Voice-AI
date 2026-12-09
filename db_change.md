@@ -547,3 +547,26 @@ No index (the lists filter inside one company, which is already indexed by `ix_t
 Originally written with parent `k3f8a2c9d716` directly (chain: `x8e4a0c2d596f`, `y9f5b1d3e847`, `k3f8a2c9d716`, `a1b7d3f9c024`). Rebased onto `e4c9a7b1d205` (section 27) while merging dev-parna into dev_subha on 2026-12-07, since dev_swapnanil's leads migration had meanwhile landed between them too. Chain now: `x8e4a0c2d596f`, `y9f5b1d3e847`, `k3f8a2c9d716`, `e4c9a7b1d205`, `a1b7d3f9c024` (single head). The new code selects both columns, so they must exist on every database that runs it; the file uses `ADD COLUMN IF NOT EXISTS` and `DROP COLUMN IF EXISTS`, so re-running it where the columns were already added by hand is safe. Applied on `voice_ai_db_develop` on 2026-12-07, with the user's approval: the `upgrade()` of the file was run in one transaction through Alembic's operations, without touching `alembic_version` (it stayed `y9f5b1d3e847` at the time). That database's `alembic_version` should be brought up to the new head (`a1b7d3f9c024`) the next time `alembic upgrade head` is run there — safe, because both this file and section 26's are idempotent. Other databases: [TO CONFIRM].
 
 Rollback: `alembic downgrade -1` drops both columns. Tools that were in Deleted tools or removed would then look Active again, so the Super Admin should handle those rows first.
+
+## 29. user_consents renamed consents; tenant_id and four retention columns (migration `b2c8e4a1d935`, from dev-parna)
+
+Status: BUILT. Applied to `voice_ai_db_develop` on 2026-12-09 with the user's approval (`alembic upgrade b2c8e4a1d935`, lock timeout 15 seconds, one transaction). Checked before: version `a1b7d3f9c024`, 4 rows, none without a tenant, no foreign keys into the table, no locks on it (4 idle application connections, about 20 hours old, left alone). Checked after: version `b2c8e4a1d935`, `user_consents` gone, `consents` has 4 rows, all with `tenant_id` matching their user, the four retention fields NULL on all rows, tenants (6), users (6) and agents (124) unchanged. Other databases: not applied. Revises `a1b7d3f9c024`. The Super Admin team confirmed (2026-12-09) that their application does not read `user_consents`.
+
+Usage. The agreement history table is renamed `consents` and now also holds the company's Retention setting (Settings > Personalization). Retention decides, for the whole company, whether a tool or knowledge base purged from the recycle bin is kept so the Super Admin application can restore it (box on) or deleted for good (box off). The agreement logic is unchanged.
+
+What a row means:
+- An agreement row (as before): one accept or withdraw by one user, append-only. The four retention fields are NULL on it until a setting is saved.
+- Retention values are written onto the newest agreement row of every Admin of the company (an UPDATE, never a new row). The company's current value of a flag is the one on the row with the newest `<flag>_updated_at`. NULL everywhere means off.
+- Super Admin restore rule: restorable when the flag is on AND `tools.removed_at` / `knowledge_bases.purged_at` is at or after `<flag>_updated_at`.
+
+Schema changes:
+- Table renamed `user_consents` to `consents`. Primary key, foreign key, check constraint (`ck_consents_action`) and index (`ix_consents_user_created`) renamed to match.
+- `tenant_id` uuid, filled with `UPDATE consents SET tenant_id = users.tenant_id FROM users WHERE users.id = consents.user_id`, then NOT NULL, FK `consents_tenant_id_fkey` to `tenants` (RESTRICT), index `ix_consents_tenant_id`.
+- `tools_consent` boolean, nullable.
+- `kb_consent` boolean, nullable.
+- `tools_consent_updated_at` timestamptz, nullable.
+- `kb_consent_updated_at` timestamptz, nullable.
+
+Facts checked read only on `voice_ai_db_develop` (2026-12-09): 4 rows in `user_consents`, every user has a tenant, nothing references the table.
+
+Idempotent: every step checks before it acts, so a second run changes nothing. Rollback: `alembic downgrade -1` drops the four columns, `tenant_id` and its index and FK, and renames the table and its objects back. Retention settings would be lost; purged rows already deleted for good cannot come back. Other databases: [TO CONFIRM].

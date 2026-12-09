@@ -234,12 +234,14 @@ def test_restore_collection_404s_once_purged():
 
 
 def test_purge_collection_sets_purged_at_but_leaves_the_row_and_its_data_alone():
+    # With the company's Knowledge base retention box on (read by keep_after_purge; its own cases are in test_retention.py).
     collection_id = uuid.uuid4()
     collection = MagicMock(id=collection_id, deleted_at=datetime.now(timezone.utc), purged_at=None)
     db = MagicMock()
     db.get.return_value = collection
 
-    assert kb.purge_collection(collection_id, db=db) is None
+    with patch.object(kb.retention, "keep_after_purge", return_value=True):
+        assert kb.purge_collection(collection_id, db=db) is None
 
     assert collection.purged_at is not None
     db.delete.assert_not_called()
