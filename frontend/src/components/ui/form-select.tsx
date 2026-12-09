@@ -142,6 +142,7 @@ export function FormSelect({
   tone = "default",
   maxPanelHeight = PANEL_MAX_H,
   leading,
+  disabled = false,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -156,6 +157,8 @@ export function FormSelect({
   maxPanelHeight?: number;
   /** Picture shown before the chosen label inside the field itself. */
   leading?: React.ReactNode;
+  /** Greyed out and not openable. */
+  disabled?: boolean;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panel = useDropdownPanel(triggerRef, options.length * (tone === "graphite" ? 32 : 40) + 12, maxPanelHeight);
@@ -242,10 +245,11 @@ export function FormSelect({
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={shown}
+        disabled={disabled}
         onClick={() => (mounted ? close() : openList())}
         onKeyDown={onKeyDown}
         className={cn(
-          "flex w-full min-w-0 items-center justify-between gap-3 text-left outline-none transition-shadow focus-visible:shadow-[0_0_0_4px_rgba(41,123,85,0.15)]",
+          "flex w-full min-w-0 items-center justify-between gap-3 text-left outline-none transition-shadow focus-visible:shadow-[0_0_0_4px_rgba(41,123,85,0.15)] disabled:cursor-not-allowed disabled:opacity-40",
           className
         )}
       >

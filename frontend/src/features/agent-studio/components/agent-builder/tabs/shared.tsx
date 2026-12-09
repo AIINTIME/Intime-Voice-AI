@@ -30,6 +30,11 @@ export function Field({
   );
 }
 
+/** Field styling shared by the plain dropdowns below (the same look as the model picker's Model field). */
+const SELECT_CLASS =
+  "h-11 rounded-xl border border-[#cfe8dc] bg-white px-4 text-[15px] font-medium leading-5 text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] aria-expanded:border-accent-violet-500";
+
+/** Dropdown for a short list of plain values. It is the app's own list (see FormSelect), not the browser's, so it matches the model pickers. */
 export function Select({
   value,
   onChange,
@@ -40,17 +45,14 @@ export function Select({
   options: string[];
 }) {
   return (
-    <select
+    <FormSelect
       value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="px-3.5 py-2.5 text-sm text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
-    >
-      {options.map((o) => (
-        <option key={o} value={o}>
-          {o}
-        </option>
-      ))}
-    </select>
+      onChange={onChange}
+      options={options.map((o) => ({ value: o, label: o }))}
+      tone="graphite"
+      maxPanelHeight={220}
+      className={SELECT_CLASS}
+    />
   );
 }
 
@@ -819,23 +821,16 @@ export function LabeledSelect<T extends string>({
   disabled?: boolean;
 }) {
   return (
-    <select
+    <FormSelect
       value={value}
-      onChange={(e) => onChange(e.target.value as T)}
+      onChange={(v) => onChange(v as T)}
+      options={options}
+      placeholder={placeholder}
       disabled={disabled}
-      className="px-3.5 py-2.5 text-sm text-ink outline-none disabled:cursor-not-allowed disabled:opacity-40 rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
-    >
-      {placeholder && (
-        <option value="" disabled>
-          {placeholder}
-        </option>
-      )}
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+      tone="graphite"
+      maxPanelHeight={220}
+      className={SELECT_CLASS}
+    />
   );
 }
 
