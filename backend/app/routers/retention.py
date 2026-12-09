@@ -8,10 +8,11 @@ app/services/retention.py."""
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.models.user import RETENTION_CONSENT_VERSION
 from app.schemas.retention import RetentionIn, RetentionOut
 from app.services import retention
 from app.services.tenancy import Context, get_context, require_admin_page, require_page
@@ -22,14 +23,24 @@ PAGE = "settings.personalization"
 router = APIRouter(prefix="/api/settings/retention", tags=["retention"], dependencies=[Depends(require_page(PAGE))])
 
 
+def _granted(proof: dict | None, on: bool, key: str) -> str | None:
+    return proof.get(key) if on and isinstance(proof, dict) and proof.get("state") == "granted" else None
+
+
 def _out(current: retention.Retention, ctx: Context) -> RetentionOut:
+    can_change = ctx.is_admin and ctx.allows(PAGE, "edit")
+    tools_on, kb_on = current.on(retention.KIND_TOOLS), current.on(retention.KIND_KB)
     return RetentionOut(
         available=True,
-        tools_consent=current.on(retention.KIND_TOOLS),
-        kb_consent=current.on(retention.KIND_KB),
+        tools_consent=tools_on,
+        kb_consent=kb_on,
         tools_consent_updated_at=current.tools_updated_at,
         kb_consent_updated_at=current.kb_updated_at,
-        can_change=ctx.is_admin and ctx.allows(PAGE, "edit"),
+        can_change=can_change,
+        tools_consent_by=_granted(current.tools_proof, tools_on, "email") if can_change else None,
+        tools_consent_version=_granted(current.tools_proof, tools_on, "version") if can_change else None,
+        kb_consent_by=_granted(current.kb_proof, kb_on, "email") if can_change else None,
+        kb_consent_version=_granted(current.kb_proof, kb_on, "version") if can_change else None,
     )
 
 
@@ -42,9 +53,24 @@ def get_retention(db: Session = Depends(get_db), ctx: Context = Depends(get_cont
 
 
 @router.put("", response_model=RetentionOut, dependencies=[Depends(require_admin_page(PAGE))])
-def put_retention(payload: RetentionIn, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+def put_retention(payload: RetentionIn, request: Request, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    consent = None
+    if payload.consent is not None:
+        consent = retention.ConsentEvidence(
+            organisation_name=payload.consent.organisation_name,
+            designation=payload.consent.designation,
+            agree=payload.consent.agree,
+            version=payload.consent.version,
+            ip=request.client.host if request.client else None,  # from the request, never from the body
+            user_agent=(request.headers.get("user-agent") or "")[:300] or None,
+        )
     try:
-        result = retention.set_retention(db, ctx.user, ctx.tenant_id, payload.tools_consent, payload.kb_consent, payload.confirm_delete)
+        result = retention.set_retention(db, ctx.user, ctx.tenant_id, payload.tools_consent, payload.kb_consent, payload.confirm_delete, consent=consent)
+    except retention.RetentionConsentRequired as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "retention_consent_required", "message": exc.reason, "kinds": exc.kinds, "version": RETENTION_CONSENT_VERSION},
+        ) from exc
     except retention.RetentionConfirmRequired as exc:
         raise HTTPException(
             status_code=409,

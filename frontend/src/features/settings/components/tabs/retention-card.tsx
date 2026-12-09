@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle } from "lucide-react";
 import { GlassCard } from "@/components/ui/glass-card";
+import { useAuth } from "@/lib/auth/auth-context";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
 import {
@@ -11,8 +11,11 @@ import {
   retentionErrorMessage,
   saveRetention,
   type RetentionConfirm,
+  type RetentionConsentForm,
   type RetentionSettings,
 } from "@/features/settings/api/retention";
+import { RetentionConfirmDialog } from "./retention-confirm-dialog";
+import { RetentionConsentDialog } from "./retention-consent-dialog";
 
 function formatDate(value: string | null): string | null {
   if (!value) return null;
@@ -24,9 +27,13 @@ function formatDate(value: string | null): string | null {
  * Settings > Personalization > Retention. Two boxes for the WHOLE company (not this person): may the platform's Super Admin restore the
  * company's tools and knowledge bases after the company has deleted them from its own recycle bin? Checked: yes, from the moment it is
  * saved. Unchecked: a deletion from the recycle bin is final. Unchecking deletes what the platform is still holding, after a warning.
+ *
+ * Save flow: a box turned ON opens the consent form (retention-consent-dialog) first; the server stores who agreed. A box turned OFF with
+ * purged items still held makes the server answer 409 with the counts, which opens the delete warning (retention-confirm-dialog).
  */
 export function RetentionCard() {
   const t = useT();
+  const { user } = useAuth();
   const [saved, setSaved] = useState<RetentionSettings | null>(null);
   const [tools, setTools] = useState(false);
   const [kb, setKb] = useState(false);
@@ -34,6 +41,8 @@ export function RetentionCard() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [confirm, setConfirm] = useState<RetentionConfirm | null>(null);
+  const [consentOpen, setConsentOpen] = useState(false);
+  const [consent, setConsent] = useState<RetentionConsentForm | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,37 +64,51 @@ export function RetentionCard() {
 
   const editable = !!saved && saved.available && saved.canChange && !busy;
   const changed = !!saved && (tools !== saved.toolsConsent || kb !== saved.kbConsent);
+  // A box going from off to on needs the consent form.
+  const turningOn = !!saved && ((tools && !saved.toolsConsent) || (kb && !saved.kbConsent));
 
-  const submit = async (confirmDelete: boolean) => {
+  const submit = async (confirmDelete: boolean, form: RetentionConsentForm | null = consent) => {
     setBusy(true);
     setError(null);
     setDone(false);
     try {
-      const next = await saveRetention({ toolsConsent: tools, kbConsent: kb, confirmDelete });
+      const next = await saveRetention({ toolsConsent: tools, kbConsent: kb, confirmDelete, ...(turningOn && form ? { consent: form } : {}) });
       setSaved(next);
       setTools(next.toolsConsent);
       setKb(next.kbConsent);
       setConfirm(null);
+      setConsentOpen(false);
+      setConsent(null);
       setDone(true);
       setTimeout(() => setDone(false), 2500);
     } catch (e) {
       const needed = readConfirmRequired(e);
-      if (needed) setConfirm(needed);
-      else setError(retentionErrorMessage(e, t("settings.retention.saveError", "The retention setting could not be saved.")));
+      if (needed) {
+        setConsentOpen(false);
+        setConfirm(needed);
+      } else setError(retentionErrorMessage(e, t("settings.retention.saveError", "The retention setting could not be saved.")));
     } finally {
       setBusy(false);
     }
   };
 
+  const onSave = () => {
+    if (turningOn) setConsentOpen(true);
+    else void submit(false);
+  };
+
   const cancelConfirm = () => {
     setConfirm(null);
+    setConsentOpen(false);
+    setConsent(null);
+    setError(null);
     if (saved) {
       setTools(saved.toolsConsent);
       setKb(saved.kbConsent);
     }
   };
 
-  const box = (id: string, checked: boolean, onChange: (v: boolean) => void, title: string, hint: string, since: string | null) => (
+  const box = (id: string, checked: boolean, onChange: (v: boolean) => void, title: string, hint: string, since: string | null, by: string | null | undefined) => (
     <label htmlFor={id} className={cn("flex items-start gap-3 rounded-xl bg-base p-3 shadow-neu-raised-sm", editable ? "cursor-pointer" : "cursor-default opacity-80")}>
       <input
         id={id}
@@ -101,6 +124,7 @@ export function RetentionCard() {
         {since && checked && (
           <span className="mt-1 block text-[11px] text-ink-muted/80">
             {t("settings.retention.since", "On since")} {since}
+            {by ? ` · ${t("settings.retention.consentBy", "Consent given by")} ${by}` : ""}
           </span>
         )}
       </span>
@@ -135,7 +159,8 @@ export function RetentionCard() {
           setTools,
           t("settings.retention.tools", "Tools retention"),
           t("settings.retention.toolsHint", "Checked: a tool you delete from Deleted tools can be restored by the Super Admin. Unchecked: it is deleted for good."),
-          saved?.toolsConsent ? formatDate(saved.toolsConsentUpdatedAt) : null
+          saved?.toolsConsent ? formatDate(saved.toolsConsentUpdatedAt) : null,
+          saved?.toolsConsent ? saved.toolsConsentBy : null
         )}
         {box(
           "retention-kb",
@@ -143,7 +168,8 @@ export function RetentionCard() {
           setKb,
           t("settings.retention.kb", "Knowledge base retention"),
           t("settings.retention.kbHint", "Checked: a knowledge base you delete from its recycle bin can be restored by the Super Admin. Unchecked: it is deleted for good, with its documents."),
-          saved?.kbConsent ? formatDate(saved.kbConsentUpdatedAt) : null
+          saved?.kbConsent ? formatDate(saved.kbConsentUpdatedAt) : null,
+          saved?.kbConsent ? saved.kbConsentBy : null
         )}
       </div>
 
@@ -154,55 +180,34 @@ export function RetentionCard() {
         )}
       </p>
 
-      {confirm && (
-        <div className="mt-3 rounded-xl border border-status-danger/40 bg-status-danger/5 p-3" role="alert">
-          <p className="flex items-center gap-2 text-sm font-semibold text-status-danger">
-            <AlertTriangle size={15} aria-hidden /> {t("settings.retention.warningTitle", "This deletes data for good")}
-          </p>
-          <p className="mt-1 text-xs text-ink">
-            {t("settings.retention.warningBody", "Unchecking removes what the platform is still holding for you. It cannot be undone:")}
-          </p>
-          <ul className="mt-1 list-disc pl-5 text-xs text-ink">
-            {confirm.toolsToDelete > 0 && (
-              <li>
-                {confirm.toolsToDelete} {t("settings.retention.warningTools", "deleted tool(s)")}
-              </li>
-            )}
-            {confirm.kbToDelete > 0 && (
-              <li>
-                {confirm.kbToDelete} {t("settings.retention.warningKb", "deleted knowledge base(s), with their documents")}
-              </li>
-            )}
-          </ul>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              onClick={() => submit(true)}
-              disabled={busy}
-              className="rounded-xl bg-status-danger px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm disabled:opacity-60 max-sm:min-h-10"
-            >
-              {t("settings.retention.confirm", "Delete and save")}
-            </button>
-            <button
-              onClick={cancelConfirm}
-              disabled={busy}
-              className="rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm hover:text-ink disabled:opacity-60 max-sm:min-h-10"
-            >
-              {t("common.cancel", "Cancel")}
-            </button>
-          </div>
-        </div>
+      {consentOpen && (
+        <RetentionConsentDialog
+          tools={tools && !saved?.toolsConsent}
+          kb={kb && !saved?.kbConsent}
+          email={user?.email ?? ""}
+          defaultOrganisation={user?.consent?.organisationName ?? user?.tenant?.name ?? ""}
+          defaultDesignation={user?.consent?.designation ?? ""}
+          busy={busy}
+          error={error}
+          onCancel={cancelConfirm}
+          onAccept={(form) => {
+            setConsent(form);
+            void submit(false, form);
+          }}
+        />
       )}
+      {confirm && <RetentionConfirmDialog counts={confirm} busy={busy} error={error} onCancel={cancelConfirm} onConfirm={() => void submit(true)} />}
 
-      {error && (
+      {error && !consentOpen && !confirm && (
         <p className="mt-3 text-xs text-status-danger" role="alert">
           {error}
         </p>
       )}
 
-      {!confirm && (
+      {!confirm && !consentOpen && (
         <div className="mt-3">
           <button
-            onClick={() => submit(false)}
+            onClick={onSave}
             disabled={!editable || !changed}
             className="rounded-xl bg-gradient-settings px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-10"
           >

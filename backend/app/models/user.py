@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, func, text
+from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -121,6 +121,9 @@ class PasswordResetToken(Base):
 # The agreement every signed-in person has to accept before using the app ("Corporate / Business User Consent &
 # Declaration"). Bump CONSENT_VERSION when its text changes materially: everyone is then asked to accept again.
 CONSENT_VERSION = "2026-11-07"
+# The text of the Retention consent form (Settings > Personalization): "I authorise the Super Admin to keep and restore what we delete
+# from the recycle bin". Bump it when that text changes; the server refuses a consent given on an older text.
+RETENTION_CONSENT_VERSION = "2026-12-09"
 CONSENT_ACCEPTED = "accepted"
 CONSENT_WITHDRAWN = "withdrawn"
 
@@ -163,3 +166,8 @@ class Consent(TenantMixin, Base):
     kb_consent: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     tools_consent_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     kb_consent_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The proof of who gave or withdrew each box's consent: {"state": "granted", "at", "email", "userId", "organisationName",
+    # "designation", "version", "ip", "userAgent"} or {"state": "revoked", "at", "email", "userId", "itemsDeleted"}. Latest only:
+    # the history will come from the application audit log. NULL until a box is saved. Written with the flag, same rows.
+    tools_consent_proof: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    kb_consent_proof: Mapped[dict | None] = mapped_column(JSON, nullable=True)

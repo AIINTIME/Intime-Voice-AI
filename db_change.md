@@ -570,3 +570,20 @@ Schema changes:
 Facts checked read only on `voice_ai_db_develop` (2026-12-09): 4 rows in `user_consents`, every user has a tenant, nothing references the table.
 
 Idempotent: every step checks before it acts, so a second run changes nothing. Rollback: `alembic downgrade -1` drops the four columns, `tenant_id` and its index and FK, and renames the table and its objects back. Retention settings would be lost; purged rows already deleted for good cannot come back. Other databases: [TO CONFIRM].
+
+## 30. consents.tools_consent_proof and consents.kb_consent_proof (migration `c3d9f5b2e146`, from dev-parna)
+
+Status: BUILT. Applied to `voice_ai_db_develop` on 2026-12-09 with the user's approval (`alembic upgrade c3d9f5b2e146`, lock timeout 15 seconds, one transaction). Checked before: version `b2c8e4a1d935`, no proof columns, 4 consent rows. Checked after: version `c3d9f5b2e146`, both columns present (json, nullable), 4 rows, no proof values set, retention values unchanged, tenants (6), users (6) and agents (124) unchanged. Other databases: not applied. Revises `b2c8e4a1d935` (section 29).
+
+Usage. The proof of who gave or withdrew each Retention box's consent (Settings > Personalization). Written together with the flag, by UPDATE onto the same rows (the newest consent row of every Admin of the company), never as a new row, so the agreement logic is untouched. Latest proof per box only. The full history will come from the application audit log, to be built.
+
+What a value means (json, NULL until a box is saved):
+- Granted: `{"state": "granted", "at", "email", "userId", "organisationName", "designation", "version", "ip", "userAgent"}`. `version` is the wording of the consent form (`RETENTION_CONSENT_VERSION`). `ip` and `userAgent` are taken from the request.
+- Revoked (after an uncheck): `{"state": "revoked", "at", "email", "userId", "itemsDeleted"}`.
+- NULL: never set, or the first explicit "off" (no consent was given).
+
+Schema:
+- `consents.tools_consent_proof` json, nullable, no default.
+- `consents.kb_consent_proof` json, nullable, no default.
+
+Idempotent (`ADD COLUMN IF NOT EXISTS`, `DROP COLUMN IF EXISTS`). Code deployed before this migration: the Retention card shows "not available" and a purge keeps the row, because the retention read fails safely. Rollback: `alembic downgrade -1` drops both columns; the proof saved meanwhile is lost with them.

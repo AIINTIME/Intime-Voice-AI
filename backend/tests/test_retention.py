@@ -23,7 +23,7 @@ from sqlalchemy import MetaData, select
 from app.models.knowledge import AgentKnowledgeBase, KnowledgeBase, KnowledgeDocument
 from app.models.tenant import DEFAULT_TENANT_ID, Tenant
 from app.models.tool import Tool
-from app.models.user import CONSENT_VERSION, Consent, User
+from app.models.user import CONSENT_VERSION, RETENTION_CONSENT_VERSION, Consent, User
 from app.services import auth as svc
 from app.services import consent as consent_service
 from app.services import retention
@@ -74,8 +74,19 @@ def _second_admin(env, name="boss"):
     return {"Authorization": f"Bearer {token}"}
 
 
-def _put(env, tools, kb, confirm=False, headers=None):
-    return env.client.put(URL, json={"toolsConsent": tools, "kbConsent": kb, "confirmDelete": confirm}, headers=headers or env.admin)
+def _form(**over):
+    """The consent form a person fills in when turning a box on."""
+    form = {"organisationName": "Intime IT Services", "designation": "Director", "agree": True, "version": RETENTION_CONSENT_VERSION}
+    form.update(over)
+    return form
+
+
+def _put(env, tools, kb, confirm=False, headers=None, consent="form"):
+    """A save. By default it carries a valid consent form (needed only when a box is turned on); consent=None sends none."""
+    body = {"toolsConsent": tools, "kbConsent": kb, "confirmDelete": confirm}
+    if consent is not None:
+        body["consent"] = _form() if consent == "form" else consent
+    return env.client.put(URL, json=body, headers=headers or env.admin)
 
 
 def _get(env, headers=None):
@@ -146,7 +157,8 @@ def vectors(monkeypatch):
 # ---------------------------------------------------------------- reading and saving the choice
 def test_nothing_set_means_both_boxes_are_off_and_an_admin_can_change_them(env):
     body = _get(env).json()
-    assert body == {"available": True, "toolsConsent": False, "kbConsent": False, "toolsConsentUpdatedAt": None, "kbConsentUpdatedAt": None, "canChange": True}
+    assert body == {"available": True, "toolsConsent": False, "kbConsent": False, "toolsConsentUpdatedAt": None, "kbConsentUpdatedAt": None, "canChange": True,
+                    "toolsConsentBy": None, "toolsConsentVersion": None, "kbConsentBy": None, "kbConsentVersion": None}
 
 
 def test_the_new_columns_are_null_on_the_agreement_row_until_something_is_saved(env):
@@ -436,9 +448,151 @@ def test_the_service_names_the_company_itself_so_it_is_safe_on_an_unguarded_sess
     own_tool = _tool(env, removed_at=datetime.now(timezone.utc))
     with env.maker() as s:  # a plain session: nothing bound to a company
         admin = s.scalar(select(User).where(User.email == "admin@x.com"))
-        retention.set_retention(s, admin, DEFAULT_TENANT_ID, True, True)  # turn both on
+        retention.set_retention(s, admin, DEFAULT_TENANT_ID, True, True, consent=retention.ConsentEvidence("Intime", "Director", True, RETENTION_CONSENT_VERSION))  # turn both on
         assert retention.count_purged(s, DEFAULT_TENANT_ID, retention.KIND_TOOLS) == 1
         result = retention.set_retention(s, admin, DEFAULT_TENANT_ID, False, False, confirm=True)
         assert (result.deleted_tools, result.deleted_kb) == (1, 0)
     assert _count(env, Tool, id=own_tool) == 0
     assert _count(env, Tool, id=other_tool) == 1 and _count(env, KnowledgeBase, id=other_kb) == 1
+
+
+# ---------------------------------------------------------------- the consent form: who agreed, and the proof kept
+def _proof_rows(env):
+    with env.maker() as s:
+        return s.scalars(select(Consent).order_by(Consent.created_at)).all()
+
+
+def test_turning_a_box_on_needs_the_consent_and_nothing_is_saved_without_it(env):
+    r = _put(env, True, False, consent=None)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "retention_consent_required"
+    assert r.json()["detail"]["kinds"] == ["tools"] and r.json()["detail"]["version"] == RETENTION_CONSENT_VERSION
+    body = _get(env).json()
+    assert body["toolsConsent"] is False and body["toolsConsentUpdatedAt"] is None
+    row = _proof_rows(env)[0]
+    assert (row.tools_consent, row.tools_consent_proof, row.kb_consent_proof) == (None, None, None)
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        {"agree": False},
+        {"organisationName": ""},
+        {"organisationName": " a "},
+        {"designation": ""},
+        {"version": "1999-01-01"},
+        {"version": ""},
+    ],
+)
+def test_an_incomplete_or_stale_consent_is_refused_and_nothing_is_saved(env, form):
+    r = _put(env, True, True, consent=_form(**form))
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "retention_consent_required"
+    assert sorted(r.json()["detail"]["kinds"]) == ["kb", "tools"]
+    assert _get(env).json()["toolsConsent"] is False
+    assert _proof_rows(env)[0].tools_consent_proof is None
+
+
+def test_a_valid_consent_stores_who_what_wording_and_where_for_the_box_turned_on(env):
+    r = env.client.put(URL, json={"toolsConsent": True, "kbConsent": False, "consent": _form()}, headers={**env.admin, "user-agent": "TestBrowser/1.0"})
+    assert r.status_code == 200
+    row = _proof_rows(env)[0]
+    proof = row.tools_consent_proof
+    assert proof["state"] == "granted" and proof["email"] == "admin@x.com" and proof["version"] == RETENTION_CONSENT_VERSION
+    assert proof["organisationName"] == "Intime IT Services" and proof["designation"] == "Director"
+    assert proof["userAgent"] == "TestBrowser/1.0" and "ip" in proof and proof["at"]
+    assert row.kb_consent_proof is None  # the box that was not turned on gets no proof
+    assert row.kb_consent is False
+
+
+def test_the_ip_and_browser_come_from_the_request_not_from_the_body(env):
+    body = {"toolsConsent": True, "kbConsent": False, "consent": {**_form(), "ip": "6.6.6.6", "userAgent": "Forged"}}
+    assert env.client.put(URL, json=body, headers={**env.admin, "user-agent": "Real/2"}).status_code == 200
+    proof = _proof_rows(env)[0].tools_consent_proof
+    assert proof["userAgent"] == "Real/2" and proof["ip"] != "6.6.6.6"
+
+
+def test_each_box_keeps_its_own_proof(env):
+    _put(env, True, False)
+    first = _proof_rows(env)[0].tools_consent_proof
+    _put(env, True, True, consent=_form(designation="Founder"))
+    row = _proof_rows(env)[0]
+    assert row.tools_consent_proof == first  # unchanged box: its proof is not touched
+    assert row.kb_consent_proof["designation"] == "Founder" and row.kb_consent_proof["state"] == "granted"
+
+
+def test_saving_the_same_value_again_needs_no_consent_and_keeps_the_proof(env):
+    _put(env, True, True)
+    before = _proof_rows(env)[0].tools_consent_proof
+    assert _put(env, True, True, consent=None).status_code == 200
+    assert _proof_rows(env)[0].tools_consent_proof == before
+
+
+def test_unchecking_needs_no_consent_and_the_proof_says_who_withdrew_and_how_many_were_deleted(env, vectors):
+    _put(env, True, True)
+    _tool(env, removed_at=datetime.now(timezone.utc))
+    _tool(env, name="t2", removed_at=datetime.now(timezone.utc))
+    r = _put(env, False, True, confirm=True, consent=None)
+    assert r.status_code == 200
+    row = _proof_rows(env)[0]
+    assert row.tools_consent_proof["state"] == "revoked" and row.tools_consent_proof["itemsDeleted"] == 2
+    assert row.tools_consent_proof["email"] == "admin@x.com"
+    assert row.kb_consent_proof["state"] == "granted"
+
+
+def test_turning_a_box_on_again_after_unchecking_needs_a_fresh_consent(env):
+    _put(env, True, False)
+    _put(env, False, False)
+    assert _put(env, True, False, consent=None).status_code == 409
+    assert _put(env, True, False).status_code == 200
+    assert _proof_rows(env)[0].tools_consent_proof["state"] == "granted"
+
+
+def test_the_first_explicit_off_needs_no_consent_and_records_no_proof(env):
+    assert _put(env, False, False, consent=None).status_code == 200
+    row = _proof_rows(env)[0]
+    assert (row.tools_consent, row.tools_consent_proof, row.kb_consent_proof) == (False, None, None)
+
+
+def test_the_proof_is_written_on_every_admins_newest_row(env):
+    boss = _second_admin(env)
+    _put(env, True, False)
+    rows = _proof_rows(env)
+    assert len(rows) == 2 and all(r.tools_consent_proof and r.tools_consent_proof["state"] == "granted" for r in rows)
+    with env.maker() as s:  # the Admin who gave it is removed: the proof survives on the other row
+        s.delete(s.scalar(select(User).where(User.email == "admin@x.com")))
+        s.commit()
+    assert _get(env, headers=boss).json()["toolsConsentBy"] == "admin@x.com"
+
+
+def test_an_admin_sees_who_gave_the_consent_but_never_the_ip_or_browser(env):
+    _put(env, True, False)
+    body = _get(env).json()
+    assert body["toolsConsentBy"] == "admin@x.com" and body["toolsConsentVersion"] == RETENTION_CONSENT_VERSION
+    assert body["kbConsentBy"] is None  # that box is off
+    text = _get(env).text.lower()
+    assert "ip" not in body and "useragent" not in text and "testclient" not in text
+
+
+def test_the_proof_is_not_shown_to_a_user_who_can_only_read_the_card(env):
+    _put(env, True, True)
+    user = env.person("ann", {"settings.personalization": "view"})
+    body = _get(env, user).json()
+    assert body["toolsConsent"] is True  # the choice itself is visible
+    assert body["toolsConsentBy"] is None and body["kbConsentBy"] is None and "admin@x.com" not in _get(env, user).text
+
+
+def test_another_company_does_not_inherit_the_proof(env):
+    _put(env, True, True)
+    with env.maker() as s:
+        s.add(Tenant(id=OTHER_TENANT, name="Other", slug="other", status="active"))
+        s.flush()
+        s.add(Consent(id=uuid.uuid4(), user_id=_user_id(env, "admin@x.com"), tenant_id=OTHER_TENANT, version=CONSENT_VERSION, action="accepted", email="o@x.com"))
+        s.commit()
+        other = retention.get_retention(s, OTHER_TENANT)
+    assert (other.tools, other.tools_proof, other.kb_proof) == (None, None, None)
+
+
+def test_consent_does_not_change_the_agreement_state(env):
+    _put(env, True, True)
+    me = env.client.get("/api/auth/me", headers=env.admin).json()
+    assert me["consent"]["accepted"] is True and me["consent"]["version"] == CONSENT_VERSION
+    assert [r.action for r in _proof_rows(env)] == ["accepted"]  # no row was added
