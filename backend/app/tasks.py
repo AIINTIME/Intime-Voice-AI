@@ -45,3 +45,18 @@ def process_integration_delivery(delivery_id: str) -> None:
 @celery_app.task(name="app.tasks.purge_old_integration_deliveries")
 def purge_old_integration_deliveries() -> None:
     _purge_old()
+
+
+@celery_app.task(name="app.tasks.ensure_tenant_attachment_folders")
+def ensure_tenant_attachment_folders() -> None:
+    """Creates the ticket attachment folders of any tenant that has none (new tenants, whichever app created them)."""
+    from app.database import SessionLocal
+    from app.services import tenant_folders
+
+    db = SessionLocal()
+    try:
+        tenant_folders.reconcile(db)
+    except Exception:
+        logger.error("TENANT_FOLDER_RECONCILE_CRASHED", exc_info=True)
+    finally:
+        db.close()

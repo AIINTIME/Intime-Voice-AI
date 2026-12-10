@@ -96,6 +96,58 @@ def ticket_attachment_object_key(ticket_id: uuid.UUID, attachment_id: uuid.UUID,
     return f"{folder}/{ticket_id}/{attachment_id}_{safe_name}"
 
 
+def ticket_attachment_tree_key(tenant_id: uuid.UUID, category: str, file_name: str) -> str:
+    """`<prefix>/<tenant_id>/images|files/HH-0004_image1.jpeg`. `file_name` is built by support_tickets.tree_file_name, so the key
+    holds no user text. The Super Admin app accepts only this shape (and checks the tenant in it against the row's tenant)."""
+    if category not in ("images", "files"):
+        raise ValueError(f"Unknown attachment category '{category}'")
+    return f"{settings.s3_ticket_attachments_prefix}/{tenant_id}/{category}/{file_name}"
+
+
+def tenant_folder_markers(tenant_id: uuid.UUID) -> list[str]:
+    """The two empty 'folder' objects that make a tenant's folders visible in the S3 console. S3 has no real folders:
+    uploads work without them, they only exist so the structure is there before the tenant's first ticket."""
+    base = f"{settings.s3_ticket_attachments_prefix}/{tenant_id}"
+    return [f"{base}/images/", f"{base}/files/"]
+
+
+def _is_missing(error) -> bool:
+    code = str(getattr(error, "response", {}).get("Error", {}).get("Code", ""))
+    return code in ("404", "NoSuchKey", "NotFound")
+
+
+def ensure_tenant_folders(tenant_id: uuid.UUID, client=None) -> int:
+    """Creates whichever of the tenant's two folder markers is missing. Safe to repeat. Returns how many it created.
+    Returns 0 when S3 is not configured. Raises on a real S3 error: callers decide whether that matters."""
+    if not is_configured():
+        return 0
+    from botocore.exceptions import ClientError
+
+    client = client or _client()
+    created = 0
+    for key in tenant_folder_markers(tenant_id):
+        try:
+            client.head_object(Bucket=settings.s3_bucket, Key=key)
+            continue
+        except ClientError as e:
+            if not _is_missing(e):
+                raise
+        client.put_object(Bucket=settings.s3_bucket, Key=key, Body=b"")
+        created += 1
+    return created
+
+
+def list_tenant_folder_ids(client=None) -> set[str]:
+    """Names of the tenant folders that already exist under the ticket attachments prefix (one paginated list call)."""
+    client = client or _client()
+    prefix = f"{settings.s3_ticket_attachments_prefix}/"
+    found: set[str] = set()
+    for page in client.get_paginator("list_objects_v2").paginate(Bucket=settings.s3_bucket, Prefix=prefix, Delimiter="/"):
+        for cp in page.get("CommonPrefixes", []):
+            found.add(cp["Prefix"][len(prefix):].rstrip("/"))
+    return found
+
+
 def upload_ticket_attachment(object_key: str, data: bytes) -> None:
     """Raises on failure — the ticket upload route turns that into an error for the user."""
     _client().put_object(Bucket=settings.s3_bucket, Key=object_key, Body=data)
