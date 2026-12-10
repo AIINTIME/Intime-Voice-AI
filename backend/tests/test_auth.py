@@ -223,6 +223,92 @@ def test_change_password(client):
     assert client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "brand new pass"}).status_code == 200
 
 
+# ---------- Firebase mirroring (app/services/firebase_auth.py) ----------
+# Firebase is reached over plain REST with an API key; _no_real_firebase in conftest.py disables it by
+# default (settings.firebase_api_key = None), so these tests stub the firebase_auth module's functions
+# directly rather than relying on that off switch, to exercise the mirrored/fallback behaviour itself.
+
+from app.services import firebase_auth  # noqa: E402
+
+
+def test_login_mirrors_a_not_yet_linked_user_into_firebase_once(client, db, monkeypatch):
+    calls = []
+    monkeypatch.setattr(firebase_auth, "sign_up", lambda email, password: (calls.append((email, password)), {"localId": "fb-uid-1"})[1])
+    _register(client)
+    assert calls == [("ann@example.com", "correct horse")]
+    identity = db.scalar(select(AuthIdentity).where(AuthIdentity.provider == "firebase"))
+    assert identity is not None and identity.provider_subject == "fb-uid-1" and identity.email == "ann@example.com"
+
+    # a second login must not try to mirror again — the user is already linked
+    client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "ann@example.com", "password": "correct horse"})
+    assert len(calls) == 1
+
+
+def test_mirroring_failure_never_blocks_a_login_that_already_succeeded_locally(client, monkeypatch):
+    def _boom(email, password):
+        raise firebase_auth.FirebaseUnavailable("down")
+
+    monkeypatch.setattr(firebase_auth, "sign_up", _boom)
+    assert _register(client).status_code == 200
+
+
+def test_login_is_verified_against_firebase_once_linked(client, db, monkeypatch):
+    svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email="m@x.com", name="M", password="correct horse")
+    user = db.scalar(select(User).where(User.email == "m@x.com"))
+    db.add(AuthIdentity(user_id=user.id, provider="firebase", provider_subject="fb-uid-2", email="m@x.com"))
+    db.commit()
+
+    monkeypatch.setattr(firebase_auth, "sign_in_with_password", lambda email, password: {"localId": "fb-uid-2", "idToken": "tok"})
+    # Firebase accepts even though the LOCAL hash would not — proves Firebase, not the local hash, gates a linked account.
+    ok = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "m@x.com", "password": "whatever firebase says is fine"})
+    assert ok.status_code == 200
+
+
+def test_login_falls_back_to_local_hash_when_firebase_rejects_or_is_unreachable(client, db, monkeypatch):
+    svc.create_password_user(db, tenant_id=DEFAULT_TENANT_ID, email="n@x.com", name="N", password="correct horse")
+    user = db.scalar(select(User).where(User.email == "n@x.com"))
+    db.add(AuthIdentity(user_id=user.id, provider="firebase", provider_subject="fb-uid-3", email="n@x.com"))
+    db.commit()
+
+    # Firebase explicitly rejects (e.g. a forgot-password flow changed the LOCAL hash only, since this
+    # backend holds no Firebase service-account key to force that change into Firebase) — local still works.
+    monkeypatch.setattr(firebase_auth, "sign_in_with_password", lambda email, password: (_ for _ in ()).throw(firebase_auth.FirebaseAuthError("INVALID_PASSWORD")))
+    ok = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "n@x.com", "password": "correct horse"})
+    assert ok.status_code == 200
+
+    # and a wrong password is still refused, not silently accepted just because Firebase errored
+    bad = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "n@x.com", "password": "nope nope nope"})
+    assert bad.status_code == 401
+
+    # Firebase unreachable (not a rejection) falls back the same way
+    monkeypatch.setattr(firebase_auth, "sign_in_with_password", lambda email, password: (_ for _ in ()).throw(firebase_auth.FirebaseUnavailable("timeout")))
+    ok2 = client.post("/api/auth/login", json={"tenant": "intime-it-services", "email": "n@x.com", "password": "correct horse"})
+    assert ok2.status_code == 200
+
+
+def test_change_password_syncs_firebase_when_linked_but_never_blocks_on_failure(client, db, monkeypatch):
+    body = _register(client).json()
+    user = db.scalar(select(User).where(User.email == "ann@example.com"))
+    db.add(AuthIdentity(user_id=user.id, provider="firebase", provider_subject="fb-uid-4", email="ann@example.com"))
+    db.commit()
+
+    sign_in_calls, update_calls = [], []
+    monkeypatch.setattr(firebase_auth, "sign_in_with_password", lambda email, password: (sign_in_calls.append((email, password)), {"idToken": "tok"})[1])
+    monkeypatch.setattr(firebase_auth, "update_password", lambda id_token, new_password: update_calls.append((id_token, new_password)))
+    auth = {"Authorization": f"Bearer {body['accessToken']}"}
+    ok = client.post("/api/auth/change-password", headers=auth, json={"currentPassword": "correct horse", "newPassword": "brand new pass"})
+    assert ok.status_code == 200
+    assert sign_in_calls == [("ann@example.com", "correct horse")]
+    assert update_calls == [("tok", "brand new pass")]
+
+    # a Firebase-side failure must not undo the (already-applied) local password change
+    body2 = ok.json()
+    monkeypatch.setattr(firebase_auth, "sign_in_with_password", lambda email, password: (_ for _ in ()).throw(firebase_auth.FirebaseUnavailable("down")))
+    auth2 = {"Authorization": f"Bearer {body2['accessToken']}"}
+    ok2 = client.post("/api/auth/change-password", headers=auth2, json={"currentPassword": "brand new pass", "newPassword": "another new pass"})
+    assert ok2.status_code == 200
+
+
 # ---------- forced password change for an Admin's first login ----------
 # The Super Admin assigns an Admin's first password over email; there is no column for it, so "never
 # completed a login" (last_login_at IS NULL) is reused as the signal. See services/auth.py::requires_password_change.

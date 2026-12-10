@@ -25,6 +25,19 @@ def _no_real_email(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_firebase(monkeypatch):
+    """app/services/firebase_auth.py talks to Firebase's real Identity Toolkit REST API, and
+    backend/.env (loaded by Settings' own env_file=".env") carries a real FIREBASE_API_KEY for local
+    dev — without this, any test that logs in or changes a password would make a real outbound network
+    call (and could create real accounts in the real Firebase project). Forced off by default here,
+    same pattern as _no_real_email above; firebase_auth.configured() then returns False and every call
+    raises FirebaseUnavailable, which app/services/auth.py already treats as fall-back-to-local-hash."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "firebase_api_key", None)
+
+
+@pytest.fixture(autouse=True)
 def _audit_log_off_by_default(monkeypatch):
     """The application audit log (app/services/audit.py) writes to `app_audit_log`, a PostgreSQL table with triggers. The unit tests run on
     SQLite tables built by each test, which do not have it, so writing is switched off for them. tests/test_audit_log.py switches it on
