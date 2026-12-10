@@ -1,13 +1,13 @@
 """The audit entry for a refused change (ISO 27001): who tried what, where, when.
 
-One row in `api_audit_log` (the table the Developers > Audit Logs tab already reads), with actor_type "user":
-  tenant     the company (stamped by the session guard, app/tenant_guard.py)
-  actor_id   the person's id (an opaque id, no name, email or phone)
-  actor_label  the role only ("admin" or "user")
-  action     the key that refused it, for example agent_studio.agents.action.new_agent
-  detail     the stable code and the route, for example "access_view_only DELETE /api/agents/{agent_id}"
-  ts         the time (database default)
-No request body, no token, no IP address, no ids from the URL (the route is the template, not the real path).
+One row in `app_audit_log` (app/services/audit.py; the Account > Audit Logs screen reads it), action `access.denied`, outcome `refused`:
+  tenant     the company
+  actor      the person (id, email, role), from the login
+  reason     the stable code, for example access_view_only
+  entity     the key that refused it, for example agent_studio.agents.action.new_agent
+  route      the method and the route template, never the real path (which holds ids)
+  IP         the network only (the last part is masked), the browser and the request id
+No request body and no token. Until 2026-12-10 this wrote to `api_audit_log` (the Developers > Audit Logs tab); that table is now frozen.
 
 What is written (OWASP logging guidance: record access control failures, and keep the log usable):
   a refused change (POST, PUT, PATCH, DELETE)   always one row
@@ -47,7 +47,7 @@ def _read_row_due(actor: str, key: str, route: str) -> bool:
 
 
 def record_denied(ctx, key: str, code: str) -> None:
-    """Add one 'denied' row and commit it. `ctx` is the tenancy Context of the request; a context without a database session
+    """Write one 'access.denied' row. `ctx` is the tenancy Context of the request; a context without a database session
     (some unit tests build one by hand) records nothing."""
     db = getattr(ctx, "db", None)
     if db is None:
@@ -56,29 +56,10 @@ def record_denied(ctx, key: str, code: str) -> None:
     method = route.split(" ", 1)[0].upper()
     if method in _READ_METHODS and not _read_row_due(str(ctx.user.id), key, route):
         return
-    # The application audit log (app_audit_log, hash-chained): its own session, so it never touches the request's transaction.
+    # One row in the application audit log (app_audit_log, hash chained), in its own session and commit: it never touches the request's
+    # transaction, and a problem with it never changes the 403. The company, the person, the route template, the IP (masked), the
+    # browser and the request id come from the login and the request itself.
     audit.record_separately(
         "access.denied", tenant_id=getattr(ctx.tenant, "id", None), user=ctx.user, outcome="refused", reason=code,
         entity_type="access_item", entity_id=key, details={"key": key, "code": code},
     )
-    # Safe to commit here: every access guard runs before the route changes anything, so only this audit row is pending.
-    try:
-        from app.services.api_keys import write_audit
-
-        role = str(getattr(getattr(ctx, "user", None), "role", "") or "user").lower()
-        write_audit(
-            db,
-            actor_type="user",
-            actor_id=str(ctx.user.id),
-            label=role,
-            action=key,
-            status="denied",
-            detail=f"{code} {route}".strip()[:200],
-        )
-        db.commit()
-    except Exception:
-        logger.exception("ACCESS_AUDIT_FAILED key=%s code=%s", key, code)
-        try:
-            db.rollback()
-        except Exception:  # the session is unusable, nothing more to do
-            pass

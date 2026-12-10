@@ -13,6 +13,7 @@ from app.config import settings
 from app.database import get_db
 from app.mcp_server import groups as mg
 from app.models.api_key import ApiAuditLog
+from app.models.app_audit_log import AppAuditLog
 from app.models.mcp_connection import McpConnection
 from app.schemas.base import CamelModel
 from app.services.tenancy import require_admin_page
@@ -119,15 +120,27 @@ def _config(db: Session, request: Request) -> McpConfigOut:
     # "Connected Clients" lists who can still connect: a revoked connection's past calls stay in the Audit Logs
     # but must not show up here as if it were still live.
     revoked_ids = [str(c.id) for c in conns if c.revoked_at is not None]
-    query = (
+    # Calls come from the application audit log; the older rows in api_audit_log (written before 2026-12-10, now frozen) still count
+    # for a week after the switch, so a client that was connected does not vanish from the list.
+    new_query = (
+        select(AppAuditLog.actor_label, func.max(AppAuditLog.occurred_at), func.count())
+        .where(AppAuditLog.actor_type == "mcp", AppAuditLog.occurred_at >= since, AppAuditLog.tenant_id == db.info.get("tenant_id"))  # not tenant-guarded automatically
+        .group_by(AppAuditLog.actor_label)
+    )
+    old_query = (
         select(ApiAuditLog.actor_label, func.max(ApiAuditLog.ts), func.count())
         .where(ApiAuditLog.actor_type == "mcp", ApiAuditLog.ts >= since)
         .group_by(ApiAuditLog.actor_label)
-        .order_by(func.max(ApiAuditLog.ts).desc())
     )
     if revoked_ids:
-        query = query.where(ApiAuditLog.actor_id.is_(None) | ApiAuditLog.actor_id.not_in(revoked_ids))
-    rows = db.execute(query).all()
+        new_query = new_query.where(AppAuditLog.entity_id.is_(None) | AppAuditLog.entity_id.not_in(revoked_ids))
+        old_query = old_query.where(ApiAuditLog.actor_id.is_(None) | ApiAuditLog.actor_id.not_in(revoked_ids))
+    merged: dict[str, tuple[datetime, int]] = {}
+    new_rows = db.execute(new_query).all() if db.info.get("tenant_id") is not None else []  # no company bound: nothing (== None would mean IS NULL)
+    for label, last, count in [*new_rows, *db.execute(old_query).all()]:
+        seen_last, seen_count = merged.get(label, (last, 0))
+        merged[label] = (max(seen_last, last), seen_count + count)
+    rows = sorted(((label, last, count) for label, (last, count) in merged.items()), key=lambda r: r[1], reverse=True)
     return McpConfigOut(
         endpoint_url=_endpoint(request),
         groups=[McpGroupOut(key=k, label=label, description=desc) for k, (label, desc) in mg.GROUPS.items()],

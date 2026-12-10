@@ -18,7 +18,8 @@ os.environ.setdefault("DATABASE_URL", "postgresql://u:p@localhost:5432/test")
 
 from app.mcp_server import server  # noqa: E402
 from app.mcp_server.groups import hash_token  # noqa: E402
-from app.models.api_key import ApiAuditLog  # noqa: E402
+from app.services import audit  # noqa: E402
+from app.models.app_audit_log import AppAuditLog  # noqa: E402
 from app.models.mcp_connection import McpConnection  # noqa: E402
 from app.models.tenant import Tenant  # noqa: E402
 
@@ -33,11 +34,11 @@ def _give_an_id(mapper, connection, target):  # noqa: ARG001
 
 @pytest.fixture()
 def maker(monkeypatch):
-    for model in (McpConnection, ApiAuditLog):
+    for model in (McpConnection, AppAuditLog):
         event.listen(model, "before_insert", _give_an_id)
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     md = MetaData()
-    for table in (Tenant.__table__, McpConnection.__table__, ApiAuditLog.__table__):
+    for table in (Tenant.__table__, McpConnection.__table__, AppAuditLog.__table__):
         copy = table.to_metadata(md)
         for col in copy.columns:
             if col.server_default is not None:
@@ -55,8 +56,10 @@ def maker(monkeypatch):
                             revoked_at=dt.datetime.now(dt.timezone.utc)))
         s.commit()
     monkeypatch.setattr(server, "SessionLocal", m)
+    monkeypatch.setattr(audit, "ENABLED", True)  # off in unit tests (tests/conftest.py); these tests are about the row
+    monkeypatch.setattr(audit, "_open_session", m)
     yield m
-    for model in (McpConnection, ApiAuditLog):
+    for model in (McpConnection, AppAuditLog):
         event.remove(model, "before_insert", _give_an_id)
 
 
@@ -76,9 +79,10 @@ def test_a_revoked_connection_is_refused_and_recorded_under_its_own_company(make
     with pytest.raises(ValueError, match="no longer valid"):
         _call("b-revoked-token")
     with maker() as s:
-        rows = s.scalars(select(ApiAuditLog)).all()
+        rows = s.scalars(select(AppAuditLog)).all()
     assert len(rows) == 1
-    assert rows[0].tenant_id == B and rows[0].status == "denied" and "B's old connection" in rows[0].actor_label
+    assert rows[0].tenant_id == B and rows[0].outcome == "refused" and rows[0].actor_type == "mcp" and "B's old connection" in rows[0].actor_label
+    assert rows[0].action == "mcp.list_calls"
 
 
 def test_a_token_nobody_issued_is_refused_and_writes_no_row(maker):
@@ -87,4 +91,4 @@ def test_a_token_nobody_issued_is_refused_and_writes_no_row(maker):
     with pytest.raises(ValueError, match="no longer valid"):
         _call("")
     with maker() as s:
-        assert s.scalars(select(ApiAuditLog)).all() == []  # no company to file it under
+        assert s.scalars(select(AppAuditLog)).all() == []  # no company to file it under

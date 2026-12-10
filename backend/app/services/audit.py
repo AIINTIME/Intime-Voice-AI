@@ -46,8 +46,8 @@ OUTCOMES = ("success", "refused", "failure")
 ACTOR_TYPES = ("user", "api_key", "mcp", "system")
 
 MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-# Requests the middleware does not log by itself: the public API and MCP keep their own audit (api_audit_log), and a token refresh
-# happens every few minutes without anyone doing anything.
+# Requests the middleware does not log by itself: the public API and MCP write their own rows (services/api_keys.py::write_audit, to
+# this same table, as api.call and mcp.<tool>), and a token refresh happens every few minutes without anyone doing anything.
 SKIPPED_PREFIXES = ("/api/v1/", "/mcp")
 SKIPPED_PATHS = frozenset({"/api/auth/refresh"})
 
@@ -166,6 +166,9 @@ def _category_of(action: str) -> str:
     return action.split(".", 1)[0]
 
 
+_REQUEST_ROUTE = object()  # "take the route from the request" (the default); None stores no route
+
+
 def build_row(
     action: str,
     *,
@@ -179,6 +182,7 @@ def build_row(
     entity_id: Any = None,
     details: Any = None,
     category: str | None = None,
+    route=_REQUEST_ROUTE,
 ) -> AppAuditLog:
     """The row, not yet added to a session. Raises ValueError for a malformed action, outcome or actor type: that is a bug in the
     caller, and the unit tests catch it long before a user does."""
@@ -210,7 +214,7 @@ def build_row(
         source_ip=mask_ip(info.ip) if info else None,
         user_agent=(info.user_agent or None) and info.user_agent[:256] if info else None,
         request_id=info.request_id if info else None,
-        route=info.route[:200] if info else None,
+        route=(info.route[:200] if info else None) if route is _REQUEST_ROUTE else ((route or None) and str(route)[:200]),
         app_version=(os.environ.get("APP_VERSION") or None) and os.environ["APP_VERSION"][:32],
     )
 
