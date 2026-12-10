@@ -75,6 +75,17 @@ export async function uploadDocument(collectionId: string, file: File): Promise<
   return apiUpload<KnowledgeDocumentRecord>(`/api/kb/collections/${collectionId}/documents`, formData);
 }
 
+export interface KnowledgeStorageStatus {
+  /** false until an Admin has chosen where files are stored (Settings > Database Setup). An upload is refused until then. */
+  chosen: boolean;
+  mode: "managed" | "custom" | null;
+}
+
+/** Has the organization chosen where its Knowledge Base files and search data are stored? */
+export function getStorageStatus() {
+  return apiRequest<KnowledgeStorageStatus>("/api/kb/storage-status");
+}
+
 /** The server's own reason (the `detail` of an error response) from an error thrown by the calls above,
  *  so the screen can say why a delete or upload failed instead of a generic "failed". */
 export function errorReason(err: unknown): string {
@@ -83,6 +94,8 @@ export function errorReason(err: unknown): string {
     const parsed: unknown = JSON.parse(raw);
     const detail = (parsed as { detail?: unknown } | null)?.detail;
     if (typeof detail === "string") return detail;
+    const message = (detail as { message?: unknown } | null)?.message; // a structured refusal such as storage_not_chosen
+    if (typeof message === "string") return message;
   } catch {
     // not JSON: show the text as it is
   }

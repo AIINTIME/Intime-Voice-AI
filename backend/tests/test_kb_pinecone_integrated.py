@@ -25,6 +25,14 @@ from app.services import vector_store
 pytestmark = pytest.mark.usefixtures("legacy_tenancy")
 
 
+@pytest.fixture(autouse=True)
+def _storage_chosen(monkeypatch):
+    """These tests are about the upload pipeline, so the organisation has already chosen where its files go (the gate itself is tested
+    in tests/test_storage_choice.py). They call the route function directly with a mock session."""
+    monkeypatch.setattr(kb.storage_choice, "get_choice", lambda db, tenant_id: kb.storage_choice.Choice("managed"))
+    monkeypatch.setattr(kb.tenant_folder, "assert_unique", lambda db, tenant_id: None)  # the mock session cannot answer it (tests/test_storage_folder.py)
+
+
 def _index():
     return create_autospec(Index, instance=True)
 

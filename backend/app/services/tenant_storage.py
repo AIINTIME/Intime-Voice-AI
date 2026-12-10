@@ -1,19 +1,23 @@
 """Per-tenant storage: where a tenant's Knowledge Base files (AWS S3) and search data (Pinecone) live.
 
-Two modes (Settings > Database Setup):
-  * platform / "managed": the platform's own bucket and index (settings in app/config.py). The default.
-  * "custom": the tenant's own AWS bucket and Pinecone index, saved by an Admin.
+Two choices (Settings > Database Setup), held on the `consents` table (app/services/storage_choice.py):
+  * NULL: the company has not chosen yet. A Knowledge Base upload is refused until it does (app/routers/knowledge.py). Existing
+    data is still searched in the platform storage.
+  * "managed": the platform's own bucket and index (settings in app/config.py).
+  * "custom": the tenant's own AWS bucket and Pinecone index, saved by an Admin in tenant_storage_settings.
 
 Rules this module enforces:
-  * Off by default (settings.tenant_storage_enabled). While off, nothing here changes any behaviour.
+  * There is no server switch. The company's own choice is the switch.
   * A tenant in custom mode NEVER falls back to the platform storage. If its settings cannot be read, callers get
     TenantStorageError and the upload or search fails loudly. Silently filing a customer's files in our bucket would
     break the promise the customer chose.
   * Only the Knowledge Base uses this. Call recordings, ticket attachments and the greeting cache stay on the platform
     bucket (app/services/s3_storage.py).
-  * Secrets are encrypted (secret_box), never logged and never returned. Error messages carry codes, not values.
+  * The company's own AWS and Pinecone keys are encrypted with that company's own key, derived from PII_ENCRYPTION_MASTER_KEY
+    (app/services/pii_crypto.py), never logged and never returned. Error messages carry codes, not values.
 """
 
+import json
 import logging
 import re
 import threading
@@ -26,7 +30,7 @@ from sqlalchemy import select
 from app.config import settings
 from app.database import SessionLocal
 from app.models.tenant_storage import STORAGE_MODE_CUSTOM, TenantStorageSettings
-from app.services import secret_box
+from app.services import pii_crypto, storage_choice
 
 logger = logging.getLogger("tenant_storage")
 
@@ -80,6 +84,29 @@ PLATFORM_LOCATION = ("platform",)
 class CheckResult:
     ok: bool
     message: str
+
+
+# ---------- the company's own secrets (encrypted at rest) ----------
+
+def encrypt_secrets(tenant_id: uuid.UUID, secrets: dict) -> str:
+    """The three secret values as one token, encrypted with this company's own key. Raises TenantStorageError."""
+    try:
+        return pii_crypto.encrypt(tenant_id, json.dumps({name: secrets[name] for name in SECRET_FIELDS}))
+    except pii_crypto.PiiCryptoError as exc:
+        logger.error("TENANT_STORAGE_ENCRYPT_FAILED tenant=%s", tenant_id)  # no value, no key
+        raise TenantStorageError("The server cannot encrypt your storage details right now. Contact Hi & Hello support.") from exc
+
+
+def decrypt_secrets(tenant_id: uuid.UUID, token: str | None) -> dict:
+    """The saved secrets as a dict ({} when none are saved). Raises TenantStorageError when they cannot be read."""
+    if not token:
+        return {}
+    try:
+        return json.loads(pii_crypto.decrypt(tenant_id, token))
+    except (pii_crypto.PiiCryptoError, ValueError) as exc:
+        raise TenantStorageError(
+            "This organisation's own storage settings cannot be read. An Admin must open Settings > Database Setup and save them again."
+        ) from exc
 
 
 # ---------- validation ----------
@@ -200,7 +227,7 @@ def check_pinecone(cfg: CustomStorage) -> CheckResult:
 
 # ---------- reading a tenant's settings (the hot path: every KB upload, search and delete) ----------
 
-_cache: dict[uuid.UUID, tuple[float, CustomStorage | None]] = {}
+_cache: dict[uuid.UUID, tuple[float, str | None, CustomStorage | None]] = {}
 _cache_lock = threading.Lock()
 
 
@@ -214,12 +241,7 @@ def invalidate(tenant_id: uuid.UUID | None = None) -> None:
 
 def to_custom_storage(row: TenantStorageSettings) -> CustomStorage:
     """Builds the usable settings from a row. Raises TenantStorageError if the secrets cannot be read."""
-    try:
-        secrets = secret_box.decrypt_json(row.secrets_enc)
-    except secret_box.SecretBoxError as exc:
-        raise TenantStorageError(
-            "This organisation's own storage settings cannot be read. An Admin must open Settings > Database Setup and save them again."
-        ) from exc
+    secrets = decrypt_secrets(row.tenant_id, row.secrets_enc)
     needed = (row.aws_region, row.s3_bucket, row.pinecone_host, row.pinecone_index_name, *(secrets.get(k) for k in SECRET_FIELDS))
     if not all(needed):
         raise TenantStorageError("This organisation's own storage settings are incomplete. An Admin must save them again in Settings > Database Setup.")
@@ -235,23 +257,43 @@ def to_custom_storage(row: TenantStorageSettings) -> CustomStorage:
     )
 
 
-def get_custom_storage(tenant_id: uuid.UUID | None) -> CustomStorage | None:
-    """The tenant's own storage, or None to use the platform's. Raises TenantStorageError if the tenant chose its own
-    storage but it cannot be read (never a silent fallback)."""
-    if tenant_id is None or not settings.tenant_storage_enabled:
-        return None
+def _load(tenant_id: uuid.UUID) -> tuple[str | None, CustomStorage | None]:
+    """(the company's choice, its own storage when the choice is custom), cached for `tenant_storage_cache_seconds`."""
     now = time.monotonic()
     with _cache_lock:
         hit = _cache.get(tenant_id)
         if hit and hit[0] > now:
-            return hit[1]
+            return hit[1], hit[2]
     db = SessionLocal()
     try:
-        # Filtered by tenant explicitly: this session is not bound to a tenant (background code, the voice worker).
-        row = db.scalar(select(TenantStorageSettings).where(TenantStorageSettings.tenant_id == tenant_id))
-        value = to_custom_storage(row) if row is not None and row.mode == STORAGE_MODE_CUSTOM else None
+        try:
+            choice = storage_choice.get_choice(db, tenant_id).value
+        except storage_choice.StorageChoiceMissing:
+            choice = None  # the migration is not applied yet: the platform storage, as before it existed
+        value = None
+        if choice == STORAGE_MODE_CUSTOM:
+            # Filtered by tenant explicitly: this session is not bound to a tenant (background code, the voice worker).
+            row = db.scalar(select(TenantStorageSettings).where(TenantStorageSettings.tenant_id == tenant_id))
+            if row is None:
+                raise TenantStorageError("This organisation chose its own storage but has not saved the details. An Admin must save them in Settings > Database Setup.")
+            value = to_custom_storage(row)
     finally:
         db.close()
     with _cache_lock:
-        _cache[tenant_id] = (now + max(0, settings.tenant_storage_cache_seconds), value)
-    return value
+        _cache[tenant_id] = (now + max(0, settings.tenant_storage_cache_seconds), choice, value)
+    return choice, value
+
+
+def get_custom_storage(tenant_id: uuid.UUID | None) -> CustomStorage | None:
+    """The tenant's own storage, or None to use the platform's. Raises TenantStorageError if the tenant chose its own
+    storage but it cannot be read (never a silent fallback)."""
+    if tenant_id is None:
+        return None
+    return _load(tenant_id)[1]
+
+
+def get_choice(tenant_id: uuid.UUID | None) -> str | None:
+    """"managed", "custom" or None (not chosen yet), cached like get_custom_storage."""
+    if tenant_id is None:
+        return None
+    return _load(tenant_id)[0]

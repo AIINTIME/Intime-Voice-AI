@@ -4,22 +4,23 @@ import uuid
 from pathlib import Path
 
 from app.config import settings
-from app.services import s3_storage
+from app.services import s3_storage, tenant_folder
 
 logger = logging.getLogger("storage")
 
 
 def save_kb_document(document_id: uuid.UUID, filename: str, data: bytes, tenant_id: uuid.UUID | None = None) -> str:
-    """Uploads to the shared S3 bucket when configured (under its own voiceai-kb-documents/
-    prefix — see s3_storage.py's module docstring for why this bucket has more than one tenant),
-    returning the S3 object key as storage_url. Falls back to local disk only when S3 credentials
+    """Uploads to the shared S3 bucket when configured (under the company's own `tenant_<last 6>/files/`
+    folder — see app/services/tenant_folder.py), returning the S3 object key as storage_url. Falls back to local disk only when S3 credentials
     aren't set (e.g. local dev without AWS creds) — not expected to trigger in any environment
     where S3 is actually configured.
 
     A tenant that chose its own AWS bucket (Settings > Database Setup) always uses it, and never the local disk
     fallback: its files must not end up anywhere it did not choose."""
     if s3_storage.kb_uses_tenant_storage(tenant_id) or s3_storage.is_configured():
-        object_key = s3_storage.kb_document_object_key(document_id, filename)
+        object_key = s3_storage.kb_document_object_key(document_id, filename, tenant_id)
+        if tenant_id is not None:
+            s3_storage.ensure_tenant_folders(tenant_id)
         s3_storage.upload_kb_document(object_key, data, tenant_id=tenant_id)
         return object_key
 
@@ -65,19 +66,31 @@ def delete_ticket_attachment(storage_key: str) -> None:
         logger.exception("TICKET_ATTACHMENT_LOCAL_DELETE_FAILED path=%s", storage_key)
 
 
-def delete_kb_document(storage_url: str, tenant_id: uuid.UUID | None = None) -> None:
+def delete_kb_document(storage_url: str, tenant_id: uuid.UUID | None = None, strict: bool = False) -> None:
     """Best-effort cleanup of whatever save_kb_document above actually wrote — an S3 object if
     storage_url is one of this app's own KB-document keys (distinguished by its prefix, not by
     today's config state, so a document saved under one backend still deletes correctly even if
     the app's S3 configuration changes later), otherwise a local file. Matches the "log and
     continue, never fail the request" posture already used for this same document's Pinecone-side
-    delete, right next to every call site of this function (app/routers/knowledge.py)."""
+    delete, right next to every call site of this function (app/routers/knowledge.py). `strict=True` raises instead of logging."""
     if not storage_url:
         return
+    owner = tenant_folder.owner_folder_of_key(storage_url)
+    if owner is not None:
+        # A key in a company's folder is deleted only for that company: a row can never make us delete another company's file.
+        if tenant_id is None or owner != tenant_folder.folder_name(tenant_id):
+            logger.error("KB_DOCUMENT_DELETE_REFUSED key=%s tenant=%s", storage_url, tenant_id)
+            if strict:
+                raise PermissionError("This file is not in this company's folder.")
+            return
+        s3_storage.delete_kb_object(storage_url, tenant_id=tenant_id, strict=strict)
+        return
     if storage_url.startswith(f"{settings.s3_kb_documents_prefix}/"):
-        s3_storage.delete_kb_object(storage_url, tenant_id=tenant_id)
+        s3_storage.delete_kb_object(storage_url, tenant_id=tenant_id, strict=strict)
         return
     try:
         Path(storage_url).unlink(missing_ok=True)
     except OSError:
         logger.exception("KB_DOCUMENT_LOCAL_DELETE_FAILED path=%s", storage_url)
+        if strict:
+            raise

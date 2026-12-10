@@ -616,3 +616,22 @@ Stated limit (same as the Super Admin's): the table owner can switch the trigger
 Dev note: to clear test rows an owner can run `ALTER TABLE app_audit_log DISABLE TRIGGER USER`, delete, then `ENABLE TRIGGER USER`.
 
 Idempotent (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, `CREATE OR REPLACE FUNCTION`, triggers dropped and created). Code deployed before this migration and the code of this step without it: every audit write fails; a change that writes an audit row (retention, sign-in, password) fails with it (fail closed), a refusal still answers 403. Apply the migration before the code. Rollback: `alembic downgrade -1` drops the triggers, the functions and the table; the audit rows are lost with it.
+
+## 32. consents: the company's storage choice (migration `e5f1b7d4a368`, from dev-parna)
+
+Status: APPLIED to `voice_ai_db_develop` on 2026-12-10 (alembic_version now `e5f1b7d4a368`; 4 consent rows, all NULL); not applied anywhere else. Dry run first on 2026-12-10 inside one rolled-back transaction (11 of 11 checks: columns absent before, three nullable columns added, every row NULL, row count unchanged, upgrade twice does not fail, the check refuses a bad value and accepts managed and custom, JSON proof accepted, downgrade removes the columns and the check). Develop is at `d4e0a6c3f257`. Revises `d4e0a6c3f257` (section 31). The Super Admin application does not read `consents` (confirmed 2026-12-09) and the columns are nullable.
+
+Usage. Where a company's Knowledge Base files (AWS S3) and search data (Pinecone) live (Settings > Database Setup): the platform's own accounts (`managed`) or the company's own (`custom`). NULL means the company has not chosen yet, and a Knowledge Base upload is refused until it does. Same pattern as the Retention choice (section on `consents`, revision `b2c8e4a1d935`): written by UPDATE onto the newest consent row of every Admin of the company, read as the company's newest non-NULL value.
+
+New columns on `consents` (all NULL on every existing row):
+- `storage_consent` varchar NULL, check `ck_consents_storage_consent`: NULL or in (`managed`, `custom`).
+- `storage_consent_updated_at` timestamptz NULL: when the choice last changed.
+- `storage_consent_proof` json NULL, latest only: `{"state", "at", "email", "userId", "ip" (masked), "userAgent"}` plus `version` and `wording` for managed, or `location` (awsRegion, s3Bucket, pineconeHost, pineconeIndexName, pineconeNamespace) for custom. NEVER a secret.
+
+Not changed: `tenant_storage_settings` keeps its columns. Its `secrets_enc` now holds the company's own AWS and Pinecone keys encrypted with that company's own key (HKDF from `PII_ENCRYPTION_MASTER_KEY`, `app/services/pii_crypto.py`) instead of `INTEGRATIONS_ENCRYPTION_KEY`; the table had 0 rows on develop, so no value needs re-encrypting. Its `mode` column is now only a mirror of the flag; the flag on `consents` is the one that counts. `tenant_storage_consents` (0 rows on develop) is no longer written or read and is NOT dropped.
+
+Deploy. Apply the migration before the code runs on a database: the code reads the new columns. Without them a Knowledge Base upload answers 503 and Database Setup answers 503; the platform storage keeps serving search. The backend container runs `alembic upgrade head` at start (`backend/Dockerfile`).
+
+Step 2 of the storage work (2026-12-10) changes no table. When a company moves from Managed Services to its own accounts the application deletes that company's rows in `knowledge_bases`, `knowledge_documents` and `agent_knowledge_bases` (and its files and vectors); moving back removes the same rows without touching the company's own accounts.
+
+Rollback: `alembic downgrade -1` drops the check and the three columns. A choice saved meanwhile is lost with them.

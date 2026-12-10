@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   ArrowLeft,
   Clock,
@@ -24,6 +25,7 @@ import {
   deleteCollection,
   deleteDocument,
   errorReason,
+  getStorageStatus,
   purgeCollection,
   restoreCollection,
   uploadDocument,
@@ -512,7 +514,7 @@ function CollectionDetail({
   onDelete: () => void;
 }) {
   const t = useT();
-  const { canEdit: canEditSub, canEditItem } = useAccess();
+  const { canEdit: canEditSub, canEditItem, isAdmin } = useAccess();
   const canEdit = canEditSub(KNOWLEDGE_SUB);
   // Upload documents and Delete documents are two buttons the platform can lower to View for the company.
   const canUpload = canEditItem(KNOWLEDGE_SUB, ACTION_CAP.uploadDocuments);
@@ -524,6 +526,26 @@ function CollectionDetail({
   const [dragging, setDragging] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Has the organization chosen where its files are stored (Settings > Database Setup)? null: not known yet, and the server decides anyway.
+  const [storageChosen, setStorageChosen] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    getStorageStatus()
+      .then((status) => {
+        if (!cancelled) setStorageChosen(status.chosen);
+      })
+      .catch(() => {
+        if (!cancelled) setStorageChosen(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const mustChoose = storageChosen === false;
+  const uploadAllowed = canUpload && !mustChoose;
+  const openPicker = () => {
+    if (uploadAllowed) fileInputRef.current?.click();
+  };
 
   const refresh = useCallback(() => {
     getCollection(collectionId)
@@ -534,7 +556,7 @@ function CollectionDetail({
   useEffect(refresh, [refresh]);
 
   async function handleFiles(files: FileList | null) {
-    if (!canUpload || !files || files.length === 0) return;
+    if (!uploadAllowed || !files || files.length === 0) return;
     setUploadError(null);
     for (const file of Array.from(files)) {
       setUploading((prev) => [...prev, file.name]);
@@ -616,6 +638,21 @@ function CollectionDetail({
       </header>
 
       <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 max-md:p-3">
+        {canEdit && mustChoose && (
+          <div role="status" className="flex shrink-0 items-start gap-3 rounded-[14px] border border-accent-violet-500/25 bg-accent-violet-500/[0.08] px-4 py-3 text-[13.5px] text-ink">
+            <Database size={18} className="mt-0.5 shrink-0 text-accent-violet-600" aria-hidden="true" />
+            <p>
+              {t("agentStudio.knowledgeBase.detail.chooseStorage", "Choose where your files are stored before you upload documents.")}{" "}
+              {isAdmin ? (
+                <Link href="/settings" className="font-semibold text-accent-violet-600 underline">
+                  {t("agentStudio.knowledgeBase.detail.chooseStorageLink", "Open Settings > Database Setup")}
+                </Link>
+              ) : (
+                t("agentStudio.knowledgeBase.detail.chooseStorageAsk", "Ask your organization's Admin to choose it in Settings > Database Setup.")
+              )}
+            </p>
+          </div>
+        )}
         {canEdit && (<ItemGate sub={KNOWLEDGE_SUB} item={ACTION_CAP.uploadDocuments} className="flex shrink-0 flex-col">
         <input ref={fileInputRef} type="file" multiple accept={ACCEPTED_FILE_TYPES} className="hidden" onChange={(e) => handleFiles(e.target.files)} />
 
@@ -623,8 +660,9 @@ function CollectionDetail({
         <div
           role="button"
           tabIndex={0}
-          onClick={() => fileInputRef.current?.click()}
-          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && fileInputRef.current?.click()}
+          aria-disabled={mustChoose}
+          onClick={openPicker}
+          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && openPicker()}
           onDragOver={(e) => {
             e.preventDefault();
             setDragging(true);
@@ -637,6 +675,7 @@ function CollectionDetail({
           }}
           className={cn(
             "flex shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[18px] border-[1.5px] border-dashed px-6 py-6 text-center transition-all duration-200 max-sm:px-4",
+            mustChoose && "cursor-not-allowed opacity-50",
             dragging
               ? "scale-[1.01] border-accent-violet-500 bg-accent-violet-500/10"
               : "border-accent-violet-500/35 bg-white/40 hover:border-accent-violet-500 hover:bg-accent-violet-500/[0.06]"
@@ -706,8 +745,8 @@ function CollectionDetail({
               {canEdit && (
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={!canUpload}
+                  onClick={openPicker}
+                  disabled={!uploadAllowed}
                   title={canUpload ? undefined : VIEW_ONLY_TIP}
                   className="mt-3 flex h-12 items-center gap-2.5 rounded-2xl border border-white/35 bg-gradient-accent px-7 text-[14.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
                 >

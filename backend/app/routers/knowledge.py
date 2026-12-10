@@ -22,7 +22,8 @@ from app.schemas.knowledge import (
     RetrievalResponse,
     RetrievedChunkOut,
 )
-from app.services import audit, retention, storage, vector_store
+from app.schemas.tenant_storage import StorageStatusOut
+from app.services import audit, retention, storage, storage_choice, tenant_folder, tenant_storage, vector_store
 from app.services.chunking import chunk_text
 from app.services.kb_retrieval import search_collection
 from app.services.tenancy import Context, get_context, get_scoped, require_access, require_item, scope, stamp_new
@@ -197,6 +198,23 @@ def purge_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ct
     return None
 
 
+STORAGE_NOT_CHOSEN = {
+    "code": "storage_not_chosen",
+    "message": "Choose where your files are stored first: open Settings > Database Setup and pick Hi & Hello Managed Services or your own AWS and Pinecone.",
+}
+
+
+@router.get("/storage-status", response_model=StorageStatusOut)
+def storage_status(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Has the organisation chosen where its Knowledge Base files and search data live? Any person with this page may ask (the
+    Admin-only Database Setup route holds the details). While not chosen, an upload is refused."""
+    try:
+        choice = storage_choice.get_choice(db, ctx.tenant_id)
+    except storage_choice.StorageChoiceMissing as exc:
+        raise HTTPException(status_code=503, detail="Choosing where files are stored is not available until the database update has been applied.") from exc
+    return StorageStatusOut(chosen=choice.value is not None, mode=choice.value)  # type: ignore[arg-type]
+
+
 @router.post("/collections/{collection_id}/documents", response_model=DocumentOut, status_code=201, dependencies=[Depends(require_item(ACTION_UPLOAD_DOCUMENTS))])
 async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...), db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Real upload → extract → chunk → embed pipeline (synchronous — Phase 1 has no background
@@ -209,6 +227,23 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
     collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
     if not collection or collection.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Collection not found")
+
+    # No upload until the organisation has chosen where its files go. Read fresh from the database, and the cached storage settings of
+    # this process are dropped, so a choice made a moment ago on another server process can never send this file to the wrong place.
+    try:
+        chosen = storage_choice.get_choice(db, ctx.tenant_id).value
+    except storage_choice.StorageChoiceMissing as exc:
+        raise HTTPException(status_code=503, detail="Choosing where files are stored is not available until the database update has been applied.") from exc
+    if chosen is None:
+        raise HTTPException(status_code=409, detail=STORAGE_NOT_CHOSEN)
+    tenant_storage.invalidate(ctx.tenant_id)
+    if chosen != "custom":
+        # Our shared bucket: the company's folder is named by the last six characters of its id. If another company has the same six,
+        # nothing is written (their files would share a folder, and deleting one company's folder would delete the other's).
+        try:
+            tenant_folder.assert_unique(db, ctx.tenant_id)
+        except tenant_folder.TenantFolderClash as exc:
+            raise HTTPException(status_code=503, detail="Your storage folder could not be created safely. Contact Hi & Hello support.") from exc
 
     max_bytes = settings.kb_max_upload_mb * 1024 * 1024
     data = await file.read(max_bytes + 1)  # one byte over the cap is enough to know it is too big

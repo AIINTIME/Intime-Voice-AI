@@ -145,6 +145,7 @@ class Consent(TenantMixin, Base):
     __tablename__ = "consents"
     __table_args__ = (
         CheckConstraint("action in ('accepted', 'withdrawn')", name="ck_consents_action"),
+        CheckConstraint("storage_consent is null or storage_consent in ('managed', 'custom')", name="ck_consents_storage_consent"),
         Index("ix_consents_user_created", "user_id", "created_at"),
     )
 
@@ -171,3 +172,10 @@ class Consent(TenantMixin, Base):
     # the history will come from the application audit log. NULL until a box is saved. Written with the flag, same rows.
     tools_consent_proof: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     kb_consent_proof: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Where the company's Knowledge Base files and search data live (Settings > Database Setup, app/services/storage_choice.py): NULL = not
+    # chosen yet (an upload is refused), "managed" (Hi & Hello's own AWS and Pinecone) or "custom" (the company's own). Same pattern as the
+    # retention values above: written by UPDATE onto every Admin's newest row, read as the company's newest non-NULL value. The proof holds
+    # who chose, when and from where, never a secret: the company's own keys live encrypted in tenant_storage_settings.
+    storage_consent: Mapped[str | None] = mapped_column(String, nullable=True)
+    storage_consent_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    storage_consent_proof: Mapped[dict | None] = mapped_column(JSON, nullable=True)

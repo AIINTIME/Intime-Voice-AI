@@ -337,10 +337,9 @@ class Settings(BaseSettings):
     dial_gateway_mode: Literal["off", "shadow", "enforce"] = "off"
 
     # --- Per-tenant storage (Settings > Database Setup, app/services/tenant_storage.py) ---
-    # OFF by default. While off, every Knowledge Base file and search uses the platform S3 bucket and Pinecone index
-    # above, exactly as before, and the Database Setup endpoints refuse changes. Turn on only after the migration has
-    # run and INTEGRATIONS_ENCRYPTION_KEY is set. Turning it off again sends everyone back to the platform storage.
-    tenant_storage_enabled: bool = False
+    # There is no server switch: each company's own choice (a flag on the consents table, app/services/storage_choice.py) decides
+    # whether its Knowledge Base files and search use the platform S3 bucket and Pinecone index above or its own. The company's own
+    # keys are encrypted with PII_ENCRYPTION_MASTER_KEY.
     # How long the voice worker (a separate process) may keep a tenant's storage settings before reading them again.
     tenant_storage_cache_seconds: int = 60
     # Largest Knowledge Base file accepted, in MB. Keep it at or below nginx's client_max_body_size for /api/.

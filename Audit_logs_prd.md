@@ -94,7 +94,7 @@ Never store: request bodies, passwords, tokens, API keys, provider keys, webhook
 
 Store: field names, counts, ids, names of things, and before and after values that are not secret.
 
-`clean_details` in `audit.py` hides keys that look like a secret, shortens long text and caps the size. It is a safety net, not a licence. You are responsible for what you pass. When in doubt, store the field NAMES only, as `tool.updated` does.
+`clean_details` in `audit.py` hides keys that look like a secret, shortens long text and caps the size. It matches by substring on the KEY name (for example `secret`, `token`, `key`-style words and even `pin`), so a harmless key such as `pineconeHost` is also hidden: use neutral key names (`searchHost`) for values you want to keep. It is a safety net, not a licence. You are responsible for what you pass. When in doubt, store the field NAMES only, as `tool.updated` does.
 
 ## 6. What already writes rows (do not write twice)
 
@@ -122,13 +122,15 @@ Phone numbers: `phone_number.added`, `phone_number.updated`, `phone_number.delet
 
 API keys: `apikey.created`, `apikey.revoked`.
 
+Storage choice (Settings > Database Setup): `storage.choice_set`, `storage.custom_updated`, `storage.kb_wiped` (one per collection deleted from our storage when a company moves to its own accounts).
+
 Audit log itself: `audit.exported`, `audit.verified`.
 
 Public API and MCP: `api.call`, `mcp.<tool>`. Everything else that changes data and has no explicit event: `api.<method>` (generic).
 
 ### Still to do (only the generic `api.*` row today)
 
-Add explicit events for: agents (create, update, publish, revert, delete), contacts, campaigns, calls, integrations, storage settings, AI preferences, Do Not Call, leads, support tickets, and any new feature. If your branch touches one of these, add its events in the same pull request.
+Add explicit events for: agents (create, update, publish, revert, delete), contacts, campaigns, calls, integrations, AI preferences, Do Not Call, leads, support tickets, and any new feature. If your branch touches one of these, add its events in the same pull request.
 
 ## 8. Reading the log (important)
 

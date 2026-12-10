@@ -1,8 +1,7 @@
 """Concrete ports for the audio cache (H12): Redis key map and platform-bucket storage.
 
 [TO CONFIRM with Subhodip] S3PlatformStorage stands in for the tenant StorageAdapter. It writes to the platform bucket only.
-A tenant's own bucket (app/services/tenant_storage.py) is not used yet: that feature covers Knowledge Base files only and is
-off by default (TENANT_STORAGE_ENABLED=false).
+A tenant's own bucket (app/services/tenant_storage.py) is not used here: that feature covers Knowledge Base files only.
 """
 
 from __future__ import annotations

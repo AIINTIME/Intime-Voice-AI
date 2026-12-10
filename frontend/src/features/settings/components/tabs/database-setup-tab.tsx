@@ -18,10 +18,11 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
-import { chooseManagedStorage, getStorageSettings, type StorageSettings } from "@/features/settings/api/storage";
+import { chooseManagedStorage, getStorageSettings, readSwitchConfirm, type StorageSettings, type StorageSwitchConfirm } from "@/features/settings/api/storage";
 import { errorMessage } from "@/features/settings/api/users";
 import { CustomServiceIllustration, ManagedServiceIllustration } from "./database-service-illustrations";
 import { CustomServicesSetup, EMPTY_CUSTOM_CONFIGURATION } from "./custom-services-setup";
+import { StorageSwitchConfirmDialog } from "./storage-switch-confirm-dialog";
 import styles from "./database-setup-tab.module.css";
 
 type Choice = "managed" | "custom";
@@ -67,11 +68,14 @@ export function DatabaseSetupTab() {
   const [storage, setStorage] = useState<StorageSettings | null>(null);
   const [managedBusy, setManagedBusy] = useState(false);
   const [managedError, setManagedError] = useState("");
+  // Set when the server says going back to Managed Services removes our records of the Knowledge Base and waits for the Admin to confirm.
+  const [switchConfirm, setSwitchConfirm] = useState<StorageSwitchConfirm | null>(null);
+  const [switchError, setSwitchError] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const hasNavigated = useRef(false);
-  // Until the server says it is switched on, this whole screen stays a preview and nothing is sent.
-  const enabled = storage?.enabled === true;
+  // Until the settings have been loaded from the server, this whole screen stays a preview and nothing is sent.
+  const enabled = storage !== null;
 
   useEffect(() => {
     let cancelled = false;
@@ -98,15 +102,21 @@ export function DatabaseSetupTab() {
     };
   }, []);
 
-  const acceptManaged = async () => {
+  const acceptManaged = async (confirmDelete = false) => {
     if (!enabled || managedBusy) return;
     setManagedBusy(true);
     setManagedError("");
+    setSwitchError(null);
     try {
-      setStorage(await chooseManagedStorage());
+      setStorage(await chooseManagedStorage(confirmDelete));
+      setSwitchConfirm(null);
       router.push("/integrations");
     } catch (err) {
-      setManagedError(errorMessage(err, t("settings.managedServices.failed", "Could not save your choice. Try again.")));
+      const needsConfirm = readSwitchConfirm(err);
+      const message = errorMessage(err, t("settings.managedServices.failed", "Could not save your choice. Try again."));
+      if (needsConfirm) setSwitchConfirm(needsConfirm); // nothing was removed or saved: ask first
+      else if (confirmDelete) setSwitchError(message);
+      else setManagedError(message);
     } finally {
       setManagedBusy(false);
     }
@@ -180,13 +190,13 @@ export function DatabaseSetupTab() {
                 ? t("settings.databaseSetup.usingManaged", "Using Hi & Hello Managed Services. Accepted by {who} on {when}.")
                     .replace("{who}", storage.consent?.acceptedByEmail ?? "an Admin")
                     .replace("{when}", storage.consent?.acceptedAt ? new Date(storage.consent.acceptedAt).toLocaleString() : "")
-                : t("settings.databaseSetup.usingDefault", "No choice saved yet. Your files and search data use the Hi & Hello platform storage.")}
-            {storage?.hasDocuments ? (
+                : t("settings.databaseSetup.usingDefault", "No choice saved yet. Choose where your files are stored before you upload Knowledge Base documents.")}
+            {storage?.mode === "custom" && storage.hasDocuments ? (
               <>
                 {" "}
                 {t(
                   "settings.databaseSetup.hasDocuments",
-                  "Your organisation already has Knowledge Base files, so the location cannot be changed until they are deleted."
+                  "Your Knowledge Base files are in your own services. To use different own services, switch to Hi & Hello Managed Services first."
                 )}
               </>
             ) : null}
@@ -198,7 +208,7 @@ export function DatabaseSetupTab() {
         <CustomServicesSetup
           value={customConfiguration}
           onChange={setCustomConfiguration}
-          enabled={enabled && !storage?.hasDocuments}
+          enabled={enabled}
           saved={storage}
           onSaved={setStorage}
         />
@@ -395,6 +405,18 @@ export function DatabaseSetupTab() {
           </div>
         </>
       )}
+      {switchConfirm ? (
+        <StorageSwitchConfirmDialog
+          counts={switchConfirm}
+          busy={managedBusy}
+          error={switchError}
+          onCancel={() => {
+            setSwitchConfirm(null);
+            setSwitchError(null);
+          }}
+          onConfirm={() => void acceptManaged(true)}
+        />
+      ) : null}
     </div>
   );
 }
