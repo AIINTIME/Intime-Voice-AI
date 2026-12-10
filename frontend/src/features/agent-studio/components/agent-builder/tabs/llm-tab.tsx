@@ -1,11 +1,12 @@
 "use client";
 
-import { Cpu } from "lucide-react";
+import { Cpu, Layers, Shield, Thermometer } from "lucide-react";
 import {
   Collapsible,
   Field,
   ModelNote,
   NumberField,
+  ModelPickerCard,
   ProviderModelSelect,
   SectionHeading,
   SliderField,
@@ -47,10 +48,7 @@ export function LlmTab({
       <ModelPair
         primary={
           <>
-            <Field
-              label={t("agentStudio.builder.tabs.llm.primaryModel", "Primary LLM Model")}
-              hint={t("agentStudio.builder.tabs.llm.primaryModelHint", "The primary language model used for generating responses.")}
-            >
+            <ModelPickerCard icon={Layers} title={t("agentStudio.builder.tabs.llm.primaryModel", "Primary LLM Model")} description={t("agentStudio.builder.tabs.llm.primaryModelHint", "The primary language model used for generating responses.")}>
               <ProviderModelSelect
                 value={agent.llmPrimary}
                 onChange={(v) => onChange(v === agent.llmFallback ? { llmPrimary: v, llmFallback: null } : { llmPrimary: v })}
@@ -58,15 +56,18 @@ export function LlmTab({
                 loaded={loaded}
                 ariaLabel="Primary LLM model"
               />
-            </Field>
+            </ModelPickerCard>
 
             <Collapsible
               label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}
               tag={t("agentStudio.builder.tabs.primaryTag", "Primary")}
+              rows
             >
               {primaryNote && <ModelNote title={primaryNote.title}>{primaryNote.body}</ModelNote>}
 
               <SliderField
+                icon={Thermometer}
+                hint={t("agentStudio.builder.tabs.llm.temperatureHint", "How random the replies are. Lower is steadier, higher is more varied.")}
                 label={t("agentStudio.builder.tabs.llm.temperature", "Temperature")}
                 value={agent.temperature}
                 onChange={(v) => onChange({ temperature: v })}
@@ -75,6 +76,7 @@ export function LlmTab({
                 step={0.05}
               />
               <NumberField
+                icon={Layers}
                 label={t("agentStudio.builder.tabs.llm.maxTokens", "Max output tokens")}
                 value={agent.maxTokens}
                 onChange={(v) => onChange({ maxTokens: v })}
@@ -88,10 +90,7 @@ export function LlmTab({
         }
         fallback={
           <>
-            <Field
-              label={t("agentStudio.builder.tabs.llm.fallbackModel", "Fallback LLM Model")}
-              hint={t("agentStudio.builder.tabs.llm.fallbackModelHint", "Optional fallback model if the primary model fails.")}
-            >
+            <ModelPickerCard icon={Shield} title={t("agentStudio.builder.tabs.llm.fallbackModel", "Fallback LLM Model")} description={t("agentStudio.builder.tabs.llm.fallbackModelHint", "Optional fallback model if the primary model fails.")}>
               <ProviderModelSelect
                 value={agent.llmFallback}
                 onChange={guard(agent.llmPrimary, "fallback", (v) => onChange({ llmFallback: v }))}
@@ -108,15 +107,18 @@ export function LlmTab({
                   )}
                 />
               )}
-            </Field>
+            </ModelPickerCard>
 
             <Collapsible
               label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}
               tag={t("agentStudio.builder.tabs.fallbackTag", "Fallback")}
+              rows
             >
               {fallbackNote && <ModelNote title={fallbackNote.title}>{fallbackNote.body}</ModelNote>}
 
               <SliderField
+                icon={Thermometer}
+                hint={t("agentStudio.builder.tabs.llm.temperatureHint", "How random the replies are. Lower is steadier, higher is more varied.")}
                 label={t("agentStudio.builder.tabs.llm.fallbackTemperature", "Temperature")}
                 value={agent.llmFallbackTemperature}
                 onChange={(v) => onChange({ llmFallbackTemperature: v })}
@@ -125,6 +127,7 @@ export function LlmTab({
                 step={0.05}
               />
               <NumberField
+                icon={Layers}
                 label={t("agentStudio.builder.tabs.llm.fallbackMaxTokens", "Max completion tokens")}
                 value={agent.llmFallbackMaxTokens}
                 onChange={(v) => onChange({ llmFallbackMaxTokens: v })}

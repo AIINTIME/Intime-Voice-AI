@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Info, Layers, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DropdownPanel, FormSelect, useDropdownPanel } from "@/components/ui/form-select";
 import { useT } from "@/lib/i18n/language-provider";
 import type { AllocatedProvider } from "@/features/agent-studio/api/providers";
+import { ProviderLogo, providerTone } from "./provider-logo";
 
 export function Field({
   label,
@@ -29,6 +30,11 @@ export function Field({
   );
 }
 
+/** Field styling shared by the plain dropdowns below (the same look as the model picker's Model field). */
+const SELECT_CLASS =
+  "h-11 rounded-xl border border-[#cfe8dc] bg-white px-4 text-[15px] font-medium leading-5 text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] aria-expanded:border-accent-violet-500";
+
+/** Dropdown for a short list of plain values. It is the app's own list (see FormSelect), not the browser's, so it matches the model pickers. */
 export function Select({
   value,
   onChange,
@@ -39,17 +45,14 @@ export function Select({
   options: string[];
 }) {
   return (
-    <select
+    <FormSelect
       value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="px-3.5 py-2.5 text-sm text-ink outline-none rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
-    >
-      {options.map((o) => (
-        <option key={o} value={o}>
-          {o}
-        </option>
-      ))}
-    </select>
+      onChange={onChange}
+      options={options.map((o) => ({ value: o, label: o }))}
+      tone="graphite"
+      maxPanelHeight={220}
+      className={SELECT_CLASS}
+    />
   );
 }
 
@@ -93,6 +96,42 @@ export function ProviderSelect({
 const PICKER_CLASS =
   "rounded-[14px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2.5 text-sm leading-5 text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] aria-expanded:border-accent-violet-500 aria-expanded:bg-white";
 
+/** One model slot (Primary or Fallback): a card with a tinted header (icon, title, one-line description) over the pickers it holds.
+ *  Used in place of a plain Field for the LLM, STT and TTS model pickers. */
+export function ModelPickerCard({
+  icon: Icon,
+  title,
+  description,
+  children,
+}: {
+  icon: React.ElementType;
+  title: React.ReactNode;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="relative overflow-hidden rounded-[24px] border border-[#cfe8dc] bg-white/70 p-2 shadow-[0_10px_28px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
+      {/* soft wave in the lower right corner */}
+      <svg className="pointer-events-none absolute bottom-0 right-0 h-[45%] w-[60%]" viewBox="0 0 300 120" preserveAspectRatio="none" fill="none" aria-hidden="true">
+        <path d="M300 30C250 34 215 66 165 84C125 98 70 96 30 120H300Z" fill="#d6f1e3" opacity="0.55" />
+      </svg>
+      <div className="relative flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-[#e4f5ec]/90 px-5 py-3.5">
+        <div className="flex items-center gap-3 whitespace-nowrap text-accent-violet-600">
+          <Icon size={26} strokeWidth={1.9} />
+          <span className="text-[16px] font-bold uppercase tracking-[0.01em] text-[#0f3a26]">{title}</span>
+        </div>
+        {description && (
+          <>
+            <span className="hidden h-6 w-px bg-ink/20 sm:block" aria-hidden="true" />
+            <p className="min-w-0 text-[13.5px] text-[#3d564a]">{description}</p>
+          </>
+        )}
+      </div>
+      <div className="relative flex flex-col gap-3 px-4 pb-4 pt-4">{children}</div>
+    </div>
+  );
+}
+
 /** Two-step picker for the LLM, STT and TTS models: Provider first, then the Model under it. The options are the models the platform (Super Admin)
  *  allocated to this company, read from the database. The stored value is the model's own id (see AllocatedModel).
  *  Picking a provider only opens its model list: nothing is selected for the user, and the saved value changes only when a model is picked.
@@ -122,6 +161,7 @@ export function ProviderModelSelect({
   const owner = value ? catalog.find((p) => p.models.some((m) => m.id === value)) : undefined;
   const providerId = opened && opened.over === value ? opened.providerId : owner?.id ?? "";
   const provider = catalog.find((p) => p.id === providerId);
+  const tone = providerTone(provider?.name);
   const offered = (p: AllocatedProvider) => p.models.filter((m) => m.id !== excludeId || m.id === value);
 
   const providerItems = [
@@ -130,7 +170,12 @@ export function ProviderModelSelect({
       const models = offered(p);
       const usable = models.some((m) => m.configured);
       const reason = usable ? null : models.length === 0 ? t("agentStudio.builder.pickers.alreadyChosen", "already chosen") : models[0]?.reason ?? "unavailable";
-      return { value: p.id, label: reason ? `${p.name} (${reason})` : p.name, disabled: !usable };
+      return { value: p.id, label: reason ? `${p.name} (${reason})` : p.name, disabled: !usable, icon: (
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white p-[2px]">
+            <ProviderLogo name={p.name} size={16} />
+          </span>
+        ),
+      };
     }),
   ];
   const modelItems = [
@@ -143,27 +188,49 @@ export function ProviderModelSelect({
   ];
   return (
     <div className="flex flex-col gap-2">
-      <FormSelect
-        value={providerId}
-        onChange={(id) => setOpened({ providerId: id, over: value })}
-        options={providerItems}
-        ariaLabel={`${ariaLabel} provider`}
-        tone="graphite"
-        maxPanelHeight={220}
-        className={PICKER_CLASS}
-      />
-      <FormSelect
-        value={provider && provider.models.some((m) => m.id === value) ? (value ?? "") : ""}
-        onChange={(id) => {
-          setOpened(null);
-          onChange(id);
-        }}
-        options={modelItems}
-        ariaLabel={ariaLabel}
-        tone="graphite"
-        maxPanelHeight={220}
-        className={PICKER_CLASS}
-      />
+      {/* The provider as a large logo tile, the model beside it. */}
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+        <div className="flex min-w-[150px] flex-[1.1_1_170px] flex-col gap-2">
+          <span className="text-[15px] font-bold text-[#0f3a26]">{t("agentStudio.builder.pickers.selectProviderTitle", "Select Provider")}</span>
+          <FormSelect
+            value={providerId}
+            onChange={(id) => setOpened({ providerId: id, over: value })}
+            options={providerItems}
+            ariaLabel={`${ariaLabel} provider`}
+            tone="graphite"
+            maxPanelHeight={220}
+            leading={
+              provider ? (
+                <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-xl border border-white/90 bg-white/75 shadow-[0_3px_8px_rgba(31,41,55,0.08)]">
+                  <ProviderLogo name={provider.name} size={30} />
+                </span>
+              ) : (
+                <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-xl border border-white/90 bg-white/75">
+                  <Layers size={24} className="text-accent-violet-500" />
+                </span>
+              )
+            }
+            className={cn("h-[68px] gap-3.5 rounded-2xl border px-3 font-display text-[19px] font-bold leading-6 shadow-[0_6px_16px_rgba(41,123,85,0.08),inset_0_1px_0_#fff] transition-[border-color,box-shadow,transform] hover:-translate-y-px", tone.tile)}
+          />
+        </div>
+        <div className="flex min-w-[150px] flex-[1_1_150px] flex-col gap-2">
+          <span className="text-[15px] font-bold text-[#0f3a26]">{t("agentStudio.builder.pickers.selectModelTitle", "Select Model")}</span>
+          <div className="flex h-[68px] items-center">
+            <FormSelect
+              value={provider && provider.models.some((m) => m.id === value) ? (value ?? "") : ""}
+              onChange={(id) => {
+                setOpened(null);
+                onChange(id);
+              }}
+              options={modelItems}
+              ariaLabel={ariaLabel}
+              tone="graphite"
+              maxPanelHeight={220}
+              className={cn(PICKER_CLASS, "h-[58px] !rounded-2xl !bg-white px-4 text-[15px] font-medium", tone.field)}
+            />
+          </div>
+        </div>
+      </div>
       {loaded && value && !owner && !opened && (
         <p className="text-xs text-status-danger-text">
           {t(
@@ -185,13 +252,17 @@ export function VoiceSelect({
   options,
   defaultLabel = "Provider default",
   ariaLabel = "Voice",
+  providerName,
 }: {
   value: string | null;
   onChange: (v: string | null) => void;
   options: { id: string; name: string; language?: string | null; gender?: string | null }[];
   defaultLabel?: string;
   ariaLabel?: string;
+  /** The voice model's provider: its colour tints the field's border, as in ProviderModelSelect. */
+  providerName?: string;
 }) {
+  const t = useT();
   const items = [
     { value: "", label: defaultLabel },
     ...options.map((o) => ({
@@ -199,16 +270,85 @@ export function VoiceSelect({
       label: `${o.name}${o.language ? ` (${o.language}${o.gender ? `, ${o.gender}` : ""})` : o.gender ? ` (${o.gender})` : ""}`,
     })),
   ];
+  const tone = providerTone(providerName);
   return (
-    <FormSelect
-      value={value ?? ""}
-      onChange={(v) => onChange(v || null)}
-      options={items}
-      ariaLabel={ariaLabel}
-      tone="graphite"
-      maxPanelHeight={220}
-      className="rounded-[14px] border border-accent-violet-500/25 bg-white/70 px-3.5 py-2.5 text-sm leading-5 text-ink shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] aria-expanded:border-accent-violet-500 aria-expanded:bg-white"
-    />
+    <div className="flex flex-col gap-2">
+      <span className="text-[15px] font-bold text-[#0f3a26]">{t("agentStudio.builder.pickers.selectVoiceTitle", "Select Voice")}</span>
+      <FormSelect
+        value={value ?? ""}
+        onChange={(v) => onChange(v || null)}
+        options={items}
+        ariaLabel={ariaLabel}
+        tone="graphite"
+        maxPanelHeight={220}
+        className={cn(PICKER_CLASS, "h-[58px] !rounded-2xl !bg-white px-4 text-[15px] font-medium", tone.field)}
+      />
+    </div>
+  );
+}
+
+/** One line of an Advanced Configuration card: icon, label, a small "i" that explains it on hover, and the control on the right.
+ *  `stack` puts the control under the label, for wide controls (a chip picker). */
+export function SettingRow({
+  icon: Icon,
+  label,
+  hint,
+  children,
+  stack = false,
+  className,
+}: {
+  icon: React.ElementType;
+  label: React.ReactNode;
+  hint?: string;
+  children: React.ReactNode;
+  stack?: boolean;
+  className?: string;
+}) {
+  const labelEl = (
+    <div className="flex min-w-0 items-center gap-3">
+      <Icon size={22} strokeWidth={1.7} className="shrink-0 text-[#4d6a5b]" />
+      <span className="text-[15px] font-medium text-ink">{label}</span>
+      {hint && <Info size={15} className="shrink-0 cursor-help text-[#6f8b7c]" aria-label={hint}><title>{hint}</title></Info>}
+    </div>
+  );
+  return (
+    <div className={cn("py-3", className)}>
+      {stack ? (
+        <div className="flex flex-col gap-2.5">
+          {labelEl}
+          {children}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {labelEl}
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** On/off switch for a SettingRow. */
+export function SwitchControl({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        "relative h-7 w-12 shrink-0 rounded-full border transition-colors duration-200 motion-reduce:transition-none",
+        checked ? "border-[#1f9a5b] bg-[#1f9a5b]" : "border-ink/15 bg-ink/10"
+      )}
+    >
+      <span
+        className={cn(
+          "absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 motion-reduce:transition-none",
+          checked && "translate-x-5"
+        )}
+      />
+    </button>
   );
 }
 
@@ -220,6 +360,8 @@ export function SliderField({
   max,
   step = 1,
   unit = "",
+  icon,
+  hint,
 }: {
   label: string;
   value: number;
@@ -228,7 +370,34 @@ export function SliderField({
   max: number;
   step?: number;
   unit?: string;
+  /** With an icon the slider is drawn as a SettingRow (label left, slider, value pill) instead of a stacked field. */
+  icon?: React.ElementType;
+  hint?: string;
 }) {
+  if (icon) {
+    const pct = max > min ? Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100)) : 0;
+    return (
+      <SettingRow icon={icon} label={label} hint={hint}>
+        <div className="flex min-w-[220px] flex-1 items-center gap-4 sm:max-w-[62%]">
+          <input
+            type="range"
+            aria-label={label}
+            min={min}
+            max={max}
+            step={step}
+            value={value}
+            onChange={(e) => onChange(Number(e.target.value))}
+            style={{ background: `linear-gradient(to right, #1f9a5b ${pct}%, rgba(19,43,32,0.1) ${pct}%)` }}
+            className="h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full outline-none [&::-moz-range-thumb]:h-[18px] [&::-moz-range-thumb]:w-[18px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-[#1f9a5b] [&::-webkit-slider-thumb]:h-[18px] [&::-webkit-slider-thumb]:w-[18px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-[#1f9a5b] [&::-webkit-slider-thumb]:shadow-[0_2px_6px_rgba(19,43,32,0.3)] focus-visible:[&::-webkit-slider-thumb]:ring-4 focus-visible:[&::-webkit-slider-thumb]:ring-[#1f9a5b]/20"
+          />
+          <span className="min-w-[52px] shrink-0 rounded-lg border border-[#cfe8dc] bg-[#e8f6ee] px-3 py-1 text-center text-[14px] font-semibold text-[#14573a]">
+            {value}
+            {unit}
+          </span>
+        </div>
+      </SettingRow>
+    );
+  }
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
@@ -454,11 +623,14 @@ export function Collapsible({
   tag,
   children,
   defaultOpen = false,
+  rows = false,
 }: {
   label: string;
   tag?: string;
   children: React.ReactNode;
   defaultOpen?: boolean;
+  /** The content is a list of SettingRow lines, divided by thin rules, instead of stacked fields with a gap. */
+  rows?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   // The content is built the first time the panel opens and then stays, so that closing can animate too. Until then nothing is rendered.
@@ -471,7 +643,7 @@ export function Collapsible({
         ref={cardRef}
         data-collapsible=""
         data-open={open}
-        className="rounded-2xl border border-white bg-white/60 shadow-[0_6px_16px_rgba(41,123,85,0.07)]"
+        className="rounded-[22px] border border-[#cfe8dc] bg-white/70 p-2 shadow-[0_8px_22px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]"
       >
         <button
           type="button"
@@ -482,13 +654,14 @@ export function Collapsible({
             setOpen((o) => !o);
             if (!open && cardRef.current) keepCardInView(cardRef.current); // opening: bring the whole card into view
           }}
-          className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-bold uppercase tracking-[0.06em] text-[#345746] max-sm:min-h-11"
+          className="flex w-full items-center justify-between gap-3 rounded-2xl bg-[#e4f5ec]/90 px-4 py-3 text-[#0f3a26] transition-colors hover:bg-[#dcf1e6] max-sm:min-h-11"
         >
-          <span className="flex items-baseline gap-2">
-            {label}
-            {tag && <span className="font-semibold normal-case tracking-normal text-[#648977]">({tag})</span>}
+          <span className="flex items-center gap-3">
+            <SlidersHorizontal size={22} strokeWidth={1.8} className="shrink-0 text-accent-violet-600" />
+            <span className="text-[15px] font-bold uppercase tracking-[0.01em]">{label}</span>
+            {tag && <span className="text-[14px] font-medium normal-case tracking-normal text-[#4d6a5b]">({tag})</span>}
           </span>
-          <ChevronDown size={14} className={cn("transition-transform duration-300 ease-out motion-reduce:transition-none", open && "rotate-180")} />
+          <ChevronDown size={18} className={cn("transition-transform duration-300 ease-out motion-reduce:transition-none", open && "rotate-180")} />
         </button>
         <div
           id={panelId}
@@ -500,7 +673,13 @@ export function Collapsible({
           <div className="min-h-0 overflow-hidden">
             {built && (
               // inert while closed: nothing in the hidden panel can be tabbed to or read out.
-              <div inert={!open} className="flex flex-col gap-4 border-t border-ink/5 px-4 py-4">
+              <div
+                inert={!open}
+                className={cn(
+                  "flex flex-col",
+                  rows ? "px-3 pb-1 pt-1 [&>*+*]:border-t [&>*+*]:border-ink/[0.07] [&>*:only-child]:border-0" : "gap-4 border-t border-ink/5 px-4 py-4"
+                )}
+              >
                 {children}
               </div>
             )}
@@ -530,6 +709,7 @@ export function NumberField({
   max,
   step,
   placeholder,
+  icon,
 }: {
   label: string;
   value: number | null;
@@ -539,7 +719,43 @@ export function NumberField({
   max?: number;
   step?: number;
   placeholder?: string;
+  /** With an icon the field is drawn as a SettingRow (label left, number box with up/down arrows right). */
+  icon?: React.ElementType;
 }) {
+  if (icon) {
+    const bump = (dir: 1 | -1) => {
+      const inc = step ?? 1;
+      let next = Math.round(((value ?? 0) + dir * inc) * 1e6) / 1e6;
+      if (min !== undefined) next = Math.max(min, next);
+      if (max !== undefined) next = Math.min(max, next);
+      onChange(next);
+    };
+    return (
+      <SettingRow icon={icon} label={label} hint={hint}>
+        <div className="flex h-11 w-[140px] shrink-0 items-center rounded-xl border border-[#cfe8dc] bg-white pl-4 pr-1.5 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow] focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
+          <input
+            type="number"
+            aria-label={label}
+            value={value ?? ""}
+            min={min}
+            max={max}
+            step={step}
+            placeholder={placeholder}
+            onChange={(e) => onChange(Number(e.target.value))}
+            className="min-w-0 flex-1 bg-transparent text-[15px] font-semibold text-ink outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          />
+          <span className="flex shrink-0 flex-col">
+            <button type="button" tabIndex={-1} aria-label="Increase" onClick={() => bump(1)} className="flex h-4 w-6 items-center justify-center text-[#6f8b7c] hover:text-accent-violet-600">
+              <ChevronUp size={14} />
+            </button>
+            <button type="button" tabIndex={-1} aria-label="Decrease" onClick={() => bump(-1)} className="flex h-4 w-6 items-center justify-center text-[#6f8b7c] hover:text-accent-violet-600">
+              <ChevronDown size={14} />
+            </button>
+          </span>
+        </div>
+      </SettingRow>
+    );
+  }
   return (
     <Field label={label} hint={hint}>
       <input
@@ -605,23 +821,16 @@ export function LabeledSelect<T extends string>({
   disabled?: boolean;
 }) {
   return (
-    <select
+    <FormSelect
       value={value}
-      onChange={(e) => onChange(e.target.value as T)}
+      onChange={(v) => onChange(v as T)}
+      options={options}
+      placeholder={placeholder}
       disabled={disabled}
-      className="px-3.5 py-2.5 text-sm text-ink outline-none disabled:cursor-not-allowed disabled:opacity-40 rounded-[14px] border border-accent-violet-500/25 bg-white/70 shadow-[inset_0_1px_2px_rgba(41,123,85,0.05)] transition-[border-color,box-shadow,background-color] focus:border-accent-violet-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]"
-    >
-      {placeholder && (
-        <option value="" disabled>
-          {placeholder}
-        </option>
-      )}
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+      tone="graphite"
+      maxPanelHeight={220}
+      className={SELECT_CLASS}
+    />
   );
 }
 
@@ -672,7 +881,10 @@ export function MultiSelect({
   hint,
   searchPlaceholder = "Search options",
   placeholder = "Select…",
+  icon,
 }: {
+  /** With an icon the picker is drawn as a stacked SettingRow instead of a Field. */
+  icon?: React.ElementType;
   label: string;
   selected: string[];
   onChange: (v: string[]) => void;
@@ -698,8 +910,18 @@ export function MultiSelect({
     open();
   }
 
-  return (
-    <Field label={label} hint={hint}>
+  const wrap = (inner: React.ReactNode) =>
+    icon ? (
+      <SettingRow icon={icon} label={label} hint={hint} stack>
+        {inner}
+      </SettingRow>
+    ) : (
+      <Field label={label} hint={hint}>
+        {inner}
+      </Field>
+    );
+  return wrap(
+    <>
       <button
         ref={triggerRef}
         type="button"
@@ -766,7 +988,7 @@ export function MultiSelect({
         </DropdownPanel>
       )}
       <p className="text-xs text-ink-muted">{selected.length} selected</p>
-    </Field>
+    </>
   );
 }
 

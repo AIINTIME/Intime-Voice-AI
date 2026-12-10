@@ -217,6 +217,9 @@
 
   /* ---------- Entrance choreography ---------- */
   .fade-in { animation: rise 0.6s var(--ease) both; }
+  /* Switching between two views of one screen (e.g. Collections <-> Recycle Bin): content slides in from the side it came from. */
+  .view-slide-fwd { animation: view-slide-fwd 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .view-slide-back { animation: view-slide-back 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
   /* Side panel: slides in from the right while the backdrop fades in. */
   .drawer-panel { animation: drawer-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
   .drawer-backdrop { animation: drawer-backdrop-in 0.3s ease-out both; }
@@ -278,6 +281,14 @@
   from { opacity: 0; transform: translateY(18px) scale(0.985); }
   to { opacity: 1; transform: none; }
 }
+@keyframes view-slide-fwd {
+  from { opacity: 0; transform: translateX(26px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes view-slide-back {
+  from { opacity: 0; transform: translateX(-26px); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes drawer-in {
   from { transform: translateX(48px); opacity: 0; }
   to { transform: none; opacity: 1; }
@@ -324,6 +335,8 @@
   .aurora i,
   .login-float,
   .fade-in,
+  .view-slide-fwd,
+  .view-slide-back,
   .drawer-panel,
   .drawer-backdrop,
   .loader-label,
