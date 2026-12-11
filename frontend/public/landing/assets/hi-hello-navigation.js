@@ -44,8 +44,14 @@
   }
   function mobile(ul,home,activate){
     ul.querySelectorAll('.hh-mitem:not(.hh-mlogout)').forEach(function(li){li.remove();});
-    var first=ul.firstElementChild;
-    items.forEach(function(item,i){var li=document.createElement('li');li.className='hh-mitem';li.appendChild(link(item,i,home,activate,true));ul.insertBefore(li,first);});
+    /* the options sit in their own scroll area (.hh-mlist); Log in / Log out stay below it in normal flow */
+    var list=ul.querySelector('.hh-mlist');
+    if(!list){
+      var wrap=document.createElement('li');wrap.className='hh-mscroll';list=document.createElement('ul');list.className='hh-mlist';
+      wrap.appendChild(list);ul.insertBefore(wrap,ul.firstElementChild);
+    }
+    items.forEach(function(item,i){var li=document.createElement('li');li.className='hh-mitem';li.appendChild(link(item,i,home,activate,true));list.appendChild(li);});
+    var login=ul.querySelector('a[data-track-item="log_in_cta"]'),row=login&&login.closest('li');if(row)row.classList.add('hh-mlogin');
   }
   function mark(ul,index){
     ul.querySelectorAll('a[data-hh-i]').forEach(function(a){
