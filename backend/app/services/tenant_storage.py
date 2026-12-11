@@ -84,6 +84,8 @@ PLATFORM_LOCATION = ("platform",)
 class CheckResult:
     ok: bool
     message: str
+    # Set by check_pinecone when the index was recognised: "legacy" (classic integrated index) or "documents".
+    backend: str | None = None
 
 
 # ---------- the company's own secrets (encrypted at rest) ----------
@@ -198,23 +200,39 @@ def check_aws(cfg: CustomStorage) -> CheckResult:
 
 
 def check_pinecone(cfg: CustomStorage) -> CheckResult:
-    """Really talks to Pinecone: the key works, the index exists with built-in embedding, and its text field matches ours."""
+    """Really talks to Pinecone: the key works, the index exists with built-in embedding, and its text field matches ours.
+    It also says which kind of index it is (`backend`): a classic integrated index ("legacy") or a Documents index
+    ("documents"). Anything else is refused with a plain reason. The kind is remembered so the first upload does not have to
+    look it up again."""
     try:
         from pinecone import Pinecone
 
+        from app.services import vector_store  # here, not at the top: vector_store imports this module
+
         client = Pinecone(api_key=cfg.pinecone_api_key)
         index = client.describe_index(cfg.pinecone_index_name)
-        embed = getattr(index, "embed", None)
-        if embed is None:
-            return CheckResult(False, "This index has no built-in embedding model. Create it with integrated embedding (llama-text-embed-v2).")
-        text_field = (getattr(embed, "field_map", None) or {}).get("text")
-        if text_field != settings.pinecone_text_field:
-            return CheckResult(
-                False,
-                f"The index text field is '{text_field}', but Hi & Hello writes to '{settings.pinecone_text_field}'. Recreate the index with that text field.",
-            )
+        fields = getattr(getattr(index, "schema", None), "fields", None)
+        if isinstance(fields, dict) and fields:
+            kind, problem = vector_store.classify_schema_fields(fields, settings.pinecone_text_field)
+            if kind is None:
+                return CheckResult(False, problem)
+        else:
+            # A description without a schema (an older SDK shape): fall back to the old reading of its embed block.
+            embed = getattr(index, "embed", None)
+            if embed is None:
+                return CheckResult(False, "This index has no built-in embedding model. Create it with integrated embedding (llama-text-embed-v2).")
+            text_field = (getattr(embed, "field_map", None) or {}).get("text")
+            if text_field != settings.pinecone_text_field:
+                return CheckResult(
+                    False,
+                    f"The index text field is '{text_field}', but Hi & Hello writes to '{settings.pinecone_text_field}'. Recreate the index with that text field.",
+                )
+            kind = vector_store.BACKEND_LEGACY
         client.Index(host=cfg.pinecone_host).describe_index_stats()
-        return CheckResult(True, "Connected. The index uses built-in embedding and the text field matches.")
+        vector_store.remember_backend_kind(cfg.pinecone_api_key, cfg.pinecone_host, kind)
+        if kind == vector_store.BACKEND_DOCUMENTS:
+            return CheckResult(True, "Connected. This is a Documents index with built-in embedding and the text field matches.", backend=kind)
+        return CheckResult(True, "Connected. The index uses built-in embedding and the text field matches.", backend=kind)
     except Exception as exc:  # noqa: BLE001
         status = getattr(exc, "status", None) or getattr(exc, "status_code", None)
         logger.warning("TENANT_STORAGE_PINECONE_CHECK_FAILED status=%s type=%s", status or "-", type(exc).__name__)
