@@ -47,15 +47,15 @@ def recording_object_key(call_id: str) -> str:
 
 def kb_document_object_key(document_id: uuid.UUID, filename: str, tenant_id: uuid.UUID | None = None) -> str:
     """The deterministic S3 key a given KB document is stored at — same "derive, don't track a
-    mapping" approach as recording_object_key above. With a company: `tenant_<last 6 of its id>/files/<document id>_<name>`, in the
-    platform bucket and in a company's own bucket alike (app/services/tenant_folder.py). Without one (not expected from the app):
-    the older shared `voiceai-kb-documents/` prefix, which documents saved before this layout still use and which still deletes.
+    mapping" approach as recording_object_key above. With a company: `voiceai-kb-documents/tenant_<last 6 of its id>/files/<document id>_<name>`,
+    in the platform bucket and in a company's own bucket alike (app/services/tenant_folder.py). Without one (not expected from the app):
+    the older flat `voiceai-kb-documents/<document id>_<name>`, which documents saved before this layout still use and which still deletes.
     Filename is sanitized the same way app/services/storage.py's local-disk fallback
     already did, so switching between the two backends never changes the key/path shape."""
     safe_name = filename.replace("/", "_").replace("\\", "_")
     if tenant_id is None:
         return f"{settings.s3_kb_documents_prefix}/{document_id}_{safe_name}"
-    return f"{tenant_folder.folder_name(tenant_id)}/{tenant_folder.FILES}/{document_id}_{safe_name}"
+    return f"{tenant_folder.kb_folder(tenant_id)}/{tenant_folder.FILES}/{document_id}_{safe_name}"
 
 
 # (bucket, folder) pairs whose folder markers were already created by this process, so an upload does not repeat the two requests.
@@ -64,9 +64,11 @@ _folders_lock = threading.Lock()
 
 
 def ensure_tenant_folders(tenant_id: uuid.UUID) -> None:
-    """Creates the company's `files/` and `images/` folders (the empty "folder" objects the S3 console shows) when they are not there.
-    Best effort: a failure is logged and the upload goes on, because the folders are only for tidiness; the key alone makes the layout."""
-    folder = tenant_folder.folder_name(tenant_id)
+    """Creates the company's `files/` and `images/` folders inside `voiceai-kb-documents/tenant_<last 6>/` (the empty "folder" objects the S3
+    console shows) when they are not there. Nothing has to exist before: S3 makes `voiceai-kb-documents/` and the company folder appear with
+    the first object. Best effort: a failure is logged and the upload goes on, because the folders are only for tidiness; the key alone
+    makes the layout."""
+    folder = tenant_folder.kb_folder(tenant_id)
     try:
         client, bucket = _kb_client_and_bucket(tenant_id)
         with _folders_lock:
@@ -85,22 +87,24 @@ def ensure_tenant_folders(tenant_id: uuid.UUID) -> None:
 
 
 def delete_tenant_folder(tenant_id: uuid.UUID) -> int:
-    """PLATFORM bucket only. Deletes everything under `tenant_<last 6>/`: documents, orphans whose database row is gone, the folder
-    markers. Raises on any failure (the move to the company's own accounts must say so). The caller has checked that no other
-    company shares the folder name (tenant_folder.assert_unique). Returns how many objects were deleted."""
-    prefix = f"{tenant_folder.folder_name(tenant_id)}/"
+    """PLATFORM bucket only. Deletes everything under `voiceai-kb-documents/tenant_<last 6>/`: documents, orphans whose database row is
+    gone, the folder markers. Also sweeps `tenant_<last 6>/` at the top of the bucket, where commit c629af8 wrote files for a short time.
+    Raises on any failure (the move to the company's own accounts must say so). The caller has checked that no other company shares the
+    folder name (tenant_folder.assert_unique). Returns how many objects were deleted."""
     client, bucket = _client(), settings.s3_bucket
     deleted = 0
-    for page in client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
-        keys = [{"Key": item["Key"]} for item in page.get("Contents", [])]
-        if not keys:
-            continue
-        result = client.delete_objects(Bucket=bucket, Delete={"Objects": keys, "Quiet": True})
-        if result.get("Errors"):
-            raise RuntimeError(f"S3 could not delete {len(result['Errors'])} object(s) under {prefix}")
-        deleted += len(keys)
-    with _folders_lock:
-        _folders_made.discard((bucket, prefix.rstrip("/")))
+    for folder in (tenant_folder.kb_folder(tenant_id), tenant_folder.legacy_root_folder(tenant_id)):
+        prefix = f"{folder}/"
+        for page in client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
+            keys = [{"Key": item["Key"]} for item in page.get("Contents", [])]
+            if not keys:
+                continue
+            result = client.delete_objects(Bucket=bucket, Delete={"Objects": keys, "Quiet": True})
+            if result.get("Errors"):
+                raise RuntimeError(f"S3 could not delete {len(result['Errors'])} object(s) under {prefix}")
+            deleted += len(keys)
+        with _folders_lock:
+            _folders_made.discard((bucket, folder))
     return deleted
 
 

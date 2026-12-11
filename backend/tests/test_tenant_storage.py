@@ -355,7 +355,7 @@ def test_a_tenant_on_its_own_storage_never_uses_the_local_disk_fallback(monkeypa
     monkeypatch.setattr(settings, "storage_dir", str(tmp_path))
     doc = uuid.uuid4()
     key = storage.save_kb_document(doc, "price list.pdf", b"data", tenant_id=tid)
-    assert key.startswith(f"tenant_{tid.hex[-6:]}/files/")  # the company's own folder, in its own bucket
+    assert key.startswith(f"voiceai-kb-documents/tenant_{tid.hex[-6:]}/files/")  # the company's own folder, in its own bucket
     client.put_object.assert_called_once()
     assert not list(tmp_path.rglob("*"))
     # A tenant without its own storage and no platform S3 still gets the old local-disk behaviour.

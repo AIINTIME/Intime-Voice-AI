@@ -1,5 +1,13 @@
-"""The per-company folder inside an S3 bucket: `tenant_<last 6 characters of the company id>/`, with `files/` (Knowledge Base documents)
-and `images/` (kept ready for images; nothing writes there yet). The same layout is used in the platform bucket and in a company's own.
+"""The per-company folder inside an S3 bucket, inside the Knowledge Base folder `voiceai-kb-documents/` (setting `s3_kb_documents_prefix`):
+
+    voiceai-kb-documents/tenant_<last 6 characters of the company id>/files/<document id>_<file name>
+    voiceai-kb-documents/tenant_<last 6 characters of the company id>/images/        (kept ready for images; nothing writes there yet)
+
+The same layout is used in the platform bucket and in a company's own. S3 has no real folders: they appear when the first file is saved
+under the path, so nothing has to exist beforehand, not even `voiceai-kb-documents/` itself.
+
+Two older shapes still delete (a key is read, never rewritten): the flat `voiceai-kb-documents/<document id>_<name>` of the first version,
+and `tenant_<last 6>/files/...` at the top of the bucket, which commit c629af8 wrote for a short time.
 
 Six characters of a random id are not guaranteed unique. In the shared platform bucket two companies with the same six would share
 a folder, and the delete of one company's folder would delete the other's files. So before anything is written to the platform bucket
@@ -13,6 +21,7 @@ import uuid
 from sqlalchemy import String, cast, func, select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models.tenant import Tenant
 
 logger = logging.getLogger("tenant_folder")
@@ -20,7 +29,16 @@ logger = logging.getLogger("tenant_folder")
 FILES = "files"
 IMAGES = "images"
 _FOLDER = re.compile(r"^tenant_[0-9a-f]{6}$")
-KEY = re.compile(r"^(tenant_[0-9a-f]{6})/(files|images)/.+")
+
+
+def kb_root() -> str:
+    """The Knowledge Base folder every company folder sits in (default `voiceai-kb-documents`), without a trailing slash."""
+    return settings.s3_kb_documents_prefix.strip("/")
+
+
+def _key_pattern() -> re.Pattern:
+    # The configured folder is optional, so a key from the earlier top-of-bucket layout is still recognised.
+    return re.compile(rf"^(?:{re.escape(kb_root())}/)?(tenant_[0-9a-f]{{6}})/(files|images)/.+")
 
 
 class TenantFolderClash(Exception):
@@ -34,9 +52,19 @@ def folder_name(tenant_id: uuid.UUID) -> str:
     return name
 
 
+def kb_folder(tenant_id: uuid.UUID) -> str:
+    """The company's folder with the Knowledge Base folder in front, no trailing slash: `voiceai-kb-documents/tenant_9f3a1c`."""
+    return f"{kb_root()}/{folder_name(tenant_id)}"
+
+
+def legacy_root_folder(tenant_id: uuid.UUID) -> str:
+    """Where commit c629af8 put the company folder (top of the bucket). Only read and swept, never written."""
+    return folder_name(tenant_id)
+
+
 def owner_folder_of_key(key: str) -> str | None:
-    """The `tenant_xxxxxx` folder a key sits in, or None when the key is not in the per-company layout."""
-    match = KEY.match(key or "")
+    """The `tenant_xxxxxx` folder a key sits in, or None when the key is not in the per-company layout (the flat old keys)."""
+    match = _key_pattern().match(key or "")
     return match.group(1) if match else None
 
 

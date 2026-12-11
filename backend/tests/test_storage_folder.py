@@ -1,8 +1,8 @@
-"""Step 3 of the storage work: every company's Knowledge Base files live in `tenant_<last 6 of the company id>/files/` (and `images/`, kept
-ready for later) inside the bucket, the platform's or the company's own.
+"""Step 3 of the storage work: every company's Knowledge Base files live in `voiceai-kb-documents/tenant_<last 6 of the company id>/files/`
+(and `images/`, kept ready for later) inside the bucket, the platform's or the company's own.
 
-  * the key and the folder name; the folders are created when missing;
-  * old keys (`voiceai-kb-documents/...`) and the new ones both delete, and a key in another company's folder never does;
+  * the key and the folder name; the folders are created when missing (the `voiceai-kb-documents/` folder too, by the first object);
+  * the flat old keys, the top-of-bucket keys of commit c629af8 and the new ones all delete, and a key in another company's folder never does;
   * six characters can clash: a clash refuses the upload to our shared bucket, and the folder sweep is skipped;
   * leaving our storage empties the company's folder (orphans and folder markers too).
 
@@ -39,7 +39,7 @@ def test_the_folder_is_tenant_plus_the_last_six_characters_of_the_company_id():
 
 def test_a_documents_key_is_in_the_companys_files_folder_and_the_name_cannot_climb_out():
     tid, doc = uuid.UUID("5b27a0e0-f2bb-4843-b2a1-a66364e9f153"), uuid.uuid4()
-    assert s3_storage.kb_document_object_key(doc, "a/b\\c.pdf", tid) == f"tenant_e9f153/files/{doc}_a_b_c.pdf"
+    assert s3_storage.kb_document_object_key(doc, "a/b\\c.pdf", tid) == f"voiceai-kb-documents/tenant_e9f153/files/{doc}_a_b_c.pdf"
     # Without a company (not expected from the app) the old shared prefix is used, which still deletes.
     assert s3_storage.kb_document_object_key(doc, "a.pdf") == f"{settings.s3_kb_documents_prefix}/{doc}_a.pdf"
 
@@ -52,7 +52,7 @@ def test_save_kb_document_puts_the_file_in_the_company_folder_of_the_platform_bu
     monkeypatch.setattr(tenant_storage, "get_custom_storage", lambda t=None: None)
     monkeypatch.setattr(settings, "s3_bucket", "platform-bucket")
     key = storage.save_kb_document(doc, "a.pdf", b"x", tenant_id=tid)
-    assert key == f"tenant_{tid.hex[-6:]}/files/{doc}_a.pdf"
+    assert key == f"voiceai-kb-documents/tenant_{tid.hex[-6:]}/files/{doc}_a.pdf"
     client.put_object.assert_any_call(Bucket="platform-bucket", Key=key, Body=b"x")
 
 
@@ -87,7 +87,7 @@ def test_files_and_images_folders_are_created_once_when_missing(fake_bucket):
     client, keys = fake_bucket
     tid = uuid.uuid4()
     s3_storage.ensure_tenant_folders(tid)
-    folder = f"tenant_{tid.hex[-6:]}"
+    folder = f"voiceai-kb-documents/tenant_{tid.hex[-6:]}"
     assert keys == {f"{folder}/files/", f"{folder}/images/"}
     calls = client.put_object.call_count
     s3_storage.ensure_tenant_folders(tid)  # remembered by this process: no more requests
@@ -97,7 +97,7 @@ def test_files_and_images_folders_are_created_once_when_missing(fake_bucket):
 def test_existing_folders_are_not_created_again(fake_bucket):
     client, keys = fake_bucket
     tid = uuid.uuid4()
-    folder = f"tenant_{tid.hex[-6:]}"
+    folder = f"voiceai-kb-documents/tenant_{tid.hex[-6:]}"
     keys.update({f"{folder}/files/", f"{folder}/images/"})
     s3_storage.ensure_tenant_folders(tid)
     client.put_object.assert_not_called()
@@ -121,7 +121,7 @@ def test_a_company_with_its_own_bucket_gets_the_same_layout_there(monkeypatch):
     monkeypatch.setattr(tenant_storage, "_s3_client", lambda cfg: own)
     s3_storage._folders_made.clear()
     key = storage.save_kb_document(uuid.uuid4(), "a.pdf", b"x", tenant_id=tid)
-    folder = f"tenant_{tid.hex[-6:]}"
+    folder = f"voiceai-kb-documents/tenant_{tid.hex[-6:]}"
     assert key.startswith(f"{folder}/files/")
     sent = {c.kwargs["Key"] for c in own.put_object.call_args_list}
     assert {f"{folder}/files/", f"{folder}/images/", key} == sent
@@ -136,17 +136,42 @@ def test_old_and_new_keys_both_delete_and_another_companys_folder_never_does(mon
     tid, other = uuid.uuid4(), uuid.uuid4()
     calls = []
     monkeypatch.setattr(s3_storage, "delete_kb_object", lambda key, tenant_id=None, strict=False: calls.append(key))
-    old = f"{settings.s3_kb_documents_prefix}/{uuid.uuid4()}_a.pdf"
-    new = f"tenant_{tid.hex[-6:]}/files/{uuid.uuid4()}_a.pdf"
-    foreign = f"tenant_{other.hex[-6:]}/files/{uuid.uuid4()}_a.pdf"
+    old = f"{settings.s3_kb_documents_prefix}/{uuid.uuid4()}_a.pdf"  # the flat first layout
+    root = f"tenant_{tid.hex[-6:]}/files/{uuid.uuid4()}_a.pdf"  # commit c629af8: top of the bucket
+    new = f"voiceai-kb-documents/tenant_{tid.hex[-6:]}/files/{uuid.uuid4()}_a.pdf"
+    foreign = f"voiceai-kb-documents/tenant_{other.hex[-6:]}/files/{uuid.uuid4()}_a.pdf"
+    foreign_root = f"tenant_{other.hex[-6:]}/files/{uuid.uuid4()}_a.pdf"
     storage.delete_kb_document(old, tenant_id=tid)
+    storage.delete_kb_document(root, tenant_id=tid)
     storage.delete_kb_document(new, tenant_id=tid)
-    assert calls == [old, new]
-    storage.delete_kb_document(foreign, tenant_id=tid)  # refused, logged
+    assert calls == [old, root, new]
+    for key in (foreign, foreign_root):
+        storage.delete_kb_document(key, tenant_id=tid)  # refused, logged
     storage.delete_kb_document(new, tenant_id=None)  # no company named: refused
-    assert calls == [old, new]
+    assert calls == [old, root, new]
     with pytest.raises(PermissionError):
         storage.delete_kb_document(foreign, tenant_id=tid, strict=True)
+    with pytest.raises(PermissionError):
+        storage.delete_kb_document(foreign_root, tenant_id=tid, strict=True)
+
+
+def test_the_owner_folder_is_read_from_all_three_key_shapes():
+    doc = uuid.uuid4()
+    assert tenant_folder.owner_folder_of_key(f"voiceai-kb-documents/tenant_a1b2c3/files/{doc}_a.pdf") == "tenant_a1b2c3"
+    assert tenant_folder.owner_folder_of_key(f"voiceai-kb-documents/tenant_a1b2c3/images/{doc}_a.png") == "tenant_a1b2c3"
+    assert tenant_folder.owner_folder_of_key(f"tenant_a1b2c3/files/{doc}_a.pdf") == "tenant_a1b2c3"
+    assert tenant_folder.owner_folder_of_key(f"voiceai-kb-documents/{doc}_a.pdf") is None  # the flat first layout has no owner
+    assert tenant_folder.owner_folder_of_key("voiceai-kb-documents/tenant_a1b2c3/other/x.pdf") is None
+    assert tenant_folder.owner_folder_of_key("some-other-prefix/tenant_a1b2c3/files/x.pdf") is None
+    assert tenant_folder.owner_folder_of_key("") is None
+
+
+def test_the_knowledge_base_folder_name_comes_from_the_setting(monkeypatch):
+    tid, doc = uuid.UUID("5b27a0e0-f2bb-4843-b2a1-a66364e9f153"), uuid.uuid4()
+    monkeypatch.setattr(settings, "s3_kb_documents_prefix", "kb-files")
+    assert s3_storage.kb_document_object_key(doc, "a.pdf", tid) == f"kb-files/tenant_e9f153/files/{doc}_a.pdf"
+    assert tenant_folder.owner_folder_of_key(f"kb-files/tenant_e9f153/files/{doc}_a.pdf") == "tenant_e9f153"
+    assert tenant_folder.owner_folder_of_key(f"voiceai-kb-documents/tenant_e9f153/files/{doc}_a.pdf") is None
 
 
 # ------------------------------------------------------------------------------- the 6 character clash
@@ -208,14 +233,17 @@ def _paged_client(pages, errors=None):
     return client
 
 
-def test_delete_tenant_folder_deletes_everything_under_the_companys_prefix(monkeypatch):
+def test_delete_tenant_folder_deletes_everything_under_the_companys_prefixes(monkeypatch):
     tid = uuid.uuid4()
     client = _paged_client([{"Contents": [{"Key": "a"}, {"Key": "b"}]}, {}, {"Contents": [{"Key": "c"}]}])
     monkeypatch.setattr(s3_storage, "_client", lambda: client)
     monkeypatch.setattr(settings, "s3_bucket", "platform-bucket")
-    assert s3_storage.delete_tenant_folder(tid) == 3
-    client.get_paginator.return_value.paginate.assert_called_once_with(Bucket="platform-bucket", Prefix=f"tenant_{tid.hex[-6:]}/")
-    assert client.delete_objects.call_count == 2
+    # The same fake pages are returned for each of the two prefixes, so each sweep deletes 3.
+    assert s3_storage.delete_tenant_folder(tid) == 6
+    prefixes = [c.kwargs["Prefix"] for c in client.get_paginator.return_value.paginate.call_args_list]
+    assert prefixes == [f"voiceai-kb-documents/tenant_{tid.hex[-6:]}/", f"tenant_{tid.hex[-6:]}/"]  # the new folder, then the c629af8 one
+    assert client.delete_objects.call_count == 4
+    assert all(p.startswith(("voiceai-kb-documents/tenant_", "tenant_")) and p.endswith("/") for p in prefixes)
 
 
 def test_delete_tenant_folder_raises_when_s3_refuses_any_object(monkeypatch):
