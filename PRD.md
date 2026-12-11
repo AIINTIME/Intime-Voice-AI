@@ -1305,6 +1305,15 @@ Hot, warm and cold (§3.34) existed per call. This adds one card per person acro
 - **Call limit.** `MAX_ACTIVE_CALLS` (default 3, `config.py`) is the platform-wide cap and also the top of "Calls at the same time" in the campaign wizard. It was set to match the Vobiz account's concurrency. The user reports the Vobiz concurrency was raised to 10 in early December; whether `MAX_ACTIVE_CALLS` was raised on the servers is not known [TO CONFIRM]. Raise it in steps and watch server memory (the server showed 5.75 of 7.59 GB in use while nearly idle). Vobiz counts inbound and outbound together; our cap counts every `in_progress` call.
 - **Test totals.** On 2026-12-08, after merging `DEV-FINAL` into `dev_swapnanil`: 2,578 passed, 48 skipped, 3 deselected, 2 failed (`test_audio_cache_runtime.py`, `No module named 'redis'` on the author's machine; `redis==6.2.0` is in `requirements.txt`). After the 2026-12-10 merges of `DEV-FINAL` and `dev-parna`: 225 tests in the nearest files passed after the first, and Alembic has one head, `e5f1b7d4a368` (the storage-choice consent columns of §3.83).
 
+### 3.92 Merge of `dev_sourin`, `dev_subha` and `dev_swapnanil` into `dev-parna` (2026-12-11)
+
+- **What came in.** `dev_subha`: Firebase SSO (`services/firebase_auth.py`). `dev_sourin`: support ticket attachments in S3 under `<prefix>/<tenant_id>/images|files` (`services/tenant_folders.py`, `scripts/migrate_ticket_attachments.py`). `dev_swapnanil`: Pinecone Documents index support (section 9.23; `pinecone` 10.3.0).
+- **Name clash fixed.** Both the Knowledge Base folder code (section 3.85) and the ticket folder code had a function called `s3_storage.ensure_tenant_folders`; the later definition silently replaced the earlier. The ticket one is now `ensure_ticket_folders`. The Knowledge Base one keeps its name.
+- **Missing import fixed.** `routers/auth.py` (from `dev_sourin`) used `BackgroundTasks` without importing it, so the application could not start. The import is added.
+- **CI fix.** `tests/test_storage_folder.py` and `tests/test_storage_switch.py` now import `_config` from `test_tenant_storage.py`, which sets `JWT_SECRET`. CI has no `backend/.env`, so before this 37 tests errored with "Login is not configured on the server".
+- **`.gitignore`.** The `PRD.md` line that came with `dev_swapnanil` is removed. `PRD.md` is a tracked file.
+- **Not verified.** The Documents index backend has been tested with fakes only, never against a real Pinecone index. The SDK moved from 9.1.0 to 10.3.0, so deploys must reinstall `requirements.txt`.
+
 ## 4. Database Schema (Postgres; Pinecone for Knowledge Base vectors)
 
 Changes from Phase 2's schema (see §4 of the prior PRD revision, git history, for the full Phase 1/2 table list — still accurate for Contacts/Dashboard/Knowledge Base/Tools):

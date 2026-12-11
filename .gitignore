@@ -19,5 +19,3 @@ dev_related_docs/
 
 # Holds live credentials for a dev-branch deploy — never committed.
 .env.dev.deploy
-
-PRD.md
