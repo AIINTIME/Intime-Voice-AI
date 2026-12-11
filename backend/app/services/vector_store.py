@@ -125,6 +125,27 @@ def delete_by_prefix(prefix: str, namespace: str | None = None, tenant_id: uuid.
         index.delete(ids=ids[i : i + _DELETE_BATCH_SIZE], namespace=ns)
 
 
+def delete_namespace(namespace: str, tenant_id: uuid.UUID | None = None) -> None:
+    """Delete every record in ONE collection's namespace (the namespace is the collection id). Used when a company moves from the
+    platform storage to its own: no search data of its may stay behind, not even a chunk whose document row is gone.
+
+    Safety: only a collection-id namespace is accepted. A blank or default namespace would wipe other data in the shared platform
+    index (it also holds other environments' namespaces), so anything that is not a UUID raises ValueError and nothing is sent."""
+    try:
+        uuid.UUID(str(namespace))
+    except (ValueError, AttributeError, TypeError) as exc:
+        raise ValueError("delete_namespace needs a collection id") from exc
+    index = _get_index(tenant_id)
+    ns = _namespace(str(namespace), tenant_id)
+    try:
+        index.delete(delete_all=True, namespace=ns)
+    except Exception as exc:
+        if getattr(exc, "status", None) == 404 or "not found" in str(exc).lower():
+            return  # the namespace never held anything (nothing was ever uploaded to this collection)
+        raise
+    logger.info("pinecone.index: deleted namespace %s", ns)
+
+
 def search(query: str, top_k: int, namespace: str | None = None, tenant_id: uuid.UUID | None = None) -> list[dict]:
     """Returns [{id, text, source, score}, ...], best match first. Empty for a blank query."""
     if not query.strip():

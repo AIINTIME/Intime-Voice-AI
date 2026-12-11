@@ -579,6 +579,12 @@ function VersionSelector({
   const [open, setOpen] = useState(false);
   const selectedLabel = selected === "draft" ? t("agentStudio.builder.draftLabel", "Draft") : `v${selected}`;
   const selectedIsLive = selected !== "draft" && selected === liveVersion;
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // On opening, scroll the list so the version being viewed is in sight.
+  useEffect(() => {
+    if (open) listRef.current?.querySelector<HTMLElement>("[data-selected='true']")?.scrollIntoView({ block: "center" });
+  }, [open]);
 
   return (
     <div className="relative">
@@ -595,13 +601,17 @@ function VersionSelector({
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full z-20 mt-1.5 w-64 max-md:left-0 max-md:right-auto max-md:max-w-[calc(100vw-3rem)] overflow-hidden rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl">
+          <div
+            ref={listRef}
+            className="scrollbar-thin absolute right-0 top-full z-20 mt-1.5 max-h-[264px] w-64 overflow-y-auto overscroll-contain rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl max-md:left-0 max-md:right-auto max-md:max-w-[calc(100vw-3rem)]"
+          >
             <button
               onClick={() => {
                 onSelect("draft");
                 setOpen(false);
               }}
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-ink hover:bg-ink/5 max-md:min-h-11"
+              data-selected={selected === "draft"}
+              className="flex w-full items-center gap-2 rounded-[9px] px-3 py-2 text-left text-sm text-ink hover:bg-accent-violet-500/10 max-md:min-h-11"
             >
               {selected === "draft" && <Check size={13} className="text-accent-violet-600" />}
               <span className="font-mono">{t("agentStudio.builder.draftLabel", "Draft")}</span>
@@ -618,7 +628,8 @@ function VersionSelector({
                   onSelect(v.versionNumber);
                   setOpen(false);
                 }}
-                className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-ink hover:bg-ink/5 max-md:min-h-11"
+                data-selected={selected === v.versionNumber}
+                className="flex w-full items-center justify-between rounded-[9px] px-3 py-2 text-left text-sm text-ink hover:bg-accent-violet-500/10 max-md:min-h-11"
               >
                 <span className="flex items-center gap-2 font-mono">
                   {selected === v.versionNumber && <Check size={13} className="text-accent-violet-600" />}

@@ -25,6 +25,16 @@ def _no_real_email(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _audit_log_off_by_default(monkeypatch):
+    """The application audit log (app/services/audit.py) writes to `app_audit_log`, a PostgreSQL table with triggers. The unit tests run on
+    SQLite tables built by each test, which do not have it, so writing is switched off for them. tests/test_audit_log.py switches it on
+    (`audit.ENABLED = True`) and builds the table itself."""
+    from app.services import audit
+
+    monkeypatch.setattr(audit, "ENABLED", False)
+
+
+@pytest.fixture(autouse=True)
 def _every_new_test_company_has_every_page():
     """A company has only the pages the platform (the Super Admin application) switched on for it, in `sa_tenant_page_access`
     (app/services/access.py::company_levels). Without a row a page is closed for everyone in the company, the Admin too.

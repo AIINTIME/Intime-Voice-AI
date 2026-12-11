@@ -20,11 +20,12 @@ from app.models.do_not_call import DoNotCallNumber
 from app.models.dynamics_lexicon import DynamicsLexicon
 from app.models.lead import Lead, LeadActivity
 from app.models.api_key import ApiAuditLog, ApiKey
+from app.models.app_audit_log import AppAuditLog
 from app.models.api_idempotency import ApiIdempotencyKey
 from app.models.developer_setting import DeveloperSetting
 from app.models.mcp_connection import McpConnection
 from app.models.campaign import Campaign, CampaignContact
-from app.models.user import AuthIdentity, RefreshToken, User, UserConsent
+from app.models.user import AuthIdentity, Consent, RefreshToken, User
 from app.models.support_ticket import SupportTicket, SupportTicketAttachment, SupportTicketComment, SupportTicketEvent
 
 from app import tenant_guard  # noqa: E402,F401  (registers the tenant safety net on SQLAlchemy sessions)
@@ -42,7 +43,7 @@ __all__ = [
     "AuthIdentity",
     "RefreshToken",
     "User",
-    "UserConsent",
+    "Consent",
     "Campaign",
     "CampaignContact",
     "SupportTicket",

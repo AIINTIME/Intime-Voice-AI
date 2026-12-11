@@ -25,6 +25,14 @@ from app.services import vector_store
 pytestmark = pytest.mark.usefixtures("legacy_tenancy")
 
 
+@pytest.fixture(autouse=True)
+def _storage_chosen(monkeypatch):
+    """These tests are about the upload pipeline, so the organisation has already chosen where its files go (the gate itself is tested
+    in tests/test_storage_choice.py). They call the route function directly with a mock session."""
+    monkeypatch.setattr(kb.storage_choice, "get_choice", lambda db, tenant_id: kb.storage_choice.Choice("managed"))
+    monkeypatch.setattr(kb.tenant_folder, "assert_unique", lambda db, tenant_id: None)  # the mock session cannot answer it (tests/test_storage_folder.py)
+
+
 def _index():
     return create_autospec(Index, instance=True)
 
@@ -234,12 +242,14 @@ def test_restore_collection_404s_once_purged():
 
 
 def test_purge_collection_sets_purged_at_but_leaves_the_row_and_its_data_alone():
+    # With the company's Knowledge base retention box on (read by keep_after_purge; its own cases are in test_retention.py).
     collection_id = uuid.uuid4()
     collection = MagicMock(id=collection_id, deleted_at=datetime.now(timezone.utc), purged_at=None)
     db = MagicMock()
     db.get.return_value = collection
 
-    assert kb.purge_collection(collection_id, db=db) is None
+    with patch.object(kb.retention, "keep_after_purge", return_value=True):
+        assert kb.purge_collection(collection_id, db=db) is None
 
     assert collection.purged_at is not None
     db.delete.assert_not_called()

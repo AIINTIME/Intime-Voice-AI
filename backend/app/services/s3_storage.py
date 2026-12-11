@@ -13,12 +13,13 @@ app/services/integration_events.py) — not to this app's own frontend any more.
 """
 
 import logging
+import threading
 import uuid
 
 import boto3
 
 from app.config import settings
-from app.services import tenant_storage
+from app.services import tenant_folder, tenant_storage
 
 logger = logging.getLogger("s3_storage")
 
@@ -44,14 +45,63 @@ def recording_object_key(call_id: str) -> str:
     time (here), so nothing needs to track or look up a mapping between the two."""
     return f"{settings.s3_recordings_prefix}/{call_id}.mp3"
 
-def kb_document_object_key(document_id: uuid.UUID, filename: str) -> str:
+def kb_document_object_key(document_id: uuid.UUID, filename: str, tenant_id: uuid.UUID | None = None) -> str:
     """The deterministic S3 key a given KB document is stored at — same "derive, don't track a
-    mapping" approach as recording_object_key above, isolated under its own prefix within the
-    shared bucket (see s3_recordings_prefix's own comment for why this bucket has more than one
-    tenant). Filename is sanitized the same way app/services/storage.py's local-disk fallback
+    mapping" approach as recording_object_key above. With a company: `tenant_<last 6 of its id>/files/<document id>_<name>`, in the
+    platform bucket and in a company's own bucket alike (app/services/tenant_folder.py). Without one (not expected from the app):
+    the older shared `voiceai-kb-documents/` prefix, which documents saved before this layout still use and which still deletes.
+    Filename is sanitized the same way app/services/storage.py's local-disk fallback
     already did, so switching between the two backends never changes the key/path shape."""
     safe_name = filename.replace("/", "_").replace("\\", "_")
-    return f"{settings.s3_kb_documents_prefix}/{document_id}_{safe_name}"
+    if tenant_id is None:
+        return f"{settings.s3_kb_documents_prefix}/{document_id}_{safe_name}"
+    return f"{tenant_folder.folder_name(tenant_id)}/{tenant_folder.FILES}/{document_id}_{safe_name}"
+
+
+# (bucket, folder) pairs whose folder markers were already created by this process, so an upload does not repeat the two requests.
+_folders_made: set[tuple[str, str]] = set()
+_folders_lock = threading.Lock()
+
+
+def ensure_tenant_folders(tenant_id: uuid.UUID) -> None:
+    """Creates the company's `files/` and `images/` folders (the empty "folder" objects the S3 console shows) when they are not there.
+    Best effort: a failure is logged and the upload goes on, because the folders are only for tidiness; the key alone makes the layout."""
+    folder = tenant_folder.folder_name(tenant_id)
+    try:
+        client, bucket = _kb_client_and_bucket(tenant_id)
+        with _folders_lock:
+            if (bucket, folder) in _folders_made:
+                return
+        for name in (tenant_folder.FILES, tenant_folder.IMAGES):
+            key = f"{folder}/{name}/"
+            try:
+                client.head_object(Bucket=bucket, Key=key)
+            except Exception:
+                client.put_object(Bucket=bucket, Key=key, Body=b"")
+        with _folders_lock:
+            _folders_made.add((bucket, folder))
+    except Exception:
+        logger.exception("S3_TENANT_FOLDERS_FAILED folder=%s", folder)
+
+
+def delete_tenant_folder(tenant_id: uuid.UUID) -> int:
+    """PLATFORM bucket only. Deletes everything under `tenant_<last 6>/`: documents, orphans whose database row is gone, the folder
+    markers. Raises on any failure (the move to the company's own accounts must say so). The caller has checked that no other
+    company shares the folder name (tenant_folder.assert_unique). Returns how many objects were deleted."""
+    prefix = f"{tenant_folder.folder_name(tenant_id)}/"
+    client, bucket = _client(), settings.s3_bucket
+    deleted = 0
+    for page in client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
+        keys = [{"Key": item["Key"]} for item in page.get("Contents", [])]
+        if not keys:
+            continue
+        result = client.delete_objects(Bucket=bucket, Delete={"Objects": keys, "Quiet": True})
+        if result.get("Errors"):
+            raise RuntimeError(f"S3 could not delete {len(result['Errors'])} object(s) under {prefix}")
+        deleted += len(keys)
+    with _folders_lock:
+        _folders_made.discard((bucket, prefix.rstrip("/")))
+    return deleted
 
 
 def kb_uses_tenant_storage(tenant_id: uuid.UUID | None) -> bool:
@@ -78,15 +128,18 @@ def upload_kb_document(object_key: str, data: bytes, *, tenant_id: uuid.UUID | N
     client.put_object(Bucket=bucket, Key=object_key, Body=data)
 
 
-def delete_kb_object(object_key: str, *, tenant_id: uuid.UUID | None = None) -> None:
+def delete_kb_object(object_key: str, *, tenant_id: uuid.UUID | None = None, strict: bool = False) -> None:
     """Best-effort — matches the "log and continue, never fail the request" posture already used
     for this same document's Pinecone-side delete, right next to every call site of this
-    function (app/routers/knowledge.py)."""
+    function (app/routers/knowledge.py). `strict=True` re-raises instead: the switch to the company's own storage
+    must be able to say a file could not be removed (DPDP: no footprint left behind)."""
     try:
         client, bucket = _kb_client_and_bucket(tenant_id)
         client.delete_object(Bucket=bucket, Key=object_key)
     except Exception:
         logger.exception("S3_KB_DOCUMENT_DELETE_FAILED key=%s", object_key)
+        if strict:
+            raise
 
 
 def ticket_attachment_object_key(ticket_id: uuid.UUID, attachment_id: uuid.UUID, safe_name: str, tenant_id: uuid.UUID | None = None) -> str:

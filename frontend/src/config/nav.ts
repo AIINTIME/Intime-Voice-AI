@@ -17,6 +17,7 @@ import {
   FlaskConical,
   TrendingUp,
   Gauge,
+  ScrollText,
 } from "lucide-react";
 
 export interface NavChild {
@@ -133,6 +134,11 @@ export const navItems: NavItem[] = [
     href: "/settings",
     icon: Settings,
   },
+  {
+    label: "Audit Logs",
+    href: "/audit-logs",
+    icon: ScrollText,
+  },
 ];
 
 // Grouped view of the same destinations. The sidebar renders these sections so the
@@ -176,6 +182,8 @@ export const navSections: NavSection[] = [
     items: [
       { label: "Customer Support", href: "/campaigns/customer-support", icon: Headset },
       { label: "Settings", href: "/settings", icon: Settings },
+      // Admin only (canOpenPath in lib/auth/roles.ts): the sidebar hides it from everyone else.
+      { label: "Audit Logs", href: "/audit-logs", icon: ScrollText },
     ],
   },
 ];

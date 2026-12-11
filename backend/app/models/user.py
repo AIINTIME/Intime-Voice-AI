@@ -1,11 +1,12 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, func, text
+from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.tenant import TenantMixin
 
 # The two roles in this application: an Admin runs a tenant, a User is a member of one. (The platform's own Super Admin
 # is a separate application and does not exist here.) Stored as plain strings (not a Postgres enum) so adding a role
@@ -120,21 +121,32 @@ class PasswordResetToken(Base):
 # The agreement every signed-in person has to accept before using the app ("Corporate / Business User Consent &
 # Declaration"). Bump CONSENT_VERSION when its text changes materially: everyone is then asked to accept again.
 CONSENT_VERSION = "2026-11-07"
+# The text of the Retention consent form (Settings > Personalization): "I authorise the Super Admin to keep and restore what we delete
+# from the recycle bin". Bump it when that text changes; the server refuses a consent given on an older text.
+RETENTION_CONSENT_VERSION = "2026-12-09"
 CONSENT_ACCEPTED = "accepted"
 CONSENT_WITHDRAWN = "withdrawn"
 
 
-class UserConsent(Base):
+class Consent(TenantMixin, Base):
     """Append-only record of the business-user agreement: one row each time a person accepts it or withdraws it.
+    (Named `user_consents` until migration b2c8e4a1d935. The table also carries the company's retention choice, below.)
 
     The newest row for a user is their current state; older rows are the history (what was agreed, for which
     organisation, in which role, when and from where), so nothing is ever overwritten. `email` is a snapshot of the
-    account's email at that moment."""
+    account's email at that moment.
 
-    __tablename__ = "user_consents"
+    Retention (Settings > Personalization, app/services/retention.py): whether the Super Admin application may restore this
+    company's tools and knowledge bases after the company has deleted them from its recycle bin. The four `*_consent*`
+    columns are NULL on every agreement row. They are only ever written, by UPDATE, when an Admin saves that card, and they
+    never touch `action`, `version` or the row order, so the agreement checks (app/services/consent.py) do not see them.
+    NULL means "never set", which counts as off."""
+
+    __tablename__ = "consents"
     __table_args__ = (
-        CheckConstraint("action in ('accepted', 'withdrawn')", name="ck_user_consents_action"),
-        Index("ix_user_consents_user_created", "user_id", "created_at"),
+        CheckConstraint("action in ('accepted', 'withdrawn')", name="ck_consents_action"),
+        CheckConstraint("storage_consent is null or storage_consent in ('managed', 'custom')", name="ck_consents_storage_consent"),
+        Index("ix_consents_user_created", "user_id", "created_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -149,3 +161,21 @@ class UserConsent(Base):
     ip: Mapped[str | None] = mapped_column(String, nullable=True)
     user_agent: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Retention (see the class note). Each flag has its own date: the moment its value last changed. All four stay NULL on a
+    # row nobody has saved the Personalization card onto.
+    tools_consent: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    kb_consent: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    tools_consent_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    kb_consent_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The proof of who gave or withdrew each box's consent: {"state": "granted", "at", "email", "userId", "organisationName",
+    # "designation", "version", "ip", "userAgent"} or {"state": "revoked", "at", "email", "userId", "itemsDeleted"}. Latest only:
+    # the history will come from the application audit log. NULL until a box is saved. Written with the flag, same rows.
+    tools_consent_proof: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    kb_consent_proof: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Where the company's Knowledge Base files and search data live (Settings > Database Setup, app/services/storage_choice.py): NULL = not
+    # chosen yet (an upload is refused), "managed" (Hi & Hello's own AWS and Pinecone) or "custom" (the company's own). Same pattern as the
+    # retention values above: written by UPDATE onto every Admin's newest row, read as the company's newest non-NULL value. The proof holds
+    # who chose, when and from where, never a secret: the company's own keys live encrypted in tenant_storage_settings.
+    storage_consent: Mapped[str | None] = mapped_column(String, nullable=True)
+    storage_consent_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    storage_consent_proof: Mapped[dict | None] = mapped_column(JSON, nullable=True)

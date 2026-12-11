@@ -547,3 +547,91 @@ No index (the lists filter inside one company, which is already indexed by `ix_t
 Originally written with parent `k3f8a2c9d716` directly (chain: `x8e4a0c2d596f`, `y9f5b1d3e847`, `k3f8a2c9d716`, `a1b7d3f9c024`). Rebased onto `e4c9a7b1d205` (section 27) while merging dev-parna into dev_subha on 2026-12-07, since dev_swapnanil's leads migration had meanwhile landed between them too. Chain now: `x8e4a0c2d596f`, `y9f5b1d3e847`, `k3f8a2c9d716`, `e4c9a7b1d205`, `a1b7d3f9c024` (single head). The new code selects both columns, so they must exist on every database that runs it; the file uses `ADD COLUMN IF NOT EXISTS` and `DROP COLUMN IF EXISTS`, so re-running it where the columns were already added by hand is safe. Applied on `voice_ai_db_develop` on 2026-12-07, with the user's approval: the `upgrade()` of the file was run in one transaction through Alembic's operations, without touching `alembic_version` (it stayed `y9f5b1d3e847` at the time). That database's `alembic_version` should be brought up to the new head (`a1b7d3f9c024`) the next time `alembic upgrade head` is run there — safe, because both this file and section 26's are idempotent. Other databases: [TO CONFIRM].
 
 Rollback: `alembic downgrade -1` drops both columns. Tools that were in Deleted tools or removed would then look Active again, so the Super Admin should handle those rows first.
+
+## 29. user_consents renamed consents; tenant_id and four retention columns (migration `b2c8e4a1d935`, from dev-parna)
+
+Status: BUILT. Applied to `voice_ai_db_develop` on 2026-12-09 with the user's approval (`alembic upgrade b2c8e4a1d935`, lock timeout 15 seconds, one transaction). Checked before: version `a1b7d3f9c024`, 4 rows, none without a tenant, no foreign keys into the table, no locks on it (4 idle application connections, about 20 hours old, left alone). Checked after: version `b2c8e4a1d935`, `user_consents` gone, `consents` has 4 rows, all with `tenant_id` matching their user, the four retention fields NULL on all rows, tenants (6), users (6) and agents (124) unchanged. Other databases: not applied. Revises `a1b7d3f9c024`. The Super Admin team confirmed (2026-12-09) that their application does not read `user_consents`.
+
+Usage. The agreement history table is renamed `consents` and now also holds the company's Retention setting (Settings > Personalization). Retention decides, for the whole company, whether a tool or knowledge base purged from the recycle bin is kept so the Super Admin application can restore it (box on) or deleted for good (box off). The agreement logic is unchanged.
+
+What a row means:
+- An agreement row (as before): one accept or withdraw by one user, append-only. The four retention fields are NULL on it until a setting is saved.
+- Retention values are written onto the newest agreement row of every Admin of the company (an UPDATE, never a new row). The company's current value of a flag is the one on the row with the newest `<flag>_updated_at`. NULL everywhere means off.
+- Super Admin restore rule: restorable when the flag is on AND `tools.removed_at` / `knowledge_bases.purged_at` is at or after `<flag>_updated_at`.
+
+Schema changes:
+- Table renamed `user_consents` to `consents`. Primary key, foreign key, check constraint (`ck_consents_action`) and index (`ix_consents_user_created`) renamed to match.
+- `tenant_id` uuid, filled with `UPDATE consents SET tenant_id = users.tenant_id FROM users WHERE users.id = consents.user_id`, then NOT NULL, FK `consents_tenant_id_fkey` to `tenants` (RESTRICT), index `ix_consents_tenant_id`.
+- `tools_consent` boolean, nullable.
+- `kb_consent` boolean, nullable.
+- `tools_consent_updated_at` timestamptz, nullable.
+- `kb_consent_updated_at` timestamptz, nullable.
+
+Facts checked read only on `voice_ai_db_develop` (2026-12-09): 4 rows in `user_consents`, every user has a tenant, nothing references the table.
+
+Idempotent: every step checks before it acts, so a second run changes nothing. Rollback: `alembic downgrade -1` drops the four columns, `tenant_id` and its index and FK, and renames the table and its objects back. Retention settings would be lost; purged rows already deleted for good cannot come back. Other databases: [TO CONFIRM].
+
+## 30. consents.tools_consent_proof and consents.kb_consent_proof (migration `c3d9f5b2e146`, from dev-parna)
+
+Status: BUILT. Applied to `voice_ai_db_develop` on 2026-12-09 with the user's approval (`alembic upgrade c3d9f5b2e146`, lock timeout 15 seconds, one transaction). Checked before: version `b2c8e4a1d935`, no proof columns, 4 consent rows. Checked after: version `c3d9f5b2e146`, both columns present (json, nullable), 4 rows, no proof values set, retention values unchanged, tenants (6), users (6) and agents (124) unchanged. Other databases: not applied. Revises `b2c8e4a1d935` (section 29).
+
+Usage. The proof of who gave or withdrew each Retention box's consent (Settings > Personalization). Written together with the flag, by UPDATE onto the same rows (the newest consent row of every Admin of the company), never as a new row, so the agreement logic is untouched. Latest proof per box only. The full history will come from the application audit log, to be built.
+
+What a value means (json, NULL until a box is saved):
+- Granted: `{"state": "granted", "at", "email", "userId", "organisationName", "designation", "version", "ip", "userAgent"}`. `version` is the wording of the consent form (`RETENTION_CONSENT_VERSION`). `ip` and `userAgent` are taken from the request.
+- Revoked (after an uncheck): `{"state": "revoked", "at", "email", "userId", "itemsDeleted"}`.
+- NULL: never set, or the first explicit "off" (no consent was given).
+
+Schema:
+- `consents.tools_consent_proof` json, nullable, no default.
+- `consents.kb_consent_proof` json, nullable, no default.
+
+Idempotent (`ADD COLUMN IF NOT EXISTS`, `DROP COLUMN IF EXISTS`). Code deployed before this migration: the Retention card shows "not available" and a purge keeps the row, because the retention read fails safely. Rollback: `alembic downgrade -1` drops both columns; the proof saved meanwhile is lost with them.
+
+
+## 31. app_audit_log: the application audit log (migration `d4e0a6c3f257`, from dev-parna)
+
+Status: BUILT. Applied to `voice_ai_db_develop` on 2026-12-09 with the user's approval (`alembic upgrade d4e0a6c3f257`, lock timeout 15 seconds). Checked before: version `c3d9f5b2e146`, no table, tenants 6, users 7, agents 124. Checked after: version `d4e0a6c3f257`, table present, same counts. Before applying, the SQL was syntax-checked with pglast and run inside one rolled-back transaction (26 checks). After applying, two real test rows (failed sign-ins of a person who does not exist, no company) were written through the real app: seq 1 and 2 of the no-company chain, linked, `app_audit_verify(null)` ok. They are permanent (append-only). Other databases: not applied. Revises `c3d9f5b2e146` (section 30).
+
+Usage. What happened in this application, by whom, for which company, from where, and whether it worked (ISO/IEC 27002:2022 control 8.15). Built like the Super Admin's `sa_audit_log` (same hashing technique, append-only, tamper-evident), but with ONE HASH CHAIN PER COMPANY so companies never wait for each other. Rows with no company (a failed sign-in by an unknown person) form one chain of their own. The old `api_audit_log` was untouched by the migration. Since phase 4 (2026-12-10, no migration) its writers write here instead and `api_audit_log` is frozen: no new rows, nothing dropped, old rows still read by the Developers screens.
+
+What a row means: one event. Written by `app/services/audit.py`: `record()` in the caller's transaction for changes (the change and its row commit together; if the insert fails the change fails), `record_separately()` in its own commit for refusals and sign-ins (never changes the answer), and a middleware that adds one generic row (`api.post`, `api.put`, `api.patch`, `api.delete`) for a change by a signed-in person when no router wrote its own row. Reads (GET) are not logged. Token refresh is not logged. Public API (`/api/v1`) requests and MCP tool calls are written by `services/api_keys.py::write_audit` (phase 4): `api.call` (actor_type api_key, route template in `route`) and `mcp.<tool>` (actor_type mcp), in a savepoint so they never fail the request. Status ok, denied, error map to outcome success, refused, failure.
+
+Schema (no foreign keys, so the log outlives any company, user or record):
+- `id` uuid pk (default gen_random_uuid()), `tenant_id` uuid NULL, `seq` bigint (set by the trigger, gap free per company), `occurred_at` timestamptz (set by the trigger from the database clock).
+- Actor: `actor_user_id` uuid NULL, `actor_email` varchar(320) (a snapshot), `actor_role` varchar(32), `actor_type` varchar(10) (user, api_key, mcp, system), `actor_label` varchar(120).
+- What: `action` varchar(64) (dotted lower case, checked by a format rule; the list lives in code), `category` varchar(24) (first part of the action unless given), `outcome` varchar(10) (success, refused, failure), `reason` varchar(200), `entity_type` varchar(48), `entity_id` varchar(64), `details` jsonb (field names and non-secret before and after values; never a request body, password, token or key).
+- Where and how: `source_ip` inet (stored MASKED by the application: IPv4 as a /16 network, 203.0.113.9 becomes 203.0.0.0/16; IPv6 as a /48; never the full address), `user_agent` varchar(256), `request_id` uuid (also sent back as the X-Request-ID header), `route` varchar(200) (method and route template, never the real path), `app_version` varchar(32).
+- Chain: `prev_hash` varchar(64) NULL (first row of a chain), `row_hash` varchar(64) NOT NULL (sha256 hex over a JSON array of every column above plus the previous hash; time in UTC text).
+- Indexes: unique on (COALESCE(tenant_id, nil uuid), seq); (tenant_id, occurred_at DESC); actor_user_id; (entity_type, entity_id); request_id; category.
+- Triggers: BEFORE INSERT sets seq, occurred_at, category (when empty), prev_hash, row_hash under `pg_advisory_xact_lock(727011, hashtext(tenant))`; BEFORE UPDATE or DELETE and BEFORE TRUNCATE refuse (`insufficient_privilege`).
+- Functions: `app_audit_hash(row, prev)`, `app_audit_log_before_insert()`, `app_audit_log_no_change()`, `app_audit_verify(tenant, from, to)` (returns ok, checked, head_seq, head_hash, first_bad_seq, reason: a row missing, a broken link, or a row changed).
+
+Events written today (phase 1): `auth.login`, `auth.login_failed`, `auth.login_refused`, `auth.logout`, `auth.password_changed`, `auth.password_reset_requested`, `auth.password_reset`, `tenant.signed_up`, `consent.accepted`, `consent.withdrawn`, `access.denied`, `retention.changed` (before and after, consent version, organisation, designation, counts), `retention.item_deleted` (one per tool or knowledge base destroyed), and the generic `api.*` row.
+
+Events written today (phase 2): `user.created`, `user.access_changed`, `user.activated`, `user.deactivated`, `user.renamed`, `user.password_reset_by_admin`, `tool.created`, `tool.updated`, `tool.deleted`, `tool.restored`, `tool.removed`, `knowledge.created`, `knowledge.deleted`, `knowledge.restored`, `knowledge.purged`, `knowledge.document_uploaded`, `knowledge.document_deleted`, `phone_number.added`, `phone_number.updated`, `phone_number.deleted`, `phone_number.purchased`, `apikey.created`, `apikey.revoked`.
+
+Stated limit (same as the Super Admin's): the table owner can switch the triggers off, edit and switch them on again, or drop the table. The chain makes this detectable (`app_audit_verify` names the first bad row); it does not prevent it. To decide later: a separate low-privilege database role for the application, and saving each company's head hash outside the database.
+
+Dev note: to clear test rows an owner can run `ALTER TABLE app_audit_log DISABLE TRIGGER USER`, delete, then `ENABLE TRIGGER USER`.
+
+Idempotent (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, `CREATE OR REPLACE FUNCTION`, triggers dropped and created). Code deployed before this migration and the code of this step without it: every audit write fails; a change that writes an audit row (retention, sign-in, password) fails with it (fail closed), a refusal still answers 403. Apply the migration before the code. Rollback: `alembic downgrade -1` drops the triggers, the functions and the table; the audit rows are lost with it.
+
+## 32. consents: the company's storage choice (migration `e5f1b7d4a368`, from dev-parna)
+
+Status: APPLIED to `voice_ai_db_develop` on 2026-12-10 (alembic_version now `e5f1b7d4a368`; 4 consent rows, all NULL); not applied anywhere else. Dry run first on 2026-12-10 inside one rolled-back transaction (11 of 11 checks: columns absent before, three nullable columns added, every row NULL, row count unchanged, upgrade twice does not fail, the check refuses a bad value and accepts managed and custom, JSON proof accepted, downgrade removes the columns and the check). Develop is at `d4e0a6c3f257`. Revises `d4e0a6c3f257` (section 31). The Super Admin application does not read `consents` (confirmed 2026-12-09) and the columns are nullable.
+
+Usage. Where a company's Knowledge Base files (AWS S3) and search data (Pinecone) live (Settings > Database Setup): the platform's own accounts (`managed`) or the company's own (`custom`). NULL means the company has not chosen yet, and a Knowledge Base upload is refused until it does. Same pattern as the Retention choice (section on `consents`, revision `b2c8e4a1d935`): written by UPDATE onto the newest consent row of every Admin of the company, read as the company's newest non-NULL value.
+
+New columns on `consents` (all NULL on every existing row):
+- `storage_consent` varchar NULL, check `ck_consents_storage_consent`: NULL or in (`managed`, `custom`).
+- `storage_consent_updated_at` timestamptz NULL: when the choice last changed.
+- `storage_consent_proof` json NULL, latest only: `{"state", "at", "email", "userId", "ip" (masked), "userAgent"}` plus `version` and `wording` for managed, or `location` (awsRegion, s3Bucket, pineconeHost, pineconeIndexName, pineconeNamespace) for custom. NEVER a secret.
+
+Not changed: `tenant_storage_settings` keeps its columns. Its `secrets_enc` now holds the company's own AWS and Pinecone keys encrypted with that company's own key (HKDF from `PII_ENCRYPTION_MASTER_KEY`, `app/services/pii_crypto.py`) instead of `INTEGRATIONS_ENCRYPTION_KEY`; the table had 0 rows on develop, so no value needs re-encrypting. Its `mode` column is now only a mirror of the flag; the flag on `consents` is the one that counts. `tenant_storage_consents` (0 rows on develop) is no longer written or read and is NOT dropped.
+
+Deploy. Apply the migration before the code runs on a database: the code reads the new columns. Without them a Knowledge Base upload answers 503 and Database Setup answers 503; the platform storage keeps serving search. The backend container runs `alembic upgrade head` at start (`backend/Dockerfile`).
+
+Step 2 of the storage work (2026-12-10) changes no table. When a company moves from Managed Services to its own accounts the application deletes that company's rows in `knowledge_bases`, `knowledge_documents` and `agent_knowledge_bases` (and its files and vectors); moving back removes the same rows without touching the company's own accounts.
+
+Rollback: `alembic downgrade -1` drops the check and the three columns. A choice saved meanwhile is lost with them.

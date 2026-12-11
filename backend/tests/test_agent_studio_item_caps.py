@@ -34,7 +34,7 @@ from sqlalchemy.pool import StaticPool
 from app.main import app
 from app.models import catalogue as cat
 from app.models.access import AccessItem, Page, SubPage, TenantAccessCap, TenantPageAccess
-from app.models.api_key import ApiAuditLog
+from app.models.app_audit_log import AppAuditLog
 from app.models.tenant import DEFAULT_TENANT_ID, Tenant
 from app.routers import agents as agents_router
 from app.services import access as access_service
@@ -79,8 +79,25 @@ def _call(env, headers, key):
 
 
 def _audit_rows(env):
+    """The refusal rows, oldest first, from the application audit log (app/services/audit.py; since 2026-12-10 the one audit table)."""
     with env.maker() as s:
-        return s.execute(select(ApiAuditLog).order_by(ApiAuditLog.ts)).scalars().all()
+        return s.execute(select(AppAuditLog).order_by(AppAuditLog.occurred_at, AppAuditLog.id)).scalars().all()
+
+
+@pytest.fixture(autouse=True)
+def _audit_log_on(_secret, env, monkeypatch):  # _secret first: the login secret must be set before env signs its tokens
+    """The audit log is off in unit tests (tests/conftest.py); these tests are about it, so it is on, with its table on the env database."""
+    from sqlalchemy import MetaData
+
+    from app.services import audit
+
+    md = MetaData()
+    copy = AppAuditLog.__table__.to_metadata(md)
+    for col in copy.columns:
+        col.server_default = None
+    md.create_all(env.maker.kw["bind"], tables=[copy])
+    monkeypatch.setattr(audit, "ENABLED", True)
+    monkeypatch.setattr(audit, "_open_session", env.maker)
 
 
 # ---------------------------------------------------------------- each button
@@ -365,16 +382,17 @@ def test_a_refused_change_is_written_to_the_audit_log_without_personal_data(env)
     assert len(rows) == 1
     row = rows[0]
     assert row.tenant_id == DEFAULT_TENANT_ID
-    assert row.actor_type == "user" and row.actor_label == "admin"
-    assert row.action == cat.ACTION_NEW_TOOL and row.status == "denied"
-    assert row.detail == "access_view_only POST /api/tools"  # the route template, never the real path with ids
-    assert row.ip is None
+    assert row.actor_type == "user" and row.actor_role == "admin"
+    assert row.action == "access.denied" and row.outcome == "refused" and row.category == "access"
+    assert row.entity_type == "access_item" and row.entity_id == cat.ACTION_NEW_TOOL  # the key that refused it
+    assert row.reason == "access_view_only" and row.details == {"key": cat.ACTION_NEW_TOOL, "code": "access_view_only"}
+    assert row.route == "POST /api/tools"  # the route template, never the real path with ids
+    assert row.source_ip is None  # the test client has no real address; a real one is stored masked
     with env.maker() as s:
         from app.models.user import User
 
         admin = s.scalar(select(User).where(User.email == "admin@x.com"))
-        assert row.actor_id == str(admin.id)
-    assert "admin@x.com" not in repr([row.actor_label, row.action, row.detail, row.actor_id])
+        assert row.actor_user_id == admin.id and row.actor_email == "admin@x.com"
 
 
 def test_a_page_off_and_a_missing_grant_are_audited_too(env):
@@ -382,23 +400,23 @@ def test_a_page_off_and_a_missing_grant_are_audited_too(env):
     assert _call(env, user, cat.ACTION_NEW_TOOL).status_code == 403
     _switch_off(env)
     assert _call(env, env.admin, cat.ACTION_DELETE_TOOL).status_code == 403
-    details = [r.detail for r in _audit_rows(env)]
-    assert details == ["access_not_granted POST /api/tools", "access_module_off DELETE /api/tools/{tool_id}"]
-    assert [r.actor_label for r in _audit_rows(env)] == ["user", "admin"]
+    rows = _audit_rows(env)
+    assert [(r.reason, r.route) for r in rows] == [("access_not_granted", "POST /api/tools"), ("access_module_off", "DELETE /api/tools/{tool_id}")]
+    assert [r.actor_role for r in rows] == ["user", "admin"]
 
 
 def test_an_allowed_change_writes_no_denied_entry(env):
     _call(env, env.admin, cat.ACTION_NEW_TOOL)
-    assert _audit_rows(env) == []
+    assert [r for r in _audit_rows(env) if r.action == "access.denied"] == []  # (the generic api.post row of any change is not a refusal)
 
 
 def test_the_answer_does_not_change_when_the_audit_write_fails(env, monkeypatch):
-    import app.services.api_keys as api_keys
+    from app.services import audit
 
-    def boom(*args, **kwargs):
+    def boom():
         raise RuntimeError("audit store down")
 
-    monkeypatch.setattr(api_keys, "write_audit", boom)
+    monkeypatch.setattr(audit, "_open_session", boom)
     env.cap(cat.ACTION_NEW_TOOL)
     refused = _call(env, env.admin, cat.ACTION_NEW_TOOL)
     assert refused.status_code == 403 and refused.json()["code"] == "access_view_only"
@@ -431,7 +449,7 @@ def test_a_refused_read_that_repeats_writes_one_row_in_the_window(env):
         assert _read_refused(env, user).status_code == 403
     rows = _audit_rows(env)
     assert len(rows) == 1
-    assert rows[0].detail.startswith("access_not_granted GET /api/tools")
+    assert rows[0].reason == "access_not_granted" and rows[0].route == "GET /api/tools"
 
 
 def test_a_refused_read_writes_another_row_after_the_window(env, monkeypatch):

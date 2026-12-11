@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Volume2, Play, Loader2 } from "lucide-react";
+import { Volume2, Play, Loader2, Shield, Gauge, Thermometer, Languages, Smile } from "lucide-react";
 import {
   Collapsible,
   Field,
@@ -9,7 +9,9 @@ import {
   ModelNote,
   MultiSelect,
   NumberField,
+  ModelPickerCard,
   ProviderModelSelect,
+  SettingRow,
   SectionHeading,
   TabPanel,
   ModelPair,
@@ -50,6 +52,7 @@ export function TtsTab({
   const [primaryVoices, setPrimaryVoices] = useState<VoiceInfo[]>([]);
   const [fallbackVoices, setFallbackVoices] = useState<VoiceInfo[]>([]);
   const { catalog, flat, loaded } = useAllocatedCatalog("tts");
+  const providerNameOf = (modelId: string | null) => (modelId ? catalog.find((p) => p.models.some((m) => m.id === modelId))?.name : undefined);
   const { conflict, guard, dismiss, labelFor, duplicated } = useFallbackGuard(flat);
 
   // Each vendor's voice catalog (ElevenLabs voice_ids, Cartesia voice UUIDs, etc.) is fetched
@@ -167,11 +170,8 @@ export function TtsTab({
       <ModelPair
         primary={
           <>
-            <Field
-              label={t("agentStudio.builder.tabs.tts.primaryVoice", "Primary Voice Model")}
-              hint={t("agentStudio.builder.tabs.tts.primaryVoiceHint", "Voice model for text-to-speech conversion.")}
-            >
-              <div className="flex items-center gap-2">
+            <ModelPickerCard icon={Volume2} title={t("agentStudio.builder.tabs.tts.primaryVoice", "Primary Voice Model")} description={t("agentStudio.builder.tabs.tts.primaryVoiceHint", "Voice model for text-to-speech conversion.")}>
+              <div className="flex items-end gap-2">
                 <div className="flex-1">
                   <ProviderModelSelect
                     value={agent.ttsPrimaryVoice}
@@ -192,7 +192,7 @@ export function TtsTab({
                   onClick={() => agent.ttsPrimaryVoice && play(agent.ttsPrimaryVoice, agent.ttsPrimaryVoiceId)}
                   disabled={!agent.ttsPrimaryVoice || primaryPlaying}
                   aria-label={t("agentStudio.builder.tabs.tts.playSample", "Play sample")}
-                  className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-accent-violet-500/30 bg-accent-violet-50 text-accent-violet-700 transition-[transform,filter,background-color] hover:brightness-95 active:scale-95 disabled:opacity-40"
+                  className="mb-3.5 flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-accent-violet-500/30 bg-accent-violet-50 text-accent-violet-700 transition-[transform,filter,background-color] hover:brightness-95 active:scale-95 disabled:opacity-40"
                   title={t("agentStudio.builder.tabs.tts.playSample", "Play sample")}
                 >
                   {primaryPlaying ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} className="translate-x-px" />}
@@ -204,14 +204,16 @@ export function TtsTab({
                     value={agent.ttsPrimaryVoiceId}
                     onChange={(v) => onChange({ ttsPrimaryVoiceId: v })}
                     options={primaryVoices}
+                    providerName={providerNameOf(agent.ttsPrimaryVoice)}
                   />
                 </div>
               )}
-            </Field>
+            </ModelPickerCard>
 
             <Collapsible
               label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}
               tag={t("agentStudio.builder.tabs.primaryTag", "Primary")}
+              rows
             >
               {primaryNote && <ModelNote title={primaryNote.title}>{primaryNote.body}</ModelNote>}
 
@@ -220,6 +222,7 @@ export function TtsTab({
                 title={speedSupported ? undefined : speedDisabledReason}
               >
                 <NumberField
+                  icon={Gauge}
                   label={t("agentStudio.builder.tabs.tts.speakingRate", "Speaking rate")}
                   value={agent.ttsSpeakingRate}
                   onChange={(v) => onChange({ ttsSpeakingRate: v })}
@@ -238,6 +241,7 @@ export function TtsTab({
                 title={temperatureSupported ? undefined : temperatureDisabledReason}
               >
                 <NumberField
+                  icon={Thermometer}
                   label={t("agentStudio.builder.tabs.tts.temperature", "Temperature")}
                   value={agent.ttsTemperature}
                   onChange={(v) => onChange({ ttsTemperature: v })}
@@ -259,11 +263,8 @@ export function TtsTab({
         }
         fallback={
           <>
-            <Field
-              label={t("agentStudio.builder.tabs.tts.fallbackVoice", "Fallback Voice Model")}
-              hint={t("agentStudio.builder.tabs.tts.fallbackVoiceHint", "Optional fallback voice model if the primary model fails.")}
-            >
-              <div className="flex items-center gap-2">
+            <ModelPickerCard icon={Shield} title={t("agentStudio.builder.tabs.tts.fallbackVoice", "Fallback Voice Model")} description={t("agentStudio.builder.tabs.tts.fallbackVoiceHint", "Optional fallback voice model if the primary model fails.")}>
+              <div className="flex items-end gap-2">
                 <div className="flex-1">
                   <ProviderModelSelect
                     value={agent.ttsFallbackVoice}
@@ -281,7 +282,7 @@ export function TtsTab({
                   onClick={() => agent.ttsFallbackVoice && play(agent.ttsFallbackVoice, agent.ttsFallbackVoiceId)}
                   disabled={!agent.ttsFallbackVoice || fallbackPlaying}
                   aria-label={t("agentStudio.builder.tabs.tts.playSample", "Play sample")}
-                  className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-accent-violet-500/30 bg-accent-violet-50 text-accent-violet-700 transition-[transform,filter,background-color] hover:brightness-95 active:scale-95 disabled:opacity-40"
+                  className="mb-3.5 flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-accent-violet-500/30 bg-accent-violet-50 text-accent-violet-700 transition-[transform,filter,background-color] hover:brightness-95 active:scale-95 disabled:opacity-40"
                   title={t("agentStudio.builder.tabs.tts.playSample", "Play sample")}
                 >
                   {fallbackPlaying ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} className="translate-x-px" />}
@@ -293,6 +294,7 @@ export function TtsTab({
                     value={agent.ttsFallbackVoiceId}
                     onChange={(v) => onChange({ ttsFallbackVoiceId: v })}
                     options={fallbackVoices}
+                    providerName={providerNameOf(agent.ttsFallbackVoice)}
                   />
                 </div>
               )}
@@ -304,31 +306,36 @@ export function TtsTab({
                   )}
                 />
               )}
-            </Field>
+            </ModelPickerCard>
 
             <Collapsible
               label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}
               tag={t("agentStudio.builder.tabs.fallbackTag", "Fallback")}
+              rows
             >
               {fallbackNote && <ModelNote title={fallbackNote.title}>{fallbackNote.body}</ModelNote>}
 
-              <Field
+              <SettingRow
+                icon={Languages}
                 label={t("agentStudio.builder.tabs.tts.fallbackLanguage", "Language")}
                 hint={t("agentStudio.builder.tabs.tts.fallbackLanguageHint", "Language code for speech synthesis.")}
               >
+                <div className="w-[220px] max-w-full [&>select]:w-full">
                 <LabeledSelect
                   value={agent.ttsFallbackLanguage ?? ""}
                   onChange={(v) => onChange({ ttsFallbackLanguage: v })}
                   options={STT_LANGUAGE_OPTIONS}
                   placeholder={t("agentStudio.builder.tabs.tts.selectLanguage", "Select…")}
                 />
-              </Field>
+                </div>
+              </SettingRow>
 
               <div
                 className={emotionsSupported ? undefined : "pointer-events-none opacity-40"}
                 title={emotionsSupported ? undefined : emotionsDisabledReason}
               >
                 <MultiSelect
+                  icon={Smile}
                   label={t("agentStudio.builder.tabs.tts.emotions", "Emotions")}
                   selected={agent.ttsEmotions}
                   onChange={(v) => onChange({ ttsEmotions: v })}

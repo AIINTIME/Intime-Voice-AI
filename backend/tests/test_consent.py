@@ -4,7 +4,7 @@ Only an Admin signs it (on behalf of the organisation) and only an Admin withdra
 never withdraws: a User is covered while an active Admin of the same company has the current version accepted. Without that
 cover the company's Users cannot log in, refresh a session, or make any request, until an Admin accepts again.
 
-Runs on in-memory SQLite (the auth tables plus user_consents), like test_auth."""
+Runs on in-memory SQLite (the auth tables plus consents), like test_auth."""
 
 import os
 import uuid
@@ -20,7 +20,7 @@ os.environ.setdefault("DATABASE_URL", "postgresql://u:p@localhost:5432/test")
 
 from app.config import settings  # noqa: E402
 from app.database import get_db  # noqa: E402
-from app.models.user import CONSENT_VERSION, AuthIdentity, RefreshToken, User, UserConsent  # noqa: E402
+from app.models.user import CONSENT_VERSION, AuthIdentity, RefreshToken, User, Consent  # noqa: E402
 from app.models.access import Page, SubPage, UserPageAccess  # noqa: E402
 from app.models.access import TenantPageAccess  # noqa: E402
 from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
@@ -60,7 +60,7 @@ def _session(tables):
 
 @pytest.fixture()
 def db():
-    with _session((Tenant.__table__, User.__table__, Page.__table__, TenantPageAccess.__table__, SubPage.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__, UserConsent.__table__)) as s:
+    with _session((Tenant.__table__, User.__table__, Page.__table__, TenantPageAccess.__table__, SubPage.__table__, UserPageAccess.__table__, AuthIdentity.__table__, RefreshToken.__table__, Consent.__table__)) as s:
         yield s
 
 
@@ -112,7 +112,7 @@ def _auth(session_json):
 
 def _rows(db, user_email):
     uid = db.execute(select(User.id).where(User.email == user_email)).scalar_one()
-    return db.execute(select(UserConsent).where(UserConsent.user_id == uid).order_by(UserConsent.created_at)).scalars().all()
+    return db.execute(select(Consent).where(Consent.user_id == uid).order_by(Consent.created_at)).scalars().all()
 
 
 def _me(client, s):

@@ -71,6 +71,11 @@ export function settingsOpen(user: Access | null | undefined): boolean {
   return Object.keys(user.companyAccess).some((key) => key.startsWith("settings."));
 }
 
+/** The Audit Logs screen (Account section, after Settings). */
+export function isAuditLogsPath(pathname: string | null | undefined): boolean {
+  return !!pathname && (pathname === "/audit-logs" || pathname.startsWith("/audit-logs/"));
+}
+
 /** Can this person open this page (at least one of its sub-pages). */
 export function canOpenPage(user: Access | null | undefined, page: PageKey): boolean {
   if (!user) return false;
@@ -90,6 +95,9 @@ export function canUseApp(user: Access | null | undefined): boolean {
  *  on). A path that belongs to no sub-page (the widgets demos) is open to anyone who can use the app. */
 export function canOpenPath(user: Access | null | undefined, pathname: string | null | undefined): boolean {
   if (!user) return false;
+  // Audit Logs is the company's own security record: an Admin only (the server refuses everyone else), and not a page the platform
+  // switches per company, so it has no sub-page key.
+  if (isAuditLogsPath(pathname)) return isAdmin(user) && canUseApp(user);
   if (pageForPath(pathname) === "settings") return settingsOpen(user);
   if (!canUseApp(user)) return false;
   const sub = subPageForPath(pathname);

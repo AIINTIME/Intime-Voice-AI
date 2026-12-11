@@ -23,6 +23,7 @@ from app.schemas.user_admin import (
     UserAssignmentsOut,
 )
 from app.services import access as access_service
+from app.services import audit
 from app.services import auth as auth_service
 from app.services import email_service
 from app.services import team
@@ -129,6 +130,10 @@ def create_member(body: TeamMemberCreate, ctx: Context = Depends(require_admin),
     except auth_service.AuthError as e:
         raise HTTPException(status_code=409 if "already exists" in str(e) else 422, detail=str(e))
     team.set_access(db, ctx, user, access)
+    audit.record(
+        db, "user.created", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="user", entity_id=user.id,
+        details={"email": user.email, "role": user.role, "access": access},
+    )
     db.commit()
     # Best-effort: a flaky email provider must not undo an already-committed account creation, and
     # the Admin already has the password to hand to this person directly if the email never arrives.
@@ -143,11 +148,17 @@ def update_member(user_id: uuid.UUID, body: TeamMemberUpdate, ctx: Context = Dep
         name = body.name.strip()
         if not name:
             raise HTTPException(status_code=422, detail="Enter a name.")
+        if name != user.name:
+            audit.record(db, "user.renamed", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="user", entity_id=user.id, details={"from": user.name, "to": name})
         user.name = name
     if body.is_active is not None and body.is_active != user.is_active:
         user.is_active = body.is_active
         if not body.is_active:
             auth_service.revoke_all_for_user(db, user.id)  # signed out everywhere; the access token ends at its own expiry
+        audit.record(
+            db, "user.activated" if body.is_active else "user.deactivated", user=ctx.user, tenant_id=ctx.tenant_id,
+            entity_type="user", entity_id=user.id, details={"email": user.email},
+        )
     db.commit()
     return _one(db, ctx, user)
 
@@ -162,6 +173,10 @@ def reset_password(user_id: uuid.UUID, body: PasswordReset, ctx: Context = Depen
         raise HTTPException(status_code=422, detail=str(e))
     user.password_hash = auth_service.hash_password(body.password)
     auth_service.revoke_all_for_user(db, user.id)
+    audit.record(
+        db, "user.password_reset_by_admin", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="user", entity_id=user.id,
+        details={"email": user.email, "signedOutEverywhere": True},
+    )
     db.commit()
 
 
@@ -176,12 +191,17 @@ def put_pages(user_id: uuid.UUID, body: PagesBody, ctx: Context = Depends(requir
     """Give the User exactly this access (`access`: {sub_page_key: view | edit}; anything left out is No access). The older
     `pages` form (a list of pages, each at edit) still works. An empty list or map switches everything off."""
     user = team.get_managed_user(db, ctx, user_id)
+    before = dict(team.access_by_user(db, [user.id]).get(user.id, {}))
     if body.access is not None:
         access = team.set_access(db, ctx, user, body.access)
     elif body.pages is not None:
         access = team.set_access(db, ctx, user, {key: LEVEL_EDIT for key in team.validate_pages(body.pages)})
     else:
         raise HTTPException(status_code=422, detail="Send `access` (or the older `pages`).")
+    audit.record(
+        db, "user.access_changed", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="user", entity_id=user.id,
+        details={"email": user.email, "before": before, "after": dict(access)},
+    )
     db.commit()
     return _pages_out(access, access_service.company_levels(db, ctx.tenant_id))
 

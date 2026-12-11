@@ -321,8 +321,11 @@ def test_the_migration_is_the_single_head_after_the_support_merge():
     scripts = ScriptDirectory.from_config(Config(str(BACKEND / "alembic.ini")))
     # The Super Admin chain sits on our head: tenant AI defaults, then the access items and caps, then the Agent Studio buttons,
     # then the drop of the unused tenant_ai_defaults table, then the support tickets CHECK constraints, then the knowledge bases
-    # recycle bin, then leads (CRM cards) and automatic follow-up, then the soft delete of tools (deleted_at, removed_at).
-    assert scripts.get_heads() == ["a1b7d3f9c024"]
+    # recycle bin, then leads (CRM cards) and automatic follow-up, then the soft delete of tools (deleted_at, removed_at), then the
+    # consents table (renamed from user_consents, with tenant_id and the retention choice).
+    assert scripts.get_heads() == ["e5f1b7d4a368"]  # the storage choice on consents, the chain's current tip
+    assert scripts.get_revision("e5f1b7d4a368").down_revision == "d4e0a6c3f257"
+    assert scripts.get_revision("d4e0a6c3f257").down_revision == "c3d9f5b2e146"
     assert scripts.get_revision("a1b7d3f9c024").down_revision == "e4c9a7b1d205"
     assert scripts.get_revision("e4c9a7b1d205").down_revision == "k3f8a2c9d716"
     assert scripts.get_revision("k3f8a2c9d716").down_revision == "y9f5b1d3e847"
