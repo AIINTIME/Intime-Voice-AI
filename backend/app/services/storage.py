@@ -51,7 +51,7 @@ def save_ticket_attachment(
         if tree is not None:
             category, file_name = tree
             try:
-                s3_storage.ensure_tenant_folders(tenant_id)
+                s3_storage.ensure_ticket_folders(tenant_id)
             except Exception:  # markers are cosmetic (the upload below creates the prefix itself): never fail an upload over them
                 logger.exception("TENANT_FOLDER_ENSURE_FAILED tenant=%s", tenant_id)
             key =s3_storage.ticket_attachment_tree_key(tenant_id, category, file_name)

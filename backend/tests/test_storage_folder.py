@@ -21,7 +21,7 @@ from app.models.tenant_storage import TenantStorageSettings
 from app.services import s3_storage, storage, storage_choice, storage_switch, tenant_folder, tenant_storage, vector_store
 
 from test_storage_switch import URL, _choose_managed, _counts, _seed, audit_on, remote  # noqa: F401  (fixtures are used by name)
-from test_tenant_storage import GOOD, OTHER, connected, env  # noqa: F401
+from test_tenant_storage import GOOD, OTHER, _config, connected, env  # noqa: F401  (_config sets JWT_SECRET, which CI has no .env for)
 
 
 def _clash_with(tenant_id, name="Clash Ltd"):

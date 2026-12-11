@@ -22,7 +22,7 @@ from app.models.tenant_storage import TenantStorageSettings
 from app.models.user import Consent
 from app.services import audit, storage, storage_choice, storage_switch, tenant_storage, vector_store
 
-from test_tenant_storage import GOOD, OTHER, connected, env  # noqa: F401  (fixtures are used by name)
+from test_tenant_storage import GOOD, OTHER, _config, connected, env  # noqa: F401  (fixtures are used by name; _config sets JWT_SECRET, which CI has no .env for)
 
 PLATFORM_KEY = "voiceai-kb-documents/"
 URL = "/api/organization/storage"

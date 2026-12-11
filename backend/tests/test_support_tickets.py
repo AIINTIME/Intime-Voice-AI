@@ -396,28 +396,28 @@ def s3_configured(monkeypatch):
     monkeypatch.setattr(settings, "s3_secret_access_key", "s")
 
 
-def test_ensure_tenant_folders_creates_both_markers_and_is_idempotent(s3_configured):
+def test_ensure_ticket_folders_creates_both_markers_and_is_idempotent(s3_configured):
     from app.services import s3_storage
     tenant, fake = uuid.uuid4(), _FakeS3()
-    assert s3_storage.ensure_tenant_folders(tenant, fake) == 2
+    assert s3_storage.ensure_ticket_folders(tenant, fake) == 2
     assert sorted(fake.keys) == sorted(s3_storage.tenant_folder_markers(tenant))
     assert all(k.endswith(("/images/", "/files/")) for k in fake.keys)
-    assert s3_storage.ensure_tenant_folders(tenant, fake) == 0 and len(fake.puts) == 2  # second call writes nothing
+    assert s3_storage.ensure_ticket_folders(tenant, fake) == 0 and len(fake.puts) == 2  # second call writes nothing
 
 
-def test_ensure_tenant_folders_fills_in_only_the_missing_marker(s3_configured):
+def test_ensure_ticket_folders_fills_in_only_the_missing_marker(s3_configured):
     from app.services import s3_storage
     tenant = uuid.uuid4()
     images, files = s3_storage.tenant_folder_markers(tenant)
     fake = _FakeS3([images])
-    assert s3_storage.ensure_tenant_folders(tenant, fake) == 1 and fake.puts == [files]
+    assert s3_storage.ensure_ticket_folders(tenant, fake) == 1 and fake.puts == [files]
 
 
-def test_ensure_tenant_folders_does_nothing_without_s3_and_raises_on_a_real_error(monkeypatch):
+def test_ensure_ticket_folders_does_nothing_without_s3_and_raises_on_a_real_error(monkeypatch):
     from app.config import settings
     from app.services import s3_storage
     monkeypatch.setattr(settings, "s3_bucket", None)
-    assert s3_storage.ensure_tenant_folders(uuid.uuid4(), _FakeS3()) == 0
+    assert s3_storage.ensure_ticket_folders(uuid.uuid4(), _FakeS3()) == 0
 
 
 def test_a_real_s3_error_is_not_swallowed_by_ensure(s3_configured):
@@ -429,12 +429,12 @@ def test_a_real_s3_error_is_not_swallowed_by_ensure(s3_configured):
             raise ClientError({"Error": {"Code": "403", "Message": "Forbidden"}}, "HeadObject")
 
     with pytest.raises(ClientError):
-        s3_storage.ensure_tenant_folders(uuid.uuid4(), Denied())
+        s3_storage.ensure_ticket_folders(uuid.uuid4(), Denied())
 
 
 def test_signup_wrapper_never_raises(monkeypatch):
     from app.services import s3_storage, tenant_folders
-    monkeypatch.setattr(s3_storage, "ensure_tenant_folders", MagicMock(side_effect=RuntimeError("s3 down")))
+    monkeypatch.setattr(s3_storage, "ensure_ticket_folders", MagicMock(side_effect=RuntimeError("s3 down")))
     assert tenant_folders.ensure_for_tenant(uuid.uuid4()) == 0
 
 
@@ -454,14 +454,14 @@ def test_reconciler_creates_folders_only_for_tenants_that_have_none(s3_configure
 def test_reconciler_keeps_going_when_one_tenant_fails(s3_configured, monkeypatch):
     from app.services import s3_storage, tenant_folders
     bad, good = uuid.uuid4(), uuid.uuid4()
-    real = s3_storage.ensure_tenant_folders
+    real = s3_storage.ensure_ticket_folders
 
     def flaky(tenant_id, client=None):
         if tenant_id == bad:
             raise RuntimeError("boom")
         return real(tenant_id, client)
 
-    monkeypatch.setattr(s3_storage, "ensure_tenant_folders", flaky)
+    monkeypatch.setattr(s3_storage, "ensure_ticket_folders", flaky)
     db = MagicMock()
     db.scalars.return_value.all.return_value = [bad, good]
     result = tenant_folders.reconcile(db, _FakeS3())
@@ -486,7 +486,7 @@ def test_save_writes_the_tree_key_to_s3_and_still_works_for_the_legacy_shape(s3_
     tenant, ticket, att = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     uploaded = {}
     monkeypatch.setattr(s3_storage, "upload_ticket_attachment", lambda key, data: uploaded.update({key: data}))
-    monkeypatch.setattr(s3_storage, "ensure_tenant_folders", lambda t: 0)
+    monkeypatch.setattr(s3_storage, "ensure_ticket_folders", lambda t: 0)
     key = storage.save_ticket_attachment(ticket, att, "Shot.PNG", b"x", tenant_id=tenant, tree=("images", "HH-0004_image1.png"))
     assert key.endswith(f"/{tenant}/images/HH-0004_image1.png") and uploaded == {key: b"x"}
     legacy = storage.save_ticket_attachment(ticket, att, "a.png", b"y", tenant_id=tenant)
@@ -496,7 +496,7 @@ def test_save_writes_the_tree_key_to_s3_and_still_works_for_the_legacy_shape(s3_
 def test_a_failing_folder_marker_never_fails_the_upload(s3_configured, monkeypatch):
     from app.services import s3_storage, storage
     monkeypatch.setattr(s3_storage, "upload_ticket_attachment", lambda key, data: None)
-    monkeypatch.setattr(s3_storage, "ensure_tenant_folders", MagicMock(side_effect=RuntimeError("no list permission")))
+    monkeypatch.setattr(s3_storage, "ensure_ticket_folders", MagicMock(side_effect=RuntimeError("no list permission")))
     key = storage.save_ticket_attachment(uuid.uuid4(), uuid.uuid4(), "a.pdf", b"x", tenant_id=uuid.uuid4(), tree=("files", "HH-0001_file1.pdf"))
     assert key.endswith("/files/HH-0001_file1.pdf")
 

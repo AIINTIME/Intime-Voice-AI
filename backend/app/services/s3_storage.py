@@ -169,7 +169,7 @@ def _is_missing(error) -> bool:
     return code in ("404", "NoSuchKey", "NotFound")
 
 
-def ensure_tenant_folders(tenant_id: uuid.UUID, client=None) -> int:
+def ensure_ticket_folders(tenant_id: uuid.UUID, client=None) -> int:
     """Creates whichever of the tenant's two folder markers is missing. Safe to repeat. Returns how many it created.
     Returns 0 when S3 is not configured. Raises on a real S3 error: callers decide whether that matters."""
     if not is_configured():

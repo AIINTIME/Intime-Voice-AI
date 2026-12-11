@@ -1,7 +1,7 @@
 """Keeps every tenant's ticket attachment folders in S3 in place, with no manual step.
 
 `<prefix>/<tenant_id>/images/` and `<prefix>/<tenant_id>/files/` are empty marker objects (S3 has no real folders). Three things
-create them, all through s3_storage.ensure_tenant_folders, which is safe to repeat:
+create them, all through s3_storage.ensure_ticket_folders, which is safe to repeat:
   1. the upload route, lazily, before the first file is written;
   2. company sign-up (app/routers/auth.py), right after the tenant is committed;
   3. this reconciler, run by Celery Beat, which also catches tenants created by another application (the Super Admin) and
@@ -24,7 +24,7 @@ logger = logging.getLogger("tenant_folders")
 def ensure_for_tenant(tenant_id: uuid.UUID) -> int:
     """Best-effort wrapper for callers that must never fail because of S3 (sign-up). Returns how many markers it created."""
     try:
-        return s3_storage.ensure_tenant_folders(tenant_id)
+        return s3_storage.ensure_ticket_folders(tenant_id)
     except Exception:
         logger.exception("TENANT_FOLDER_ENSURE_FAILED tenant=%s", tenant_id)
         return 0
@@ -42,7 +42,7 @@ def reconcile(db: Session, client=None) -> dict:
         if str(tenant_id) in present:
             continue
         try:
-            created += s3_storage.ensure_tenant_folders(tenant_id, client)
+            created += s3_storage.ensure_ticket_folders(tenant_id, client)
         except Exception:
             failed += 1
             logger.exception("TENANT_FOLDER_RECONCILE_FAILED tenant=%s", tenant_id)
