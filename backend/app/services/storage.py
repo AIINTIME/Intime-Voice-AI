@@ -32,13 +32,40 @@ def save_kb_document(document_id: uuid.UUID, filename: str, data: bytes, tenant_
     return str(path)
 
 
-def save_ticket_attachment(ticket_id: uuid.UUID, attachment_id: uuid.UUID, safe_name: str, data: bytes, tenant_id: uuid.UUID | None = None) -> str:
+def save_ticket_attachment(
+    ticket_id: uuid.UUID,
+    attachment_id: uuid.UUID,
+    safe_name: str,
+    data: bytes,
+    tenant_id: uuid.UUID | None = None,
+    *,
+    tree: tuple[str, str] | None = None,
+) -> str:
     """Stores one support-ticket attachment (S3 when configured, else local disk) and returns its storage key.
-    `safe_name` must already be sanitised (see services/support_tickets.safe_filename)."""
+    `safe_name` must already be sanitised (see services/support_tickets.safe_filename).
+    `tree` = (category, file_name) selects the tenant-tree layout (`<tenant>/images|files/HH-0004_image1.jpeg`); it needs a tenant.
+    Without it the older shapes are written, as before."""
+    if tree is not None and tenant_id is None:
+        raise ValueError("The tenant-tree layout needs a tenant")
     if s3_storage.is_configured():
-        key = s3_storage.ticket_attachment_object_key(ticket_id, attachment_id, safe_name, tenant_id)
+        if tree is not None:
+            category, file_name = tree
+            try:
+                s3_storage.ensure_tenant_folders(tenant_id)
+            except Exception:  # markers are cosmetic (the upload below creates the prefix itself): never fail an upload over them
+                logger.exception("TENANT_FOLDER_ENSURE_FAILED tenant=%s", tenant_id)
+            key =s3_storage.ticket_attachment_tree_key(tenant_id, category, file_name)
+        else:
+            key = s3_storage.ticket_attachment_object_key(ticket_id, attachment_id, safe_name, tenant_id)
         s3_storage.upload_ticket_attachment(key, data)
         return key
+    if tree is not None:
+        category, file_name = tree
+        tree_folder = Path(settings.storage_dir) / "tickets" / str(tenant_id) / category
+        tree_folder.mkdir(parents=True, exist_ok=True)
+        tree_path = tree_folder / file_name
+        tree_path.write_bytes(data)
+        return str(tree_path)
     folder = Path(settings.storage_dir) / "tickets" / str(ticket_id)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{attachment_id}_{safe_name}"

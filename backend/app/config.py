@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     s3_kb_documents_prefix: str = "voiceai-kb-documents"
     # Customer Support ticket attachments (screenshots, logs) — same bucket, own prefix.
     s3_ticket_attachments_prefix: str = "voiceai-ticket-attachments"
+    # Where NEW ticket attachments are written. "legacy" = the older shapes (kept so deploying the code changes nothing until
+    # cut-over). "tenant_tree" = <prefix>/<tenant_id>/images|files/HH-0004_image1.jpeg. Old rows keep resolving either way: each
+    # row's storage_key is authoritative. Note: the Super Admin app accepts only the tenant_tree shape.
+    ticket_attachment_layout: str = "legacy"
 
     # KB document storage falls back to local disk only when S3 credentials aren't set (e.g.
     # local dev without AWS creds) — not used in any environment where S3 is configured.

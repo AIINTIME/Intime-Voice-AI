@@ -35,7 +35,7 @@ from app.services import audit
 from app.services import auth as auth_service
 from app.services import consent as consent_service
 from app.services import email_service
-from app.services import login_limits, signup_limits
+from app.services import login_limits, signup_limits, tenant_folders
 from app.services import access as access_service
 from app.services.auth import AuthError, ConsentRequired, SignupConflict, TenantNotActive, get_current_user, get_current_user_even_if_blocked
 from app.services.consent import ConsentNotAllowed, ConsentStorageMissing
@@ -98,7 +98,7 @@ def _client_ip(request: Request) -> str:
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=201)
-def register(body: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+def register(body: RegisterRequest, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)):
     """Company sign-up. Creates the tenant as `onboarding` ("on verification") and its first Admin, who has no password
     yet — a separate application (the Super Admin) activates the tenant and delivers that password, outside this
     codebase. Issues no tokens. The welcome email sent below is unrelated to that password delivery."""
@@ -125,6 +125,9 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
     except IntegrityError:  # two sign-ups with the same name or email at the same moment
         db.rollback()
         raise HTTPException(status_code=409, detail="This company name, email or GSTIN is already registered.")
+    # Best-effort too: the tenant's ticket attachment folders in S3. The reconciler task would create them within minutes anyway.
+    # Run after the response is sent, so a slow S3 never delays sign-up.
+    background.add_task(tenant_folders.ensure_for_tenant, tenant.id)
     # Best-effort, same reasoning as create_member's new-account email: the tenant is already committed, a
     # flaky email provider must not undo it.
     email_service.send_admin_welcome_email(to_email=admin.email, to_name=admin.name, company_name=tenant.name)
