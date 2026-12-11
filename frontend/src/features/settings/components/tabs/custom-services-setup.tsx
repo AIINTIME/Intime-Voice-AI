@@ -346,6 +346,12 @@ export function CustomServicesSetup({ value, onChange, enabled, saved: savedSett
             <div className={styles.providerCopy}>
               <h4 id="database-pinecone-title" className={styles.panelTitle}>{t("settings.customServices.pineconeTitle", "Pinecone Configuration")}</h4>
               <p className={styles.panelDescription}>{t("settings.customServices.pineconeDescription", "Connect your Pinecone account for vector search.")}</p>
+              <p className={styles.panelDescription}>
+                {t(
+                  "settings.customServices.pineconeIndexHelp",
+                  "Use an index with built-in embedding and a text field called chunk_text. A classic integrated index and a Documents index both work. For a Documents index, declare chunk_text as a text (string) field with embedding, and keep its text stored."
+                )}
+              </p>
             </div>
             <span className={cn(styles.connectionStatus, pineconeBadge.className)}>
               <span className={styles.statusDot} aria-hidden="true" />
