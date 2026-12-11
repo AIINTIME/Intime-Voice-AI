@@ -122,7 +122,7 @@ Phone numbers: `phone_number.added`, `phone_number.updated`, `phone_number.delet
 
 API keys: `apikey.created`, `apikey.revoked`.
 
-Storage choice (Settings > Database Setup): `storage.choice_set`, `storage.custom_updated`, `storage.kb_wiped` (one per collection deleted from our storage when a company moves to its own accounts).
+Storage choice (Settings > Database Setup): `storage.choice_set`, `storage.custom_updated`, `storage.kb_wiped` (one per collection deleted from our storage when a company moves to its own accounts). `storage.restored` (a company shows its own accounts' Knowledge Base in the app again; counts only). `storage.choice_set` carries `removed` counts on a move to Managed Services (our records dropped; nothing in the company's own accounts is touched and no confirmation is asked).
 
 Audit log itself: `audit.exported`, `audit.verified`.
 

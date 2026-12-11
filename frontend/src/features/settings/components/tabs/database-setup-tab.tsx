@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -23,6 +22,7 @@ import { errorMessage } from "@/features/settings/api/users";
 import { CustomServiceIllustration, ManagedServiceIllustration } from "./database-service-illustrations";
 import { CustomServicesSetup, EMPTY_CUSTOM_CONFIGURATION } from "./custom-services-setup";
 import { StorageSwitchConfirmDialog } from "./storage-switch-confirm-dialog";
+import { RestoreFromOwnServices } from "./restore-from-own-services";
 import styles from "./database-setup-tab.module.css";
 
 type Choice = "managed" | "custom";
@@ -56,9 +56,24 @@ function ServiceArtwork({ custom = false }: { custom?: boolean }) {
   );
 }
 
+/** Top-left badge of a choice card: says which of the two is in use now. Hidden until the server has told us the choice. */
+function UseBadge({ active, label, idleLabel }: { active: boolean; label: string; idleLabel: string }) {
+  return active ? (
+    <span className={styles.inUse} role="status">
+      <span className={styles.pulse} aria-hidden="true" />
+      <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+      {label}
+    </span>
+  ) : (
+    <span className={styles.notInUse}>
+      <span className={styles.dash} aria-hidden="true" />
+      {idleLabel}
+    </span>
+  );
+}
+
 export function DatabaseSetupTab() {
   const t = useT();
-  const router = useRouter();
   const [choice, setChoice] = useState<Choice | null>(null);
   const [consent, setConsent] = useState(false);
   const [view, setView] = useState<SetupView>("choices");
@@ -110,7 +125,8 @@ export function DatabaseSetupTab() {
     try {
       setStorage(await chooseManagedStorage(confirmDelete));
       setSwitchConfirm(null);
-      router.push("/integrations");
+      setConsent(false);
+      openView("choices"); // stay on Database Setup: the card now shows Managed Services as in use
     } catch (err) {
       const needsConfirm = readSwitchConfirm(err);
       const message = errorMessage(err, t("settings.managedServices.failed", "Could not save your choice. Try again."));
@@ -204,6 +220,10 @@ export function DatabaseSetupTab() {
         </div>
       ) : null}
 
+      {enabled && storage?.mode === "custom" && view !== "managed" ? (
+        <RestoreFromOwnServices key={`${storage.s3Bucket}|${storage.pineconeIndexName}|${storage.pineconeNamespace ?? ""}`} />
+      ) : null}
+
       {view === "custom" ? (
         <CustomServicesSetup
           value={customConfiguration}
@@ -234,6 +254,14 @@ export function DatabaseSetupTab() {
               t("settings.managedServices.point2", "You do not need to provide AWS or Pinecone credentials."),
               t("settings.managedServices.point3", "You have the authority to share this data on behalf of your organization."),
               t("settings.managedServices.point4", "You can switch to your own AWS and Pinecone accounts later from Integrations."),
+              ...(storage?.mode === "custom"
+                ? [
+                    t(
+                      "settings.managedServices.pointKept",
+                      "Nothing is deleted in your own AWS and Pinecone: your files and search data stay with you until you delete them. Hi & Hello removes its records of your collections and files and your saved keys. If you switch back, you enter your details again."
+                    ),
+                  ]
+                : []),
             ].map((point) => (
               <li key={point} className="flex items-start gap-2.5">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent-blue-500" aria-hidden="true" />
@@ -287,9 +315,17 @@ export function DatabaseSetupTab() {
               onClick={() => setChoice("managed")}
               className={cn(
                 styles.card,
+                storage?.mode === "managed" && styles.active,
                 choice === "managed" && styles.selected
               )}
             >
+              {storage?.mode ? (
+                <UseBadge
+                  active={storage.mode === "managed"}
+                  label={t("settings.databaseSetup.inUseNow", "In use now")}
+                  idleLabel={t("settings.databaseSetup.notInUse", "Not in use")}
+                />
+              ) : null}
               <span className={styles.recommended}>
                 <Sparkles className="h-3 w-3" aria-hidden="true" />
                 {t("settings.integrationSetup.recommended", "Recommended")}
@@ -338,9 +374,17 @@ export function DatabaseSetupTab() {
               className={cn(
                 styles.card,
                 styles.custom,
+                storage?.mode === "custom" && styles.active,
                 choice === "custom" && styles.selected
               )}
             >
+              {storage?.mode ? (
+                <UseBadge
+                  active={storage.mode === "custom"}
+                  label={t("settings.databaseSetup.inUseNow", "In use now")}
+                  idleLabel={t("settings.databaseSetup.notInUse", "Not in use")}
+                />
+              ) : null}
               <ServiceArtwork custom />
               <div className={styles.copy}>
                 <h4 id="database-custom-title" className={styles.title}>

@@ -146,6 +146,32 @@ def delete_kb_object(object_key: str, *, tenant_id: uuid.UUID | None = None, str
             raise
 
 
+def put_kb_bytes(object_key: str, data: bytes, *, tenant_id: uuid.UUID | None = None, content_type: str = "application/octet-stream") -> None:
+    """Writes a small object into the company's Knowledge Base bucket (its own bucket when it chose its own storage). Raises on failure."""
+    client, bucket = _kb_client_and_bucket(tenant_id)
+    client.put_object(Bucket=bucket, Key=object_key, Body=data, ContentType=content_type)
+
+
+def get_kb_bytes(object_key: str, *, tenant_id: uuid.UUID | None = None) -> bytes | None:
+    """Reads one object of the company's Knowledge Base bucket. None when it is not there. Raises on any other failure."""
+    client, bucket = _kb_client_and_bucket(tenant_id)
+    try:
+        return client.get_object(Bucket=bucket, Key=object_key)["Body"].read()
+    except Exception as exc:  # noqa: BLE001
+        if _is_missing(exc):
+            return None
+        raise
+
+
+def list_kb_objects(prefix: str, *, tenant_id: uuid.UUID | None = None) -> list[tuple[str, int]]:
+    """(key, size in bytes) of every object under `prefix` in the company's Knowledge Base bucket. Read only. Raises on failure."""
+    client, bucket = _kb_client_and_bucket(tenant_id)
+    found: list[tuple[str, int]] = []
+    for page in client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
+        found.extend((item["Key"], int(item.get("Size", 0))) for item in page.get("Contents", []))
+    return found
+
+
 def ticket_attachment_object_key(ticket_id: uuid.UUID, attachment_id: uuid.UUID, safe_name: str, tenant_id: uuid.UUID | None = None) -> str:
     """With a tenant: `<tenant_id>_attachments/<ticket_id>/<attachment_id>_<name>`. The Super Admin app links a file only when
     the key starts with that folder (docs/support-tickets-contract.md rule 4). Without one: the older shared prefix."""

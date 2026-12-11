@@ -86,6 +86,22 @@ export function getStorageStatus() {
   return apiRequest<KnowledgeStorageStatus>("/api/kb/storage-status");
 }
 
+export interface KnowledgeLimits {
+  /** false: the platform has not switched the Knowledge Base on for this organization (no new collection, no upload). */
+  enabled: boolean;
+  /** false: this server has no limits table yet, nothing is capped. */
+  enforced: boolean;
+  maxFileSizeMb: number;
+  /** null: no cap. Counted across ALL collections of the organization. */
+  maxNumberOfFiles: number | null;
+  filesUsed: number;
+}
+
+/** What the platform allows this organization: permission, largest file, most files in total, files used. */
+export function getLimits() {
+  return apiRequest<KnowledgeLimits>("/api/kb/limits");
+}
+
 /** The server's own reason (the `detail` of an error response) from an error thrown by the calls above,
  *  so the screen can say why a delete or upload failed instead of a generic "failed". */
 export function errorReason(err: unknown): string {

@@ -35,6 +35,16 @@ class CollectionListResponse(CamelModel):
     collections: list[CollectionOut]
 
 
+class KbLimitsOut(CamelModel):
+    """What the platform allows this company for its Knowledge Base (table sa_kb_details, read only)."""
+
+    enabled: bool  # false: no permission to set up a Knowledge Base (no new collection, no upload)
+    enforced: bool  # false: the limits table is not in this database, nothing is capped
+    max_file_size_mb: int
+    max_number_of_files: int | None = None  # None: no cap
+    files_used: int
+
+
 class CollectionDetailOut(CollectionOut):
     documents: list[DocumentOut] = []
 

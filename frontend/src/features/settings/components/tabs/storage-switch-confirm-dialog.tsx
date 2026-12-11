@@ -9,9 +9,8 @@ import type { StorageSwitchConfirm } from "@/features/settings/api/storage";
 const WORD = "DELETE";
 
 /**
- * The warning shown when changing where files are stored would remove the organisation's Knowledge Base.
- *  - delete_from_platform (Managed Services to own accounts): our copies of the files and search data are deleted for good.
- *  - clear_records (own accounts to Managed Services): only our records go; the organisation's own accounts are not touched.
+ * The warning shown when moving from Managed Services to the organisation's own accounts: our copies of the files and search data are
+ * deleted for good. (The other way round deletes nothing, so it shows no warning.)
  * It counts what goes, says it cannot be undone and asks for DELETE before the red button works. Cancel is the default focus.
  * A failed delete shows here and nothing was switched. Escape, the backdrop and Cancel close it (not while working).
  */
@@ -30,7 +29,6 @@ export function StorageSwitchConfirmDialog({
 }) {
   const t = useT();
   const [typed, setTyped] = useState("");
-  const wipe = counts.action === "delete_from_platform";
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -58,16 +56,12 @@ export function StorageSwitchConfirmDialog({
             </span>
           </div>
           <h2 id="storage-switch-title" className="text-center font-display text-[20px] font-bold tracking-tight text-ink">
-            {wipe
-              ? t("settings.storageSwitch.wipeTitle", "Delete your Knowledge Base from Hi & Hello storage?")
-              : t("settings.storageSwitch.clearTitle", "Remove your Knowledge Base records?")}
+            {t("settings.storageSwitch.wipeTitle", "Delete your Knowledge Base from Hi & Hello storage?")}
           </h2>
 
           <div id="storage-switch-body">
             <p className="mt-3 text-center text-[13.5px] text-ink-muted">
-              {wipe
-                ? t("settings.storageSwitch.wipeIntro", "Moving to your own services deletes these for good:")
-                : t("settings.storageSwitch.clearIntro", "Moving to Hi & Hello Managed Services removes our records of these:")}
+              {t("settings.storageSwitch.wipeIntro", "Moving to your own services deletes these for good:")}
             </p>
             <ul className="mx-auto mt-2 max-w-[320px] space-y-1.5">
               <li className="rounded-xl bg-[#F4F8F6] px-3 py-2 text-[13.5px] font-semibold text-ink">
@@ -81,18 +75,8 @@ export function StorageSwitchConfirmDialog({
               </li>
             </ul>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-[12.5px] leading-relaxed text-ink-muted">
-              {wipe ? (
-                <>
-                  <li>{t("settings.storageSwitch.wipePointFiles", "Your files and their search data are deleted from Hi & Hello storage. This cannot be undone.")}</li>
-                  <li>{t("settings.storageSwitch.wipePointAfter", "Your own services are checked first. After this, you upload your documents again and they go to your own AWS and Pinecone.")}</li>
-                </>
-              ) : (
-                <>
-                  <li>{t("settings.storageSwitch.clearPointOwn", "Your own AWS and Pinecone accounts are not touched. Nothing is deleted there.")}</li>
-                  <li>{t("settings.storageSwitch.clearPointAfter", "Your saved AWS and Pinecone details are removed from Hi & Hello. You enter them again if you switch back.")}</li>
-                  <li>{t("settings.storageSwitch.clearPointUndo", "Your knowledge bases will be empty here. Upload your documents again to use them with Managed Services.")}</li>
-                </>
-              )}
+              <li>{t("settings.storageSwitch.wipePointFiles", "Your files and their search data are deleted from Hi & Hello storage. This cannot be undone.")}</li>
+              <li>{t("settings.storageSwitch.wipePointAfter", "Your own services are checked first. After this, you upload your documents again and they go to your own AWS and Pinecone.")}</li>
             </ul>
           </div>
 
@@ -133,11 +117,7 @@ export function StorageSwitchConfirmDialog({
               className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#D92D20] text-[13.5px] font-semibold text-white shadow-[0_8px_18px_rgba(217,45,32,0.28)] transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
             >
               <Trash2 size={15} aria-hidden="true" />
-              {busy
-                ? t("settings.storageSwitch.working", "Working…")
-                : wipe
-                  ? t("settings.storageSwitch.wipeButton", "Delete and switch")
-                  : t("settings.storageSwitch.clearButton", "Remove and switch")}
+              {busy ? t("settings.storageSwitch.working", "Working…") : t("settings.storageSwitch.wipeButton", "Delete and switch")}
             </button>
           </div>
         </div>

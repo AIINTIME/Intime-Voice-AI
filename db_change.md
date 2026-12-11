@@ -286,6 +286,8 @@ Schema:
 
 Also: `ck_sa_audit_log_action` allows three new actions: `kb_alloc_enabled`, `kb_alloc_disabled`, `kb_alloc_limits`.
 
+Read by the tenant app since 2026-12-11 (read only, no schema change here): `enabled` lets the company set up a Knowledge Base within `max_file_size_mb` per file and `max_number_of_files` documents in total; `disabled` or no row means it may not. See PRD 3.95. On a database without this table the app enforces nothing.
+
 Rollback: `alembic downgrade -1` drops the table (limits are lost) and restores the old action check as NOT VALID, so audit rows already written stay.
 
 ## 13. sa_llm_providers.token_limit (Super Admin table, changed; migration kept here, not ours)

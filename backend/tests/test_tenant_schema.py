@@ -62,7 +62,7 @@ def test_every_table_decides_about_tenant_id():
 
 def test_models_and_migrations_cover_the_same_tables(migration):
     # Tables added after the first tenant migration carry tenant_id from the start (their own migration creates it).
-    later = {"tenant_storage_settings", "tenant_storage_consents", "sa_tenant_page_access", "do_not_call_numbers", "dynamics_lexicon", "call_usage", "call_usage_items", "sa_tenant_access_caps", "leads", "lead_activities", "consents", "app_audit_log"}  # sa_tenant_page_access and sa_tenant_access_caps are the Super Admin's tables, read only here
+    later = {"tenant_storage_settings", "tenant_storage_consents", "sa_tenant_page_access", "sa_kb_details", "do_not_call_numbers", "dynamics_lexicon", "call_usage", "call_usage_items", "sa_tenant_access_caps", "leads", "lead_activities", "consents", "app_audit_log"}  # sa_tenant_page_access and sa_tenant_access_caps are the Super Admin's tables, read only here
     assert _tables_with_tenant_id() == set(migration.TENANT_TABLES) | {"users", "user_page_access", "resource_assignments"} | later
 
 
@@ -124,10 +124,11 @@ def test_super_admin_migrations_sit_on_our_head_in_one_chain_and_their_tables_ar
     assert sessions.down_revision == "d4b8e1f6a307"
     assert tickets.down_revision == "b5e2a8c1d647"
     assert len(scripts.get_heads()) == 1
-    # Their tables have no model here, with THREE exceptions this application only READS: sa_tenant_page_access (which pages the
+    # Their tables have no model here, with FOUR exceptions this application only READS: sa_tenant_page_access (which pages the
     # platform switched on for a company, app/models/access.py::TenantPageAccess), sa_access_items (the tabs and buttons under a
-    # sub-page, ::AccessItem) and sa_tenant_access_caps (which sub-pages, tabs and buttons it lowered to View, ::TenantAccessCap).
-    assert sorted(t for t in Base.metadata.tables if t.startswith("sa_")) == ["sa_access_items", "sa_tenant_access_caps", "sa_tenant_page_access"]
+    # sub-page, ::AccessItem), sa_tenant_access_caps (which sub-pages, tabs and buttons it lowered to View, ::TenantAccessCap) and
+    # sa_kb_details (the Knowledge Base permission and limits of a company, app/models/kb_limits.py::KbDetails).
+    assert sorted(t for t in Base.metadata.tables if t.startswith("sa_")) == ["sa_access_items", "sa_kb_details", "sa_tenant_access_caps", "sa_tenant_page_access"]
     env_source = (BACKEND / "alembic" / "env.py").read_text(encoding="utf-8")
     assert '("hh_", "sa_")' in env_source  # autogenerate leaves both external families alone
 

@@ -57,6 +57,71 @@
   box-shadow: 0 0 0 2px #159763, 0 7px 20px rgba(35, 124, 104, 0.12);
 }
 
+/* The choice that is saved and in use now: a green ring and glow, plus the badge at the top left. */
+.active {
+  box-shadow: 0 0 0 2px #20a56e, 0 10px 26px rgba(21, 151, 99, 0.2), inset 0 1px 0 #fff;
+}
+
+.inUse,
+.notInUse {
+  position: absolute;
+  z-index: 2;
+  top: 15px;
+  left: 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px 4px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 14px;
+  letter-spacing: 0.1px;
+}
+
+.inUse {
+  border: 1px solid #8fd8b3;
+  background: linear-gradient(110deg, #e4fbee, #cff6e0);
+  color: #006c3c;
+  box-shadow: 0 3px 8px rgba(21, 151, 99, 0.2), inset 0 1px 0 #fff;
+}
+
+.notInUse {
+  border: 1px solid #dfe6e3;
+  background: rgba(255, 255, 255, 0.75);
+  color: #7a8791;
+  font-weight: 600;
+}
+
+.pulse {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #12a15f;
+}
+
+.pulse::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #12a15f;
+  content: "";
+  animation: inUsePulse 1.8s ease-out infinite;
+}
+
+.dash {
+  width: 7px;
+  height: 2px;
+  border-radius: 2px;
+  background: #b4bfc6;
+}
+
+@keyframes inUsePulse {
+  from { opacity: 0.55; transform: scale(1); }
+  to { opacity: 0; transform: scale(2.8); }
+}
+
 .recommended {
   position: absolute;
   z-index: 2;
@@ -249,6 +314,12 @@
     right: 12px;
   }
 
+  .inUse,
+  .notInUse {
+    top: 12px;
+    left: 12px;
+  }
+
   .featureLabel {
     font-size: 12px;
   }
@@ -275,5 +346,9 @@
   .card,
   .button {
     transition: none;
+  }
+
+  .pulse::after {
+    animation: none;
   }
 }

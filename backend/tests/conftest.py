@@ -124,6 +124,17 @@ def legacy_tenancy(monkeypatch):
         is_view_only=lambda key: False,
     )
 
+    from app.config import settings
+    from app.services import kb_limits
+
+    # The Knowledge Base permission and limits are read from the database (sa_kb_details); the mock session cannot answer, so these tests run
+    # with the limits not enforced and the global size cap. The rules are tested in test_kb_limits.py.
+    monkeypatch.setattr(
+        kb_limits,
+        "get_limits",
+        lambda db, tenant_id: kb_limits.KbLimits(enforced=False, enabled=True, max_file_mb=settings.kb_max_upload_mb, max_files=None),
+    )
+
     for info in pkgutil.iter_modules(routers_pkg.__path__):
         module = importlib.import_module(f"app.routers.{info.name}")
         if hasattr(module, "get_scoped"):

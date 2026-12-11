@@ -3,7 +3,8 @@
   * Managed -> own accounts: after the own accounts pass the connection test AND the Admin confirmed, the company's collections (active,
     recycle bin, purged-and-kept), documents, agent links, search vectors and files are deleted from OUR S3 and OUR Pinecone, selectively
     for that company, and only then is the switch saved. A failure leaves the company on Managed Services.
-  * own accounts -> Managed: only our records are removed; the company's own AWS and Pinecone are never called.
+  * own accounts -> Managed: no confirmation; only our records and the saved keys are removed; the company's own AWS and Pinecone are
+    never called (their files and vectors stay with them).
   * saving the same place again, or having nothing stored, deletes nothing and needs no confirmation.
 
 Runs the real routes on in-memory SQLite (fixtures of test_tenant_storage.py). AWS and Pinecone are faked; nothing leaves the machine."""
@@ -220,19 +221,14 @@ def test_saving_the_same_place_again_deletes_nothing(env, connected, remote):
 # ------------------------------------------------------------------------------- own accounts -> Managed
 
 
-def test_back_to_managed_removes_only_our_records_and_never_calls_the_companys_own_accounts(env, connected, remote):
+def test_back_to_managed_asks_nothing_removes_only_our_records_and_never_calls_the_companys_own_accounts(env, connected, remote):
     client, h, maker = env
     assert client.put(f"{URL}/custom", json=GOOD, headers=h["admin"]).status_code == 200
     _seed(maker, active=1, in_bin=1, docs_each=2)
     _seed(maker, OTHER, active=1)
-    r = client.post(f"{URL}/managed", json={"accept": True}, headers=h["admin"])
-    assert r.status_code == 409
-    detail = r.json()["detail"]
-    assert detail["code"] == "storage_switch_confirm_required" and detail["action"] == "clear_records"
-    assert (detail["collections"], detail["documents"], detail["agentLinks"]) == (2, 4, 2)
     assert _counts(maker) == (2, 4, 2)
 
-    ok = client.post(f"{URL}/managed", json={"accept": True, "confirm_delete": True}, headers=h["admin"])
+    ok = client.post(f"{URL}/managed", json={"accept": True}, headers=h["admin"])  # no confirmation is asked for this direction
     assert ok.status_code == 200 and ok.json()["mode"] == "managed" and ok.json()["secretFieldsSet"] == []
     assert _counts(maker) == (0, 0, 0) and _counts(maker, OTHER) == (1, 2, 1)
     assert remote == {"namespaces": [], "files": []}  # nothing was sent to the company's own AWS or Pinecone
@@ -286,3 +282,10 @@ def test_delete_namespace_deletes_one_namespace_and_ignores_one_that_never_exist
     index.delete.side_effect = RuntimeError("boom")
     with pytest.raises(RuntimeError):
         vector_store.delete_namespace(cid)
+
+
+def test_back_to_managed_with_nothing_stored_works_and_a_confirm_flag_is_simply_ignored(env, connected, remote):
+    client, h, maker = env
+    assert client.put(f"{URL}/custom", json=GOOD, headers=h["admin"]).status_code == 200
+    ok = client.post(f"{URL}/managed", json={"accept": True, "confirm_delete": True}, headers=h["admin"])
+    assert ok.status_code == 200 and ok.json()["mode"] == "managed" and remote == {"namespaces": [], "files": []}

@@ -44,8 +44,8 @@ export interface CustomStorageInput {
 
 /** What a change of location would do to the Knowledge Base. The server sends it (HTTP 409) and changes nothing until it is confirmed. */
 export interface StorageSwitchConfirm {
-  /** "delete_from_platform": Managed Services to own accounts, our copies are deleted for good. "clear_records": own accounts to Managed Services, only our records go. */
-  action: "delete_from_platform" | "clear_records";
+  /** Only "delete_from_platform" (Managed Services to own accounts): our copies are deleted for good. Own accounts to Managed Services deletes nothing and asks nothing. */
+  action: "delete_from_platform";
   collections: number;
   documents: number;
   agentLinks: number;
@@ -82,6 +82,24 @@ export function chooseManagedStorage(confirmDelete = false): Promise<StorageSett
   return apiRequest<StorageSettings>("/api/organization/storage/managed", json("POST", { accept: true, confirmDelete }));
 }
 
+/** What the organisation's OWN AWS and Pinecone still hold that the app does not show yet (read only; nothing is written to their accounts). */
+export interface RestoreScan {
+  collections: number;
+  documents: number;
+  /** Files in the own bucket that no named collection points at. Never restored, only counted. */
+  unmatchedFiles: number;
+  items: { id: string; name: string; documents: number }[];
+}
+
+export function scanOwnServices(): Promise<RestoreScan> {
+  return apiRequest<RestoreScan>("/api/organization/storage/restore-scan");
+}
+
+/** Shows that data in the app again (our records only). Agent links are not restored. */
+export function restoreFromOwnServices(): Promise<{ collections: number; documents: number }> {
+  return apiRequest<{ collections: number; documents: number }>("/api/organization/storage/restore", { method: "POST" });
+}
+
 /** The numbers to show in the warning when the server asks for a confirmation. null for any other error. */
 export function readSwitchConfirm(error: unknown): StorageSwitchConfirm | null {
   if (!(error instanceof ApiError) || error.status !== 409) return null;
@@ -89,7 +107,7 @@ export function readSwitchConfirm(error: unknown): StorageSwitchConfirm | null {
     const detail = (JSON.parse(error.message) as { detail?: Partial<StorageSwitchConfirm> & { code?: string } }).detail;
     if (!detail || detail.code !== "storage_switch_confirm_required") return null;
     return {
-      action: detail.action === "clear_records" ? "clear_records" : "delete_from_platform",
+      action: "delete_from_platform",
       collections: detail.collections ?? 0,
       documents: detail.documents ?? 0,
       agentLinks: detail.agentLinks ?? 0,

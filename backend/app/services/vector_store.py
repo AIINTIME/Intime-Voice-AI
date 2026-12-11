@@ -294,6 +294,22 @@ def delete_by_prefix(prefix: str, namespace: str | None = None, tenant_id: uuid.
     backend.delete_ids(ns, ids)
 
 
+def list_ids(namespace: str, tenant_id: uuid.UUID | None = None, prefix: str | None = None) -> list[str]:
+    """Every record id in ONE collection's namespace (read only). A namespace that never held anything gives []. Used to find what a
+    company's own index already holds (app/services/kb_restore.py). The namespace must be a collection id."""
+    try:
+        uuid.UUID(str(namespace))
+    except (ValueError, AttributeError, TypeError) as exc:
+        raise ValueError("list_ids needs a collection id") from exc
+    backend = _backend(tenant_id)
+    try:
+        return backend.list_ids(_namespace(str(namespace), tenant_id), prefix)  # type: ignore[arg-type]
+    except Exception as exc:
+        if _is_not_found(exc):
+            return []
+        raise
+
+
 def delete_namespace(namespace: str, tenant_id: uuid.UUID | None = None) -> None:
     """Delete every record in ONE collection's namespace (the namespace is the collection id). Used when a company moves from the
     platform storage to its own: no search data of its may stay behind, not even a chunk whose document row is gone.

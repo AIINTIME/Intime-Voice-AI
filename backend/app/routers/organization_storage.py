@@ -7,6 +7,8 @@ Admin only, every route. The choice is a flag on the `consents` table (app/servi
   POST   /api/organization/storage/test      really test a set of AWS and Pinecone details, saves nothing
   PUT    /api/organization/storage/custom    test, then save "Use Your Own Services" (refused if the test fails)
   POST   /api/organization/storage/managed   record consent, then use Hi & Hello Managed Services
+  GET    /api/organization/storage/restore-scan   own accounts only: what the company's own AWS and Pinecone still hold (read only)
+  POST   /api/organization/storage/restore        own accounts only: show that again in the app (collections, documents)
 
 The organisation's own keys are encrypted with that organisation's own key (PII_ENCRYPTION_MASTER_KEY, app/services/pii_crypto.py) and
 never returned. Each choice and each change of the own details writes an audit row (storage.choice_set, storage.custom_updated) in the
@@ -16,7 +18,9 @@ Changing the location while the organisation has a Knowledge Base (app/services/
   Managed -> own accounts   after the own accounts pass the test and the Admin confirms, the organisation's collections (recycle bin and
                             kept ones too), documents, agent links, search vectors and files are deleted from OUR S3 and OUR Pinecone,
                             then the choice is saved. Without the confirmation: 409 storage_switch_confirm_required with the numbers.
-  own accounts -> Managed   only our records are removed (the organisation's own accounts are not touched); the saved details go too.
+  own accounts -> Managed   no confirmation. Our records of its collections, documents and agent links are removed and the saved details and
+                            keys go too (nothing about its data or its keys stays with us). Its own accounts are NEVER touched: the files and
+                            search data stay there until the organisation deletes them.
   own accounts -> another set of own accounts   refused (409) while documents exist: nothing of ours can say where they are.
 Saving the same location again (for example new keys) never deletes anything."""
 
@@ -33,12 +37,15 @@ from app.models.tenant_storage import STORAGE_MODE_CUSTOM, STORAGE_MODE_MANAGED,
 from app.schemas.tenant_storage import (
     CustomStorageIn,
     ManagedStorageIn,
+    RestoreItemOut,
+    RestoreResultOut,
+    RestoreScanOut,
     ServiceCheckOut,
     StorageConsentOut,
     StorageSettingsOut,
     StorageTestOut,
 )
-from app.services import audit, storage_choice, storage_switch, tenant_storage
+from app.services import audit, kb_restore, storage_choice, storage_switch, tenant_storage
 from app.services.tenancy import Context, get_context, require_admin_page
 
 logger = logging.getLogger("organization_storage")
@@ -88,7 +95,8 @@ _PLAN_CLEAR = "clear_records"
 
 def _switch_plan(db: Session, ctx: Context, row: TenantStorageSettings | None, choice: storage_choice.Choice, new_location: tuple, confirmed: bool) -> str | None:
     """What the change of location must do to the Knowledge Base: None (nothing), _PLAN_WIPE or _PLAN_CLEAR. Refuses (409) when the
-    Admin has not confirmed a deletion, or for own accounts -> other own accounts while documents exist. Changes nothing."""
+    Admin has not confirmed the deletion from OUR storage (Managed -> own accounts), or for own accounts -> other own accounts while
+    documents exist. Own accounts -> Managed needs no confirmation: nothing of the organisation's is deleted. Changes nothing."""
     current = _current_location(row, choice)
     if new_location == current:
         return None
@@ -107,17 +115,13 @@ def _switch_plan(db: Session, ctx: Context, row: TenantStorageSettings | None, c
                 ),
             )
         plan = None
-    if plan and not confirmed:
+    if plan == _PLAN_WIPE and not confirmed:
         raise HTTPException(
             status_code=409,
             detail={
                 "code": "storage_switch_confirm_required",
                 "action": plan,
-                "message": (
-                    "Moving to your own services deletes this organisation's Knowledge Base from Hi & Hello storage for good. Confirm to continue."
-                    if plan == _PLAN_WIPE
-                    else "Moving to Hi & Hello Managed Services removes our records of the Knowledge Base kept in your own services. Your own services are not touched. Confirm to continue."
-                ),
+                "message": "Moving to your own services deletes this organisation's Knowledge Base from Hi & Hello storage for good. Confirm to continue.",
                 **counts.as_dict(),
             },
         )
@@ -329,3 +333,45 @@ def choose_managed_storage(
         tenant_storage.invalidate(ctx.tenant_id)
         logger.info("TENANT_STORAGE_MANAGED_ACCEPTED tenant=%s user=%s", ctx.tenant_id, ctx.user.id)
     return _to_out(db, row, _choice(db, ctx))
+
+
+def _require_custom(db: Session, ctx: Context) -> None:
+    if _choice(db, ctx).value != STORAGE_MODE_CUSTOM:
+        raise HTTPException(status_code=409, detail="This is only available while the organisation uses its own AWS and Pinecone.")
+
+
+def _own_accounts_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, tenant_storage.TenantStorageError):
+        return HTTPException(status_code=409, detail=str(exc))
+    logger.exception("KB_RESTORE_FAILED")
+    return HTTPException(status_code=502, detail="Your own AWS or Pinecone could not be read just now. Check the details and try again.")
+
+
+@router.get("/restore-scan", response_model=RestoreScanOut)
+def restore_scan(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Looks in the organisation's OWN bucket and Pinecone index for Knowledge Base data from an earlier time that the app does not show
+    (for example after a stay on Managed Services). Read only toward their accounts; saves nothing."""
+    _require_custom(db, ctx)
+    try:
+        found = kb_restore.scan(db, ctx.tenant_id)
+    except Exception as exc:  # noqa: BLE001
+        raise _own_accounts_error(exc) from exc
+    return RestoreScanOut(
+        collections=len(found.collections),
+        documents=found.document_count,
+        unmatched_files=found.unmatched_files,
+        items=[RestoreItemOut(id=str(c.id), name=c.name, documents=len(c.documents)) for c in found.collections],
+    )
+
+
+@router.post("/restore", response_model=RestoreResultOut)
+def restore_from_own_accounts(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Writes our records again for what restore-scan found, with the old names from the name tags. Nothing is written to the
+    organisation's accounts. Agent links are not restored: the Admin links the agents again."""
+    _require_custom(db, ctx)
+    try:
+        counts = kb_restore.restore(db, ctx)
+    except Exception as exc:  # noqa: BLE001
+        db.rollback()
+        raise _own_accounts_error(exc) from exc
+    return RestoreResultOut(**counts)

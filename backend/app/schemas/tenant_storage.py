@@ -31,8 +31,8 @@ class ManagedStorageIn(CamelModel):
     model_config = ConfigDict(extra="forbid")
 
     accept: bool
-    # Moving from own accounts to Managed removes our records of the Knowledge Base kept in the company's own accounts (those accounts
-    # are not touched). Without this the server answers 409 with the numbers and changes nothing.
+    # Not needed any more: moving from own accounts to Managed asks no confirmation (nothing of the company's is deleted). Still accepted
+    # and ignored, so an older screen that sends it keeps working.
     confirm_delete: bool = False
 
 
@@ -44,6 +44,28 @@ class ServiceCheckOut(CamelModel):
 class StorageTestOut(CamelModel):
     aws: ServiceCheckOut
     pinecone: ServiceCheckOut
+
+
+class RestoreItemOut(CamelModel):
+    """One collection found in the company's own accounts that the app does not show yet. The name comes from its name tag."""
+
+    id: str
+    name: str
+    documents: int
+
+
+class RestoreScanOut(CamelModel):
+    """What the company's own accounts hold that the app does not show yet (read only)."""
+
+    collections: int
+    documents: int
+    unmatched_files: int
+    items: list[RestoreItemOut]
+
+
+class RestoreResultOut(CamelModel):
+    collections: int
+    documents: int
 
 
 class StorageStatusOut(CamelModel):

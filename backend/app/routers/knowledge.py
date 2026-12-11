@@ -18,12 +18,13 @@ from app.schemas.knowledge import (
     CollectionListResponse,
     CollectionOut,
     DocumentOut,
+    KbLimitsOut,
     RetrievalRequest,
     RetrievalResponse,
     RetrievedChunkOut,
 )
 from app.schemas.tenant_storage import StorageStatusOut
-from app.services import audit, retention, storage, storage_choice, tenant_folder, tenant_storage, vector_store
+from app.services import audit, kb_limits, kb_restore, retention, storage, storage_choice, tenant_folder, tenant_storage, vector_store
 from app.services.chunking import chunk_text
 from app.services.kb_retrieval import search_collection
 from app.services.tenancy import Context, get_context, get_scoped, require_access, require_item, scope, stamp_new
@@ -106,12 +107,14 @@ def list_collections(
 
 @router.post("/collections", response_model=CollectionOut, status_code=201, dependencies=[Depends(require_item(ACTION_NEW_COLLECTION))])
 def create_collection(payload: CollectionCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    kb_limits.require_enabled(db, ctx.tenant_id)  # no permission to set up a Knowledge Base: no new collection
     collection = stamp_new(ctx, KnowledgeBase(name=payload.name, client=payload.client))
     db.add(collection)
     db.flush()
     audit.record(db, "knowledge.created", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection.id, details={"name": collection.name})
     db.commit()
     db.refresh(collection)
+    kb_restore.write_tag(ctx.tenant_id, collection)  # own accounts only: the name is also kept in the company's own bucket
     return _to_collection_out(db, collection)
 
 
@@ -144,6 +147,7 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), c
     collection.deleted_at = datetime.now(timezone.utc)
     audit.record(db, "knowledge.deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection.id, details={"name": collection.name, "to": "recycle_bin"})
     db.commit()
+    kb_restore.write_tag(ctx.tenant_id, collection)
     return None
 
 
@@ -164,6 +168,7 @@ def restore_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), 
     audit.record(db, "knowledge.restored", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection.id, details={"name": collection.name})
     db.commit()
     db.refresh(collection)
+    kb_restore.write_tag(ctx.tenant_id, collection)
     return _to_collection_out(db, collection)
 
 
@@ -195,6 +200,7 @@ def purge_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ct
             raise HTTPException(status_code=502, detail=str(exc)) from exc
     audit.record(db, "knowledge.purged", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection_key, details={"name": name, "keptForSuperAdmin": kept, "destroyed": not kept})
     db.commit()
+    kb_restore.remove_tag(ctx.tenant_id, collection_key)  # gone from the company's view: its name tag goes too (own accounts only)
     return None
 
 
@@ -202,6 +208,20 @@ STORAGE_NOT_CHOSEN = {
     "code": "storage_not_chosen",
     "message": "Choose where your files are stored first: open Settings > Database Setup and pick Hi & Hello Managed Services or your own AWS and Pinecone.",
 }
+
+
+@router.get("/limits", response_model=KbLimitsOut)
+def knowledge_limits(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """What the platform allows this company (any person with this page may ask): whether a Knowledge Base may be set up, the largest
+    file, the most documents in total and how many are used. `enforced` is false on a database that has no limits table yet."""
+    limits = kb_limits.get_limits(db, ctx.tenant_id)
+    return KbLimitsOut(
+        enabled=limits.enabled,
+        enforced=limits.enforced,
+        max_file_size_mb=limits.max_file_mb,
+        max_number_of_files=limits.max_files,
+        files_used=kb_limits.count_files(db, ctx.tenant_id),
+    )
 
 
 @router.get("/storage-status", response_model=StorageStatusOut)
@@ -228,6 +248,12 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
     if not collection or collection.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Collection not found")
 
+    # The platform's permission and limits for this company (table sa_kb_details, app/services/kb_limits.py): switched on, then at most
+    # `max_file_size_mb` per file and `max_number_of_files` documents in total across all its collections.
+    limits = kb_limits.require_enabled(db, ctx.tenant_id)
+    if limits.max_files is not None and kb_limits.count_files(db, ctx.tenant_id) >= limits.max_files:
+        raise HTTPException(status_code=409, detail=kb_limits.file_limit_reached(limits))  # refused before the file is even read
+
     # No upload until the organisation has chosen where its files go. Read fresh from the database, and the cached storage settings of
     # this process are dropped, so a choice made a moment ago on another server process can never send this file to the wrong place.
     try:
@@ -245,10 +271,10 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
         except tenant_folder.TenantFolderClash as exc:
             raise HTTPException(status_code=503, detail="Your storage folder could not be created safely. Contact Hi & Hello support.") from exc
 
-    max_bytes = settings.kb_max_upload_mb * 1024 * 1024
+    max_bytes = limits.max_file_bytes
     data = await file.read(max_bytes + 1)  # one byte over the cap is enough to know it is too big
     if len(data) > max_bytes:
-        raise HTTPException(status_code=413, detail=f"This file is larger than the {settings.kb_max_upload_mb} MB limit.")
+        raise HTTPException(status_code=413, detail=f"This file is larger than the {limits.max_file_mb} MB limit.")
     filename = file.filename or "upload"
 
     try:
@@ -259,6 +285,13 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
     except UnreadableFile as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    # The count that counts: taken under a short per-company lock that lasts until this document's row is committed, so two uploads at the
+    # same moment cannot both take the last place.
+    if limits.max_files is not None:
+        kb_limits.lock_company(db, ctx.tenant_id)
+        if kb_limits.count_files(db, ctx.tenant_id) >= limits.max_files:
+            db.rollback()
+            raise HTTPException(status_code=409, detail=kb_limits.file_limit_reached(limits))
     document = KnowledgeDocument(
         collection_id=collection_id,
         filename=filename,
