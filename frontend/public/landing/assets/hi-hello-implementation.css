@@ -17,7 +17,7 @@ main.gap-24>.hhq+.hhj,main.gap-24>.hhj+.hhr{margin-block-start:calc(-24 * var(--
 .hhj-actions{display:flex;align-items:center;flex-wrap:wrap;gap:16px 18px;margin-top:30px}
 .hhj-cta{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:13px 20px;border:1px solid transparent;border-radius:999px;background:linear-gradient(105deg,#006aff,#00bcb7 55%,#00c900);box-shadow:0 7px 13px #00a9b91f;color:#fff;font-size:clamp(12px,.97vw,16px);font-weight:550;line-height:1.2;letter-spacing:-.025em;text-decoration:none;white-space:nowrap;transition:transform .2s,filter .2s}
 .hhj-cta svg{width:20px;height:20px}.hhj-cta:hover{color:#fff;transform:translateY(-2px);filter:brightness(1.04)}
-.hhj-cta-secondary{border-color:#447aff;background:linear-gradient(120deg,#ffffffb3,#f1f7ff80);box-shadow:inset 0 1px 0 #fff;color:var(--hhs-ink,#080d25);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.hhj-cta-secondary{border-color:#447aff;background:linear-gradient(120deg,#ffffffb3,#f1f7ff80);box-shadow:none;color:var(--hhs-ink,#080d25);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .hhj-cta-secondary svg{color:#0879ff}.hhj-cta-secondary:hover{color:#064dce}
 .hhj a:focus-visible{outline:3px solid #1784f1;outline-offset:5px}
 .hhj-visual{position:relative;min-width:0;width:100%;aspect-ratio:720/470;container-type:inline-size}
