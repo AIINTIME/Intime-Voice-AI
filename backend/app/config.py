@@ -131,6 +131,12 @@ class Settings(BaseSettings):
     # How long a self-service password-reset link stays usable (app/routers/auth.py forgot-password/reset-password).
     password_reset_token_hours: int = 1
 
+    # --- Firebase (password credential backend, app/services/firebase_auth.py) ---
+    # Web API key only (Identity Toolkit REST API) — no service-account/Admin SDK key on this backend.
+    # The other FIREBASE_* values already in .env (FIREBASE_AUTH_DOMAIN, FIREBASE_PROJECT_ID, ...) are
+    # for the frontend's Firebase Web SDK config and are not read here.
+    firebase_api_key: str | None = None
+
     # --- Email (app/services/email_service.py) — every outbound email (new-user notice, password reset, ...)
     # goes through Mailtrap's Sending API (https://mailtrap.io), so there is exactly one place that knows how
     # to send one. MAILTRAP_HOST/MAILTRAP_API_TOKEN are already in the real .env; mail_from_* and

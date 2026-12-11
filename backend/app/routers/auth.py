@@ -203,6 +203,7 @@ def change_password(body: ChangePasswordRequest, request: Request, user: User = 
         auth_service.check_password_strength(body.new_password)
     except AuthError as e:
         raise HTTPException(status_code=422, detail=str(e))
+    auth_service.sync_firebase_password(db, user, body.current_password, body.new_password)
     user.password_hash = auth_service.hash_password(body.new_password)
     if user.last_login_at is None:  # closes a first-time Admin's forced password-change gate (see requires_password_change)
         user.last_login_at = auth_service.utcnow()
