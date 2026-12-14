@@ -11,6 +11,8 @@ import {
   updateAgent,
   getAgent,
   hasUnsavedChanges,
+  differsFromSnapshot,
+  getAgentVersion,
   toWritablePayload,
   listAgentVersions,
   publishAgentVersion,
@@ -181,6 +183,25 @@ export function AgentBuilder({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCreate, initialAgent.id]);
 
+  // What the live (published) version holds, to tell whether anything has changed since it was published. Publish stays off until it has.
+  // `data: null` = it could not be read; then Publish is left on rather than blocking a real change.
+  const [liveSnapshot, setLiveSnapshot] = useState<{ version: number; data: Record<string, unknown> | null } | null>(null);
+  const hasPublished = !isCreate && Boolean(agent.currentPublishedVersion);
+  useEffect(() => {
+    if (!hasPublished || !agent.id) return;
+    let cancelled = false;
+    const version = agent.liveVersion;
+    getAgentVersion(agent.id, version)
+      .then((v) => !cancelled && setLiveSnapshot({ version, data: v.snapshot }))
+      .catch(() => !cancelled && setLiveSnapshot({ version, data: null }));
+    return () => {
+      cancelled = true;
+    };
+  }, [hasPublished, agent.id, agent.liveVersion]);
+  const liveReady = hasPublished && liveSnapshot?.version === agent.liveVersion;
+  const snapshotLoading = hasPublished && !liveReady;
+  const unchangedSincePublish = liveReady && liveSnapshot?.data != null && !differsFromSnapshot(agent, liveSnapshot.data);
+
   // Debounced autosave: creates the draft on first edit (create mode) or PATCHes it (edit mode).
   // Replaces the old explicit "Save" button — builder edits always persist to the draft row,
   // but never affect a live call until Publish snapshots them into a new version.
@@ -270,6 +291,32 @@ export function AgentBuilder({
   const category = findCategory(agent.industry);
   // Live = status active. Unpublishing sets it to "paused", which the UI calls Inactive.
   const isPublished = !isCreate && Boolean(onStatusChange) && agent.status === "active";
+
+  // The ⋮ menu is built once and shown in one of two places (beside Publish on desktop, top right of the header on phones).
+  const moreMenu = canEdit ? (
+    <MoreMenu
+      label={t("agentStudio.builder.moreOptions", "More options")}
+      editLabel={t("agentStudio.builder.editDetails", "Edit")}
+      onEdit={startEditing}
+      editDisabled={!isCreate && !canEditDetails}
+      deleteDisabled={!canDelete}
+      deleteLabel={t("agentStudio.agents.list.rowActions.delete", "Delete agent")}
+      onDelete={
+        isCreate
+          ? undefined
+          : async () => {
+              if (!window.confirm(`${t("agentStudio.agents.list.rowActions.delete", "Delete agent")}: ${agent.name || t("agentStudio.builder.untitledAgent", "Untitled Agent")}?`)) return;
+              try {
+                await deleteAgent(agent.id);
+                window.dispatchEvent(new Event("agents:changed"));
+                router.replace("/agent-studio/agents");
+              } catch {
+                setSaveError(t("agentStudio.builder.deleteFailed", "Failed to delete — check the connection and try again."));
+              }
+            }
+      }
+    />
+  ) : null;
 
   return (
     // Phones: the whole card scrolls (header, then tabs pinned at the top, then the tab content), so the form gets the full screen height.
@@ -374,6 +421,9 @@ export function AgentBuilder({
           )}
         </div>
 
+        {/* Phones: the ⋮ menu stays up here, at the right end of the name row, so the buttons below keep the full width. */}
+        {moreMenu && <div className="-mr-2 hidden shrink-0 self-start max-md:block">{moreMenu}</div>}
+
         <div className="flex shrink-0 items-center gap-2.5 self-start max-md:w-full max-md:flex-wrap max-md:gap-2">
           {!isCreate && (
             <VersionSelector
@@ -413,42 +463,22 @@ export function AgentBuilder({
             <BlueButton
               className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px] max-md:flex-1 max-md:justify-center max-md:whitespace-nowrap max-md:!px-3 max-md:!text-[13px]"
               onClick={() => setShowPublishModal(true)}
-              disabled={isCreate || dirty}
+              disabled={isCreate || dirty || snapshotLoading || unchangedSincePublish}
               title={
                 isCreate
                   ? t("agentStudio.builder.publishBlockedUnsaved", "Save the agent before publishing")
                   : dirty
                     ? t("agentStudio.builder.publishBlockedDirty", "Waiting for autosave to finish…")
-                    : undefined
+                    : unchangedSincePublish
+                      ? t("agentStudio.builder.publishBlockedNoChanges", "No changes since the last published version")
+                      : undefined
               }
             >
               <Rocket size={16} /> {t("agentStudio.builder.publishVersion", "Publish Agent")}
             </BlueButton>
           ))}
-          {canEdit && (
-          <MoreMenu
-            label={t("agentStudio.builder.moreOptions", "More options")}
-            editLabel={t("agentStudio.builder.editDetails", "Edit")}
-            onEdit={startEditing}
-            editDisabled={!isCreate && !canEditDetails}
-            deleteDisabled={!canDelete}
-            deleteLabel={t("agentStudio.agents.list.rowActions.delete", "Delete agent")}
-            onDelete={
-              isCreate
-                ? undefined
-                : async () => {
-                    if (!window.confirm(`${t("agentStudio.agents.list.rowActions.delete", "Delete agent")}: ${agent.name || t("agentStudio.builder.untitledAgent", "Untitled Agent")}?`)) return;
-                    try {
-                      await deleteAgent(agent.id);
-                      window.dispatchEvent(new Event("agents:changed"));
-                      router.replace("/agent-studio/agents");
-                    } catch {
-                      setSaveError(t("agentStudio.builder.deleteFailed", "Failed to delete — check the connection and try again."));
-                    }
-                  }
-            }
-          />
-          )}
+          {/* Desktop: the ⋮ menu sits beside Publish. Phones show it at the top right of the header instead (see above). */}
+          {moreMenu && <div className="max-md:hidden">{moreMenu}</div>}
         </div>
       </div>
 

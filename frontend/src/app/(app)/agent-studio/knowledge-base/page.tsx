@@ -222,7 +222,7 @@ export default function KnowledgeBasePage() {
         {/* ---- collections ---- */}
         <aside
           className={cn(
-            "glass-card flex w-full flex-col gap-3.5 overflow-hidden bg-[linear-gradient(180deg,rgba(222,245,234,0.9)_0%,rgba(250,254,252,0.85)_38%,rgba(240,250,245,0.9)_100%)] p-4 max-lg:min-h-0 max-lg:flex-1 lg:w-[340px] lg:shrink-0 xl:w-[400px]",
+            "glass-card flex w-full flex-col gap-3.5 overflow-hidden bg-[linear-gradient(180deg,rgba(222,245,234,0.9)_0%,rgba(250,254,252,0.85)_38%,rgba(240,250,245,0.9)_100%)] p-4 min-h-0 max-lg:flex-1 lg:max-h-full lg:w-[340px] lg:shrink-0 xl:w-[400px]",
             showDetail && "max-lg:hidden"
           )}
         >
@@ -305,7 +305,7 @@ export default function KnowledgeBasePage() {
           </div>
 
           <ul
-            className={cn("scrollbar-thin -mx-1 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto px-1 py-1", slideClass)}
+            className={cn("scrollbar-thin -mx-1 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto overscroll-contain px-1 py-1 [-webkit-overflow-scrolling:touch]", slideClass)}
             style={{ animationDelay: "120ms" }}
           >
             {view === "trash" ? (
@@ -316,15 +316,22 @@ export default function KnowledgeBasePage() {
                   </li>
                 )}
                 {!trashLoading && filteredTrash.length === 0 && (
-                  <li className="flex flex-col items-center gap-2 px-3 py-10 text-center">
+                  <li className="flex flex-1 flex-col items-center justify-center gap-2 px-3 py-10 text-center">
                     <RecycleBinIcon className="text-ink-muted" size={30} />
                     <p className="text-sm text-ink-muted">
                       {t("agentStudio.knowledgeBase.trash.emptyState", "The recycle bin is empty.")}
                     </p>
+                    {/* Phones do not show the side card that explains the bin, so the explanation lives here. */}
+                    <p className="mt-1 max-w-[280px] text-xs text-ink-muted/80 lg:hidden">
+                      {t(
+                        "agentStudio.knowledgeBase.trash.body",
+                        "Deleted collections land here. Restore one to bring it back exactly as it was, or delete it again to remove it from view for good."
+                      )}
+                    </p>
                   </li>
                 )}
                 {filteredTrash.map((c) => (
-                  <li key={c.id}>
+                  <li key={c.id} className="shrink-0">
                     <div className="flex items-center gap-3.5 rounded-2xl border border-white/80 bg-white/55 p-3">
                       <span className="glass-tile flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px]">
                         <Database size={21} />
@@ -380,14 +387,21 @@ export default function KnowledgeBasePage() {
                   <li className="flex flex-1 flex-col items-center justify-center gap-2 px-3 py-10 text-center">
                     <CollectionsEmptyArt className="h-auto w-[150px]" />
                     <p className="text-[16px] font-bold text-ink">
-                      {t("agentStudio.knowledgeBase.emptyState", "No collections match these filters.")}
+                      {collections.length === 0
+                        ? t("agentStudio.knowledgeBase.emptyNone", "No collections yet")
+                        : t("agentStudio.knowledgeBase.emptyState", "No collections match these filters.")}
                     </p>
+                    {collections.length === 0 && (
+                      <p className="max-w-[260px] text-sm text-ink-muted">
+                        {t("agentStudio.knowledgeBase.noneBody", "Create a collection to start adding documents for your agents.")}
+                      </p>
+                    )}
                   </li>
                 )}
                 {filtered.map((c) => {
                   const selected = c.id === activeId;
                   return (
-                    <li key={c.id}>
+                    <li key={c.id} className="shrink-0">
                       <div
                         role="button"
                         tabIndex={0}
@@ -440,7 +454,9 @@ export default function KnowledgeBasePage() {
         </aside>
 
         {/* ---- selected collection ---- */}
-        <section className={cn("glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", !showDetail && activeId && "max-lg:hidden")}>
+        {/* Phones show one pane at a time: the list until a collection is picked, then that collection (with a back button).
+            So this pane stays hidden on a phone while no collection is open, empty list included, and the list takes the full height. */}
+        <section className={cn("glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", (view === "trash" || !showDetail) && "max-lg:hidden")}>
           {view === "trash" ? (
             <div className={cn("flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center", slideClass)}>
               <span className="glass-tile flex h-16 w-16 items-center justify-center rounded-[20px]">
@@ -460,9 +476,9 @@ export default function KnowledgeBasePage() {
                 <button
                   type="button"
                   onClick={() => setMobileDetail(false)}
-                  className="flex h-11 shrink-0 items-center gap-2 border-b border-accent-violet-500/10 px-4 text-[13.5px] font-semibold text-accent-violet-600 lg:hidden"
+                  className="flex h-12 shrink-0 items-center gap-2 bg-[linear-gradient(90deg,#14583a,#1d7a52)] px-4 text-[14px] font-semibold text-white transition-[filter] hover:brightness-110 active:brightness-95 lg:hidden"
                 >
-                  <ArrowLeft size={16} /> {t("agentStudio.knowledgeBase.collections", "Collections")}
+                  <ArrowLeft size={18} /> {t("agentStudio.knowledgeBase.backToCollections", "Back to Collections")}
                 </button>
               )}
               {activeId ? (
@@ -576,6 +592,17 @@ function CollectionDetail({
 
   const checkboxCls = "h-[18px] w-[18px] cursor-pointer rounded-md accent-[#297b55]";
 
+  // Built once, shown in one of two places in the header (see below).
+  const rowMenu = (
+    <ItemGate sub={KNOWLEDGE_SUB} item={ACTION_CAP.deleteCollection}>
+      <RowMenu
+        label={t("agentStudio.knowledgeBase.moreOptions", "More options")}
+        deleteLabel={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
+        onDelete={onDelete}
+      />
+    </ItemGate>
+  );
+
   return (
     <>
       {/* collection header */}
@@ -583,7 +610,7 @@ function CollectionDetail({
         <span className="glass-tile flex h-[68px] w-[68px] shrink-0 max-md:h-12 max-md:w-12 items-center justify-center rounded-[20px] shadow-[0_10px_24px_rgba(41,123,85,0.18),inset_0_1px_0_#fff]">
           <Database size={32} />
         </span>
-        <div className="min-w-0 flex-1 max-md:basis-[calc(100%-3.75rem)]">
+        <div className="min-w-0 flex-1 max-md:basis-0">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="truncate font-display text-[24px] max-md:text-[20px] font-bold tracking-[-0.02em] text-ink">{collection.name}</h2>
             <EmbeddingStatusPill status={collection.embeddingStatus} />
@@ -599,20 +626,17 @@ function CollectionDetail({
             </span>
           </div>
         </div>
+        {/* Phones: the ⋮ menu sits at the top right of the header, beside the name. */}
+        <div className="-mr-2 self-start md:hidden">{rowMenu}</div>
         <button
           type="button"
           onClick={() => setQueryOpen(true)}
-          className="flex h-11 items-center gap-2.5 rounded-[14px] border border-accent-violet-500/55 bg-white/70 px-5 text-[13.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white max-md:flex-1 max-md:justify-center"
+          className="flex h-11 items-center gap-2.5 rounded-[14px] border border-accent-violet-500/55 bg-white/70 px-5 text-[13.5px] font-semibold text-accent-violet-600 transition-colors hover:bg-white max-md:basis-full max-md:justify-center"
         >
           <Search size={17} /> {t("agentStudio.knowledgeBase.detail.query", "Query")}
         </button>
-        <ItemGate sub={KNOWLEDGE_SUB} item={ACTION_CAP.deleteCollection}>
-          <RowMenu
-            label={t("agentStudio.knowledgeBase.moreOptions", "More options")}
-            deleteLabel={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
-            onDelete={onDelete}
-          />
-        </ItemGate>
+        {/* Larger screens: the ⋮ menu stays after the Query button. */}
+        <div className="hidden md:contents">{rowMenu}</div>
       </header>
 
       <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 max-md:p-3">

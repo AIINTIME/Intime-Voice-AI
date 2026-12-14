@@ -133,7 +133,7 @@ export default function ToolsPage() {
       {/* The toolbar and the cards share one wrapper so the tool view can cover exactly that area. */}
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       <ToolbarRow className={`!border-b-0 !bg-transparent !px-4 !py-3 transition-opacity duration-300 sm:!px-[26px] sm:!py-4 ${coverPage ? "pointer-events-none opacity-0" : ""}`}>
-        <label className="glass-pill flex h-12 w-full max-w-[360px] items-center gap-3 rounded-2xl px-4 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
+        <label className="glass-pill flex h-12 w-full max-w-[360px] items-center gap-3 rounded-2xl px-4 max-sm:min-w-0 max-sm:w-auto max-sm:max-w-none max-sm:flex-1 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
           <Search size={18} className="shrink-0" />
           <input
             value={search}
@@ -143,17 +143,19 @@ export default function ToolsPage() {
           />
         </label>
         {tools.length > 0 && (
-          <span className="flex h-10 items-center gap-2 rounded-xl border border-white bg-[#dcf3e7]/80 px-3.5 text-[13.5px] font-bold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
+          // Phones: the count sits to the left of the search box, on the same row.
+          <span className="flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-white max-sm:order-first bg-[#dcf3e7]/80 px-3.5 text-[13.5px] font-bold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.08),inset_0_1px_0_#fff]">
             <Layers size={16} />
             {filtered.length} {filtered.length === 1 ? "tool" : "tools"}
           </span>
         )}
-        <div className="ml-auto flex items-center gap-4">
+        {/* Phones: the two controls stack at full width (New Tool, then the Active / Recycle Bin switch) so no label has to wrap. */}
+        <div className="ml-auto flex items-center gap-4 max-sm:ml-0 max-sm:w-full max-sm:flex-col max-sm:items-stretch max-sm:gap-3">
           {view === "active" && (
-            <ItemGate sub={TOOLS_SUB} item={ACTION_CAP.newTool}>
-              <div className="fade-in flex items-center gap-4">
-                <BlueButton onClick={openNew} className="h-11 !rounded-2xl !px-5">
-                  <Plus size={17} /> {t("agentStudio.tools.newTool", "New Tool")}
+            <ItemGate sub={TOOLS_SUB} item={ACTION_CAP.newTool} className="inline-flex max-sm:order-2 max-sm:w-full">
+              <div className="fade-in flex items-center gap-4 max-sm:order-2 max-sm:w-full">
+                <BlueButton variant="outline" onClick={openNew} className="h-11 !rounded-2xl !px-5 whitespace-nowrap max-sm:w-full max-sm:justify-center">
+                  <Plus size={17} /> {t("agentStudio.tools.addNewTool", "Add New Tool")}
                 </BlueButton>
                 <span className="hidden h-9 w-px bg-ink/15 sm:block" aria-hidden="true" />
               </div>
@@ -162,7 +164,7 @@ export default function ToolsPage() {
           <div
             role="tablist"
             aria-label={t("agentStudio.tools.viewSwitch", "Tools view")}
-            className="relative grid grid-cols-2 rounded-2xl border border-accent-violet-500/20 bg-white/55 p-1 shadow-[0_4px_14px_rgba(41,123,85,0.07),inset_0_1px_0_#fff]"
+            className="relative grid grid-cols-2 rounded-2xl max-sm:order-1 border border-accent-violet-500/20 bg-white/55 p-1 shadow-[0_4px_14px_rgba(41,123,85,0.07),inset_0_1px_0_#fff]"
           >
             {/* The green pill glides between the two tabs. */}
             <span
@@ -177,7 +179,7 @@ export default function ToolsPage() {
                 role="tab"
                 aria-selected={view === v}
                 onClick={() => switchView(v)}
-                className={`group/bin relative z-10 flex items-center justify-center gap-2 rounded-xl px-5 py-2 text-[13.5px] font-semibold transition-colors duration-300 ${
+                className={`group/bin relative z-10 flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5 py-2 text-[13.5px] font-semibold max-sm:min-h-11 transition-colors duration-300 ${
                   view === v
                     ? "text-white [text-shadow:0_1px_1px_rgba(19,43,32,0.25)]"
                     : "text-ink hover:text-accent-violet-600"

@@ -15,6 +15,8 @@ export function Modal({
   footer,
   headerActions,
   tintedHeader = false,
+  roundClose = false,
+  popup = false,
   fillShell = false,
   centerInContent = false,
   children,
@@ -29,6 +31,11 @@ export function Modal({
   headerActions?: React.ReactNode;
   /** Give the header a slightly different shade from the body. */
   tintedHeader?: boolean;
+  /** The red round close button (with its hover turn) on a header that keeps the plain colour. A tinted header always has it. */
+  roundClose?: boolean;
+  /** A floating card on every screen size: centred top to bottom with a margin on all sides (phones included, instead of a sheet on the
+   *  bottom edge), and it pops in when it opens: the backdrop fades and the card scales up with a soft bounce. */
+  popup?: boolean;
   /** Make the dialog exactly the size and position of the page card (the glass shell right of the sidebar), on phones as well. */
   fillShell?: boolean;
   /** Centre the dialog in the page area right of the sidebar instead of the whole viewport. */
@@ -119,15 +126,18 @@ export function Modal({
 
   return (
     <Portal>
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6" style={frameStyle}>
+    <div className={cn("fixed inset-0 z-50 flex justify-center", popup ? "items-center p-4 sm:p-6" : "items-end p-0 sm:items-center sm:p-6")} style={frameStyle}>
       <div
-        className="absolute inset-0 bg-black/45"
+        className={cn("absolute inset-0 bg-black/45", popup && "sheet-backdrop")}
         style={scrimStyle}
         onClick={onClose}
       />
       <div
         className={cn(
-          "relative flex max-h-[92dvh] w-full flex-col motion-reduce:!transition-none rounded-b-none rounded-t-[22px] border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl sm:max-h-[85vh] sm:rounded-[22px]",
+          "relative flex w-full flex-col motion-reduce:!transition-none border border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl",
+          popup
+            ? "popup-panel max-h-[85dvh] rounded-[22px]"
+            : "max-h-[92dvh] rounded-b-none rounded-t-[22px] sm:max-h-[85vh] sm:rounded-[22px]",
           width
         )}
         style={cardStyle}
@@ -148,13 +158,13 @@ export function Modal({
             <button
               onClick={onClose}
               className={cn(
-                tintedHeader
+                tintedHeader || roundClose
                   ? "group flex aspect-square h-9 w-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#e5322d] bg-[#e5322d]/5 p-0 text-[#e5322d] transition-colors hover:bg-[#e5322d]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e5322d]"
                   : "rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
               )}
               aria-label={t("ui.modal.close", "Close")}
             >
-              <X size={18} className={cn(tintedHeader && "transition-transform duration-300 ease-out group-hover:rotate-90 motion-reduce:transition-none")} />
+              <X size={18} className={cn((tintedHeader || roundClose) && "transition-transform duration-300 ease-out group-hover:rotate-90 motion-reduce:transition-none")} />
             </button>
           </div>
         </div>
