@@ -640,7 +640,7 @@ Rollback: `alembic downgrade -1` drops the check and the three columns. A choice
 
 ## 33. Agent Recycle bin: deleting an agent for good keeps its history (migration `f6a2c8d0b479`, from dev-parna)
 
-Status: BUILT and tested on SQLite. NOT applied to any database (alembic_version on develop is still `e5f1b7d4a368`). Revises `e5f1b7d4a368`; it is the single head.
+Status: APPLIED to `voice_ai_db_develop` on 2026-12-14 (alembic_version now `f6a2c8d0b479`); not applied anywhere else. A dry run ran first in one rolled-back transaction (upgrade and downgrade both worked and left the database as it was). After the upgrade a read-only check showed all five foreign keys ON DELETE SET NULL, `campaigns.agent_id` and `playground_sessions.agent_id` nullable, and no row changed by the migration itself. Revises `e5f1b7d4a368`; it is the single head.
 
 Usage. The Agents page has a Recycle bin. Delete moves an agent there (`agents.deleted_at`, as before). Restore brings it back. "Delete permanently" removes the `agents` row. The history of that agent must not go with it, so the link from the history rows to the agent may become empty. A row with an empty agent is shown as "Deleted agent".
 

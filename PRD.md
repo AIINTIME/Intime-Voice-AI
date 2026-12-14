@@ -1366,7 +1366,7 @@ Tests. `tests/test_kb_limits.py` (10): not enabled (no row and disabled) refuses
 
 Risk. A company without an enabled row can no longer create or upload. That is the rule asked for; the Super Admin must enable the company first.
 
-### 3.96 Agents: Recycle bin, Delete permanently that keeps history, and agent and version limits (2026-12-14; built and tested on `dev-parna`, not committed, not pushed; migration `f6a2c8d0b479` NOT applied to any database)
+### 3.96 Agents: Recycle bin, Delete permanently that keeps history, and agent and version limits (2026-12-14; built, tested and pushed on `dev-parna` (commit `4c4abb1`); migration `f6a2c8d0b479` APPLIED to the develop database on 2026-12-14, not applied anywhere else)
 
 What the user asked for. (1) Deleting an agent moves it to a Recycle bin; deleting it there removes it from the database for good, but its calls, test calls and campaigns stay and show "Deleted agent". (2) The company's number of agents and the number of versions per agent are capped by the Super Admin, the same for every user of the company.
 
@@ -1390,7 +1390,7 @@ Develop database check, read only, 2026-12-14. The default company has 99 agents
 
 Tests. `tests/test_agent_recycle_limits.py` (15): bin and restore; only a bin agent can be restored or deleted permanently; permanent delete removes what must go and keeps calls, campaign, scheduled call, usage, text chat and number; "Deleted agent" and "(Deleted)" labels; another company cannot restore or purge; a failed purge rolls back; agent limit with the bin not counting and restore refused at the limit; defaults and per-company counts; table missing not enforced; a company above its limit keeps its agents; version limit per agent and a delete frees a place; live version protected; another company cannot delete a version; audit rows; migration file. Head assertions moved to `f6a2c8d0b479` in three older tests. Full backend suite: 3114 passed, 48 skipped, 0 failed (after the audit events). Frontend: `tsc --noEmit` clean; ESLint clean on the new and changed files except one error that exists at HEAD (`agent-builder.tsx`, `react-hooks/set-state-in-effect` on the version load).
 
-Not done and not verified. The migration was not run on any Postgres database (only read-only checks). The new screens were not opened in a browser. Real phone calls appear to read the draft agent, not the published version (`livekit/worker.py`); unchanged and unconfirmed.
+Not done and not verified. The migration ran on the develop database only (dry run first, then applied; read-only check after). The new screens were not opened in a browser. Real phone calls appear to read the draft agent, not the published version (`livekit/worker.py`); unchanged and unconfirmed.
 
 ## 4. Database Schema (Postgres; Pinecone for Knowledge Base vectors)
 
