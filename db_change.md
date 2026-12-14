@@ -659,3 +659,19 @@ Limits: `sa_tenant_agent_config` (section 18) is now enforced, no schema change.
 Deploy. Apply the migration before the code runs on a database: the code writes NULL into `campaigns.agent_id` and `playground_sessions.agent_id`, which fail while the columns are NOT NULL. Without the migration a permanent delete of an agent that has a campaign or a Test Agent chat answers 500 and changes nothing (one transaction).
 
 Rollback: `alembic downgrade -1` puts the foreign keys back (calls, scheduled_calls, phone_numbers without ON DELETE; playground_sessions CASCADE) and makes the two columns NOT NULL again. It FAILS while a campaign or chat has an empty agent (an agent was deleted for good). That is deliberate; fix those rows first.
+
+## 34. Agent config limits widened (migration `g7b3d9e1c580`, Super Admin side)
+
+Status: APPLIED to `voice_ai_db_develop` (reported by the user on 2026-12-14); not confirmed anywhere else [TO CONFIRM].
+
+Usage. `sa_tenant_agent_config` (section 18) holds the agents and versions a company may have. This migration widens the allowed range and changes the column defaults. No table, column or foreign key is added or removed.
+
+What changes:
+- `max_versions_per_agent`: check rule `ck_sa_tenant_agent_config_max_versions_per_agent` goes from 1 to 50 to 1 to 100.
+- `max_agents`: column default 10 becomes 50 (range stays 1 to 100).
+- `max_versions_per_agent`: column default 5 becomes 50.
+- Rows already saved keep their values.
+
+Tenant app note: `app/services/agent_limits.py` still uses 10 agents and 5 versions when a company has no row (DEFAULT_MAX_AGENTS, DEFAULT_MAX_VERSIONS). Move those to 50 and 50 to match [TO CONFIRM with the Super Admin side].
+
+Rollback: `alembic downgrade -1` restores the 1 to 50 rule and the 10 and 5 defaults. It FAILS if any company has more than 50 versions saved. Lower those rows first.
