@@ -18,6 +18,7 @@ from app.models.scheduled_call import ScheduledCall
 from app.schemas.call import CallBreachUpdate, CallCreate, CallListResponse, CallOut, DispositionListResponse, ForceEndCallResponse
 from app.schemas.campaign_results import LeadUpdate
 from app.services import contact_pii, lead_scoring, livekit_dispatch
+from app.services.agent_label import agent_label
 from app.services.date_filters import ist_day_range_to_utc
 from app.services.integration_events import emit_call_ended, emit_disposition_change
 from app.services.s3_storage import stream_recording
@@ -80,7 +81,7 @@ def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> Ca
         contact_phone=contact_pii.plain_phone(contact) if contact else call.ad_hoc_caller_phone,
         client=contact.client if contact else None,
         agent_id=agent.id if agent else None,
-        agent_name=(f"{agent.name} (Deleted)" if agent.deleted_at else agent.name) if agent else None,
+        agent_name=agent_label(agent),
         has_recording=call.recording_url is not None,
         has_transcript=call.transcript is not None,
         is_live=call.disposition == "in_progress" and call.ended_at is None,
@@ -122,7 +123,7 @@ def _scheduled_call_to_call_out(sc: ScheduledCall, contact: Contact | None, agen
         contact_phone=contact_pii.plain_phone(contact) if contact else sc.caller_phone,
         client=contact.client if contact else None,
         agent_id=agent.id if agent else None,
-        agent_name=(f"{agent.name} (Deleted)" if agent.deleted_at else agent.name) if agent else None,
+        agent_name=agent_label(agent),
         has_recording=False,
         has_transcript=False,
     )
@@ -279,7 +280,7 @@ def export_calls_csv(
             call.disposition,
             (contact_pii.plain_name(contact) if contact else call.ad_hoc_caller_name) or "",
             (contact_pii.plain_phone(contact) if contact else call.ad_hoc_caller_phone) or "",
-            (f"{agent_obj.name} (Deleted)" if agent_obj.deleted_at else agent_obj.name) if agent_obj else "",
+            agent_label(agent_obj),
         ] + [extracted.get(col) if extracted.get(col) is not None else "" for col in extraction_columns]
         writer.writerow(row)
 

@@ -118,6 +118,8 @@ Tools: `tool.created`, `tool.updated`, `tool.deleted`, `tool.restored`, `tool.re
 
 Knowledge bases: `knowledge.created`, `knowledge.deleted`, `knowledge.restored`, `knowledge.purged`, `knowledge.document_uploaded`, `knowledge.document_deleted`.
 
+Agents (Agent Studio): `agent.created`, `agent.updated` (details: the field NAMES that changed, never the values; a field is named once per person per agent per 10 minutes, because the builder autosaves every few seconds and sends every field each time), `agent.published` (version, notes, status before), `agent.reverted` (version), `agent.status_changed` (from, to: draft, active, paused; Unpublish is active to paused), `agent.deleted` (to the Recycle bin), `agent.restored`, `agent.purged` (deleted for good; details carry the name and counts of what went and what stayed), `agent.version_deleted`. Test Agent use is not an event (it is in the usage rows).
+
 Phone numbers: `phone_number.added`, `phone_number.updated`, `phone_number.deleted`, `phone_number.purchased`.
 
 API keys: `apikey.created`, `apikey.revoked`.

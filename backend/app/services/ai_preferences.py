@@ -121,7 +121,8 @@ def list_options(db: Session, tenant_id: uuid.UUID, kind: str) -> list[dict]:
 
 
 def agent_limits(db: Session, tenant_id: uuid.UUID) -> dict:
-    """What the Super Admin allowed this company, and how many agents it has. Display only: this application does not enforce it."""
+    """What the Super Admin allowed this company, and how many agents it has, as the model preferences page shows it (None: no row, so no
+    number is stated here). The limits are enforced by app/services/agent_limits.py (no row there means the defaults, 10 and 5)."""
     row = db.execute(select(t.sa_tenant_agent_config).where(t.sa_tenant_agent_config.c.tenant_id == tenant_id)).first()
     return {
         "max_agents": row.max_agents if row else None,

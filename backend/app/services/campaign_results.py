@@ -18,6 +18,7 @@ from app.models.agent import Agent
 from app.models.call import Call
 from app.models.campaign import Campaign, CampaignContact
 from app.models.contact import Contact
+from app.services.agent_label import agent_label
 from app.schemas.campaign_results import CampaignResults, FunnelStep, LeadRow, TimeBucket
 
 CONVERSATION_SECONDS = 30
@@ -125,12 +126,12 @@ def build_results(db: Session, c: Campaign) -> CampaignResults:
     dialed, in_flight, answered = int(agg.dialed or 0), int(agg.in_flight or 0), int(agg.answered or 0)
     conversations, hot, warm, cold = int(agg.conversations or 0), int(agg.hot or 0), int(agg.warm or 0), int(agg.cold or 0)
     unscored, converted = int(agg.unscored or 0), int(agg.converted or 0)
-    agent = db.get(Agent, c.agent_id)
+    agent = db.get(Agent, c.agent_id) if c.agent_id else None
     return CampaignResults(
         campaign_id=c.id,
         name=c.name,
         status=c.status,
-        agent_name=(f"{agent.name} (Deleted)" if agent.deleted_at else agent.name) if agent else None,
+        agent_name=agent_label(agent),
         contacts_total=contacts_total,
         dialed=dialed,
         in_flight=in_flight,

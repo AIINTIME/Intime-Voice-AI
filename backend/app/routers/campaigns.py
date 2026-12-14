@@ -33,6 +33,7 @@ from app.schemas.campaign import (
 )
 from app.schemas.campaign_results import CampaignResultsList, LeadRubricUpdate, ScoreLeadsResult
 from app.services import campaign_csv, campaign_runner as runner, lead_scoring, number_status
+from app.services.agent_label import agent_label
 from app.services.livekit_inbound import resolve_outbound_caller_number
 from app.services.campaign_results import MIN_ANSWERED_FOR_RANKING, build_results
 from app.services.phone_validation import COUNTRY_RULES
@@ -57,11 +58,11 @@ def _get(db: Session, campaign_id: uuid.UUID, ctx: Context) -> Campaign:
 
 
 def _out(db: Session, c: Campaign) -> CampaignOut:
-    agent = db.get(Agent, c.agent_id)
+    agent = db.get(Agent, c.agent_id) if c.agent_id else None
     base = CampaignOut.model_validate(
         {
             **{k: getattr(c, k) for k in CampaignOut.model_fields if hasattr(c, k)},
-            "agent_name": (f"{agent.name} (Deleted)" if agent.deleted_at else agent.name) if agent else None,
+            "agent_name": agent_label(agent),
             "window_open_now": c.status == "running" and runner.window_open(c, datetime.now(timezone.utc)),
             "counters": CampaignCounters(**runner.counters(db, c.id)),
         }
@@ -224,7 +225,7 @@ def score_unscored_leads(campaign_id: uuid.UUID, dry_run: bool = Query(default=F
     """Scores answered calls of this campaign that have no lead temperature yet (calls made before scoring existed, or
     where the AI step failed). dry_run only counts them. Each call is one small LLM request; at most `limit` per request."""
     c = _get(db, campaign_id, ctx)
-    agent = db.get(Agent, c.agent_id)  # same tenant (the session is bound to it); the campaign itself was checked above
+    agent = db.get(Agent, c.agent_id) if c.agent_id else None  # same tenant (the session is bound to it); the campaign itself was checked above
     base = (
         select(Call)
         .where(Call.campaign_id == c.id, Call.disposition == "completed", Call.lead_temperature.is_(None), Call.transcript.is_not(None))

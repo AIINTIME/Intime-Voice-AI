@@ -63,7 +63,8 @@ export interface CampaignCounters {
 export interface Campaign {
   id: string;
   name: string;
-  agentId: string;
+  /** Null once the agent was deleted for good: agentName then reads "Deleted agent". */
+  agentId: string | null;
   agentName: string | null;
   status: CampaignStatus;
   client: string | null;

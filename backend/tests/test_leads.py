@@ -436,7 +436,8 @@ def test_there_is_one_migration_head_and_it_follows_the_do_not_call_one():
     from alembic.script import ScriptDirectory
 
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["e5f1b7d4a368"]  # the storage choice on consents, the chain's current tip
+    assert scripts.get_heads() == ["f6a2c8d0b479"]  # an agent deleted for good keeps its history, the chain's current tip
+    assert scripts.get_revision("f6a2c8d0b479").down_revision == "e5f1b7d4a368"  # the storage choice on consents
     assert scripts.get_revision("e5f1b7d4a368").down_revision == "d4e0a6c3f257"  # application audit log
     assert scripts.get_revision("d4e0a6c3f257").down_revision == "c3d9f5b2e146"  # consents retention proof
     assert scripts.get_revision("a1b7d3f9c024").down_revision == "e4c9a7b1d205"

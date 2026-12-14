@@ -374,7 +374,7 @@ Schema:
 
 Also: `ck_sa_audit_log_action` allows one new action, `agent_alloc_limits` (read from the live constraint, so no earlier action is lost).
 
-Additive only. No SaaS table is changed. Nothing in this application reads this table or enforces these limits (searched `backend/app` on 2026-12-03).
+Additive only. No SaaS table is changed. Read-only display since 2026-12-03 (`services/ai_preferences.py`). ENFORCED by this application since 2026-12-14 (`services/agent_limits.py`, section 33): no row means the defaults 10 and 5.
 
 Rollback: `alembic downgrade -1` drops the table (the limits are lost) and puts the old action check back as NOT VALID, so audit rows already written with `agent_alloc_limits` stay.
 
@@ -637,3 +637,25 @@ Deploy. Apply the migration before the code runs on a database: the code reads t
 Step 2 of the storage work (2026-12-10) changes no table. When a company moves from Managed Services to its own accounts the application deletes that company's rows in `knowledge_bases`, `knowledge_documents` and `agent_knowledge_bases` (and its files and vectors); moving back removes the same rows without touching the company's own accounts.
 
 Rollback: `alembic downgrade -1` drops the check and the three columns. A choice saved meanwhile is lost with them.
+
+## 33. Agent Recycle bin: deleting an agent for good keeps its history (migration `f6a2c8d0b479`, from dev-parna)
+
+Status: BUILT and tested on SQLite. NOT applied to any database (alembic_version on develop is still `e5f1b7d4a368`). Revises `e5f1b7d4a368`; it is the single head.
+
+Usage. The Agents page has a Recycle bin. Delete moves an agent there (`agents.deleted_at`, as before). Restore brings it back. "Delete permanently" removes the `agents` row. The history of that agent must not go with it, so the link from the history rows to the agent may become empty. A row with an empty agent is shown as "Deleted agent".
+
+What changes (no new table, no new column, no data change):
+- `campaigns.agent_id`: NOT NULL becomes NULL allowed; foreign key becomes ON DELETE SET NULL.
+- `playground_sessions.agent_id` (the Test Agent text chats): NOT NULL becomes NULL allowed; foreign key goes from ON DELETE CASCADE to ON DELETE SET NULL, so the chats stay.
+- `calls.agent_id`, `scheduled_calls.agent_id`, `phone_numbers.agent_id`: foreign key becomes ON DELETE SET NULL (the columns were already nullable; `phone_numbers.agent_id` is a retired column).
+- The foreign key names are read from the live database, not assumed. Every existing row keeps its `agent_id`.
+
+What a row means after a permanent delete: `agent_id IS NULL` on `calls`, `scheduled_calls`, `campaigns`, `playground_sessions`, `call_usage` and `support_tickets.related_agent_id` (the last two were already ON DELETE SET NULL). The application sets them to NULL itself before it deletes the agent row; the foreign keys are the safety net.
+
+Deleted together with the agent (application code, `services/agent_purge.py`): its `agent_versions`, `agent_knowledge_bases` links (the collections stay), `agent_routing_rules` (the carrier inbound trunk and dispatch rule are removed too, as when a rule is deleted), `regression_scenarios`, `regression_runs` and their results, and its `resource_assignments` (User assignments). Integrations keep a stale agent id in `agent_ids`: it matches no agent, and removing it could turn a one-agent integration into an account-wide one.
+
+Limits: `sa_tenant_agent_config` (section 18) is now enforced, no schema change. Company agents (not in the Recycle bin) at most `max_agents` (default 10); one agent at most `max_versions_per_agent` versions (default 5). A company above a limit keeps what it has.
+
+Deploy. Apply the migration before the code runs on a database: the code writes NULL into `campaigns.agent_id` and `playground_sessions.agent_id`, which fail while the columns are NOT NULL. Without the migration a permanent delete of an agent that has a campaign or a Test Agent chat answers 500 and changes nothing (one transaction).
+
+Rollback: `alembic downgrade -1` puts the foreign keys back (calls, scheduled_calls, phone_numbers without ON DELETE; playground_sessions CASCADE) and makes the two columns NOT NULL again. It FAILS while a campaign or chat has an empty agent (an agent was deleted for good). That is deliberate; fix those rows first.

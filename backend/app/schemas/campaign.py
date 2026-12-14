@@ -52,7 +52,7 @@ class CsvPreview(CamelModel):
 class CampaignOut(CamelModel):
     id: uuid.UUID
     name: str
-    agent_id: uuid.UUID
+    agent_id: uuid.UUID | None  # empty once the agent was deleted for good: agent_name then reads "Deleted agent"
     agent_name: str | None
     status: str
     client: str | None

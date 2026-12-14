@@ -269,7 +269,7 @@ def launch(db: Session, c: Campaign, *, start_at: datetime | None, visible_to=No
     """draft -> running (now) or scheduled (start_at in the future). Builds the contact snapshot."""
     if not can_transition(c.status, "start"):
         raise CampaignError(f"A {c.status} campaign can't be started.")
-    agent = db.get(Agent, c.agent_id)
+    agent = db.get(Agent, c.agent_id) if c.agent_id else None  # None: deleted for good
     if agent is None or agent.deleted_at is not None:
         raise CampaignError("The campaign's agent no longer exists.")
     if resolve_outbound_caller_number(db, agent.id) is None:
@@ -399,7 +399,7 @@ def dial_for_campaign(db: Session, c: Campaign, now: datetime) -> int:
     """Places as many calls as this campaign may place right now. Returns how many were dialed."""
     if not window_open(c, now):
         return 0
-    agent = db.get(Agent, c.agent_id)
+    agent = db.get(Agent, c.agent_id) if c.agent_id else None  # None: deleted for good
     if agent is None or agent.deleted_at is not None:
         logger.warning("[campaign=%s] AGENT_GONE - pausing", c.id)
         c.status = "paused"

@@ -135,6 +135,12 @@ def legacy_tenancy(monkeypatch):
         lambda db, tenant_id: kb_limits.KbLimits(enforced=False, enabled=True, max_file_mb=settings.kb_max_upload_mb, max_files=None),
     )
 
+    from app.services import agent_limits
+
+    # The agent and version limits are read from the database (sa_tenant_agent_config); the mock session cannot answer, so these tests run
+    # with the limits not enforced. The rules are tested in test_agent_recycle_limits.py.
+    monkeypatch.setattr(agent_limits, "get_limits", lambda db, tenant_id: agent_limits.AgentLimits(enforced=False, max_agents=None, max_versions_per_agent=None))
+
     for info in pkgutil.iter_modules(routers_pkg.__path__):
         module = importlib.import_module(f"app.routers.{info.name}")
         if hasattr(module, "get_scoped"):
