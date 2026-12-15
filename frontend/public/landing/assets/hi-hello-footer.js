@@ -315,7 +315,7 @@
     inner.innerHTML =
       '<div class="hh-fmain">' +
         '<div class="hh-fbrand">' +
-          '<a class="hh-flogo" href="/" aria-label="Hi &amp; Hello home"><img class="hh-flogo-wordmark" src="/brand/hi-hello-logo-footer.png" alt="Hi &amp; Hello" width="155" height="42"><img class="hh-flogo-symbol" src="/brand/hi-hello-logo-nav.png?v=1" alt="" aria-hidden="true" width="155" height="42"></a>' +
+          '<a class="hh-flogo" href="/" aria-label="Hi &amp; Hello home"><img class="hh-flogo-wordmark" src="/brand/hi-hello-logo-white.png" alt="Hi &amp; Hello" width="155" height="42"><img class="hh-flogo-symbol" src="/brand/hi-hello-logo-nav.png?v=1" alt="" aria-hidden="true" width="155" height="42"></a>' +
           '<p class="hh-ftag"><strong>AI That Interacts. AI That Executes.</strong><span>An interaction platform connecting conversations, context and authorized business actions.</span></p>' +
           '<div class="hh-fnews">' +
             '<h3>Get product updates</h3>' +
