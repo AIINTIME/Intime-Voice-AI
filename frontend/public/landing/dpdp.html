@@ -16,9 +16,9 @@
 <script>/* Signed-in marker, applied before the first paint and kept applied: the page's own code rewrites the <html> class when it finishes loading (late on a slow connection), which used to drop it and show Sign up / Log in to a signed-in visitor. */(function(){var r=document.documentElement,k='intime-auth-session';function on(){try{return window.hhAuth?window.hhAuth().authed:!!localStorage.getItem(k)}catch(e){return false}}function sync(){var a=on();if(a!==r.classList.contains('hh-authed'))r.classList.toggle('hh-authed',a)}sync();try{new MutationObserver(sync).observe(r,{attributes:true,attributeFilter:['class']})}catch(e){}})()</script>
 <link rel="stylesheet" href="/_next/static/immutable/chunks/3j0lga6bg67o7.css">
 <link rel="stylesheet" href="/_next/static/immutable/chunks/1ykx1j999qtb8.css">
-<link rel="stylesheet" href="/assets/hi-hello-buttons.css?v=10">
-<link rel="stylesheet" href="/assets/hi-hello-nav.css?v=18">
-<link rel="stylesheet" href="/assets/hi-hello-navbar.css?v=8">
+<link rel="stylesheet" href="/assets/hi-hello-buttons.css?v=12">
+<link rel="stylesheet" href="/assets/hi-hello-nav.css?v=27">
+<link rel="stylesheet" href="/assets/hi-hello-navbar.css?v=10">
 </head>
 <body class="hhp hh-shared-nav"><noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PXNMQ8Z2" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <nav aria-label="Main" data-track-section="navbar" class="sticky top-0 z-50 mx-auto w-full max-w-[90%] py-2.5 xl:max-w-7xl" data-hh-shared>
@@ -65,7 +65,7 @@
 </main>
 
 <div id="hh-site-footer"></div>
-<script src="/assets/hi-hello-footer.js?v=54"></script>
+<script src="/assets/hi-hello-footer.js?v=55"></script>
 <script src="/assets/hi-hello-get-started.js?v=12"></script>
 <script src="/assets/hi-hello-navigation.js?v=1"></script><script src="/assets/hi-hello-navbar.js?v=4"></script>
 </body>

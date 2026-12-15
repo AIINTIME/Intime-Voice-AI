@@ -27,7 +27,7 @@ export function WaitingForAdminScreen() {
         className="relative z-10 w-full max-w-[560px] rounded-[28px] border border-white/90 bg-white/65 px-6 py-9 text-center shadow-[0_24px_60px_-28px_rgba(41,123,85,0.4),inset_0_1px_0_#fff] backdrop-blur-2xl sm:px-10"
       >
         <div className="relative mx-auto h-11 w-[160px]">
-          <Image src="/brand/hi-hello-logo.png" alt="Hi & Hello" fill sizes="160px" className="object-contain" priority />
+          <Image src="/brand/hi-hello-logo-nav.png" alt="Hi & Hello" fill sizes="160px" className="object-contain" priority />
         </div>
         <ShieldAlert className="mx-auto mt-6 h-9 w-9 text-[#1b4d35]" aria-hidden="true" />
         <h1 id="waiting-title" className="mt-3 text-[26px] font-medium leading-tight tracking-tight text-[#101010]">

@@ -61,7 +61,7 @@ export default function InstallPage() {
         className="relative z-10 w-full max-w-[520px] rounded-[32px] border border-white/90 bg-white/70 px-7 py-9 shadow-[0_30px_80px_-20px_rgba(41,123,85,0.35),0_8px_24px_rgba(41,123,85,0.08),inset_0_1px_0_#fff] backdrop-blur-2xl sm:px-10"
       >
         <div className="relative mx-auto h-12 w-[170px]">
-          <Image src="/brand/hi-hello-logo.png" alt="Hi & Hello" fill sizes="170px" className="object-contain" priority />
+          <Image src="/brand/hi-hello-logo-nav.png" alt="Hi & Hello" fill sizes="170px" className="object-contain" priority />
         </div>
 
         <h1 id="install-title" className="mt-7 text-center text-[28px] font-semibold leading-tight tracking-tight text-[#0c1c15]">
