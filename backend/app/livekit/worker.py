@@ -532,14 +532,19 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                 # and everything after it, instead of only after they are all done.
                 greeting_prep, greeting_grace_s = _start_greeting_prep(agent, agent_row, call_id, outbound)
             noise_cancellation = build_noise_cancellation(agent_row)
+            # record=False on BOTH starts (a test keeps it that way): without it the SDK follows the LiveKit Cloud project's
+            # "agent observability" switch and, when that is on, uploads the call's audio, transcript, traces and logs to
+            # LiveKit. Customer call data must stay in our own S3 bucket and database (DPDP), so this never depends on a
+            # dashboard setting. It does not affect our own recording (the egress to S3 below) or the transcript we save.
             if noise_cancellation is not None:
                 await session.start(
                     agent,
                     room=ctx.room,
                     room_input_options=agents.RoomInputOptions(noise_cancellation=noise_cancellation),
+                    record=False,
                 )
             else:
-                await session.start(agent, room=ctx.room)
+                await session.start(agent, room=ctx.room, record=False)
 
             # Real call recording (Calls tab "Recording" panel) — a LiveKit Room Composite
             # Egress uploading directly to S3 (app/services/livekit_dispatch.py::
