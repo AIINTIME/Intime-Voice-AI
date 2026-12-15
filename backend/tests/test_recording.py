@@ -132,10 +132,12 @@ def test_to_call_out_points_at_this_app_s_own_recording_route_when_set():
     assert out.has_recording is True  # true based on the stored key, independent of S3 reachability
 
 
-def test_recording_download_filename_falls_back_to_call_when_no_name():
+def test_recording_download_filename_falls_back_to_deleted_contact_when_no_contact_and_no_ad_hoc_name():
+    """No contact loaded and no ad-hoc caller name/phone on the call: the same signal contact_label() uses
+    everywhere else to mean the contact was purged (app/services/contact_label.py)."""
     call = _fake_call(recording_url="voiceai-recordings/call-1.mp3")
     filename = calls_router._recording_download_filename(call, None)
-    assert filename.startswith("call-")
+    assert filename.startswith("Deleted_contact-")
     assert filename.endswith(".mp3")
 
 

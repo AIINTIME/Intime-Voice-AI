@@ -52,7 +52,7 @@ from app.schemas.playground_session import (
     PlaygroundSessionOut,
     PlaygroundSessionSummary,
 )
-from app.services import agent_limits, agent_purge, agent_versions, audit, livekit_dispatch
+from app.services import agent_limits, agent_purge, agent_versions, audit, livekit_dispatch, recycle_bin
 from app.models.access import PAGE_KEYS
 from app.services.tenancy import (
     Context,
@@ -365,19 +365,30 @@ def get_agent_analytics(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx:
 
 
 @router.delete("/{agent_id}", status_code=204, dependencies=[*_STUDIO, Depends(require_item(ACTION_DELETE_AGENT))])
-def delete_agent(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+async def delete_agent(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Soft delete, not a real row delete — agents.id is referenced by agent_versions and
     agent_knowledge_collections (no ondelete, so a real DELETE would 500 on Postgres's FK
     constraint the moment either has a row for this agent, which every real/test agent does) and
     by calls/scheduled_calls, whose history should keep showing the agent's real name (see
     app/routers/calls.py::_to_call_out), not lose it to a nulled-out foreign key. list_agents
-    filters deleted_at IS NULL; get_agent 404s once this is set."""
+    filters deleted_at IS NULL; get_agent 404s once this is set.
+
+    Unless the company has turned the Agents recycle bin off (Settings > Recycle Bin): then this
+    does the same soft delete and immediately follows it with the same purge
+    `delete_agent_permanently` does, in one request."""
     agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent or agent.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Agent not found")
 
+    # Read before any mutation: on a missing-table rollback (see app/services/recycle_bin.py) there is nothing yet
+    # in this transaction to lose.
+    skip_bin = not recycle_bin.enabled(db, ctx.tenant_id, recycle_bin.KIND_AGENT)
     agent.deleted_at = datetime.now(timezone.utc)
     audit.record(db, "agent.deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=agent.id, details={"name": agent.name})
+    if skip_bin:
+        name, key = agent.name, agent.id
+        counts = await agent_purge.purge_agent(db, agent)
+        audit.record(db, "agent.purged", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=key, details={"name": name, **counts})
     db.commit()
     return None
 

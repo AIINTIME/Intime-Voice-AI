@@ -43,6 +43,8 @@ import { TestRetrievalModal } from "@/features/agent-studio/components/test-retr
 import { PageLoader, Spinner } from "@/components/ui/loader";
 import { ItemGate, VIEW_ONLY_TIP, useAccess } from "@/lib/auth/use-access";
 import { ACTION_CAP, KNOWLEDGE_SUB } from "@/features/agent-studio/components/agent-builder/tab-caps";
+import { DialogFooter, GlassDialog } from "@/features/telephony/components/telephony-ui";
+import { RecycleBinNotice } from "@/features/settings/components/recycle-bin/recycle-bin-notice";
 
 /** The file types the server reads (backend app/services/text_extraction.py). Keep the two lists in step. */
 const ACCEPTED_FILE_TYPES = ".pdf,.docx,.txt,.md,.markdown,.html,.htm,.json,.csv,.xlsx,.xls,.pptx";
@@ -117,6 +119,7 @@ export default function KnowledgeBasePage() {
   const [trashCollections, setTrashCollections] = useState<KnowledgeCollectionRecord[]>([]);
   const [trashLoading, setTrashLoading] = useState(false);
   const [trashError, setTrashError] = useState<string | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
   // What the platform allows this organization (permission, largest file, most files in total). null until known; the server decides anyway.
   const [limits, setLimits] = useState<KnowledgeLimits | null>(null);
@@ -157,10 +160,12 @@ export default function KnowledgeBasePage() {
 
   // Keep a valid selection: default to the first collection, and move on when the open one goes away.
   const activeId = selectedId && collections.some((c) => c.id === selectedId) ? selectedId : (filtered[0]?.id ?? null);
+  const deleteTarget = collections.find((c) => c.id === deleteTargetId) ?? null;
 
   // The collection leaves the list only after the server confirms the delete. It used to vanish at once and, when the
   // server refused, silently come back on the next refresh with no explanation.
   function handleDeleteCollection(id: string) {
+    setDeleteTargetId(null);
     setDeleteError(null);
     deleteCollection(id)
       .then(() => {
@@ -453,7 +458,7 @@ export default function KnowledgeBasePage() {
                           <RowMenu
                             label={t("agentStudio.knowledgeBase.moreOptions", "More options")}
                             deleteLabel={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
-                            onDelete={() => handleDeleteCollection(c.id)}
+                            onDelete={() => setDeleteTargetId(c.id)}
                           />
                         </ItemGate>
                       </div>
@@ -497,7 +502,7 @@ export default function KnowledgeBasePage() {
                   collectionId={activeId}
                   limits={limits}
                   onChanged={refresh}
-                  onDelete={() => handleDeleteCollection(activeId)}
+                  onDelete={() => setDeleteTargetId(activeId)}
                 />
               ) : loading ? (
                 <PageLoader label={t("common.loading", "Loading…")} />
@@ -525,6 +530,28 @@ export default function KnowledgeBasePage() {
           refresh();
         }}
       />
+
+      <GlassDialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTargetId(null)}
+        icon={Trash2}
+        width="max-w-[460px]"
+        title={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
+        subtitle={deleteTarget?.name}
+        footer={
+          <DialogFooter
+            danger
+            onCancel={() => setDeleteTargetId(null)}
+            onConfirm={() => deleteTarget && handleDeleteCollection(deleteTarget.id)}
+            confirmLabel={t("common.delete", "Delete")}
+          />
+        }
+      >
+        <p className="text-[14px] text-ink">
+          {t("agentStudio.knowledgeBase.deleteConfirm", "Delete {name}?").replace("{name}", deleteTarget?.name || "")}
+        </p>
+        <RecycleBinNotice kind="kb" />
+      </GlassDialog>
     </>
   );
 }

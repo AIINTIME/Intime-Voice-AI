@@ -24,6 +24,12 @@ class PhoneNumber(TenantMixin, CreatedByMixin, Base):
     number: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)
     label: Mapped[str | None] = mapped_column(String, nullable=True)
     enabled: Mapped[bool] = mapped_column(Boolean, server_default="true", nullable=False)
+    # Soft-delete marker: the Telephony page's own Recycle bin. Set by app/routers/phone_numbers.py::delete_phone_number,
+    # which also detaches the number from live routing (it stops taking calls right away, same as a soft-deleted
+    # Agent dropping out of active lists). list_phone_numbers filters these out by default; "delete permanently" is a
+    # real row delete (no history table references phone_numbers.id — confirmed: calls/call_usage/scheduled_calls
+    # never record which number carried a call), so nothing needs "Deleted number" handling the way Agents/Contacts do.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Which carrier a *bought* number came from (number_providers key, e.g. "twilio"). Decides which
     # LiveKit outbound trunk dials out when an agent presents this number as Caller ID — see
     # app/services/livekit_inbound.py::resolve_outbound_trunk_id. NULL = added manually, which

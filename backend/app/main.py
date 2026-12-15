@@ -36,6 +36,7 @@ from app.routers import (
     providers,
     public_demo,
     public_v1,
+    recycle_bin,
     regression,
     retention,
     audit_logs,
@@ -124,6 +125,7 @@ app.include_router(users.router)
 app.include_router(users.organization_router)
 app.include_router(organization_storage.router)
 app.include_router(retention.router)
+app.include_router(recycle_bin.router)
 app.include_router(audit_logs.router)
 app.include_router(ai_preferences.router)
 app.include_router(do_not_call.router)

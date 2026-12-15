@@ -322,8 +322,12 @@ def test_the_migration_is_the_single_head_after_the_support_merge():
     # The Super Admin chain sits on our head: tenant AI defaults, then the access items and caps, then the Agent Studio buttons,
     # then the drop of the unused tenant_ai_defaults table, then the support tickets CHECK constraints, then the knowledge bases
     # recycle bin, then leads (CRM cards) and automatic follow-up, then the soft delete of tools (deleted_at, removed_at), then the
-    # consents table (renamed from user_consents, with tenant_id and the retention choice).
-    assert scripts.get_heads() == ["g7b3d9e1c580"]  # agent config limits widened (50 agents, 50 versions defaults), the chain's current tip
+    # consents table (renamed from user_consents, with tenant_id and the retention choice), then agent config limits widened,
+    # then the per-kind Recycle Bin setting, then a deleted contact keeping its call history, then phone_numbers.deleted_at.
+    assert scripts.get_heads() == ["a8d2f6c4e193"]  # phone_numbers.deleted_at, the chain's current tip
+    assert scripts.get_revision("a8d2f6c4e193").down_revision == "f3c6b8a1d947"  # a deleted contact keeps its call/scheduled-call history
+    assert scripts.get_revision("f3c6b8a1d947").down_revision == "e2a7c4f9b315"  # recycle_bin_settings
+    assert scripts.get_revision("e2a7c4f9b315").down_revision == "g7b3d9e1c580"  # agent config limits widened (50 agents, 50 versions defaults)
     assert scripts.get_revision("g7b3d9e1c580").down_revision == "f6a2c8d0b479"  # an agent deleted for good keeps its history
     assert scripts.get_revision("f6a2c8d0b479").down_revision == "e5f1b7d4a368"  # the storage choice on consents
     assert scripts.get_revision("e5f1b7d4a368").down_revision == "d4e0a6c3f257"

@@ -19,6 +19,7 @@ class PhoneNumberOut(CamelModel):
     number: str
     label: str | None
     enabled: bool
+    deleted_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 

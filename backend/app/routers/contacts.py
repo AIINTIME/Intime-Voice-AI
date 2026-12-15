@@ -11,7 +11,7 @@ from app.models.call import Call
 from app.models.contact import Contact, ContactAuditLog
 from app.schemas.contact import ContactCreate, ContactDeleteRequest, ContactListResponse, ContactOut, ContactUpdate
 from app.schemas.contact_detail import ContactDetailOut
-from app.services import contact_pii, dial_gateway, pii_crypto
+from app.services import audit, contact_pii, contact_purge, dial_gateway, pii_crypto, recycle_bin
 from app.services.tenancy import Context, get_context, require_any_page, scope, stamp_new
 
 PII_FIELDS = ("name", "phone", "email")
@@ -112,11 +112,12 @@ def list_contacts(
     search: str | None = None,
     tag: str | None = None,
     client: str | None = None,
+    trash: bool = Query(default=False, description="The Contacts recycle bin: soft-deleted contacts instead of active ones"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
     db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
-    stmt = scope(select(Contact), Contact, ctx).where(Contact.deleted_at.is_(None))
+    stmt = scope(select(Contact), Contact, ctx).where(Contact.deleted_at.is_not(None) if trash else Contact.deleted_at.is_(None))
 
     if client:
         stmt = stmt.where(Contact.client == client)
@@ -130,7 +131,7 @@ def list_contacts(
         # the filtered list is paginated in memory. Real cost: every filter-matching row is
         # decrypted on every search request, not just the page shown — fine at today's per-tenant
         # contact counts; revisit (e.g. a dedicated search index) if a tenant's list gets very large.
-        stmt = stmt.order_by(Contact.updated_at.desc())
+        stmt = stmt.order_by(Contact.deleted_at.desc() if trash else Contact.updated_at.desc())
         candidates = db.scalars(stmt).all()
         needle = search.lower()
         matching = [
@@ -144,7 +145,7 @@ def list_contacts(
         contacts = matching[start : start + page_size]
     else:
         total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-        stmt = stmt.order_by(Contact.updated_at.desc()).offset((page - 1) * page_size).limit(page_size)
+        stmt = stmt.order_by(Contact.deleted_at.desc() if trash else Contact.updated_at.desc()).offset((page - 1) * page_size).limit(page_size)
         contacts = db.scalars(stmt).all()
 
     last_calls = _last_call_map(db, [c.id for c in contacts], ctx)
@@ -207,10 +208,17 @@ def update_contact(contact_id: uuid.UUID, payload: ContactUpdate, db: Session = 
 
 @router.delete("/{contact_id}", status_code=204, dependencies=_CONTACTS)
 def delete_contact(contact_id: uuid.UUID, payload: ContactDeleteRequest | None = None, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Moves the contact to the recycle bin (`deleted_at`) — not a real row delete.
+
+    Unless the company has turned the Contacts recycle bin off (Settings > Recycle Bin): then this immediately
+    follows with the same erasure `delete_contact_permanently` does, in one request."""
     contact = db.scalar(scope(select(Contact), Contact, ctx).where(Contact.id == contact_id, Contact.deleted_at.is_(None)))
     if not contact:
         raise HTTPException(status_code=404, detail="Contact not found")
 
+    # Read before any mutation: on a missing-table rollback (see app/services/recycle_bin.py) there is nothing yet
+    # in this transaction to lose.
+    skip_bin = not recycle_bin.enabled(db, ctx.tenant_id, recycle_bin.KIND_CONTACT)
     contact.deleted_at = datetime.now(timezone.utc)
     if contact.dnd_status == "flagged":
         _sync_do_not_call(db, ctx, contact)  # an erased person who asked not to be called stays protected
@@ -224,5 +232,32 @@ def delete_contact(contact_id: uuid.UUID, payload: ContactDeleteRequest | None =
             ),
         )
     )
+    if skip_bin:
+        contact_purge.purge_contact_with_trail(db, ctx.tenant_id, contact, ctx.user)
+    db.commit()
+    return None
+
+
+@router.post("/{contact_id}/restore", response_model=ContactOut, dependencies=_CONTACTS)
+def restore_contact(contact_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Takes a contact out of the Recycle bin."""
+    contact = db.scalar(scope(select(Contact), Contact, ctx).where(Contact.id == contact_id, Contact.deleted_at.is_not(None)))
+    if not contact:
+        raise HTTPException(status_code=404, detail="Contact not found in the Recycle bin")
+    contact.deleted_at = None
+    db.add(stamp_new(ctx, ContactAuditLog(contact_id=contact_id, action="restored", reason="Restored from Recycle bin")))
+    db.commit()
+    db.refresh(contact)
+    return _to_contact_out(contact, None)
+
+
+@router.delete("/{contact_id}/permanent", status_code=204, dependencies=_CONTACTS)
+def delete_contact_permanently(contact_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Deletes a contact that is in the Recycle bin from the database for good. It cannot be undone. Its calls and
+    scheduled calls stay and show "Deleted contact" (app/services/contact_purge.py says exactly what goes and what stays)."""
+    contact = db.scalar(scope(select(Contact), Contact, ctx).where(Contact.id == contact_id, Contact.deleted_at.is_not(None)))
+    if not contact:
+        raise HTTPException(status_code=404, detail="Contact not found in the Recycle bin")
+    contact_purge.purge_contact_with_trail(db, ctx.tenant_id, contact, ctx.user)
     db.commit()
     return None

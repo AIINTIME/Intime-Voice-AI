@@ -60,3 +60,21 @@ def ensure_tenant_attachment_folders() -> None:
         logger.error("TENANT_FOLDER_RECONCILE_CRASHED", exc_info=True)
     finally:
         db.close()
+
+
+@celery_app.task(name="app.tasks.check_vobiz_phone_lapses")
+def check_vobiz_phone_lapses() -> None:
+    """A number that lapsed at Vobiz's own end (non-renewal, non-payment, a carrier-side block) without anyone
+    touching this app. See app/services/phone_lapse.py for what this does and deliberately does not do."""
+    from app.database import SessionLocal
+    from app.services import phone_lapse
+
+    db = SessionLocal()
+    try:
+        lapsed = phone_lapse.check_vobiz_lapses(db)
+        if lapsed:
+            logger.info("VOBIZ_LAPSE_CHECK lapsed=%s", lapsed)
+    except Exception:
+        logger.error("VOBIZ_LAPSE_CHECK_CRASHED", exc_info=True)
+    finally:
+        db.close()

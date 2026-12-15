@@ -10,7 +10,7 @@ from app.database import get_db
 from app.models.catalogue import ACTION_DELETE_TOOL, ACTION_EDIT_TOOL, ACTION_NEW_TOOL, ACTION_TEST_TOOL
 from app.models.tool import Tool
 from app.schemas.tool import ToolCreate, ToolListResponse, ToolOut, ToolTestRequest, ToolTestResponse, ToolUpdate
-from app.services import audit, retention
+from app.services import audit, recycle_bin, retention
 from app.services.tenancy import Context, get_context, get_scoped, require_access, require_item, scope, stamp_new
 from app.services.tool_webhook import call_tool_webhook
 from app.services.webhook_security import WebhookUrlError, validate_webhook_url
@@ -118,12 +118,20 @@ async def test_tool(
 def delete_tool(tool_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Delete on an active tool: it moves to the Deleted tools view (the row stays, and its company can restore it). An agent that
     still lists the tool in tool_configs skips it at call time (app/livekit/agent_session.py::build_custom_tools); a restore
-    makes it work for that agent again."""
+    makes it work for that agent again.
+
+    Unless the company has turned the Tools recycle bin off (Settings > Recycle Bin): then this immediately follows with the
+    same removal `remove_tool` does, in one request."""
     tool = get_scoped(db, Tool, tool_id, ctx)
     if not tool or not tool.is_active:
         raise HTTPException(status_code=404, detail="Tool not found")
+    # Read before any mutation: on a missing-table rollback (see app/services/recycle_bin.py) there is nothing yet
+    # in this transaction to lose.
+    skip_bin = not recycle_bin.enabled(db, ctx.tenant_id, recycle_bin.KIND_TOOLS)
     tool.deleted_at = datetime.now(timezone.utc)
     audit.record(db, "tool.deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="tool", entity_id=tool.id, details={"name": tool.name, "to": "deleted_tools"})
+    if skip_bin:
+        _remove_tool(db, ctx, tool)
     db.commit()
     return None
 
@@ -141,17 +149,13 @@ def restore_tool(tool_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context
     return ToolOut.model_validate(tool)
 
 
-@router.post("/{tool_id}/remove", status_code=204, dependencies=[Depends(require_item(ACTION_DELETE_TOOL))])
-def remove_tool(tool_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
-    """Delete from the Deleted tools view: the tool disappears from this company and all its users. A separate route from DELETE, so a
-    double click on Delete can never remove a tool by accident.
+def _remove_tool(db: Session, ctx: Context, tool: Tool) -> None:
+    """Shared by the Deleted tools view's own remove button and, when the company's Tools recycle bin is off, by
+    delete_tool itself. Caller commits.
 
     What happens to the row follows the company's Tools retention box (Settings > Personalization, app/services/retention.py), read
     at this moment: on, the row stays in the database and only the Super Admin application can give it back; off, the row is deleted
     for real and nobody can."""
-    tool = get_scoped(db, Tool, tool_id, ctx)
-    if not tool or not _in_deleted_tools(tool):
-        raise HTTPException(status_code=404, detail="Tool not found")
     kept = retention.keep_after_purge(db, ctx.tenant_id, retention.KIND_TOOLS)
     name, tool_key = tool.name, tool.id
     if kept:
@@ -159,5 +163,15 @@ def remove_tool(tool_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context 
     else:
         retention.delete_tool_for_good(db, tool)
     audit.record(db, "tool.removed", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="tool", entity_id=tool_key, details={"name": name, "keptForSuperAdmin": kept, "destroyed": not kept})
+
+
+@router.post("/{tool_id}/remove", status_code=204, dependencies=[Depends(require_item(ACTION_DELETE_TOOL))])
+def remove_tool(tool_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Delete from the Deleted tools view: the tool disappears from this company and all its users. A separate route from DELETE, so a
+    double click on Delete can never remove a tool by accident."""
+    tool = get_scoped(db, Tool, tool_id, ctx)
+    if not tool or not _in_deleted_tools(tool):
+        raise HTTPException(status_code=404, detail="Tool not found")
+    _remove_tool(db, ctx, tool)
     db.commit()
     return None

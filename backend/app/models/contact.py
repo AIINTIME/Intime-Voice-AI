@@ -51,7 +51,10 @@ class ContactAuditLog(TenantMixin, Base):
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
     )
-    contact_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("contacts.id"), nullable=False)
+    # Nullable since the contact-purge migration (f3c6b8a1d947): a permanently-deleted contact's rows survive it with
+    # this link empty, as the compliance trail for a contact that no longer exists. `reason` carries a name/phone
+    # snapshot on the final "purged" row so the trail still reads sensibly once the contact is gone.
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True)
     action: Mapped[str] = mapped_column(String, nullable=False)
     reason: Mapped[str | None] = mapped_column(String, nullable=True)
     actor: Mapped[str | None] = mapped_column(String, nullable=True)
