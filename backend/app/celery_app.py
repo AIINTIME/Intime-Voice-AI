@@ -68,5 +68,11 @@ celery_app.conf.update(
             "task": "app.tasks.ensure_tenant_attachment_folders",
             "schedule": 300.0,
         },
+        # Catches a number Vobiz reclaimed on its own (non-renewal, non-payment, a carrier-side block) before a
+        # human notices it stopped working. See app/services/phone_lapse.py.
+        "check-vobiz-phone-lapses": {
+            "task": "app.tasks.check_vobiz_phone_lapses",
+            "schedule": 900.0,
+        },
     },
 )

@@ -17,6 +17,7 @@ from app.models.integration import Integration
 from app.models.integration_delivery import IntegrationDelivery
 from app.models.tenant_storage import TenantStorageConsent, TenantStorageSettings
 from app.models.do_not_call import DoNotCallNumber
+from app.models.recycle_bin import RecycleBinSettings
 from app.models.dynamics_lexicon import DynamicsLexicon
 from app.models.lead import Lead, LeadActivity
 from app.models.api_key import ApiAuditLog, ApiKey
@@ -76,6 +77,7 @@ __all__ = [
     "TenantStorageSettings",
     "TenantStorageConsent",
     "DoNotCallNumber",
+    "RecycleBinSettings",
     "DynamicsLexicon",
     "Lead",
     "LeadActivity",

@@ -69,6 +69,14 @@ export function DataComplianceTab() {
         .
       </p>
 
+      <p className="mt-2 max-w-2xl text-xs text-ink-muted">
+        {t("settings.dataCompliance.recycleBinPrefix", "Does a deleted agent, number, tool, knowledge base or contact go to a recycle bin, or happen for good right away? Set per kind in")}{" "}
+        <Link href="/settings/recycle-bin" className="font-medium text-accent-deepblue-600 hover:underline">
+          {t("settings.dataCompliance.recycleBinLink", "Recycle Bin settings")}
+        </Link>
+        .
+      </p>
+
       <div className="mt-6 flex items-center gap-3">
         <SaveButton onClick={handleSave} saved={saved} />
       </div>

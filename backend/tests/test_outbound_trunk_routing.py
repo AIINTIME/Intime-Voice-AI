@@ -287,7 +287,9 @@ async def test_deleting_a_bought_number_removes_it_from_the_trunk_but_a_manual_o
     for provider, expect_call in (("twilio", True), (None, False)):
         unregister.reset_mock()
         db = MagicMock()
-        db.get.return_value = SimpleNamespace(provider=provider, number="+14155550100")
+        # Same mock object answers db.get() for both the PhoneNumber lookup and the recycle-bin-settings lookup;
+        # telephony_enabled=False forces the immediate-purge path so this still exercises a real hard delete.
+        db.get.return_value = SimpleNamespace(provider=provider, number="+14155550100", deleted_at=None, telephony_enabled=False)
         db.scalar.return_value = None  # no agent mappings left
         await pn.delete_phone_number(uuid.uuid4(), db=db)
         db.delete.assert_called_once()

@@ -21,9 +21,11 @@ import { ImportCsvModal } from "@/features/calls/components/import-csv-modal";
 import { AddContactModal } from "@/features/calls/components/add-contact-modal";
 import { ScheduleCallsModal } from "@/features/calls/components/schedule-calls-modal";
 import { ContactDetailDrawer } from "@/features/calls/components/contact-detail-drawer";
+import { ContactRecycleBin } from "@/features/calls/components/contact-recycle-bin";
 import { avatarTone, tagTone } from "@/features/calls/lib/tones";
 import { fmtDateTime } from "@mock/calls/calls";
 import { listContacts, deleteContact, type Contact } from "@/features/calls/api/contacts";
+import { RecycleBinNotice } from "@/features/settings/components/recycle-bin/recycle-bin-notice";
 import { PageLoader } from "@/components/ui/loader";
 import { useT } from "@/lib/i18n/language-provider";
 import { useAccess } from "@/lib/auth/use-access";
@@ -71,6 +73,7 @@ export default function ContactsPage() {
   const [editContact, setEditContact] = useState<Contact | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Contact | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [showBin, setShowBin] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   // Results are tagged with the refresh they belong to, so "loading" is just "no answer for this key yet".
@@ -185,6 +188,16 @@ export default function ContactsPage() {
         actions={
           canEditContacts ? (
             <>
+              <button
+                type="button"
+                onClick={() => setShowBin((v) => !v)}
+                aria-pressed={showBin}
+                aria-label={t("calls.contacts.bin.title", "Recycle bin")}
+                title={t("calls.contacts.bin.title", "Recycle bin")}
+                className={cn(headerButtonCls, "h-11 px-4 text-[13.5px]", showBin && "border-accent-violet-500 bg-accent-violet-500/10 text-accent-violet-600")}
+              >
+                <Trash2 size={16} /> {t("calls.contacts.bin.title", "Recycle bin")}
+              </button>
               <button type="button" onClick={() => setImportOpen(true)} className={cn(headerButtonCls, "h-11 px-4 text-[13.5px]")}>
                 <UploadCloud size={16} /> {t("calls.contacts.importCsv", "Import CSV")}
               </button>
@@ -198,6 +211,15 @@ export default function ContactsPage() {
 
       <div className="flex min-h-0 flex-1 gap-4 p-4 max-lg:flex-none max-sm:p-3">
         <section className="glass-card flex min-h-0 min-w-0 flex-1 flex-col gap-4 p-4 max-sm:gap-3 max-sm:p-3">
+          {showBin ? (
+            <ContactRecycleBin
+              onClose={() => {
+                setShowBin(false);
+                setRefreshKey((k) => k + 1); // a restore in the bin may have changed the active list behind it
+              }}
+            />
+          ) : (
+          <>
           <div className="flex shrink-0 flex-wrap items-center gap-3">
             <label className="glass-pill flex h-11 min-w-[240px] flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow max-sm:min-w-0 max-sm:basis-full focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
               <Search size={16} />
@@ -411,9 +433,12 @@ export default function ContactsPage() {
               </>
             )}
           </div>
+          </>
+          )}
         </section>
 
         {/* ---- A–Z index ---- */}
+        {!showBin && (
         <nav aria-label={t("calls.contacts.alphabetIndex", "Jump to letter")} className="glass-card flex w-[52px] shrink-0 flex-col items-center justify-center gap-0.5 py-3 max-lg:hidden">
           {LETTERS.map((l) => {
             const enabled = letterPages.has(l);
@@ -439,6 +464,7 @@ export default function ContactsPage() {
             );
           })}
         </nav>
+        )}
       </div>
 
       <ImportCsvModal open={importOpen} onClose={() => setImportOpen(false)} />
@@ -457,8 +483,9 @@ export default function ContactsPage() {
         footer={<DialogFooter danger onCancel={() => setDeleteTarget(null)} onConfirm={confirmDelete} saving={deleting} confirmLabel={t("common.delete", "Delete")} />}
       >
         <p className="text-[14px] text-ink">
-          {t("calls.contacts.deleteConfirm", "Delete {name}? This cannot be undone.").replace("{name}", deleteTarget?.name ?? "")}
+          {t("calls.contacts.deleteConfirm", "Delete {name}?").replace("{name}", deleteTarget?.name ?? "")}
         </p>
+        <RecycleBinNotice kind="contact" />
       </GlassDialog>
     </div>
   );

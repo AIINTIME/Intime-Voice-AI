@@ -24,7 +24,7 @@ from app.schemas.knowledge import (
     RetrievedChunkOut,
 )
 from app.schemas.tenant_storage import StorageStatusOut
-from app.services import audit, kb_limits, kb_restore, retention, storage, storage_choice, tenant_folder, tenant_storage, vector_store
+from app.services import audit, kb_limits, kb_restore, recycle_bin, retention, storage, storage_choice, tenant_folder, tenant_storage, vector_store
 from app.services.chunking import chunk_text
 from app.services.kb_retrieval import search_collection
 from app.services.tenancy import Context, get_context, get_scoped, require_access, require_item, scope, stamp_new
@@ -139,13 +139,25 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), c
     """Moves the collection to the recycle bin (`deleted_at`) — not a real row delete. Its documents,
     agent attachments and Pinecone vectors are all left exactly as they are, so `restore_collection`
     below can bring it back whole. It drops out of `list_collections`' default list and out of a live
-    call's retrieval (prompt_context.get_agent_kb_collection_ids) the moment this commits."""
+    call's retrieval (prompt_context.get_agent_kb_collection_ids) the moment this commits.
+
+    Unless the company has turned the Knowledge Base recycle bin off (Settings > Recycle Bin): then this immediately
+    follows with the same purge `purge_collection` does, in one request."""
     collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
     if not collection or collection.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Collection not found")
 
+    # Read before any mutation: on a missing-table rollback (see app/services/recycle_bin.py) there is nothing yet
+    # in this transaction to lose.
+    skip_bin = not recycle_bin.enabled(db, ctx.tenant_id, recycle_bin.KIND_KB)
     collection.deleted_at = datetime.now(timezone.utc)
     audit.record(db, "knowledge.deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection.id, details={"name": collection.name, "to": "recycle_bin"})
+    if skip_bin:
+        collection_key = collection.id
+        _purge_collection(db, ctx, collection)
+        db.commit()
+        kb_restore.remove_tag(ctx.tenant_id, collection_key)
+        return None
     db.commit()
     kb_restore.write_tag(ctx.tenant_id, collection)
     return None
@@ -172,22 +184,13 @@ def restore_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), 
     return _to_collection_out(db, collection)
 
 
-@router.delete(
-    "/collections/{collection_id}/purge",
-    status_code=204,
-    dependencies=[Depends(require_item(ACTION_DELETE_COLLECTION))],
-)
-def purge_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
-    """Deletes the collection from the recycle bin — the second, final layer. From this tenant's own side it is simply gone: it cannot
-    list it, restore it or see it again.
+def _purge_collection(db: Session, ctx: Context, collection: KnowledgeBase) -> None:
+    """Shared by the recycle bin's own purge button and, when the company's Knowledge Base recycle bin is off, by
+    delete_collection itself. Caller commits (and, on success, removes the kb_restore tag).
 
     What happens to the data follows the company's Knowledge base retention box (Settings > Personalization,
     app/services/retention.py), read at this moment. On: the row, its documents and its Pinecone vectors are kept (`purged_at`), so the
     Super Admin application can restore it. Off: all of it is deleted for real (row, documents, vectors, stored files)."""
-    collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
-    if not collection or collection.deleted_at is None or collection.purged_at is not None:
-        raise HTTPException(status_code=404, detail="Collection not found in the recycle bin")
-
     kept = retention.keep_after_purge(db, ctx.tenant_id, retention.KIND_KB)
     name, collection_key = collection.name, collection.id
     if kept:
@@ -199,6 +202,22 @@ def purge_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ct
             db.rollback()
             raise HTTPException(status_code=502, detail=str(exc)) from exc
     audit.record(db, "knowledge.purged", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection_key, details={"name": name, "keptForSuperAdmin": kept, "destroyed": not kept})
+
+
+@router.delete(
+    "/collections/{collection_id}/purge",
+    status_code=204,
+    dependencies=[Depends(require_item(ACTION_DELETE_COLLECTION))],
+)
+def purge_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Deletes the collection from the recycle bin — the second, final layer. From this tenant's own side it is simply gone: it cannot
+    list it, restore it or see it again."""
+    collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
+    if not collection or collection.deleted_at is None or collection.purged_at is not None:
+        raise HTTPException(status_code=404, detail="Collection not found in the recycle bin")
+
+    collection_key = collection.id
+    _purge_collection(db, ctx, collection)
     db.commit()
     kb_restore.remove_tag(ctx.tenant_id, collection_key)  # gone from the company's view: its name tag goes too (own accounts only)
     return None

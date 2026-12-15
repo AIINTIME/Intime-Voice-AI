@@ -16,7 +16,9 @@ import { deleteAgentRoutingRule, listAgentRoutingRules, type AgentRoutingRuleRec
 import { listAgents, type AgentRecord } from "@/features/agent-studio/api/agents";
 import { BuyNumbersDialog } from "@/features/telephony/components/buy-numbers-dialog";
 import { MappingTable } from "@/features/telephony/components/mapping-table";
+import { PhoneNumberRecycleBin } from "@/features/telephony/components/phone-number-recycle-bin";
 import { RoutingRuleModal } from "@/features/telephony/components/routing-rule-modal";
+import { RecycleBinNotice } from "@/features/settings/components/recycle-bin/recycle-bin-notice";
 import {
   DialogFooter,
   FlagTile,
@@ -50,6 +52,7 @@ export default function PhoneNumbersPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Phones show the list or the detail, one at a time.
   const [showDetail, setShowDetail] = useState(false);
+  const [showBin, setShowBin] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [filterOpen, setFilterOpen] = useState(false);
@@ -162,13 +165,40 @@ export default function PhoneNumbersPage() {
         <div className="flex min-h-0 flex-1 gap-4 p-4 max-sm:p-3">
           {/* ---- numbers list ---- */}
           <aside className={cn("glass-card flex w-[400px] shrink-0 flex-col gap-3.5 p-4 max-2xl:w-[360px] max-xl:w-[320px] max-md:w-full max-md:min-w-0 max-md:shrink", showDetail && "max-md:hidden")}>
-            <div>
-              <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">{t("telephony.phoneNumbers.title", "Phone Numbers")}</h2>
-              <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">
-                {t("telephony.phoneNumbers.listHint", "Numbers that can receive inbound calls. Assign each one to an agent.")}
-              </p>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">{t("telephony.phoneNumbers.title", "Phone Numbers")}</h2>
+                <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">
+                  {t("telephony.phoneNumbers.listHint", "Numbers that can receive inbound calls. Assign each one to an agent.")}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowBin((v) => !v);
+                  setShowDetail(false);
+                }}
+                aria-pressed={showBin}
+                aria-label={t("telephony.phoneNumbers.bin.title", "Recycle bin")}
+                title={t("telephony.phoneNumbers.bin.title", "Recycle bin")}
+                className={cn(
+                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border transition-colors max-md:h-11 max-md:w-11",
+                  showBin ? "border-accent-deepblue-500 bg-accent-deepblue-500/10 text-accent-deepblue-600" : "border-accent-violet-500/25 bg-white/60 text-[#345746] hover:border-accent-violet-500"
+                )}
+              >
+                <Trash2 size={16} />
+              </button>
             </div>
 
+            {showBin ? (
+              <PhoneNumberRecycleBin
+                onClose={() => {
+                  setShowBin(false);
+                  void reload(); // a restore in the bin may have changed the active list behind it
+                }}
+              />
+            ) : (
+            <>
             <div className="flex items-center gap-2.5">
               <label className="glass-pill flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[14px] px-3.5 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
                 <Search size={16} />
@@ -294,6 +324,8 @@ export default function PhoneNumbersPage() {
                 );
               })}
             </ul>
+            </>
+            )}
           </aside>
 
           {/* ---- number detail ---- */}
@@ -679,8 +711,9 @@ function DeleteNumberForm({ open, number, mappedCount, onClose, onDeleted }: Del
           ? `${t("telephony.phoneNumbers.deleteWarnMapped", "This number is mapped to")} ${mappedCount} ${
               mappedCount === 1 ? t("telephony.mapping.rule", "routing rule") : t("telephony.mapping.rules", "routing rules")
             }. ${t("telephony.phoneNumbers.deleteWarnTail", "Calls to it will stop being routed to those agents.")}`
-          : t("telephony.phoneNumbers.deleteWarn", "This removes the number from your account. This can't be undone.")}
+          : t("telephony.phoneNumbers.deleteWarn", "This removes the number from your account.")}
       </p>
+      <RecycleBinNotice kind="telephony" />
       {error && (
         <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] text-status-danger-text">
           {error}
