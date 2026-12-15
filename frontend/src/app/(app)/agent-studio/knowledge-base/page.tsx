@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   ArrowLeft,
   Clock,
@@ -24,11 +25,14 @@ import {
   deleteCollection,
   deleteDocument,
   errorReason,
+  getLimits,
+  getStorageStatus,
   purgeCollection,
   restoreCollection,
   uploadDocument,
   type KnowledgeCollectionRecord,
   type KnowledgeCollectionDetail,
+  type KnowledgeLimits,
 } from "@/features/agent-studio/api/knowledge";
 import { RecycleBinIcon } from "@/components/ui/recycle-bin-icon";
 import { CollectionsEmptyArt } from "@/features/agent-studio/components/collections-empty-art";
@@ -39,6 +43,8 @@ import { TestRetrievalModal } from "@/features/agent-studio/components/test-retr
 import { PageLoader, Spinner } from "@/components/ui/loader";
 import { ItemGate, VIEW_ONLY_TIP, useAccess } from "@/lib/auth/use-access";
 import { ACTION_CAP, KNOWLEDGE_SUB } from "@/features/agent-studio/components/agent-builder/tab-caps";
+import { DialogFooter, GlassDialog } from "@/features/telephony/components/telephony-ui";
+import { RecycleBinNotice } from "@/features/settings/components/recycle-bin/recycle-bin-notice";
 
 /** The file types the server reads (backend app/services/text_extraction.py). Keep the two lists in step. */
 const ACCEPTED_FILE_TYPES = ".pdf,.docx,.txt,.md,.markdown,.html,.htm,.json,.csv,.xlsx,.xls,.pptx";
@@ -113,13 +119,23 @@ export default function KnowledgeBasePage() {
   const [trashCollections, setTrashCollections] = useState<KnowledgeCollectionRecord[]>([]);
   const [trashLoading, setTrashLoading] = useState(false);
   const [trashError, setTrashError] = useState<string | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+
+  // What the platform allows this organization (permission, largest file, most files in total). null until known; the server decides anyway.
+  const [limits, setLimits] = useState<KnowledgeLimits | null>(null);
+  const refreshLimits = useCallback(() => {
+    getLimits()
+      .then(setLimits)
+      .catch(() => setLimits(null));
+  }, []);
 
   const refresh = useCallback(() => {
+    refreshLimits();
     listCollections()
       .then((res) => setCollections(res.collections))
       .catch(() => setCollections([]))
       .finally(() => setLoading(false));
-  }, []);
+  }, [refreshLimits]);
 
   const refreshTrash = useCallback(() => {
     setTrashLoading(true);
@@ -144,10 +160,12 @@ export default function KnowledgeBasePage() {
 
   // Keep a valid selection: default to the first collection, and move on when the open one goes away.
   const activeId = selectedId && collections.some((c) => c.id === selectedId) ? selectedId : (filtered[0]?.id ?? null);
+  const deleteTarget = collections.find((c) => c.id === deleteTargetId) ?? null;
 
   // The collection leaves the list only after the server confirms the delete. It used to vanish at once and, when the
   // server refused, silently come back on the next refresh with no explanation.
   function handleDeleteCollection(id: string) {
+    setDeleteTargetId(null);
     setDeleteError(null);
     deleteCollection(id)
       .then(() => {
@@ -207,6 +225,18 @@ export default function KnowledgeBasePage() {
         title={t("agentStudio.header.knowledgeBase.title", "Knowledge Base")}
         subtitle={t("agentStudio.header.knowledgeBase.subtitle", "Manage collections and documents in one workspace.")}
       />
+      {limits && !limits.enabled ? (
+        <p role="status" className="mx-3 mt-3 shrink-0 rounded-[12px] border border-accent-violet-500/25 bg-accent-violet-500/[0.08] px-4 py-2.5 text-[13px] text-ink sm:mx-4">
+          {t("agentStudio.knowledgeBase.notEnabled", "The Knowledge Base is not enabled for your organization. Contact Hi & Hello to have it switched on.")}
+        </p>
+      ) : limits && limits.maxNumberOfFiles !== null ? (
+        <p role="status" className="mx-3 mt-3 shrink-0 text-[12.5px] text-ink-muted sm:mx-4">
+          {t("agentStudio.knowledgeBase.filesUsed", "{used} of {max} files used across all collections. Up to {mb} MB each.")
+            .replace("{used}", String(limits.filesUsed))
+            .replace("{max}", String(limits.maxNumberOfFiles))
+            .replace("{mb}", String(limits.maxFileSizeMb))}
+        </p>
+      ) : null}
       {deleteError && (
         <p role="alert" className="mx-3 mt-3 shrink-0 rounded-[12px] sm:mx-4 border border-[#ef4444]/30 bg-[#fff1f1] px-4 py-2.5 text-[13px] text-status-danger-text">
           {deleteError}
@@ -270,7 +300,8 @@ export default function KnowledgeBasePage() {
                 <button
                   type="button"
                   onClick={() => setNewOpen(true)}
-                  className="flex h-12 w-full min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105"
+                  disabled={limits?.enabled === false}
+                  className="flex h-12 w-full min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] border border-white/35 bg-gradient-accent px-4 text-[13.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
                 >
                   <Plus size={16} /> {t("agentStudio.knowledgeBase.newCollection", "New Collection")}
                 </button>
@@ -441,7 +472,7 @@ export default function KnowledgeBasePage() {
                           <RowMenu
                             label={t("agentStudio.knowledgeBase.moreOptions", "More options")}
                             deleteLabel={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
-                            onDelete={() => handleDeleteCollection(c.id)}
+                            onDelete={() => setDeleteTargetId(c.id)}
                           />
                         </ItemGate>
                       </div>
@@ -485,8 +516,9 @@ export default function KnowledgeBasePage() {
                 <CollectionDetail
                   key={activeId}
                   collectionId={activeId}
+                  limits={limits}
                   onChanged={refresh}
-                  onDelete={() => handleDeleteCollection(activeId)}
+                  onDelete={() => setDeleteTargetId(activeId)}
                 />
               ) : loading ? (
                 <PageLoader label={t("common.loading", "Loading…")} />
@@ -514,21 +546,45 @@ export default function KnowledgeBasePage() {
           refresh();
         }}
       />
+
+      <GlassDialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTargetId(null)}
+        icon={Trash2}
+        width="max-w-[460px]"
+        title={t("agentStudio.knowledgeBase.deleteCollection", "Delete collection")}
+        subtitle={deleteTarget?.name}
+        footer={
+          <DialogFooter
+            danger
+            onCancel={() => setDeleteTargetId(null)}
+            onConfirm={() => deleteTarget && handleDeleteCollection(deleteTarget.id)}
+            confirmLabel={t("common.delete", "Delete")}
+          />
+        }
+      >
+        <p className="text-[14px] text-ink">
+          {t("agentStudio.knowledgeBase.deleteConfirm", "Delete {name}?").replace("{name}", deleteTarget?.name || "")}
+        </p>
+        <RecycleBinNotice kind="kb" />
+      </GlassDialog>
     </>
   );
 }
 
 function CollectionDetail({
   collectionId,
+  limits,
   onChanged,
   onDelete,
 }: {
   collectionId: string;
+  limits: KnowledgeLimits | null;
   onChanged: () => void;
   onDelete: () => void;
 }) {
   const t = useT();
-  const { canEdit: canEditSub, canEditItem } = useAccess();
+  const { canEdit: canEditSub, canEditItem, isAdmin } = useAccess();
   const canEdit = canEditSub(KNOWLEDGE_SUB);
   // Upload documents and Delete documents are two buttons the platform can lower to View for the company.
   const canUpload = canEditItem(KNOWLEDGE_SUB, ACTION_CAP.uploadDocuments);
@@ -540,6 +596,29 @@ function CollectionDetail({
   const [dragging, setDragging] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Has the organization chosen where its files are stored (Settings > Database Setup)? null: not known yet, and the server decides anyway.
+  const [storageChosen, setStorageChosen] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    getStorageStatus()
+      .then((status) => {
+        if (!cancelled) setStorageChosen(status.chosen);
+      })
+      .catch(() => {
+        if (!cancelled) setStorageChosen(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const mustChoose = storageChosen === false;
+  // The platform's permission and limits (table sa_kb_details). The server enforces them; this only explains and saves a round trip.
+  const notEnabled = limits?.enabled === false;
+  const full = !!limits && limits.maxNumberOfFiles !== null && limits.filesUsed >= limits.maxNumberOfFiles;
+  const uploadAllowed = canUpload && !mustChoose && !notEnabled && !full;
+  const openPicker = () => {
+    if (uploadAllowed) fileInputRef.current?.click();
+  };
 
   const refresh = useCallback(() => {
     getCollection(collectionId)
@@ -550,9 +629,15 @@ function CollectionDetail({
   useEffect(refresh, [refresh]);
 
   async function handleFiles(files: FileList | null) {
-    if (!canUpload || !files || files.length === 0) return;
+    if (!uploadAllowed || !files || files.length === 0) return;
     setUploadError(null);
     for (const file of Array.from(files)) {
+      if (limits && file.size > limits.maxFileSizeMb * 1024 * 1024) {
+        setUploadError(
+          t("agentStudio.knowledgeBase.detail.tooLarge", "{name} is larger than the {mb} MB limit.").replace("{name}", file.name).replace("{mb}", String(limits.maxFileSizeMb))
+        );
+        continue;
+      }
       setUploading((prev) => [...prev, file.name]);
       try {
         await uploadDocument(collectionId, file);
@@ -640,6 +725,34 @@ function CollectionDetail({
       </header>
 
       <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 max-md:p-3">
+        {canEdit && mustChoose && (
+          <div role="status" className="flex shrink-0 items-start gap-3 rounded-[14px] border border-accent-violet-500/25 bg-accent-violet-500/[0.08] px-4 py-3 text-[13.5px] text-ink">
+            <Database size={18} className="mt-0.5 shrink-0 text-accent-violet-600" aria-hidden="true" />
+            <p>
+              {t("agentStudio.knowledgeBase.detail.chooseStorage", "Choose where your files are stored before you upload documents.")}{" "}
+              {isAdmin ? (
+                <Link href="/settings" className="font-semibold text-accent-violet-600 underline">
+                  {t("agentStudio.knowledgeBase.detail.chooseStorageLink", "Open Settings > Database Setup")}
+                </Link>
+              ) : (
+                t("agentStudio.knowledgeBase.detail.chooseStorageAsk", "Ask your organization's Admin to choose it in Settings > Database Setup.")
+              )}
+            </p>
+          </div>
+        )}
+        {canEdit && (notEnabled || full) && (
+          <div role="status" className="flex shrink-0 items-start gap-3 rounded-[14px] border border-accent-violet-500/25 bg-accent-violet-500/[0.08] px-4 py-3 text-[13.5px] text-ink">
+            <Database size={18} className="mt-0.5 shrink-0 text-accent-violet-600" aria-hidden="true" />
+            <p>
+              {notEnabled
+                ? t("agentStudio.knowledgeBase.notEnabled", "The Knowledge Base is not enabled for your organization. Contact Hi & Hello to have it switched on.")
+                : t("agentStudio.knowledgeBase.limitReached", "Your organization has reached its limit of {max} files across all collections. Delete a file, or ask Hi & Hello to raise the limit.").replace(
+                    "{max}",
+                    String(limits?.maxNumberOfFiles ?? "")
+                  )}
+            </p>
+          </div>
+        )}
         {canEdit && (<ItemGate sub={KNOWLEDGE_SUB} item={ACTION_CAP.uploadDocuments} className="flex shrink-0 flex-col">
         <input ref={fileInputRef} type="file" multiple accept={ACCEPTED_FILE_TYPES} className="hidden" onChange={(e) => handleFiles(e.target.files)} />
 
@@ -647,8 +760,9 @@ function CollectionDetail({
         <div
           role="button"
           tabIndex={0}
-          onClick={() => fileInputRef.current?.click()}
-          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && fileInputRef.current?.click()}
+          aria-disabled={!uploadAllowed}
+          onClick={openPicker}
+          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && openPicker()}
           onDragOver={(e) => {
             e.preventDefault();
             setDragging(true);
@@ -661,6 +775,7 @@ function CollectionDetail({
           }}
           className={cn(
             "flex shrink-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[18px] border-[1.5px] border-dashed px-6 py-6 text-center transition-all duration-200 max-sm:px-4",
+            !uploadAllowed && "cursor-not-allowed opacity-50",
             dragging
               ? "scale-[1.01] border-accent-violet-500 bg-accent-violet-500/10"
               : "border-accent-violet-500/35 bg-white/40 hover:border-accent-violet-500 hover:bg-accent-violet-500/[0.06]"
@@ -672,7 +787,7 @@ function CollectionDetail({
             <span className="text-accent-violet-600">{t("agentStudio.knowledgeBase.detail.browse", "browse")}</span>
           </p>
           <p className="text-[12.5px] text-ink-muted">
-            {t("agentStudio.knowledgeBase.detail.uploadHint", "PDF, DOCX, TXT, MD, HTML, JSON, CSV, XLSX, XLS, PPTX — up to 20 MB each")}
+            {t("agentStudio.knowledgeBase.detail.uploadHint", "PDF, DOCX, TXT, MD, HTML, JSON, CSV, XLSX, XLS, PPTX — up to {mb} MB each").replace("{mb}", String(limits?.maxFileSizeMb ?? 20))}
           </p>
         </div>
         </ItemGate>)}
@@ -730,8 +845,8 @@ function CollectionDetail({
               {canEdit && (
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={!canUpload}
+                  onClick={openPicker}
+                  disabled={!uploadAllowed}
                   title={canUpload ? undefined : VIEW_ONLY_TIP}
                   className="mt-3 flex h-12 items-center gap-2.5 rounded-2xl border border-white/35 bg-gradient-accent px-7 text-[14.5px] font-semibold text-white shadow-[0_12px_26px_rgba(41,123,85,0.36),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all [text-shadow:0_1px_1px_rgba(19,43,32,0.25)] hover:-translate-y-px hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
                 >

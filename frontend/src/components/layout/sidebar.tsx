@@ -30,6 +30,7 @@ const NAV_LABEL_KEYS: Record<string, string> = {
   "Campaign Management": "sidebar.nav.campaignManagement",
   "Customer Support": "sidebar.nav.customerSupport",
   "Settings": "sidebar.nav.settings",
+  "Audit Logs": "sidebar.nav.auditLogs",
 };
 
 const SECTION_LABEL_KEYS: Record<string, string> = {

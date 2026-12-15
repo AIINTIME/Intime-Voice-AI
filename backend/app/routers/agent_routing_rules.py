@@ -141,7 +141,7 @@ async def create_rule(payload: AgentRoutingRuleCreate, db: Session = Depends(get
     if not get_scoped(db, Agent, payload.agent_id, ctx):
         raise HTTPException(status_code=404, detail="Agent not found")
     phone = get_scoped(db, PhoneNumber, payload.phone_number_id, ctx)
-    if not phone:
+    if not phone or phone.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Phone number not found")
 
     if payload.enabled:
@@ -211,8 +211,10 @@ async def update_rule(rule_id: uuid.UUID, payload: AgentRoutingRuleUpdate, db: S
     updates = payload.model_dump(exclude_unset=True)
     if "agent_id" in updates and not get_scoped(db, Agent, updates["agent_id"], ctx):
         raise HTTPException(status_code=404, detail="Agent not found")
-    if "phone_number_id" in updates and not get_scoped(db, PhoneNumber, updates["phone_number_id"], ctx):
-        raise HTTPException(status_code=404, detail="Phone number not found")
+    if "phone_number_id" in updates:
+        new_phone = get_scoped(db, PhoneNumber, updates["phone_number_id"], ctx)
+        if not new_phone or new_phone.deleted_at is not None:
+            raise HTTPException(status_code=404, detail="Phone number not found")
 
     needs_reprovision = bool({"phone_number_id", "direction", "enabled"} & updates.keys())
     previous = {field: getattr(rule, field) for field in updates}

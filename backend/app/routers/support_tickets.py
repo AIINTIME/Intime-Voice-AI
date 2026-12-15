@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.models.agent import Agent
 from app.models.call import Call
@@ -291,11 +292,25 @@ async def upload_attachments(
         taken += size
         staged.append((name, content_type, b"".join(chunks)))
 
+    use_tree = settings.ticket_attachment_layout == "tenant_tree"
+    next_seq: dict[str, int] = {}
+    if use_tree:
+        # Number the files per ticket and category. The ticket row is locked until the commit, so two uploads to one ticket
+        # (two workers, two tabs) can never be handed the same number. Numbers are never reused after a delete.
+        db.execute(select(SupportTicket.id).where(SupportTicket.id == ticket.id).with_for_update())
+        existing = db.scalars(select(SupportTicketAttachment.storage_key).where(SupportTicketAttachment.ticket_id == ticket.id)).all()
+        next_seq = {c: st.next_tree_sequence(existing, c) for c in st.ATTACHMENT_CATEGORIES}
+
     saved_keys: list[str] = []
     try:
         for name, content_type, data in staged:
             att_id = st.new_id()
-            key = storage.save_ticket_attachment(ticket.id, att_id, name, data, tenant_id=ticket.tenant_id)
+            tree = None
+            if use_tree:
+                category = st.attachment_category(name)
+                tree = (category, st.tree_file_name(ticket.number, category, next_seq[category], name))
+                next_seq[category] += 1
+            key = storage.save_ticket_attachment(ticket.id, att_id, name, data, tenant_id=ticket.tenant_id, tree=tree)
             saved_keys.append(key)
             db.add(SupportTicketAttachment(id=att_id, ticket_id=ticket.id, tenant_id=ticket.tenant_id, comment_id=comment_id, filename=name, content_type=content_type, size_bytes=len(data), storage_key=key))
         st.record_event(db, ticket, uploaded_by.strip() or "Staff", "attachment", None, ", ".join(n for n, _, _ in staged)[:300])

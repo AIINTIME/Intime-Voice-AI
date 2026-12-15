@@ -5,6 +5,8 @@ tests/test_recording.py's mock-based approach (no real DB/AWS network calls).
 import uuid
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from app.services import s3_storage, storage
 
 
@@ -39,7 +41,7 @@ def test_save_kb_document_uploads_to_s3_when_configured():
     ):
         result = storage.save_kb_document(doc_id, "brochure.pdf", b"file bytes")
 
-    mock_key.assert_called_once_with(doc_id, "brochure.pdf")
+    mock_key.assert_called_once_with(doc_id, "brochure.pdf", None)
     mock_upload.assert_called_once_with("voiceai-kb-documents/key.pdf", b"file bytes", tenant_id=None)
     assert result == "voiceai-kb-documents/key.pdf"
 
@@ -58,7 +60,21 @@ def test_delete_kb_document_routes_s3_keys_to_s3(monkeypatch):
     monkeypatch.setattr(storage.settings, "s3_kb_documents_prefix", "voiceai-kb-documents")
     with patch.object(storage.s3_storage, "delete_kb_object") as mock_delete:
         storage.delete_kb_document("voiceai-kb-documents/abc_file.pdf")
-    mock_delete.assert_called_once_with("voiceai-kb-documents/abc_file.pdf", tenant_id=None)
+    mock_delete.assert_called_once_with("voiceai-kb-documents/abc_file.pdf", tenant_id=None, strict=False)
+
+
+def test_delete_kb_document_strict_is_handed_on_and_a_failure_is_not_swallowed(monkeypatch):
+    """The switch to a company's own storage needs to know a file could not be removed (DPDP: no footprint left)."""
+    monkeypatch.setattr(storage.settings, "s3_kb_documents_prefix", "voiceai-kb-documents")
+    with patch.object(storage.s3_storage, "delete_kb_object") as mock_delete:
+        storage.delete_kb_document("voiceai-kb-documents/abc_file.pdf", strict=True)
+    mock_delete.assert_called_once_with("voiceai-kb-documents/abc_file.pdf", tenant_id=None, strict=True)
+    client = MagicMock()
+    client.delete_object.side_effect = RuntimeError("s3 down")
+    monkeypatch.setattr(storage.s3_storage, "_kb_client_and_bucket", lambda tenant_id=None: (client, "b"))
+    storage.s3_storage.delete_kb_object("k")  # the default stays best-effort
+    with pytest.raises(RuntimeError):
+        storage.s3_storage.delete_kb_object("k", strict=True)
 
 
 def test_delete_kb_document_routes_local_paths_to_disk(tmp_path, monkeypatch):

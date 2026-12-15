@@ -2,7 +2,7 @@
 
 The agreement is signed "on behalf of the organisation", so ONLY an Admin signs it and only an Admin can withdraw it.
 Every Admin has to accept it before using the app; after a withdrawal it is asked for again at the next sign-in. History
-lives in `user_consents` (append-only, see the model): an Admin's newest row is their current state. Accepting an older
+lives in `consents` (append-only, see the model): an Admin's newest row is their current state. Accepting an older
 text of the agreement (see CONSENT_VERSION) no longer counts once the version is bumped.
 
 A User of the organisation never signs and never withdraws. A User is COVERED while an active Admin of the same tenant has
@@ -20,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
-from app.models.user import CONSENT_ACCEPTED, CONSENT_VERSION, CONSENT_WITHDRAWN, ROLE_ADMIN, ROLE_USER, User, UserConsent
+from app.models.user import CONSENT_ACCEPTED, CONSENT_VERSION, CONSENT_WITHDRAWN, ROLE_ADMIN, ROLE_USER, Consent, User
 from app.services.auth import utcnow
 
 log = logging.getLogger("consent")
@@ -30,7 +30,7 @@ CONSENT_REQUIRED_MESSAGE = "Your organization's Admin has not accepted the agree
 
 
 class ConsentStorageMissing(Exception):
-    """The `user_consents` table isn't there yet (migration not applied)."""
+    """The `consents` table isn't there yet (migration not applied)."""
 
 
 class ConsentNotAllowed(Exception):
@@ -55,20 +55,20 @@ class ConsentState:
     waiting_for_admin: bool = False
 
 
-def _newest(db: Session, user_id, action: str | None = None) -> UserConsent | None:
-    stmt = select(UserConsent).where(UserConsent.user_id == user_id)
+def _newest(db: Session, user_id, action: str | None = None) -> Consent | None:
+    stmt = select(Consent).where(Consent.user_id == user_id)
     if action:
-        stmt = stmt.where(UserConsent.action == action)
-    return db.execute(stmt.order_by(UserConsent.created_at.desc()).limit(1)).scalar_one_or_none()
+        stmt = stmt.where(Consent.action == action)
+    return db.execute(stmt.order_by(Consent.created_at.desc()).limit(1)).scalar_one_or_none()
 
 
-def _organisation_cover(db: Session, user: User | None) -> UserConsent | None:
+def _organisation_cover(db: Session, user: User | None) -> Consent | None:
     """The newest acceptance of the current version by an active Admin of this User's tenant, or None. Only a User (role
     `user`) can be covered: an Admin signs it for the organisation."""
     if user is None or user.role != ROLE_USER:
         return None
     admins = db.execute(select(User.id, User.is_active).where(User.tenant_id == user.tenant_id, User.role == ROLE_ADMIN)).all()
-    best: UserConsent | None = None
+    best: Consent | None = None
     for admin_id, active in admins:
         if not active:  # filtered here, not in SQL: the same on PostgreSQL and on the SQLite the tests use
             continue
@@ -80,10 +80,10 @@ def _organisation_cover(db: Session, user: User | None) -> UserConsent | None:
 
 
 def _consent_table_exists(db: Session) -> bool:
-    """False only while the `user_consents` table is missing (migration not applied). Looked at only when no cover was found,
+    """False only while the `consents` table is missing (migration not applied). Looked at only when no cover was found,
     so the normal case costs nothing extra."""
     try:
-        db.execute(select(UserConsent.id).limit(1)).first()
+        db.execute(select(Consent.id).limit(1)).first()
         return True
     except (ProgrammingError, OperationalError):
         db.rollback()  # the failed statement aborted the transaction
@@ -113,11 +113,11 @@ def current_state(db: Session, user_id, user: User | None = None) -> ConsentStat
             cover = _organisation_cover(db, user)
         except (ProgrammingError, OperationalError):
             db.rollback()
-            log.warning("user_consents table is missing - run `alembic upgrade head`. Consent is not being enforced.")
+            log.warning("consents table is missing - run `alembic upgrade head`. Consent is not being enforced.")
             return ConsentState(enabled=False, accepted=False, version=CONSENT_VERSION)
         if cover is None:
             if not _consent_table_exists(db):
-                log.warning("user_consents table is missing - run `alembic upgrade head`. Consent is not being enforced.")
+                log.warning("consents table is missing - run `alembic upgrade head`. Consent is not being enforced.")
                 return ConsentState(enabled=False, accepted=False, version=CONSENT_VERSION)
             return ConsentState(enabled=True, accepted=False, version=CONSENT_VERSION, waiting_for_admin=True)
         return ConsentState(
@@ -135,7 +135,7 @@ def current_state(db: Session, user_id, user: User | None = None) -> ConsentStat
         last_accepted = latest if latest is not None and latest.action == CONSENT_ACCEPTED else _newest(db, user_id, CONSENT_ACCEPTED)
     except (ProgrammingError, OperationalError):
         db.rollback()  # the failed statement aborted the transaction
-        log.warning("user_consents table is missing - run `alembic upgrade head`. Consent is not being enforced.")
+        log.warning("consents table is missing - run `alembic upgrade head`. Consent is not being enforced.")
         return ConsentState(enabled=False, accepted=False, version=CONSENT_VERSION)
     accepted = latest is not None and latest.action == CONSENT_ACCEPTED and latest.version == CONSENT_VERSION
     return ConsentState(
@@ -151,8 +151,9 @@ def current_state(db: Session, user_id, user: User | None = None) -> ConsentStat
 
 def _record(db: Session, user: User, action: str, request: Request | None, organisation_name=None, designation=None) -> None:
     db.add(
-        UserConsent(
+        Consent(
             user_id=user.id,
+            tenant_id=user.tenant_id,  # the row says which company it belongs to (no database default, like every tenant table)
             version=CONSENT_VERSION,
             action=action,
             organisation_name=organisation_name,

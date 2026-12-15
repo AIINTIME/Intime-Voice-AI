@@ -6,7 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { EllipsisVertical, PhoneIncoming, PhoneOutgoing, Plus, Search, Trash2 } from "lucide-react";
 import { AgentStatusPill } from "@/features/agent-studio/components/badges";
 import { useAgents } from "@/features/agent-studio/components/agents-workspace/agents-context";
-import { deleteAgent as deleteAgentApi, updateAgentStatus, type AgentRecord, type AgentStatus } from "@/features/agent-studio/api/agents";
+import { deleteAgent as deleteAgentApi, getAgentLimits, updateAgentStatus, type AgentLimits, type AgentRecord, type AgentStatus } from "@/features/agent-studio/api/agents";
+import { AgentRecycleBin } from "@/features/agent-studio/components/agents-workspace/agent-recycle-bin";
 import { findCategory, tintStyles } from "@mock/agent-studio/categories";
 import { clients } from "@mock/calls/calls";
 import { useT } from "@/lib/i18n/language-provider";
@@ -14,6 +15,8 @@ import { cn } from "@/lib/utils";
 import { PageLoader } from "@/components/ui/loader";
 import { EditOnly, ItemGate, VIEW_ONLY_TIP, useAccess } from "@/lib/auth/use-access";
 import { ACTION_CAP, AGENTS_SUB } from "@/features/agent-studio/components/agent-builder/tab-caps";
+import { DialogFooter, GlassDialog } from "@/features/telephony/components/telephony-ui";
+import { RecycleBinNotice } from "@/features/settings/components/recycle-bin/recycle-bin-notice";
 
 type StatusFilter = "all" | AgentStatus;
 
@@ -111,6 +114,20 @@ export function AgentListPanel({ hiddenOnPhone = false }: { hiddenOnPhone?: bool
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [client, setClient] = useState("all");
   const [query, setQuery] = useState("");
+  const [showBin, setShowBin] = useState(false);
+  const [limits, setLimits] = useState<AgentLimits | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AgentRecord | null>(null);
+
+  // "3 of 10 agents": the company's agent limit, all its users together. Read again whenever the list changes (create, delete, restore).
+  useEffect(() => {
+    let cancelled = false;
+    getAgentLimits()
+      .then((res) => !cancelled && setLimits(res))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [agents.length]);
 
   const selectedId = useMemo(() => {
     const m = pathname?.match(/^\/agent-studio\/agents\/([^/]+)/);
@@ -145,6 +162,7 @@ export function AgentListPanel({ hiddenOnPhone = false }: { hiddenOnPhone?: bool
   };
 
   const remove = (agent: AgentRecord) => {
+    setDeleteTarget(null);
     removeAgent(agent.id);
     deleteAgentApi(agent.id).catch(() => refresh());
     if (agent.id === selectedId) router.replace("/agent-studio/agents");
@@ -167,10 +185,30 @@ export function AgentListPanel({ hiddenOnPhone = false }: { hiddenOnPhone?: bool
     >
       {/* Fixed width, so the contents slide out of view instead of re-wrapping while the panel narrows. */}
       <div className="flex min-h-0 w-full flex-1 flex-col gap-3 md:w-[270px] lg:w-[318px]">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-[17px] font-bold tracking-[-0.015em] text-ink">
-            {t("agentStudio.agents.list.panelTitle", "All Agents")}
-          </h2>
+        <div className="flex items-center justify-between gap-2 px-1">
+          <div className="min-w-0">
+            <h2 className="text-[17px] font-bold tracking-[-0.015em] text-ink">
+              {showBin ? t("agentStudio.agents.bin.title", "Recycle bin") : t("agentStudio.agents.list.panelTitle", "All Agents")}
+            </h2>
+            {limits?.enforced && limits.maxAgents !== null && (
+              <small className={cn("text-[11.5px]", limits.agentsUsed >= limits.maxAgents ? "font-semibold text-status-danger-text" : "text-ink-muted")}>
+                {limits.agentsUsed} {t("agentStudio.agents.list.limitOf", "of")} {limits.maxAgents} {t("agentStudio.agents.list.limitAgents", "agents")}
+              </small>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowBin((v) => !v)}
+            aria-pressed={showBin}
+            aria-label={t("agentStudio.agents.bin.title", "Recycle bin")}
+            title={t("agentStudio.agents.bin.title", "Recycle bin")}
+            className={cn(
+              "ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border transition-colors max-md:h-11 max-md:w-11",
+              showBin ? "border-accent-violet-500 bg-accent-violet-500/10 text-accent-violet-600" : "border-accent-violet-500/25 bg-white/60 text-[#345746] hover:border-accent-violet-500"
+            )}
+          >
+            <Trash2 size={16} />
+          </button>
           <ItemGate sub={AGENTS_SUB} item={ACTION_CAP.newAgent}>
             <Link
               href="/agent-studio/agents/new"
@@ -184,6 +222,10 @@ export function AgentListPanel({ hiddenOnPhone = false }: { hiddenOnPhone?: bool
           </ItemGate>
         </div>
 
+        {showBin && <AgentRecycleBin onClose={() => setShowBin(false)} />}
+
+        {!showBin && (
+        <>
         <label className="glass-pill flex h-[42px] items-center gap-2.5 rounded-2xl px-3 text-ink-muted transition-shadow focus-within:border-accent-violet-500 focus-within:shadow-[0_0_0_4px_rgba(41,123,85,0.1)]">
           <Search size={15} />
           <input
@@ -287,14 +329,38 @@ export function AgentListPanel({ hiddenOnPhone = false }: { hiddenOnPhone?: bool
                   </Link>
                   <AgentStatusPill status={a.status} />
                   <EditOnly sub="agent_studio.agents">
-                    <RowMenu agent={a} onStatus={(s) => changeStatus(a, s)} onDelete={() => remove(a)} />
+                    <RowMenu agent={a} onStatus={(s) => changeStatus(a, s)} onDelete={() => setDeleteTarget(a)} />
                   </EditOnly>
                 </div>
               </li>
             );
           })}
         </ul>
+        </>
+        )}
       </div>
+
+      <GlassDialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        icon={Trash2}
+        width="max-w-[460px]"
+        title={t("agentStudio.agents.list.deleteTitle", "Delete agent")}
+        subtitle={deleteTarget?.name}
+        footer={
+          <DialogFooter
+            danger
+            onCancel={() => setDeleteTarget(null)}
+            onConfirm={() => deleteTarget && remove(deleteTarget)}
+            confirmLabel={t("common.delete", "Delete")}
+          />
+        }
+      >
+        <p className="text-[14px] text-ink">
+          {t("agentStudio.agents.list.deleteConfirm", "Delete {name}?").replace("{name}", deleteTarget?.name || "")}
+        </p>
+        <RecycleBinNotice kind="agent" />
+      </GlassDialog>
     </aside>
   );
 }

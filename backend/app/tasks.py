@@ -45,3 +45,36 @@ def process_integration_delivery(delivery_id: str) -> None:
 @celery_app.task(name="app.tasks.purge_old_integration_deliveries")
 def purge_old_integration_deliveries() -> None:
     _purge_old()
+
+
+@celery_app.task(name="app.tasks.ensure_tenant_attachment_folders")
+def ensure_tenant_attachment_folders() -> None:
+    """Creates the ticket attachment folders of any tenant that has none (new tenants, whichever app created them)."""
+    from app.database import SessionLocal
+    from app.services import tenant_folders
+
+    db = SessionLocal()
+    try:
+        tenant_folders.reconcile(db)
+    except Exception:
+        logger.error("TENANT_FOLDER_RECONCILE_CRASHED", exc_info=True)
+    finally:
+        db.close()
+
+
+@celery_app.task(name="app.tasks.check_vobiz_phone_lapses")
+def check_vobiz_phone_lapses() -> None:
+    """A number that lapsed at Vobiz's own end (non-renewal, non-payment, a carrier-side block) without anyone
+    touching this app. See app/services/phone_lapse.py for what this does and deliberately does not do."""
+    from app.database import SessionLocal
+    from app.services import phone_lapse
+
+    db = SessionLocal()
+    try:
+        lapsed = phone_lapse.check_vobiz_lapses(db)
+        if lapsed:
+            logger.info("VOBIZ_LAPSE_CHECK lapsed=%s", lapsed)
+    except Exception:
+        logger.error("VOBIZ_LAPSE_CHECK_CRASHED", exc_info=True)
+    finally:
+        db.close()

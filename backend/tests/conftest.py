@@ -25,6 +25,29 @@ def _no_real_email(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_firebase(monkeypatch):
+    """app/services/firebase_auth.py talks to Firebase's real Identity Toolkit REST API, and
+    backend/.env (loaded by Settings' own env_file=".env") carries a real FIREBASE_API_KEY for local
+    dev — without this, any test that logs in or changes a password would make a real outbound network
+    call (and could create real accounts in the real Firebase project). Forced off by default here,
+    same pattern as _no_real_email above; firebase_auth.configured() then returns False and every call
+    raises FirebaseUnavailable, which app/services/auth.py already treats as fall-back-to-local-hash."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "firebase_api_key", None)
+
+
+@pytest.fixture(autouse=True)
+def _audit_log_off_by_default(monkeypatch):
+    """The application audit log (app/services/audit.py) writes to `app_audit_log`, a PostgreSQL table with triggers. The unit tests run on
+    SQLite tables built by each test, which do not have it, so writing is switched off for them. tests/test_audit_log.py switches it on
+    (`audit.ENABLED = True`) and builds the table itself."""
+    from app.services import audit
+
+    monkeypatch.setattr(audit, "ENABLED", False)
+
+
+@pytest.fixture(autouse=True)
 def _every_new_test_company_has_every_page():
     """A company has only the pages the platform (the Super Admin application) switched on for it, in `sa_tenant_page_access`
     (app/services/access.py::company_levels). Without a row a page is closed for everyone in the company, the Admin too.
@@ -100,6 +123,23 @@ def legacy_tenancy(monkeypatch):
         caps=frozenset(),  # the platform has lowered no tab or button to View
         is_view_only=lambda key: False,
     )
+
+    from app.config import settings
+    from app.services import kb_limits
+
+    # The Knowledge Base permission and limits are read from the database (sa_kb_details); the mock session cannot answer, so these tests run
+    # with the limits not enforced and the global size cap. The rules are tested in test_kb_limits.py.
+    monkeypatch.setattr(
+        kb_limits,
+        "get_limits",
+        lambda db, tenant_id: kb_limits.KbLimits(enforced=False, enabled=True, max_file_mb=settings.kb_max_upload_mb, max_files=None),
+    )
+
+    from app.services import agent_limits
+
+    # The agent and version limits are read from the database (sa_tenant_agent_config); the mock session cannot answer, so these tests run
+    # with the limits not enforced. The rules are tested in test_agent_recycle_limits.py.
+    monkeypatch.setattr(agent_limits, "get_limits", lambda db, tenant_id: agent_limits.AgentLimits(enforced=False, max_agents=None, max_versions_per_agent=None))
 
     for info in pkgutil.iter_modules(routers_pkg.__path__):
         module = importlib.import_module(f"app.routers.{info.name}")

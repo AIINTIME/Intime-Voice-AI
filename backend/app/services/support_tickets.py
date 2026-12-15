@@ -36,6 +36,48 @@ ALLOWED_EXTENSIONS = {
 }
 
 
+IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
+ATTACHMENT_CATEGORIES = ("images", "files")
+# Basename of a tenant-tree key: HH-0004_image1.jpeg / HH-0004_file2.xlsx
+_TREE_NAME = re.compile(r"^HH-\d{4,}_(?P<kind>image|file)(?P<n>\d+)\.[a-z0-9]+$")
+
+
+def ticket_code(number: int) -> str:
+    """The ticket id people see and quote, for example HH-0004. Same rule as the UI's ticketCode()."""
+    return f"HH-{int(number):04d}"
+
+
+def _extension(filename: str) -> str:
+    dot = filename.rfind(".")
+    return filename[dot:].lower() if dot != -1 else ""
+
+
+def attachment_category(filename: str) -> str:
+    """'images' for picture types, 'files' for everything else on the allowed list."""
+    return "images" if _extension(filename) in IMAGE_EXTENSIONS else "files"
+
+
+def tree_file_name(number: int, category: str, seq: int, filename: str) -> str:
+    """HH-0004_image1.jpeg. No user text except the (already validated) extension, lower-cased."""
+    kind = "image" if category == "images" else "file"
+    return f"{ticket_code(number)}_{kind}{seq}{_extension(filename)}"
+
+
+def next_tree_sequence(existing_keys, category: str) -> int:
+    """Next number for one ticket and category: one above the highest already used in that category's folder.
+    Keys of other shapes are ignored. Never reuses a number, so a deleted file's number is not handed to another file."""
+    highest = 0
+    folder = f"/{category}/"
+    kind = "image" if category == "images" else "file"
+    for key in existing_keys:
+        if folder not in key:
+            continue
+        m = _TREE_NAME.match(key.rsplit("/", 1)[-1])
+        if m and m.group("kind") == kind:
+            highest = max(highest, int(m.group("n")))
+    return highest + 1
+
+
 class AttachmentRejected(ValueError):
     """The file can't be accepted; the message is safe to show the user."""
 

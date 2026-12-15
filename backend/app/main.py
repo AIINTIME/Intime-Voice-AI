@@ -36,7 +36,10 @@ from app.routers import (
     providers,
     public_demo,
     public_v1,
+    recycle_bin,
     regression,
+    retention,
+    audit_logs,
     scheduled_calls,
     stt,
     support_tickets,
@@ -45,6 +48,7 @@ from app.routers import (
     users,
 )
 from app.mcp_server.server import mcp, mcp_app
+from app.services.audit import AuditMiddleware
 from app.services.tenancy import AccessError
 
 # Without this, every module's logging.getLogger("telephony")/("conversation_turn")/etc. call has
@@ -83,6 +87,7 @@ async def access_error_handler(request: Request, exc: AccessError) -> JSONRespon
     return JSONResponse(status_code=403, content={"detail": exc.detail, "code": exc.code}, headers=getattr(exc, "headers", None))
 
 
+app.add_middleware(AuditMiddleware)  # added before CORS, so CORS stays the outermost layer (app/services/audit.py)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_allow_origins,  # "*" by default (local dev); real origins in production — see app/config.py
@@ -119,6 +124,9 @@ app.include_router(campaigns.router)
 app.include_router(users.router)
 app.include_router(users.organization_router)
 app.include_router(organization_storage.router)
+app.include_router(retention.router)
+app.include_router(recycle_bin.router)
+app.include_router(audit_logs.router)
 app.include_router(ai_preferences.router)
 app.include_router(do_not_call.router)
 app.include_router(leads.router)

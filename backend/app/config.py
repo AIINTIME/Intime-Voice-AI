@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     s3_kb_documents_prefix: str = "voiceai-kb-documents"
     # Customer Support ticket attachments (screenshots, logs) — same bucket, own prefix.
     s3_ticket_attachments_prefix: str = "voiceai-ticket-attachments"
+    # Where NEW ticket attachments are written. "legacy" = the older shapes (kept so deploying the code changes nothing until
+    # cut-over). "tenant_tree" = <prefix>/<tenant_id>/images|files/HH-0004_image1.jpeg. Old rows keep resolving either way: each
+    # row's storage_key is authoritative. Note: the Super Admin app accepts only the tenant_tree shape.
+    ticket_attachment_layout: str = "legacy"
 
     # KB document storage falls back to local disk only when S3 credentials aren't set (e.g.
     # local dev without AWS creds) — not used in any environment where S3 is configured.
@@ -130,6 +134,12 @@ class Settings(BaseSettings):
     allow_signup: bool = True
     # How long a self-service password-reset link stays usable (app/routers/auth.py forgot-password/reset-password).
     password_reset_token_hours: int = 1
+
+    # --- Firebase (password credential backend, app/services/firebase_auth.py) ---
+    # Web API key only (Identity Toolkit REST API) — no service-account/Admin SDK key on this backend.
+    # The other FIREBASE_* values already in .env (FIREBASE_AUTH_DOMAIN, FIREBASE_PROJECT_ID, ...) are
+    # for the frontend's Firebase Web SDK config and are not read here.
+    firebase_api_key: str | None = None
 
     # --- Email (app/services/email_service.py) — every outbound email (new-user notice, password reset, ...)
     # goes through Mailtrap's Sending API (https://mailtrap.io), so there is exactly one place that knows how
@@ -337,10 +347,9 @@ class Settings(BaseSettings):
     dial_gateway_mode: Literal["off", "shadow", "enforce"] = "off"
 
     # --- Per-tenant storage (Settings > Database Setup, app/services/tenant_storage.py) ---
-    # OFF by default. While off, every Knowledge Base file and search uses the platform S3 bucket and Pinecone index
-    # above, exactly as before, and the Database Setup endpoints refuse changes. Turn on only after the migration has
-    # run and INTEGRATIONS_ENCRYPTION_KEY is set. Turning it off again sends everyone back to the platform storage.
-    tenant_storage_enabled: bool = False
+    # There is no server switch: each company's own choice (a flag on the consents table, app/services/storage_choice.py) decides
+    # whether its Knowledge Base files and search use the platform S3 bucket and Pinecone index above or its own. The company's own
+    # keys are encrypted with PII_ENCRYPTION_MASTER_KEY.
     # How long the voice worker (a separate process) may keep a tenant's storage settings before reading them again.
     tenant_storage_cache_seconds: int = 60
     # Largest Knowledge Base file accepted, in MB. Keep it at or below nginx's client_max_body_size for /api/.

@@ -35,6 +35,7 @@ from app.models.contact import Contact
 from app.models.integration import Integration
 from app.models.integration_delivery import IntegrationDelivery
 from app.services import contact_pii
+from app.services.contact_label import contact_label
 from app.services.webhook_security import WebhookUrlError, validate_webhook_url
 
 logger = logging.getLogger("integration_events")
@@ -113,7 +114,7 @@ def build_call_data(db: Session, call: Call, *, include_transcript: bool, previo
             "durationSec": call.duration_sec,
             "breachTags": list(call.breach_tags or []),
             "hasRecording": bool(call.recording_url),
-            "callerName": contact_pii.plain_name(contact) if contact else call.ad_hoc_caller_name,
+            "callerName": contact_label(contact, contact_pii.plain_name(contact) if contact else None, call.ad_hoc_caller_name, call.ad_hoc_caller_phone),
             "callerPhone": contact_pii.plain_phone(contact) if contact else call.ad_hoc_caller_phone,
         },
         "agent": {"id": str(agent.id), "name": agent.name} if agent else None,

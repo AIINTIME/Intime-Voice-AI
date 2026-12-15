@@ -42,11 +42,13 @@ class Tool(TenantMixin, CreatedByMixin, Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
-    # A tool is never deleted from the database. Three states:
+    # Three states:
     #   Active            deleted_at NULL, removed_at NULL   listed, editable, offered to calls
     #   In Deleted tools  deleted_at set, removed_at NULL    only in the Deleted tools view; its company can restore it
-    #   Removed           removed_at set                     hidden everywhere in this application; only the Super Admin
-    #                                                        application can give it back (it clears removed_at and deleted_at)
+    #   Removed           removed_at set                     hidden everywhere in this application. The row stays only while
+    #                                                        the company's Tools retention is on (consents.tools_consent); the
+    #                                                        Super Admin application can then give it back (clears removed_at
+    #                                                        and deleted_at). With retention off the row is deleted instead.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

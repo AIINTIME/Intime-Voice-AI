@@ -7,6 +7,8 @@ export interface PhoneNumberRecord {
   enabled: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Set once the number is in the Telephony recycle bin (DELETE /api/phone-numbers/{id}); null for an active number. */
+  deletedAt: string | null;
 }
 
 export interface PhoneNumberCreateInput {
@@ -19,8 +21,9 @@ export interface PhoneNumberUpdateInput {
   enabled?: boolean;
 }
 
-export function listPhoneNumbers() {
-  return apiRequest<{ numbers: PhoneNumberRecord[] }>("/api/phone-numbers").then((r) => r.numbers);
+export function listPhoneNumbers(params: { trash?: boolean } = {}) {
+  const qs = params.trash ? "?trash=true" : "";
+  return apiRequest<{ numbers: PhoneNumberRecord[] }>(`/api/phone-numbers${qs}`).then((r) => r.numbers);
 }
 
 export function createPhoneNumber(input: PhoneNumberCreateInput) {
@@ -33,6 +36,16 @@ export function updatePhoneNumber(id: string, input: PhoneNumberUpdateInput) {
 
 export function deletePhoneNumber(id: string) {
   return apiRequest<void>(`/api/phone-numbers/${id}`, { method: "DELETE" });
+}
+
+/** Takes a number out of the Telephony recycle bin. */
+export function restorePhoneNumber(id: string) {
+  return apiRequest<PhoneNumberRecord>(`/api/phone-numbers/${id}/restore`, { method: "POST" });
+}
+
+/** Deletes a number that is in the Telephony recycle bin for good. It cannot be undone. */
+export function deletePhoneNumberPermanently(id: string) {
+  return apiRequest<void>(`/api/phone-numbers/${id}/permanent`, { method: "DELETE" });
 }
 
 // ---- "Buy Phone Numbers": every enabled carrier (NUMBER_PROVIDER) is behind these endpoints ----

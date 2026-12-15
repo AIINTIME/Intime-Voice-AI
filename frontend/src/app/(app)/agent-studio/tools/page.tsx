@@ -13,6 +13,8 @@ import { PageLoader } from "@/components/ui/loader";
 import { TighteningWrench } from "@/components/ui/tightening-wrench";
 import { EditOnly, ItemGate } from "@/lib/auth/use-access";
 import { ACTION_CAP, TOOLS_SUB } from "@/features/agent-studio/components/agent-builder/tab-caps";
+import { DialogFooter, GlassDialog } from "@/features/telephony/components/telephony-ui";
+import { RecycleBinNotice } from "@/features/settings/components/recycle-bin/recycle-bin-notice";
 
 const SWITCH_OUT_MS = 200;
 
@@ -37,6 +39,7 @@ export default function ToolsPage() {
   // Switching Active <-> Recycle Bin: the old cards slide out (`leaving`), then the new ones slide in from the other side (`enterClass`).
   const [leaving, setLeaving] = useState(false);
   const [enterClass, setEnterClass] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<ToolRecord | null>(null);
   const switchTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(switchTimer.current), []);
 
@@ -93,6 +96,7 @@ export default function ToolsPage() {
 
   // Delete on an active tool moves it to Deleted tools.
   async function handleDelete(id: string) {
+    setDeleteTarget(null);
     setTools((prev) => prev.filter((x) => x.id !== id));
     try {
       await deleteTool(id);
@@ -247,7 +251,7 @@ export default function ToolsPage() {
                 hidden={viewing?.tool.id === tool.id}
                 onOpen={(el) => openTool(tool, el, false)}
                 onOpenEdit={(el) => openTool(tool, el, true)}
-                onDelete={() => handleDelete(tool.id)}
+                onDelete={() => setDeleteTarget(tool)}
                 onRestore={() => handleRestore(tool.id)}
                 onRemove={() => handleRemove(tool)}
               />
@@ -268,7 +272,7 @@ export default function ToolsPage() {
             handleSaved(saved);
             setViewing((v) => (v ? { ...v, tool: saved } : v));
           }}
-          onDelete={() => handleDelete(viewing.tool.id)}
+          onDelete={() => setDeleteTarget(viewing.tool)}
           onCloseStart={() => setViewClosing(true)}
           onClose={() => {
             setViewing(null);
@@ -279,6 +283,28 @@ export default function ToolsPage() {
       </div>
 
       <ToolEditorDrawer open={editorOpen} tool={null} onClose={() => setEditorOpen(false)} onSaved={handleSaved} />
+
+      <GlassDialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        icon={Trash2}
+        width="max-w-[460px]"
+        title={t("agentStudio.tools.deleteTitle", "Delete tool")}
+        subtitle={deleteTarget?.name}
+        footer={
+          <DialogFooter
+            danger
+            onCancel={() => setDeleteTarget(null)}
+            onConfirm={() => deleteTarget && handleDelete(deleteTarget.id)}
+            confirmLabel={t("common.delete", "Delete")}
+          />
+        }
+      >
+        <p className="text-[14px] text-ink">
+          {t("agentStudio.tools.deleteConfirm", "Delete {name}?").replace("{name}", deleteTarget?.name || "")}
+        </p>
+        <RecycleBinNotice kind="tools" />
+      </GlassDialog>
     </>
   );
 }

@@ -63,5 +63,16 @@ celery_app.conf.update(
             "task": "app.tasks.purge_old_integration_deliveries",
             "schedule": 3600.0,
         },
+        # Every tenant gets its ticket attachment folders (images/, files/) in S3 without anyone doing it by hand.
+        "ensure-tenant-attachment-folders": {
+            "task": "app.tasks.ensure_tenant_attachment_folders",
+            "schedule": 300.0,
+        },
+        # Catches a number Vobiz reclaimed on its own (non-renewal, non-payment, a carrier-side block) before a
+        # human notices it stopped working. See app/services/phone_lapse.py.
+        "check-vobiz-phone-lapses": {
+            "task": "app.tasks.check_vobiz_phone_lapses",
+            "schedule": 900.0,
+        },
     },
 )

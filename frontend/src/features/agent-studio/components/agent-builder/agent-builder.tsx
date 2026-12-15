@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import {
   createAgent,
   deleteAgent,
+  deleteAgentVersion,
+  getAgentLimits,
   updateAgent,
   getAgent,
   hasUnsavedChanges,
@@ -17,6 +19,7 @@ import {
   listAgentVersions,
   publishAgentVersion,
   revertAgentVersion,
+  type AgentLimits,
   type AgentRecord as Agent,
   type AgentStatus,
   type AgentVersionSummary,
@@ -31,6 +34,7 @@ import { useAgentListToggle, useSaveStateReporter } from "@/features/agent-studi
 import { BotOffCircleIcon } from "@/components/ui/bot-off-icon";
 import { useT } from "@/lib/i18n/language-provider";
 import { CreateVersionModal } from "./create-version-modal";
+import { limitReason } from "./limit-reason";
 import { TestAgentModal } from "./test-agent-modal";
 
 import { BasicSettingsTab } from "./tabs/basic-settings-tab";
@@ -143,6 +147,8 @@ export function AgentBuilder({
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [reverting, setReverting] = useState(false);
+  const [deletingVersion, setDeletingVersion] = useState(false);
+  const [limits, setLimits] = useState<AgentLimits | null>(null);
   const [showTestAgent, setShowTestAgent] = useState(false);
 
   // Nothing reaches the API until the debounced autosave below runs — every tab edits local
@@ -202,6 +208,17 @@ export function AgentBuilder({
   const snapshotLoading = hasPublished && !liveReady;
   const unchangedSincePublish = liveReady && liveSnapshot?.data != null && !differsFromSnapshot(agent, liveSnapshot.data);
 
+  // The company's versions-per-agent limit, shown in the version list. Non-fatal: without it the list simply shows no "n of max" line.
+  useEffect(() => {
+    let cancelled = false;
+    getAgentLimits()
+      .then((res) => !cancelled && setLimits(res))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Debounced autosave: creates the draft on first edit (create mode) or PATCHes it (edit mode).
   // Replaces the old explicit "Save" button — builder edits always persist to the draft row,
   // but never affect a live call until Publish snapshots them into a new version.
@@ -227,7 +244,7 @@ export function AgentBuilder({
           window.dispatchEvent(new Event("agents:changed"));
         }
       } catch (err) {
-        setSaveError(viewOnlyReason(err) ?? t("agentStudio.builder.saveFailed", "Failed to save — check the connection and try again."));
+        setSaveError(viewOnlyReason(err) ?? limitReason(err) ?? t("agentStudio.builder.saveFailed", "Failed to save — check the connection and try again."));
       } finally {
         setSaving(false);
       }
@@ -262,7 +279,7 @@ export function AgentBuilder({
       setSelectedVersion(updated.liveVersion);
       setShowPublishModal(false);
     } catch (err) {
-      setPublishError(viewOnlyReason(err) ?? t("agentStudio.builder.createVersion.failed", "Failed to publish — check the connection and try again."));
+      setPublishError(viewOnlyReason(err) ?? limitReason(err) ?? t("agentStudio.builder.createVersion.failed", "Failed to publish — check the connection and try again."));
     } finally {
       setPublishing(false);
     }
@@ -281,6 +298,21 @@ export function AgentBuilder({
       setSaveError(viewOnlyReason(err) ?? t("agentStudio.builder.revertFailed", "Failed to revert — check the connection and try again."));
     } finally {
       setReverting(false);
+    }
+  }
+
+  async function handleDeleteVersion(versionNumber: number) {
+    if (deletingVersion) return;
+    if (!window.confirm(t("agentStudio.builder.deleteVersionConfirm", `Delete version v${versionNumber} for good? This cannot be undone.`))) return;
+    setDeletingVersion(true);
+    try {
+      await deleteAgentVersion(agent.id, versionNumber);
+      await loadVersions(agent.id);
+      setSelectedVersion("draft");
+    } catch (err) {
+      setSaveError(viewOnlyReason(err) ?? limitReason(err) ?? t("agentStudio.builder.deleteVersionFailed", "Failed to delete the version — check the connection and try again."));
+    } finally {
+      setDeletingVersion(false);
     }
   }
 
@@ -429,6 +461,7 @@ export function AgentBuilder({
             <VersionSelector
               versions={versions}
               liveVersion={agent.liveVersion}
+              maxVersions={limits?.maxVersionsPerAgent ?? null}
               selected={selectedVersion}
               onSelect={setSelectedVersion}
             />
@@ -492,18 +525,32 @@ export function AgentBuilder({
               {selectedVersionSummary.notes || t("agentStudio.builder.versionNoNotes", "No notes for this version.")}
             </p>
           </div>
-          {canRevert && !selectedVersionSummary.isLive && (
-            <button
-              onClick={() => handleRevert(selectedVersionSummary.versionNumber)}
-              disabled={reverting}
-              className="flex shrink-0 items-center gap-1.5 rounded-[10px] bg-gradient-accent px-3 py-1.5 text-xs font-semibold text-white hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-10"
-            >
-              <RotateCcw size={12} />
-              {reverting
-                ? t("agentStudio.builder.reverting", "Reverting…")
-                : t("agentStudio.builder.revertToVersion", "Revert to this version")}
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            {canRevert && !selectedVersionSummary.isLive && (
+              <button
+                onClick={() => handleRevert(selectedVersionSummary.versionNumber)}
+                disabled={reverting}
+                className="flex shrink-0 items-center gap-1.5 rounded-[10px] bg-gradient-accent px-3 py-1.5 text-xs font-semibold text-white hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-10"
+              >
+                <RotateCcw size={12} />
+                {reverting
+                  ? t("agentStudio.builder.reverting", "Reverting…")
+                  : t("agentStudio.builder.revertToVersion", "Revert to this version")}
+              </button>
+            )}
+            {/* The live version cannot be deleted: the server refuses it, so the button is not offered. */}
+            {canPublish && !selectedVersionSummary.isLive && (
+              <button
+                onClick={() => handleDeleteVersion(selectedVersionSummary.versionNumber)}
+                disabled={deletingVersion}
+                title={t("agentStudio.builder.deleteVersionHint", "Frees a place under your organisation's versions limit")}
+                className="flex shrink-0 items-center gap-1.5 rounded-[10px] border border-status-danger-text/30 bg-white/70 px-3 py-1.5 text-xs font-semibold text-status-danger-text hover:bg-status-danger-bg disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-10"
+              >
+                <Trash2 size={12} />
+                {t("agentStudio.builder.deleteVersion", "Delete this version")}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -597,11 +644,14 @@ function SaveFirstNotice({ message }: { message: string }) {
 function VersionSelector({
   versions,
   liveVersion,
+  maxVersions,
   selected,
   onSelect,
 }: {
   versions: AgentVersionSummary[];
   liveVersion: number;
+  /** The company's versions-per-agent limit, or null when none applies (shown as "n of max"). */
+  maxVersions: number | null;
   selected: SelectedVersion;
   onSelect: (v: SelectedVersion) => void;
 }) {
@@ -649,6 +699,11 @@ function VersionSelector({
             {versions.length === 0 && (
               <p className="px-3 py-2 text-xs text-ink-muted">
                 {t("agentStudio.builder.noVersionsYet", "No versions published yet")}
+              </p>
+            )}
+            {maxVersions !== null && versions.length > 0 && (
+              <p className="px-3 pb-1 pt-0.5 text-[11px] text-ink-muted">
+                {versions.length} {t("agentStudio.builder.versionsOf", "of")} {maxVersions} {t("agentStudio.builder.versionsWord", "versions")}
               </p>
             )}
             {versions.map((v) => (

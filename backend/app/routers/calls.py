@@ -18,6 +18,8 @@ from app.models.scheduled_call import ScheduledCall
 from app.schemas.call import CallBreachUpdate, CallCreate, CallListResponse, CallOut, DispositionListResponse, ForceEndCallResponse
 from app.schemas.campaign_results import LeadUpdate
 from app.services import contact_pii, lead_scoring, livekit_dispatch
+from app.services.agent_label import agent_label
+from app.services.contact_label import contact_label
 from app.services.date_filters import ist_day_range_to_utc
 from app.services.integration_events import emit_call_ended, emit_disposition_change
 from app.services.s3_storage import stream_recording
@@ -40,7 +42,7 @@ def _recording_download_filename(call: Call, contact: Contact | None) -> str:
     """A human-readable name for the Download button's saved file, e.g. "Keshav_Choudhary-
     2026-10-14-a1b2c3d4.mp3" — the contact/caller name plus the call date disambiguates a folder
     of downloads better than the raw S3 object key (a bare UUID) ever could."""
-    name = contact_pii.plain_name(contact) if contact else call.ad_hoc_caller_name
+    name = contact_label(contact, contact_pii.plain_name(contact) if contact else None, call.ad_hoc_caller_name, call.ad_hoc_caller_phone)
     safe_name = "".join(c if c.isalnum() else "_" for c in name).strip("_") if name else "call"
     return f"{safe_name}-{call.started_at:%Y-%m-%d}-{str(call.id)[:8]}.mp3"
 
@@ -76,11 +78,11 @@ def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> Ca
         created_at=call.created_at,
         updated_at=call.updated_at,
         contact_id=contact.id if contact else None,
-        contact_name=contact_pii.plain_name(contact) if contact else call.ad_hoc_caller_name,
+        contact_name=contact_label(contact, contact_pii.plain_name(contact) if contact else None, call.ad_hoc_caller_name, call.ad_hoc_caller_phone),
         contact_phone=contact_pii.plain_phone(contact) if contact else call.ad_hoc_caller_phone,
         client=contact.client if contact else None,
         agent_id=agent.id if agent else None,
-        agent_name=(f"{agent.name} (Deleted)" if agent.deleted_at else agent.name) if agent else None,
+        agent_name=agent_label(agent),
         has_recording=call.recording_url is not None,
         has_transcript=call.transcript is not None,
         is_live=call.disposition == "in_progress" and call.ended_at is None,
@@ -118,11 +120,11 @@ def _scheduled_call_to_call_out(sc: ScheduledCall, contact: Contact | None, agen
         created_at=sc.created_at,
         updated_at=sc.updated_at,
         contact_id=contact.id if contact else None,
-        contact_name=contact_pii.plain_name(contact) if contact else sc.caller_name,
+        contact_name=contact_label(contact, contact_pii.plain_name(contact) if contact else None, sc.caller_name, sc.caller_phone),
         contact_phone=contact_pii.plain_phone(contact) if contact else sc.caller_phone,
         client=contact.client if contact else None,
         agent_id=agent.id if agent else None,
-        agent_name=(f"{agent.name} (Deleted)" if agent.deleted_at else agent.name) if agent else None,
+        agent_name=agent_label(agent),
         has_recording=False,
         has_transcript=False,
     )
@@ -277,9 +279,9 @@ def export_calls_csv(
             call.duration_sec if call.duration_sec is not None else "",
             call.direction,
             call.disposition,
-            (contact_pii.plain_name(contact) if contact else call.ad_hoc_caller_name) or "",
+            (contact_label(contact, contact_pii.plain_name(contact) if contact else None, call.ad_hoc_caller_name, call.ad_hoc_caller_phone)) or "",
             (contact_pii.plain_phone(contact) if contact else call.ad_hoc_caller_phone) or "",
-            (f"{agent_obj.name} (Deleted)" if agent_obj.deleted_at else agent_obj.name) if agent_obj else "",
+            agent_label(agent_obj),
         ] + [extracted.get(col) if extracted.get(col) is not None else "" for col in extraction_columns]
         writer.writerow(row)
 

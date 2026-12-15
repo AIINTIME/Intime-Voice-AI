@@ -293,6 +293,7 @@ class AgentOut(AgentBase):
     published_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    deleted_at: datetime | None = None  # set only for agents in the Recycle bin
 
     # Derived, list-page-friendly fields (frontend's existing Agent type expects these).
     current_published_version: str | None = None
@@ -302,6 +303,16 @@ class AgentOut(AgentBase):
     # Server-managed — set via the /knowledge-collections attach/detach endpoints, never
     # written through PATCH /api/agents/{id}.
     knowledge_collection_ids: list[uuid.UUID] = []
+
+
+class AgentLimitsOut(CamelModel):
+    """The company's agent limits (Super Admin, table sa_tenant_agent_config) and what it has used. Both maximums are None when
+    `enforced` is false (the limits table is not in this database)."""
+
+    enforced: bool
+    max_agents: int | None
+    max_versions_per_agent: int | None
+    agents_used: int
 
 
 class AgentListResponse(CamelModel):

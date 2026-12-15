@@ -23,9 +23,10 @@ class KnowledgeBase(TenantMixin, CreatedByMixin, Base):
     )
     # Two-layer soft delete, for the recycle bin. `deleted_at`: the user deleted it from the Knowledge
     # Base page — it moves to the recycle bin, still fully usable again by `restore`. `purged_at`: the
-    # user then deleted it from the recycle bin too — gone from their view for good, but the row, its
-    # documents and its Pinecone vectors are left untouched so a future Super Admin screen can still
-    # bring it back. Nothing here ever hard-deletes the row.
+    # user then deleted it from the recycle bin too — gone from their view. While the company's Knowledge
+    # base retention is on (consents.kb_consent) the row, its documents and its Pinecone vectors are left
+    # untouched so the Super Admin application can bring it back; with retention off the purge deletes
+    # them all for good (app/services/retention.py).
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

@@ -20,7 +20,8 @@ class Campaign(TenantMixin, CreatedByMixin, Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     name: Mapped[str] = mapped_column(String, nullable=False)
-    agent_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("agents.id"), nullable=False)
+    # NULL once the agent is deleted for good from the Recycle bin: the campaign and its calls stay, shown as "Deleted agent" (migration f6a2c8d0b479).
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("agents.id", ondelete="SET NULL"), nullable=True)
     status: Mapped[str] = mapped_column(String, nullable=False, server_default="draft", index=True)
 
     # Audience = Contacts matching ALL of: this client (if set) and ANY of these tags (if set). Snapshotted into
