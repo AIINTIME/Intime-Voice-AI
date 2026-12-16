@@ -472,7 +472,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         greeting_grace_s = 0.0
         recording_task: asyncio.Task | None = None
         recording_timing: dict = {}
-        # Where this call's audio is saved: the company's folder in our bucket (voiceai-kb-documents/tenant_<last 6>/<call id>.mp3).
+        # Where this call's audio is saved: the company's folder in the recordings folder (voiceai-recordings/tenant_<last 6>/<call id>.mp3).
         # Worked out once, before the recording starts, so the key stored on the Call row is the key the egress writes to.
         # On "Use Your Own Services" the recording goes to the company's OWN bucket (its saved AWS keys, tested when it saved them in
         # Settings). If those details cannot be read the call goes on with no recording: never a quiet save to our bucket instead.

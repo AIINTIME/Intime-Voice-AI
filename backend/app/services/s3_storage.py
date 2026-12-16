@@ -53,19 +53,21 @@ def recording_object_key(call_id: str, tenant_id: uuid.UUID | None = None, own_b
     the same way at both write time (start_call_recording, before the call even starts) and read
     time (here), so nothing needs to track or look up a mapping between the two.
 
-    With a company: `voiceai-kb-documents/tenant_<last 6 of its id>/<call id>.mp3`, in the PLATFORM bucket (recordings never go to a
-    company's own bucket), whether the company uses Managed Services or has made no storage choice yet. When another company shares the
-    same last six characters, or the check cannot be made, the folder carries the whole id instead:
-    `voiceai-kb-documents/tenant_<32 hex characters of its id>/<call id>.mp3` (it cannot clash). Without a company (not expected from the
+    With a company: `voiceai-recordings/tenant_<last 6 of its id>/<call id>.mp3`. On Managed Services (or with no storage choice yet) that is
+    in the PLATFORM bucket; on "Use Your Own Services" the same path is used in the company's OWN bucket (the caller picks the bucket).
+    `voiceai-kb-documents/` is for Knowledge Base files only and never holds a recording. In the platform bucket, when another company shares
+    the same last six characters, or the check cannot be made, the folder carries the whole id instead:
+    `voiceai-recordings/tenant_<32 hex characters of its id>/<call id>.mp3` (it cannot clash). Without a company (not expected from the
     app) the flat `voiceai-recordings/<call id>.mp3` of the first version.
-    Calls recorded before this change keep their old key: the key is stored on the call row and read from there, never rebuilt."""
+    Calls recorded before this change keep their old key (some are under `voiceai-kb-documents/tenant_<last 6>/`): the key is stored on
+    the call row and read from there, never rebuilt."""
     if tenant_id is None:
-        return f"{settings.s3_recordings_prefix}/{call_id}.mp3"
+        return f"{tenant_folder.recordings_root()}/{call_id}.mp3"
     if own_bucket:  # the company's own bucket: only this company writes there, so a shared last six characters are harmless
-        return f"{tenant_folder.kb_folder(tenant_id)}/{call_id}.mp3"
+        return f"{tenant_folder.recordings_folder(tenant_id)}/{call_id}.mp3"
     if _folder_clashes(tenant_id):
-        return f"{tenant_folder.kb_root()}/tenant_{tenant_id.hex}/{call_id}.mp3"
-    return f"{tenant_folder.kb_folder(tenant_id)}/{call_id}.mp3"
+        return f"{tenant_folder.recordings_root()}/tenant_{tenant_id.hex}/{call_id}.mp3"
+    return f"{tenant_folder.recordings_folder(tenant_id)}/{call_id}.mp3"
 
 
 _CLASH_TTL_S = 300.0
@@ -134,6 +136,35 @@ def ensure_tenant_folders(tenant_id: uuid.UUID) -> None:
         logger.exception("S3_TENANT_FOLDERS_FAILED folder=%s", folder)
 
 
+def ensure_recording_folders(object_key: str, own_storage=None) -> None:
+    """Creates the folders a recording key sits in (`voiceai-recordings/` and `voiceai-recordings/tenant_<last 6>/`) as the empty "folder"
+    objects the S3 console shows, when they are not there yet. Works for the platform bucket and, with `own_storage` (a
+    tenant_storage.CustomStorage), for the company's own bucket. S3 would also make the folders appear with the first recording, so this
+    only keeps the console tidy and shows at once where recordings go. Best effort: a failure is logged and the recording still starts."""
+    parts = object_key.split("/")[:-1]  # the key without its file name
+    if not parts:
+        return
+    try:
+        if own_storage is not None:
+            client, bucket = tenant_storage._s3_client(own_storage), own_storage.s3_bucket
+        else:
+            client, bucket = _client(), settings.s3_bucket
+        for depth in range(1, len(parts) + 1):
+            folder = "/".join(parts[:depth])
+            with _folders_lock:
+                if (bucket, folder) in _folders_made:
+                    continue
+            marker = f"{folder}/"
+            try:
+                client.head_object(Bucket=bucket, Key=marker)
+            except Exception:
+                client.put_object(Bucket=bucket, Key=marker, Body=b"")
+            with _folders_lock:
+                _folders_made.add((bucket, folder))
+    except Exception:
+        logger.exception("S3_RECORDING_FOLDERS_FAILED key_folder=%s", "/".join(parts))
+
+
 def delete_tenant_folder(tenant_id: uuid.UUID) -> int:
     """PLATFORM bucket only. Deletes everything under `voiceai-kb-documents/tenant_<last 6>/files/` and `/images/`: documents, orphans whose
     database row is gone, the folder markers. Call recordings in the company folder itself are kept. Also sweeps `tenant_<last 6>/` at the top of the bucket, where commit c629af8 wrote files for a short time.
@@ -141,7 +172,7 @@ def delete_tenant_folder(tenant_id: uuid.UUID) -> int:
     folder name (tenant_folder.assert_unique). Returns how many objects were deleted."""
     client, bucket = _client(), settings.s3_bucket
     deleted = 0
-    # Only the Knowledge Base subfolders. Call recordings sit directly in `tenant_<last 6>/<call id>.mp3` and are NOT swept: the calls
+    # Only the Knowledge Base subfolders. Call recordings live in `voiceai-recordings/` (calls saved earlier: `tenant_<last 6>/<call id>.mp3`) and are NOT swept: the calls
     # stay, so their audio stays.
     kb = tenant_folder.kb_folder(tenant_id)
     legacy = tenant_folder.legacy_root_folder(tenant_id)

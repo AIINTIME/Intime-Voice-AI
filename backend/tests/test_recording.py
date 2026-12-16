@@ -193,7 +193,7 @@ def test_recording_key_is_inside_the_company_folder(monkeypatch):
 
     tid = uuid.UUID("11111111-2222-3333-4444-555555abcdef")
     monkeypatch.setattr(s3_storage, "_folder_clashes", lambda t: False)
-    assert s3_storage.recording_object_key("call-9", tid) == "voiceai-kb-documents/tenant_abcdef/call-9.mp3"
+    assert s3_storage.recording_object_key("call-9", tid) == "voiceai-recordings/tenant_abcdef/call-9.mp3"
 
 
 def test_recording_key_uses_the_whole_tenant_id_on_a_clash_and_the_flat_folder_only_without_a_company(monkeypatch):
@@ -202,7 +202,7 @@ def test_recording_key_uses_the_whole_tenant_id_on_a_clash_and_the_flat_folder_o
     tid = uuid.UUID("11111111-2222-3333-4444-555555abcdef")
     assert s3_storage.recording_object_key("call-9") == "voiceai-recordings/call-9.mp3"  # no company: not expected from the app
     monkeypatch.setattr(s3_storage, "_folder_clashes", lambda t: True)
-    assert s3_storage.recording_object_key("call-9", tid) == "voiceai-kb-documents/tenant_11111111222233334444555555abcdef/call-9.mp3"
+    assert s3_storage.recording_object_key("call-9", tid) == "voiceai-recordings/tenant_11111111222233334444555555abcdef/call-9.mp3"
 
 
 def test_clash_check_failure_uses_the_whole_id_folder_and_a_result_is_remembered(monkeypatch):
@@ -232,14 +232,15 @@ def test_egress_writes_to_the_key_it_is_given(monkeypatch):
     from app.services import livekit_dispatch
 
     monkeypatch.setattr(s3_storage, "is_configured", lambda: True)
+    monkeypatch.setattr(s3_storage, "ensure_recording_folders", lambda key, own=None: None)  # no real S3 in a unit test
     api_obj = MagicMock()
     api_obj.egress.start_room_composite_egress = AsyncMock(return_value=MagicMock(egress_id="e1"))
     api_obj.aclose = AsyncMock()
     monkeypatch.setattr(livekit_dispatch, "build_lk_api", lambda: api_obj)
-    egress_id = asyncio.run(livekit_dispatch.start_call_recording("room", uuid.uuid4(), "voiceai-kb-documents/tenant_abcdef/c1.mp3"))
+    egress_id = asyncio.run(livekit_dispatch.start_call_recording("room", uuid.uuid4(), "voiceai-recordings/tenant_abcdef/c1.mp3"))
     assert egress_id == "e1"
     request = api_obj.egress.start_room_composite_egress.call_args.args[0]
-    assert request.file_outputs[0].filepath == "voiceai-kb-documents/tenant_abcdef/c1.mp3"
+    assert request.file_outputs[0].filepath == "voiceai-recordings/tenant_abcdef/c1.mp3"
 
 
 # ------------------------------------------------------------------ company's own bucket (Use Your Own Services)
@@ -279,8 +280,8 @@ def test_destination_raises_when_own_storage_cannot_be_read_so_nothing_falls_bac
 def test_key_in_the_companys_own_bucket_uses_the_short_folder_even_when_the_last_six_clash(monkeypatch):
     tid = uuid.UUID("11111111-2222-3333-4444-555555abcdef")
     monkeypatch.setattr(s3_storage, "_folder_clashes", lambda t: True)
-    assert s3_storage.recording_object_key("c1", tid, True) == "voiceai-kb-documents/tenant_abcdef/c1.mp3"
-    assert s3_storage.recording_object_key("c1", tid, False).startswith("voiceai-kb-documents/tenant_11111111")
+    assert s3_storage.recording_object_key("c1", tid, True) == "voiceai-recordings/tenant_abcdef/c1.mp3"
+    assert s3_storage.recording_object_key("c1", tid, False).startswith("voiceai-recordings/tenant_11111111")
 
 
 def test_a_custom_recording_is_streamed_from_the_companys_bucket_never_ours(monkeypatch):
@@ -292,8 +293,8 @@ def test_a_custom_recording_is_streamed_from_the_companys_bucket_never_ours(monk
     monkeypatch.setattr(s3_storage.tenant_storage, "_s3_client", lambda cfg: own_client)
     platform_client = MagicMock()
     monkeypatch.setattr(s3_storage, "_client", lambda: platform_client)
-    assert s3_storage.stream_recording("voiceai-kb-documents/tenant_x/c1.mp3", "custom", tid) is not None
-    own_client.get_object.assert_called_once_with(Bucket="acme-own-bucket", Key="voiceai-kb-documents/tenant_x/c1.mp3")
+    assert s3_storage.stream_recording("voiceai-recordings/tenant_x/c1.mp3", "custom", tid) is not None
+    own_client.get_object.assert_called_once_with(Bucket="acme-own-bucket", Key="voiceai-recordings/tenant_x/c1.mp3")
     platform_client.get_object.assert_not_called()
 
 
@@ -325,12 +326,13 @@ def test_the_egress_uploads_with_the_companys_own_keys_when_given_its_storage(mo
     from app.services import livekit_dispatch
 
     monkeypatch.setattr(s3_storage, "is_configured", lambda: False)  # platform S3 is not even needed for a Custom company
+    monkeypatch.setattr(s3_storage, "ensure_recording_folders", lambda key, own=None: None)  # no real S3 in a unit test
     api_obj = MagicMock()
     api_obj.egress.start_room_composite_egress = AsyncMock(return_value=MagicMock(egress_id="e9"))
     api_obj.aclose = AsyncMock()
     monkeypatch.setattr(livekit_dispatch, "build_lk_api", lambda: api_obj)
     egress_id = asyncio.run(
-        livekit_dispatch.start_call_recording("room", uuid.uuid4(), "voiceai-kb-documents/tenant_abcdef/c1.mp3", _own_storage())
+        livekit_dispatch.start_call_recording("room", uuid.uuid4(), "voiceai-recordings/tenant_abcdef/c1.mp3", _own_storage())
     )
     assert egress_id == "e9"
     out = api_obj.egress.start_room_composite_egress.call_args.args[0].file_outputs[0]
@@ -346,3 +348,96 @@ def test_finalize_saves_which_bucket_holds_the_recording(monkeypatch):
     monkeypatch.setattr(call_finalizer, "SessionLocal", lambda: fake_db)
     call_finalizer.finalize_livekit_call("call-1", [], recording_object_key="k.mp3", recording_storage="custom")
     assert fake_call.recording_storage == "custom"
+
+
+# ------------------------------------------------------------------ recordings folders are created when missing
+
+
+def _fresh_folder_cache():
+    s3_storage._folders_made.clear()
+
+
+def test_recording_key_never_uses_the_knowledge_base_folder(monkeypatch):
+    tid = uuid.UUID("11111111-2222-3333-4444-555555abcdef")
+    for clash in (False, True):
+        monkeypatch.setattr(s3_storage, "_folder_clashes", lambda t, c=clash: c)
+        for own in (False, True):
+            assert not s3_storage.recording_object_key("c1", tid, own).startswith("voiceai-kb-documents")
+
+
+def test_missing_recording_folders_are_created_in_the_platform_bucket(monkeypatch):
+    _fresh_folder_cache()
+    client = MagicMock()
+    client.head_object.side_effect = Exception("404")  # neither folder exists yet
+    monkeypatch.setattr(s3_storage, "_client", lambda: client)
+    monkeypatch.setattr(s3_storage.settings, "s3_bucket", "platform-bucket")
+    s3_storage.ensure_recording_folders("voiceai-recordings/tenant_abcdef/c1.mp3")
+    keys = [c.kwargs["Key"] for c in client.put_object.call_args_list]
+    assert keys == ["voiceai-recordings/", "voiceai-recordings/tenant_abcdef/"]
+    assert all(c.kwargs["Bucket"] == "platform-bucket" and c.kwargs["Body"] == b"" for c in client.put_object.call_args_list)
+    # Remembered: the next recording of the same company makes no request at all.
+    client.reset_mock()
+    s3_storage.ensure_recording_folders("voiceai-recordings/tenant_abcdef/c2.mp3")
+    client.head_object.assert_not_called()
+    client.put_object.assert_not_called()
+    _fresh_folder_cache()
+
+
+def test_existing_recording_folders_are_left_alone(monkeypatch):
+    _fresh_folder_cache()
+    client = MagicMock()  # head_object succeeds: the folders are already there
+    monkeypatch.setattr(s3_storage, "_client", lambda: client)
+    s3_storage.ensure_recording_folders("voiceai-recordings/tenant_abcdef/c1.mp3")
+    client.put_object.assert_not_called()
+    _fresh_folder_cache()
+
+
+def test_a_second_company_only_adds_its_own_folder(monkeypatch):
+    _fresh_folder_cache()
+    client = MagicMock()
+    client.head_object.side_effect = Exception("404")
+    monkeypatch.setattr(s3_storage, "_client", lambda: client)
+    s3_storage.ensure_recording_folders("voiceai-recordings/tenant_aaaaaa/c1.mp3")
+    client.reset_mock()
+    client.head_object.side_effect = Exception("404")
+    s3_storage.ensure_recording_folders("voiceai-recordings/tenant_bbbbbb/c1.mp3")
+    assert [c.kwargs["Key"] for c in client.put_object.call_args_list] == ["voiceai-recordings/tenant_bbbbbb/"]
+    _fresh_folder_cache()
+
+
+def test_missing_recording_folders_are_created_in_the_companys_own_bucket_never_ours(monkeypatch):
+    _fresh_folder_cache()
+    own_client = MagicMock()
+    own_client.head_object.side_effect = Exception("404")
+    monkeypatch.setattr(s3_storage.tenant_storage, "_s3_client", lambda cfg: own_client)
+    platform_client = MagicMock()
+    monkeypatch.setattr(s3_storage, "_client", lambda: platform_client)
+    s3_storage.ensure_recording_folders("voiceai-recordings/tenant_abcdef/c1.mp3", _own_storage())
+    assert [(c.kwargs["Bucket"], c.kwargs["Key"]) for c in own_client.put_object.call_args_list] == [
+        ("acme-own-bucket", "voiceai-recordings/"), ("acme-own-bucket", "voiceai-recordings/tenant_abcdef/"),
+    ]
+    platform_client.put_object.assert_not_called()
+    platform_client.head_object.assert_not_called()
+    _fresh_folder_cache()
+
+
+def test_a_folder_failure_never_stops_the_recording(monkeypatch):
+    import asyncio
+    from unittest.mock import AsyncMock
+
+    from app.services import livekit_dispatch
+
+    _fresh_folder_cache()
+    client = MagicMock()
+    client.head_object.side_effect = Exception("404")
+    client.put_object.side_effect = Exception("AccessDenied")
+    monkeypatch.setattr(s3_storage, "_client", lambda: client)
+    s3_storage.ensure_recording_folders("voiceai-recordings/tenant_abcdef/c1.mp3")  # does not raise
+
+    monkeypatch.setattr(s3_storage, "is_configured", lambda: True)
+    api_obj = MagicMock()
+    api_obj.egress.start_room_composite_egress = AsyncMock(return_value=MagicMock(egress_id="e5"))
+    api_obj.aclose = AsyncMock()
+    monkeypatch.setattr(livekit_dispatch, "build_lk_api", lambda: api_obj)
+    assert asyncio.run(livekit_dispatch.start_call_recording("room", uuid.uuid4(), "voiceai-recordings/tenant_abcdef/c1.mp3")) == "e5"
+    _fresh_folder_cache()
