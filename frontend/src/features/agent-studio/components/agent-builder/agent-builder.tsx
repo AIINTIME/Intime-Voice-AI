@@ -24,6 +24,7 @@ import {
 } from "@/features/agent-studio/api/agents";
 import { AgentStatusDropdown, AgentStatusPill } from "@/features/agent-studio/components/badges";
 import { ReadOnlyScope, VIEW_ONLY_TIP, useAccess } from "@/lib/auth/use-access";
+import { useShowTestAdminLocked } from "@/lib/auth/test-admin-gate";
 import { ACTION_CAP, AGENTS_SUB, TAB_CAP, cappedTabs, viewOnlyReason, withoutCappedFields } from "./tab-caps";
 import { BlueButton } from "@/features/agent-studio/components/agent-studio-shell";
 import { CategoryBadge, CategorySelect } from "@/features/agent-studio/components/category-picker";
@@ -86,6 +87,21 @@ export function AgentBuilder({
   // View access: the agent is shown read-only and nothing may write, run or publish.
   const access = useAccess();
   const canEdit = access.canEdit(AGENTS_SUB);
+  // A test account sees every tab and button here exactly as an Admin would: nothing is hidden. Only Basic Settings
+  // actually works — every other tab, Test Agent, Publish/Unpublish, the version selector, Revert, Delete version and
+  // the Edit/Delete menu pop up "not available" instead of acting (see guardTestAdmin below).
+  const testAdmin = access.isTestAdmin;
+  const showLocked = useShowTestAdminLocked();
+  /** Wraps a handler so a test_admin account sees the popup instead of the real action; everyone else is unaffected. */
+  function guardTestAdmin<A extends unknown[]>(fn: (...args: A) => void): (...args: A) => void {
+    return (...args) => {
+      if (testAdmin) {
+        showLocked();
+        return;
+      }
+      fn(...args);
+    };
+  }
   // The platform can lower single tabs and buttons to View for the whole company (the Admin included). The server refuses the
   // change too; this only decides what is shown and what is sent.
   const lockedTabs = cappedTabs(access.caps);
@@ -413,14 +429,14 @@ export function AgentBuilder({
               liveVersion={agent.liveVersion}
               maxVersions={limits?.maxVersionsPerAgent ?? null}
               selected={selectedVersion}
-              onSelect={setSelectedVersion}
+              onSelect={guardTestAdmin(setSelectedVersion)}
             />
           )}
           {canTest && (
           <BlueButton
             variant="outline"
             className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px] max-md:flex-1 max-md:justify-center max-md:whitespace-nowrap max-md:!px-3 max-md:!text-[13px]"
-            onClick={() => setShowTestAgent(true)}
+            onClick={() => guardTestAdmin(setShowTestAgent)(true)}
             disabled={isCreate || !agent.currentPublishedVersion}
             title={
               isCreate
@@ -437,7 +453,7 @@ export function AgentBuilder({
             <BlueButton
               variant="danger"
               className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px] max-md:flex-1 max-md:justify-center max-md:whitespace-nowrap max-md:!px-3 max-md:!text-[13px]"
-              onClick={() => onStatusChange?.("paused")}
+              onClick={() => guardTestAdmin(() => onStatusChange?.("paused"))()}
               title={t("agentStudio.builder.unpublishHint", "Take this agent offline — its status becomes Inactive")}
             >
               <BotOffCircleIcon size={21} /> {t("agentStudio.builder.unpublishAgent", "Unpublish")}
@@ -445,7 +461,7 @@ export function AgentBuilder({
           ) : (
             <BlueButton
               className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px] max-md:flex-1 max-md:justify-center max-md:whitespace-nowrap max-md:!px-3 max-md:!text-[13px]"
-              onClick={() => setShowPublishModal(true)}
+              onClick={() => guardTestAdmin(setShowPublishModal)(true)}
               disabled={isCreate || dirty}
               title={
                 isCreate
@@ -462,14 +478,14 @@ export function AgentBuilder({
           <MoreMenu
             label={t("agentStudio.builder.moreOptions", "More options")}
             editLabel={t("agentStudio.builder.editDetails", "Edit")}
-            onEdit={startEditing}
+            onEdit={guardTestAdmin(startEditing)}
             editDisabled={!isCreate && !canEditDetails}
             deleteDisabled={!canDelete}
             deleteLabel={t("agentStudio.agents.list.rowActions.delete", "Delete agent")}
             onDelete={
               isCreate
                 ? undefined
-                : async () => {
+                : guardTestAdmin(async () => {
                     if (!window.confirm(`${t("agentStudio.agents.list.rowActions.delete", "Delete agent")}: ${agent.name || t("agentStudio.builder.untitledAgent", "Untitled Agent")}?`)) return;
                     try {
                       await deleteAgent(agent.id);
@@ -478,7 +494,7 @@ export function AgentBuilder({
                     } catch {
                       setSaveError(t("agentStudio.builder.deleteFailed", "Failed to delete — check the connection and try again."));
                     }
-                  }
+                  })
             }
           />
           )}
@@ -498,7 +514,7 @@ export function AgentBuilder({
           <div className="flex shrink-0 items-center gap-2">
             {canRevert && !selectedVersionSummary.isLive && (
               <button
-                onClick={() => handleRevert(selectedVersionSummary.versionNumber)}
+                onClick={guardTestAdmin(() => handleRevert(selectedVersionSummary.versionNumber))}
                 disabled={reverting}
                 className="flex shrink-0 items-center gap-1.5 rounded-[10px] bg-gradient-accent px-3 py-1.5 text-xs font-semibold text-white hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-10"
               >
@@ -511,7 +527,7 @@ export function AgentBuilder({
             {/* The live version cannot be deleted: the server refuses it, so the button is not offered. */}
             {canPublish && !selectedVersionSummary.isLive && (
               <button
-                onClick={() => handleDeleteVersion(selectedVersionSummary.versionNumber)}
+                onClick={guardTestAdmin(() => handleDeleteVersion(selectedVersionSummary.versionNumber))}
                 disabled={deletingVersion}
                 title={t("agentStudio.builder.deleteVersionHint", "Frees a place under your organisation's versions limit")}
                 className="flex shrink-0 items-center gap-1.5 rounded-[10px] border border-status-danger-text/30 bg-white/70 px-3 py-1.5 text-xs font-semibold text-status-danger-text hover:bg-status-danger-bg disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-10"
@@ -536,7 +552,13 @@ export function AgentBuilder({
             role="tab"
             aria-selected={activeTab === tab}
             data-active={activeTab === tab}
-            onClick={() => setActiveTab(tab)}
+            onClick={() => {
+              if (testAdmin && tab !== "Basic Settings") {
+                showLocked();
+                return;
+              }
+              setActiveTab(tab);
+            }}
             className={cn(
               "relative -mb-px shrink-0 whitespace-nowrap border-b-2 pb-[13px] pt-2.5 text-[13.5px] transition-colors",
               activeTab === tab
