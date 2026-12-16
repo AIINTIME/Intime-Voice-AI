@@ -8,7 +8,11 @@ import asyncio
 import logging
 import uuid
 
+from celery.exceptions import SoftTimeLimitExceeded
+from sqlalchemy.exc import InterfaceError, OperationalError
+
 from app.celery_app import celery_app
+from app.config import settings
 from app.services.campaign_runner import tick as _campaign_tick
 from app.services.integration_events import _claim_due_ids, _process_delivery, _purge_old
 from app.services.scheduler import _place_due_calls
@@ -78,3 +82,27 @@ def check_vobiz_phone_lapses() -> None:
         logger.error("VOBIZ_LAPSE_CHECK_CRASHED", exc_info=True)
     finally:
         db.close()
+
+
+@celery_app.task(
+    name="retention.cleanup_expired_records",
+    bind=True,
+    acks_late=True,
+    soft_time_limit=settings.retention_soft_time_limit,
+    time_limit=settings.retention_hard_time_limit,
+    autoretry_for=(OperationalError, InterfaceError),
+    retry_backoff=30,
+    retry_backoff_max=600,
+    retry_jitter=True,
+    max_retries=3,
+)
+def cleanup_expired_records(self) -> None:
+    """Data retention: cleans calls older than their company's retention days (app/services/call_retention.py). Off unless
+    RETENTION_ENABLED=true; counts only while RETENTION_DRY_RUN=true. Retries only temporary database failures: every batch already
+    committed stays committed, and a repeated or concurrent run is safe (advisory lock, SKIP LOCKED, idempotent updates)."""
+    from app.services import call_retention
+
+    try:
+        call_retention.run_scheduled()
+    except SoftTimeLimitExceeded:
+        logger.warning("RETENTION_SOFT_TIME_LIMIT task=%s the run was cut off, finished batches are saved", self.request.id)

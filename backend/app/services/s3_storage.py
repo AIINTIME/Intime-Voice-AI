@@ -14,6 +14,7 @@ app/services/integration_events.py) — not to this app's own frontend any more.
 
 import logging
 import threading
+import time
 import uuid
 
 import boto3
@@ -39,11 +40,58 @@ def is_configured() -> bool:
     return bool(settings.s3_bucket and settings.s3_region and settings.s3_access_key_id and settings.s3_secret_access_key)
 
 
-def recording_object_key(call_id: str) -> str:
+def recording_destination(tenant_id: uuid.UUID | None):
+    """Where this company's NEW recordings go: ("platform", None) on Managed Services or with no choice saved, ("custom", its own
+    storage settings) on "Use Your Own Services". Raises tenant_storage.TenantStorageError when the company chose its own storage but the
+    saved details cannot be read: the caller then records nothing, it never falls back to the platform bucket."""
+    own = tenant_storage.get_custom_storage(tenant_id)
+    return ("custom", own) if own is not None else ("platform", None)
+
+
+def recording_object_key(call_id: str, tenant_id: uuid.UUID | None = None, own_bucket: bool = False) -> str:
     """The deterministic S3 key a given call's recording is (or will be) stored at — computed
     the same way at both write time (start_call_recording, before the call even starts) and read
-    time (here), so nothing needs to track or look up a mapping between the two."""
-    return f"{settings.s3_recordings_prefix}/{call_id}.mp3"
+    time (here), so nothing needs to track or look up a mapping between the two.
+
+    With a company: `voiceai-kb-documents/tenant_<last 6 of its id>/<call id>.mp3`, in the PLATFORM bucket (recordings never go to a
+    company's own bucket), whether the company uses Managed Services or has made no storage choice yet. When another company shares the
+    same last six characters, or the check cannot be made, the folder carries the whole id instead:
+    `voiceai-kb-documents/tenant_<32 hex characters of its id>/<call id>.mp3` (it cannot clash). Without a company (not expected from the
+    app) the flat `voiceai-recordings/<call id>.mp3` of the first version.
+    Calls recorded before this change keep their old key: the key is stored on the call row and read from there, never rebuilt."""
+    if tenant_id is None:
+        return f"{settings.s3_recordings_prefix}/{call_id}.mp3"
+    if own_bucket:  # the company's own bucket: only this company writes there, so a shared last six characters are harmless
+        return f"{tenant_folder.kb_folder(tenant_id)}/{call_id}.mp3"
+    if _folder_clashes(tenant_id):
+        return f"{tenant_folder.kb_root()}/tenant_{tenant_id.hex}/{call_id}.mp3"
+    return f"{tenant_folder.kb_folder(tenant_id)}/{call_id}.mp3"
+
+
+_CLASH_TTL_S = 300.0
+_clash_cache: dict[uuid.UUID, tuple[float, bool]] = {}
+
+
+def _folder_clashes(tenant_id: uuid.UUID) -> bool:
+    """True when another company has the same last six characters of its id (so the shared folder name is not safe to write into).
+    Read through its own short-lived session and remembered for five minutes, so a call start does not wait on a query every time.
+    If the check itself fails the long folder (whole id) is used: a recording is never put in a folder that might belong to another company."""
+    now = time.monotonic()
+    hit = _clash_cache.get(tenant_id)
+    if hit and now - hit[0] < _CLASH_TTL_S:
+        return hit[1]
+    try:
+        from app.database import SessionLocal
+
+        with SessionLocal() as db:
+            clash = tenant_folder.clashes(db, tenant_id)
+    except Exception:
+        logger.exception("S3_RECORDING_CLASH_CHECK_FAILED tenant=%s", tenant_id)
+        return True
+    if clash:
+        logger.error("S3_TENANT_FOLDER_CLASH tenant=%s folder=%s recording goes to the whole-id folder", tenant_id, tenant_folder.folder_name(tenant_id))
+    _clash_cache[tenant_id] = (now, clash)
+    return clash
 
 def kb_document_object_key(document_id: uuid.UUID, filename: str, tenant_id: uuid.UUID | None = None) -> str:
     """The deterministic S3 key a given KB document is stored at — same "derive, don't track a
@@ -87,13 +135,17 @@ def ensure_tenant_folders(tenant_id: uuid.UUID) -> None:
 
 
 def delete_tenant_folder(tenant_id: uuid.UUID) -> int:
-    """PLATFORM bucket only. Deletes everything under `voiceai-kb-documents/tenant_<last 6>/`: documents, orphans whose database row is
-    gone, the folder markers. Also sweeps `tenant_<last 6>/` at the top of the bucket, where commit c629af8 wrote files for a short time.
+    """PLATFORM bucket only. Deletes everything under `voiceai-kb-documents/tenant_<last 6>/files/` and `/images/`: documents, orphans whose
+    database row is gone, the folder markers. Call recordings in the company folder itself are kept. Also sweeps `tenant_<last 6>/` at the top of the bucket, where commit c629af8 wrote files for a short time.
     Raises on any failure (the move to the company's own accounts must say so). The caller has checked that no other company shares the
     folder name (tenant_folder.assert_unique). Returns how many objects were deleted."""
     client, bucket = _client(), settings.s3_bucket
     deleted = 0
-    for folder in (tenant_folder.kb_folder(tenant_id), tenant_folder.legacy_root_folder(tenant_id)):
+    # Only the Knowledge Base subfolders. Call recordings sit directly in `tenant_<last 6>/<call id>.mp3` and are NOT swept: the calls
+    # stay, so their audio stays.
+    kb = tenant_folder.kb_folder(tenant_id)
+    legacy = tenant_folder.legacy_root_folder(tenant_id)
+    for folder in (f"{kb}/{tenant_folder.FILES}", f"{kb}/{tenant_folder.IMAGES}", legacy):
         prefix = f"{folder}/"
         for page in client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
             keys = [{"Key": item["Key"]} for item in page.get("Contents", [])]
@@ -243,7 +295,22 @@ def delete_ticket_object(object_key: str) -> None:
         logger.exception("S3_TICKET_ATTACHMENT_DELETE_FAILED key=%s", object_key)
 
 
-def presigned_recording_url(object_key: str, *, download_filename: str | None = None) -> str | None:
+def _recording_client_and_bucket(storage: str, tenant_id: uuid.UUID | None):
+    """(client, bucket) for the bucket that holds a call's recording, or None when it cannot be used (platform S3 not configured, or the
+    company's own storage is gone or unreadable). A "custom" recording is NEVER read from the platform bucket."""
+    if storage == "custom":
+        own = tenant_storage.get_custom_storage(tenant_id)
+        if own is None:
+            return None
+        return tenant_storage._s3_client(own), own.s3_bucket
+    if not is_configured():
+        return None
+    return _client(), settings.s3_bucket
+
+
+def presigned_recording_url(
+    object_key: str, *, download_filename: str | None = None, storage: str = "platform", tenant_id: uuid.UUID | None = None
+) -> str | None:
     """For genuinely external consumers only (the public /api/v1 API, webhook deliveries) — this
     app's own frontend uses stream_recording() instead (see this module's own docstring). Returns
     None (not a raised exception) on any failure — a missing/misconfigured bucket, or an object
@@ -252,19 +319,21 @@ def presigned_recording_url(object_key: str, *, download_filename: str | None = 
 
     download_filename, when given, asks S3 to echo back a Content-Disposition: attachment header
     naming this file, for a consumer that saves it directly rather than just streaming/playing it."""
-    if not is_configured():
-        return None
     try:
-        params: dict[str, str] = {"Bucket": settings.s3_bucket, "Key": object_key}
+        target = _recording_client_and_bucket(storage, tenant_id)
+        if target is None:
+            return None
+        client, bucket = target
+        params: dict[str, str] = {"Bucket": bucket, "Key": object_key}
         if download_filename:
             params["ResponseContentDisposition"] = f'attachment; filename="{download_filename}"'
-        return _client().generate_presigned_url("get_object", Params=params, ExpiresIn=_PRESIGNED_URL_EXPIRY_SECONDS)
+        return client.generate_presigned_url("get_object", Params=params, ExpiresIn=_PRESIGNED_URL_EXPIRY_SECONDS)
     except Exception:
         logger.exception("S3_PRESIGN_FAILED key=%s", object_key)
         return None
 
 
-def stream_recording(object_key: str):
+def stream_recording(object_key: str, storage: str = "platform", tenant_id: uuid.UUID | None = None):
     """Streams a call recording straight from S3 through this backend, instead of ever handing the
     browser an S3 URL — even a short-lived presigned one (presigned_recording_url above). Real
     security decision (2026-11-24): the browser never gets a direct line to the bucket, at the cost
@@ -276,10 +345,12 @@ def stream_recording(object_key: str):
 
     Returns (body, content_length, content_type): `body` is boto3's StreamingBody, a real
     streaming iterator (`.iter_chunks()`) — never the whole file read into memory first."""
-    if not is_configured():
-        return None
     try:
-        obj = _client().get_object(Bucket=settings.s3_bucket, Key=object_key)
+        target = _recording_client_and_bucket(storage, tenant_id)
+        if target is None:
+            return None
+        client, bucket = target
+        obj = client.get_object(Bucket=bucket, Key=object_key)
         return obj["Body"], obj.get("ContentLength"), obj.get("ContentType") or "audio/mpeg"
     except Exception:
         logger.exception("S3_RECORDING_STREAM_FAILED key=%s", object_key)
@@ -348,3 +419,37 @@ def delete_prefix(prefix: str) -> int:
         if not page.get("IsTruncated"):
             return removed
         token = page.get("NextContinuationToken")
+
+
+def delete_platform_recordings(keys: list[str], client=None) -> tuple[set[str], dict[str, str]]:
+    """Deletes call recordings from OUR bucket with as few requests as possible (S3 takes up to 1000 keys in one delete_objects call).
+    Used by the data retention job (app/services/call_retention.py). Never raises.
+
+    Returns (done, failed): `done` holds every key S3 confirmed deleted. S3 also confirms a key that was already gone, and that counts
+    as done. `failed` maps a key to the reason (an S3 error code, or a short text when the whole request failed). A key in `failed` is
+    still in the bucket as far as we know: the caller keeps its pointer and tries again at the next run. When the platform bucket is
+    not configured, every key fails: nothing is deleted on a guess."""
+    unique = list(dict.fromkeys(k for k in keys if k))
+    if not unique:
+        return set(), {}
+    if client is None:
+        if not is_configured():
+            return set(), {k: "platform_s3_not_configured" for k in unique}
+        client = _client()
+    done: set[str] = set()
+    failed: dict[str, str] = {}
+    for start in range(0, len(unique), 1000):
+        chunk = unique[start : start + 1000]
+        try:
+            response = client.delete_objects(Bucket=settings.s3_bucket, Delete={"Objects": [{"Key": k} for k in chunk], "Quiet": False})
+        except Exception as exc:
+            logger.error("S3_RECORDING_BATCH_DELETE_FAILED keys=%d error=%s", len(chunk), type(exc).__name__)
+            failed.update({k: type(exc).__name__ for k in chunk})
+            continue
+        errors = {e.get("Key"): str(e.get("Code") or "error") for e in response.get("Errors") or []}
+        for key in chunk:
+            if key in errors:
+                failed[key] = errors[key]
+            else:
+                done.add(key)
+    return done, failed

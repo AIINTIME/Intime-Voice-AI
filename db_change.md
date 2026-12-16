@@ -701,3 +701,27 @@ Verified live (not only in pytest): logged into `voice_ai_db_develop` as an Admi
 Deploy. Apply the three migrations before the code runs on a database with any existing contact: `contact_purge.purge_contact_with_trail` nulls `calls.contact_id`/`scheduled_calls.contact_id` itself and that fails while those columns have no `ON DELETE SET NULL`/are still `NOT NULL` on `contact_audit_logs`. `recycle_bin_settings` missing is handled without a 500 (`recycle_bin.enabled()` fails open to "on"), but the new Settings page and the Telephony/Contacts bin panels need their columns to exist.
 
 Rollback: `alembic downgrade -1` three times. The contact FK downgrade (`f3c6b8a1d947`) FAILS if any contact has already been deleted for good while a call, scheduled call or audit log row was left with an empty link — fix those rows first, same condition as section 33's agent rollback. The phone number and recycle-bin-settings downgrades have no such condition: a number currently in its Recycle bin becomes an ordinary active number again, and the settings table is simply dropped (every tenant reverts to "on" for everything, which is also the implicit default when the table doesn't exist).
+
+## 36. calls.recording_storage: which bucket holds a call's recording (migration `h8c4e0f2d691`, from dev-parna)
+
+Status: APPLIED to `voice_ai_db_develop` on 2026-12-15 (checked afterwards: version `h8c4e0f2d691`, column NOT NULL default `'platform'`, check present, 8,207 rows `platform`); not applied anywhere else. Revises `a8d2f6c4e193`.
+
+Usage. A company on "Use Your Own Services" has its call recordings saved in its own S3 bucket; a company on Managed Services (or with no choice) keeps them in the platform bucket. `calls.recording_url` holds only the object key, so this column says which bucket that key is in. Call History playback, the public API and webhook recording links read the column.
+
+What changes: one new column, `calls.recording_storage` (text, NOT NULL, default `'platform'`), with check `ck_calls_recording_storage` (`'platform'` or `'custom'`). Every existing row becomes `'platform'` (true: all recordings so far are in the platform bucket; 8,207 rows on develop). A fixed default on a NOT NULL column does not rewrite the table on Postgres 11 and later.
+
+Deploy. Apply the migration before the code runs on a database: the voice worker writes the column when a call ends.
+
+Rollback: `alembic downgrade -1` drops the check and the column. It loses only the record of which calls were saved in a company's own bucket; no recording file is touched.
+
+## 37. calls: partial index for the data retention job (migration `k5a9c1e3b748`, from dev-parna)
+
+Status: built, NOT applied anywhere. Revises `k1f7b3c5d924` (the Super Admin's `users.role` test_admin migration, on their `sa_tenant_data_retention` chain `i9d5f1a3e702`, `j0e6a2b4c813`); the develop database is at `k1f7b3c5d924` on 2026-12-16. Apply only when approved.
+
+Usage. The data retention job (`app/services/call_retention.py`, section 3.98 of PRD.md) runs every hour and looks for calls that are past their company's retention days and still hold real data. This index lists only those calls, so a run reads only the pending calls instead of every call ever made. It is optional: the job works without it, only slower as `calls` grows.
+
+What changes: one partial index, `ix_calls_retention_pending` on `calls (started_at)` where the call still has a real transcript (not the text `deleted_under<days>days_rule`) or a recording in our bucket (`recording_storage = 'platform'`) whose `recording_url` is not that text yet. No table, column or data is added or changed. A call leaves the index when the job cleans it. The WHERE text equals `PENDING_SQL` in `call_retention.py` (a unit test checks it).
+
+Build note. `CREATE INDEX` without CONCURRENTLY blocks writes to `calls` while it builds (milliseconds at about 8,000 rows). On a much larger table build it CONCURRENTLY by hand first; the migration uses IF NOT EXISTS.
+
+Rollback: `alembic downgrade -1` drops the index. Nothing else changes.

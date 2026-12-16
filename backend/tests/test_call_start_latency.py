@@ -396,7 +396,7 @@ async def test_a_failing_on_started_never_stops_the_greeting():
 
 
 # --- the real entrypoint, in both modes, with every outside call mocked ---
-async def _run_entrypoint(monkeypatch, parallel: bool):
+async def _run_entrypoint(monkeypatch, parallel: bool, destination=("platform", None)):
     monkeypatch.setattr(settings, "call_start_parallel_enabled", parallel)
     monkeypatch.setattr(settings, "recording_start_max_wait_s", 0.5)
     order: list[str] = []
@@ -432,8 +432,11 @@ async def _run_entrypoint(monkeypatch, parallel: bool):
         order.append("greeting_prep")
         return None, 0.0
 
-    async def start_recording(room_name, cid):
+    async def start_recording(room_name, cid, key=None, own=None):
         order.append("recording_start")
+        seen["rec_key_given"] = key
+        seen["rec_own_given"] = own
+        seen["rec_started"] = True
         await asyncio.sleep(0)
         return "egress-1"
 
@@ -460,7 +463,7 @@ async def _run_entrypoint(monkeypatch, parallel: bool):
         worker, "start_call_recording", start_recording
     ), patch.object(worker, "stop_call_recording", stop), patch.object(
         worker, "s3_recording_object_key", return_value="rec/key.mp3"
-    ), patch.object(worker, "build_background_audio", return_value=None), patch.object(
+    ), patch.object(worker, "s3_recording_destination", side_effect=destination if isinstance(destination, Exception) else None, return_value=None if isinstance(destination, Exception) else destination), patch.object(worker, "build_background_audio", return_value=None), patch.object(
         worker, "record_conversation_transcript"
     ), patch.object(worker, "speak_protected_greeting", speak), patch.object(
         worker, "watch_caller_silence", silence_watch
@@ -478,6 +481,24 @@ async def test_entrypoint_serial_mode_keeps_the_original_order(monkeypatch):
     assert len(seen["kb_args"]) == 1  # its own short-lived session, exactly as before
     stop.assert_awaited_once_with("egress-1", call_id)
     assert finalize.call_args.kwargs["recording_object_key"] == "rec/key.mp3"
+    assert seen["rec_key_given"] == "rec/key.mp3"  # the egress writes to the very key stored on the call row
+
+
+async def test_entrypoint_on_custom_storage_records_to_the_companys_bucket_and_marks_the_call(monkeypatch):
+    own = MagicMock(name="own_storage")
+    order, seen, call_id, db, finalize, stop = await _run_entrypoint(monkeypatch, parallel=False, destination=("custom", own))
+    assert seen["rec_own_given"] is own  # the egress is told to upload with the company's own AWS keys
+    assert finalize.call_args.kwargs["recording_storage"] == "custom"
+    assert finalize.call_args.kwargs["recording_object_key"] == "rec/key.mp3"
+
+
+async def test_entrypoint_records_nothing_when_the_companys_own_storage_cannot_be_read_and_never_falls_back(monkeypatch):
+    order, seen, call_id, db, finalize, stop = await _run_entrypoint(
+        monkeypatch, parallel=False, destination=RuntimeError("own storage unreadable")
+    )
+    assert "rec_started" not in seen  # no egress at all: not to the company's bucket, not to ours
+    assert finalize.call_args.kwargs["recording_object_key"] is None
+    assert "speak" in order  # the call itself goes on
 
 
 async def test_entrypoint_parallel_mode_reorders_but_keeps_recording_and_the_kb_lookup_correct(monkeypatch, caplog):

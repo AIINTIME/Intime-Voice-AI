@@ -324,7 +324,9 @@ def test_the_migration_is_the_single_head_after_the_support_merge():
     # recycle bin, then leads (CRM cards) and automatic follow-up, then the soft delete of tools (deleted_at, removed_at), then the
     # consents table (renamed from user_consents, with tenant_id and the retention choice), then agent config limits widened,
     # then the per-kind Recycle Bin setting, then a deleted contact keeping its call history, then phone_numbers.deleted_at.
-    assert scripts.get_heads() == ["a8d2f6c4e193"]  # phone_numbers.deleted_at, the chain's current tip
+    assert scripts.get_heads() == ["k5a9c1e3b748"]  # calls partial index for the data retention job, the chain's current tip
+    assert scripts.get_revision("k5a9c1e3b748").down_revision == "k1f7b3c5d924"  # users.role test_admin (Super Admin), on sa_tenant_data_retention
+    assert scripts.get_revision("h8c4e0f2d691").down_revision == "a8d2f6c4e193"  # calls.recording_storage on phone_numbers.deleted_at
     assert scripts.get_revision("a8d2f6c4e193").down_revision == "f3c6b8a1d947"  # a deleted contact keeps its call/scheduled-call history
     assert scripts.get_revision("f3c6b8a1d947").down_revision == "e2a7c4f9b315"  # recycle_bin_settings
     assert scripts.get_revision("e2a7c4f9b315").down_revision == "g7b3d9e1c580"  # agent config limits widened (50 agents, 50 versions defaults)

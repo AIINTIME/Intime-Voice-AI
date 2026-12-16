@@ -42,6 +42,9 @@ celery_app.conf.update(
     # nothing reads.
     task_ignore_result=True,
     broker_connection_retry_on_startup=True,
+    # Only the data retention task has its own queue. Every other task stays on the default queue, so nothing existing is rerouted.
+    # The worker listens to both (docker-compose.yml: -Q celery,maintenance).
+    task_routes={"retention.cleanup_expired_records": {"queue": "maintenance"}},
     beat_schedule={
         # Matches app/services/scheduler.py's old POLL_INTERVAL_SECONDS.
         "place-due-scheduled-calls": {
@@ -73,6 +76,14 @@ celery_app.conf.update(
         "check-vobiz-phone-lapses": {
             "task": "app.tasks.check_vobiz_phone_lapses",
             "schedule": 900.0,
+        },
+        # Data retention: cleans calls older than each company's retention days. Does nothing unless RETENTION_ENABLED=true, and only
+        # counts while RETENTION_DRY_RUN=true (app/services/call_retention.py). A message not picked up within one interval expires, so
+        # stale runs never pile up behind a busy worker.
+        "retention-cleanup-expired-records": {
+            "task": "retention.cleanup_expired_records",
+            "schedule": float(max(1, settings.retention_interval_minutes) * 60),
+            "options": {"queue": "maintenance", "expires": float(max(1, settings.retention_interval_minutes) * 60)},
         },
     },
 )

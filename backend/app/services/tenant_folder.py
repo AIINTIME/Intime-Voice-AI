@@ -2,6 +2,7 @@
 
     voiceai-kb-documents/tenant_<last 6 characters of the company id>/files/<document id>_<file name>
     voiceai-kb-documents/tenant_<last 6 characters of the company id>/images/        (kept ready for images; nothing writes there yet)
+    voiceai-kb-documents/tenant_<last 6 characters of the company id>/<call id>.mp3   (the call recording, platform bucket only; the sweep never touches it)
 
 The same layout is used in the platform bucket and in a company's own. S3 has no real folders: they appear when the first file is saved
 under the path, so nothing has to exist beforehand, not even `voiceai-kb-documents/` itself.
