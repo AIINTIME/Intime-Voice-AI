@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { TopBar } from "@/components/layout/top-bar";
 import { useT } from "@/lib/i18n/language-provider";
 import { useAccess } from "@/lib/auth/use-access";
+import { useShowTestAdminLocked } from "@/lib/auth/test-admin-gate";
 
 // `sub` is the sub-page an Admin gives access to; a tab is shown only to someone who may open it.
 const allTabs = [
@@ -19,7 +20,8 @@ const allTabs = [
 export function AgentStudioSubTabs() {
   const t = useT();
   const pathname = usePathname();
-  const { canView } = useAccess();
+  const { canView, isLocked } = useAccess();
+  const showLocked = useShowTestAdminLocked();
   const subTabs = allTabs.filter((tab) => canView(tab.sub));
   const activeIdx = subTabs.findIndex((tab) => pathname?.startsWith(tab.href));
   const activeHref = activeIdx === -1 ? subTabs[0]?.href : subTabs[activeIdx].href;
@@ -39,6 +41,12 @@ export function AgentStudioSubTabs() {
             key={tab.href}
             href={tab.href}
             aria-current={active ? "page" : undefined}
+            onClick={(e) => {
+              if (isLocked(tab.sub)) {
+                e.preventDefault();
+                showLocked();
+              }
+            }}
             className={cn(
               "flex h-10 shrink-0 items-center justify-center whitespace-nowrap sm:shrink rounded-xl border px-4 max-sm:px-3.5 text-[13.5px] transition-all duration-200 ease-soft",
               active

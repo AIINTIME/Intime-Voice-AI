@@ -24,7 +24,7 @@ export interface AuthUser {
   email: string;
   name: string;
   avatarUrl: string | null;
-  /** "admin" | "user" */
+  /** "admin" | "user" | "test_admin" (a restricted demo account, set up outside this app — see lib/auth/roles.ts) */
   role: string;
   /** "Admin" | "User" */
   roleLabel: string;

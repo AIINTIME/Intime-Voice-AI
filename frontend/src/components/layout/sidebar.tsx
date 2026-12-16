@@ -8,7 +8,8 @@ import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import { findActiveNavItem, navSections } from "@/config/nav";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth/auth-context";
-import { canOpenPath, pageHome } from "@/lib/auth/roles";
+import { canOpenPath, isLockedForTestAdmin, pageHome } from "@/lib/auth/roles";
+import { useShowTestAdminLocked } from "@/lib/auth/test-admin-gate";
 import { pageForPath } from "@/lib/auth/pages";
 import { useT } from "@/lib/i18n/language-provider";
 import { useIsDesktop, useMobileNav } from "@/components/layout/mobile-nav";
@@ -45,6 +46,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const t = useT();
   const { user } = useAuth();
+  const showLocked = useShowTestAdminLocked();
   const [collapsedPref, setCollapsed] = useState(false);
   const isDesktop = useIsDesktop();
   const { open: drawerOpen, setOpen: setDrawerOpen } = useMobileNav();
@@ -70,7 +72,8 @@ export function Sidebar() {
   const isActive = (href: string) => href === activeHref;
 
   // Only the pages this person may open (an Admin: all of them), each linking to the first of its sub-pages they may open.
-  // The server enforces it too; this just hides the rest.
+  // The server enforces it too; this just hides the rest. A test_admin account is not special-cased here: every item it
+  // would otherwise see stays in the menu (`locked` below decides whether clicking it navigates or pops up instead).
   const visibleSections = useMemo(
     () =>
       navSections
@@ -80,7 +83,8 @@ export function Sidebar() {
             const navHref = "href" in item ? item.href : item.children[0].href;
             const page = pageForPath(navHref);
             const target = page ? pageHome(user, page) : canOpenPath(user, navHref) ? navHref : null;
-            return target ? [{ item, navHref, target }] : [];
+            const locked = isLockedForTestAdmin(user, page);
+            return target ? [{ item, navHref, target, locked }] : [];
           }),
         }))
         .filter((group) => group.items.length > 0),
@@ -180,7 +184,7 @@ export function Sidebar() {
             )}
             {collapsed && <hr className="mx-2 my-1.5 border-0 border-t border-accent-violet-500/15 first:hidden" />}
             <ul className="flex flex-col gap-0.5">
-              {group.items.map(({ item, navHref, target }) => {
+              {group.items.map(({ item, navHref, target, locked }) => {
                 const active = isActive(navHref);
                 const Icon = item.icon;
                 return (
@@ -191,7 +195,14 @@ export function Sidebar() {
                       aria-label={navLabel(item.label)}
                       aria-current={active ? "page" : undefined}
                       className={cn("nav-item", collapsed && "justify-center !px-0 !py-[11px]", active && "is-active")}
-                      onClick={() => setDrawerOpen(false)}
+                      onClick={(e) => {
+                        if (locked) {
+                          e.preventDefault();
+                          showLocked();
+                          return;
+                        }
+                        setDrawerOpen(false);
+                      }}
                     >
                       <Icon size={19} strokeWidth={1.9} className={cn(active && "text-accent-violet-500")} />
                       {!collapsed && <span className="flex-1 truncate">{navLabel(item.label)}</span>}
