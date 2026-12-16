@@ -20,9 +20,11 @@ const allTabs = [
 export function AgentStudioSubTabs() {
   const t = useT();
   const pathname = usePathname();
-  const { canView, isLocked } = useAccess();
+  const { canView, isLocked, isTestAdmin } = useAccess();
   const showLocked = useShowTestAdminLocked();
-  const subTabs = allTabs.filter((tab) => canView(tab.sub));
+  // A test_admin account always sees all four tabs: the role fixes what opens (`isLocked` below), not whatever
+  // per-user access record the backend happens to have on file for this account.
+  const subTabs = isTestAdmin ? allTabs : allTabs.filter((tab) => canView(tab.sub));
   const activeIdx = subTabs.findIndex((tab) => pathname?.startsWith(tab.href));
   const activeHref = activeIdx === -1 ? subTabs[0]?.href : subTabs[activeIdx].href;
 

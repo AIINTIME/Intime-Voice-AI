@@ -8,9 +8,9 @@ import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import { findActiveNavItem, navSections } from "@/config/nav";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth/auth-context";
-import { canOpenPath, isLockedForTestAdmin, pageHome } from "@/lib/auth/roles";
+import { canOpenPath, isPathLockedForTestAdmin, isTestAdmin, pageHome } from "@/lib/auth/roles";
 import { useShowTestAdminLocked } from "@/lib/auth/test-admin-gate";
-import { pageForPath } from "@/lib/auth/pages";
+import { pageDefaultHome, pageForPath } from "@/lib/auth/pages";
 import { useT } from "@/lib/i18n/language-provider";
 import { useIsDesktop, useMobileNav } from "@/components/layout/mobile-nav";
 import { useSidebarCollapseRequested } from "@/components/layout/sidebar-collapse";
@@ -72,8 +72,14 @@ export function Sidebar() {
   const isActive = (href: string) => href === activeHref;
 
   // Only the pages this person may open (an Admin: all of them), each linking to the first of its sub-pages they may open.
-  // The server enforces it too; this just hides the rest. A test_admin account is not special-cased here: every item it
-  // would otherwise see stays in the menu (`locked` below decides whether clicking it navigates or pops up instead).
+  // The server enforces it too; this just hides the rest.
+  //
+  // A test_admin account skips that access check entirely: its menu is fixed by the role (five pages open, everything
+  // else locked), not by whatever per-user access record the backend happens to have on file for this account — if that
+  // record were missing or incomplete (as it was for Dashboard on a real test account), the page must still show up and
+  // still work, not quietly disappear. `pageDefaultHome` is the route with no access check; `locked` decides whether
+  // clicking it navigates or pops up instead.
+  const testAdmin = isTestAdmin(user);
   const visibleSections = useMemo(
     () =>
       navSections
@@ -82,8 +88,11 @@ export function Sidebar() {
           items: group.items.flatMap((item) => {
             const navHref = "href" in item ? item.href : item.children[0].href;
             const page = pageForPath(navHref);
-            const target = page ? pageHome(user, page) : canOpenPath(user, navHref) ? navHref : null;
-            const locked = isLockedForTestAdmin(user, page);
+            const target =
+              page && testAdmin ? pageDefaultHome(page) : page ? pageHome(user, page) : canOpenPath(user, navHref) ? navHref : null;
+            // Path-based, not page-key-based: catches a page with no PageKey too (e.g. Usage), which a key lookup
+            // would never see.
+            const locked = isPathLockedForTestAdmin(user, navHref);
             return target ? [{ item, navHref, target, locked }] : [];
           }),
         }))
