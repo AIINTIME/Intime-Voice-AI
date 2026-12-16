@@ -633,3 +633,19 @@ button[class*="shadow-neu-raised"]:active,
 a[class*="shadow-neu-raised"]:active {
   box-shadow: inset 0 2px 6px rgba(41, 123, 85, 0.14) !important;
 }
+
+/* Settings tabs: the highlight glides to the chosen tab and the new panel eases in. */
+.settings-tab-pill {
+  transition: left 0.38s cubic-bezier(0.22, 1, 0.36, 1), width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.settings-tab-panel {
+  animation: settings-tab-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes settings-tab-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-tab-pill { transition: none; }
+  .settings-tab-panel { animation: none; }
+}

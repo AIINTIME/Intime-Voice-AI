@@ -1,17 +1,112 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import {
+  Ban,
+  BarChart3,
+  Bell,
+  BookOpen,
+  Bot,
+  Brain,
+  Building2,
+  CalendarClock,
+  CreditCard,
+  Cpu,
+  Download,
+  Hash,
+  LayoutTemplate,
+  ListChecks,
+  MessageSquare,
+  Palette,
+  PhoneCall,
+  Plug,
+  Shield,
+  SquarePen,
+  UserRound,
+  Wrench,
+  ClipboardList,
+  ChevronDown,
+  ChevronRight,
+  ClipboardCheck,
+  Clock,
+  Code2,
+  Eye,
+  FileText,
+  FlaskConical,
+  Headphones,
+  Layers,
+  LayoutGrid,
+  Megaphone,
+  Pencil,
+  Phone,
+  Puzzle,
+  Settings,
+  Target,
+  User,
+  type LucideIcon,
+} from "lucide-react";
 import type { AccessCatalogue, AccessMap, CataloguePage } from "@/features/settings/api/users";
 import { cn } from "@/lib/utils";
 
 type Choice = "none" | "view" | "edit";
 
-const CHOICES: { value: Choice; label: string }[] = [
-  { value: "none", label: "No access" },
-  { value: "view", label: "View" },
-  { value: "edit", label: "Edit" },
+const CHOICES: { value: Choice; label: string; icon: LucideIcon }[] = [
+  { value: "none", label: "No access", icon: Ban },
+  { value: "view", label: "View", icon: Eye },
+  { value: "edit", label: "Edit", icon: Pencil },
 ];
+
+/** The look of each page in the rich list: an icon on a coloured tile. A page that is not listed here gets a plain document icon. */
+const PAGE_LOOK: Record<string, { icon: LucideIcon; tile: string }> = {
+  dashboard: { icon: LayoutGrid, tile: "bg-[#dcf6e8] text-[#0b9b5e]" },
+  agent_studio: { icon: Layers, tile: "bg-[#e6e3fb] text-[#5b49c9]" },
+  second_brain: { icon: Brain, tile: "bg-[#dfeafc] text-[#2f63c8]" },
+  telephony: { icon: Phone, tile: "bg-[#d9f3f0] text-[#0b8f86]" },
+  call_history: { icon: Clock, tile: "bg-[#e3e6fb] text-[#4553c8]" },
+  contacts: { icon: User, tile: "bg-[#dcf6ec] text-[#0b9b7a]" },
+  outbound_campaigns: { icon: Megaphone, tile: "bg-[#dcebfd] text-[#2563c9]" },
+  campaign_results: { icon: BarChart3, tile: "bg-[#fde4e1] text-[#d4493b]" },
+  campaign_management: { icon: Target, tile: "bg-[#e9e3fb] text-[#6a3fc7]" },
+  simulation: { icon: FlaskConical, tile: "bg-[#dcebfd] text-[#2563c9]" },
+  evaluations: { icon: ClipboardCheck, tile: "bg-[#dcf6e8] text-[#0b9b5e]" },
+  integrations: { icon: Puzzle, tile: "bg-[#e6e3fb] text-[#5b49c9]" },
+  developers: { icon: Code2, tile: "bg-[#e3e6fb] text-[#4553c8]" },
+  customer_support: { icon: Headphones, tile: "bg-[#dcf6ec] text-[#0b9b7a]" },
+  settings: { icon: Settings, tile: "bg-[#fde4e1] text-[#d4493b]" },
+};
+/** The icon of a sub-page. The tint cycles by position, so neighbours differ. A sub-page not listed here gets a plain document icon. */
+const SUB_ICON: Record<string, LucideIcon> = {
+  "agent_studio.agents": Bot,
+  "agent_studio.tools": Wrench,
+  "agent_studio.knowledge_base": BookOpen,
+  "agent_studio.regression_tests": ListChecks,
+  "second_brain.telephone_gpt": MessageSquare,
+  "second_brain.prompt_builder": SquarePen,
+  "second_brain.persona_builder": UserRound,
+  "second_brain.template_builders": LayoutTemplate,
+  "telephony.phone_numbers": Hash,
+  "telephony.agent_mapping": Layers,
+  "call_history.calls": PhoneCall,
+  "call_history.bulk_and_scheduled": CalendarClock,
+  "call_history.export": Download,
+  "evaluations.evaluators": ClipboardCheck,
+  "evaluations.results": BarChart3,
+  "settings.organization": Building2,
+  "settings.security": Shield,
+  "settings.data_compliance": ClipboardList,
+  "settings.notifications": Bell,
+  "settings.personalization": Palette,
+  "settings.model_ai": Cpu,
+  "settings.connectors_plugins": Plug,
+  "settings.billing_usage": CreditCard,
+};
+const SUB_TINTS = [
+  "bg-[#dcebfd] text-[#2563c9]",
+  "bg-[#d4f3f0] text-[#0b8f86]",
+  "bg-[#e6e3fb] text-[#5b49c9]",
+  "bg-[#dcf6e8] text-[#0b9b5e]",
+];
+const FALLBACK_LOOK = { icon: FileText, tile: "bg-[#e8efe9] text-[#4c6a5a]" };
 
 /** What the company has on a page or sub-page: "view", "edit", null (not enabled) or undefined (an older backend: everything). */
 type Company = "view" | "edit" | null | undefined;
@@ -32,6 +127,7 @@ function Segmented({
   onChange,
   label,
   company,
+  rich,
 }: {
   /** null = the sub-pages differ (only for a page with several). */
   value: Choice | null;
@@ -39,11 +135,23 @@ function Segmented({
   label: string;
   /** What the company has: choices above it are not shown. */
   company?: Company;
+  /** The pill look with icons, used in the Manage Access panel. */
+  rich?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex shrink-0 overflow-hidden rounded-lg bg-base shadow-neu-pressed max-sm:flex max-sm:w-full">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={cn(
+        "inline-flex shrink-0 max-sm:flex max-sm:w-full",
+        rich
+          ? "items-center rounded-full bg-white p-0.5 shadow-[0_1px_3px_rgba(16,94,60,0.16)] ring-1 ring-[#e0eee6]"
+          : "overflow-hidden rounded-lg bg-base shadow-neu-pressed",
+      )}
+    >
       {CHOICES.filter((c) => !pastCompany(c.value, company)).map((c) => {
         const on = value === c.value;
+        const Icon = c.icon;
         return (
           <button
             key={c.value}
@@ -52,10 +160,25 @@ function Segmented({
             aria-checked={on}
             onClick={() => onChange(c.value)}
             className={cn(
-              "px-2.5 py-1 text-xs font-medium transition-colors max-sm:flex-1 max-sm:py-2.5 max-sm:text-sm",
-              on ? (c.value === "none" ? "bg-ink/10 text-ink" : "bg-gradient-settings text-white shadow-neu-raised-sm") : "text-ink-muted hover:text-ink",
+              rich
+                ? "inline-flex items-center justify-center gap-1 rounded-full px-2.5 py-1 text-xs transition-all duration-200 max-sm:flex-1 max-sm:py-2.5 max-sm:text-sm"
+                : "px-2.5 py-1 text-xs font-medium transition-colors max-sm:flex-1 max-sm:py-2.5 max-sm:text-sm",
+              rich
+                ? on
+                  ? c.value === "none"
+                    ? "bg-[#dfe5ea] font-semibold text-ink shadow-inner"
+                    : "bg-gradient-to-r from-[#0f9d68] to-[#12b57a] font-semibold text-white shadow-[0_3px_8px_rgba(10,140,95,0.35)]"
+                  : c.value === "none"
+                    ? "bg-[#fdeded] font-medium text-[#c0392b] hover:bg-[#fbe0e0]"
+                    : "font-medium text-ink-muted hover:text-ink"
+                : on
+                  ? c.value === "none"
+                    ? "bg-ink/10 text-ink"
+                    : "bg-gradient-settings text-white shadow-neu-raised-sm"
+                  : "text-ink-muted hover:text-ink",
             )}
           >
+            {rich && <Icon size={13} aria-hidden="true" />}
             {c.label}
           </button>
         );
@@ -75,10 +198,53 @@ function withLevel(value: AccessMap, keys: string[], next: Choice): AccessMap {
   return out;
 }
 
-function PageRow({ page, value, onChange }: { page: CataloguePage; value: AccessMap; onChange: (next: AccessMap) => void }) {
-  // Only what the company has: a sub-page the platform has not switched on is not listed (the page then vanishes if none is left).
-  const subs = page.subPages.filter((s) => !s.adminOnly && s.companyLevel !== null);
-  const [open, setOpen] = useState(false);
+function SubTile({ subKey, index }: { subKey: string; index: number }) {
+  const Icon = SUB_ICON[subKey] ?? FileText;
+  return (
+    <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg", SUB_TINTS[index % SUB_TINTS.length])}>
+      <Icon size={15} aria-hidden="true" />
+    </span>
+  );
+}
+
+function PageTile({ pageKey, size = "lg" }: { pageKey: string; size?: "lg" | "sm" }) {
+  const look = PAGE_LOOK[pageKey] ?? FALLBACK_LOOK;
+  const Icon = look.icon;
+  return (
+    <span className={cn("flex shrink-0 items-center justify-center", look.tile, size === "lg" ? "h-9 w-9 rounded-xl" : "h-7 w-7 rounded-lg")}>
+      <Icon size={size === "lg" ? 17 : 14} aria-hidden="true" />
+    </span>
+  );
+}
+
+/** The sub-pages of a page that the list shows: only what the company has (a sub-page the platform has not switched on is not listed). */
+const shownSubs = (page: CataloguePage) => page.subPages.filter((s) => !s.adminOnly && s.companyLevel !== null);
+
+/** The pages that can be opened to show their sub-pages (the ones with more than one). Used by an "Expand all / Collapse all" control. */
+export function expandablePageKeys(catalogue: AccessCatalogue | null): string[] {
+  return (catalogue?.pages ?? []).filter((p) => !p.adminOnly && shownSubs(p).length > 1).map((p) => p.key);
+}
+
+function PageRow({
+  page,
+  value,
+  onChange,
+  rich,
+  open: openProp,
+  onToggle,
+}: {
+  page: CataloguePage;
+  value: AccessMap;
+  onChange: (next: AccessMap) => void;
+  rich?: boolean;
+  /** Set by a parent that controls which pages are open; without it the row remembers its own state. */
+  open?: boolean;
+  onToggle?: () => void;
+}) {
+  const subs = shownSubs(page);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const toggle = onToggle ?? (() => setOwnOpen((o) => !o));
   if (subs.length === 0) return null;
   const keys = subs.map((s) => s.key);
   const levels = new Set(keys.map((k) => levelOf(value, k)));
@@ -88,40 +254,59 @@ function PageRow({ page, value, onChange }: { page: CataloguePage; value: Access
   if (subs.length === 1) {
     const sub = subs[0];
     return (
-      <li className="flex items-center justify-between gap-3 py-1.5 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:py-2.5">
-        <span className="min-w-0 truncate text-sm text-ink">
-          {page.name}
-          {!sub.serverEnforced && <ScreenOnly />}
+      <li className={cn("flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-2", rich ? "px-2 py-2" : "py-1.5 max-sm:py-2.5")}>
+        <span className={cn("min-w-0 text-sm text-ink", rich ? "flex flex-wrap items-center gap-x-1 gap-y-0.5 pl-[22px] font-medium" : "truncate")}>
+          {rich && <PageTile pageKey={page.key} />}
+          <span className={cn(rich && "ml-1.5")}>{page.name}</span>
+          {!sub.serverEnforced && <ScreenOnly rich={rich} />}
         </span>
-        <Segmented value={levelOf(value, sub.key)} onChange={(next) => onChange(withLevel(value, keys, next))} label={page.name} company={sub.companyLevel} />
+        <Segmented value={levelOf(value, sub.key)} onChange={(next) => onChange(withLevel(value, keys, next))} label={page.name} company={sub.companyLevel} rich={rich} />
       </li>
     );
   }
 
   return (
-    <li className="py-1.5">
-      <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-2">
+    <li className={cn(rich ? cn("rounded-2xl transition-colors duration-200", open ? "bg-gradient-to-br from-[#e3f6ec] to-[#f1fbf6] ring-1 ring-[#cfeadb]" : "ring-1 ring-transparent") : "py-1.5")}>
+      <div className={cn("flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-2", rich && "px-2 py-2")}>
         <button
           type="button"
-          onClick={() => setOpen((o) => !o)}
+          onClick={toggle}
           aria-expanded={open}
-          className="flex min-w-0 items-center gap-1 text-left text-sm text-ink max-sm:min-h-10"
+          className={cn("flex min-w-0 items-center text-left text-sm text-ink max-sm:min-h-10", rich ? "gap-2 font-medium" : "gap-1")}
         >
           {open ? <ChevronDown size={14} className="shrink-0" /> : <ChevronRight size={14} className="shrink-0" />}
+          {rich && <PageTile pageKey={page.key} />}
           <span className="truncate">{page.name}</span>
-          {shared === null && <span className="ml-1 shrink-0 rounded bg-ink/10 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">Custom</span>}
+          {shared === null && (
+            <span className={cn("ml-1 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium", rich ? "rounded-full bg-[#ece4fb] px-2 font-semibold text-[#6a3fc7]" : "bg-ink/10 text-ink-muted")}>Custom</span>
+          )}
         </button>
-        <Segmented value={shared} onChange={(next) => onChange(withLevel(value, keys, next))} label={`${page.name}: all`} company={page.companyLevel} />
+        <Segmented value={shared} onChange={(next) => onChange(withLevel(value, keys, next))} label={`${page.name}: all`} company={page.companyLevel} rich={rich} />
       </div>
       {open && (
-        <ul className="ml-3 mt-1 flex flex-col gap-0.5 border-l border-ink/10 pl-3 sm:ml-5">
-          {subs.map((sub) => (
-            <li key={sub.key} className="flex items-center justify-between gap-3 py-1 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:py-2">
-              <span className="min-w-0 truncate text-sm text-ink-muted">
-                {sub.name}
-                {!sub.serverEnforced && <ScreenOnly />}
+        <ul className={cn(rich ? "mx-2 mb-2 flex flex-col rounded-xl bg-white/80 py-1 pr-1.5 ring-1 ring-[#dcefe3]" : "ml-3 mt-1 flex flex-col gap-0.5 border-l border-ink/10 pl-3 sm:ml-5")}>
+          {subs.map((sub, i) => (
+            <li key={sub.key} className={cn("flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-2", rich ? "relative py-1.5 pl-10 pr-1" : "py-1 max-sm:py-2")}>
+              {rich && (
+                <>
+                  {/* the tree line: one unbroken vertical line, a short straight branch into each row, a dot at the icon, and a rounded elbow on the last row */}
+                  {i < subs.length - 1 ? (
+                    <>
+                      <span className="pointer-events-none absolute inset-y-0 left-3.5 w-0.5 bg-[#7fcfae]" aria-hidden="true" />
+                      <span className="pointer-events-none absolute left-3.5 top-1/2 h-0.5 w-3.5 -translate-y-1/2 bg-[#7fcfae]" aria-hidden="true" />
+                    </>
+                  ) : (
+                    <span className="pointer-events-none absolute left-3.5 top-0 h-1/2 w-3.5 rounded-bl-lg border-b-2 border-l-2 border-[#7fcfae]" aria-hidden="true" />
+                  )}
+                  <span className="pointer-events-none absolute left-[26px] top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-[#12a46f]" aria-hidden="true" />
+                </>
+              )}
+              <span className={cn("min-w-0 text-sm", rich ? "flex flex-wrap items-center gap-x-1 gap-y-0.5 text-ink" : "truncate text-ink-muted")}>
+                {rich && <SubTile subKey={sub.key} index={i} />}
+                {rich ? <span className="ml-2">{sub.name}</span> : sub.name}
+                {!sub.serverEnforced && <ScreenOnly rich={rich} />}
               </span>
-              <Segmented value={levelOf(value, sub.key)} onChange={(next) => onChange(withLevel(value, [sub.key], next))} label={`${page.name}: ${sub.name}`} company={sub.companyLevel} />
+              <Segmented value={levelOf(value, sub.key)} onChange={(next) => onChange(withLevel(value, [sub.key], next))} label={`${page.name}: ${sub.name}`} company={sub.companyLevel} rich={rich} />
             </li>
           ))}
         </ul>
@@ -130,10 +315,10 @@ function PageRow({ page, value, onChange }: { page: CataloguePage; value: Access
   );
 }
 
-function ScreenOnly() {
+function ScreenOnly({ rich }: { rich?: boolean }) {
   return (
     <span
-      className="ml-1.5 rounded bg-ink/5 px-1.5 py-0.5 text-[10px] font-medium text-ink-muted"
+      className={cn("ml-1.5 shrink-0 text-[10px] font-medium", rich ? "rounded-full bg-[#e3eefd] px-2 py-0.5 text-[#2563c9]" : "rounded bg-ink/5 px-1.5 py-0.5 text-ink-muted")}
       title="This screen has no server data yet, so the choice only shows or hides it."
     >
       screen only
@@ -144,23 +329,38 @@ function ScreenOnly() {
 /** What an Admin can give a User: No access, View or Edit per page, and per sub-page inside the pages that have several.
  *  Choosing on a page sets all its sub-pages; a sub-page can then be changed on its own. Admin-only areas are not listed.
  *  The company is the ceiling: a page the platform has not switched on for it is not listed at all, and a page it has at View
- *  only offers No access and View (no Edit). */
+ *  only offers No access and View (no Edit). `rich` only changes the look (tiles, icons, pill choices); what it does is the same.
+ *  `openPages` and `onTogglePage` let a parent control which pages are open (for Expand all / Collapse all). */
 export function AccessTree({
   catalogue,
   value,
   onChange,
+  rich,
+  openPages,
+  onTogglePage,
 }: {
   catalogue: AccessCatalogue | null;
   value: AccessMap;
   onChange: (next: AccessMap) => void;
+  rich?: boolean;
+  openPages?: ReadonlySet<string>;
+  onTogglePage?: (key: string) => void;
 }) {
   if (!catalogue) return <p className="text-xs text-ink-muted">Loading...</p>;
   return (
-    <ul className="flex max-h-[26rem] flex-col divide-y divide-ink/5 overflow-y-auto pr-1 scrollbar-thin">
+    <ul className={cn("flex max-h-[26rem] flex-col overflow-y-auto pr-1 scrollbar-thin", rich ? "gap-1" : "divide-y divide-ink/5")}>
       {catalogue.pages
         .filter((p) => !p.adminOnly)
         .map((page) => (
-          <PageRow key={page.key} page={page} value={value} onChange={onChange} />
+          <PageRow
+            key={page.key}
+            page={page}
+            value={value}
+            onChange={onChange}
+            rich={rich}
+            open={openPages ? openPages.has(page.key) : undefined}
+            onToggle={onTogglePage ? () => onTogglePage(page.key) : undefined}
+          />
         ))}
     </ul>
   );
