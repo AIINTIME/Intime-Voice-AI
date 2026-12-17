@@ -9,6 +9,7 @@ in PROVIDERS.
 from app.config import settings
 from app.services.number_providers.avoxi import AvoxiProvider
 from app.services.number_providers.base import NumberProvider, NumberProviderError
+from app.services.number_providers.telnyx import TelnyxProvider
 from app.services.number_providers.twilio import TwilioProvider
 from app.services.number_providers.vobiz import VobizProvider
 
@@ -16,6 +17,7 @@ PROVIDERS: dict[str, type[NumberProvider]] = {
     VobizProvider.key: VobizProvider,
     TwilioProvider.key: TwilioProvider,
     AvoxiProvider.key: AvoxiProvider,
+    TelnyxProvider.key: TelnyxProvider,
 }
 
 

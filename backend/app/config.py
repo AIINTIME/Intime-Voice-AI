@@ -166,7 +166,7 @@ class Settings(BaseSettings):
     # --- "Buy Phone Numbers" (app/services/number_providers/) ---
     # Which carriers the Telephony page's "Buy Phone Numbers" pop-up searches and buys from: "all"
     # (default), a comma list ("vobiz,twilio"), or one key of number_providers.PROVIDERS
-    # ("vobiz" | "twilio" | "avoxi"). Carriers without credentials are shown as "not set up" and skipped.
+    # ("vobiz" | "twilio" | "avoxi" | "telnyx"). Carriers without credentials are shown as "not set up" and skipped.
     # This env value stands in for the Admin page's choice until that page exists.
     number_provider: str = "all"
     vobiz_auth_id: str | None = None
@@ -184,6 +184,11 @@ class Settings(BaseSettings):
     avoxi_api_token: str | None = None
     avoxi_contact_name: str | None = None
     avoxi_base_url: str = "https://genius.avoxi.com/api/v2"
+    # Telnyx (app/services/number_providers/telnyx.py): an API key (v2). Optional: the id of the Telnyx SIP connection
+    # whose destination is LiveKit's SIP endpoint; a bought number is pointed at it so inbound calls reach LiveKit.
+    # Calls from a Telnyx number go out through its own LiveKit outbound trunk (LIVEKIT_OUTBOUND_TRUNK_IDS={"telnyx": "ST_..."}).
+    telnyx_api_key: str | None = None
+    telnyx_connection_id: str | None = None
 
     # --- Active-call capacity (see backend/app/services/call_guard.py) ---
     # How many outbound calls can be active at once. Deliberately backend-only — not exposed to

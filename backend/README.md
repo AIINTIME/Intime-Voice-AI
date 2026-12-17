@@ -73,6 +73,15 @@ routing rule at your LiveKit SIP address. Some countries need documents (for exa
 address) before a number activates; the pop-up marks those numbers and the upload is done in the
 AVOXI account. The agent's number, not the country being called, decides which carrier a call uses.
 
+**Telnyx** (`NUMBER_PROVIDER=telnyx`) works the same way. Set `TELNYX_API_KEY` (a v2 API key). In Telnyx,
+create a SIP connection whose destination is your LiveKit SIP address and put its id in
+`TELNYX_CONNECTION_ID`; each bought number is then pointed at it (and numbers bought earlier are
+pointed at it when mapped for inbound). For outbound, create a Telnyx SIP connection with credentials
+(termination host `sip.telnyx.com`), create a LiveKit outbound trunk against it, and add it as
+`"telnyx":"ST_xxxxxxxx"` in `LIVEKIT_OUTBOUND_TRUNK_IDS`. The adapter has not been run against a live
+Telnyx account yet: check one search and one purchase on a test account first. Some countries need an
+address or identity on file before a number activates; that is done in the Telnyx account.
+
 This is a **one-time** setup. After it, numbers bought through the **Buy Phone Numbers** pop-up are
 added to (and, when deleted, removed from) that LiveKit trunk's `numbers` list automatically — the
 per-number flow is just Buy → Add Mapping. Only a number you add by hand in the carrier's console
