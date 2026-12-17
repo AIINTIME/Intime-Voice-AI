@@ -15,16 +15,17 @@ import {
   Plus,
   Power,
   RefreshCw,
+  RotateCcw,
   Search,
   Shield,
   ShieldCheck,
+  UserPlus,
   UserRound,
   UsersRound,
 } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { cn } from "@/lib/utils";
-import { Modal } from "@/components/ui/modal";
 import { StatusPill } from "@/components/ui/status-pill";
 import {
   FormField,
@@ -99,9 +100,21 @@ function AddUserModal({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [access, setAccess] = useState<AccessMap>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Which pages are opened in the Access list, so one button can open or close them all.
+  const [openPages, setOpenPages] = useState<ReadonlySet<string>>(new Set());
+  const expandable = useMemo(() => expandablePageKeys(catalogue), [catalogue]);
+  const allOpen = expandable.length > 0 && expandable.every((k) => openPages.has(k));
+  const togglePage = (key: string) =>
+    setOpenPages((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   const submit = async () => {
     setBusy(true);
@@ -122,18 +135,20 @@ function AddUserModal({
   };
 
   return (
-    <Modal
+    <Drawer
       open={open}
       onClose={onClose}
+      variant="form"
+      icon={<UserPlus size={20} />}
       title="Add a user"
       subtitle="They sign in with your organization name, their email and this password."
-      width="max-w-xl"
+      width="w-[620px]"
       footer={
-        <>
+        <div className="ml-auto flex items-center gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink max-sm:min-h-10"
+            className="rounded-xl border border-[#8fcfae] bg-white px-4 py-2.5 text-sm font-semibold text-[#0b6b45] transition-colors hover:bg-[#f1faf5] max-sm:min-h-10"
           >
             Cancel
           </button>
@@ -141,63 +156,101 @@ function AddUserModal({
             type="button"
             disabled={busy || !name.trim() || !email.trim() || !password}
             onClick={submit}
-            className="rounded-xl bg-gradient-settings px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm disabled:opacity-50 max-sm:min-h-10"
+            className="rounded-xl bg-gradient-to-br from-[#0f9d68] to-[#12b57a] px-6 py-2.5 text-sm font-bold text-white shadow-[0_6px_16px_rgba(10,140,95,0.35)] transition-all duration-200 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:hover:brightness-100 max-sm:min-h-10"
           >
             {busy ? "Adding..." : "Add user"}
           </button>
-        </>
+        </div>
       }
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 p-4 sm:p-5">
         {error && <Banner tone="error">{error}</Banner>}
-        <FormField label="Name">
-          <TextInput value={name} onChange={setName} autoComplete="off" />
-        </FormField>
-        <FormField
-          label="Email"
-          hint={
-            emailDomains.length
-              ? `Their own address, at your company's domain: ${emailDomains.map((d) => "@" + d).join(" or ")}.`
-              : "Their own address. Each person needs a different email."
-          }
+
+        <PanelCard
+          icon={<UserRound size={17} />}
+          title="Details"
+          hint="Who they are and how they sign in."
         >
-          <TextInput
-            value={email}
-            onChange={setEmail}
-            type="email"
-            autoComplete="off"
-          />
-        </FormField>
-        <FormField
-          label="Temporary password"
-          hint="At least 8 characters. Share it with them yourself; they can change it after signing in."
-        >
-          <TextInput
-            value={password}
-            onChange={setPassword}
-            type="password"
-            autoComplete="new-password"
-          />
-        </FormField>
-        <FormField
-          label="What they can do"
+          <div className="flex flex-col gap-4">
+            <FormField label="Name">
+              <TextInput value={name} onChange={setName} autoComplete="off" />
+            </FormField>
+            <FormField
+              label="Email"
+              hint={
+                emailDomains.length
+                  ? `Their own address, at your company's domain: ${emailDomains.map((d) => "@" + d).join(" or ")}.`
+                  : "Their own address. Each person needs a different email."
+              }
+            >
+              <TextInput
+                value={email}
+                onChange={setEmail}
+                type="email"
+                autoComplete="off"
+              />
+            </FormField>
+            <FormField
+              label="Temporary password"
+              hint="At least 8 characters. Share it with them yourself; they can change it after signing in."
+            >
+              <div className="relative min-w-0 [&_input]:w-full [&_input]:pr-11">
+                <TextInput
+                  value={password}
+                  onChange={setPassword}
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </FormField>
+          </div>
+        </PanelCard>
+
+        <PanelCard
+          banner="mint"
+          icon={<ShieldCheck size={22} />}
+          title="Access"
           hint="No access, View or Edit for each page. You can change this at any time. Records are assigned separately, after you add them."
+          right={
+            expandable.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setOpenPages(allOpen ? new Set() : new Set(expandable))}
+                className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#8fcfae] bg-white px-3 py-1.5 text-xs font-semibold text-[#0b6b45] transition-colors hover:bg-[#f1faf5]"
+              >
+                {allOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
+                {allOpen ? "Collapse all" : "Expand all"}
+              </button>
+            ) : undefined
+          }
         >
           <AccessTree
             catalogue={catalogue}
             value={access}
             onChange={setAccess}
+            rich
+            openPages={openPages}
+            onTogglePage={togglePage}
           />
-        </FormField>
+        </PanelCard>
       </div>
-    </Modal>
+    </Drawer>
   );
 }
 
 /** A record the admin has ticked or unticked in the panel but not saved yet. */
 type RecordEdit = { typeKey: string; record: RecordOption; checked: boolean };
 
-type SaveBar = { dirty: boolean; saved: boolean; save: () => void };
+type SaveBar = { dirty: boolean; saved: boolean; save: () => void; restore: () => void };
 
 /** Two access maps are the same when they hold the same pages at the same levels, whatever the key order. */
 const accessKey = (a: AccessMap) => JSON.stringify(Object.entries(a).sort(([x], [y]) => x.localeCompare(y)));
@@ -225,14 +278,36 @@ function MemberDrawer({
       subtitle={member?.email}
       width="w-[620px]"
       footer={
-        <button
-          type="button"
-          disabled={!bar?.dirty}
-          onClick={() => bar?.save()}
-          className="ml-auto rounded-xl bg-gradient-to-br from-[#0f9d68] to-[#12b57a] px-6 py-2.5 text-sm font-bold text-white shadow-[0_6px_16px_rgba(10,140,95,0.35)] transition-all duration-200 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:hover:brightness-100 max-sm:min-h-10"
-        >
-          {bar?.saved ? "Saved" : "Save changes"}
-        </button>
+        <div className="flex w-full flex-wrap items-center gap-3">
+          {bar?.dirty && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-2 text-sm font-medium text-[#9a5b00]"
+            >
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[#f59e0b]" aria-hidden="true" />
+              You have unsaved changes
+            </p>
+          )}
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              disabled={!bar?.dirty}
+              onClick={() => bar?.restore()}
+              className="flex items-center gap-1.5 rounded-xl border border-[#8fcfae] bg-white px-4 py-2.5 text-sm font-semibold text-[#0b6b45] transition-colors hover:bg-[#f1faf5] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-white max-sm:min-h-10"
+            >
+              <RotateCcw size={14} /> Restore default
+            </button>
+            <button
+              type="button"
+              disabled={!bar?.dirty}
+              onClick={() => bar?.save()}
+              className="rounded-xl bg-gradient-to-br from-[#0f9d68] to-[#12b57a] px-6 py-2.5 text-sm font-bold text-white shadow-[0_6px_16px_rgba(10,140,95,0.35)] transition-all duration-200 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:hover:brightness-100 max-sm:min-h-10"
+            >
+              {bar?.saved ? "Saved" : "Save changes"}
+            </button>
+          </div>
+        </div>
       }
     >
       {/* keyed so the form state resets for each person */}
@@ -415,9 +490,14 @@ function MemberDetail({
   }, [member.id, access, baseline, recordEdits, typeKey, onChanged, active]);
 
   const dirty = accessKey(access) !== accessKey(baseline) || Object.keys(recordEdits).length > 0;
+  // Drop every unsaved tick and go back to what the server holds.
+  const restore = useCallback(() => {
+    setAccess(baseline);
+    setRecordEdits({});
+  }, [baseline]);
   useEffect(() => {
-    onBar({ dirty: dirty && active, saved: savedPages, save: savePages });
-  }, [dirty, active, savedPages, savePages, onBar]);
+    onBar({ dirty: dirty && active, saved: savedPages, save: savePages, restore });
+  }, [dirty, active, savedPages, savePages, restore, onBar]);
   useEffect(() => () => onBar(null), [onBar]);
 
   const changeActive = async (next: boolean) => {
@@ -639,12 +719,12 @@ function RolePill({ admin, label }: { admin: boolean; label: string }) {
 function StatusBadge({ active }: { active: boolean }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold ${active ? "bg-[#e1f8ea] text-[#067a4f]" : "bg-ink/5 text-ink-muted"}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${active ? "border-[#9fd9b8] bg-[#e1f8ea] text-[#067a4f]" : "border-[#f2b8b5] bg-[#fdeded] text-[#c0392b]"}`}
     >
       <span
-        className={`h-2 w-2 rounded-full ${active ? "bg-[#12b76a]" : "bg-ink-muted/60"}`}
+        className={`h-2 w-2 rounded-full ${active ? "bg-[#12b76a]" : "bg-[#d64545]"}`}
       />
-      {active ? "Active" : "Off"}
+      {active ? "Active" : "Inactive"}
     </span>
   );
 }
@@ -844,7 +924,7 @@ export function UsersAccessTab() {
             options={[
               { value: "all", label: "Status: All" },
               { value: "active", label: "Status: Active" },
-              { value: "off", label: "Status: Off" },
+              { value: "off", label: "Status: Inactive" },
             ]}
             fixedWidth="w-[160px]"
             className="h-10 shrink-0"
@@ -873,7 +953,7 @@ export function UsersAccessTab() {
         {
           <div className="min-h-[260px] flex-1 overflow-auto scrollbar-thin">
             <div className="min-w-[760px]">
-              <div className="grid grid-cols-[2fr_2fr_1.1fr_1.6fr_1fr_150px] items-center gap-3 rounded-xl bg-[#edf6f2] px-4 py-3">
+              <div className="grid grid-cols-[2fr_2fr_1.1fr_1.6fr_1fr_150px] items-center gap-3 rounded-xl bg-[#dcece3] px-4 py-3">
                 <SortHead
                   label="User"
                   active={sort.key === "name"}

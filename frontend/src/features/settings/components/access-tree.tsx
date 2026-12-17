@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Ban,
   BarChart3,
@@ -145,7 +145,7 @@ function Segmented({
       className={cn(
         "inline-flex shrink-0 max-sm:flex max-sm:w-full",
         rich
-          ? "items-center rounded-full bg-white p-0.5 shadow-[0_1px_3px_rgba(16,94,60,0.16)] ring-1 ring-[#e0eee6]"
+          ? "items-center gap-0.5 rounded-xl bg-[#f3f6f4] p-0.5 ring-1 ring-[#e0eee6]"
           : "overflow-hidden rounded-lg bg-base shadow-neu-pressed",
       )}
     >
@@ -161,16 +161,16 @@ function Segmented({
             onClick={() => onChange(c.value)}
             className={cn(
               rich
-                ? "inline-flex items-center justify-center gap-1 rounded-full px-2.5 py-1 text-xs transition-all duration-200 max-sm:flex-1 max-sm:py-2.5 max-sm:text-sm"
+                ? "inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1 text-xs transition-all duration-200 max-sm:flex-1 max-sm:py-2.5 max-sm:text-sm"
                 : "px-2.5 py-1 text-xs font-medium transition-colors max-sm:flex-1 max-sm:py-2.5 max-sm:text-sm",
               rich
                 ? on
                   ? c.value === "none"
-                    ? "bg-[#dfe5ea] font-semibold text-ink shadow-inner"
-                    : "bg-gradient-to-r from-[#0f9d68] to-[#12b57a] font-semibold text-white shadow-[0_3px_8px_rgba(10,140,95,0.35)]"
-                  : c.value === "none"
-                    ? "bg-[#fdeded] font-medium text-[#c0392b] hover:bg-[#fbe0e0]"
-                    : "font-medium text-ink-muted hover:text-ink"
+                    ? "bg-[#d64545] font-semibold text-white shadow-[0_3px_8px_rgba(214,69,69,0.35)]"
+                    : c.value === "view"
+                      ? "bg-[#2f6fdc] font-semibold text-white shadow-[0_3px_8px_rgba(47,111,220,0.35)]"
+                      : "bg-gradient-to-r from-[#0f9d68] to-[#12b57a] font-semibold text-white shadow-[0_3px_8px_rgba(10,140,95,0.35)]"
+                  : "font-medium text-ink-muted hover:bg-ink/5 hover:text-ink"
                 : on
                   ? c.value === "none"
                     ? "bg-ink/10 text-ink"
@@ -244,7 +244,18 @@ function PageRow({
   const subs = shownSubs(page);
   const [ownOpen, setOwnOpen] = useState(false);
   const open = openProp ?? ownOpen;
-  const toggle = onToggle ?? (() => setOwnOpen((o) => !o));
+  const toggleOpen = onToggle ?? (() => setOwnOpen((o) => !o));
+  // When this page is opened by its own chevron, bring the whole card into view. "Expand all" does not scroll.
+  const cardRef = useRef<HTMLLIElement>(null);
+  const scrollOnOpen = useRef(false);
+  const toggle = () => {
+    scrollOnOpen.current = !open;
+    toggleOpen();
+  };
+  useEffect(() => {
+    if (open && scrollOnOpen.current) cardRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    scrollOnOpen.current = false;
+  }, [open]);
   if (subs.length === 0) return null;
   const keys = subs.map((s) => s.key);
   const levels = new Set(keys.map((k) => levelOf(value, k)));
@@ -258,7 +269,7 @@ function PageRow({
         <span className={cn("min-w-0 text-sm text-ink", rich ? "flex flex-wrap items-center gap-x-1 gap-y-0.5 pl-[22px] font-medium" : "truncate")}>
           {rich && <PageTile pageKey={page.key} />}
           <span className={cn(rich && "ml-1.5")}>{page.name}</span>
-          {!sub.serverEnforced && <ScreenOnly rich={rich} />}
+          {!rich && !sub.serverEnforced && <ScreenOnly rich={rich} />}
         </span>
         <Segmented value={levelOf(value, sub.key)} onChange={(next) => onChange(withLevel(value, keys, next))} label={page.name} company={sub.companyLevel} rich={rich} />
       </li>
@@ -266,8 +277,8 @@ function PageRow({
   }
 
   return (
-    <li className={cn(rich ? cn("rounded-2xl transition-colors duration-200", open ? "bg-gradient-to-br from-[#e3f6ec] to-[#f1fbf6] ring-1 ring-[#cfeadb]" : "ring-1 ring-transparent") : "py-1.5")}>
-      <div className={cn("flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-2", rich && "px-2 py-2")}>
+    <li ref={cardRef} className={cn(rich ? cn("rounded-2xl transition-colors duration-200", "border", open ? "overflow-hidden border-[#cfe5d9] bg-white" : "border-transparent") : "py-1.5")}>
+      <div className={cn("flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-2", rich && "px-2 py-2.5", rich && open && "bg-[#e3f2ea]")}>
         <button
           type="button"
           onClick={toggle}
@@ -277,39 +288,30 @@ function PageRow({
           {open ? <ChevronDown size={14} className="shrink-0" /> : <ChevronRight size={14} className="shrink-0" />}
           {rich && <PageTile pageKey={page.key} />}
           <span className="truncate">{page.name}</span>
-          {shared === null && (
+          {!rich && shared === null && (
             <span className={cn("ml-1 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium", rich ? "rounded-full bg-[#ece4fb] px-2 font-semibold text-[#6a3fc7]" : "bg-ink/10 text-ink-muted")}>Custom</span>
           )}
         </button>
         <Segmented value={shared} onChange={(next) => onChange(withLevel(value, keys, next))} label={`${page.name}: all`} company={page.companyLevel} rich={rich} />
       </div>
       {open && (
-        <ul className={cn(rich ? "mx-2 mb-2 flex flex-col rounded-xl bg-white/80 py-1 pr-1.5 ring-1 ring-[#dcefe3]" : "ml-3 mt-1 flex flex-col gap-0.5 border-l border-ink/10 pl-3 sm:ml-5")}>
-          {subs.map((sub, i) => (
-            <li key={sub.key} className={cn("flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-2", rich ? "relative py-1.5 pl-10 pr-1" : "py-1 max-sm:py-2")}>
-              {rich && (
-                <>
-                  {/* the tree line: one unbroken vertical line, a short straight branch into each row, a dot at the icon, and a rounded elbow on the last row */}
-                  {i < subs.length - 1 ? (
-                    <>
-                      <span className="pointer-events-none absolute inset-y-0 left-3.5 w-0.5 bg-[#7fcfae]" aria-hidden="true" />
-                      <span className="pointer-events-none absolute left-3.5 top-1/2 h-0.5 w-3.5 -translate-y-1/2 bg-[#7fcfae]" aria-hidden="true" />
-                    </>
-                  ) : (
-                    <span className="pointer-events-none absolute left-3.5 top-0 h-1/2 w-3.5 rounded-bl-lg border-b-2 border-l-2 border-[#7fcfae]" aria-hidden="true" />
-                  )}
-                  <span className="pointer-events-none absolute left-[26px] top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-[#12a46f]" aria-hidden="true" />
-                </>
-              )}
-              <span className={cn("min-w-0 text-sm", rich ? "flex flex-wrap items-center gap-x-1 gap-y-0.5 text-ink" : "truncate text-ink-muted")}>
-                {rich && <SubTile subKey={sub.key} index={i} />}
-                {rich ? <span className="ml-2">{sub.name}</span> : sub.name}
-                {!sub.serverEnforced && <ScreenOnly rich={rich} />}
-              </span>
-              <Segmented value={levelOf(value, sub.key)} onChange={(next) => onChange(withLevel(value, [sub.key], next))} label={`${page.name}: ${sub.name}`} company={sub.companyLevel} rich={rich} />
-            </li>
-          ))}
-        </ul>
+        // Rich look: the page row is the tinted header and the sub-pages sit below it on white. A green rail under the page icon runs down the rows, with a short branch into each.
+        <div className={cn(rich && "border-t border-[#cfe5d9] bg-white px-3 pb-2")}>
+          <ul className={cn(rich ? "ml-9 flex flex-col divide-y divide-[#eef3f0] border-l-2 border-[#6fc9a3] pl-4" : "ml-3 mt-1 flex flex-col gap-0.5 border-l border-ink/10 pl-3 sm:ml-5")}>
+            {subs.map((sub, i) => (
+              <li key={sub.key} className={cn("flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-2", rich ? "relative py-2.5" : "py-1 max-sm:py-2")}>
+                {/* a short branch from the rail into the row */}
+                {rich && <span className="pointer-events-none absolute -left-4 top-1/2 h-0.5 w-3 -translate-y-1/2 bg-[#6fc9a3]" aria-hidden="true" />}
+                <span className={cn("min-w-0 text-sm", rich ? "flex flex-wrap items-center gap-x-1 gap-y-0.5 text-ink" : "truncate text-ink-muted")}>
+                  {rich && <SubTile subKey={sub.key} index={i} />}
+                  {rich ? <span className="ml-2">{sub.name}</span> : sub.name}
+                  {!rich && !sub.serverEnforced && <ScreenOnly rich={rich} />}
+                </span>
+                <Segmented value={levelOf(value, sub.key)} onChange={(next) => onChange(withLevel(value, [sub.key], next))} label={`${page.name}: ${sub.name}`} company={sub.companyLevel} rich={rich} />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </li>
   );
@@ -348,7 +350,7 @@ export function AccessTree({
 }) {
   if (!catalogue) return <p className="text-xs text-ink-muted">Loading...</p>;
   return (
-    <ul className={cn("flex max-h-[26rem] flex-col overflow-y-auto pr-1 scrollbar-thin", rich ? "gap-1" : "divide-y divide-ink/5")}>
+    <ul className={cn("flex max-h-[26rem] flex-col overflow-y-auto pr-1 scrollbar-thin [&>li]:shrink-0", rich ? "gap-1" : "divide-y divide-ink/5")}>
       {catalogue.pages
         .filter((p) => !p.adminOnly)
         .map((page) => (
