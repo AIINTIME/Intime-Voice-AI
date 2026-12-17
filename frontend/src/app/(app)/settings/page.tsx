@@ -2,11 +2,9 @@
 
 import type { ReactNode } from "react";
 import {
-  Bell,
   CreditCard,
   Database,
   FileCheck2,
-  PenLine,
   Puzzle,
   Settings as SettingsIcon,
   Sparkles,
@@ -17,8 +15,6 @@ import { SettingsTabs } from "@/features/settings/components/settings-tabs";
 import { ProfileOrganizationTab } from "@/features/settings/components/tabs/profile-organization-tab";
 import { DatabaseSetupTab } from "@/features/settings/components/tabs/database-setup-tab";
 import { DataComplianceTab } from "@/features/settings/components/tabs/data-compliance-tab";
-import { NotificationsTab } from "@/features/settings/components/tabs/notifications-tab";
-import { PersonalizationTab } from "@/features/settings/components/tabs/personalization-tab";
 import { ModelAiTab } from "@/features/settings/components/tabs/model-ai-tab";
 import { BillingUsageTab } from "@/features/settings/components/tabs/billing-usage-tab";
 import { UsersAccessTab } from "@/features/settings/components/tabs/users-access-tab";
@@ -54,7 +50,7 @@ export default function SettingsPage() {
         subtitle={t("settings.page.subtitle", "Configure your organization, users, security, integrations and more.")}
         icon={<SettingsIcon size={23} strokeWidth={2.2} />}
       />
-      <div className="flex min-h-0 flex-1 flex-col px-3 pb-3 pt-2 sm:px-6 sm:pb-4 sm:pt-3">
+      <div className="flex min-h-0 flex-1 flex-col px-3 pb-3 pt-2 sm:px-4 sm:pb-4 sm:pt-3">
         <SettingsTabs
           tabs={[
             { label: t("settings.tabs.profileOrganization", "Profile & Organization"), icon: <UsersRound size={15} />, content: <ProfileOrganizationTab showOrganization={canView("settings.organization")} /> },
@@ -62,8 +58,6 @@ export default function SettingsPage() {
             // Only an Admin manages people, and only if the company has the Settings page. The server refuses everyone else too.
             ...(canView("settings.users_access") ? [{ label: t("settings.tabs.usersAccess", "Users & Access"), icon: <UsersRound size={15} />, content: <UsersAccessTab /> }] : []),
             ...gated("settings.data_compliance", t("settings.tabs.dataCompliance", "Data Compliance"), <DataComplianceTab />, <FileCheck2 size={15} />),
-            ...gated("settings.notifications", t("settings.tabs.notifications", "Notifications"), <NotificationsTab />, <Bell size={15} />),
-            ...gated("settings.personalization", t("settings.tabs.personalization", "Personalization"), <PersonalizationTab />, <PenLine size={15} />),
             ...gated("settings.model_ai", t("settings.tabs.modelAi", "Models & AI"), <ModelAiTab />, <Sparkles size={15} />),
             ...gated("settings.connectors_plugins", t("settings.tabs.connectorsPlugins", "Connectors & Plugins"), <ConnectorsPluginsTab />, <Puzzle size={15} />),
             ...gated("settings.billing_usage", t("settings.tabs.billingUsage", "Billing & Usage"), <BillingUsageTab />, <CreditCard size={15} />),

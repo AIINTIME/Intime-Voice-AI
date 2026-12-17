@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { Portal } from "@/components/ui/portal";
 import { useT } from "@/lib/i18n/language-provider";
@@ -14,6 +14,8 @@ const inputCls =
  * and on request restore, what it deletes from its recycle bin. Accept needs the organisation, the designation and the tick. The server
  * stores who agreed, the wording version, and where it came from. Escape, the backdrop and Cancel close it (not while saving).
  * If the wording below changes, change RETENTION_CONSENT_VERSION (api/retention.ts and backend app/models/user.py) in the same commit.
+ * `inline` shows the same form as a flat section inside the page (the Data Compliance tab) instead of a popup: no backdrop, no card, and
+ * it scrolls into view when it appears.
  */
 export function RetentionConsentDialog({
   tools,
@@ -23,6 +25,7 @@ export function RetentionConsentDialog({
   defaultDesignation,
   busy,
   error,
+  inline = false,
   onCancel,
   onAccept,
 }: {
@@ -33,6 +36,7 @@ export function RetentionConsentDialog({
   defaultDesignation: string;
   busy: boolean;
   error: string | null;
+  inline?: boolean;
   onCancel: () => void;
   onAccept: (form: RetentionConsentForm) => void;
 }) {
@@ -41,7 +45,13 @@ export function RetentionConsentDialog({
   const [designation, setDesignation] = useState(defaultDesignation);
   const [agree, setAgree] = useState(false);
 
+  const sectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
+    if (inline) sectionRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [inline]);
+
+  useEffect(() => {
+    if (inline) return; // a section in the page has no popup to close with Escape
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopImmediatePropagation();
@@ -49,7 +59,7 @@ export function RetentionConsentDialog({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [busy, onCancel]);
+  }, [busy, onCancel, inline]);
 
   const what =
     tools && kb
@@ -61,11 +71,8 @@ export function RetentionConsentDialog({
   const canAccept = agree && filled && !busy;
   const today = new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 
-  return (
-    <Portal>
-      <div role="dialog" aria-modal="true" aria-labelledby="retention-consent-title" aria-describedby="retention-consent-body" className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6">
-        <div className="absolute inset-0 bg-black/55" onClick={() => !busy && onCancel()} />
-        <div data-state="open" className="menu-pop relative z-10 max-h-[92vh] w-full max-w-[520px] overflow-y-auto rounded-[24px] bg-white px-5 pb-6 pt-7 shadow-[0_24px_60px_rgba(0,0,0,0.35)] sm:px-7">
+  const content = (
+    <>
           <div className="flex items-start gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E6F6FD] text-[#0B2756]" aria-hidden="true">
               <ShieldCheck size={22} strokeWidth={2} />
@@ -78,7 +85,7 @@ export function RetentionConsentDialog({
             </div>
           </div>
 
-          <div id="retention-consent-body" className="mt-4 rounded-xl bg-[#F4F8F6] p-3.5 text-[13px] leading-relaxed text-ink">
+          <div id="retention-consent-body" className={inline ? "mt-4 border-l-2 border-[#cfe3d8] pl-3.5 text-[13px] leading-relaxed text-ink" : "mt-4 rounded-xl bg-[#F4F8F6] p-3.5 text-[13px] leading-relaxed text-ink"}>
             <p>
               {t(
                 "settings.retention.consent.declaration",
@@ -111,7 +118,7 @@ export function RetentionConsentDialog({
             {t("settings.retention.consent.signing", "Signing as")} <strong className="font-semibold text-ink">{email}</strong> · {today}
           </p>
 
-          <label className={`mt-3 flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${agree ? "border-[#25AAE2] bg-[#E6F6FD]" : "border-ink/15 bg-white hover:border-[#25AAE2]/60"}`}>
+          <label className={inline ? "mt-3 flex cursor-pointer items-start gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-ink/5" : `mt-3 flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${agree ? "border-[#25AAE2] bg-[#E6F6FD]" : "border-ink/15 bg-white hover:border-[#25AAE2]/60"}`}>
             <input type="checkbox" checked={agree} disabled={busy} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[#25AAE2]" />
             <span>
               <span className="block text-[13.5px] font-bold text-ink">{t("settings.retention.consent.agree", "I agree and give consent on behalf of the organisation")}</span>
@@ -145,6 +152,23 @@ export function RetentionConsentDialog({
               {busy ? t("settings.retention.consent.saving", "Saving…") : t("settings.retention.consent.accept", "Accept and save")}
             </button>
           </div>
+    </>
+  );
+
+  if (inline) {
+    return (
+      <section ref={sectionRef} aria-labelledby="retention-consent-title" className="min-w-0 border-t border-[#e3efe8] pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+        {content}
+      </section>
+    );
+  }
+
+  return (
+    <Portal>
+      <div role="dialog" aria-modal="true" aria-labelledby="retention-consent-title" aria-describedby="retention-consent-body" className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6">
+        <div className="absolute inset-0 bg-black/55" onClick={() => !busy && onCancel()} />
+        <div data-state="open" className="menu-pop relative z-10 max-h-[92vh] w-full max-w-[520px] overflow-y-auto rounded-[24px] bg-white px-5 pb-6 pt-7 shadow-[0_24px_60px_rgba(0,0,0,0.35)] sm:px-7">
+          {content}
         </div>
       </div>
     </Portal>
