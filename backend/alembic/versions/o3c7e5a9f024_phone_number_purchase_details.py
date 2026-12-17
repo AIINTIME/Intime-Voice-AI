@@ -17,7 +17,7 @@ nullable (every existing row predates this column and was either added by hand o
 Additive only. No existing row changes.
 
 Revision ID: o3c7e5a9f024
-Revises: n2b6d4f8a913
+Revises: l2c8e4a0f957
 Create Date: 2026-12-17
 
 """
@@ -29,7 +29,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'o3c7e5a9f024'
-down_revision: Union[str, None] = 'n2b6d4f8a913'
+down_revision: Union[str, None] = 'l2c8e4a0f957'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

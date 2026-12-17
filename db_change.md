@@ -754,8 +754,14 @@ A row means one carrier. Columns: `id` (uuid), `provider_key` (`twilio`, `vobiz`
 
 Also changes: `sa_audit_log` accepts 7 new actions (`telephony_provider_created`, `_updated`, `_enabled`, `_disabled`, `_deleted`, `telephony_cred_set`, `telephony_cred_removed`). The allowed list is read from the live constraint, so actions added by later migrations are kept.
 
-Needs on every server: `LLM_KEY_ENCRYPTION_KEY` set, or the resolver cannot decrypt. The old `.env` lines `NUMBER_PROVIDER`, `VOBIZ_*`, `TWILIO_*`, `AVOXI_*` are dead after this change.
+Needs on every server: `TELEPHONY_ENCRYPTION_KEY` set (its own key, same value as in the Super Admin app, since the second dev_subha merge; not `LLM_KEY_ENCRYPTION_KEY`), or the resolver cannot decrypt. The old `.env` lines `NUMBER_PROVIDER`, `VOBIZ_*`, `TWILIO_*`, `AVOXI_*` are dead after this change.
 
 Rollback: `alembic downgrade -1` deletes the `telephony_*` audit rows, restores the old action check and drops the table. Every stored credential is lost.
 
 Follow-up migration `l2c8e4a0f957` (revises `n2b6d4f8a913`, 2026-12-17, NOT applied): adds `sa_telephony_providers.concurrent_calls` (integer, NOT NULL, default 3, CHECK `concurrent_calls >= 1`, constraint `ck_sa_telephony_providers_concurrent_calls`). It is how many calls a carrier may run at once, set by the Super Admin in Settings > AI Service Console > Telephony > Edit credentials. No upper limit in the rule. It is not a secret. Every carrier row gets 3 from the column default, so nothing is backfilled. The column only stores the number; the tenant app must read it and hold calls to that limit (not built here yet, the app still uses the single `MAX_ACTIVE_CALLS` cap, PRD section 3.92) [TO CONFIRM]. Rollback: `alembic downgrade -1` drops the check and the column; saved numbers are lost.
+
+Second follow-up, migration `o3c7e5a9f024` (written by dev_subha on `n2b6d4f8a913`; re-parented here onto `l2c8e4a0f957` on 2026-12-17 so the chain has one head; NOT applied): adds four nullable columns to `phone_numbers`, no backfill, no existing row changes.
+- `provider_ref`: the carrier's own id for a bought number (Twilio sid, Telnyx number_order id, AVOXI reference_id). Stays NULL for a Vobiz number (its purchase call returns none) and for numbers added by hand.
+- `purchased_at`: when the number was bought through Buy Phone Numbers. NULL for a number added by hand.
+- `purchase_monthly_fee` (numeric 10,2) and `purchase_currency` (3 letters): the price shown in the search result the admin bought from. The browser sends it back at purchase time, it is not re-fetched from the carrier. Informational only, never a billing source.
+Rollback: `alembic downgrade -1` drops the four columns; the values are lost. Subha's own branch still names `n2b6d4f8a913` as the parent, so the Super Admin side must use this order [TO CONFIRM].
