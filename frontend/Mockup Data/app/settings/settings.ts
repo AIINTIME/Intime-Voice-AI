@@ -100,39 +100,3 @@ export const tabGroupOptions = [
 ];
 
 export const dateFormatOptions = ["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"];
-
-export const billingUsageStrip = {
-  totalMinutes: "28,410",
-  estimatedCost: "$4,286.90",
-  daysLeftInPeriod: 12,
-};
-
-export interface BillingUsageRow {
-  provider: string;
-  metric: "Minutes" | "Characters" | "Tokens";
-  usage: string;
-  estimatedCost: string;
-}
-
-export const billingUsageByProvider: BillingUsageRow[] = [
-  { provider: "Vobiz (Telephony)", metric: "Minutes", usage: "28,410", estimatedCost: "$1,704.60" },
-  { provider: "Sarvam (STT)", metric: "Minutes", usage: "26,980", estimatedCost: "$647.52" },
-  { provider: "ElevenLabs (TTS)", metric: "Characters", usage: "4,820,000", estimatedCost: "$1,205.00" },
-  { provider: "Gemini 2.5 Flash (LLM)", metric: "Tokens", usage: "18,240,000", estimatedCost: "$620.16" },
-  { provider: "GPT-4.1-mini (LLM fallback)", metric: "Tokens", usage: "1,120,000", estimatedCost: "$109.62" },
-];
-
-export interface Invoice {
-  id: string;
-  period: string;
-  amount: string;
-  status: "paid" | "due";
-  pdfUrl: string;
-}
-
-export const invoices: Invoice[] = [
-  { id: "inv-2026-07", period: "Jul 2026", amount: "$4,102.30", status: "paid", pdfUrl: "#" },
-  { id: "inv-2026-06", period: "Jun 2026", amount: "$3,884.15", status: "paid", pdfUrl: "#" },
-  { id: "inv-2026-05", period: "May 2026", amount: "$3,512.80", status: "paid", pdfUrl: "#" },
-  { id: "inv-2026-08", period: "Aug 2026 (in progress)", amount: "$4,286.90", status: "due", pdfUrl: "#" },
-];

@@ -5,7 +5,6 @@ import {
   CreditCard,
   Database,
   FileCheck2,
-  Puzzle,
   Settings as SettingsIcon,
   Sparkles,
   UsersRound,
@@ -20,17 +19,6 @@ import { BillingUsageTab } from "@/features/settings/components/tabs/billing-usa
 import { UsersAccessTab } from "@/features/settings/components/tabs/users-access-tab";
 import { ReadOnlyScope, useAccess } from "@/lib/auth/use-access";
 import { useT } from "@/lib/i18n/language-provider";
-
-function ConnectorsPluginsTab() {
-  return (
-    <section className="glass-card flex min-h-[220px] flex-col items-center justify-center gap-3 p-8 text-center">
-      <span className="glass-tile flex h-14 w-14 items-center justify-center rounded-2xl text-[#079653]"><Puzzle className="h-7 w-7" /></span>
-      <h2 className="font-display text-lg font-bold text-ink">Connectors &amp; Plugins</h2>
-      <p className="max-w-md text-sm text-ink-muted">Connect your business systems and platform extensions from the Integrations workspace.</p>
-      <a href="/integrations" className="rounded-xl bg-gradient-settings px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm">Open integrations</a>
-    </section>
-  );
-}
 
 export default function SettingsPage() {
   const t = useT();
@@ -59,7 +47,6 @@ export default function SettingsPage() {
             ...(canView("settings.users_access") ? [{ label: t("settings.tabs.usersAccess", "Users & Access"), icon: <UsersRound size={15} />, content: <UsersAccessTab /> }] : []),
             ...gated("settings.data_compliance", t("settings.tabs.dataCompliance", "Data Compliance"), <DataComplianceTab />, <FileCheck2 size={15} />),
             ...gated("settings.model_ai", t("settings.tabs.modelAi", "Models & AI"), <ModelAiTab />, <Sparkles size={15} />),
-            ...gated("settings.connectors_plugins", t("settings.tabs.connectorsPlugins", "Connectors & Plugins"), <ConnectorsPluginsTab />, <Puzzle size={15} />),
             ...gated("settings.billing_usage", t("settings.tabs.billingUsage", "Billing & Usage"), <BillingUsageTab />, <CreditCard size={15} />),
           ]}
         />
