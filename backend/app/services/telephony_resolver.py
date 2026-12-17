@@ -19,7 +19,7 @@ import logging
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from app.services.provider_key_crypto import EncryptionKeyMissing, KeyUnreadable, decrypt_provider_secret
+from app.services.provider_key_crypto import EncryptionKeyMissing, KeyUnreadable, decrypt_telephony_secret
 
 logger = logging.getLogger("telephony_resolver")
 
@@ -53,9 +53,9 @@ def provider_credentials(db: Session, provider_key: str) -> dict[str, str]:
     if row is None or not row.encrypted_credentials or not row.encryption_nonce:
         return {}
     try:
-        plaintext = decrypt_provider_secret(row.encrypted_credentials, row.encryption_nonce, row.id)
+        plaintext = decrypt_telephony_secret(row.encrypted_credentials, row.encryption_nonce, row.id)
     except EncryptionKeyMissing:
-        logger.error("LLM_KEY_ENCRYPTION_KEY is missing or invalid: stored telephony credentials cannot be opened")
+        logger.error("TELEPHONY_ENCRYPTION_KEY is missing or invalid: stored telephony credentials cannot be opened")
         return {}
     except KeyUnreadable:
         logger.error("TELEPHONY_CRED_UNREADABLE provider=%s: the stored credentials do not open with the configured encryption key", provider_key)
