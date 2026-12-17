@@ -325,7 +325,8 @@ def test_the_migration_is_the_single_head_after_the_support_merge():
     # consents table (renamed from user_consents, with tenant_id and the retention choice), then agent config limits widened,
     # then the per-kind Recycle Bin setting, then a deleted contact keeping its call history, then phone_numbers.deleted_at,
     # then sa_telephony_providers, then the purchase details on phone_numbers (provider_ref, purchased_at, price).
-    assert scripts.get_heads() == ["p4d8f6b2a135"]  # phone_numbers.provider_id, the chain's current tip
+    assert scripts.get_heads() == ["q5e9a7c3b246"]  # sa_tenant_concurrent_calls (Super Admin), the chain's current tip
+    assert scripts.get_revision("q5e9a7c3b246").down_revision == "p4d8f6b2a135"  # phone_numbers.provider_id
     assert scripts.get_revision("p4d8f6b2a135").down_revision == "o3c7e5a9f024"  # phone_number_purchase_details
     assert scripts.get_revision("o3c7e5a9f024").down_revision == "m3d9f5b1c068"  # sa_audit_log: telephony_cred_viewed (Super Admin)
     assert scripts.get_revision("m3d9f5b1c068").down_revision == "l2c8e4a0f957"  # sa_telephony_providers.concurrent_calls (Super Admin)
