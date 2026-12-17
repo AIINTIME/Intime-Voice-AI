@@ -762,7 +762,7 @@ Follow-up migration `l2c8e4a0f957` (written by the Super Admin app, copied here 
 
 Third, migration `m3d9f5b1c068` (Super Admin app, copied here unchanged; revises `l2c8e4a0f957`; already applied to the develop database, which is at this revision): lets `sa_audit_log` accept one more action, `telephony_cred_viewed`. No table is created or changed. Rollback puts the old action check back as NOT VALID so existing audit rows stay.
 
-Fourth, migration `o3c7e5a9f024` (written by dev_subha on `n2b6d4f8a913`; re-parented here onto `m3d9f5b1c068` on 2026-12-17 so the chain has one head; NOT applied; the Phone Numbers page fails on develop until it is): adds four nullable columns to `phone_numbers`, no backfill, no existing row changes.
+Fourth, migration `o3c7e5a9f024` (written by dev_subha on `n2b6d4f8a913`; re-parented here onto `m3d9f5b1c068` on 2026-12-17 so the chain has one head; APPLIED to the develop database on 2026-12-17, which is now at `o3c7e5a9f024`; not applied anywhere else): adds four nullable columns to `phone_numbers`, no backfill, no existing row changes.
 - `provider_ref`: the carrier's own id for a bought number (Twilio sid, Telnyx number_order id, AVOXI reference_id). Stays NULL for a Vobiz number (its purchase call returns none) and for numbers added by hand.
 - `purchased_at`: when the number was bought through Buy Phone Numbers. NULL for a number added by hand.
 - `purchase_monthly_fee` (numeric 10,2) and `purchase_currency` (3 letters): the price shown in the search result the admin bought from. The browser sends it back at purchase time, it is not re-fetched from the carrier. Informational only, never a billing source.
