@@ -19,7 +19,7 @@ from app.schemas.evaluator import (
     GradeCallResponse,
     GradedCallSummary,
 )
-from app.services import contact_pii
+from app.services import contact_pii, retention_marker
 from app.services.evaluation import grade_call
 from app.services.tenancy import Context, get_context, get_scoped, require_any_page, scope, stamp_new
 
@@ -100,7 +100,7 @@ def grade_call_now(evaluator_id: uuid.UUID, call_id: uuid.UUID, db: Session = De
     call = get_scoped(db, Call, call_id, ctx)
     if not call:
         raise HTTPException(status_code=404, detail="Call not found")
-    if not call.transcript:
+    if not call.transcript or retention_marker.is_marker(call.transcript):
         raise HTTPException(status_code=400, detail="This call has no transcript to grade.")
     agent = db.get(Agent, call.agent_id) if call.agent_id else None
     if not agent:
@@ -133,7 +133,9 @@ def list_results(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Contex
     results = []
     for call in calls:
         contact = db.get(Contact, call.contact_id) if call.contact_id else None
-        evaluation = call.evaluation_result or {}
+        evaluation = call.evaluation_result
+        if not isinstance(evaluation, dict):  # cleaned by the data retention job (retention_marker): nothing to summarise
+            continue
         graded_at_raw = evaluation.get("gradedAt")
         graded_at = datetime.fromisoformat(graded_at_raw) if graded_at_raw else datetime.now(timezone.utc)
         results.append(

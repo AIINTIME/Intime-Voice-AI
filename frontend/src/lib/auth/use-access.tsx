@@ -2,7 +2,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth/auth-context";
-import { canEditItem, canEditSub, canOpenSub, companyCapsOf, isAdmin, isViewOnlyItem } from "@/lib/auth/roles";
+import { canEditItem, canEditSub, canOpenSub, companyCapsOf, isAdmin, isLockedForTestAdmin, isTestAdmin, isViewOnlyItem } from "@/lib/auth/roles";
 
 /**
  * What the signed-in person may do on each page or sub-page ("agent_studio.tools"). An Admin may do everything; a User has
@@ -14,6 +14,11 @@ export function useAccess() {
   return useMemo(
     () => ({
       isAdmin: isAdmin(user),
+      /** A restricted demo account: Dashboard, Agent Studio (Basic Settings only), Telephony, Call History, Contacts — nothing else. */
+      isTestAdmin: isTestAdmin(user),
+      /** True when a test_admin account may not actually use this page/sub-page/tab key. Nothing is hidden for it: the
+       *  caller still renders the item and uses this only to pop up "not available" on click instead of navigating. */
+      isLocked: (key: string) => isLockedForTestAdmin(user, key),
       /** View or Edit on this page or sub-page. */
       canView: (key: string) => canOpenSub(user, key),
       /** Edit on this page or sub-page (creating, changing, deleting, running). */

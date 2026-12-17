@@ -79,7 +79,7 @@ async def test_streams_the_recording_with_a_download_filename(db_session, monkey
     monkeypatch.setattr(
         calls_router,
         "stream_recording",
-        lambda key: (_FakeStreamingBody(b"fake mp3 bytes"), 14, "audio/mpeg"),
+        lambda *a, **k: (_FakeStreamingBody(b"fake mp3 bytes"), 14, "audio/mpeg"),
     )
 
     response = calls_router.get_call_recording(call.id, db=db_session)
@@ -99,7 +99,7 @@ def test_404_when_the_call_has_no_recording(db_session, monkeypatch, legacy_tena
     from app.routers import calls as calls_router
 
     call = _call(db_session, recording_url=None)
-    monkeypatch.setattr(calls_router, "stream_recording", lambda key: pytest.fail("should not be called"))
+    monkeypatch.setattr(calls_router, "stream_recording", lambda *a, **k: pytest.fail("should not be called"))
 
     with pytest.raises(HTTPException) as exc:
         calls_router.get_call_recording(call.id, db=db_session)
@@ -112,7 +112,7 @@ def test_404_when_s3_has_nothing_for_that_key(db_session, monkeypatch, legacy_te
     from app.routers import calls as calls_router
 
     call = _call(db_session)
-    monkeypatch.setattr(calls_router, "stream_recording", lambda key: None)
+    monkeypatch.setattr(calls_router, "stream_recording", lambda *a, **k: None)
 
     with pytest.raises(HTTPException) as exc:
         calls_router.get_call_recording(call.id, db=db_session)
@@ -124,7 +124,7 @@ def test_404_for_an_unknown_call_id(db_session, monkeypatch, legacy_tenancy):
 
     from app.routers import calls as calls_router
 
-    monkeypatch.setattr(calls_router, "stream_recording", lambda key: pytest.fail("should not be called"))
+    monkeypatch.setattr(calls_router, "stream_recording", lambda *a, **k: pytest.fail("should not be called"))
 
     with pytest.raises(HTTPException) as exc:
         calls_router.get_call_recording(uuid.uuid4(), db=db_session)

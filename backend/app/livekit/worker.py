@@ -60,6 +60,7 @@ from app.models.phone_number import PhoneNumber
 from app.services import agent_versions, call_usage_store, contact_pii
 from app.services.livekit_dispatch import start_call_recording, stop_call_recording
 from app.services.prompt_context import get_agent_kb_collection_ids
+from app.services.s3_storage import recording_destination as s3_recording_destination
 from app.services.s3_storage import recording_object_key as s3_recording_object_key
 
 logger = logging.getLogger("livekit_worker")
@@ -405,10 +406,12 @@ def _start_greeting_prep(
     return None, 0.0
 
 
-async def _timed_recording_start(room_name: str, call_id: uuid.UUID, job_t0: float, timing: dict) -> str | None:
+async def _timed_recording_start(
+    room_name: str, call_id: uuid.UUID, job_t0: float, timing: dict, object_key: str | None = None, own_storage=None
+) -> str | None:
     """start_call_recording as a background task, noting when it finished (seconds since the job started) in `timing` so the
     call-start log can show whether the recording was up before the greeting. start_call_recording itself never raises."""
-    egress_id = await start_call_recording(room_name, call_id)
+    egress_id = await start_call_recording(room_name, call_id, object_key, own_storage)
     timing["ready_s"] = time.monotonic() - job_t0
     return egress_id
 
@@ -469,9 +472,24 @@ async def entrypoint(ctx: agents.JobContext) -> None:
         greeting_grace_s = 0.0
         recording_task: asyncio.Task | None = None
         recording_timing: dict = {}
-        if parallel and not is_test:
+        # Where this call's audio is saved: the company's folder in the recordings folder (voiceai-recordings/tenant_<last 6>/<call id>.mp3).
+        # Worked out once, before the recording starts, so the key stored on the Call row is the key the egress writes to.
+        # On "Use Your Own Services" the recording goes to the company's OWN bucket (its saved AWS keys, tested when it saved them in
+        # Settings). If those details cannot be read the call goes on with no recording: never a quiet save to our bucket instead.
+        planned_recording_key: str | None = None
+        recording_storage = "platform"  # saved on the call: which bucket holds the file
+        recording_own_storage = None
+        if not is_test:
+            try:
+                recording_storage, recording_own_storage = await asyncio.to_thread(s3_recording_destination, agent_row.tenant_id)
+                planned_recording_key = await asyncio.to_thread(
+                    s3_recording_object_key, str(call_id), agent_row.tenant_id, recording_storage == "custom"
+                )
+            except Exception:
+                logger.exception("[call=%s] LIVEKIT_RECORDING_DESTINATION_UNREADABLE — continuing without recording", call_id)
+        if parallel and not is_test and planned_recording_key:
             # Needs only the room name and call id, so it can run during the whole setup below instead of blocking the greeting.
-            recording_task = asyncio.create_task(_timed_recording_start(ctx.room.name, call_id, job_t0, recording_timing))
+            recording_task = asyncio.create_task(_timed_recording_start(ctx.room.name, call_id, job_t0, recording_timing, planned_recording_key, recording_own_storage))
         try:
             session = build_session(agent_row, ctx.proc.userdata["vad"])
             # events_log skipped for test sessions (no Call row to store it on) — same
@@ -558,11 +576,11 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             # cancellation and background audio. Skipped entirely for test sessions — there's
             # no Call row to attach a recording to, and a user iterating on a prompt doesn't
             # need every test take saved to S3.
-            if not is_test and recording_task is None:
+            if not is_test and recording_task is None and planned_recording_key:
                 # Original, blocking order (parallel start off). With it on, the recording was started above as a background
                 # task and its egress id is collected when the call ends.
-                recording_egress_id = await start_call_recording(ctx.room.name, call_id)
-                recording_object_key = s3_recording_object_key(str(call_id)) if recording_egress_id else None
+                recording_egress_id = await start_call_recording(ctx.room.name, call_id, planned_recording_key, recording_own_storage)
+                recording_object_key = planned_recording_key if recording_egress_id else None
 
             background_audio = build_background_audio(agent_row)
             if background_audio is not None:
@@ -657,7 +675,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                         greeting_prep.exception()  # retrieved so asyncio does not log "exception was never retrieved"
             if recording_task is not None:
                 recording_egress_id = await _settle_recording(recording_task, call_id)
-                recording_object_key = s3_recording_object_key(str(call_id)) if recording_egress_id else None
+                recording_object_key = planned_recording_key if recording_egress_id else None
             if background_audio is not None:
                 with contextlib.suppress(Exception):
                     await background_audio.aclose()
@@ -728,6 +746,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                     transcript_log,
                     session_events=events_log,
                     recording_object_key=recording_object_key,
+                    recording_storage=recording_storage,
                     force_failed=force_failed,
                     llm_provider=agent_row.llm_primary,
                     stt_provider=agent_row.stt_primary,

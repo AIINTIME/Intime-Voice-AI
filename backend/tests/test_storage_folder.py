@@ -238,11 +238,14 @@ def test_delete_tenant_folder_deletes_everything_under_the_companys_prefixes(mon
     client = _paged_client([{"Contents": [{"Key": "a"}, {"Key": "b"}]}, {}, {"Contents": [{"Key": "c"}]}])
     monkeypatch.setattr(s3_storage, "_client", lambda: client)
     monkeypatch.setattr(settings, "s3_bucket", "platform-bucket")
-    # The same fake pages are returned for each of the two prefixes, so each sweep deletes 3.
-    assert s3_storage.delete_tenant_folder(tid) == 6
+    # The same fake pages are returned for each of the three prefixes, so each sweep deletes 3.
+    assert s3_storage.delete_tenant_folder(tid) == 9
     prefixes = [c.kwargs["Prefix"] for c in client.get_paginator.return_value.paginate.call_args_list]
-    assert prefixes == [f"voiceai-kb-documents/tenant_{tid.hex[-6:]}/", f"tenant_{tid.hex[-6:]}/"]  # the new folder, then the c629af8 one
-    assert client.delete_objects.call_count == 4
+    six = tid.hex[-6:]
+    # files/ and images/ of the new folder, then the c629af8 one. Never the folder itself: call recordings sit directly in it.
+    assert prefixes == [f"voiceai-kb-documents/tenant_{six}/files/", f"voiceai-kb-documents/tenant_{six}/images/", f"tenant_{six}/"]
+    assert f"voiceai-kb-documents/tenant_{six}/" not in prefixes
+    assert client.delete_objects.call_count == 6
     assert all(p.startswith(("voiceai-kb-documents/tenant_", "tenant_")) and p.endswith("/") for p in prefixes)
 
 

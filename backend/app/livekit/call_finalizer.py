@@ -31,6 +31,7 @@ def finalize_livekit_call(
     *,
     session_events: list[dict] | None = None,
     recording_object_key: str | None = None,
+    recording_storage: str = "platform",
     force_failed: bool = False,
     stt_provider: str | None = None,
     llm_provider: str | None = None,
@@ -71,6 +72,7 @@ def finalize_livekit_call(
         # call's finalize (e.g. a crash-recovery re-run) should never erase an already-recorded key.
         if recording_object_key:
             call.recording_url = recording_object_key
+            call.recording_storage = recording_storage  # "platform" or "custom": which bucket the key is in
         if stt_provider:
             call.stt_provider = stt_provider
         if llm_provider:

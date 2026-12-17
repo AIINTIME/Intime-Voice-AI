@@ -469,5 +469,22 @@ class Settings(BaseSettings):
     # looking it up by its name in Agent Studio.
     demo_voice_agent_ids: dict[str, str] = {}
 
+    # --- Data retention job (app/services/call_retention.py, app/tasks.py::cleanup_expired_records) ---
+    # Cleans the transcript and our-bucket recording of every call older than its company's retention days (sa_tenant_data_retention,
+    # set by the Super Admin; no row = 90). It is OFF until RETENTION_ENABLED=true, and while RETENTION_DRY_RUN=true (the default) it only
+    # counts and logs what it would clean. Real deletion needs RETENTION_ENABLED=true AND RETENTION_DRY_RUN=false. To stop it at any time:
+    # RETENTION_ENABLED=false and restart the celery-worker container.
+    retention_enabled: bool = False
+    retention_dry_run: bool = True
+    # How often the job runs (Celery Beat).
+    retention_interval_minutes: int = 60
+    # Calls cleaned and committed at one time.
+    retention_batch_size: int = 500
+    # Most calls one run may clean, in total, across all companies.
+    retention_max_records_per_run: int = 5000
+    # Seconds after which a run stops cleanly (no new batch starts), and after which Celery kills the task.
+    retention_soft_time_limit: int = 120
+    retention_hard_time_limit: int = 180
+
 
 settings = Settings()

@@ -3,6 +3,14 @@
     voiceai-kb-documents/tenant_<last 6 characters of the company id>/files/<document id>_<file name>
     voiceai-kb-documents/tenant_<last 6 characters of the company id>/images/        (kept ready for images; nothing writes there yet)
 
+Call recordings do NOT go in the Knowledge Base folder. They have their own folder (setting `s3_recordings_prefix`), in the platform
+bucket and in a company's own bucket alike:
+
+    voiceai-recordings/tenant_<last 6 characters of the company id>/<call id>.mp3
+
+Recordings saved before this layout are at `voiceai-kb-documents/tenant_<last 6>/<call id>.mp3`. Their key is stored on the call row and
+read from there, so they keep playing and the retention job still deletes them; nothing is moved.
+
 The same layout is used in the platform bucket and in a company's own. S3 has no real folders: they appear when the first file is saved
 under the path, so nothing has to exist beforehand, not even `voiceai-kb-documents/` itself.
 
@@ -36,6 +44,12 @@ def kb_root() -> str:
     return settings.s3_kb_documents_prefix.strip("/")
 
 
+def recordings_root() -> str:
+    """The call recordings folder every company's recordings folder sits in (default `voiceai-recordings`), without a trailing slash.
+    Separate from the Knowledge Base folder: `voiceai-kb-documents/` holds knowledge base files only."""
+    return settings.s3_recordings_prefix.strip("/")
+
+
 def _key_pattern() -> re.Pattern:
     # The configured folder is optional, so a key from the earlier top-of-bucket layout is still recognised.
     return re.compile(rf"^(?:{re.escape(kb_root())}/)?(tenant_[0-9a-f]{{6}})/(files|images)/.+")
@@ -55,6 +69,11 @@ def folder_name(tenant_id: uuid.UUID) -> str:
 def kb_folder(tenant_id: uuid.UUID) -> str:
     """The company's folder with the Knowledge Base folder in front, no trailing slash: `voiceai-kb-documents/tenant_9f3a1c`."""
     return f"{kb_root()}/{folder_name(tenant_id)}"
+
+
+def recordings_folder(tenant_id: uuid.UUID) -> str:
+    """The company's call recordings folder, no trailing slash: `voiceai-recordings/tenant_9f3a1c`."""
+    return f"{recordings_root()}/{folder_name(tenant_id)}"
 
 
 def legacy_root_folder(tenant_id: uuid.UUID) -> str:

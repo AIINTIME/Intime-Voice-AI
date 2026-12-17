@@ -53,6 +53,13 @@ export const PAGE_ROUTES: readonly PageRoute[] = [
   { page: "settings", root: "/settings", home: "/settings", label: "Settings" },
 ];
 
+/** Where a page opens from the sidebar, with no access check at all — the fixed route, not "the first sub-page this
+ *  person may open" (see roles.ts's pageHome for that). Used for a test_admin account, whose menu is fixed by the role
+ *  and must not depend on whatever per-user access record the backend happens to have on file for it. */
+export function pageDefaultHome(page: PageKey): string {
+  return PAGE_ROUTES.find((r) => r.page === page)!.home;
+}
+
 /** The page that owns a path, or null for a path that belongs to none (the widgets demos). */
 export function pageForPath(pathname: string | null | undefined): PageKey | null {
   if (!pathname) return null;
