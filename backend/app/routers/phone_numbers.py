@@ -55,6 +55,11 @@ def _to_out(phone: PhoneNumber) -> PhoneNumberOut:
         label=phone.label,
         enabled=phone.enabled,
         deleted_at=phone.deleted_at,
+        provider=phone.provider,
+        provider_ref=phone.provider_ref,
+        purchased_at=phone.purchased_at,
+        purchase_monthly_fee=phone.purchase_monthly_fee,
+        purchase_currency=phone.purchase_currency,
         created_at=phone.created_at,
         updated_at=phone.updated_at,
     )
@@ -229,7 +234,18 @@ async def purchase_phone_number(payload: PurchaseRequest, db: Session = Depends(
         raise _provider_error(e) from e
 
     try:
-        phone = stamp_new(ctx, PhoneNumber(number=number, label=payload.label, provider=provider.key))
+        phone = stamp_new(
+            ctx,
+            PhoneNumber(
+                number=number,
+                label=payload.label,
+                provider=provider.key,
+                provider_ref=result.provider_ref,
+                purchased_at=datetime.now(timezone.utc),
+                purchase_monthly_fee=payload.monthly_fee,
+                purchase_currency=payload.currency,
+            ),
+        )
         db.add(phone)
         db.commit()
         db.refresh(phone)

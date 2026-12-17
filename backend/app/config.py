@@ -167,15 +167,22 @@ class Settings(BaseSettings):
     # Losing or changing it makes every encrypted contact unreadable — back it up.
     pii_encryption_master_key: str | None = None
 
-    # Key that opens the provider API keys the Super Admin application stores in its `sa_*_providers` rows (AES-256-GCM, 32 bytes,
-    # base64). The same value as LLM_KEY_ENCRYPTION_KEY there. This application only DECRYPTS with it, in memory, for one call: see
-    # app/services/provider_key_crypto.py. Never log it. There is no fallback to the server's own provider keys: with no key here, or
-    # a key that does not open a row, the call fails with a clear error.
+    # Key that opens the LLM/STT/TTS provider API keys the Super Admin application stores in its `sa_llm_providers` /
+    # `sa_stt_providers` / `sa_tts_providers` rows (AES-256-GCM, 32 bytes, base64). The same value as LLM_KEY_ENCRYPTION_KEY
+    # there. This application only DECRYPTS with it, in memory, for one call: see app/services/provider_key_crypto.py. Never
+    # log it. There is no fallback to the server's own provider keys: with no key here, or a key that does not open a row,
+    # the call fails with a clear error.
     llm_key_encryption_key: str | None = None
+
+    # Key that opens the telephony carrier credentials the Super Admin application stores in `sa_telephony_providers`
+    # (AES-256-GCM, 32 bytes, base64). Separate from llm_key_encryption_key above - telephony rows are never encrypted
+    # with the LLM key, and vice versa. The same value as TELEPHONY_ENCRYPTION_KEY there. This application only DECRYPTS
+    # with it, in memory, for one call: see app/services/provider_key_crypto.py. Never log it.
+    telephony_encryption_key: str | None = None
 
     # --- "Buy Phone Numbers" (app/services/number_providers/) ---
     # Carrier credentials (Twilio, Vobiz, AVOXI, Telnyx) are no longer set here: the Super Admin sets and rotates them
-    # on the Telephony Providers screen, stored encrypted in `sa_telephony_providers` (same key as llm_key_encryption_key
+    # on the Telephony Providers screen, stored encrypted in `sa_telephony_providers` (its own telephony_encryption_key
     # above) and read per request by app/services/telephony_resolver.py. Which carriers are enabled is their `is_active`
     # flag there, not an env value.
 

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, func, text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Numeric, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -35,6 +35,16 @@ class PhoneNumber(TenantMixin, CreatedByMixin, Base):
     # app/services/livekit_inbound.py::resolve_outbound_trunk_id. NULL = added manually, which
     # keeps using the default trunk.
     provider: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The carrier's own id for this number (Twilio sid, Telnyx number_order id, AVOXI reference_id). NULL for a number
+    # added by hand, or bought from a carrier whose purchase call returns none (Vobiz).
+    provider_ref: Mapped[str | None] = mapped_column(String, nullable=True)
+    # When it was bought through "Buy Phone Numbers". NULL for a number added by hand.
+    purchased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The price shown in the search result it was bought from, echoed back by the client at purchase time
+    # (app/services/number_providers/*.py::search() populates it; not every carrier repeats it on the purchase call
+    # itself). Informational only - never used to charge anyone.
+    purchase_monthly_fee: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
+    purchase_currency: Mapped[str | None] = mapped_column(String(length=3), nullable=True)
 
     # Which agent(s) use this number, for what direction, now live entirely in
     # app/models/agent_routing_rule.py::AgentRoutingRule (a real many-to-many: one number can

@@ -323,8 +323,10 @@ def test_the_migration_is_the_single_head_after_the_support_merge():
     # then the drop of the unused tenant_ai_defaults table, then the support tickets CHECK constraints, then the knowledge bases
     # recycle bin, then leads (CRM cards) and automatic follow-up, then the soft delete of tools (deleted_at, removed_at), then the
     # consents table (renamed from user_consents, with tenant_id and the retention choice), then agent config limits widened,
-    # then the per-kind Recycle Bin setting, then a deleted contact keeping its call history, then phone_numbers.deleted_at.
-    assert scripts.get_heads() == ["n2b6d4f8a913"]  # sa_telephony_providers, the chain's current tip
+    # then the per-kind Recycle Bin setting, then a deleted contact keeping its call history, then phone_numbers.deleted_at,
+    # then sa_telephony_providers, then the purchase details on phone_numbers (provider_ref, purchased_at, price).
+    assert scripts.get_heads() == ["o3c7e5a9f024"]  # phone_number_purchase_details, the chain's current tip
+    assert scripts.get_revision("o3c7e5a9f024").down_revision == "n2b6d4f8a913"  # sa_telephony_providers
     assert scripts.get_revision("n2b6d4f8a913").down_revision == "k5a9c1e3b748"  # calls partial index for the data retention job
     assert scripts.get_revision("k5a9c1e3b748").down_revision == "k1f7b3c5d924"  # users.role test_admin (Super Admin), on sa_tenant_data_retention
     assert scripts.get_revision("h8c4e0f2d691").down_revision == "a8d2f6c4e193"  # calls.recording_storage on phone_numbers.deleted_at

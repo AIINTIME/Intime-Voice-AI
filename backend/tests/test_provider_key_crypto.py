@@ -25,11 +25,13 @@ def seal(plaintext: bytes, provider_id=PROVIDER, key: bytes | None = None, nonce
 
 
 MASTER = os.urandom(32)
+TELEPHONY_MASTER = os.urandom(32)
 
 
 @pytest.fixture(autouse=True)
 def _master(monkeypatch):
     monkeypatch.setattr(settings, "llm_key_encryption_key", base64.b64encode(MASTER).decode())
+    monkeypatch.setattr(settings, "telephony_encryption_key", base64.b64encode(TELEPHONY_MASTER).decode())
 
 
 def test_a_stored_key_opens():
@@ -93,3 +95,27 @@ def test_errors_never_carry_the_key_or_the_plaintext():
         crypto.decrypt_provider_secret(ct, nonce, uuid.uuid4())
     text = repr(err.value) + str(err.value)
     assert SECRET.decode() not in text and base64.b64encode(MASTER).decode() not in text
+
+
+def test_telephony_secrets_open_with_the_telephony_key():
+    ct, nonce = seal(SECRET, key=TELEPHONY_MASTER)
+    assert crypto.decrypt_telephony_secret(ct, nonce, PROVIDER) == SECRET
+
+
+def test_the_telephony_key_is_not_the_llm_key():
+    """A row sealed under the LLM master key must not open with the telephony key, and vice versa: the two are independent."""
+    ct, nonce = seal(SECRET, key=MASTER)
+    with pytest.raises(crypto.KeyUnreadable):
+        crypto.decrypt_telephony_secret(ct, nonce, PROVIDER)
+
+    ct, nonce = seal(SECRET, key=TELEPHONY_MASTER)
+    with pytest.raises(crypto.KeyUnreadable):
+        crypto.decrypt_provider_secret(ct, nonce, PROVIDER)
+
+
+@pytest.mark.parametrize("value", [None, "", "   ", "not base64 at all!!", base64.b64encode(b"too short").decode()])
+def test_a_missing_or_malformed_telephony_key_is_a_configuration_error(monkeypatch, value):
+    monkeypatch.setattr(settings, "telephony_encryption_key", value)
+    ct, nonce = seal(SECRET, key=TELEPHONY_MASTER)
+    with pytest.raises(crypto.EncryptionKeyMissing):
+        crypto.decrypt_telephony_secret(ct, nonce, PROVIDER)
