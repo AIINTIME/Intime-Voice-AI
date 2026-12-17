@@ -28,6 +28,7 @@ from app.schemas.phone_number import (
 )
 from app.services import audit, number_status, recycle_bin
 from app.services.livekit_inbound import register_outbound_number, unregister_outbound_number
+from app.services.telephony_resolver import provider_row_ref
 from app.services.number_providers import NumberProvider, NumberProviderError, get_enabled_providers, get_provider
 from app.services.number_providers.base import ProviderNotConfigured
 from app.services.tenancy import Context, get_context, get_scoped, require_admin, require_page, scope, stamp_new
@@ -233,13 +234,15 @@ async def purchase_phone_number(payload: PurchaseRequest, db: Session = Depends(
     except NumberProviderError as e:
         raise _provider_error(e) from e
 
+    link = provider_row_ref(db, provider.key)  # (carrier row id, provider_key); None = no row to link, the number is still saved
     try:
         phone = stamp_new(
             ctx,
             PhoneNumber(
                 number=number,
                 label=payload.label,
-                provider=provider.key,
+                provider=link[1] if link else provider.key,
+                provider_id=link[0] if link else None,
                 provider_ref=result.provider_ref,
                 purchased_at=datetime.now(timezone.utc),
                 purchase_monthly_fee=payload.monthly_fee,

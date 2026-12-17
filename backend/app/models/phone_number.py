@@ -35,6 +35,10 @@ class PhoneNumber(TenantMixin, CreatedByMixin, Base):
     # app/services/livekit_inbound.py::resolve_outbound_trunk_id. NULL = added manually, which
     # keeps using the default trunk.
     provider: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The Super Admin's carrier row this number was bought from: sa_telephony_providers.id. The database enforces it as a
+    # foreign key (ON DELETE SET NULL, migration p4d8f6b2a135), but it is a plain UUID here because this app has no model of
+    # that table. `provider` above is the same row's provider_key, kept as text because routing reads it. NULL = added by hand.
+    provider_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     # The carrier's own id for this number (Twilio sid, Telnyx number_order id, AVOXI reference_id). NULL for a number
     # added by hand, or bought from a carrier whose purchase call returns none (Vobiz).
     provider_ref: Mapped[str | None] = mapped_column(String, nullable=True)

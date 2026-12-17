@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
@@ -65,6 +66,21 @@ def provider_credentials(db: Session, provider_key: str) -> dict[str, str]:
     except ValueError:
         return {}
     return {k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(data, dict) else {}
+
+
+def provider_row_ref(db: Session, provider_key: str) -> tuple[uuid.UUID, str] | None:
+    """(id, provider_key) of one carrier's row, for linking a bought number to it (phone_numbers.provider_id). None when the
+    carrier has no row or the table cannot be read. Never raises: a number that was already paid for must still be saved,
+    and the failed read runs in a savepoint so it cannot poison the caller's transaction."""
+    try:
+        with db.begin_nested():
+            row = db.execute(sa.select(_TABLE.c.id, _TABLE.c.provider_key).where(_TABLE.c.provider_key == provider_key)).first()
+    except Exception:  # noqa: BLE001 - a missing table or a connection blip reads as "no link", not a failed purchase
+        logger.warning("TELEPHONY_ROW_LOOKUP_FAILED provider=%s", provider_key)
+        return None
+    if row is None or not isinstance(row.id, uuid.UUID) or not isinstance(row.provider_key, str):
+        return None
+    return row.id, row.provider_key
 
 
 def active_provider_keys_standalone() -> list[str]:

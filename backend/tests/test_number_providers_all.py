@@ -233,6 +233,111 @@ async def test_purchase_uses_the_carrier_the_user_picked(monkeypatch):
     assert bought[0].provider == "twilio" and res.number.number == "+14155550100"
 
 
+async def test_purchase_links_the_number_to_the_carrier_row_and_takes_provider_from_it(monkeypatch):
+    import uuid
+
+    row_id = uuid.uuid4()
+    bought = []
+
+    class Db:
+        def scalar(self, *_):
+            return None
+
+        def add(self, obj):
+            bought.append(obj)
+
+        def commit(self):
+            pass
+
+        def refresh(self, obj):
+            import datetime
+
+            obj.id, obj.enabled = uuid.uuid4(), True
+            obj.created_at = obj.updated_at = datetime.datetime.now()
+
+        def rollback(self):
+            pass
+
+    async def no_trunk(*_a, **_k):
+        return None
+
+    monkeypatch.setattr(router, "register_outbound_number", no_trunk)
+    monkeypatch.setattr(router, "get_provider", lambda key, db=None: _fake(key, key.title()))
+    monkeypatch.setattr(router, "provider_row_ref", lambda db, key: (row_id, "twilio"))
+    await router.purchase_phone_number(router.PurchaseRequest(number="+14155550100", provider="twilio"), Db())
+    assert bought[0].provider_id == row_id and bought[0].provider == "twilio"
+
+
+async def test_purchase_still_saves_the_number_when_the_carrier_row_cannot_be_read(monkeypatch):
+    bought = []
+
+    class Db:
+        def scalar(self, *_):
+            return None
+
+        def add(self, obj):
+            bought.append(obj)
+
+        def commit(self):
+            pass
+
+        def refresh(self, obj):
+            import datetime
+            import uuid
+
+            obj.id, obj.enabled = uuid.uuid4(), True
+            obj.created_at = obj.updated_at = datetime.datetime.now()
+
+        def rollback(self):
+            pass
+
+    async def no_trunk(*_a, **_k):
+        return None
+
+    monkeypatch.setattr(router, "register_outbound_number", no_trunk)
+    monkeypatch.setattr(router, "get_provider", lambda key, db=None: _fake(key, key.title()))
+    monkeypatch.setattr(router, "provider_row_ref", lambda db, key: None)
+    await router.purchase_phone_number(router.PurchaseRequest(number="+14155550100", provider="twilio"), Db())
+    assert bought[0].provider_id is None and bought[0].provider == "twilio"  # paid for, so it is saved; the key text still lets routing work
+
+
+def test_provider_row_ref_never_raises_and_reads_a_real_row():
+    import uuid
+
+    from app.services import telephony_resolver as tr
+
+    class Broken:
+        def begin_nested(self):
+            raise RuntimeError("no such table")
+
+    assert tr.provider_row_ref(Broken(), "twilio") is None
+
+    rid = uuid.uuid4()
+
+    class Row:
+        id, provider_key = rid, "twilio"
+
+    class Ctx:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    class Ok:
+        def begin_nested(self):
+            return Ctx()
+
+        def execute(self, *_):
+            class R:
+                def first(self_inner):
+                    return Row()
+
+            return R()
+
+    assert tr.provider_row_ref(Ok(), "twilio") == (rid, "twilio")
+
+
 async def test_purchase_rejects_a_carrier_that_is_not_enabled(monkeypatch):
     def not_enabled(key, db=None):
         raise NumberProviderError(f"'{key}' isn't an enabled number provider.")
