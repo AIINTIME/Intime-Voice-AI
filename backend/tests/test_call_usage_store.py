@@ -326,7 +326,8 @@ def test_the_migration_is_the_single_head_after_the_support_merge():
     # then the per-kind Recycle Bin setting, then a deleted contact keeping its call history, then phone_numbers.deleted_at,
     # then sa_telephony_providers, then the purchase details on phone_numbers (provider_ref, purchased_at, price).
     assert scripts.get_heads() == ["o3c7e5a9f024"]  # phone_number_purchase_details, the chain's current tip
-    assert scripts.get_revision("o3c7e5a9f024").down_revision == "l2c8e4a0f957"  # sa_telephony_providers.concurrent_calls
+    assert scripts.get_revision("o3c7e5a9f024").down_revision == "m3d9f5b1c068"  # sa_audit_log: telephony_cred_viewed (Super Admin)
+    assert scripts.get_revision("m3d9f5b1c068").down_revision == "l2c8e4a0f957"  # sa_telephony_providers.concurrent_calls (Super Admin)
     assert scripts.get_revision("l2c8e4a0f957").down_revision == "n2b6d4f8a913"  # sa_telephony_providers
     assert scripts.get_revision("n2b6d4f8a913").down_revision == "k5a9c1e3b748"  # calls partial index for the data retention job
     assert scripts.get_revision("k5a9c1e3b748").down_revision == "k1f7b3c5d924"  # users.role test_admin (Super Admin), on sa_tenant_data_retention
