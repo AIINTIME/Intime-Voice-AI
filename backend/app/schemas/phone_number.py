@@ -20,6 +20,11 @@ class PhoneNumberOut(CamelModel):
     label: str | None
     enabled: bool
     deleted_at: datetime | None = None
+    provider: str | None = None  # which carrier it was bought from; None = added by hand
+    provider_ref: str | None = None  # the carrier's own id for this number
+    purchased_at: datetime | None = None  # when it was bought; None = added by hand
+    purchase_monthly_fee: float | None = None
+    purchase_currency: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -84,6 +89,11 @@ class PurchaseRequest(CamelModel):
     number: str  # E.164
     provider: str  # carrier key the number was listed under
     label: str | None = None
+    # The price AvailableNumberOut showed for this number in the search results it came from, sent back so it can be
+    # recorded with the purchase (the carrier does not necessarily repeat it on the purchase call itself). Optional:
+    # a client that has no price for this number (or chooses not to send it) just leaves no purchase price on record.
+    monthly_fee: float | None = None
+    currency: str | None = None
 
 
 class PurchaseResponse(CamelModel):

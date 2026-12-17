@@ -9,6 +9,14 @@ export interface PhoneNumberRecord {
   updatedAt: string;
   /** Set once the number is in the Telephony recycle bin (DELETE /api/phone-numbers/{id}); null for an active number. */
   deletedAt: string | null;
+  /** Which carrier it was bought from, e.g. "twilio"; null for a number added by hand. */
+  provider: string | null;
+  /** The carrier's own id for this number. Null for a number added by hand, or bought from a carrier (Vobiz) whose purchase call returns none. */
+  providerRef: string | null;
+  /** When it was bought through "Buy Phone Numbers"; null for a number added by hand. */
+  purchasedAt: string | null;
+  purchaseMonthlyFee: number | null;
+  purchaseCurrency: string | null;
 }
 
 export interface PhoneNumberCreateInput {
@@ -127,7 +135,12 @@ export function searchAvailableNumbers(country: string, search: string) {
   return apiRequest<AvailableNumbersResult>(`/api/phone-numbers/available?${query.toString()}`);
 }
 
-/** Buys the number from the carrier it was listed under — this spends real money. */
-export function purchasePhoneNumber(number: string, provider: string) {
-  return apiRequest<PurchaseResult>("/api/phone-numbers/purchase", { method: "POST", body: JSON.stringify({ number, provider }) });
+/** Buys the number from the carrier it was listed under — this spends real money. `monthlyFee`/`currency` are the
+ *  price the search result showed for it, so the purchase keeps a record of what it cost (not every carrier repeats
+ *  the price on the purchase call itself). */
+export function purchasePhoneNumber(number: string, provider: string, monthlyFee?: number | null, currency?: string | null) {
+  return apiRequest<PurchaseResult>("/api/phone-numbers/purchase", {
+    method: "POST",
+    body: JSON.stringify({ number, provider, monthlyFee: monthlyFee ?? undefined, currency: currency ?? undefined }),
+  });
 }
