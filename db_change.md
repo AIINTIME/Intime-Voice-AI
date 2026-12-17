@@ -743,3 +743,17 @@ What changes: one partial index, `ix_calls_retention_pending` on `calls (started
 Build note. `CREATE INDEX` without CONCURRENTLY blocks writes to `calls` while it builds (milliseconds at about 8,000 rows). On a much larger table build it CONCURRENTLY by hand first; the migration uses IF NOT EXISTS.
 
 Rollback: `alembic downgrade -1` drops the index. Nothing else changes.
+
+## 39. sa_telephony_providers: carrier credentials managed by the Super Admin (migration `n2b6d4f8a913`, from dev_subha)
+
+Status: built by dev_subha (commit `850b9b7`), merged into dev-parna on 2026-12-17, NOT applied anywhere by us. Revises `k5a9c1e3b748`. Apply only when approved; the Super Admin app shares this database and its alembic chain.
+
+Usage. The "Buy Phone Numbers" carriers (Twilio, Vobiz, AVOXI, Telnyx) no longer read their credentials from this app's `.env`. The Super Admin sets and rotates them on their Telephony Providers screen; this app reads them per request through `app/services/telephony_resolver.py`. There is no fallback to `.env`: a carrier with no row, no credentials or switched off is shown as not configured and skipped when buying. The table is platform-wide, with no tenant_id (there is no per-tenant carrier choice today).
+
+A row means one carrier. Columns: `id` (uuid), `provider_key` (`twilio`, `vobiz`, `avoxi` or `telnyx`, a CHECK constraint, must match an adapter in `app/services/number_providers/`), `display_name`, `is_active` (can be true only when every required field for that carrier is present), `sort_order`, `credential_label` (a free note about which account, never a credential), `encrypted_credentials` (AES-256-GCM of one JSON object per carrier, same key `LLM_KEY_ENCRYPTION_KEY` and cipher as the `sa_llm_providers`, `sa_stt_providers` and `sa_tts_providers` tables), `encryption_nonce` (12 bytes, set together with the ciphertext or not at all), `created_at`, `updated_at`. Seeded with the 4 carriers, off, no credentials.
+
+Also changes: `sa_audit_log` accepts 7 new actions (`telephony_provider_created`, `_updated`, `_enabled`, `_disabled`, `_deleted`, `telephony_cred_set`, `telephony_cred_removed`). The allowed list is read from the live constraint, so actions added by later migrations are kept.
+
+Needs on every server: `LLM_KEY_ENCRYPTION_KEY` set, or the resolver cannot decrypt. The old `.env` lines `NUMBER_PROVIDER`, `VOBIZ_*`, `TWILIO_*`, `AVOXI_*` are dead after this change.
+
+Rollback: `alembic downgrade -1` deletes the `telephony_*` audit rows, restores the old action check and drops the table. Every stored credential is lost.

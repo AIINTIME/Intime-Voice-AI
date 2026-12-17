@@ -1417,6 +1417,15 @@ Screens and API. Those columns may now hold that text, so every reader goes thro
 Code: `app/services/call_retention.py`, `app/services/retention_marker.py`, `s3_storage.delete_platform_recordings`, `app/tasks.py`, `app/celery_app.py` (`task_routes`, beat entry), `docker-compose.yml` (`-Q celery,maintenance`), `app/config.py`, `.env.example`, frontend `features/calls`. Tests: `tests/test_call_retention.py`.
 Not verified: real S3 delete speed, a real run on a database with data, the migration on PostgreSQL, that beat runs in production (check the hourly integration purge in the worker logs). Not legal advice: whether the days and scope meet DPDP is for legal to confirm [TO CONFIRM].
 
+### 3.99 Carrier credentials come from the Super Admin's database, not `.env` (2026-12-17; built by dev_subha, commit `850b9b7`, merged into `dev-parna`; migration `n2b6d4f8a913` built, NOT applied)
+
+What it does. Twilio, Vobiz, AVOXI and the new Telnyx adapter read their credentials from `sa_telephony_providers` (set and rotated by the Super Admin, stored encrypted) through `app/services/telephony_resolver.py`. The `NUMBER_PROVIDER`, `VOBIZ_*`, `TWILIO_*` and `AVOXI_*` settings are removed from `app/config.py` and `.env.example`. Which carriers are enabled is each row's `is_active` flag.
+- No fallback to `.env`. A carrier with no row, no credentials or switched off shows as not configured and is skipped when buying a number. Until the Super Admin fills in the rows, Buy Phone Numbers finds no carrier.
+- Platform-wide, not per company. Plaintext fields live in memory for one request and are never logged.
+- This does not change the call cap (section 3.92). `MAX_ACTIVE_CALLS` counts every in-progress call whatever the carrier.
+Code: `app/services/telephony_resolver.py`, `app/services/number_providers/` (`__init__`, `base`, `twilio`, `vobiz`, `avoxi`, `telnyx`), `app/routers/phone_numbers.py`, `app/services/phone_lapse.py`, `app/config.py`, `.env.example`. Table: db_change.md section 39.
+Verified after merge: 336 tests pass (number providers, outbound routing, recordings, retention, storage folder). Not verified: the migration on the develop database, that the Super Admin screen exists, that the Super Admin repo does not carry the same table under another revision [TO CONFIRM].
+
 ## 4. Database Schema (Postgres; Pinecone for Knowledge Base vectors)
 
 Changes from Phase 2's schema (see §4 of the prior PRD revision, git history, for the full Phase 1/2 table list — still accurate for Contacts/Dashboard/Knowledge Base/Tools):
