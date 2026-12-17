@@ -1,14 +1,17 @@
 """Carrier adapters behind the Telephony page's "Buy Phone Numbers" pop-up.
 
-`get_enabled_providers()` decides which carriers the pop-up talks to, from the NUMBER_PROVIDER setting
-(later from whatever the Admin page stores): "all" (the default, also an empty value), a comma list
-such as "vobiz,twilio", or a single key. Adding a carrier means adding an adapter module and one line
-in PROVIDERS.
+Which carriers are enabled, and their credentials, come from the Super Admin's `sa_telephony_providers` table
+(app/services/telephony_resolver.py) - a carrier is enabled only while its row there is switched on. There is no env var or
+"all"/comma-list setting any more: adding a carrier means adding an adapter module, one line in PROVIDERS below, and a row for
+it on the Super Admin's Telephony Providers screen - nothing in the router or the UI changes.
 """
 
-from app.config import settings
+from sqlalchemy.orm import Session
+
+from app.services import telephony_resolver
 from app.services.number_providers.avoxi import AvoxiProvider
 from app.services.number_providers.base import NumberProvider, NumberProviderError
+from app.services.number_providers.telnyx import TelnyxProvider
 from app.services.number_providers.twilio import TwilioProvider
 from app.services.number_providers.vobiz import VobizProvider
 
@@ -16,35 +19,38 @@ PROVIDERS: dict[str, type[NumberProvider]] = {
     VobizProvider.key: VobizProvider,
     TwilioProvider.key: TwilioProvider,
     AvoxiProvider.key: AvoxiProvider,
+    TelnyxProvider.key: TelnyxProvider,
 }
 
 
-def enabled_provider_keys(value: str | None = None) -> list[str]:
-    """Carrier keys named by NUMBER_PROVIDER, in the order given ("all"/empty = every carrier)."""
-    raw = settings.number_provider if value is None else value
-    parts = [p.strip().lower() for p in (raw or "").split(",") if p.strip()]
-    if not parts or "all" in parts:
-        return list(PROVIDERS)
-    unknown = [p for p in parts if p not in PROVIDERS]
-    if unknown:
-        raise NumberProviderError(
-            f"Unknown number provider '{', '.join(unknown)}'. Supported: all, {', '.join(sorted(PROVIDERS))}."
-        )
-    return list(dict.fromkeys(parts))
+def _instantiate(key: str, db: Session | None) -> NumberProvider:
+    creds = telephony_resolver.provider_credentials(db, key) if db is not None else telephony_resolver.provider_credentials_standalone(key)
+    return PROVIDERS[key](creds)
 
 
-def get_enabled_providers() -> list[NumberProvider]:
-    return [PROVIDERS[key]() for key in enabled_provider_keys()]
+def enabled_provider_keys(db: Session | None = None) -> list[str]:
+    """Carrier keys switched on in the Super Admin's Telephony Providers screen, in their saved sort order."""
+    keys = telephony_resolver.active_provider_keys(db) if db is not None else telephony_resolver.active_provider_keys_standalone()
+    return [k for k in keys if k in PROVIDERS]
 
 
-def get_provider(key: str) -> NumberProvider:
+def get_enabled_providers(db: Session | None = None) -> list[NumberProvider]:
+    return [_instantiate(key, db) for key in enabled_provider_keys(db)]
+
+
+def get_provider(key: str, db: Session | None = None) -> NumberProvider:
     """One enabled carrier by key (used to buy from the carrier the user picked)."""
     k = (key or "").strip().lower()
-    if k not in enabled_provider_keys():
+    if k not in PROVIDERS:
+        raise NumberProviderError(f"'{key}' isn't a supported number provider. Supported: {', '.join(sorted(PROVIDERS))}.")
+    if k not in enabled_provider_keys(db):
         raise NumberProviderError(f"'{key}' isn't an enabled number provider.")
-    return PROVIDERS[k]()
+    return _instantiate(k, db)
 
 
-def get_active_provider() -> NumberProvider:
+def get_active_provider(db: Session | None = None) -> NumberProvider:
     """First enabled carrier — kept for callers that still expect a single one."""
-    return get_enabled_providers()[0]
+    providers = get_enabled_providers(db)
+    if not providers:
+        raise NumberProviderError("No number provider is enabled. Switch one on in the Super Admin's Telephony Providers screen.")
+    return providers[0]

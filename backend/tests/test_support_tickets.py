@@ -301,8 +301,9 @@ def test_there_is_one_alembic_head_and_it_is_the_new_revision():
     # y9f5b1d3e847 was the tip when this test was written; later migrations (knowledge_bases recycle bin,
     # leads/follow-up, tools soft delete, consents retention, the application audit log, the storage choice, agent delete keeps history,
     # agent config limits, recycle_bin_settings, a deleted contact keeping its history, phone_numbers.deleted_at) have since
-    # extended the chain onto h8c4e0f2d691, then the Super Admin's data retention tables and test_admin role, and the calls retention index (k5a9c1e3b748).
-    assert revs - downs == {"k5a9c1e3b748"}
+    # extended the chain onto h8c4e0f2d691, then the Super Admin's data retention tables and test_admin role, the calls retention
+    # index (k5a9c1e3b748), and now the Super Admin's telephony provider credentials (n2b6d4f8a913).
+    assert revs - downs == {"n2b6d4f8a913"}
 
 
 # ---- tenant-tree attachment layout: <prefix>/<tenant_id>/images|files/HH-0004_image1.jpeg ----------------------------------

@@ -91,15 +91,15 @@ def create_phone_number(payload: PhoneNumberCreate, db: Session = Depends(get_db
     return _to_out(phone)
 
 
-def _enabled_providers() -> list[NumberProvider]:
+def _enabled_providers(db: Session) -> list[NumberProvider]:
     try:
-        return get_enabled_providers()
+        return get_enabled_providers(db)
     except NumberProviderError as e:
         raise HTTPException(status_code=400, detail=e.message) from e
 
 
-def _configured_providers() -> list[NumberProvider]:
-    return [p for p in _enabled_providers() if not p.missing_config()]
+def _configured_providers(db: Session) -> list[NumberProvider]:
+    return [p for p in _enabled_providers(db) if not p.missing_config()]
 
 
 def _provider_error(e: NumberProviderError) -> HTTPException:
@@ -124,21 +124,21 @@ async def carrier_status(db: Session = Depends(get_db), ctx: Context = Depends(g
 
 
 @router.get("/providers", response_model=list[NumberProviderOut])
-def list_number_providers():
-    """Every carrier "Buy Phone Numbers" can use (NUMBER_PROVIDER: all, a list, or one), and whether
-    each one's credentials are set — so the pop-up can say what's missing instead of just failing."""
+def list_number_providers(db: Session = Depends(get_db)):
+    """Every carrier switched on in the Super Admin's Telephony Providers screen, and whether each one's credentials are
+    fully set — so the pop-up can say what's missing instead of just failing."""
     return [
         NumberProviderOut(key=p.key, label=p.label, configured=not (missing := p.missing_config()), missing=missing)
-        for p in _enabled_providers()
+        for p in _enabled_providers(db)
     ]
 
 
 @router.get("/available-countries", response_model=list[CountryOut])
-async def list_available_countries():
+async def list_available_countries(db: Session = Depends(get_db)):
     """Countries where any configured carrier sells numbers (one carrier failing doesn't hide the rest)."""
-    providers = _configured_providers()
+    providers = _configured_providers(db)
     if not providers:
-        raise HTTPException(status_code=400, detail="No number provider is configured — set its credentials in the backend .env.")
+        raise HTTPException(status_code=400, detail="No number provider is configured — set one up in the Super Admin's Telephony Providers screen.")
     results = await asyncio.gather(*(p.list_countries() for p in providers), return_exceptions=True)
     countries: dict[str, str] = {}
     sold_by: dict[str, list[str]] = {}
@@ -168,12 +168,13 @@ async def search_available_numbers(
     country: str = Query(min_length=2, max_length=2, description="ISO country code, e.g. IN or US"),
     search: str | None = Query(default=None, max_length=20, description="Digits the number should contain"),
     limit: int = Query(default=20, ge=1, le=50),
+    db: Session = Depends(get_db),
 ):
     """Numbers every configured carrier has for sale in this country, minus any this account already has.
     A carrier that fails is reported in `errors` while the others' numbers are still returned."""
-    providers = _configured_providers()
+    providers = _configured_providers(db)
     if not providers:
-        raise HTTPException(status_code=400, detail="No number provider is configured — set its credentials in the backend .env.")
+        raise HTTPException(status_code=400, detail="No number provider is configured — set one up in the Super Admin's Telephony Providers screen.")
     query = search.strip() if search else None
     results = await asyncio.gather(*(p.search(country.upper(), query, limit) for p in providers), return_exceptions=True)
 
@@ -219,7 +220,7 @@ async def purchase_phone_number(payload: PurchaseRequest, db: Session = Depends(
         raise HTTPException(status_code=409, detail="This phone number is already added")
 
     try:
-        provider = get_provider(payload.provider)
+        provider = get_provider(payload.provider, db)
     except NumberProviderError as e:
         raise HTTPException(status_code=422, detail=e.message) from e
     try:

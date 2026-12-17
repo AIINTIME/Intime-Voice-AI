@@ -1,4 +1,5 @@
-"""Opens the provider API keys the Super Admin application stores in its `sa_llm_providers`, `sa_stt_providers` and `sa_tts_providers` rows.
+"""Opens the provider API keys the Super Admin application stores in its `sa_llm_providers`, `sa_stt_providers`, `sa_tts_providers`
+and `sa_telephony_providers` rows.
 
 Format (read from the real rows, not guessed): AES-256-GCM. The key is `settings.llm_key_encryption_key` (base64 of 32 bytes). The nonce
 is the row's `encryption_nonce` (12 bytes). The associated data is the provider row's id as text, so a ciphertext copied onto another

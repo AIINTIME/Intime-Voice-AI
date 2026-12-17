@@ -9,7 +9,6 @@ from urllib.parse import quote
 
 import httpx
 
-from app.config import settings
 from app.services.number_providers.base import (
     STATE_BLOCKED,
     STATE_INACTIVE,
@@ -61,16 +60,13 @@ def vobiz_status(item: dict) -> NumberStatus:
 class VobizProvider(NumberProvider):
     key = "vobiz"
     label = "Vobiz"
+    required_fields = ("auth_id", "auth_token")
 
-    def missing_config(self) -> list[str]:
-        return [
-            name
-            for name, value in (("VOBIZ_AUTH_ID", settings.vobiz_auth_id), ("VOBIZ_AUTH_TOKEN", settings.vobiz_auth_token))
-            if not value
-        ]
+    def _auth_id(self) -> str:
+        return self.creds.get("auth_id") or ""
 
     def _headers(self) -> dict[str, str]:
-        return {"X-Auth-ID": settings.vobiz_auth_id or "", "X-Auth-Token": settings.vobiz_auth_token or ""}
+        return {"X-Auth-ID": self.creds.get("auth_id") or "", "X-Auth-Token": self.creds.get("auth_token") or ""}
 
     async def list_countries(self) -> list[Country]:
         return [Country(code="IN", name="India")]
@@ -83,7 +79,7 @@ class VobizProvider(NumberProvider):
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             try:
                 r = await client.get(
-                    f"{BASE_URL}/Account/{settings.vobiz_auth_id}/inventory/numbers", params=params, headers=self._headers()
+                    f"{BASE_URL}/Account/{self._auth_id()}/inventory/numbers", params=params, headers=self._headers()
                 )
             except httpx.HTTPError as e:
                 raise NumberProviderError(f"Couldn't reach Vobiz: {e}") from e
@@ -116,7 +112,7 @@ class VobizProvider(NumberProvider):
         self.require_config()
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             try:
-                r = await client.get(f"{BASE_URL}/Account/{settings.vobiz_auth_id}/numbers", headers=self._headers())
+                r = await client.get(f"{BASE_URL}/Account/{self._auth_id()}/numbers", headers=self._headers())
             except httpx.HTTPError as e:
                 raise NumberProviderError(f"Couldn't reach Vobiz: {e}") from e
         if r.status_code >= 400:
@@ -131,27 +127,27 @@ class VobizProvider(NumberProvider):
         return out
 
     async def attach_inbound(self, number: str) -> str | None:
-        """Vobiz: the number must be attached to the inbound trunk group (VOBIZ_TRUNK_GROUP_ID) whose destination is
-        LiveKit. Already attached -> nothing to do; otherwise attach it now."""
-        if not (settings.vobiz_auth_id and settings.vobiz_auth_token):
+        """Vobiz: the number must be attached to the inbound trunk group (the carrier's own `trunk_group_id` field) whose
+        destination is LiveKit. Already attached -> nothing to do; otherwise attach it now."""
+        if not (self._auth_id() and self.creds.get("auth_token")):
             return None
         try:
             async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-                r = await client.get(f"{BASE_URL}/Account/{settings.vobiz_auth_id}/numbers", headers=self._headers())
+                r = await client.get(f"{BASE_URL}/Account/{self._auth_id()}/numbers", headers=self._headers())
                 if r.status_code < 400:
                     body = r.json()
                     items = body if isinstance(body, list) else (body.get("items") or body.get("data") or [])
                     for it in items:
                         if (it.get("e164") or it.get("phone_number") or it.get("number")) == number and it.get("trunk_group_id"):
                             return None  # already attached to a Vobiz trunk group
-                if not settings.vobiz_trunk_group_id:
+                if not self.creds.get("trunk_group_id"):
                     return (
-                        f"{number} isn't attached to a Vobiz trunk, and VOBIZ_TRUNK_GROUP_ID isn't set on the server, "
-                        "so inbound calls won't reach LiveKit. Set it, or attach the number to your inbound trunk in Vobiz."
+                        f"{number} isn't attached to a Vobiz trunk, and no trunk group is set for Vobiz in the Super "
+                        "Admin's Telephony Providers screen, so inbound calls won't reach LiveKit."
                     )
                 a = await client.post(
-                    f"{BASE_URL}/Account/{settings.vobiz_auth_id}/numbers/{quote(number, safe='')}/assign",
-                    json={"trunk_group_id": settings.vobiz_trunk_group_id},
+                    f"{BASE_URL}/Account/{self._auth_id()}/numbers/{quote(number, safe='')}/assign",
+                    json={"trunk_group_id": self.creds.get("trunk_group_id")},
                     headers=self._headers(),
                 )
                 if a.status_code >= 400:
@@ -166,7 +162,7 @@ class VobizProvider(NumberProvider):
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             try:
                 r = await client.post(
-                    f"{BASE_URL}/Account/{settings.vobiz_auth_id}/numbers/purchase-from-inventory",
+                    f"{BASE_URL}/Account/{self._auth_id()}/numbers/purchase-from-inventory",
                     json={"e164": number},
                     headers=self._headers(),
                 )
@@ -177,11 +173,11 @@ class VobizProvider(NumberProvider):
             logger.info("VOBIZ_NUMBER_PURCHASED number=%s", number)
 
             warning = None
-            if settings.vobiz_trunk_group_id:
+            if self.creds.get("trunk_group_id"):
                 try:
                     a = await client.post(
-                        f"{BASE_URL}/Account/{settings.vobiz_auth_id}/numbers/{quote(number, safe='')}/assign",
-                        json={"trunk_group_id": settings.vobiz_trunk_group_id},
+                        f"{BASE_URL}/Account/{self._auth_id()}/numbers/{quote(number, safe='')}/assign",
+                        json={"trunk_group_id": self.creds.get("trunk_group_id")},
                         headers=self._headers(),
                     )
                     if a.status_code >= 400:

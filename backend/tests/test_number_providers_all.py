@@ -1,10 +1,12 @@
-"""Buy Phone Numbers across every carrier at once (NUMBER_PROVIDER = all / a list / one key).
-Fake carriers only: no real Vobiz/Twilio/AVOXI call is made."""
+"""Buy Phone Numbers across every carrier at once. Fake carriers only: no real Vobiz/Twilio/AVOXI/Telnyx call is made.
+
+Which carriers are enabled now comes from the Super Admin's sa_telephony_providers table
+(app/services/telephony_resolver.py), not from app.config.settings — tests fake that registry instead of monkeypatching
+settings."""
 
 import pytest
 from fastapi import HTTPException
 
-from app.config import settings
 from app.routers import phone_numbers as router
 from app.services import number_providers as np
 from app.services.number_providers.base import (
@@ -16,6 +18,16 @@ from app.services.number_providers.base import (
 )
 
 pytestmark = pytest.mark.usefixtures("legacy_tenancy")
+
+
+def _registry(monkeypatch, *, active=(), creds=None):
+    """Fakes the Super Admin's registry: `active` is which provider_keys are switched on (in order), `creds` is an
+    optional {key: {field: value}} map of what each one's row decrypts to."""
+    creds = creds or {}
+    monkeypatch.setattr(np.telephony_resolver, "active_provider_keys", lambda db: list(active))
+    monkeypatch.setattr(np.telephony_resolver, "active_provider_keys_standalone", lambda: list(active))
+    monkeypatch.setattr(np.telephony_resolver, "provider_credentials", lambda db, key: dict(creds.get(key, {})))
+    monkeypatch.setattr(np.telephony_resolver, "provider_credentials_standalone", lambda key: dict(creds.get(key, {})))
 
 
 def _fake(key, label, *, numbers=(), countries=(), missing=(), fail=None):
@@ -45,34 +57,44 @@ def _num(number, fee):
     return AvailableNumber(number=number, country="US", monthly_fee=fee, currency="USD")
 
 
-# ---------- the setting ----------
+# ---------- the registry ----------
 
-@pytest.mark.parametrize("value", ["all", "ALL", "", "  ", None, "vobiz,all"])
-def test_all_or_blank_means_every_carrier(value):
-    assert np.enabled_provider_keys(value if value is not None else "") == list(np.PROVIDERS)
+def test_enabled_provider_keys_follows_db_is_active(monkeypatch):
+    _registry(monkeypatch, active=["vobiz", "twilio"])
+    assert np.enabled_provider_keys() == ["vobiz", "twilio"]
 
 
-def test_a_comma_list_keeps_order_and_drops_duplicates():
-    assert np.enabled_provider_keys("twilio, vobiz,twilio") == ["twilio", "vobiz"]
+def test_enabled_provider_keys_ignores_a_key_with_no_adapter(monkeypatch):
+    """A row for a carrier this app no longer (or doesn't yet) have code for is skipped, not a crash."""
+    _registry(monkeypatch, active=["twilio", "not-a-real-carrier"])
+    assert np.enabled_provider_keys() == ["twilio"]
 
 
 def test_one_key_still_works_like_before(monkeypatch):
-    monkeypatch.setattr(settings, "number_provider", "twilio")
+    _registry(monkeypatch, active=["twilio"], creds={"twilio": {"account_sid": "AC1", "auth_token": "tok"}})
     assert [p.key for p in np.get_enabled_providers()] == ["twilio"]
     assert np.get_active_provider().key == "twilio"
+    assert np.get_enabled_providers()[0].creds == {"account_sid": "AC1", "auth_token": "tok"}
 
 
-def test_an_unknown_key_is_refused_with_the_supported_list():
+def test_an_unknown_key_is_refused_with_the_supported_list(monkeypatch):
+    _registry(monkeypatch, active=["vobiz"])
     with pytest.raises(NumberProviderError) as e:
-        np.enabled_provider_keys("vobiz,plivo")
+        np.get_provider("plivo")
     assert "plivo" in e.value.message and "twilio" in e.value.message
 
 
 def test_get_provider_only_returns_enabled_carriers(monkeypatch):
-    monkeypatch.setattr(settings, "number_provider", "vobiz,twilio")
+    _registry(monkeypatch, active=["vobiz", "twilio"])
     assert np.get_provider("twilio").key == "twilio"
     with pytest.raises(NumberProviderError):
         np.get_provider("avoxi")
+
+
+def test_get_active_provider_with_nothing_enabled_is_a_clear_error(monkeypatch):
+    _registry(monkeypatch, active=[])
+    with pytest.raises(NumberProviderError, match="No number provider is enabled"):
+        np.get_active_provider()
 
 
 # ---------- the router ----------
@@ -83,7 +105,7 @@ def two_carriers(monkeypatch):
         _fake("vobiz", "Vobiz", numbers=[_num("+911", 9.0)], countries=[("IN", "India")]),
         _fake("twilio", "Twilio", numbers=[_num("+141", 1.0), _num("+142", None)], countries=[("US", "United States"), ("IN", "India")]),
     ]
-    monkeypatch.setattr(router, "get_enabled_providers", lambda: carriers)
+    monkeypatch.setattr(router, "get_enabled_providers", lambda db=None: carriers)
     return carriers
 
 
@@ -102,7 +124,7 @@ async def test_one_failing_carrier_does_not_hide_the_others(monkeypatch):
         _fake("vobiz", "Vobiz", fail=NumberProviderError("Vobiz is down")),
         _fake("twilio", "Twilio", numbers=[_num("+141", 1.0)]),
     ]
-    monkeypatch.setattr(router, "get_enabled_providers", lambda: carriers)
+    monkeypatch.setattr(router, "get_enabled_providers", lambda db=None: carriers)
     res = await router.search_available_numbers(country="US", search=None, limit=20)
     assert [n.number for n in res.numbers] == ["+141"]
     assert [(e.provider, e.message) for e in res.errors] == [("vobiz", "Vobiz is down")]
@@ -110,7 +132,7 @@ async def test_one_failing_carrier_does_not_hide_the_others(monkeypatch):
 
 async def test_every_carrier_failing_is_a_502(monkeypatch):
     carriers = [_fake("vobiz", "Vobiz", fail=NumberProviderError("nope"))]
-    monkeypatch.setattr(router, "get_enabled_providers", lambda: carriers)
+    monkeypatch.setattr(router, "get_enabled_providers", lambda db=None: carriers)
     with pytest.raises(HTTPException) as e:
         await router.search_available_numbers(country="US", search=None, limit=20)
     assert e.value.status_code == 502
@@ -119,17 +141,17 @@ async def test_every_carrier_failing_is_a_502(monkeypatch):
 async def test_unconfigured_carriers_are_listed_but_not_searched(monkeypatch):
     carriers = [
         _fake("vobiz", "Vobiz", numbers=[_num("+911", 9.0)]),
-        _fake("twilio", "Twilio", numbers=[_num("+141", 1.0)], missing=["TWILIO_AUTH_TOKEN"]),
+        _fake("twilio", "Twilio", numbers=[_num("+141", 1.0)], missing=["auth_token"]),
     ]
-    monkeypatch.setattr(router, "get_enabled_providers", lambda: carriers)
+    monkeypatch.setattr(router, "get_enabled_providers", lambda db=None: carriers)
     listed = router.list_number_providers()
-    assert [(p.key, p.configured, p.missing) for p in listed] == [("vobiz", True, []), ("twilio", False, ["TWILIO_AUTH_TOKEN"])]
+    assert [(p.key, p.configured, p.missing) for p in listed] == [("vobiz", True, []), ("twilio", False, ["auth_token"])]
     res = await router.search_available_numbers(country="US", search=None, limit=20)
     assert [n.provider for n in res.numbers] == ["vobiz"]
 
 
 async def test_nothing_configured_is_a_clear_400(monkeypatch):
-    monkeypatch.setattr(router, "get_enabled_providers", lambda: [_fake("vobiz", "Vobiz", missing=["VOBIZ_AUTH_ID"])])
+    monkeypatch.setattr(router, "get_enabled_providers", lambda db=None: [_fake("vobiz", "Vobiz", missing=["auth_id"])])
     with pytest.raises(HTTPException) as e:
         await router.list_available_countries()
     assert e.value.status_code == 400
@@ -174,15 +196,12 @@ async def test_twilio_null_lists_give_no_numbers_not_a_crash(monkeypatch):
             return Resp({"available_phone_numbers": None, "countries": None})
 
     monkeypatch.setattr(tw.httpx, "AsyncClient", Client)
-    monkeypatch.setattr(tw.settings, "twilio_account_sid", "ACtest")
-    monkeypatch.setattr(tw.settings, "twilio_auth_token", "token")
-    provider = tw.TwilioProvider()
+    provider = tw.TwilioProvider({"account_sid": "ACtest", "auth_token": "token"})
     assert await provider.search("IN", None, 10) == []
     assert await provider.list_countries() == []
 
 
 async def test_purchase_uses_the_carrier_the_user_picked(monkeypatch):
-    monkeypatch.setattr(settings, "number_provider", "all")
     bought = []
 
     class Db:
@@ -209,13 +228,16 @@ async def test_purchase_uses_the_carrier_the_user_picked(monkeypatch):
         return None
 
     monkeypatch.setattr(router, "register_outbound_number", no_trunk)
-    monkeypatch.setattr(router, "get_provider", lambda key: _fake(key, key.title()))
+    monkeypatch.setattr(router, "get_provider", lambda key, db=None: _fake(key, key.title()))
     res = await router.purchase_phone_number(router.PurchaseRequest(number="+14155550100", provider="twilio"), Db())
     assert bought[0].provider == "twilio" and res.number.number == "+14155550100"
 
 
 async def test_purchase_rejects_a_carrier_that_is_not_enabled(monkeypatch):
-    monkeypatch.setattr(settings, "number_provider", "vobiz")
+    def not_enabled(key, db=None):
+        raise NumberProviderError(f"'{key}' isn't an enabled number provider.")
+
+    monkeypatch.setattr(router, "get_provider", not_enabled)
 
     class Db:
         def scalar(self, *_):
