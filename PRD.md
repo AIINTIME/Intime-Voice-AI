@@ -1324,7 +1324,7 @@ Hot, warm and cold (§3.34) existed per call. This adds one card per person acro
 - **Consent screen, saved mode own accounts (2026-12-11).** One more point is listed: nothing is deleted in the company's own AWS and Pinecone (files and search data stay with it); Hi & Hello removes its records of the collections and files and the saved keys; the company enters its details again if it switches back (see 3.94).
 - **Checked.** `tsc --noEmit` and ESLint on the changed file are clean. Not checked in a browser by Claude.
 
-### 3.94 Storage choice: own accounts to Managed deletes nothing of the company's and asks nothing (2026-12-11; built and tested on `dev-parna`, not committed, not pushed; no migration)
+### 3.94 Storage choice: own accounts to Managed deletes nothing of the company's and asks nothing (2026-12-11; built and tested on `dev-parna`, committed and pushed to `dev-parna` [status corrected 2026-12-18]; no migration)
 
 What the user asked for (DPDP). Managed to own accounts: delete everything of the company from OUR S3, OUR Pinecone and OUR records (unchanged, 3.84). Own accounts to Managed: delete NOTHING in the company's own AWS and Pinecone, keep none of its keys and none of its records with us, and show no delete card. The company's data stays on its side until it deletes it. When it returns to own accounts it enters the details fresh.
 
@@ -1344,7 +1344,7 @@ Tests. `tests/test_storage_switch.py`: back to Managed asks nothing, removes onl
 
 Risk. A company that switches to Managed by accident loses its list in the app (not its files) and must re-enter its details and, until Phase B, upload again or point the app at the same files by hand.
 
-### 3.95 Knowledge Base permission and limits from `sa_kb_details` (2026-12-11; built and tested on `dev-parna`, not committed, not pushed; no migration)
+### 3.95 Knowledge Base permission and limits from `sa_kb_details` (2026-12-11; built and tested on `dev-parna`, committed and pushed to `dev-parna` [status corrected 2026-12-18]; no migration)
 
 What the user asked for. The Super Admin sets, per company, whether it may set up a Knowledge Base and two limits in `sa_kb_details` (migration `a4f1c8e2b937`, already in this chain and on the develop database). The tenant app must enforce them: each file at most `max_file_size_mb`, and the company's documents in total, across all its collections, at most `max_number_of_files`.
 
@@ -1392,7 +1392,9 @@ Tests. `tests/test_agent_recycle_limits.py` (15): bin and restore; only a bin ag
 
 Not done and not verified. The migration ran on the develop database only (dry run first, then applied; read-only check after). The new screens were not opened in a browser. Real phone calls appear to read the draft agent, not the published version (`livekit/worker.py`); unchanged and unconfirmed.
 
-### 3.97 Call recordings follow the company storage choice (2026-12-15; built and tested locally, not committed; migration `h8c4e0f2d691` APPLIED to the develop database on 2026-12-15, not applied anywhere else)
+Limits update (2026-12-14, migration `g7b3d9e1c580`): versions per agent may now be set from 1 to 100, and a company with no saved row reads 50 agents and 50 versions. See section 3.102.
+
+### 3.97 Call recordings follow the company storage choice (2026-12-15; built and tested, committed and pushed to `dev-parna` [status corrected 2026-12-18]; migration `h8c4e0f2d691` APPLIED to the develop database on 2026-12-15, not applied anywhere else)
 
 Where a new call recording is saved (Settings > Database Setup decides):
 - Managed Services, or no choice saved: our platform bucket, `voiceai-recordings/tenant_<last 6 of the company id>/<call id>.mp3` (changed 2026-12-16 from `voiceai-kb-documents/`, which is for Knowledge Base files only). If another company shares the same last 6 characters, or the clash check cannot be made, the folder carries the whole id: `tenant_<32 hex characters>`. There is no fallback to the old flat folder.
@@ -1403,7 +1405,7 @@ Where a new call recording is saved (Settings > Database Setup decides):
 - Deletion rules are NOT part of this work. The folder sweep used when a company leaves Managed Services now empties only `files/` and `images/` (and the old top-level folder), so recordings are not swept by accident. What happens to recordings on a switch is to be decided.
 - Code: `s3_storage.recording_destination`, `recording_object_key(call_id, tenant_id, own_bucket)`, `stream_recording` and `presigned_recording_url` (`storage`, `tenant_id`), `livekit_dispatch.start_call_recording(..., object_key, own_storage)`, `livekit/worker.py`, `livekit/call_finalizer.py`. Tests: `tests/test_recording.py`, `tests/test_storage_folder.py`, `tests/test_call_start_latency.py`, `tests/test_call_recording_stream.py`.
 
-### 3.98 Data retention: calls cleaned by the Super Admin's retention days (2026-12-16; built and tested locally, not committed; OFF by default; index migration `k5a9c1e3b748` built, NOT applied)
+### 3.98 Data retention: calls cleaned by the Super Admin's retention days (2026-12-16; built and tested, committed and pushed to `dev-parna` [status corrected 2026-12-18]; OFF by default; index migration `k5a9c1e3b748` built, NOT applied)
 
 What it does. Every hour a Celery task (`retention.cleanup_expired_records`, queue `maintenance`, same `celery-worker` container, beat is embedded there) cleans every call older than its company's `sa_tenant_data_retention.retention_days` (set by the Super Admin; 1 or 30 to 180 in steps of 30; no row = 90). Age is counted from `calls.ended_at`, or `started_at` when no end was recorded. Calls already older when a rule is set are cleaned at the next run.
 - `calls.transcript` (our database), every company: replaced by the text `deleted_under<days>days_rule`, for example `deleted_under30days_rule`. The days are the company's value at the moment of cleaning and are never rewritten later.
@@ -1428,6 +1430,145 @@ Update 2026-12-17 (second dev_subha merge): telephony credentials are now decryp
 Update 2026-12-17 (Telnyx fixes): `number_providers/telnyx.py` now sends the documented `filter[country_code]` (the nested `filter[phone_number][country_code]` was wrong), no longer reads a 422 as "no numbers" (a filter Telnyx rejects now shows its error), fills region and locality, marks numbers that need verification, matches the exact number before attaching inbound, does nothing when Telnyx has no API key, and warns on purchase (no connection set, documents missing, activation pending). 27 countries. Credentials still come only from `sa_telephony_providers`. Ideas taken from the dev_swapnanil adapter (`bf2db1d`), which is not merged because it reads `.env` settings that no longer exist. Tests: `tests/test_number_provider_telnyx.py` (20, fake HTTP). Not verified against a real Telnyx account; digits search uses `starts_with` and the country code is part of the number, so an area code alone may need the `+1312` form; the 27-country list and the `requirements_met` field are [TO CONFIRM].
 Update 2026-12-17 (provider_id): `phone_numbers.provider_id` links a number to its `sa_telephony_providers` row (foreign key, ON DELETE SET NULL; migration `p4d8f6b2a135`, APPLIED to the develop database on 2026-12-17, not applied anywhere else). `provider` stays as text and is written from the row's `provider_key`. A purchase saves both; if the row cannot be read the number is still saved with `provider_id` empty. Nothing is deleted; the existing Vobiz number links to the Vobiz row.
 Verified after merge: 336 tests pass (number providers, outbound routing, recordings, retention, storage folder); after the second merge 357 pass in the same set plus the key tests. Not verified: the migration on the develop database, that the Super Admin screen exists, that the Super Admin repo does not carry the same table under another revision [TO CONFIRM].
+
+### 3.100 Who built what on `dev-parna` (index, added 2026-12-18)
+
+Why this index exists. `dev-parna` holds its own work and work merged in from other branches. Sections 3.101 to 3.109 were added so every task on the branch has a description. The table says which branch built each area, so the branch's own work is easy to find. The PRD as a whole (sections 1 to 9) is the total application.
+
+How this was worked out. Git history from 2026-12-03 (when `main` was last updated) to 2026-12-18: 112 commits are on `dev-parna` and not in `main`. By author: 38 by the `dev-parna` owner, 13 by Soudip, 11 by intime-subhadip, 8 by AIFORINTIME, 6 by AIINTIME. The branch behind each author name is inferred from the name and from the merge messages [TO CONFIRM]. Work before 2026-12-03 is already in `main` and is not counted here.
+
+| Area | Built on | Section |
+|---|---|---|
+| Consumption logs and saved usage per call | `dev-parna` directly | 3.74, 3.75 |
+| View or Edit on every Agent Studio button | `dev-parna` directly | 3.76 |
+| Two-step delete of tools; Provider then Model pickers; LLM, STT and TTS use the Super Admin registry (incl. DeepSeek) | `dev-parna` directly | 3.77 to 3.80 |
+| Retention choice, application audit log | `dev-parna` directly | 3.81, 3.82 |
+| Storage choice (Managed or own accounts), KB limits | `dev-parna` directly | 3.83 to 3.85, 3.94, 3.95 |
+| Agent Recycle bin, agent and version limits | `dev-parna` directly | 3.96, 3.102 |
+| Recordings folder, data retention job | `dev-parna` directly | 3.97, 3.98 |
+| Carrier credentials from the Super Admin database | `dev_subha`, then follow-ups on `dev-parna` (migrations `l2c8e4a0f957`, `m3d9f5b1c068`, `o3c7e5a9f024` chain, `p4d8f6b2a135`, `q5e9a7c3b246`, Telnyx fixes) | 3.99 |
+| Recycle bin for phone numbers and contacts, and the Recycle Bin switch | `dev_subha` | 3.101 |
+| Model & AI Preferences page | `dev_sourin` | 3.103 |
+| test_admin demo account, Dashboard and Customer Support opened for it | `dev_subha` | 3.104 |
+| Call data not sent to LiveKit Cloud | `dev_swapnanil` | 3.105 |
+| Dashboard KPI board | `soudip-dev` | 3.106 |
+| Customer Support shared with the Super Admin app | `dev_sourin` (with the migrations copied into `dev-parna`) | 3.107 |
+| Firebase sign-in | `dev_subha` | 3.108 |
+| Phone layout, logos, Agent Studio screen fixes, CI and test fixes | `soudip-dev`, `dev_subha`, `dev_swapnanil` | 3.109 |
+| Campaign fixes, Twilio fix, KB logic, agent mapping verification badge | `dev_swapnanil` | 3.89, 3.90 |
+| Merge of three branches, name clash and missing import fixes | `dev-parna` directly | 3.92 |
+
+Not in the table. Sections 3.86 to 3.88, 3.91 and 3.93 came in through merges of `DEV-FINAL` or earlier work; which branch built each is [TO CONFIRM].
+
+Super Admin migrations copied into this chain. They are written by the Super Admin app and carry no code of their own here. `y9f5b1d3e607` creates `sa_access_items` (the tabs and buttons of a sub-page) and `sa_tenant_access_caps` (the View caps the Super Admin sets on them); section 3.76 reads them. `i9d5f1a3e702` creates `sa_tenant_data_retention` (days a company's data is kept, default 90). `j0e6a2b4c813` lets that value be 1 day as well as 30 to 180 in steps of 30. Section 3.98 reads it.
+
+### 3.101 Recycle bin for phone numbers and contacts, and a company switch for every recycle bin (2026-12-15; built on `dev_subha`)
+
+What it does. Deleting a phone number or a contact no longer removes it at once. It moves to a Recycle bin, where the company can restore it or delete it for good. Settings > Recycle Bin lets an Admin turn the bin off for each kind: agent, telephony, tools, knowledge base, contact.
+
+Example. An Admin deletes a number by mistake. The number leaves the active list and stops taking calls. It shows in the Telephony Recycle bin. Restore makes it active again and it can be put on an Agent Mapping rule. Delete permanently removes the row for good.
+
+Telephony.
+- Delete moves the number to the Telephony recycle bin (`phone_numbers.deleted_at`). It stops taking calls at once because it is removed from the carrier's LiveKit outbound trunk. The carrier itself is never asked to release the number. That stays a billing decision between the company and its carrier.
+- Restore puts the number back and registers it on the LiveKit outbound trunk again. A LiveKit failure at that point is only a warning. The number still comes back.
+- Delete permanently removes the row. No call, usage or scheduled call row points at a phone number, so no "Deleted number" label is needed.
+- `GET /api/phone-numbers?trash=true` lists the bin. `POST /api/phone-numbers/{id}/restore` and `DELETE /api/phone-numbers/{id}/permanent` are new. Audit actions: `phone_number.restored`, `phone_number.purged`.
+- Vobiz lapse check. A Celery task runs every 15 minutes and asks Vobiz for the state of every active Vobiz number. A number that Vobiz reports as inactive or blocked (non-renewal, non-payment, a carrier-side block) is moved to the bin with its own audit action `phone_number.vobiz_lapsed`. A reviewer can then tell "the company deleted it" from "Vobiz pulled it". A number still waiting for Vobiz KYC is not touched, because that is not a lapse. The task never deletes anything for good and never asks Vobiz to release a number.
+
+Contacts.
+- Delete moves the contact to the Contacts recycle bin (`deleted_at`). `GET /api/contacts?trash=true` lists it. `POST /api/contacts/{id}/restore` brings it back and writes an audit row.
+- Delete permanently (`DELETE /api/contacts/{id}/permanent`) removes the contact row. Its calls, scheduled calls, campaign contacts and call usage stay, with the contact link empty. Screens show "Deleted contact", the same way a purged agent shows "Deleted agent" (3.96). The contact's own audit trail stays, with a final row holding the name and the last four digits of the phone. The do-not-call list is keyed by phone digits and is not touched, so a person who asked not to be called stays protected.
+- Migration `f3c6b8a1d947`: `calls.contact_id`, `scheduled_calls.contact_id` and `contact_audit_logs.contact_id` become ON DELETE SET NULL, and the audit column becomes nullable. Downgrade fails if a contact was already deleted for good and left an empty link behind.
+
+Company switch (`recycle_bin_settings`, migration `e2a7c4f9b315`, one row per company).
+- One on or off value per kind, with the date of the last change. No row, or an empty value, means on. Every existing company starts with all five on.
+- Turning a kind off deletes everything already in that bin, for good. The server answers 409 `recycle_bin_confirm_required` with a count per kind until the screen sends `confirm`. Turning a kind on again protects only later deletes. Nothing comes back.
+- With a kind off, a delete runs the same permanent delete in one request. Tools and knowledge bases still go through the existing purge code and the retention choice of 3.81.
+- If the table is missing (migration not applied), every kind reads as on. A missing table can never turn an ordinary delete into an instant one.
+- `GET /api/settings/recycle-bin` needs View on Data Compliance. `PUT` is Admin only.
+- This switch is separate from the retention choice of 3.81. That choice decides whether the Super Admin keeps a hidden copy after a company empties its bin. This switch decides whether the bin exists at all.
+
+Screens. Recycle bin views on Contacts, Phone Numbers, Agent Studio Tools, Knowledge Base and the agent list. A Recycle Bin card under Settings (`/settings/recycle-bin`, also linked from the Data Compliance tab) with a confirm dialog that shows the counts.
+Database. `phone_numbers.deleted_at` (migration `a8d2f6c4e193`). Chain: `f6a2c8d0b479`, `g7b3d9e1c580`, `e2a7c4f9b315`, `f3c6b8a1d947`, `a8d2f6c4e193`. APPLIED to the develop database [TO CONFIRM the date from db_change.md section 35]. Not applied anywhere else.
+Tests. `tests/test_recycle_bin_settings.py`. The recording, leads, routing and support ticket tests changed for the new "Deleted contact" label.
+Not verified. The Vobiz lapse task against a real Vobiz account [TO CONFIRM]. No browser check of the new screens by Claude.
+
+### 3.102 Agent limits widened (2026-12-14; built on `dev-parna`; migration `g7b3d9e1c580`)
+
+What it does. This changes the limits that the Super Admin sets in Studio Controls > Agent Config, which this app reads as described in 3.96. Versions per agent may now be set from 1 to 100 (was 1 to 50). When a company has no saved row, it now reads 50 agents and 50 versions (it was 10 and 5). The range for agents stays 1 to 100.
+- Rows already saved keep their values. A row created with the old column default keeps its old value.
+- Additive: a wider check rule and new column defaults. No table, column or key changes.
+- Downgrade puts back the 1 to 50 rule and the 10 and 5 defaults. It fails if a company already has more than 50 versions saved. This is deliberate: lower those rows first.
+Example. A company with no row used to be limited to 10 agents. It can now create 50.
+
+### 3.103 Settings > Model & AI Preferences: a read-only list of what the company may use (2026-12-04 to 2026-12-05; built on `dev_sourin`)
+
+What it does. An Admin sees which LLM, STT and TTS models the Super Admin has allocated to the company, and the agent limits. It is display only. Nothing is chosen or saved on this screen.
+- LLM rule: the company's allocation of the model is on, its allocation of the model's provider is on, the model and the provider are active, the model is not deprecated, and the allocation's period (if any) covers today. STT and TTS use the same rule without a period. A provider with one usable model shows by its name. A provider with several shows each model.
+- The data is read live from the Super Admin's tables on every request. Nothing is stored or cached here. Those tables are not ORM models, so the tenant guard does not filter them: every query filters the company itself. No key, credential or balance column is ever selected.
+- `GET /api/settings/model-ai`. Admin only, page key `settings.model_ai`. The company comes from the login, never from the request.
+- History. The first version stored company defaults (`tenant_ai_defaults`, migration `8121b65dfe16`, inherited by new agents) and let the Admin save choices. It was cut back to a read-only live list and the table was dropped (migration `x8e4a0c2d596f`). Agents choose their own models in Agent Studio (3.78 to 3.80).
+Example. The Super Admin withdraws one OpenAI model from a company. The next time the Admin opens the page, that model is gone.
+Tests. `tests/test_ai_preferences.py`.
+
+### 3.104 test_admin: a restricted demo account (2026-12-16; built on `dev_subha`; migration `k1f7b3c5d924`)
+
+What it does. A third role, `test_admin`, for a reviewer or prospect to click through the product without touching real configuration. The account is created and assigned by a separate application. This app only accepts the role.
+- Database. `ck_users_role` accepts `admin`, `user` and `test_admin`. The check is added NOT VALID and then validated, so no write is blocked. Downgrade refuses while any user holds the role. APPLIED to the develop database on 2026-12-16.
+- Menus. A test account sees every menu, tab and button where an Admin would see it. Nothing is hidden.
+- What opens. Dashboard, Agent Studio (only the Agents sub-page, Basic Settings), Telephony, Call History, Contacts and Customer Support. Any other click shows one popup, "Not available for a test account", and the screen does not change. `/usage` is blocked by name.
+- Direct links. A typed address to a locked page shows the same message (PageGuard).
+- The account's pages are fixed by the role, not by a per-user access record, so a test account can always use the app.
+Example. A demo user clicks Tools in Agent Studio. A popup says the feature is not available. They stay on the same screen.
+Important. The restriction is in the front end. The backend has no `test_admin` rule: it treats only `admin` as Admin, so a `test_admin` account is handled like a User with whatever access record it has [TO CONFIRM that the server access rules of 3.76 are enough for a demo account; a direct API call is not blocked by the popup].
+Code. `lib/auth/roles.ts`, `lib/auth/pages.ts`, `lib/auth/test-admin-gate.tsx`, `components/layout/page-guard.tsx`, `sidebar.tsx`, `access-not-granted.tsx`.
+
+### 3.105 Call data is not sent to LiveKit Cloud (2026-12-15; built on `dev_swapnanil`)
+
+What it does. Every agent session start passes `record=False`. Without it, the LiveKit Agents SDK follows the "agent observability" switch in the LiveKit Cloud project and can upload a call's audio, transcript, traces and logs to LiveKit. Customer call data must stay in our own S3 bucket and database (DPDP), so this no longer depends on a dashboard setting. Our own recording (the egress to S3) and our saved transcript are not affected.
+Tests. `tests/test_livekit_no_cloud_recording.py` reads the source and fails if any session start loses the flag. It also checks that the SDK turns everything off for `record=False`, so an SDK upgrade that changes this is caught. No network is used.
+
+### 3.106 Dashboard: choose and arrange KPIs (2026-12-06; built on `soudip-dev`; frontend only)
+
+What it does. The Dashboard has an edit mode with a panel of KPIs and widgets in four groups: Calls, Leads, Business, Operations. A user drags one onto the page (or taps +), rearranges by drag, and removes what they do not want. KPI cards sit in a row at the top. Charts and tables sit in the area below. Cards come in 12 designs: classic, bars, ring, dark, gauge, calendar, solid, progress, avatars, alert, chips, spotlight.
+- Real data only for three KPIs: `calls`, `connected` and `qualified`. Every other KPI shows a blank zero state on the page. The panel shows sample numbers only so people can see the design. Sample numbers never reach the page.
+- The layout is kept in the browser (localStorage, with an in-memory fallback when storage is blocked). It is not saved on the server, so it does not follow a user to another browser or device [TO CONFIRM this is intended].
+- The sidebar collapse and the right dock were reworked with it.
+Example. A user drags "Connect Rate" onto the top row and removes "Total Calls". After a reload on the same browser, the same layout is shown.
+Code. `features/dashboard/components/kpi-board.tsx`, `kpi-card.tsx`, `lib/kpi-catalog.ts`, `lib/preview-data.ts`.
+
+### 3.107 Customer Support shared with the Super Admin app (2026-12-03 to 2026-12-10; built on `dev_sourin`; migrations copied into `dev-parna`)
+
+What it does. The company's tickets and the Super Admin's support work now use the same tables, so both sides see one conversation.
+- The admin tables `support_tickets`, `support_ticket_comments`, `support_ticket_attachments` and `support_ticket_events` get: soft delete (`deleted_at`, nobody hard deletes a ticket), `last_message_at` (the last message that is not an internal note), a comment `sender_type` (tenant or support) and `author_user_id`, an event `actor_type`, composite foreign keys (ticket, company) so a child row cannot name another company's ticket, and triggers for `updated_at` and `last_message_at`. Migration `t3a9c1e5b742`. Additive only.
+- `sa_support_tickets` becomes an overlay that holds only what the company must never see: the Super Admin's internal remarks, the assigned Super Admin person, and the first response time. One row per ticket. Migration `u4b0d2f6c853`. It stops when the old table holds rows, because an old row cannot be mapped to a ticket. A merge revision `v6c2e8a0d374` joins this with the agent-config migration. The Super Admin team's `s2e8b4d6f071` is copied here as well.
+- Attachments are stored in a per-company S3 folder (`<prefix>/<tenant_id>/images` and `files`). A Celery task checks for missing folders every 5 minutes. `scripts/migrate_ticket_attachments.py` moves older files into the new layout (see also 3.92).
+- Ticket edit. `PATCH` accepts a subject (a blank one is refused) and a description. The activity log keeps only the lengths, never the text.
+- CHECK constraints on category, priority and status (migration `y9f5b1d3e847`, added NOT VALID and then validated). It stops and changes nothing if a row holds another word.
+- Screens. A rebuilt Customer Support page with a KPI strip, filters, a date range, a new-ticket drawer, an attachment picker, an image viewer, a delete dialog, and a ticket detail with the conversation and the activity log. The page is fitted to small phone screens.
+Example. An Admin raises a ticket with a screenshot. Support replies from the Super Admin app. The reply shows in the Admin's ticket. Support's internal note does not.
+Tests. `tests/test_support_tickets.py`.
+Not verified. The overlay on a database that already has Super Admin support rows [TO CONFIRM]. The new screens in a browser, by Claude.
+
+### 3.108 Firebase sign-in (2026-12-10; built on `dev_subha`)
+
+What it does. Firebase Authentication becomes a second place to check a password. It does not replace the local password.
+- It uses the Identity Toolkit REST API with `FIREBASE_API_KEY` only. The backend holds no service-account key, so every call is one a signed-in person could make for themselves.
+- First successful local login of an account with no Firebase identity: a matching Firebase account is created and linked (`auth_identities`, provider `firebase`). That is the only moment a plain password exists to copy. This never blocks the login.
+- Later logins of a linked account are checked at Firebase first. If Firebase is down or refuses, the local scrypt hash is tried, so an outage never locks someone out. The local hash is never deleted.
+- A password change that proves the current password is pushed to Firebase, best effort. Forgot-password and Admin-set-password change only the local hash, because there is no old password to prove.
+- With no `FIREBASE_API_KEY`, the feature is off.
+Example. A user changes their password with the Change password form. Both the local hash and the Firebase account are updated. If the user instead resets it by email, only the local hash changes. The next login falls back to the local hash and works.
+Code. `services/firebase_auth.py`, `services/auth.py`, `config.py`. Tests in `tests/test_auth.py` (Firebase calls faked).
+Not verified. Against a real Firebase project [TO CONFIRM]. After a local-only reset, Firebase keeps the old password until the user changes it with the current one.
+
+### 3.109 Interface fixes and housekeeping (2026-12-05 to 2026-12-15; built on `soudip-dev`, `dev_subha` and `dev_swapnanil`)
+
+- Phone layout. The public landing pages, the app top bar and sidebar, and the support page are fitted to small screens (about 80 percent of the site, by the author's own estimate).
+- Logos. The old Hi and Hello and INTIME logo files are removed. The landing pages and the app use the new logo set. The installable app icons (PWA) use the new logo.
+- Agent Studio. The Voice and Model tabs show provider logos and the Provider then Model pickers. Dropdown behaviour is fixed. The agent script area is taller. The Tools page is split into a view panel and an editor drawer. The Knowledge Base page has a new recycle bin icon and empty-state art.
+- Campaign and Twilio fixes, a Knowledge Base logic update, and the agent mapping verification badge under the permission rule came from `dev_swapnanil` (see 3.89 and 3.90).
+- Tests and CI. Tests that needed `backend/.env` now set `JWT_SECRET` and `LIVEKIT_URL` themselves, because CI has no `.env`. Each deploy run uses its own release archive path under `/tmp`.
 
 ## 4. Database Schema (Postgres; Pinecone for Knowledge Base vectors)
 
