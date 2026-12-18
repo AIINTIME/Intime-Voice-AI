@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Cable, Check, Copy, Eye, EyeOff, History, Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
-import { IntegrationsPageHeader, ToolbarRow, ContentRegion, BlueButton } from "@/features/integrations/components/integrations-shell";
+import { IntegrationsPageHeader, ContentRegion, BlueButton } from "@/features/integrations/components/integrations-shell";
 import { Drawer } from "@/components/ui/drawer";
 import { Modal } from "@/components/ui/modal";
 import { FormSelect } from "@/components/ui/form-select";
@@ -52,6 +52,9 @@ const STATUS_STYLES: Record<string, string> = {
   pending: "bg-status-warning-bg text-status-warning-text",
   failed: "bg-status-danger-bg text-status-danger-text",
 };
+
+/** Connector kinds the backend still supports (existing integrations keep working) but that are not offered for new ones. */
+const HIDDEN_KINDS = ["mysql", "sqlserver"];
 
 export default function IntegrationsPage() {
   const t = useT();
@@ -143,6 +146,22 @@ export default function IntegrationsPage() {
   }
 
   async function handleSave() {
+    // Save is enabled as soon as the user types; if something required is still empty, say what instead of submitting.
+    if (!canSave) {
+      const missing: string[] = [];
+      if (name.trim().length === 0) missing.push(t("integrations.page.name", "Name"));
+      if (isWebhook && url.trim().length === 0) missing.push(t("integrations.page.webhookUrl", "Webhook URL"));
+      if (!isWebhook && kindSpec) {
+        for (const f of kindSpec.fields) {
+          const filled = f.secret ? (secretValues[f.name] ?? "").trim() !== "" || secretSaved(f) : (configValues[f.name] ?? "").trim() !== "";
+          if (f.required && !filled) missing.push(f.label);
+        }
+      }
+      if (events.length === 0) missing.push(t("integrations.page.eventsToSend", "At least one event"));
+      setSaveError(`${t("integrations.page.fillRequired", "Please fill in")}: ${missing.join(", ")}.`);
+      requestAnimationFrame(() => document.getElementById("integration-save-error")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+      return;
+    }
     setSaving(true);
     setSaveError(null);
     try {
@@ -280,6 +299,13 @@ export default function IntegrationsPage() {
     kindSpec.fields.every(
       (f) => !f.required || (f.secret ? (secretValues[f.name] ?? "").trim() !== "" || secretSaved(f) : (configValues[f.name] ?? "").trim() !== "")
     );
+  // "Started typing": Save turns on once anything is entered (or always when editing an existing integration).
+  const hasInput =
+    !!editingRecord ||
+    name.trim().length > 0 ||
+    url.trim().length > 0 ||
+    headers.some((h) => h.key.trim() !== "" || h.value.trim() !== "") ||
+    Object.values(secretValues).some((v) => (v ?? "").trim() !== "");
   const canSave = name.trim().length > 0 && events.length > 0 && (isWebhook ? url.trim().length > 0 : connectorReady);
   const headerRows = headers.map((h) => ({ key: h.key, value: h.value }));
   const kindLabel = (k: string) => (k === "webhook" ? t("integrations.page.kindWebhook", "Webhook") : (kinds.find((x) => x.kind === k)?.label ?? k));
@@ -312,23 +338,20 @@ export default function IntegrationsPage() {
       <IntegrationsPageHeader
         title={t("integrations.page.title", "Integrations")}
         subtitle={t("integrations.page.subtitle", "Connect external systems — CRMs, lead sources, automation tools like n8n or Zapier")}
-      />
-
-      <ToolbarRow>
-        <EditOnly sub="integrations.main">
-          <div className="ml-auto">
-            <BlueButton onClick={openNew}>
+        actions={
+          <EditOnly sub="integrations.main">
+            <BlueButton onClick={openNew} className="py-2.5 max-sm:min-h-11 max-sm:px-3.5 max-sm:text-[13px] sm:py-3">
               <Plus size={15} /> {t("integrations.page.connectExternal", "Connect External")}
             </BlueButton>
-          </div>
-        </EditOnly>
-      </ToolbarRow>
+          </EditOnly>
+        }
+      />
 
       <ContentRegion className="p-4 sm:p-6">
         {loading ? (
           <PageLoader label={t("common.loading", "Loading…")} />
         ) : integrations.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+          <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 py-8 text-center">
             <Cable className="text-ink-muted" size={28} />
             <p className="text-sm text-ink-muted">
               {t("integrations.page.emptyState", "No integrations connected yet — click \"Connect External\" to add one.")}
@@ -424,16 +447,12 @@ export default function IntegrationsPage() {
         )}
         width="max-w-6xl"
         centerInContent
-        footer={
+        tintedHeader
+        fillShell
+        headerActions={
           <>
-            <button
-              onClick={() => setEditing(null)}
-              className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:bg-ink/5 hover:text-ink max-sm:py-2.5"
-            >
-              {t("common.cancel", "Cancel")}
-            </button>
             <EditOnly sub="integrations.main">
-              <BlueButton disabled={!canSave || saving} onClick={handleSave}>
+              <BlueButton disabled={!hasInput || saving} onClick={handleSave}>
                 {saving ? t("common.saving", "Saving...") : t("common.save", "Save")}
               </BlueButton>
             </EditOnly>
@@ -456,7 +475,7 @@ export default function IntegrationsPage() {
                 className={inputCls}
                 options={[
                   { value: "webhook", label: t("integrations.page.typeWebhook", "Webhook — n8n, Make, Zapier or any URL") },
-                  ...kinds.map((k) => ({ value: k.kind, label: k.label })),
+                  ...kinds.filter((k) => !HIDDEN_KINDS.includes(k.kind)).map((k) => ({ value: k.kind, label: k.label })),
                 ]}
               />
             )}
@@ -600,7 +619,7 @@ export default function IntegrationsPage() {
           )}
 
           {saveError && (
-            <p role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] md:col-span-2 lg:col-span-3 text-status-danger-text">
+            <p id="integration-save-error" role="alert" className="rounded-[12px] border border-[#ef4444]/25 bg-[#ef4444]/10 px-3.5 py-2.5 text-[13px] md:col-span-2 lg:col-span-3 text-status-danger-text">
               {saveError}
             </p>
           )}

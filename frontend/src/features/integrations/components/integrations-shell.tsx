@@ -8,12 +8,14 @@ import { useT } from "@/lib/i18n/language-provider";
 export function IntegrationsPageHeader({
   title,
   subtitle,
+  actions,
 }: {
   title: string;
   subtitle?: string;
+  actions?: React.ReactNode;
 }) {
   const t = useT();
-  return <TopBar title={title} subtitle={subtitle ?? t("integrations.shell.defaultSubtitle", "Integrations")} />;
+  return <TopBar title={title} subtitle={subtitle ?? t("integrations.shell.defaultSubtitle", "Integrations")} actions={actions} inlineActions />;
 }
 
 /** Fixed filter/toolbar row beneath the sub-tab bar. */

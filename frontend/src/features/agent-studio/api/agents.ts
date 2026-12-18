@@ -413,6 +413,31 @@ export function hasUnsavedChanges(draft: AgentRecord, saved: AgentRecord): boole
   });
 }
 
+const toSnake = (key: string) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+
+/** One value in a form that two sides can compare: null and undefined are the same, a number sent as text equals the number,
+ *  and objects compare by content whatever the order of their keys. */
+function comparable(value: unknown): string {
+  if (value === undefined || value === null) return "null";
+  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return JSON.stringify(Number(value));
+  if (Array.isArray(value)) return `[${value.map(comparable).join(",")}]`;
+  if (typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${comparable(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/** True when the draft differs from a published version's stored snapshot (the snapshot uses snake_case keys, the draft camelCase).
+ *  Only the fields the builder can write are compared. When in doubt it answers true, so a real change is never mistaken for "no change". */
+export function differsFromSnapshot(draft: AgentRecord, snapshot: Record<string, unknown>): boolean {
+  return WRITABLE_AGENT_KEYS.some((key) => {
+    const snakeKey = toSnake(key);
+    if (!(snakeKey in snapshot)) return draft[key] !== null && draft[key] !== undefined;
+    return comparable(draft[key]) !== comparable(snapshot[snakeKey]);
+  });
+}
+
 /** An unsaved, in-memory agent. `id: ""` marks it as "not persisted yet" — the builder holds
  *  it entirely client-side until the user clicks Save, so browsing the tabs no longer leaves a
  *  blank row behind. Defaults mirror the `agents` table's server_defaults. */

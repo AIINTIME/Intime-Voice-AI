@@ -31,7 +31,8 @@ function formatDate(value: string | null): string | null {
  * Save flow: a box turned ON opens the consent form (retention-consent-dialog) first; the server stores who agreed. A box turned OFF with
  * purged items still held makes the server answer 409 with the counts, which opens the delete warning (retention-confirm-dialog).
  */
-export function RetentionCard() {
+/** `embedded` draws it inside another card (the Data Compliance tab): no card of its own, no title, flat rows. */
+export function RetentionCard({ embedded = false }: { embedded?: boolean } = {}) {
   const t = useT();
   const { user } = useAuth();
   const [saved, setSaved] = useState<RetentionSettings | null>(null);
@@ -109,7 +110,11 @@ export function RetentionCard() {
   };
 
   const box = (id: string, checked: boolean, onChange: (v: boolean) => void, title: string, hint: string, since: string | null, by: string | null | undefined) => (
-    <label htmlFor={id} className={cn("flex items-start gap-3 rounded-xl bg-base p-3 shadow-neu-raised-sm", editable ? "cursor-pointer" : "cursor-default opacity-80")}>
+    <label htmlFor={id} className={cn(
+        "flex items-start gap-3",
+        embedded ? "rounded-lg px-2 py-2.5 transition-colors hover:bg-ink/5" : "rounded-xl bg-base p-3 shadow-neu-raised-sm",
+        editable ? "cursor-pointer" : "cursor-default opacity-80",
+      )}>
       <input
         id={id}
         type="checkbox"
@@ -131,10 +136,38 @@ export function RetentionCard() {
     </label>
   );
 
+  const Wrapper = embedded ? "div" : GlassCard;
+  // Embedded (Data Compliance): the consent form sits on the right and shows as soon as a box is ticked on the left. As a popup (not embedded) it opens on Save.
+  const showConsent = embedded ? turningOn && !confirm : consentOpen;
+  const consentNode = showConsent ? (
+    <RetentionConsentDialog
+      tools={tools && !saved?.toolsConsent}
+      kb={kb && !saved?.kbConsent}
+      email={user?.email ?? ""}
+      defaultOrganisation={user?.consent?.organisationName ?? user?.tenant?.name ?? ""}
+      defaultDesignation={user?.consent?.designation ?? ""}
+      busy={busy}
+      error={error}
+      inline={embedded}
+      onCancel={cancelConfirm}
+      onAccept={(form) => {
+        setConsent(form);
+        void submit(false, form);
+      }}
+    />
+  ) : embedded ? (
+    <div className="flex h-full flex-col justify-center gap-1 border-t border-[#e3efe8] pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+      <h5 className="text-sm font-bold text-ink">{t("settings.retention.consent.title", "Allow the Super Admin to keep and restore what you delete?")}</h5>
+      <p className="text-xs text-ink-muted">{t("settings.retention.consent.placeholder", "Tick a retention option on the left to read and give the organisation's consent here.")}</p>
+    </div>
+  ) : null;
+
   return (
-    <GlassCard className="p-4 max-sm:p-4">
-      <h4 className="font-display text-sm font-bold text-ink">{t("settings.retention.title", "Retention")}</h4>
-      <p className="mt-0.5 text-xs text-ink-muted">
+    <Wrapper {...(embedded ? {} : { className: "p-4 max-sm:p-4" })}>
+      {!embedded && <h4 className="font-display text-sm font-bold text-ink">{t("settings.retention.title", "Retention")}</h4>}
+      <div className={cn(embedded && "grid gap-6 lg:grid-cols-2")}>
+      <div className="min-w-0">
+      <p className={cn("text-xs text-ink-muted", !embedded && "mt-0.5")}>
         {t(
           "settings.retention.description",
           "Applies to your whole organization, not only to you. Decide if the platform's Super Admin can restore what you delete for good from the recycle bin."
@@ -152,7 +185,7 @@ export function RetentionCard() {
         </p>
       )}
 
-      <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div className={cn("mt-3 grid grid-cols-1 gap-3", !embedded && "md:grid-cols-2")}>
         {box(
           "retention-tools",
           tools,
@@ -180,31 +213,16 @@ export function RetentionCard() {
         )}
       </p>
 
-      {consentOpen && (
-        <RetentionConsentDialog
-          tools={tools && !saved?.toolsConsent}
-          kb={kb && !saved?.kbConsent}
-          email={user?.email ?? ""}
-          defaultOrganisation={user?.consent?.organisationName ?? user?.tenant?.name ?? ""}
-          defaultDesignation={user?.consent?.designation ?? ""}
-          busy={busy}
-          error={error}
-          onCancel={cancelConfirm}
-          onAccept={(form) => {
-            setConsent(form);
-            void submit(false, form);
-          }}
-        />
-      )}
+      {!embedded && consentNode}
       {confirm && <RetentionConfirmDialog counts={confirm} busy={busy} error={error} onCancel={cancelConfirm} onConfirm={() => void submit(true)} />}
 
-      {error && !consentOpen && !confirm && (
+      {error && !showConsent && !confirm && (
         <p className="mt-3 text-xs text-status-danger" role="alert">
           {error}
         </p>
       )}
 
-      {!confirm && !consentOpen && (
+      {!confirm && !showConsent && (
         <div className="mt-3">
           <button
             onClick={onSave}
@@ -215,6 +233,9 @@ export function RetentionCard() {
           </button>
         </div>
       )}
-    </GlassCard>
+      </div>
+      {embedded && consentNode}
+      </div>
+    </Wrapper>
   );
 }

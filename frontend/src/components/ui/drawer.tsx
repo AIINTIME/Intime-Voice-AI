@@ -14,6 +14,7 @@ interface DrawerContent {
   title: string;
   subtitle?: string;
   headerActions?: React.ReactNode;
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -27,6 +28,9 @@ export function Drawer({
   width = "w-[520px]",
   headerActions,
   roundClose = false,
+  variant = "plain",
+  icon,
+  footer,
   children,
 }: {
   open: boolean;
@@ -38,15 +42,21 @@ export function Drawer({
   headerActions?: React.ReactNode;
   /** The Super Admin close button: a round glass button with a red ring on hover, and the cross turns a quarter. */
   roundClose?: boolean;
+  /** "form" is the card style used by the settings forms: a mint panel, an icon tile in the header, a round close button and a fixed footer. */
+  variant?: "plain" | "form";
+  /** The icon shown in a tile before the title. Used by the "form" variant only. */
+  icon?: React.ReactNode;
+  /** A bar of actions fixed at the bottom. Used by the "form" variant only. */
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const t = useT();
   const present = usePresence(open, DRAWER_CLOSE_MS);
 
   // The last content seen while open, shown again during the closing slide.
-  const lastOpen = useRef<DrawerContent>({ title, subtitle, headerActions, children });
+  const lastOpen = useRef<DrawerContent>({ title, subtitle, headerActions, footer, children });
   useEffect(() => {
-    if (open) lastOpen.current = { title, subtitle, headerActions, children };
+    if (open) lastOpen.current = { title, subtitle, headerActions, footer, children };
   });
 
   useEffect(() => {
@@ -61,8 +71,9 @@ export function Drawer({
   if (!present) return null;
 
   // eslint-disable-next-line react-hooks/refs -- while closing, the parent has already cleared its data, so the panel shows the content it had when it was open
-  const shown: DrawerContent = open ? { title, subtitle, headerActions, children } : lastOpen.current;
+  const shown: DrawerContent = open ? { title, subtitle, headerActions, footer, children } : lastOpen.current;
   const state = open ? "open" : "closed";
+  const form = variant === "form";
 
   return (
     <Portal>
@@ -76,29 +87,37 @@ export function Drawer({
         data-state={state}
         aria-hidden={!open}
         className={cn(
-          "drawer-panel relative flex h-dvh max-h-dvh max-w-full flex-col border-l border-white bg-[#f7faff]/95 shadow-glass-lg backdrop-blur-2xl",
+          "drawer-panel relative flex h-dvh max-h-dvh max-w-full flex-col border-l border-white shadow-glass-lg backdrop-blur-2xl",
+          form ? "overflow-hidden rounded-l-xl bg-gradient-to-b from-[#f4fbf7] to-[#e4f3ea]" : "bg-[#f7faff]/95",
           width
         )}
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-ink/10 px-4 py-3.5 sm:px-6 sm:py-4">
-          <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold tracking-tight text-ink">
-              {shown.title}
-            </h2>
-            {shown.subtitle && (
-              <p className="text-xs text-ink-muted">
-                {shown.subtitle}
-              </p>
+        <div className={cn("flex shrink-0 justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4", form ? "items-center border-b-2 border-[#12a46f] bg-gradient-to-br from-[#d6f1e4] via-[#e4f6ed] to-[#f2faf6]" : "items-start border-b border-ink/10")}>
+          <div className="flex min-w-0 items-center gap-3">
+            {form && icon && (
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#16b67c] to-[#0a8c5f] text-white shadow-[0_6px_14px_rgba(10,140,95,0.35)]">
+                {icon}
+              </span>
             )}
+            <div className="min-w-0">
+              <h2 className="font-display text-lg font-bold tracking-tight text-ink">
+                {shown.title}
+              </h2>
+              {shown.subtitle && (
+                <p className="truncate text-xs text-ink-muted">
+                  {shown.subtitle}
+                </p>
+              )}
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {shown.headerActions}
-            {roundClose ? (
+            {form || roundClose ? (
               <button
                 type="button"
                 onClick={onClose}
                 aria-label={t("ui.drawer.close", "Close")}
-                className="group glass-pill flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-transparent text-ink transition-[border-color,box-shadow,opacity] duration-200 hover:border-red-500 hover:text-red-600 focus-visible:border-red-500"
+                className={cn("group glass-pill flex shrink-0 items-center justify-center rounded-full border-2 border-transparent text-ink transition-[border-color,box-shadow,opacity] duration-200 hover:border-red-500 hover:text-red-600 focus-visible:border-red-500", form ? "h-11 w-11" : "h-10 w-10")}
               >
                 <X size={18} strokeWidth={2.4} aria-hidden="true" className="transition-transform duration-300 ease-out group-hover:rotate-90 group-focus-visible:rotate-90 motion-reduce:transition-none" />
               </button>
@@ -116,6 +135,11 @@ export function Drawer({
         <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
           {shown.children}
         </div>
+        {form && shown.footer && (
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#cfe6d8] bg-white/70 px-4 py-3 sm:px-6">
+            {shown.footer}
+          </div>
+        )}
       </div>
     </div>
     </Portal>

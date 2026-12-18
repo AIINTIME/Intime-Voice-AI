@@ -48,7 +48,7 @@ body.hiw-page{
 .hiw-main .hiw-button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:13px 20px;border:1px solid transparent;border-radius:999px;background:linear-gradient(105deg,#006aff,#00bcb7 55%,#00c900);box-shadow:0 7px 13px #00a9b91f;color:#fff;font-size:clamp(14px,.97vw,16px);font-weight:550;line-height:1.2;letter-spacing:-.025em;white-space:nowrap;transition:transform .2s,filter .2s,box-shadow .2s}
 .hiw-main .hiw-button:hover{color:#fff;transform:translateY(-2px);filter:brightness(1.04)}
 .hiw-button svg{width:20px;height:20px}
-.hiw-main .hiw-button.hiw-secondary{border-color:#447aff;background:linear-gradient(120deg,#ffffffb3,#f1f7ff80);box-shadow:inset 0 1px 0 #fff;color:var(--hiw-ink);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.hiw-main .hiw-button.hiw-secondary{border-color:#447aff;background:linear-gradient(120deg,#ffffffb3,#f1f7ff80);box-shadow:none;color:var(--hiw-ink);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .hiw-main .hiw-button.hiw-secondary svg{color:#0879ff}
 .hiw-main .hiw-button.hiw-secondary:hover{color:#064dce}
 

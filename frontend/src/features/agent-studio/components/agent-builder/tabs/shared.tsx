@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Info, Layers, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Info, Layers, Plus, SlidersHorizontal, Trash2, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DropdownPanel, FormSelect, useDropdownPanel } from "@/components/ui/form-select";
 import { useT } from "@/lib/i18n/language-provider";
@@ -232,7 +232,8 @@ export function ProviderModelSelect({
         </div>
       </div>
       {loaded && value && !owner && !opened && (
-        <p className="text-xs text-status-danger-text">
+        <p role="alert" className="mt-1 flex items-start gap-2 rounded-xl border border-status-danger-text/25 bg-status-danger-bg px-3 py-2 text-[13px] font-medium leading-snug text-status-danger-text">
+          <TriangleAlert size={16} className="mt-px shrink-0" aria-hidden="true" />
           {t(
             "agentStudio.builder.pickers.notAllocated",
             "The saved model is not allocated to your organization. Pick a provider and a model."

@@ -52,8 +52,9 @@ const KIND_META: Record<RecycleBinKind, { title: string; hint: string }> = {
  * now deletes everything already sitting in that kind's bin, for good, after a warning naming the counts.
  *
  * Turning a box back on protects only what is deleted after that point: nothing purged while it was off comes back.
+ * `embedded` draws it inside another card (the Data Compliance tab) with no card of its own and no title; the tab supplies the heading.
  */
-export function RecycleBinCard() {
+export function RecycleBinCard({ embedded = false }: { embedded?: boolean } = {}) {
   const t = useT();
   const [saved, setSaved] = useState<RecycleBinSettings | null>(null);
   const [wanted, setWanted] = useState<Record<RecycleBinKind, boolean> | null>(null);
@@ -117,7 +118,11 @@ export function RecycleBinCard() {
       <label
         key={kind}
         htmlFor={`recycle-bin-${kind}`}
-        className={cn("flex items-start gap-3 rounded-xl bg-base p-3 shadow-neu-raised-sm", editable ? "cursor-pointer" : "cursor-default opacity-80")}
+        className={cn(
+          "flex items-start gap-3",
+          embedded ? "rounded-lg px-2 py-2.5 transition-colors hover:bg-ink/5" : "rounded-xl bg-base p-3 shadow-neu-raised-sm",
+          editable ? "cursor-pointer" : "cursor-default opacity-80",
+        )}
       >
         <input
           id={`recycle-bin-${kind}`}
@@ -145,10 +150,11 @@ export function RecycleBinCard() {
     );
   };
 
+  const Wrapper = embedded ? "div" : GlassCard;
   return (
-    <GlassCard className="p-4 max-sm:p-4">
-      <h4 className="font-display text-sm font-bold text-ink">{t("settings.recycleBin.title", "Recycle Bin")}</h4>
-      <p className="mt-0.5 text-xs text-ink-muted">
+    <Wrapper {...(embedded ? {} : { className: "p-4 max-sm:p-4" })}>
+      {!embedded && <h4 className="font-display text-sm font-bold text-ink">{t("settings.recycleBin.title", "Recycle Bin")}</h4>}
+      <p className={cn("text-xs text-ink-muted", !embedded && "mt-0.5")}>
         {t(
           "settings.recycleBin.description",
           "One choice per kind, for your whole organization. On (the default) keeps a deleted item in its recycle bin, restorable, until someone deletes it again for good. Off deletes it immediately and permanently, with no recycle bin stage at all."
@@ -194,6 +200,6 @@ export function RecycleBinCard() {
           </button>
         </div>
       )}
-    </GlassCard>
+    </Wrapper>
   );
 }

@@ -153,7 +153,7 @@ export default function RegressionTestsPage() {
 
       <div className="flex min-h-0 flex-1 gap-4 p-4 max-lg:flex-col max-lg:gap-3 max-sm:p-3">
         {/* ---- test suites (one per agent) ---- */}
-        <aside className={cn("glass-card flex w-full flex-col gap-3.5 p-4 max-lg:min-h-0 max-lg:flex-1 lg:w-[350px] lg:shrink-0 xl:w-[420px]", showDetail && "max-lg:hidden")}>
+        <aside className={cn("glass-card flex w-full flex-col gap-3.5 p-4 min-h-0 max-lg:flex-1 lg:max-h-full lg:w-[350px] lg:shrink-0 xl:w-[420px]", showDetail && "max-lg:hidden")}>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-[20px] font-bold tracking-[-0.02em] text-ink">
@@ -185,15 +185,17 @@ export default function RegressionTestsPage() {
             />
           </label>
 
-          <ul className="scrollbar-thin -mx-1 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto px-1 py-1">
+          <ul className="scrollbar-thin -mx-1 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto overscroll-contain px-1 py-1 [-webkit-overflow-scrolling:touch]">
             {agentsLoading && (
-              <li>
+              <li className="shrink-0">
                 <PageLoader size="md" label={t("common.loading", "Loading…")} />
               </li>
             )}
             {!agentsLoading && visibleAgents.length === 0 && (
-              <li className="px-3 py-10 text-center text-sm text-ink-muted">
-                {t("agentStudio.agents.list.emptyState", "No agents match these filters.")}
+              <li className="flex flex-1 items-center justify-center px-3 py-10 text-center text-sm text-ink-muted">
+                {agents.length === 0
+                  ? t("agentStudio.regressionTests.noAgents", "Create an agent first to add regression scenarios.")
+                  : t("agentStudio.agents.list.emptyState", "No agents match these filters.")}
               </li>
             )}
             {visibleAgents.map((a) => {
@@ -201,7 +203,7 @@ export default function RegressionTestsPage() {
               const cat = findCategory(a.industry);
               const Icon = cat?.icon ?? (a.type === "inbound" ? PhoneIncoming : PhoneOutgoing);
               return (
-                <li key={a.id}>
+                <li key={a.id} className="shrink-0">
                   <button
                     type="button"
                     aria-current={selected ? "true" : undefined}
@@ -239,15 +241,17 @@ export default function RegressionTestsPage() {
         </aside>
 
         {/* ---- selected suite ---- */}
-        <section className={cn("glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", !showDetail && agent && "max-lg:hidden")}>
+        {/* Phones show one pane at a time: the list of suites until one is picked, then that suite (with a back button).
+            So this pane stays hidden on a phone while none is open, and the list takes the full height. */}
+        <section className={cn("glass-card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", !showDetail && "max-lg:hidden")}>
           {agent ? (
             <>
               <button
                 type="button"
                 onClick={() => setMobileDetail(false)}
-                className="flex h-11 shrink-0 items-center gap-2 border-b border-accent-violet-500/10 px-4 text-[13.5px] font-semibold text-accent-violet-600 lg:hidden"
+                className="flex h-12 shrink-0 items-center gap-2 bg-[linear-gradient(90deg,#14583a,#1d7a52)] px-4 text-[14px] font-semibold text-white transition-[filter] hover:brightness-110 active:brightness-95 lg:hidden"
               >
-                <ArrowLeft size={16} /> {t("agentStudio.regressionTests.testSuites", "Test Suites")}
+                <ArrowLeft size={18} /> {t("agentStudio.regressionTests.backToSuites", "Back to Test Suites")}
               </button>
               <header className="flex shrink-0 flex-wrap items-center gap-4 px-6 pb-3 pt-5 max-sm:items-start max-sm:gap-3 max-sm:px-4">
                 <span

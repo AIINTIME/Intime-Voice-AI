@@ -13,6 +13,8 @@ import {
   updateAgent,
   getAgent,
   hasUnsavedChanges,
+  differsFromSnapshot,
+  getAgentVersion,
   toWritablePayload,
   listAgentVersions,
   publishAgentVersion,
@@ -152,8 +154,9 @@ export function AgentBuilder({
     patchAgent(editSnapshot.current);
     setNameEditing(false);
   }
-  const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // The id of an agent this builder created during a Publish that then failed, so a retry updates it instead of creating a second one.
+  const createdId = useRef<string | null>(null);
 
   const [versions, setVersions] = useState<AgentVersionSummary[]>([]);
   const [selectedVersion, setSelectedVersion] = useState<SelectedVersion>("draft");
@@ -165,24 +168,23 @@ export function AgentBuilder({
   const [limits, setLimits] = useState<AgentLimits | null>(null);
   const [showTestAgent, setShowTestAgent] = useState(false);
 
-  // Nothing reaches the API until the debounced autosave below runs — every tab edits local
-  // state only, same as before, just without a manual Save button to trigger it.
+  // Nothing reaches the API while the person edits: every tab changes this local copy only. Publish Agent saves it and publishes it in one go,
+  // and Undo Changes throws the unsaved edits away. There is no autosave.
   function patchAgent(patch: Partial<Agent>) {
     setAgent((prev) => ({ ...prev, ...patch }));
   }
 
   const dirty = canEdit && hasUnsavedChanges(agent, savedAgent);
 
-  // Surface autosave progress in the page header (beside the section tabs).
+  // Surface progress in the page header (beside the section tabs). "Unsaved changes" is shown next to the buttons instead, so it is not repeated here.
   const reportSaveState = useSaveStateReporter();
   useEffect(() => {
-    if (saving) reportSaveState({ kind: "saving" });
+    if (publishing) reportSaveState({ kind: "saving" });
     else if (saveError) reportSaveState({ kind: "error", message: saveError });
-    else if (dirty) reportSaveState({ kind: "unsaved" });
-    else if (isCreate) reportSaveState(null);
+    else if (dirty || isCreate) reportSaveState(null);
     else reportSaveState({ kind: "saved", at: savedAgent.updatedAt });
     return () => reportSaveState(null);
-  }, [saving, saveError, dirty, isCreate, savedAgent.updatedAt, reportSaveState]);
+  }, [publishing, saveError, dirty, isCreate, savedAgent.updatedAt, reportSaveState]);
   // Name is the only hard requirement — `client` became optional when Basic Settings was
   // reduced to the prompt editor and stopped offering anywhere to enter one.
   const missingField = !agent.name.trim()
@@ -203,6 +205,27 @@ export function AgentBuilder({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCreate, initialAgent.id]);
 
+  // What the live (published) version holds, to tell whether anything has changed since it was published. Publish stays off until it has.
+  // `data: null` = it could not be read; then Publish is left on rather than blocking a real change.
+  const [liveSnapshot, setLiveSnapshot] = useState<{ version: number; data: Record<string, unknown> | null } | null>(null);
+  const hasPublished = !isCreate && Boolean(agent.currentPublishedVersion);
+  useEffect(() => {
+    if (!hasPublished || !agent.id) return;
+    let cancelled = false;
+    const version = agent.liveVersion;
+    getAgentVersion(agent.id, version)
+      .then((v) => !cancelled && setLiveSnapshot({ version, data: v.snapshot }))
+      .catch(() => !cancelled && setLiveSnapshot({ version, data: null }));
+    return () => {
+      cancelled = true;
+    };
+  }, [hasPublished, agent.id, agent.liveVersion]);
+  const liveReady = hasPublished && liveSnapshot?.version === agent.liveVersion;
+  const snapshotLoading = hasPublished && !liveReady;
+  // Publish and Undo Changes stay off until the person changes something on screen. Once published, the saved version is the new starting point.
+  const hasPendingChanges = dirty;
+  const canPublishNow = canEdit && !missingField && hasPendingChanges && !publishing;
+
   // The company's versions-per-agent limit, shown in the version list. Non-fatal: without it the list simply shows no "n of max" line.
   useEffect(() => {
     let cancelled = false;
@@ -214,39 +237,32 @@ export function AgentBuilder({
     };
   }, []);
 
-  // Debounced autosave: creates the draft on first edit (create mode) or PATCHes it (edit mode).
-  // Replaces the old explicit "Save" button — builder edits always persist to the draft row,
-  // but never affect a live call until Publish snapshots them into a new version.
-  useEffect(() => {
-    if (!canEdit || !dirty || missingField) return;
-    const timeout = setTimeout(async () => {
-      setSaving(true);
-      setSaveError(null);
-      try {
-        if (isCreate) {
-          const created = await createAgent(withoutCappedFields(toWritablePayload(agent), access.caps));
-          setSavedAgent(created);
-          setAgent(created);
-          window.dispatchEvent(new Event("agents:changed"));
-          // replace, not push, so Back doesn't land on the now-stale draft route.
-          router.replace(`/agent-studio/agents/${created.id}`);
-        } else {
-          const payload = withoutCappedFields(toWritablePayload(agent), access.caps);
-          // "Edit name and category" at View: the name, category and client are not sent at all, so a save of another setting cannot trip the lock.
-          if (!canEditDetails) for (const field of ["name", "client", "industry"] as const) delete (payload as Record<string, unknown>)[field];
-          const updated = await updateAgent(agent.id, payload);
-          setSavedAgent(updated);
-          window.dispatchEvent(new Event("agents:changed"));
-        }
-      } catch (err) {
-        setSaveError(viewOnlyReason(err) ?? limitReason(err) ?? t("agentStudio.builder.saveFailed", "Failed to save — check the connection and try again."));
-      } finally {
-        setSaving(false);
-      }
-    }, 700);
-    return () => clearTimeout(timeout);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agent, dirty, missingField, isCreate, canEdit]);
+  // Saves what is on screen: creates the agent (a new one) or updates it. Called by Publish only. Returns the agent's id.
+  async function persistDraft(): Promise<string> {
+    if (isCreate && !createdId.current) {
+      const created = await createAgent(withoutCappedFields(toWritablePayload(agent), access.caps));
+      createdId.current = created.id;
+      setSavedAgent(created);
+      setAgent(created);
+      return created.id;
+    }
+    const id = createdId.current ?? agent.id;
+    if (dirty) {
+      const payload = withoutCappedFields(toWritablePayload(agent), access.caps);
+      // "Edit name and category" at View: the name, category and client are not sent at all, so a save of another setting cannot trip the lock.
+      if (!canEditDetails) for (const field of ["name", "client", "industry"] as const) delete (payload as Record<string, unknown>)[field];
+      const updated = await updateAgent(id, payload);
+      setSavedAgent(updated);
+    }
+    return id;
+  }
+
+  // Throws away every unsaved edit and shows what was last saved (a new agent goes back to its blank form).
+  function restoreDefault() {
+    setAgent(savedAgent);
+    setSaveError(null);
+    if (!isCreate) setNameEditing(false);
+  }
 
   // Catches reloads and tab closes. Next's App Router has no supported hook for blocking soft
   // in-app navigation, so the header's "Unsaved changes" indicator covers that case.
@@ -264,15 +280,18 @@ export function AgentBuilder({
     setPublishing(true);
     setPublishError(null);
     try {
-      await publishAgentVersion(agent.id, notes.trim() || null);
-      const updated = await getAgent(agent.id);
+      const id = await persistDraft();
+      await publishAgentVersion(id, notes.trim() || null);
+      const updated = await getAgent(id);
       setAgent(updated);
       setSavedAgent(updated);
       onStatusChange?.("active");
       window.dispatchEvent(new Event("agents:changed"));
-      await loadVersions(agent.id);
+      await loadVersions(id);
       setSelectedVersion(updated.liveVersion);
       setShowPublishModal(false);
+      // replace, not push, so Back doesn't land on the now-stale new-agent route.
+      if (isCreate) router.replace(`/agent-studio/agents/${id}`);
     } catch (err) {
       setPublishError(viewOnlyReason(err) ?? limitReason(err) ?? t("agentStudio.builder.createVersion.failed", "Failed to publish — check the connection and try again."));
     } finally {
@@ -318,6 +337,32 @@ export function AgentBuilder({
   const category = findCategory(agent.industry);
   // Live = status active. Unpublishing sets it to "paused", which the UI calls Inactive.
   const isPublished = !isCreate && Boolean(onStatusChange) && agent.status === "active";
+
+  // The ⋮ menu is built once and shown in one of two places (beside Publish on desktop, top right of the header on phones).
+  const moreMenu = canEdit ? (
+    <MoreMenu
+      label={t("agentStudio.builder.moreOptions", "More options")}
+      editLabel={t("agentStudio.builder.editDetails", "Edit")}
+      onEdit={guardTestAdmin(startEditing)}
+      editDisabled={!isCreate && !canEditDetails}
+      deleteDisabled={!canDelete}
+      deleteLabel={t("agentStudio.agents.list.rowActions.delete", "Delete agent")}
+      onDelete={
+        isCreate
+          ? undefined
+          : guardTestAdmin(async () => {
+              if (!window.confirm(`${t("agentStudio.agents.list.rowActions.delete", "Delete agent")}: ${agent.name || t("agentStudio.builder.untitledAgent", "Untitled Agent")}?`)) return;
+              try {
+                await deleteAgent(agent.id);
+                window.dispatchEvent(new Event("agents:changed"));
+                router.replace("/agent-studio/agents");
+              } catch {
+                setSaveError(t("agentStudio.builder.deleteFailed", "Failed to delete — check the connection and try again."));
+              }
+            })
+      }
+    />
+  ) : null;
 
   return (
     // Phones: the whole card scrolls (header, then tabs pinned at the top, then the tab content), so the form gets the full screen height.
@@ -422,7 +467,11 @@ export function AgentBuilder({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2.5 self-start max-md:w-full max-md:flex-wrap max-md:gap-2">
+        {/* Phones: the ⋮ menu stays up here, at the right end of the name row, so the buttons below keep the full width. */}
+        {moreMenu && <div className="-mr-2 hidden shrink-0 self-start max-md:block">{moreMenu}</div>}
+
+        <div className="flex shrink-0 flex-col items-end gap-1.5 self-start max-md:w-full max-md:items-stretch">
+        <div className="flex shrink-0 items-center gap-2.5 max-md:w-full max-md:flex-wrap max-md:gap-2">
           {!isCreate && (
             <VersionSelector
               versions={versions}
@@ -440,7 +489,7 @@ export function AgentBuilder({
             disabled={isCreate || !agent.currentPublishedVersion}
             title={
               isCreate
-                ? t("agentStudio.builder.publishBlockedUnsaved", "Save the agent before publishing")
+                ? t("agentStudio.builder.testNeedsPublish", "Publish the agent before testing")
                 : !agent.currentPublishedVersion
                   ? t("agentStudio.builder.testAgent.needsPublish", "Publish a version before testing")
                   : undefined
@@ -449,7 +498,18 @@ export function AgentBuilder({
             <Play size={15} /> {t("agentStudio.builder.testAgent.button", "Test Agent")}
           </BlueButton>
           )}
-          {canPublish && (isPublished ? (
+          {canEdit && (
+            <BlueButton
+              variant="outline"
+              className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px] max-md:flex-1 max-md:justify-center max-md:whitespace-nowrap max-md:!px-3 max-md:!text-[13px]"
+              onClick={restoreDefault}
+              disabled={!dirty || publishing}
+              title={dirty ? t("agentStudio.builder.restoreDefaultHint", "Throw away your unsaved changes") : t("agentStudio.builder.restoreDefaultNone", "No unsaved changes")}
+            >
+              <RotateCcw size={15} /> {t("agentStudio.builder.undoChanges", "Undo Changes")}
+            </BlueButton>
+          )}
+          {canPublish && (isPublished && !hasPendingChanges ? (
             <BlueButton
               variant="danger"
               className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px] max-md:flex-1 max-md:justify-center max-md:whitespace-nowrap max-md:!px-3 max-md:!text-[13px]"
@@ -462,42 +522,27 @@ export function AgentBuilder({
             <BlueButton
               className="h-[42px] !rounded-[14px] !px-5 !py-0 !text-[14px] max-md:flex-1 max-md:justify-center max-md:whitespace-nowrap max-md:!px-3 max-md:!text-[13px]"
               onClick={() => guardTestAdmin(setShowPublishModal)(true)}
-              disabled={isCreate || dirty}
+              disabled={!canPublishNow}
               title={
-                isCreate
-                  ? t("agentStudio.builder.publishBlockedUnsaved", "Save the agent before publishing")
-                  : dirty
-                    ? t("agentStudio.builder.publishBlockedDirty", "Waiting for autosave to finish…")
+                !hasPendingChanges
+                  ? t("agentStudio.builder.publishBlockedNoChanges", "Make a change to publish")
+                  : missingField
+                    ? missingField
                     : undefined
               }
             >
               <Rocket size={16} /> {t("agentStudio.builder.publishVersion", "Publish Agent")}
             </BlueButton>
           ))}
-          {canEdit && (
-          <MoreMenu
-            label={t("agentStudio.builder.moreOptions", "More options")}
-            editLabel={t("agentStudio.builder.editDetails", "Edit")}
-            onEdit={guardTestAdmin(startEditing)}
-            editDisabled={!isCreate && !canEditDetails}
-            deleteDisabled={!canDelete}
-            deleteLabel={t("agentStudio.agents.list.rowActions.delete", "Delete agent")}
-            onDelete={
-              isCreate
-                ? undefined
-                : guardTestAdmin(async () => {
-                    if (!window.confirm(`${t("agentStudio.agents.list.rowActions.delete", "Delete agent")}: ${agent.name || t("agentStudio.builder.untitledAgent", "Untitled Agent")}?`)) return;
-                    try {
-                      await deleteAgent(agent.id);
-                      window.dispatchEvent(new Event("agents:changed"));
-                      router.replace("/agent-studio/agents");
-                    } catch {
-                      setSaveError(t("agentStudio.builder.deleteFailed", "Failed to delete — check the connection and try again."));
-                    }
-                  })
-            }
-          />
-          )}
+          {/* Desktop: the ⋮ menu sits beside Publish. Phones show it at the top right of the header instead (see above). */}
+          {moreMenu && <div className="max-md:hidden">{moreMenu}</div>}
+        </div>
+        {dirty && (
+          <p role="status" aria-live="polite" className="flex items-center justify-center gap-2 self-center text-[13px] font-medium text-accent-amber-600">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-current" aria-hidden="true" />
+            {t("agentStudio.builder.unsavedMessage", "You have unsaved changes")}
+          </p>
+        )}
         </div>
       </div>
 
@@ -584,13 +629,13 @@ export function AgentBuilder({
         {activeTab === "Voice & Models" && <VoiceModelsTab agent={agent} onChange={patchAgent} />}
         {activeTab === "Tools" &&
           (isCreate ? (
-            <SaveFirstNotice message={t("agentStudio.builder.saveFirst.tools", "Save this agent first to attach tools and knowledge bases.")} />
+            <SaveFirstNotice message={t("agentStudio.builder.saveFirst.tools", "Publish this agent first to attach tools and knowledge bases.")} />
           ) : (
             <ToolsCombinedTab agentId={agent.id} agent={agent} onChange={patchAgent} />
           ))}
         {activeTab === "Transfers" &&
           (isCreate ? (
-            <SaveFirstNotice message={t("agentStudio.builder.saveFirst.transfers", "Save this agent first to configure transfers.")} />
+            <SaveFirstNotice message={t("agentStudio.builder.saveFirst.transfers", "Publish this agent first to configure transfers.")} />
           ) : (
             <TransfersTab agent={agent} onChange={patchAgent} />
           ))}
@@ -599,7 +644,7 @@ export function AgentBuilder({
         {activeTab === "Post-Call Analysis" && <PostCallAnalysisTab agent={agent} onChange={patchAgent} />}
         {activeTab === "Advanced Analytics" &&
           (isCreate ? (
-            <SaveFirstNotice message={t("agentStudio.builder.saveFirst.analytics", "Save this agent first to see its call analytics.")} />
+            <SaveFirstNotice message={t("agentStudio.builder.saveFirst.analytics", "Publish this agent first to see its call analytics.")} />
           ) : (
             <AdvancedAnalyticsTab agentId={agent.id} agent={agent} onChange={patchAgent} />
           ))}

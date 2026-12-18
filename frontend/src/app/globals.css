@@ -151,7 +151,7 @@
     color: #26674a;
     background: linear-gradient(145deg, rgba(255, 255, 255, 0.95), rgba(192, 234, 214, 0.7));
     border: 1px solid #fff;
-    box-shadow: 0 6px 14px rgba(41, 123, 85, 0.18), inset 0 1px 0 #fff;
+    box-shadow: 0 6px 14px rgba(41, 123, 85, 0.18);
     transition: transform 0.25s var(--ease), box-shadow 0.25s, background 0.25s, color 0.25s;
   }
   .sidebar-toggle:hover {
@@ -226,7 +226,56 @@
   /* Closing: the panel slides back out to the right and the backdrop fades away. The time matches DRAWER_CLOSE_MS in ui/drawer.tsx. */
   .drawer-panel[data-state="closed"] { animation: drawer-out 0.3s cubic-bezier(0.4, 0, 1, 1) both; }
   .drawer-backdrop[data-state="closed"] { animation: drawer-backdrop-out 0.3s ease-in both; }
+
+  /* Centered dialog that becomes a bottom sheet on phones: on a phone it slides up from the bottom edge and slides back down on close;
+     on larger screens it rises and fades in. The closing time matches SHEET_CLOSE_MS in test-agent-modal.tsx. */
+  .sheet-backdrop { animation: drawer-backdrop-in 0.3s ease-out both; }
+  .sheet-backdrop[data-state="closed"] { animation: drawer-backdrop-out 0.28s ease-in both; }
+  .sheet-panel { animation: sheet-pop-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .sheet-panel[data-state="closed"] { animation: sheet-pop-out 0.24s ease-in both; }
+  @media (max-width: 639px) {
+    .sheet-panel { animation: sheet-up 0.42s cubic-bezier(0.32, 0.72, 0, 1) both; will-change: transform; }
+    .sheet-panel[data-state="closed"] { animation: sheet-down 0.28s cubic-bezier(0.4, 0, 1, 1) both; }
+  }
 }
+
+/* Pop-up card (Modal `popup`): scales up from slightly smaller with a soft overshoot, on every screen size. */
+.popup-panel { animation: popup-in 0.36s cubic-bezier(0.22, 1.25, 0.36, 1) both; }
+@keyframes popup-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes sheet-down {
+  from { transform: none; }
+  to { transform: translateY(100%); }
+}
+@keyframes sheet-pop-in {
+  from { opacity: 0; transform: translateY(20px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sheet-pop-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(12px) scale(0.98); }
+}
+
+/* Voice test: the sound-wave bars beside the call orb pulse while a call is running. */
+@keyframes voice-wave {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+@keyframes voice-ring {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.voice-ring { opacity: 0; }
+.voice-ring[data-active="true"] { animation: voice-ring 2s ease-out infinite; }
+.voice-bar { transform-origin: center; }
+.voice-bar[data-active="true"] { animation: voice-wave 0.9s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -110ms); }
 
 @keyframes drift-a { to { transform: translate3d(9vmax, 7vmax, 0) scale(1.12); } }
 @keyframes drift-b { to { transform: translate3d(-10vmax, 9vmax, 0) scale(0.92); } }
@@ -339,6 +388,11 @@
   .view-slide-back,
   .drawer-panel,
   .drawer-backdrop,
+  .sheet-panel,
+  .sheet-backdrop,
+  .popup-panel,
+  .voice-bar,
+  .voice-ring,
   .loader-label,
   .star-twinkle,
   .tw-wrench,
@@ -564,4 +618,34 @@
   .scrollbar-thin::-webkit-scrollbar { width: 3px; height: 3px; }
   /* Tables and wide blocks that scroll sideways keep momentum scrolling. */
   .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+}
+
+/* Buttons carry no white top-edge reflection. The shared raised-shadow tokens (and a few one-off inset highlights) include an
+   `inset 0 1px 0 white` line, which reads as a shine along the top of a button. Buttons keep only the soft drop shadow; cards and
+   tiles keep their highlight. */
+button[class*="shadow-neu-raised"]:not(:active),
+a[class*="shadow-neu-raised"]:not(:active),
+summary[class*="shadow-neu-raised"],
+button[class*="inset_0_1px_0"]:not(:active) {
+  box-shadow: 0 4px 12px rgba(41, 123, 85, 0.10) !important;
+}
+button[class*="shadow-neu-raised"]:active,
+a[class*="shadow-neu-raised"]:active {
+  box-shadow: inset 0 2px 6px rgba(41, 123, 85, 0.14) !important;
+}
+
+/* Settings tabs: the highlight glides to the chosen tab and the new panel eases in. */
+.settings-tab-pill {
+  transition: left 0.38s cubic-bezier(0.22, 1, 0.36, 1), width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.settings-tab-panel {
+  animation: settings-tab-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes settings-tab-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-tab-pill { transition: none; }
+  .settings-tab-panel { animation: none; }
 }

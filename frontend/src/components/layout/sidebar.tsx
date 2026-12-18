@@ -183,7 +183,7 @@ export function Sidebar() {
       </div>
 
       {/* Nav */}
-      <nav className="scrollbar-none flex flex-1 flex-col gap-0.5 overflow-y-auto px-0.5 py-1">
+      <nav className="scrollbar-none flex flex-1 flex-col gap-0.5 overflow-y-auto px-0.5 pb-16 pt-1">
         {visibleSections.map((group) => (
           <div key={group.section} className="flex flex-col gap-0.5">
             {!collapsed && (
