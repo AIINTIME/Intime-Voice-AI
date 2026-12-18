@@ -436,7 +436,13 @@ def test_there_is_one_migration_head_and_it_follows_the_do_not_call_one():
     from alembic.script import ScriptDirectory
 
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["k5a9c1e3b748"]  # calls partial index for the data retention job, the chain's current tip
+    assert scripts.get_heads() == ["q5e9a7c3b246"]  # sa_tenant_concurrent_calls (Super Admin), the chain's current tip
+    assert scripts.get_revision("q5e9a7c3b246").down_revision == "p4d8f6b2a135"  # phone_numbers.provider_id
+    assert scripts.get_revision("p4d8f6b2a135").down_revision == "o3c7e5a9f024"  # phone_number_purchase_details
+    assert scripts.get_revision("o3c7e5a9f024").down_revision == "m3d9f5b1c068"  # sa_audit_log: telephony_cred_viewed (Super Admin)
+    assert scripts.get_revision("m3d9f5b1c068").down_revision == "l2c8e4a0f957"  # sa_telephony_providers.concurrent_calls (Super Admin)
+    assert scripts.get_revision("l2c8e4a0f957").down_revision == "n2b6d4f8a913"  # sa_telephony_providers
+    assert scripts.get_revision("n2b6d4f8a913").down_revision == "k5a9c1e3b748"  # calls partial index for the data retention job
     assert scripts.get_revision("k5a9c1e3b748").down_revision == "k1f7b3c5d924"  # users.role test_admin (Super Admin), on sa_tenant_data_retention
     assert scripts.get_revision("h8c4e0f2d691").down_revision == "a8d2f6c4e193"  # calls.recording_storage on phone_numbers.deleted_at
     assert scripts.get_revision("a8d2f6c4e193").down_revision == "f3c6b8a1d947"  # a deleted contact keeps its call/scheduled-call history

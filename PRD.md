@@ -1120,7 +1120,7 @@ Rule for the Super Admin application (their screen, not built here). A purged it
 
 Consent form and proof (added 2026-12-09, migration `c3d9f5b2e146_consents_retention_proof`, after `b2c8e4a1d935`). Turning a box from off (or never set) to on opens a consent form. The server refuses the save without it (409 `retention_consent_required`, nothing saved). The form: organisation name and designation (prefilled from the agreement), the tick "I agree and give consent on behalf of the organisation", and the wording version the person saw (`RETENTION_CONSENT_VERSION`, in `app/models/user.py` and `api/retention.ts`; the server refuses an older version). The proof is kept per box in two new nullable json columns on `consents`, `tools_consent_proof` and `kb_consent_proof`, written by UPDATE with the flag on every Admin's newest row. Granted: who (email, user id), organisation, designation, wording version, IP and browser (taken from the request, never from the body), time. After an uncheck: who withdrew, when, `itemsDeleted`. It is the latest proof per box only. The full history will come from the application audit log (planned); `_audit` in `app/services/retention.py` is the one place it plugs in, and today it writes the log line `RETENTION_CHANGED`. The GET returns `toolsConsentBy`, `toolsConsentVersion` and the same for knowledge bases, only to an Admin who can change the setting; IP and browser are never returned. A box with no value saved is empty (NULL) in the database and counts as off.
 
-Frontend: `retention-card.tsx`, `retention-consent-dialog.tsx`, `retention-confirm-dialog.tsx` and `api/retention.ts`, rendered in `personalization-tab.tsx` (moved to `data-compliance-tab.tsx` on 2026-12-17, section 3.99.1). Two checkboxes with "On since <date> · Consent given by <email>". Save on a box turned on opens the consent dialog. Save on a box turned off with purged items still held opens the delete warning: the counts, three plain lines (cannot be undone, items in your own recycle bin are not touched, deleting from the recycle bin is final from now on), and the red button works only after the person types DELETE; Cancel is the default focus; a failed delete shows inside the dialog and nothing is deleted. Read-only note for non-Admins. English fallback strings only.
+Frontend: `retention-card.tsx`, `retention-consent-dialog.tsx`, `retention-confirm-dialog.tsx` and `api/retention.ts`, rendered in `personalization-tab.tsx` (moved to `data-compliance-tab.tsx` on 2026-12-17, section 3.100.1). Two checkboxes with "On since <date> · Consent given by <email>". Save on a box turned on opens the consent dialog. Save on a box turned off with purged items still held opens the delete warning: the counts, three plain lines (cannot be undone, items in your own recycle bin are not touched, deleting from the recycle bin is final from now on), and the red button works only after the person types DELETE; Cancel is the default focus; a failed delete shows inside the dialog and nothing is deleted. Read-only note for non-Admins. English fallback strings only.
 
 Tests. `tests/test_retention.py` (53 after the consent form, real routes on SQLite). Existing consent, signup, schema and head tests updated for the rename and the new head. Mutation checks: purge always keeps, uncheck ignores the company, no confirmation, date always renewed, only the acting row written. Each was caught.
 
@@ -1417,7 +1417,19 @@ Screens and API. Those columns may now hold that text, so every reader goes thro
 Code: `app/services/call_retention.py`, `app/services/retention_marker.py`, `s3_storage.delete_platform_recordings`, `app/tasks.py`, `app/celery_app.py` (`task_routes`, beat entry), `docker-compose.yml` (`-Q celery,maintenance`), `app/config.py`, `.env.example`, frontend `features/calls`. Tests: `tests/test_call_retention.py`.
 Not verified: real S3 delete speed, a real run on a database with data, the migration on PostgreSQL, that beat runs in production (check the hourly integration purge in the worker logs). Not legal advice: whether the days and scope meet DPDP is for legal to confirm [TO CONFIRM].
 
-### 3.99 Frontend work by Soudip on `soudip-dev`: all 51 commits, 2026-10-27 to 2026-12-17 (written 2026-12-18 from the commit diffs; frontend only unless a line says otherwise)
+### 3.99 Carrier credentials come from the Super Admin's database, not `.env` (2026-12-17; built by dev_subha, commit `850b9b7`, merged into `dev-parna`; migration `n2b6d4f8a913` built, NOT applied)
+
+What it does. Twilio, Vobiz, AVOXI and the new Telnyx adapter read their credentials from `sa_telephony_providers` (set and rotated by the Super Admin, stored encrypted, key `TELEPHONY_ENCRYPTION_KEY`) through `app/services/telephony_resolver.py`. The `NUMBER_PROVIDER`, `VOBIZ_*`, `TWILIO_*` and `AVOXI_*` settings are removed from `app/config.py` and `.env.example`. Which carriers are enabled is each row's `is_active` flag.
+- No fallback to `.env`. A carrier with no row, no credentials or switched off shows as not configured and is skipped when buying a number. Until the Super Admin fills in the rows, Buy Phone Numbers finds no carrier.
+- Platform-wide, not per company. Plaintext fields live in memory for one request and are never logged.
+- This does not change the call cap (section 3.92). `MAX_ACTIVE_CALLS` counts every in-progress call whatever the carrier.
+Code: `app/services/telephony_resolver.py`, `app/services/number_providers/` (`__init__`, `base`, `twilio`, `vobiz`, `avoxi`, `telnyx`), `app/routers/phone_numbers.py`, `app/services/phone_lapse.py`, `app/config.py`, `.env.example`. Table: db_change.md section 39.
+Update 2026-12-17 (second dev_subha merge): telephony credentials are now decrypted with their own key, `TELEPHONY_ENCRYPTION_KEY` (same value as in the Super Admin app), not `LLM_KEY_ENCRYPTION_KEY`; every server needs it or the carriers cannot be read. A bought number now stores `provider_ref`, `purchased_at`, `purchase_monthly_fee` and `purchase_currency` on `phone_numbers` (the price is sent by the browser, informational only). Migration chain: `n2b6d4f8a913`, then `l2c8e4a0f957` (`concurrent_calls`, stored only, the app still uses the single `MAX_ACTIVE_CALLS` cap) and `m3d9f5b1c068` (audit action `telephony_cred_viewed`), both from the Super Admin app and already applied to develop, then `o3c7e5a9f024` (APPLIED to the develop database on 2026-12-17; before that the Phone Numbers page failed on develop because the model selects the four new columns), then `p4d8f6b2a135` (`phone_numbers.provider_id`, APPLIED to develop), then `q5e9a7c3b246` (Super Admin app: per-tenant concurrent calls per carrier in `sa_tenant_concurrent_calls`, already applied to develop; this app does not read it yet, calls are still held only by `MAX_ACTIVE_CALLS`). None of these are applied anywhere but develop. See db_change.md section 39.
+Update 2026-12-17 (Telnyx fixes): `number_providers/telnyx.py` now sends the documented `filter[country_code]` (the nested `filter[phone_number][country_code]` was wrong), no longer reads a 422 as "no numbers" (a filter Telnyx rejects now shows its error), fills region and locality, marks numbers that need verification, matches the exact number before attaching inbound, does nothing when Telnyx has no API key, and warns on purchase (no connection set, documents missing, activation pending). 27 countries. Credentials still come only from `sa_telephony_providers`. Ideas taken from the dev_swapnanil adapter (`bf2db1d`), which is not merged because it reads `.env` settings that no longer exist. Tests: `tests/test_number_provider_telnyx.py` (20, fake HTTP). Not verified against a real Telnyx account; digits search uses `starts_with` and the country code is part of the number, so an area code alone may need the `+1312` form; the 27-country list and the `requirements_met` field are [TO CONFIRM].
+Update 2026-12-17 (provider_id): `phone_numbers.provider_id` links a number to its `sa_telephony_providers` row (foreign key, ON DELETE SET NULL; migration `p4d8f6b2a135`, APPLIED to the develop database on 2026-12-17, not applied anywhere else). `provider` stays as text and is written from the row's `provider_key`. A purchase saves both; if the row cannot be read the number is still saved with `provider_id` empty. Nothing is deleted; the existing Vobiz number links to the Vobiz row.
+Verified after merge: 336 tests pass (number providers, outbound routing, recordings, retention, storage folder); after the second merge 357 pass in the same set plus the key tests. Not verified: the migration on the develop database, that the Super Admin screen exists, that the Super Admin repo does not carry the same table under another revision [TO CONFIRM].
+
+### 3.100 Frontend work by Soudip on `soudip-dev`: all 51 commits, 2026-10-27 to 2026-12-17 (written 2026-12-18 from the commit diffs; frontend only unless a line says otherwise)
 
 Why this section exists. The PRD covered the early `soudip-dev` work in sections 3.26, 3.50, 3.68, 3.69 and 3.72, but the 13 commits from 2026-12-09 to 2026-12-17 and several earlier ones were not described. This section lists every commit authored by Soudip (51, hash index at the end), what each changed, and what is still open. Where an earlier section already covers a change, this section points to it and adds only what was missing.
 
@@ -1425,7 +1437,7 @@ How it was written. Each commit was read from its git diff. Nothing was run in a
 
 Status. 13 commits from 2026-12-09 to 2026-12-17 are on `soudip-dev`, not in `main`. One edit is not committed: `model-ai-tab.tsx` (two text sizes, `text-[11px]` to `text-sm` on the Agent Limits note and `text-xs` to `text-sm` on the read-only note; no behaviour, API or permission change). Whether the branch is deployed anywhere is [TO CONFIRM].
 
-#### 3.99.1 Settings: new tab set, Profile and Organization, Users and Access, Models and AI, Data Compliance (commits `e3ad30e` 2026-12-16, `3790115` 2026-12-17, `1ca8339` 2026-12-17, `53ef567` 2026-12-17)
+#### 3.100.1 Settings: new tab set, Profile and Organization, Users and Access, Models and AI, Data Compliance (commits `e3ad30e` 2026-12-16, `3790115` 2026-12-17, `1ca8339` 2026-12-17, `53ef567` 2026-12-17)
 
 Tabs now on the Settings page (`app/(app)/settings/page.tsx`), in order:
 - Profile & Organization. Always shown. Its Organization card shows only when the person can view `settings.organization`.
@@ -1464,7 +1476,7 @@ Data Compliance (`tabs/data-compliance-tab.tsx`, rebuilt in `1ca8339`). The old 
 
 Billing & Usage (`tabs/billing-usage-tab.tsx`, `53ef567`). One card, "No billing yet". The usage strip, usage by provider and invoice history are removed. There is no billing backend; views are to be built when one exists.
 
-#### 3.99.2 Agent Studio (commits `36784db`, `d8e4aab`, `52ff426`, `dc9cd62` on 2026-12-09; `595f2b6` on 2026-12-14; `295b31e` on 2026-12-05; `53ef567` on 2026-12-17)
+#### 3.100.2 Agent Studio (commits `36784db`, `d8e4aab`, `52ff426`, `dc9cd62` on 2026-12-09; `595f2b6` on 2026-12-14; `295b31e` on 2026-12-05; `53ef567` on 2026-12-17)
 
 Publish flow (`53ef567`, `agent-builder.tsx`). Behaviour change.
 - The 700 ms autosave is removed. Edits stay in the browser until the person presses Publish Agent.
@@ -1495,7 +1507,7 @@ Regression Tests page (`595f2b6`). The empty list says "Create an agent first to
 
 Phones (`595f2b6`, `295b31e`). The builder menu (Edit, Delete agent) moves to the top right on phones. In Basic Settings, the Main Prompt toolbar takes two lines on phones (label and character count, then the ten formatting tools in one row, 36 px high). The commit title says the script area was increased; the diff shows no change to the text area size [TO CONFIRM].
 
-#### 3.99.3 Dashboard: Add KPI board with drag and drop (commits `d277fbf`, `f5bd8fe`, 2026-12-06)
+#### 3.100.3 Dashboard: Add KPI board with drag and drop (commits `d277fbf`, `f5bd8fe`, 2026-12-06)
 
 - `f5bd8fe`: Appointments, Revenue and Conversion Rate show 0, "₹ 0" and "0%" with a flat line and no comparison (they showed sample numbers). Campaign Funnel keeps its shape and labels with every stage at 0 (`ZERO_FUNNEL`). Appointments, billing and campaigns have no real data yet.
 - `d277fbf`: an Add KPI button (becomes Done while editing). The page title is now "Dashboard" (it was "Executive Dashboard"). The Add KPI panel (`kpi-board.tsx`) opens in a new right slot of the app shell (`right-dock.tsx`, not an overlay), with search, categories (All, Calls, Leads, Business, Operations) and tiles labelled Preview. Footer text: "Drag a KPI onto the page, or tap +." While it is open the sidebar folds to its icon rail (`sidebar-collapse.ts`) and returns on Done or when the person leaves the page.
@@ -1505,7 +1517,7 @@ Phones (`595f2b6`, `295b31e`). The builder menu (Edit, Delete agent) moves to th
 - Real numbers: only Total Calls, Connected and Qualified (`LIVE_KPI_IDS`, from `listCalls` and the dashboard API). Every other KPI added to the page shows a blank zero state. Sample figures appear only in the panel previews, marked Preview. The code comment says real values for Connect Rate, Qualification Rate, Active Agents, Open Alerts, Languages Used and Top Agent are computed in `page.tsx` but switched off [TO CONFIRM that they are accurate]. Preview data: `lib/preview-data.ts` and the mock file.
 - Also in this commit: nine locale files updated (en-US, bn, de, es, fr, hi, mr, ta, te), new icons in `dash-icon.tsx`, and the landing agent "Ola" renamed "Tara" in the landing scripts (hero, FAQ, `hi-hello-ola.js`). The voice session slug stays `ola` [TO CONFIRM]. Earlier mock-data removal on the same page: section 3.36 (`2f5f985`, 2026-11-03).
 
-#### 3.99.4 Support Tickets page (commits `56faf02` 2026-12-04, `9a6a8c1` 2026-12-05)
+#### 3.100.4 Support Tickets page (commits `56faf02` 2026-12-04, `9a6a8c1` 2026-12-05)
 
 Page `app/(app)/campaigns/customer-support/page.tsx`, titled Support Tickets. The person raises tickets and follows them with the Hi and Hello support team, who answer from the Super Admin app.
 - Four KPI cards (`ticket-kpis.tsx`): Total with a status split, Priority (urgent, high, medium, low), In Progress with a priority bar, Resolved with a resolution rate. Counted in the browser from the loaded tickets.
@@ -1517,16 +1529,16 @@ Page `app/(app)/campaigns/customer-support/page.tsx`, titled Support Tickets. Th
 - New helpers: `date-range-picker.tsx`, `filter-select.tsx`, `ticket-pills.tsx`, `use-presence.ts`, `use-menu-presence.ts`; `attachment-picker.tsx` reworked. The server side of tickets and attachments is not described in this section [TO CONFIRM where the PRD covers it].
 - `9a6a8c1` (phones): the filter block is sticky; search on its own row, then Status and Priority, Category and Sort, Client, and the date picker last; each ticket is a card with a View button; filter lists open 210 px wide. Desktop table unchanged.
 
-#### 3.99.5 Phones, navbar and installed-app icons (commits `898f216`, `8a89cc5`, `9dfbb7c` on 2026-12-05; `c2204f4`, `15e3980` on 2026-12-11; `3972205` on 2026-11-05)
+#### 3.100.5 Phones, navbar and installed-app icons (commits `898f216`, `8a89cc5`, `9dfbb7c` on 2026-12-05; `c2204f4`, `15e3980` on 2026-12-11; `3972205` on 2026-11-05)
 
 - `898f216` (145 files): a responsive pass over nearly every app page (agent-studio, calls, contacts, campaigns, developers, evaluations, integrations, second-brain, settings, telephony, usage, widgets, support), mostly Tailwind `max-sm`, `max-md` and `max-lg` classes; I did not read every file. New `components/layout/mobile-nav.tsx` (`MobileNavProvider`, `useIsDesktop`): below 1024 px the sidebar is a slide-in drawer that closes on route change and on Esc, and page scroll is locked while open; `(app)/layout.tsx` uses `h-dvh`. Contacts table hides phone, tags and last call on phones. Dashboard chart tooltip is clamped to the card.
 - Landing in the same commit: the mobile nav script keys on the "Log in" item only; the nav pill no longer overflows at 580 px or less; the menu opens with a drop-and-grow animation; the three agent tabs fit one row. Behaviour change in `hi-hello-demo-gate.js`: after a visitor submits the live-agent form once, a done flag is kept in `localStorage` key `hh_demo_gate_v1`, so the form is not asked again; name, phone and email are not stored.
 - `8a89cc5`: on phones the hamburger is replaced by the shared sidebar toggle (a double chevron; the drawer's close button is a left double chevron); the Search button stretches and the language button always shows its language name.
 - `9dfbb7c`: five PWA icons replaced in `public/pwa/` (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `maskable-192.png`, `maskable-512.png`). No code change.
-- `c2204f4` (21 landing files; real changes in `hi-hello-nav.css` and `hi-hello-navigation.js`): the hamburger menu (1279 px and below) scrolls its options in their own area (about 52 svh) with Log in or Log out pinned below as one outlined pill; the button turns into a red rotating X when open; light frosted top bar; larger Contact Sales on phones (900 px and below); a gradient edge glitch on Contact Sales and Get Started is fixed. The first mobile navbar (`hi-hello-mobile-nav.js`, `3972205`, 2026-11-05) is described in 3.99.8.
+- `c2204f4` (21 landing files; real changes in `hi-hello-nav.css` and `hi-hello-navigation.js`): the hamburger menu (1279 px and below) scrolls its options in their own area (about 52 svh) with Log in or Log out pinned below as one outlined pill; the button turns into a red rotating X when open; light frosted top bar; larger Contact Sales on phones (900 px and below); a gradient edge glitch on Contact Sales and Get Started is fixed. The first mobile navbar (`hi-hello-mobile-nav.js`, `3972205`, 2026-11-05) is described in 3.100.8.
 - `15e3980`: Integrations page: New Integration moves into the page header (inline on phones); Save turns on once the person types anything; pressing it with required fields empty shows "Please fill in: ..." and scrolls to it; MySQL and SQL Server are hidden from the type list for new integrations (`HIDDEN_KINDS`; existing ones keep working; customer impact [TO CONFIRM]). `modal.tsx` gained `headerActions`, `tintedHeader` and `fillShell` (the dialog takes the exact size of the page card, with an eased open and close; Cancel and Save sit in the header beside a red round close button; the integration editor uses it). `top-bar.tsx` gained `inlineActions`. The white top-edge highlight is removed from buttons (flat soft shadow) in `globals.css`, `simulation.css`, `dashboard.css` and two landing CSS files. `sidebar.tsx` has extra bottom padding (`pb-16`).
 
-#### 3.99.6 Logos and brand files (commits `b4c2ebf` 2026-12-15 and `0adb714` 2026-12-16)
+#### 3.100.6 Logos and brand files (commits `b4c2ebf` 2026-12-15 and `0adb714` 2026-12-16)
 
 The two commits are the same change: `0adb714` is a cherry-pick of `b4c2ebf` (it is also on `DEV-FINAL` and `dev-parna`). The only differences are surrounding context lines and cache-bust numbers in the landing html.
 - Removed: `frontend/INTIME VOICE AI.png`, `public/brand/hi-hello-logo-footer.png`, `hi-hello-logo-light.png`, `hi-hello-mark.png`, `intime-logo.png`, `intime-mark.png`.
@@ -1534,11 +1546,11 @@ The two commits are the same change: `0adb714` is a cherry-pick of `b4c2ebf` (it
 - References updated in every landing page, `hi-hello-footer.js` and `hi-hello-icon.svg`. The app layout declares icon `/brand/hi-hello-icon.png` and apple icon `/pwa/apple-touch-icon.png`. The coming-soon, install, consent, waiting-for-admin and must-change-password screens use `hi-hello-logo-nav.png` [TO CONFIRM what that file looks like; it is not in the diff].
 - The old INTIME and old Hi and Hello logo files no longer exist on this branch.
 
-#### 3.99.7 Usage page, layout only (commit `36127be`, 2026-11-27)
+#### 3.100.7 Usage page, layout only (commit `36127be`, 2026-11-27)
 
 New page `app/(app)/usage/page.tsx`, "Usage" ("Track monthly LLM tokens and STT and TTS minutes this month"), with a Usage item (Gauge icon) in `config/nav.ts` above Integrations. Three tabs (LLM, STT, TTS), three summary cards (Monthly allocation, Used this month, Available), a provider list with a progress bar (amber at 80 percent or more), a month selector and an Export button with no handler. All numbers come from the mock `Mockup Data/app/usage/usage.ts` and the cards say "sample usage". Provider icons were added to `public/additional icon/` (Anthropic, Cartesia, Deepgram, ElevenLabs, Fish-Audio, Google, Groq, Inworld, OpenAI, OpenRouter, Sarvam, Smallest-AI, Soniox). Real consumption data is section 3.74 and 3.75; this page does not read it [TO CONFIRM whether a later change wired it].
 
-#### 3.99.8 Earlier work, 2026-10-27 to 2026-11-24 (gaps against older sections)
+#### 3.100.8 Earlier work, 2026-10-27 to 2026-11-24 (gaps against older sections)
 
 - Full frontend redesign (`b1078ac`, 2026-10-27, 110 files): dashboard, agent-builder tabs, `components/ui`, layout, telephony, Developers and Second Brain shells, `tailwind.config.ts`; adds the Simulation feature (`simulation.css`, `data/simulation.ts`, `sim-icon.tsx`) and the telephony mapping table, routing rule modal and `telephony-ui`. Section 3.26 covers the redesign but not Simulation.
 - `83940a0` (2026-11-03): new `components/ui/form-select.tsx` (a portal dropdown, 233 lines); changes to `modal.tsx`, Integrations, evaluators, the campaign wizard and `agent-builder/tabs/shared.tsx`.
@@ -1557,22 +1569,23 @@ New page `app/(app)/usage/page.tsx`, "Usage" ("Track monthly LLM tokens and STT 
 - `2e4a4ee` (2026-11-18): `APP_ACCESS_ROLES` changed from `["super_admin"]` to `["admin"]`; added `SUPER_ADMIN_PATH`, `isSuperAdmin()`, `homePathFor()`, a `/super-admin` shell (removed again on 2026-11-23, sections 3.59 and 3.60); new accounts default to User. Section 3.69 covers it.
 - `05719d5` and `fe26788` (2026-11-24, same message and files, different parents): the Database Setup tab, frontend only (sections 3.72, 3.86, 3.93).
 
-#### 3.99.9 Open points and risks
+#### 3.100.9 Open points and risks
 
 - Not run: no build, lint, test or browser check was done for this entry. The Support Tickets delete routes, the Users & Access endpoints and the Models & AI endpoint were not called.
-- Autosave is gone (3.99.2). A person who closes the tab before Publish loses their edits. This is a product change, not a bug fix; confirm it is intended.
-- Dashboard layout is per browser (3.99.3). Two people on one company can see different dashboards, and the same person differs across devices.
+- Autosave is gone (3.100.2). A person who closes the tab before Publish loses their edits. This is a product change, not a bug fix; confirm it is intended.
+- Dashboard layout is per browser (3.100.3). Two people on one company can see different dashboards, and the same person differs across devices.
 - Many dashboard KPIs, the Billing & Usage tab, the Status tab of a ticket and the `/usage` page are placeholders or empty. Do not present them as live.
 - Screen-only items: avatar and logo upload, the Export button on `/usage`, ticket Status tab.
-- Two tab sets are now out of step with the access catalogue (`settings.security` and similar), see 3.99.1.
+- Two tab sets are now out of step with the access catalogue (`settings.security` and similar), see 3.100.1.
 - Unreferenced files remain on disk (`notifications-tab.tsx`, `personalization-tab.tsx`, `profile-tab.tsx`, `organization-tab.tsx`); delete them in a later clean-up if they are not coming back.
 - Pre-existing note: section numbers 3.64 to 3.72 appear twice in this document (two blocks), so refer to sections by heading text.
 
-#### 3.99.10 Commit index (all 51 authored by Soudip, newest first)
+#### 3.100.10 Commit index (all 51 authored by Soudip, newest first)
 
 - 2026-12-17: `53ef567`, `1ca8339`, `3790115`. 2026-12-16: `e3ad30e`, `0adb714`. 2026-12-15: `b4c2ebf`. 2026-12-14: `595f2b6`. 2026-12-11: `15e3980`, `c2204f4`. 2026-12-09: `dc9cd62`, `52ff426`, `d8e4aab`, `36784db`.
 - 2026-12-06: `d277fbf`, `f5bd8fe`. 2026-12-05: `295b31e`, `8a89cc5`, `9dfbb7c`, `9a6a8c1`, `898f216`. 2026-12-04: `56faf02`.
 - 2026-11-27: `36127be`. 2026-11-24: `fe26788`, `05719d5`. 2026-11-18: `2e4a4ee`, `cabeaa4`, `d42186f`. 2026-11-17: `5d8abde`, `2143d43`, `347788b`. 2026-11-16: `51c3165`. 2026-11-15: `bc535b0`. 2026-11-14: `2d80337`. 2026-11-13: `a08d63f`, `4801c1b`. 2026-11-12: `0bf09ed`. 2026-11-08: `6cb6427`. 2026-11-07: `b95edd3`, `3ff900e`, `0631095`, `efcf42e`, `e12aa6f`, `c47fbf0`. 2026-11-06: `8415242`. 2026-11-05: `d95a4fb`, `b25e096`, `3972205`, `6e29b5f`. 2026-11-03: `2f5f985`, `83940a0`. 2026-10-27: `b1078ac`.
+
 
 ## 4. Database Schema (Postgres; Pinecone for Knowledge Base vectors)
 

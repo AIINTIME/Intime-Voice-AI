@@ -24,7 +24,6 @@ from typing import Any
 
 import httpx
 
-from app.config import settings
 from app.services.number_providers.base import (
     AvailableNumber,
     Country,
@@ -109,27 +108,25 @@ def _cheapest(products: list[tuple[str | None, str | None, dict]], number_type: 
     return None
 
 
+DEFAULT_BASE_URL = "https://genius.avoxi.com/api/v2"
+
+
 class AvoxiProvider(NumberProvider):
     key = "avoxi"
     label = "AVOXI"
-
-    def missing_config(self) -> list[str]:
-        return [
-            name
-            for name, value in (("AVOXI_API_TOKEN", settings.avoxi_api_token), ("AVOXI_CONTACT_NAME", settings.avoxi_contact_name))
-            if not value
-        ]
+    required_fields = ("api_token", "contact_name")
 
     def _headers(self) -> dict[str, str]:
-        return {"Authorization": f"Bearer {settings.avoxi_api_token or ''}", "Accept": "application/json"}
+        return {"Authorization": f"Bearer {self.creds.get('api_token') or ''}", "Accept": "application/json"}
 
     def _url(self, path: str) -> str:
-        return f"{settings.avoxi_base_url.rstrip('/')}/{path.lstrip('/')}"
+        base = (self.creds.get("base_url") or DEFAULT_BASE_URL).rstrip("/")
+        return f"{base}/{path.lstrip('/')}"
 
     @staticmethod
     def _check(response: httpx.Response, fallback: str) -> None:
         if response.status_code in (401, 403):
-            raise NumberProviderError("AVOXI rejected the API token. Check AVOXI_API_TOKEN and that the token may order numbers.")
+            raise NumberProviderError("AVOXI rejected the API token. Check the token saved for AVOXI and that it may order numbers.")
         if response.status_code >= 400:
             raise NumberProviderError(error_message(response, fallback))
 
@@ -226,7 +223,7 @@ class AvoxiProvider(NumberProvider):
             "quantity": 1,
         }
         body = {
-            "contact_name": settings.avoxi_contact_name,
+            "contact_name": self.creds.get("contact_name"),
             "reference_number": f"hihello-{uuid.uuid4().hex[:12]}",
             "items": [{k: v for k, v in item.items() if v is not None}],
         }

@@ -117,11 +117,11 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` omitted for the same reason as above
   }, [country, query, anyConfigured]);
 
-  async function handleBuy(number: string, provider: string) {
+  async function handleBuy(number: string, provider: string, monthlyFee?: number | null, currency?: string | null) {
     setBuying(number);
     setBuyError(null);
     try {
-      const result = await purchasePhoneNumber(number, provider);
+      const result = await purchasePhoneNumber(number, provider, monthlyFee, currency);
       onPurchased(result);
       onClose();
     } catch (e) {
@@ -287,7 +287,7 @@ function BuyNumbersForm({ onClose, onPurchased }: { open: boolean; onClose: () =
                       <button type="button" onClick={() => setConfirming(null)} disabled={isBuying} className={cn(glassButtonCls, "h-10")}>
                         {t("common.cancel", "Cancel")}
                       </button>
-                      <button type="button" onClick={() => handleBuy(n.number, n.provider)} disabled={isBuying} className={cn(primaryButtonCls, "h-10")}>
+                      <button type="button" onClick={() => handleBuy(n.number, n.provider, n.monthlyFee, n.currency)} disabled={isBuying} className={cn(primaryButtonCls, "h-10")}>
                         {isBuying && <Loader2 size={15} className="animate-spin" />}
                         {t("telephony.buy.confirmBuy", "Confirm & Buy")}
                       </button>

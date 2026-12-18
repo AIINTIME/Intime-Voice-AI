@@ -3,13 +3,15 @@
   - Pricing API v1           (pricing.twilio.com/v1/PhoneNumbers/Countries/{ISO}) — monthly cost
   - IncomingPhoneNumbers     (POST — this is the actual purchase, and it bills the account)
   - Elastic SIP Trunking     (trunking.twilio.com/v1/Trunks/{sid}/PhoneNumbers) — optional attach
+
+Credentials (account_sid, auth_token, optional sip_trunk_sid) come from the Super Admin's sa_telephony_providers row for
+"twilio" (see NumberProvider.__init__ / app/services/telephony_resolver.py), never from this server's own .env.
 """
 
 import logging
 
 import httpx
 
-from app.config import settings
 from app.services.number_providers.base import (
     AvailableNumber,
     Country,
@@ -34,22 +36,19 @@ NUMBER_TYPES = {"Local": "local", "Mobile": "mobile", "TollFree": "toll free"}
 class TwilioProvider(NumberProvider):
     key = "twilio"
     label = "Twilio"
+    required_fields = ("account_sid", "auth_token")
 
-    def missing_config(self) -> list[str]:
-        return [
-            name
-            for name, value in (("TWILIO_ACCOUNT_SID", settings.twilio_account_sid), ("TWILIO_AUTH_TOKEN", settings.twilio_auth_token))
-            if not value
-        ]
+    def _account_sid(self) -> str:
+        return self.creds.get("account_sid") or ""
 
     def _auth(self) -> tuple[str, str]:
-        return (settings.twilio_account_sid or "", settings.twilio_auth_token or "")
+        return (self.creds.get("account_sid") or "", self.creds.get("auth_token") or "")
 
     async def list_countries(self) -> list[Country]:
         self.require_config()
         async with httpx.AsyncClient(timeout=TIMEOUT, auth=self._auth()) as client:
             try:
-                r = await client.get(f"{API}/Accounts/{settings.twilio_account_sid}/AvailablePhoneNumbers.json", params={"PageSize": 250})
+                r = await client.get(f"{API}/Accounts/{self._account_sid()}/AvailablePhoneNumbers.json", params={"PageSize": 250})
             except httpx.HTTPError as e:
                 raise NumberProviderError(f"Couldn't reach Twilio: {e}") from e
         if r.status_code >= 400:
@@ -88,7 +87,7 @@ class TwilioProvider(NumberProvider):
                     params["Contains"] = digits
                 try:
                     r = await client.get(
-                        f"{API}/Accounts/{settings.twilio_account_sid}/AvailablePhoneNumbers/{country}/{twilio_type}.json",
+                        f"{API}/Accounts/{self._account_sid()}/AvailablePhoneNumbers/{country}/{twilio_type}.json",
                         params=params,
                     )
                 except httpx.HTTPError as e:
@@ -113,20 +112,22 @@ class TwilioProvider(NumberProvider):
         return results[:limit]
 
     async def attach_inbound(self, number: str) -> str | None:
-        """Twilio: the number must be on the Elastic SIP Trunk (TWILIO_SIP_TRUNK_SID) whose origination URI is LiveKit.
-        Already on it -> nothing to do; otherwise add it now."""
-        if not (settings.twilio_account_sid and settings.twilio_auth_token):
+        """Twilio: the number must be on the Elastic SIP Trunk (the carrier's own `sip_trunk_sid` field) whose origination
+        URI is LiveKit. Already on it -> nothing to do; otherwise add it now."""
+        account_sid, auth_token = self.creds.get("account_sid"), self.creds.get("auth_token")
+        if not (account_sid and auth_token):
             return None
-        if not settings.twilio_sip_trunk_sid:
-            return f"TWILIO_SIP_TRUNK_SID isn't set on the server, so inbound calls to {number} won't reach LiveKit."
-        trunk = f"{TRUNKING}/{settings.twilio_sip_trunk_sid}/PhoneNumbers"
+        sip_trunk_sid = self.creds.get("sip_trunk_sid")
+        if not sip_trunk_sid:
+            return f"No SIP trunk is set for Twilio in the Super Admin's Telephony Providers screen, so inbound calls to {number} won't reach LiveKit."
+        trunk = f"{TRUNKING}/{sip_trunk_sid}/PhoneNumbers"
         try:
             async with httpx.AsyncClient(timeout=TIMEOUT, auth=self._auth()) as client:
                 r = await client.get(trunk, params={"PageSize": 1000})
                 if r.status_code < 400 and any(p.get("phone_number") == number for p in r.json().get("phone_numbers") or []):
                     return None  # already on the trunk
                 found = await client.get(
-                    f"{API}/Accounts/{settings.twilio_account_sid}/IncomingPhoneNumbers.json", params={"PhoneNumber": number}
+                    f"{API}/Accounts/{account_sid}/IncomingPhoneNumbers.json", params={"PhoneNumber": number}
                 )
                 if found.status_code >= 400:
                     return error_message(found, f"Couldn't look up {number} in your Twilio account")
@@ -143,10 +144,11 @@ class TwilioProvider(NumberProvider):
 
     async def purchase(self, number: str) -> PurchaseResult:
         self.require_config()
+        sip_trunk_sid = self.creds.get("sip_trunk_sid")
         async with httpx.AsyncClient(timeout=TIMEOUT, auth=self._auth()) as client:
             try:
                 r = await client.post(
-                    f"{API}/Accounts/{settings.twilio_account_sid}/IncomingPhoneNumbers.json", data={"PhoneNumber": number}
+                    f"{API}/Accounts/{self._account_sid()}/IncomingPhoneNumbers.json", data={"PhoneNumber": number}
                 )
             except httpx.HTTPError as e:
                 raise NumberProviderError(f"Couldn't reach Twilio: {e}") from e
@@ -156,9 +158,9 @@ class TwilioProvider(NumberProvider):
             logger.info("TWILIO_NUMBER_PURCHASED number=%s sid=%s", number, sid)
 
             warning = None
-            if settings.twilio_sip_trunk_sid and sid:
+            if sip_trunk_sid and sid:
                 try:
-                    a = await client.post(f"{TRUNKING}/{settings.twilio_sip_trunk_sid}/PhoneNumbers", data={"PhoneNumberSid": sid})
+                    a = await client.post(f"{TRUNKING}/{sip_trunk_sid}/PhoneNumbers", data={"PhoneNumberSid": sid})
                     if a.status_code >= 400:
                         warning = error_message(a, "Bought, but adding it to your Twilio SIP trunk failed")
                 except httpx.HTTPError as e:

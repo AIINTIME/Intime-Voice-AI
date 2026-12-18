@@ -39,7 +39,7 @@ def check_vobiz_lapses(db: Session) -> int:
     call (and the LiveKit unregister calls) itself, the same way app/services/number_status.py's own sync wrapper
     does for a plain route."""
     try:
-        provider = get_provider("vobiz")
+        provider = get_provider("vobiz", db)
     except NumberProviderError:
         return 0  # not configured on this server: nothing to check
 
