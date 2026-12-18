@@ -199,7 +199,7 @@ function LimitsCard({ limits, id }: { limits: AgentLimits; id: string }) {
         </div>
       </div>
 
-      <p className="mt-3 text-[11px] text-ink-muted/80">
+      <p className="mt-3 text-sm text-ink-muted">
         {t("settings.modelAi.limits.note", "These limits are set by the platform administrator and cannot be changed here.")}
       </p>
     </section>
@@ -374,7 +374,7 @@ export function ModelAiTab() {
 
           <LimitsCard id="model-ai-limits" limits={data.limits} />
 
-          <p className="text-xs text-ink-muted">
+          <p className="text-sm text-ink-muted">
             {t("settings.modelAi.readOnlyNote", "To change what is available, contact your platform administrator. Choose the model for each agent in Agent Studio.")}
           </p>
         </div>
