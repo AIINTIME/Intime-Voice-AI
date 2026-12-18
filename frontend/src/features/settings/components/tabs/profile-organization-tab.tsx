@@ -3,21 +3,22 @@
 import { useState, type ReactNode } from "react";
 import {
   Building2,
-  CalendarDays,
+  Camera,
   Check,
   ChevronDown,
   Clock3,
   CreditCard,
+  Eye,
+  EyeOff,
   KeyRound,
   Layers3,
+  Lock,
   Mail,
   MapPin,
   Shield,
   Upload,
   UserRound,
 } from "lucide-react";
-import { Modal } from "@/components/ui/modal";
-import { ConsentPanel } from "@/features/consent/consent-panel";
 import { useSettings } from "@/features/settings/context/settings-context";
 import type { IndustryType } from "@mock/settings/settings";
 import { authErrorMessage, changePassword, updateProfile } from "@/lib/auth/api";
@@ -65,35 +66,6 @@ function PanelHeading({ icon, title, description, children }: { icon: ReactNode;
       </div>
       {children}
     </div>
-  );
-}
-
-function ProfileWaves() {
-  return (
-    <svg aria-hidden="true" className="pointer-events-none absolute right-0 top-0 z-0 h-[136px] w-[47%]" viewBox="0 0 340 136" fill="none" preserveAspectRatio="none">
-      <defs>
-        <linearGradient id="profile-wave-back" x1="86" y1="17" x2="330" y2="93" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#e9fff2" stopOpacity=".08" />
-          <stop offset=".55" stopColor="#8de5b5" stopOpacity=".24" />
-          <stop offset="1" stopColor="#34c87c" stopOpacity=".34" />
-        </linearGradient>
-        <linearGradient id="profile-wave-front" x1="96" y1="51" x2="330" y2="111" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#e5fff0" stopOpacity=".08" />
-          <stop offset=".58" stopColor="#90e9b9" stopOpacity=".25" />
-          <stop offset="1" stopColor="#26bd70" stopOpacity=".36" />
-        </linearGradient>
-        <linearGradient id="profile-wave-ribbon" x1="114" y1="54" x2="331" y2="31" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#c9f4dc" stopOpacity=".04" />
-          <stop offset=".62" stopColor="#71dba2" stopOpacity=".23" />
-          <stop offset="1" stopColor="#32c77a" stopOpacity=".38" />
-        </linearGradient>
-      </defs>
-      <path d="M0 91C48 86 78 52 124 51c45-1 62 23 102 18 44-5 65-47 114-56v52c-42 11-65 33-111 36-43 3-62-20-105-17-46 3-72 28-124 29V91Z" fill="url(#profile-wave-back)" />
-      <path d="M0 106c47-2 77-29 121-30 42-1 62 19 101 16 44-3 70-38 118-48v35c-44 11-68 31-111 34-43 3-65-17-105-14-44 3-74 25-124 24v-17Z" fill="url(#profile-wave-front)" />
-      <path d="M22 89c44-6 71-35 113-35 40 0 59 20 97 16 43-5 65-42 108-50v12c-42 10-65 47-108 52-39 5-58-15-97-15-40 0-68 29-113 36V89Z" fill="url(#profile-wave-ribbon)" />
-      <path d="M0 91C48 86 78 52 124 51c45-1 62 23 102 18 44-5 65-47 114-56" stroke="#51d391" strokeOpacity=".28" strokeWidth="1.5" />
-      <path d="M35 113c40-5 63-24 101-24 37 0 56 16 92 13 38-3 64-29 103-39" stroke="#fff" strokeOpacity=".64" strokeWidth="1.5" />
-    </svg>
   );
 }
 
@@ -167,30 +139,46 @@ function Select({ children, className = "", ...props }: React.SelectHTMLAttribut
   );
 }
 
-function PrimaryButton({ children, onClick, type = "button" }: { children: ReactNode; onClick?: () => void; type?: "button" | "submit" }) {
+function PasswordInput({ value, onChange, autoComplete, label }: { value: string; onChange: (v: string) => void; autoComplete: string; label: string }) {
+  const [shown, setShown] = useState(false);
   return (
-    <button type={type} onClick={onClick} className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-settings px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft active:shadow-neu-pressed max-sm:min-h-10">
-      {children}
-    </button>
+    <span className="relative block">
+      <Lock className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
+      <input
+        type={shown ? "text" : "password"}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        autoComplete={autoComplete}
+        aria-label={label}
+        className={`${inputClass} pl-9 pr-10`}
+      />
+      <button
+        type="button"
+        onClick={() => setShown((v) => !v)}
+        aria-label={shown ? "Hide password" : "Show password"}
+        className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-ink-muted transition hover:text-ink"
+      >
+        {shown ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    </span>
   );
 }
 
-function SecondaryButton({ children, onClick }: { children: ReactNode; onClick?: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="inline-flex items-center justify-center gap-2 rounded-xl bg-base px-4 py-2 text-sm font-medium text-ink-muted shadow-neu-raised-sm transition-all duration-200 ease-soft hover:text-ink max-sm:min-h-10">
-      {children}
-    </button>
-  );
-}
-
-function ProfileCard({ onChangePassword }: { onChangePassword: () => void }) {
+function ProfileCard() {
   const t = useT();
   const { user, setUser } = useAuth();
   const [name, setName] = useState(user?.name ?? "");
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [currentPw, setCurrentPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwDone, setPwDone] = useState(false);
+  const [pwBusy, setPwBusy] = useState(false);
 
   if (!user) return null;
+
+  const nameChanged = name.trim() !== user.name;
 
   const handleSave = async () => {
     const next = name.trim();
@@ -209,44 +197,129 @@ function ProfileCard({ onChangePassword }: { onChangePassword: () => void }) {
     }
   };
 
+  const handleChangePassword = async () => {
+    setPwDone(false);
+    if (!currentPw || !newPw) {
+      setPwError(t("settings.profile.passwordBothRequired", "Enter your current password and a new password."));
+      return;
+    }
+    if (newPw.length < MIN_PASSWORD_LENGTH) {
+      setPwError(t("settings.profile.passwordTooShort", `New password must be at least ${MIN_PASSWORD_LENGTH} characters.`));
+      return;
+    }
+    setPwError(null);
+    setPwBusy(true);
+    try {
+      setUser(await changePassword(currentPw, newPw));
+      setCurrentPw("");
+      setNewPw("");
+      setPwDone(true);
+      window.setTimeout(() => setPwDone(false), 3000);
+    } catch (e) {
+      setPwError(authErrorMessage(e));
+    } finally {
+      setPwBusy(false);
+    }
+  };
+
   return (
     <section className="glass-card relative overflow-hidden">
-      <ProfileWaves />
-      <PanelHeading icon={<UserRound className="h-5 w-5" />} title={t("settings.profile.title", "Profile")} description={t("settings.profile.description", "Your account details and personal information.")} />
+      <div className="relative z-10 flex items-center gap-3 px-5 pt-5 sm:px-6">
+        <div className="glass-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+          <UserRound className="h-5 w-5" />
+        </div>
+        <span aria-hidden="true" className="h-6 w-px shrink-0 bg-ink/15" />
+        <div className="min-w-0">
+          <h2 className="font-display text-base font-bold text-ink">{t("settings.profile.title", "Profile")}</h2>
+        </div>
+        <p className="min-w-0 truncate text-xs text-ink-muted max-sm:hidden">
+          {t("settings.profile.descriptionLong", "Manage your account details and personal information.")}
+        </p>
+      </div>
+
       <div className="relative z-10 px-5 pb-5 pt-4 sm:px-6">
-        <div className="flex items-center gap-4">
-          {user.avatarUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={user.avatarUrl} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover shadow-neu-raised-sm" />
-          ) : (
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-settings text-lg font-bold text-white shadow-neu-raised-sm">{initials(name || user.name)}</div>
-          )}
-          <SecondaryButton><Upload className="h-3.5 w-3.5" /> {t("settings.profile.uploadAvatar", "Upload Avatar")}</SecondaryButton>
-          <button type="button" className="inline-flex items-center rounded-xl bg-base px-3 py-2 text-xs font-medium text-ink-muted shadow-neu-raised-sm transition hover:text-ink max-sm:min-h-10">{t("settings.profile.removeAvatar", "Remove")}</button>
+        <div className="flex items-center gap-5 max-sm:flex-col max-sm:items-stretch">
+          <div className="relative shrink-0 max-sm:self-center">
+            {user.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={user.avatarUrl} alt="" className="h-[92px] w-[92px] rounded-full object-cover ring-4 ring-[#d7f1e2] shadow-neu-raised-sm" />
+            ) : (
+              <div className="flex h-[92px] w-[92px] items-center justify-center rounded-full bg-gradient-settings text-2xl font-bold text-white ring-4 ring-[#d7f1e2] shadow-neu-raised-sm">
+                {initials(name || user.name)}
+              </div>
+            )}
+            <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full bg-gradient-settings text-white shadow-neu-raised-sm ring-2 ring-white">
+              <Camera className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <span aria-hidden="true" className="w-px shrink-0 self-stretch bg-ink/10 max-sm:hidden" />
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-sm font-bold text-ink">{t("settings.profile.photoTitle", "Profile Photo")}</p>
+            <p className="mt-1 text-xs text-ink-muted">{t("settings.profile.photoHint", "Upload a clear photo (JPG, PNG or SVG)")}</p>
+            <p className="text-xs text-ink-muted/80">{t("settings.profile.photoMax", "Max size: 5 MB")}</p>
+            <Field label={t("settings.profile.name", "Name")} required icon={<UserRound className="h-3.5 w-3.5" />} className="mt-3 block">
+              <Input value={name} onChange={(e) => setName(e.target.value)} className="pl-9" />
+            </Field>
+          </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-x-5 gap-y-3 sm:grid-cols-2">
-          <Field label={t("settings.profile.name", "Name")} required icon={<UserRound className="h-3.5 w-3.5" />}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} className="pl-9" />
-          </Field>
-          <Field label={t("settings.profile.email", "Email")} required icon={<Mail className="h-3.5 w-3.5" />} hint={t("settings.profile.emailHint", "Your email is your account's identity, so it can't be changed here.")}>
+        <div className="mt-5 grid grid-cols-1 gap-x-5 gap-y-3 sm:grid-cols-2">
+          <Field label={t("settings.profile.email", "Email")} required icon={<Mail className="h-3.5 w-3.5" />}>
             <Input type="email" value={user.email} disabled className="pl-9" />
           </Field>
-          <Field label={t("settings.profile.role", "Role")} icon={<Shield className="h-3.5 w-3.5" />}>
+          <Field
+            label={t("settings.profile.role", "Role")}
+            icon={<Shield className="h-3.5 w-3.5" />}
+            hint={`${t("settings.profile.lastLogin", "Last Login")}: ${formatLastLogin(user.lastLoginAt)}`}
+          >
             <Select value={user.roleLabel} disabled onChange={() => undefined} className="pl-9">
               <option>{user.roleLabel}</option>
             </Select>
           </Field>
-          <Field label={t("settings.profile.lastLogin", "Last Login")} icon={<CalendarDays className="h-3.5 w-3.5" />}>
-            <Input value={formatLastLogin(user.lastLoginAt)} disabled className="pl-9" />
-          </Field>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <PrimaryButton onClick={handleSave}><Check className="h-3.5 w-3.5" /> {saved ? t("common.saved", "Saved") : t("common.save", "Save Changes")}</PrimaryButton>
-          {user.hasPassword && <SecondaryButton onClick={onChangePassword}><KeyRound className="h-3.5 w-3.5" /> {t("settings.profile.changePassword", "Change Password")}</SecondaryButton>}
+        <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+          {saveError && <p role="alert" className="mr-auto text-xs text-red-600">{saveError}</p>}
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={!nameChanged && !saved}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-settings px-4 py-2 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-10"
+          >
+            <Check className="h-3.5 w-3.5" /> {saved ? t("common.saved", "Saved") : t("common.save", "Save Changes")}
+          </button>
         </div>
-        {saveError && <p role="alert" className="mt-2 text-xs text-red-600">{saveError}</p>}
+
+        {user.hasPassword && (
+          <div className="mt-4 rounded-2xl bg-[#e9f7ef]/70 px-4 pb-4 pt-3 ring-1 ring-[#cfeadb]">
+            <div className="mb-3 flex items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#d7f1e2] text-[#067a4f]">
+                <Lock className="h-4 w-4" />
+              </span>
+              <h3 className="font-display text-sm font-bold text-ink">{t("settings.profile.changePassword", "Change Password")}</h3>
+            </div>
+            <div className="grid grid-cols-1 gap-x-5 gap-y-3 sm:grid-cols-2">
+              <Field label={t("settings.profile.currentPassword", "Current Password")} required>
+                <PasswordInput value={currentPw} onChange={setCurrentPw} autoComplete="current-password" label={t("settings.profile.currentPassword", "Current Password")} />
+              </Field>
+              <Field label={t("settings.profile.newPassword", "New Password")} required hint={t("settings.profile.passwordRule", `At least ${MIN_PASSWORD_LENGTH} characters.`)}>
+                <PasswordInput value={newPw} onChange={setNewPw} autoComplete="new-password" label={t("settings.profile.newPassword", "New Password")} />
+              </Field>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleChangePassword}
+                disabled={pwBusy}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-settings px-5 py-2.5 text-sm font-semibold text-white shadow-neu-raised-sm transition-all duration-200 ease-soft active:shadow-neu-pressed disabled:cursor-not-allowed disabled:opacity-60 max-sm:min-h-10"
+              >
+                <KeyRound className="h-4 w-4" /> {t("settings.profile.changePassword", "Change Password")}
+              </button>
+              {pwDone && <p role="status" className="text-xs font-medium text-[#067a4f]">{t("settings.profile.passwordUpdated", "Password updated. You stay signed in on this device.")}</p>}
+              {pwError && <p role="alert" className="text-xs text-red-600">{pwError}</p>}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -317,70 +390,13 @@ function OrganizationCard() {
   );
 }
 
-function PasswordModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const t = useT();
-  const { setUser } = useAuth();
-  const [currentPw, setCurrentPw] = useState("");
-  const [newPw, setNewPw] = useState("");
-  const [confirmPw, setConfirmPw] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  const close = () => {
-    setError(null);
-    setCurrentPw("");
-    setNewPw("");
-    setConfirmPw("");
-    onClose();
-  };
-
-  const submit = async () => {
-    if (newPw.length < MIN_PASSWORD_LENGTH) {
-      setError(t("settings.profile.passwordTooShort", `New password must be at least ${MIN_PASSWORD_LENGTH} characters.`));
-      return;
-    }
-    if (newPw !== confirmPw) {
-      setError(t("settings.profile.passwordMismatch", "The new passwords don't match."));
-      return;
-    }
-    try {
-      setUser(await changePassword(currentPw, newPw));
-      close();
-    } catch (e) {
-      setError(authErrorMessage(e));
-    }
-  };
-
-  return (
-    <Modal
-      open={open}
-      onClose={close}
-      title={t("settings.profile.changePasswordModalTitle", "Change password")}
-      subtitle={t("settings.profile.changePasswordModalSubtitle", "You'll stay signed in on this device.")}
-      footer={<><button onClick={close} className="rounded-xl px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink">{t("common.cancel", "Cancel")}</button><PrimaryButton onClick={submit}>{t("settings.profile.updatePassword", "Update password")}</PrimaryButton></>}
-    >
-      <div className="flex flex-col gap-4">
-        <Field label={t("settings.profile.currentPassword", "Current password")}><Input type="password" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} /></Field>
-        <Field label={t("settings.profile.newPassword", "New password")}><Input type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} /></Field>
-        <Field label={t("settings.profile.confirmNewPassword", "Confirm new password")}><Input type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} /></Field>
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      </div>
-    </Modal>
-  );
-}
-
 export function ProfileOrganizationTab({ showOrganization = true }: { showOrganization?: boolean }) {
-  const [passwordOpen, setPasswordOpen] = useState(false);
-
   return (
     <div className="settings-overview scrollbar-thin min-h-0 flex-1 overflow-y-auto pr-0.5">
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-        <ProfileCard onChangePassword={() => setPasswordOpen(true)} />
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+        <ProfileCard />
         {showOrganization && <ReadOnlyScope sub="settings.organization"><OrganizationCard /></ReadOnlyScope>}
       </div>
-      <div className="mt-3">
-        <ConsentPanel variant="settings-compact" />
-      </div>
-      <PasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </div>
   );
 }

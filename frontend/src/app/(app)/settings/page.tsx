@@ -45,7 +45,8 @@ export default function SettingsPage() {
             ...(canView("settings.database_setup") ? [{ label: t("settings.tabs.databaseSetup", "Database Setup"), icon: <Database size={15} />, content: <DatabaseSetupTab /> }] : []),
             // Only an Admin manages people, and only if the company has the Settings page. The server refuses everyone else too.
             ...(canView("settings.users_access") ? [{ label: t("settings.tabs.usersAccess", "Users & Access"), icon: <UsersRound size={15} />, content: <UsersAccessTab /> }] : []),
-            ...gated("settings.data_compliance", t("settings.tabs.dataCompliance", "Data Compliance"), <DataComplianceTab />, <FileCheck2 size={15} />),
+            // Data Compliance wraps its own policies in ReadOnlyScope, so the consent panel on it stays usable at View.
+            ...(canView("settings.data_compliance") ? [{ label: t("settings.tabs.dataCompliance", "Data Compliance"), icon: <FileCheck2 size={15} />, content: <DataComplianceTab /> }] : []),
             ...gated("settings.model_ai", t("settings.tabs.modelAi", "Models & AI"), <ModelAiTab />, <Sparkles size={15} />),
             ...gated("settings.billing_usage", t("settings.tabs.billingUsage", "Billing & Usage"), <BillingUsageTab />, <CreditCard size={15} />),
           ]}

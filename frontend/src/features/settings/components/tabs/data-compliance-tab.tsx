@@ -3,6 +3,8 @@
 import { ClipboardCheck, History, Trash2 } from "lucide-react";
 import { SettingsSection } from "@/features/settings/components/settings-section";
 import { RetentionCard } from "@/features/settings/components/tabs/retention-card";
+import { ConsentPanel } from "@/features/consent/consent-panel";
+import { ReadOnlyScope } from "@/lib/auth/use-access";
 import { RecycleBinCard } from "@/features/settings/components/recycle-bin/recycle-bin-card";
 import { useT } from "@/lib/i18n/language-provider";
 
@@ -23,6 +25,12 @@ function PolicyBlock({ icon, title, children }: { icon: React.ReactNode; title: 
 export function DataComplianceTab() {
   const t = useT();
   return (
+    <>
+      {/* Agreement & consent sits outside the read-only scope, so a person with View access can still read the agreement. Withdraw is Admin only. */}
+      <div className="mb-3 shrink-0">
+        <ConsentPanel variant="settings-compact" />
+      </div>
+      <ReadOnlyScope sub="settings.data_compliance">
     <SettingsSection
       title={t("settings.dataCompliance.title", "Data compliance policy")}
       description={t("settings.dataCompliance.description", "How your data is used for Evaluations, and what happens to an item when it is deleted.")}
@@ -48,5 +56,7 @@ export function DataComplianceTab() {
         </PolicyBlock>
       </div>
     </SettingsSection>
+      </ReadOnlyScope>
+    </>
   );
 }
