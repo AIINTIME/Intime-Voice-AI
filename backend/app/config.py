@@ -449,6 +449,11 @@ class Settings(BaseSettings):
     # turns the log lines on, which is how to check while debugging that the usage reports are coming.
     consumption_logging_enabled: bool = False
 
+    # Per turn delay and consumption, for debugging only (app/livekit/turn_latency.py). true: each reply prints one block between two star
+    # banners (LATENCY_TURN_BEGIN ... LATENCY_TURN_END) with the time of every step and the tokens, characters and audio it used, and each
+    # call ends with a LATENCY_CALL_SUMMARY block (p50, p95, max per step). Nothing is stored and nothing is shown in the app.
+    latency_logging_enabled: bool = False
+
     # Sample rate for outbound TTS audio sent to Vobiz's playAudio (both greeting and per-turn
     # replies). Was hardcoded at 24000 — Vobiz's own docs warn a 24kHz payload isn't guaranteed to
     # reach the handset at 24kHz (the phone-facing SIP/PSTN leg downsamples it), which is the

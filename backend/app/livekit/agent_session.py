@@ -37,6 +37,7 @@ from app.dynamics.controller import build_dynamics
 from app.dynamics.lexicon import make_lexicon_transform
 from app.livekit import expressive, kb_gate, provider_mapping, thinking_phrases, tts_normalizer
 from app.livekit.call_usage_log import CallUsageLog
+from app.livekit.turn_latency import TurnLatency
 from app.livekit.llm_cache_stats import LlmCacheStats
 from app.models.agent import Agent as AgentModel
 from app.models.call import Call as CallModel
@@ -1722,6 +1723,7 @@ def attach_call_diagnostics(
     events_log: list[dict] | None = None,
     cache_stats: "LlmCacheStats | None" = None,
     usage_log: "CallUsageLog | None" = None,
+    turn_latency: "TurnLatency | None" = None,
 ) -> None:
     """Logs LiveKit's own real per-stage timing and interruption-decision events for one call —
     the LiveKit-engine equivalent of the custom engine's TurnTiming (conversation_turn.py). Not
@@ -1808,6 +1810,8 @@ def attach_call_diagnostics(
                     logger.info(usage_line)
             except Exception:
                 logger.exception("[call=%s] CALL_USAGE_FAILED", call_id)
+        if turn_latency is not None:
+            turn_latency.feed(m)  # LATENCY_LOGGING_ENABLED: debugging blocks per turn; never raises
         if events_log is not None:
             events_log.append(
                 {"id": _new_event_id(), "type": kind, "lane": "delay", "start": _elapsed(), "data": data}

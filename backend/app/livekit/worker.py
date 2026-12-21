@@ -51,6 +51,7 @@ from app.livekit.agent_session import (
 from app.livekit import greeting_audio
 from app.livekit.call_finalizer import finalize_livekit_call
 from app.livekit.call_usage_log import CallUsageLog, role_hints
+from app.livekit.turn_latency import TurnLatency
 from app.livekit.llm_cache_stats import LlmCacheStats
 from app.models.agent import Agent as AgentModel
 from app.models.agent_routing_rule import AgentRoutingRule
@@ -504,8 +505,11 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                 with contextlib.suppress(Exception):
                     logger.info(usage_log.start_line(call_id, direction, agent_row))
             usage_snapshot = call_usage_store.usage_snapshot(agent_row)
+            # LATENCY_LOGGING_ENABLED: one block per reply and one per call between star banners (debugging only, logs only).
+            turn_latency = TurnLatency(call_id) if settings.latency_logging_enabled else None
             attach_call_diagnostics(
-                session, call_id, events_log=None if is_test else events_log, cache_stats=cache_stats, usage_log=usage_log
+                session, call_id, events_log=None if is_test else events_log, cache_stats=cache_stats, usage_log=usage_log,
+                turn_latency=turn_latency,
             )
             if parallel:
                 # Same session the call already holds: no second connection (a cold one costs a full new TLS + login).
@@ -527,6 +531,9 @@ async def entrypoint(ctx: agents.JobContext) -> None:
                 caller_phone=caller_phone,
                 caller_name=caller_name,
             )
+            if turn_latency is not None:
+                with contextlib.suppress(Exception):  # the Knowledge Base searches report their time into the same debugging block
+                    agent._kb_stats.on_search = turn_latency.note_kb
             # H12 audio cache: renders the agent's fixed lines once in the background and loads them into memory. Off by default
             # (AUDIO_CACHE_ENABLED). Fails open: no handle means no cached clips, and the call is exactly as before. H17 reads
             # the handle as agent.call_audio.
@@ -710,6 +717,9 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             with contextlib.suppress(Exception):  # H12 audio cache: one counters-only summary line per call (never affects the call)
                 if call_audio is not None:
                     call_audio.finish()
+            with contextlib.suppress(Exception):  # latency debugging: the turns still waiting, then the call's summary block (never affects the call)
+                if turn_latency is not None:
+                    turn_latency.finish()
             with contextlib.suppress(Exception):  # Knowledge Base search cache: one counters-only summary line per call (never affects the call)
                 kb_stats = getattr(agent, "_kb_stats", None)
                 if kb_stats is not None:

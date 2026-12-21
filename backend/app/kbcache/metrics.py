@@ -36,6 +36,7 @@ class KbCacheStats:
         self.mismatches = 0
         self._ms: list[float] = []
         self._ms_pinecone: list[float] = []
+        self.on_search = None  # optional callback(ms, source): the latency debugger (app/livekit/turn_latency.py) listens here
 
     def record(
         self,
@@ -54,6 +55,11 @@ class KbCacheStats:
         self._ms.append(ms)
         if source in ("pinecone", "legacy", "bypass", "joined"):
             self._ms_pinecone.append(ms)
+        if self.on_search is not None:
+            try:
+                self.on_search(ms, source)
+            except Exception:  # noqa: BLE001  (a debugging aid never touches a search)
+                logger.exception("KB_SEARCH_LISTENER_FAILED")
         if not settings.voice_cache_metrics_enabled:
             return
         logger.info(

@@ -1462,7 +1462,8 @@ How this was worked out. Git history from 2026-12-03 (when `main` was last updat
 | Soudip's frontend log, 51 commits described (43 already in `dev-parna`, 8 code commits only on `soudip-dev`) | `soudip-dev` | 3.110 |
 | Settings at View: every Settings tab look-only | `dev-parna` | 3.111 |
 | STT language mapping: a saved language can no longer stop a call | `dev-parna` | 3.112 |
-| Shared Knowledge Base search cache (kb_revision, Redis, off by default) | `dev-parna` | 3.113 |
+| Shared Knowledge Base search cache (kb_revision, Redis, off by default) | `dev-parna`, `DEV-FINAL` | 3.113 |
+| Per turn latency and consumption debugging blocks in the worker log (off by default, built, not committed) | `dev-parna` | 3.114 |
 
 Not in the table. Sections 3.86 to 3.88, 3.91 and 3.93 came in through merges of `DEV-FINAL` or earlier work; which branch built each is [TO CONFIRM].
 
@@ -1929,7 +1930,7 @@ New page `app/(app)/usage/page.tsx`, "Usage" ("Track monthly LLM tokens and STT 
 - Dates: OpenAI shuts down gpt-4o-transcribe, gpt-4o-mini-transcribe and whisper-1 on 26 February 2027; Soniox removes stt-rt-v5 on 1 February 2027 (routes to v6). Not changed here.
 - Tests: new `backend/tests/test_stt_language.py` (every saved language on every vendor builds the real plugin object, the exact failing case, Fallback `hi` on Sarvam, Fallback `unknown`, junk values, retry path). 279 passed with `test_stt_fallback_mode.py`; 1209 passed across every test that touches provider mapping or agent sessions.
 
-### 3.113 Shared Knowledge Base search cache (2026-12-21; built on `dev-parna`, switched off, NOT committed, migration NOT applied)
+### 3.113 Shared Knowledge Base search cache (2026-12-21; committed `9305e43` and `91b8d26`, pushed to `dev-parna` and `DEV-FINAL`, switched off; migration `r6f0b8d4e357` applied to the dev database only)
 
 - Why. Before this, a Knowledge Base search result was kept only in the memory of the process that ran it (`functools.lru_cache`, 256 entries, no expiry, no invalidation, empty results stored). On Linux LiveKit runs each call in its own process (`JobExecutorType.PROCESS`, the default there; on Windows it is threads), so the cache lived only as long as one call and never helped the next caller. An edited document was not noticed. Pinecone embeds the query itself, so our code cannot reuse a vector; this is a result cache, not a semantic cache. Audit and design: `dev_related_docs/semantic-cache-audit/` (git-ignored).
 - What it does. Caches the chunk texts of one search (company knowledge only, never anything about the caller). The LLM still answers every turn; the saving is the Pinecone search. Order: this call's memory, then the shared Redis tier (`REDIS_URL`), then the real search, one search per key at a time.
@@ -1944,6 +1945,17 @@ New page `app/(app)/usage/page.tsx`, "Usage" ("Track monthly LLM tokens and STT 
 - Files: new `backend/app/kbcache/` (`keys`, `crypto`, `store`, `revision`, `retrieval`, `admin`, `metrics`); changed `agent_session.py` (`_kb_search_results`, `_kb_search_task`, `_legacy_kb_search`), `worker.py` (summary line), `models/knowledge.py`, `routers/knowledge.py`, `services/recycle_bin.py`, `services/kb_restore.py`, `routers/organization_storage.py`, `config.py`, `.env.example`, migration `r6f0b8d4e357`.
 - Not in this change: semantic matching, approved FAQ answers that skip the LLM, Redis vector search, cache warming. A cache hit in `collections` scope is shared by agents of the same company that have exactly the same collections.
 - Not done: no real call, no Redis server, no real Pinecone. Tests are unit tests with Redis faked: `tests/test_kbcache.py`, `tests/test_kbcache_agent_wiring.py`. To switch on: apply the migration, set both switches, make sure `REDIS_URL` is reachable from the backend and worker containers and `PII_ENCRYPTION_MASTER_KEY` is set in both, then read `LIVEKIT_KB_SEARCH` for a week. [TO CONFIRM] the real hit rate and time saved: nothing was measured.
+
+### 3.114 Per turn latency and consumption debugging blocks (2026-12-21; built on `dev-parna`, switched off, NOT committed)
+
+- Why. The worker already logged each step of a reply on its own line (`LIVEKIT_METRIC stt|eou|llm|tts`) but never added them up, so it was hard to see where the reply time goes. For debugging only: nothing is stored, nothing is shown in the app, no database change.
+- Switch. `LATENCY_LOGGING_ENABLED` (default false, `app/config.py`, documented in `backend/.env.example`). Read in the LiveKit worker container ("L worker"); restart it after changing the value. Phone calls and browser test calls both print.
+- What prints (`app/livekit/turn_latency.py`, class `TurnLatency`). For every reply one block between two star banners (`LATENCY_TURN_BEGIN` ... `LATENCY_TURN_END`): 1. wait after the caller stopped (`EOUMetrics.end_of_utterance_delay`), 2. agent work before the LLM (`on_user_turn_completed_delay`, where the Knowledge Base search is waited for; the search time is shown beside it), 3. LLM first word (`ttft`), 4. voice first sound (`ttfb`), the total of the four, the slowest step with its share, and the consumption of the turn (LLM model, input, cached and output tokens; TTS characters and audio seconds). The opening greeting prints as its own block (kind greeting). At call end one `LATENCY_CALL_SUMMARY_BEGIN` ... `END` block: p50, p95, max and share per step, the Knowledge Base search time, and the call's totals (LLM requests and tokens, TTS characters and audio seconds, STT audio seconds). `grep LATENCY` finds every line. Each block also has one machine line `LATENCY_DATA turn= kind= wait= callback= kb= llm= tts= total= model= in= cached= out= chars=`.
+- How turns are matched. LiveKit gives the end-of-speech, LLM and voice metrics the same `speech_id` (checked in livekit-agents 1.8.2, `metrics/base.py`); not yet confirmed on a real call [TO CONFIRM]. An end-of-speech report without an id joins the next LLM and voice numbers. A voice metric that arrives before its LLM metric waits up to 1 s, then prints what it has (shown as partial). Knowledge Base searches report into the next turn through `KbCacheStats.on_search`.
+- Limits. The total is a server side estimate: network, phone line and audio playback are not in it. Steps are added one after the other; the Knowledge Base search can overlap other work, so it is shown beside step 2 and never added again. Numbers, model names and counters only, never what anyone said.
+- Report script. `backend/scripts/latency_report.py <saved log | ->` reads the `LATENCY_DATA` lines and prints p50, p95, max and share per step, the biggest share, the LLM time per model and the three slowest replies; `--call <id start>` filters one call.
+- Files: new `app/livekit/turn_latency.py`, `scripts/latency_report.py`, `tests/test_turn_latency.py`; changed `app/config.py`, `app/livekit/agent_session.py` (`attach_call_diagnostics` takes `turn_latency`, fed from the existing `metrics_collected` handler), `app/livekit/worker.py` (creates it, hooks the Knowledge Base stats, prints the summary at call end), `app/kbcache/metrics.py` (`on_search` listener), `backend/.env.example`.
+- Not done: no real call yet. Tests use fake metric objects (`tests/test_turn_latency.py`, 16 tests).
 
 ## 4. Database Schema (Postgres; Pinecone for Knowledge Base vectors)
 
