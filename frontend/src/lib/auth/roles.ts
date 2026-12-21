@@ -117,6 +117,14 @@ export function settingsOpen(user: Access | null | undefined): boolean {
   return Object.keys(user.companyAccess).some((key) => key.startsWith("settings."));
 }
 
+/** The platform has the Settings page on at View only for this company: no Settings sub-page is at Edit. Every Settings tab is
+ *  then look-only for everyone in the company, the Admin included, and so is a person's own profile. */
+export function settingsViewOnly(user: Access | null | undefined): boolean {
+  if (!user || user.companyAccess === undefined) return false;
+  const levels = Object.entries(user.companyAccess).filter(([key]) => key.startsWith("settings."));
+  return levels.length > 0 && levels.every(([, level]) => level !== "edit");
+}
+
 /** The Audit Logs screen (Account section, after Settings). */
 export function isAuditLogsPath(pathname: string | null | undefined): boolean {
   return !!pathname && (pathname === "/audit-logs" || pathname.startsWith("/audit-logs/"));

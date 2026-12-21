@@ -1459,6 +1459,7 @@ How this was worked out. Git history from 2026-12-03 (when `main` was last updat
 | Campaign fixes, Twilio fix, KB logic, agent mapping verification badge | `dev_swapnanil` | 3.89, 3.90 |
 | Merge of three branches, name clash and missing import fixes | `dev-parna` directly | 3.92 |
 | Soudip's frontend log, 51 commits described (43 already in `dev-parna`, 8 code commits only on `soudip-dev`) | `soudip-dev` | 3.110 |
+| Settings at View: every Settings tab look-only | `dev-parna` | 3.111 |
 
 Not in the table. Sections 3.86 to 3.88, 3.91 and 3.93 came in through merges of `DEV-FINAL` or earlier work; which branch built each is [TO CONFIRM].
 
@@ -1889,6 +1890,21 @@ New page `app/(app)/usage/page.tsx`, "Usage" ("Track monthly LLM tokens and STT 
 - 2026-12-06: `d277fbf`, `f5bd8fe`. 2026-12-05: `295b31e`, `8a89cc5`, `9dfbb7c`, `9a6a8c1`, `898f216`. 2026-12-04: `56faf02`.
 - 2026-11-27: `36127be`. 2026-11-24: `fe26788`, `05719d5`. 2026-11-18: `2e4a4ee`, `cabeaa4`, `d42186f`. 2026-11-17: `5d8abde`, `2143d43`, `347788b`. 2026-11-16: `51c3165`. 2026-11-15: `bc535b0`. 2026-11-14: `2d80337`. 2026-11-13: `a08d63f`, `4801c1b`. 2026-11-12: `0bf09ed`. 2026-11-08: `6cb6427`. 2026-11-07: `b95edd3`, `3ff900e`, `0631095`, `efcf42e`, `e12aa6f`, `c47fbf0`. 2026-11-06: `8415242`. 2026-11-05: `d95a4fb`, `b25e096`, `3972205`, `6e29b5f`. 2026-11-03: `2f5f985`, `83940a0`. 2026-10-27: `b1078ac`.
 
+
+### 3.111 Settings at View: every tab is look-only (2026-12-21; built on `dev-parna`)
+
+- Rule. When the Super Admin application switches the Settings page on at View for a company, every Settings tab is look-only for everyone in that company, the Admin included. That covers the person's own profile too: name, photo and Change Password.
+- Server. Unchanged. It already refuses a change at View: `require_admin_page` and `require_page` ask for Edit on POST, PUT, PATCH and DELETE (Database Setup, Users and Access, Data Compliance). New test `test_settings_at_view_refuses_every_settings_change_but_still_reads` in `backend/tests/test_company_pages.py`: ten Settings write routes answer 403 at View, reading the user list still works, and the same calls pass the page check at Edit.
+- Screens (frontend only, no table change, nothing in `db_change.md`). The gap was the screens: Database Setup and Users and Access were not switched off at View, and Profile never was, so the buttons worked on screen and then failed with 403.
+  - `lib/auth/roles.ts`: `settingsViewOnly(user)` is true when the company has Settings and no Settings sub-page is at Edit. `useAccess()` exposes it.
+  - `lib/auth/use-access.tsx`: new `ViewOnlyNote` (the "View only" line) and `LockedScope` (a disabled fieldset with the note). `ReadOnlyScope` now uses `LockedScope` and has a `note` option.
+  - `app/(app)/settings/page.tsx`: the Profile and Organization tab is wrapped by the company rule. Database Setup and Users and Access get a `readOnly` prop from `canEdit`. Models and AI and Billing and Usage show the note.
+  - Database Setup at View shows what is saved (mode, and for own services the region, bucket and Pinecone host, index and namespace; never a key) and has no button.
+  - Users and Access at View: the list stays searchable, sortable and pageable. Add User is hidden. A person can be opened: the drawer has no footer and no New password card, and the Account switch, the access levels (`AccessTree` `readOnly`, through a context) and the record ticks are off.
+  - Data Compliance at View: the agreement can be read, Withdraw is hidden, the policies are switched off. `ConsentPanel` has a `readOnly` prop.
+- A User whose own grant on a tab is View sees the same look-only tab. Their own profile stays editable unless the company page itself is at View.
+- Profile lock is on screen only. `PATCH /api/auth/me` and `POST /api/auth/change-password` have no Settings page check, so a direct call still works. A person at View cannot change a compromised password from Settings; Forgot password on the login page is the way [TO CONFIRM whether the server should refuse too].
+- Checked: `tsc` and `eslint` clean; backend `test_company_pages.py` 20 passed. Browser check against a mocked API (Chromium): at View no write control is enabled in any tab and clicking every enabled control sent no write request; at Edit the controls are enabled as before. Not run: `next build` (a dev server was running on the same folder), the full backend suite.
 
 ## 4. Database Schema (Postgres; Pinecone for Knowledge Base vectors)
 
