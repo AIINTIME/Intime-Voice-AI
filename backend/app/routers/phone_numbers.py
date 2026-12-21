@@ -2,6 +2,7 @@ import asyncio
 import logging
 import re
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, text
@@ -25,8 +26,9 @@ from app.schemas.phone_number import (
     PurchaseRequest,
     PurchaseResponse,
 )
-from app.services import number_status
+from app.services import audit, number_status, recycle_bin
 from app.services.livekit_inbound import register_outbound_number, unregister_outbound_number
+from app.services.telephony_resolver import provider_row_ref
 from app.services.number_providers import NumberProvider, NumberProviderError, get_enabled_providers, get_provider
 from app.services.number_providers.base import ProviderNotConfigured
 from app.services.tenancy import Context, get_context, get_scoped, require_admin, require_page, scope, stamp_new
@@ -53,14 +55,24 @@ def _to_out(phone: PhoneNumber) -> PhoneNumberOut:
         number=phone.number,
         label=phone.label,
         enabled=phone.enabled,
+        deleted_at=phone.deleted_at,
+        provider=phone.provider,
+        provider_ref=phone.provider_ref,
+        purchased_at=phone.purchased_at,
+        purchase_monthly_fee=phone.purchase_monthly_fee,
+        purchase_currency=phone.purchase_currency,
         created_at=phone.created_at,
         updated_at=phone.updated_at,
     )
 
 
 @router.get("", response_model=PhoneNumberListResponse)
-def list_phone_numbers(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
-    numbers = db.scalars(scope(select(PhoneNumber), PhoneNumber, ctx).order_by(PhoneNumber.created_at.desc())).all()
+def list_phone_numbers(
+    trash: bool = Query(default=False, description="The Telephony recycle bin: soft-deleted numbers instead of active ones"),
+    db: Session = Depends(get_db), ctx: Context = Depends(get_context),
+):
+    stmt = scope(select(PhoneNumber), PhoneNumber, ctx).where(PhoneNumber.deleted_at.is_not(None) if trash else PhoneNumber.deleted_at.is_(None))
+    numbers = db.scalars(stmt.order_by(PhoneNumber.deleted_at.desc() if trash else PhoneNumber.created_at.desc())).all()
     return PhoneNumberListResponse(numbers=[_to_out(n) for n in numbers])
 
 
@@ -75,6 +87,8 @@ def create_phone_number(payload: PhoneNumberCreate, db: Session = Depends(get_db
     phone = stamp_new(ctx, PhoneNumber(number=payload.number, label=payload.label))
     db.add(phone)
     try:
+        db.flush()
+        audit.record(db, "phone_number.added", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="phone_number", entity_id=phone.id, details={"number": phone.number, "label": phone.label})
         db.commit()
     except IntegrityError:  # someone added the same number a moment ago
         db.rollback()
@@ -83,15 +97,15 @@ def create_phone_number(payload: PhoneNumberCreate, db: Session = Depends(get_db
     return _to_out(phone)
 
 
-def _enabled_providers() -> list[NumberProvider]:
+def _enabled_providers(db: Session) -> list[NumberProvider]:
     try:
-        return get_enabled_providers()
+        return get_enabled_providers(db)
     except NumberProviderError as e:
         raise HTTPException(status_code=400, detail=e.message) from e
 
 
-def _configured_providers() -> list[NumberProvider]:
-    return [p for p in _enabled_providers() if not p.missing_config()]
+def _configured_providers(db: Session) -> list[NumberProvider]:
+    return [p for p in _enabled_providers(db) if not p.missing_config()]
 
 
 def _provider_error(e: NumberProviderError) -> HTTPException:
@@ -116,21 +130,21 @@ async def carrier_status(db: Session = Depends(get_db), ctx: Context = Depends(g
 
 
 @router.get("/providers", response_model=list[NumberProviderOut])
-def list_number_providers():
-    """Every carrier "Buy Phone Numbers" can use (NUMBER_PROVIDER: all, a list, or one), and whether
-    each one's credentials are set — so the pop-up can say what's missing instead of just failing."""
+def list_number_providers(db: Session = Depends(get_db)):
+    """Every carrier switched on in the Super Admin's Telephony Providers screen, and whether each one's credentials are
+    fully set — so the pop-up can say what's missing instead of just failing."""
     return [
         NumberProviderOut(key=p.key, label=p.label, configured=not (missing := p.missing_config()), missing=missing)
-        for p in _enabled_providers()
+        for p in _enabled_providers(db)
     ]
 
 
 @router.get("/available-countries", response_model=list[CountryOut])
-async def list_available_countries():
+async def list_available_countries(db: Session = Depends(get_db)):
     """Countries where any configured carrier sells numbers (one carrier failing doesn't hide the rest)."""
-    providers = _configured_providers()
+    providers = _configured_providers(db)
     if not providers:
-        raise HTTPException(status_code=400, detail="No number provider is configured — set its credentials in the backend .env.")
+        raise HTTPException(status_code=400, detail="No number provider is configured — set one up in the Super Admin's Telephony Providers screen.")
     results = await asyncio.gather(*(p.list_countries() for p in providers), return_exceptions=True)
     countries: dict[str, str] = {}
     sold_by: dict[str, list[str]] = {}
@@ -160,12 +174,13 @@ async def search_available_numbers(
     country: str = Query(min_length=2, max_length=2, description="ISO country code, e.g. IN or US"),
     search: str | None = Query(default=None, max_length=20, description="Digits the number should contain"),
     limit: int = Query(default=20, ge=1, le=50),
+    db: Session = Depends(get_db),
 ):
     """Numbers every configured carrier has for sale in this country, minus any this account already has.
     A carrier that fails is reported in `errors` while the others' numbers are still returned."""
-    providers = _configured_providers()
+    providers = _configured_providers(db)
     if not providers:
-        raise HTTPException(status_code=400, detail="No number provider is configured — set its credentials in the backend .env.")
+        raise HTTPException(status_code=400, detail="No number provider is configured — set one up in the Super Admin's Telephony Providers screen.")
     query = search.strip() if search else None
     results = await asyncio.gather(*(p.search(country.upper(), query, limit) for p in providers), return_exceptions=True)
 
@@ -211,7 +226,7 @@ async def purchase_phone_number(payload: PurchaseRequest, db: Session = Depends(
         raise HTTPException(status_code=409, detail="This phone number is already added")
 
     try:
-        provider = get_provider(payload.provider)
+        provider = get_provider(payload.provider, db)
     except NumberProviderError as e:
         raise HTTPException(status_code=422, detail=e.message) from e
     try:
@@ -219,11 +234,29 @@ async def purchase_phone_number(payload: PurchaseRequest, db: Session = Depends(
     except NumberProviderError as e:
         raise _provider_error(e) from e
 
+    link = provider_row_ref(db, provider.key)  # (carrier row id, provider_key); None = no row to link, the number is still saved
     try:
-        phone = stamp_new(ctx, PhoneNumber(number=number, label=payload.label, provider=provider.key))
+        phone = stamp_new(
+            ctx,
+            PhoneNumber(
+                number=number,
+                label=payload.label,
+                provider=link[1] if link else provider.key,
+                provider_id=link[0] if link else None,
+                provider_ref=result.provider_ref,
+                purchased_at=datetime.now(timezone.utc),
+                purchase_monthly_fee=payload.monthly_fee,
+                purchase_currency=payload.currency,
+            ),
+        )
         db.add(phone)
         db.commit()
         db.refresh(phone)
+        # Its own commit, after the number is saved: the money is already spent, so a problem with the audit table must never lose the number.
+        audit.record_separately(
+            "phone_number.purchased", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="phone_number", entity_id=phone.id,
+            details={"number": number, "provider": provider.key, "label": payload.label},
+        )
     except Exception as e:
         db.rollback()
         logger.exception("PURCHASED_NUMBER_NOT_SAVED provider=%s number=%s ref=%s", provider.key, number, result.provider_ref)
@@ -248,11 +281,13 @@ async def purchase_phone_number(payload: PurchaseRequest, db: Session = Depends(
 @router.patch("/{phone_id}", response_model=PhoneNumberOut)
 def update_phone_number(phone_id: uuid.UUID, payload: PhoneNumberUpdate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     phone = get_scoped(db, PhoneNumber, phone_id, ctx)
-    if not phone:
+    if not phone or phone.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Phone number not found")
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    for field, value in changes.items():
         setattr(phone, field, value)
+    audit.record(db, "phone_number.updated", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="phone_number", entity_id=phone.id, details={"number": phone.number, "fields": sorted(changes)})
     db.commit()
     db.refresh(phone)
     return _to_out(phone)
@@ -260,8 +295,15 @@ def update_phone_number(phone_id: uuid.UUID, payload: PhoneNumberUpdate, db: Ses
 
 @router.delete("/{phone_id}", status_code=204)
 async def delete_phone_number(phone_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Moves the number to the Telephony recycle bin (`deleted_at`) — not a real row delete. It stops taking calls right
+    away: the carrier's LiveKit outbound trunk is unregistered now (numbers added by hand have no provider: skipped),
+    same as a soft-deleted Agent dropping out of active lists immediately. Vobiz (or any other carrier) itself is never
+    contacted to release the number — that stays a billing decision between the company and its carrier.
+
+    Unless the company has turned the Telephony recycle bin off (Settings > Recycle Bin): then this immediately
+    follows with the same permanent delete `delete_phone_number_permanently` does, in one request."""
     phone = get_scoped(db, PhoneNumber, phone_id, ctx)
-    if not phone:
+    if not phone or phone.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Phone number not found")
 
     if db.scalar(select(AgentRoutingRule).where(AgentRoutingRule.phone_number_id == phone_id)):
@@ -271,9 +313,48 @@ async def delete_phone_number(phone_id: uuid.UUID, db: Session = Depends(get_db)
         )
 
     provider, number = phone.provider, phone.number
-    db.delete(phone)
+    # Read before any mutation: on a missing-table rollback (see app/services/recycle_bin.py) there is nothing yet
+    # in this transaction to lose.
+    skip_bin = not recycle_bin.enabled(db, ctx.tenant_id, recycle_bin.KIND_TELEPHONY)
+    phone.deleted_at = datetime.now(timezone.utc)
+    audit.record(db, "phone_number.deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="phone_number", entity_id=phone_id, details={"number": number, "provider": provider})
+    if skip_bin:
+        audit.record(db, "phone_number.purged", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="phone_number", entity_id=phone_id, details={"number": number, "provider": provider})
+        db.delete(phone)
     db.commit()
-    # Keep the carrier's LiveKit outbound trunk in step (numbers added by hand have no provider: skipped).
     if provider:
         await unregister_outbound_number(provider, number)
+    return None
+
+
+@router.post("/{phone_id}/restore", response_model=PhoneNumberOut)
+async def restore_phone_number(phone_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Takes a number out of the Telephony recycle bin. Re-registers it on the carrier's LiveKit outbound trunk (undoing
+    the delete's unregister) so it can be assigned to an Agent Mapping rule again. A failure here is only a warning:
+    the number comes back from the recycle bin either way — the same tolerance the purchase route already gives a
+    LiveKit hiccup."""
+    phone = get_scoped(db, PhoneNumber, phone_id, ctx)
+    if not phone or phone.deleted_at is None:
+        raise HTTPException(status_code=404, detail="Phone number not found in the Recycle bin")
+    phone.deleted_at = None
+    audit.record(db, "phone_number.restored", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="phone_number", entity_id=phone.id, details={"number": phone.number})
+    db.commit()
+    db.refresh(phone)
+    if phone.provider:
+        await register_outbound_number(phone.provider, phone.number)
+    return _to_out(phone)
+
+
+@router.delete("/{phone_id}/permanent", status_code=204)
+async def delete_phone_number_permanently(phone_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Deletes a number that is in the Recycle bin from the database for good. It cannot be undone. No call, call usage or
+    scheduled-call row ever records which number carried it (confirmed: none of those tables has a phone_numbers
+    foreign key), so nothing needs a "Deleted number" placeholder the way a purged Agent or Contact does."""
+    phone = get_scoped(db, PhoneNumber, phone_id, ctx)
+    if not phone or phone.deleted_at is None:
+        raise HTTPException(status_code=404, detail="Phone number not found in the Recycle bin")
+    number, provider = phone.number, phone.provider
+    audit.record(db, "phone_number.purged", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="phone_number", entity_id=phone_id, details={"number": number, "provider": provider})
+    db.delete(phone)
+    db.commit()
     return None

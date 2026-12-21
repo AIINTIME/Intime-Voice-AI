@@ -16,6 +16,7 @@ How accounts stay unique (this is what makes "Sign in with Google" land on the s
 import base64
 import hashlib
 import hmac
+import logging
 import re
 import secrets
 import uuid
@@ -26,12 +27,17 @@ import jwt
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
 from app.models.tenant import TENANT_STATUS_ACTIVE, TENANT_STATUS_ONBOARDING, TENANT_STATUS_SUSPENDED, Tenant
 from app.models.user import ROLE_ADMIN, ROLE_USER, ROLES, AuthIdentity, PasswordResetToken, RefreshToken, User
+from app.services import audit
+from app.services import firebase_auth
+
+logger = logging.getLogger("auth")
 
 ROLE_LABELS = {ROLE_ADMIN: "Admin", ROLE_USER: "User"}
 
@@ -265,15 +271,18 @@ def revoke_all_for_user(db: Session, user_id: uuid.UUID) -> None:
     db.execute(update(RefreshToken).where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None)).values(revoked_at=utcnow()))
 
 
-def revoke_refresh_token(db: Session, refresh_token: str) -> None:
-    """Logout. Quietly does nothing for a token that is already invalid — logging out must never fail."""
+def revoke_refresh_token(db: Session, refresh_token: str) -> User | None:
+    """Logout. Quietly does nothing for a token that is already invalid — logging out must never fail. Returns the person who was
+    signed out (for the audit log), or None when the token was not a live one."""
     try:
         claims = _decode(refresh_token, "refresh")
         row = db.get(RefreshToken, uuid.UUID(claims["jti"]))
     except (AuthError, KeyError, ValueError):
-        return
-    if row is not None:
-        revoke_family(db, row.family_id)
+        return None
+    if row is None:
+        return None
+    revoke_family(db, row.family_id)
+    return db.get(User, row.user_id)
 
 
 # ---------- self-service password reset ----------
@@ -400,10 +409,64 @@ def requires_password_change(user: User) -> bool:
     return user.role == ROLE_ADMIN and user.last_login_at is None
 
 
+def _firebase_identity(db: Session, user_id: uuid.UUID) -> AuthIdentity | None:
+    return db.scalar(select(AuthIdentity).where(AuthIdentity.user_id == user_id, AuthIdentity.provider == firebase_auth.FIREBASE_PROVIDER))
+
+
+def _mirror_to_firebase(db: Session, user: User, password: str) -> None:
+    """Best-effort: the first time this user's password is confirmed correct (a successful login with no
+    Firebase identity yet), create a matching Firebase account and link it — this is the only point a
+    plaintext password is ever available to mirror with, since the stored local hash cannot be reversed.
+    Never raises: mirroring is a side effect of a login that already succeeded, not a gate on it."""
+    try:
+        result = firebase_auth.sign_up(user.email, password)
+    except firebase_auth.FirebaseAuthError as e:
+        logger.info("FIREBASE_MIRROR_SKIPPED user=%s code=%s", user.id, e.code)
+        return
+    except firebase_auth.FirebaseUnavailable as e:
+        logger.warning("FIREBASE_MIRROR_UNAVAILABLE user=%s err=%s", user.id, e)
+        return
+    try:
+        with db.begin_nested():
+            db.add(
+                AuthIdentity(
+                    user_id=user.id, provider=firebase_auth.FIREBASE_PROVIDER, provider_subject=result["localId"],
+                    email=user.email, last_used_at=utcnow(),
+                )
+            )
+            db.flush()
+    except IntegrityError:
+        logger.info("FIREBASE_MIRROR_ALREADY_LINKED user=%s", user.id)
+
+
+def sync_firebase_password(db: Session, user: User, current_password: str, new_password: str) -> None:
+    """Best-effort: push a password CHANGE (the person proved they know the current one) into Firebase
+    too, for an account already mirrored there. Never raises — the local password change has already been
+    applied by the caller and must not be undone by a Firebase-side hiccup. Not called from the self-service
+    reset-password or admin-set-password flows (no current password to prove there): see
+    authenticate_password's fallback-to-local-hash branch for how a login still works afterward."""
+    identity = _firebase_identity(db, user.id)
+    if identity is None:
+        return
+    try:
+        result = firebase_auth.sign_in_with_password(user.email, current_password)
+        firebase_auth.update_password(result["idToken"], new_password)
+        identity.last_used_at = utcnow()
+    except (firebase_auth.FirebaseAuthError, firebase_auth.FirebaseUnavailable, KeyError) as e:
+        logger.warning("FIREBASE_PASSWORD_SYNC_FAILED user=%s err=%s", user.id, e)
+
+
 def authenticate_password(db: Session, email: str, password: str, tenant: str | None) -> User:
     """Return the user for a correct tenant + email + password, else raise the same generic error for every failure:
     unknown tenant, unknown email, an email that belongs to another tenant, a wrong password, a disabled account.
     Nobody can tell which part was wrong, or whether a tenant name exists.
+
+    Credential check: an account already mirrored to Firebase (see _mirror_to_firebase) is verified there first;
+    the local scrypt hash is kept as a fallback for that case too (never deleted) rather than deleted once
+    migrated, so a Firebase outage, or a password that forgot-password/admin-set-password changed locally only
+    (this backend holds no Firebase service-account key to force that change into Firebase without the OLD
+    password), does not lock the person out. An account not yet mirrored is verified locally as before, and
+    mirrored to Firebase the moment the password is confirmed correct.
 
     Only when the tenant, the email and the password are ALL right, and the company is not active (on verification, or
     inactive), is the reason given (`TenantNotActive`): that person already knows the company exists."""
@@ -413,12 +476,29 @@ def authenticate_password(db: Session, email: str, password: str, tenant: str | 
     if not belongs:
         burn_password_check(password)
         raise AuthError("Invalid tenant, email or password.")
-    if not verify_password(password, user.password_hash) or not user.is_active:
+
+    identity = _firebase_identity(db, user.id)
+    if identity is not None:
+        try:
+            firebase_auth.sign_in_with_password(email, password)
+        except (firebase_auth.FirebaseAuthError, firebase_auth.FirebaseUnavailable) as e:
+            if not verify_password(password, user.password_hash):
+                raise AuthError("Invalid tenant, email or password.")
+            logger.info("FIREBASE_LOGIN_FALLBACK_TO_LOCAL user=%s err=%s", user.id, e)
+    else:
+        if not verify_password(password, user.password_hash):
+            raise AuthError("Invalid tenant, email or password.")
+
+    if not user.is_active:
         raise AuthError("Invalid tenant, email or password.")
     if not tenant_is_active(found):
         raise TenantNotActive(found.status)
     if not _user_may_use_app(db, user):
         raise ConsentRequired()
+
+    if identity is None:
+        _mirror_to_firebase(db, user, password)
+
     return user
 
 
@@ -543,6 +623,7 @@ def _user_from_token(creds: HTTPAuthorizationCredentials | None, db: Session) ->
         raise _unauthorized(str(e) if isinstance(e, AuthError) else "Invalid token.")
     if user is None or not user.is_active or not tenant_is_active(db.get(Tenant, user.tenant_id)):
         raise _unauthorized("Not authenticated.")
+    audit.note_actor(user)  # the audit log records who this request was from (app/services/audit.py)
     return user
 
 

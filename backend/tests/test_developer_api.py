@@ -75,7 +75,7 @@ def test_unavailable_scopes_are_not_grantable():
 
 
 def _call_dep(scope, key_row, *, authorization="Bearer vops_live_x", x_api_key=None, now_found=True):
-    db = MagicMock()
+    db = _db()
     db.scalar.return_value = key_row if now_found else None
     dep = ak.require_scope(scope)
     return db, dep(_request(), db, authorization, x_api_key)
@@ -99,23 +99,39 @@ def test_revoked_key_is_401_even_though_it_exists():
     assert e.value.status_code == 401
 
 
-def test_key_without_the_scope_is_403_and_audited():
+@pytest.fixture
+def audit_on(monkeypatch):
+    """The audit log is off in unit tests (tests/conftest.py); these tests are about the row `write_audit` adds, so it is on."""
+    from app.services import audit
+
+    monkeypatch.setattr(audit, "ENABLED", True)
+
+
+def _db():
     db = MagicMock()
+    db.info = {}  # a real Session has this dict; the company is read from it
+    return db
+
+
+def test_key_without_the_scope_is_403_and_audited(audit_on):
+    db = _db()
     db.scalar.return_value = _key(scopes=["read:contacts"])
     with pytest.raises(HTTPException) as e:
         ak.require_scope("read:calls")(_request(), db, "Bearer vops_live_x", None)
     assert e.value.status_code == 403 and "read:calls" in e.value.detail
-    audit = db.add.call_args.args[0]
-    assert (audit.status, audit.actor_type, audit.actor_label) == ("denied", "api_key", "CRM Sync")
+    row = db.add.call_args.args[0]
+    assert (row.outcome, row.actor_type, row.actor_label, row.action) == ("refused", "api_key", "CRM Sync", "api.call")
+    assert row.entity_type == "api_key" and row.reason == "missing scope read:calls"
     db.commit.assert_called()
 
 
-def test_authorised_request_returns_the_key_updates_last_used_and_audits():
+def test_authorised_request_returns_the_key_updates_last_used_and_audits(audit_on):
     key = _key(scopes=["read:calls"], last_used_at=None)
     db, returned = _call_dep("read:calls", key)
     assert returned is key and key.last_used_at is not None
-    audit = db.add.call_args.args[0]
-    assert (audit.status, audit.action, audit.ip) == ("ok", "GET /api/v1/calls", "203.0.113.7")
+    row = db.add.call_args.args[0]
+    assert (row.outcome, row.action, row.entity_id) == ("success", "api.call", str(key.id))
+    assert row.source_ip == "203.0.0.0/16"  # stored masked (audit.mask_ip), never the full address
 
 
 def test_last_used_is_throttled_so_every_request_isnt_a_write():

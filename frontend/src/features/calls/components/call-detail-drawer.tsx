@@ -50,6 +50,15 @@ function sanitizeForFilename(name: string): string {
   return name.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "call";
 }
 
+/** The data retention job leaves text such as "deleted_under30days_rule" where it cleaned a transcript or recording
+ *  (backend app/services/retention_marker.py). Say why it is gone instead of "not available". */
+function retentionText(note: string, t: (key: string, fallback?: string) => string): string {
+  const days = /^deleted_under(\d+)days_rule$/.exec(note)?.[1];
+  return days
+    ? t("calls.detailDrawer.deletedUnderRule", "Deleted under the {days} day data retention rule.").replace("{days}", days)
+    : t("calls.detailDrawer.deletedUnderRuleGeneric", "Deleted under the data retention rule.");
+}
+
 function downloadTranscript(call: CallRecord, transcript: TranscriptTurn[]) {
   const header = `${call.contactName ?? "Unknown Contact"} — ${fmtFullDateTime(call.startedAt)}\n${"=".repeat(60)}\n\n`;
   const lines = transcript.map((turn) => {
@@ -276,7 +285,11 @@ export function CallDetailDrawer({
                 <RecordingPlayer key={call.recordingUrl} url={call.recordingUrl} />
               )
             ) : (
-              <p className="text-sm text-ink-muted">{t("calls.detailDrawer.noRecording", "No recording captured for this call.")}</p>
+              <p className="text-sm text-ink-muted">
+                {call.retentionNote
+                  ? retentionText(call.retentionNote, t)
+                  : t("calls.detailDrawer.noRecording", "No recording captured for this call.")}
+              </p>
             )}
           </div>
 
@@ -302,7 +315,11 @@ export function CallDetailDrawer({
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-ink-muted">{t("calls.detailDrawer.noTranscript", "No transcript available.")}</p>
+              <p className="text-sm text-ink-muted">
+                {call.retentionNote
+                  ? retentionText(call.retentionNote, t)
+                  : t("calls.detailDrawer.noTranscript", "No transcript available.")}
+              </p>
             )}
           </div>
         </div>

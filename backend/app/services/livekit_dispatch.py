@@ -259,24 +259,42 @@ async def dial_transfer_participant(
         await lk_api.aclose()
 
 
-async def start_call_recording(room_name: str, call_id: uuid.UUID) -> str | None:
+async def start_call_recording(room_name: str, call_id: uuid.UUID, object_key: str | None = None, own_storage=None) -> str | None:
     """Starts a real LiveKit Room Composite Egress — audio-only — that uploads directly to the
     private S3 bucket configured in settings (app/services/s3_storage.py owns reading it back).
     The resulting object's key is fully deterministic (same computation as
     s3_storage.recording_object_key), so nothing needs to correlate an egress_id back to a file
     location — the caller (app/livekit/worker.py) can commit that key to the Call row immediately,
-    before the recording even finishes uploading.
+    before the recording even finishes uploading. The caller passes `object_key` (the company's folder
+    `voiceai-recordings/tenant_<last 6>/<call id>.mp3`); without it the flat `voiceai-recordings/` key is used.
+    `own_storage` (a tenant_storage.CustomStorage) makes the egress upload to the company's OWN bucket with its saved AWS keys instead
+    of the platform bucket. Those keys were tested when the company saved them in Settings; nothing is re-checked here. If the upload
+    cannot start the call goes on with no recording: it is never saved to the platform bucket instead.
 
     Returns the started egress_id (to be passed to stop_call_recording when the call ends), or
     None if S3 isn't configured or starting the egress failed — recording is a real enhancement,
     not something that should be able to break call setup if misconfigured, same posture as
     build_noise_cancellation.
     """
-    from app.services.s3_storage import is_configured, recording_object_key
+    from app.services.s3_storage import ensure_recording_folders, is_configured, recording_object_key
 
-    if not is_configured():
+    if own_storage is None and not is_configured():
         logger.warning("[call=%s] LIVEKIT_RECORDING_SKIPPED — S3 not configured", call_id)
         return None
+    final_key = object_key or recording_object_key(str(call_id))
+    # Make the recordings folders if they are not in the bucket yet (first recording ever, or a company's first). Best effort, off the loop.
+    await asyncio.to_thread(ensure_recording_folders, final_key, own_storage)
+    s3_target = (
+        api.S3Upload(
+            access_key=own_storage.aws_access_key_id, secret=own_storage.aws_secret_access_key,
+            region=own_storage.aws_region, bucket=own_storage.s3_bucket,
+        )
+        if own_storage is not None
+        else api.S3Upload(
+            access_key=settings.s3_access_key_id, secret=settings.s3_secret_access_key,
+            region=settings.s3_region, bucket=settings.s3_bucket,
+        )
+    )
 
     lk_api = build_lk_api()
     try:
@@ -287,13 +305,8 @@ async def start_call_recording(room_name: str, call_id: uuid.UUID) -> str | None
                 file_outputs=[
                     api.EncodedFileOutput(
                         file_type=api.EncodedFileType.MP3,
-                        filepath=recording_object_key(str(call_id)),
-                        s3=api.S3Upload(
-                            access_key=settings.s3_access_key_id,
-                            secret=settings.s3_secret_access_key,
-                            region=settings.s3_region,
-                            bucket=settings.s3_bucket,
-                        ),
+                        filepath=final_key,
+                        s3=s3_target,
                     )
                 ],
             )

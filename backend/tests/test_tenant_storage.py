@@ -1,6 +1,7 @@
 """Settings > Database Setup: a tenant's own AWS S3 bucket and Pinecone index for Knowledge Base files and search.
 
-Proves: Admin only, off by default, secrets stored encrypted and never returned, a failed connection test saves nothing,
+Proves: Admin only, not chosen until an Admin chooses, the choice is a flag on the consents table, secrets stored encrypted with the
+company's own key (PII_ENCRYPTION_MASTER_KEY) and never returned, a failed connection test saves nothing,
 consent is recorded, tenants stay apart, a tenant on its own storage never falls back to the platform's, and the
 Knowledge Base code really goes to the tenant's bucket and index. AWS and Pinecone are faked, nothing leaves the machine."""
 
@@ -11,9 +12,9 @@ from unittest.mock import MagicMock
 os.environ.setdefault("DATABASE_URL", "postgresql://u:p@localhost:5432/test")
 
 import pytest  # noqa: E402
-from cryptography.fernet import Fernet  # noqa: E402
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import DefaultClause, MetaData, create_engine, select, text  # noqa: E402
+from sqlalchemy import Column, DefaultClause, MetaData, Table, create_engine, select, text  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
@@ -22,12 +23,13 @@ from app.database import get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.access import Page, ResourceAssignment, SubPage, UserPageAccess  # noqa: E402
 from app.models.access import TenantPageAccess  # noqa: E402
+from app.models.knowledge import AgentKnowledgeBase, KnowledgeBase, KnowledgeDocument  # noqa: E402
 from app.models.tenant import DEFAULT_TENANT_ID, Tenant  # noqa: E402
-from app.models.tenant_storage import TenantStorageConsent, TenantStorageSettings  # noqa: E402
-from app.models.user import AuthIdentity, RefreshToken, User  # noqa: E402
+from app.models.tenant_storage import TenantStorageSettings  # noqa: E402
+from app.models.user import AuthIdentity, Consent, RefreshToken, User  # noqa: E402
 from app.routers import organization_storage  # noqa: E402
 from app.services import auth as svc  # noqa: E402
-from app.services import s3_storage, secret_box, storage, tenant_storage, vector_store  # noqa: E402
+from app.services import s3_storage, storage, storage_choice, tenant_storage, vector_store  # noqa: E402
 from app.services.tenant_storage import CheckResult, CustomStorage, TenantStorageError  # noqa: E402
 
 PW = "correct horse"
@@ -50,7 +52,7 @@ OK = CheckResult(True, "Connected.")
 @pytest.fixture(autouse=True)
 def _config(monkeypatch):
     monkeypatch.setattr(settings, "jwt_secret", "x" * 48)
-    monkeypatch.setattr(settings, "integrations_encryption_key", Fernet.generate_key().decode())
+    monkeypatch.setattr(settings, "pii_encryption_master_key", "test-master-key-for-storage-tests")
     tenant_storage.invalidate()
     yield
     tenant_storage.invalidate()
@@ -60,9 +62,11 @@ def _config(monkeypatch):
 def env(monkeypatch):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     md = MetaData()
+    Table("agents", md, Column("id", PG_UUID(as_uuid=True), primary_key=True))  # only so the agent links can point at something
     tables = (
         Tenant.__table__, User.__table__, Page.__table__, TenantPageAccess.__table__, SubPage.__table__, UserPageAccess.__table__, ResourceAssignment.__table__,
-        AuthIdentity.__table__, RefreshToken.__table__, TenantStorageSettings.__table__, TenantStorageConsent.__table__,
+        AuthIdentity.__table__, RefreshToken.__table__, TenantStorageSettings.__table__, Consent.__table__,
+        KnowledgeBase.__table__, KnowledgeDocument.__table__, AgentKnowledgeBase.__table__,
     )
     for table in tables:
         copy = table.to_metadata(md)
@@ -84,6 +88,9 @@ def env(monkeypatch):
         ann = svc.create_password_user(s, email="ann@x.com", name="Ann", password=PW, tenant_id=DEFAULT_TENANT_ID)
         boss2 = svc.create_password_user(s, email="boss@acme.com", name="Boss", password=PW, role="admin", tenant_id=OTHER)
         s.commit()
+        for person in (admin, boss2):  # an Admin who got past the agreement has a consent row; the choice is written onto it
+            s.add(Consent(user_id=person.id, tenant_id=person.tenant_id, version="2026-11-07", action="accepted", email=person.email))
+        s.commit()
         tokens = {n: svc.issue_tokens(s, u).access_token for n, u in (("admin", admin), ("ann", ann), ("boss2", boss2))}
         s.commit()
 
@@ -93,14 +100,8 @@ def env(monkeypatch):
 
     app.dependency_overrides[get_db] = per_request_session
     monkeypatch.setattr(tenant_storage, "SessionLocal", maker)  # the worker-style lookup reads the same test database
-    monkeypatch.setattr(organization_storage, "_has_documents", lambda db: False)
     yield TestClient(app), {k: {"Authorization": f"Bearer {v}"} for k, v in tokens.items()}, maker
     app.dependency_overrides.pop(get_db, None)
-
-
-@pytest.fixture()
-def on(monkeypatch):
-    monkeypatch.setattr(settings, "tenant_storage_enabled", True)
 
 
 @pytest.fixture()
@@ -120,16 +121,14 @@ def test_only_an_admin_may_use_every_route(env):
     assert client.get("/api/organization/storage").status_code in (401, 403)
 
 
-def test_it_is_off_by_default_and_refuses_changes(env):
+def test_nothing_is_chosen_at_first_and_the_routes_work_without_any_server_switch(env):
     client, h, maker = env
-    assert settings.tenant_storage_enabled is False
     body = client.get("/api/organization/storage", headers=h["admin"]).json()
-    assert body["enabled"] is False and body["mode"] is None
-    assert client.put("/api/organization/storage/custom", json=GOOD, headers=h["admin"]).status_code == 503
-    assert client.post("/api/organization/storage/test", json=GOOD, headers=h["admin"]).status_code == 503
-    assert client.post("/api/organization/storage/managed", json={"accept": True}, headers=h["admin"]).status_code == 503
+    assert body["mode"] is None and body["consent"] is None and "enabled" not in body
+    assert not hasattr(settings, "tenant_storage_enabled")  # there is no server switch any more
     with maker() as s:
         assert s.scalar(select(TenantStorageSettings)) is None
+        assert s.scalars(select(Consent.storage_consent).where(Consent.tenant_id == DEFAULT_TENANT_ID)).all() == [None]  # NULL = not chosen
 
 
 # ---------------------------------------------------------------- validation
@@ -148,7 +147,7 @@ def test_it_is_off_by_default_and_refuses_changes(env):
         {"pinecone_api_key": ""},
     ],
 )
-def test_bad_or_missing_values_are_refused_before_any_connection(env, on, monkeypatch, change):
+def test_bad_or_missing_values_are_refused_before_any_connection(env, monkeypatch, change):
     client, h, maker = env
     called = MagicMock()
     monkeypatch.setattr(tenant_storage, "check_aws", called)
@@ -160,7 +159,7 @@ def test_bad_or_missing_values_are_refused_before_any_connection(env, on, monkey
         assert s.scalar(select(TenantStorageSettings)) is None
 
 
-def test_the_pinecone_host_may_be_pasted_with_https(env, on, connected):
+def test_the_pinecone_host_may_be_pasted_with_https(env, connected):
     client, h, _ = env
     r = client.put("/api/organization/storage/custom", json={**GOOD, "pinecone_host": "https://Sharma-ABC123.svc.aped-1234.pinecone.io/"}, headers=h["admin"])
     assert r.status_code == 200 and r.json()["pineconeHost"] == GOOD["pinecone_host"]
@@ -168,7 +167,7 @@ def test_the_pinecone_host_may_be_pasted_with_https(env, on, connected):
 
 # ---------------------------------------------------------------- test button and save
 
-def test_test_button_reports_each_service_and_saves_nothing(env, on, monkeypatch):
+def test_test_button_reports_each_service_and_saves_nothing(env, monkeypatch):
     client, h, maker = env
     monkeypatch.setattr(tenant_storage, "check_aws", lambda cfg: CheckResult(False, "The AWS secret access key does not match the access key ID."))
     monkeypatch.setattr(tenant_storage, "check_pinecone", lambda cfg: OK)
@@ -182,7 +181,7 @@ def test_test_button_reports_each_service_and_saves_nothing(env, on, monkeypatch
         assert s.scalar(select(TenantStorageSettings)) is None
 
 
-def test_a_failed_connection_saves_nothing_and_says_why(env, on, monkeypatch):
+def test_a_failed_connection_saves_nothing_and_says_why(env, monkeypatch):
     client, h, maker = env
     monkeypatch.setattr(tenant_storage, "check_aws", lambda cfg: OK)
     monkeypatch.setattr(tenant_storage, "check_pinecone", lambda cfg: CheckResult(False, "Pinecone rejected this API key."))
@@ -195,7 +194,7 @@ def test_a_failed_connection_saves_nothing_and_says_why(env, on, monkeypatch):
         assert s.scalar(select(TenantStorageSettings)) is None
 
 
-def test_save_encrypts_the_secrets_and_never_returns_them(env, on, connected):
+def test_save_encrypts_the_secrets_and_never_returns_them(env, connected):
     client, h, maker = env
     r = client.put("/api/organization/storage/custom", json=GOOD, headers=h["admin"])
     assert r.status_code == 200
@@ -211,23 +210,23 @@ def test_save_encrypts_the_secrets_and_never_returns_them(env, on, connected):
         assert row.tenant_id == DEFAULT_TENANT_ID and row.secrets_enc
         for secret in SECRET_VALUES:
             assert secret not in row.secrets_enc and secret not in str(row.__dict__)
-        assert secret_box.decrypt_json(row.secrets_enc)["pinecone_api_key"] == GOOD["pinecone_api_key"]
+        assert tenant_storage.decrypt_secrets(DEFAULT_TENANT_ID, row.secrets_enc)["pinecone_api_key"] == GOOD["pinecone_api_key"]
 
 
-def test_blank_secrets_keep_the_saved_ones(env, on, connected):
+def test_blank_secrets_keep_the_saved_ones(env, connected):
     client, h, maker = env
     assert client.put("/api/organization/storage/custom", json=GOOD, headers=h["admin"]).status_code == 200
     edit = {**GOOD, "aws_access_key_id": "", "aws_secret_access_key": "", "pinecone_api_key": "", "pinecone_namespace": "renamed"}
     assert client.put("/api/organization/storage/custom", json=edit, headers=h["admin"]).status_code == 200
     with maker() as s:
         row = s.scalar(select(TenantStorageSettings))
-        saved = secret_box.decrypt_json(row.secrets_enc)
+        saved = tenant_storage.decrypt_secrets(DEFAULT_TENANT_ID, row.secrets_enc)
         assert saved["aws_secret_access_key"] == GOOD["aws_secret_access_key"] and row.pinecone_namespace == "renamed"
 
 
 # ---------------------------------------------------------------- tenants stay apart
 
-def test_two_tenants_have_their_own_settings(env, on, connected):
+def test_two_tenants_have_their_own_settings(env, connected):
     client, h, _ = env
     assert client.put("/api/organization/storage/custom", json=GOOD, headers=h["admin"]).status_code == 200
     assert client.get("/api/organization/storage", headers=h["boss2"]).json()["mode"] is None
@@ -239,28 +238,32 @@ def test_two_tenants_have_their_own_settings(env, on, connected):
     assert tenant_storage.get_custom_storage(OTHER).s3_bucket == "acme-files"
 
 
-# ---------------------------------------------------------------- existing files block a move
+# ---------------------------------------------------------------- existing files and a move (the full switch rules: tests/test_storage_switch.py)
 
-def test_the_location_cannot_change_while_files_exist(env, on, connected, monkeypatch):
+def test_own_accounts_to_other_own_accounts_is_refused_while_files_exist_but_new_keys_for_the_same_place_are_fine(env, connected):
     client, h, maker = env
     assert client.put("/api/organization/storage/custom", json=GOOD, headers=h["admin"]).status_code == 200
-    monkeypatch.setattr(organization_storage, "_has_documents", lambda db: True)
+    with maker() as s:
+        kb = KnowledgeBase(id=uuid.uuid4(), tenant_id=DEFAULT_TENANT_ID, name="Policies", client="c")
+        s.add(kb)
+        s.flush()
+        s.add(KnowledgeDocument(id=uuid.uuid4(), tenant_id=DEFAULT_TENANT_ID, collection_id=kb.id, filename="a.pdf", size_bytes=1, storage_url="voiceai-kb-documents/x_a.pdf"))
+        s.commit()
     moved = client.put("/api/organization/storage/custom", json={**GOOD, "s3_bucket": "another-bucket"}, headers=h["admin"])
     assert moved.status_code == 409 and "already has Knowledge Base files" in moved.json()["detail"]
-    back = client.post("/api/organization/storage/managed", json={"accept": True}, headers=h["admin"])
-    assert back.status_code == 409
-    # Same place, new keys: nothing is left behind, so it is allowed.
+    # Same place, new keys: nothing is left behind, so it is allowed and deletes nothing.
     rotated = client.put("/api/organization/storage/custom", json={**GOOD, "aws_secret_access_key": "SECRETVALUE-rotated-0003"}, headers=h["admin"])
     assert rotated.status_code == 200
     with maker() as s:
         row = s.scalar(select(TenantStorageSettings))
         assert row.s3_bucket == "sharma-kb-files"
-        assert secret_box.decrypt_json(row.secrets_enc)["aws_secret_access_key"] == "SECRETVALUE-rotated-0003"
+        assert tenant_storage.decrypt_secrets(DEFAULT_TENANT_ID, row.secrets_enc)["aws_secret_access_key"] == "SECRETVALUE-rotated-0003"
+        assert s.scalar(select(KnowledgeDocument)) is not None
 
 
 # ---------------------------------------------------------------- managed services consent
 
-def test_managed_records_who_agreed_when_and_the_exact_words(env, on):
+def test_managed_records_who_agreed_when_and_the_exact_words_on_the_consents_table(env):
     client, h, maker = env
     refused = client.post("/api/organization/storage/managed", json={"accept": False}, headers=h["admin"])
     assert refused.status_code == 422
@@ -270,16 +273,19 @@ def test_managed_records_who_agreed_when_and_the_exact_words(env, on):
     assert body["mode"] == "managed" and body["secretFieldsSet"] == []
     assert body["consent"]["accepted"] is True and body["consent"]["acceptedByEmail"] == "admin@x.com"
     with maker() as s:
-        (consent,) = s.scalars(select(TenantStorageConsent)).all()
-        assert consent.tenant_id == DEFAULT_TENANT_ID and consent.action == "accepted"
-        assert consent.version == tenant_storage.CONSENT_VERSION and consent.wording == tenant_storage.CONSENT_WORDING
+        mine = s.scalars(select(Consent).where(Consent.tenant_id == DEFAULT_TENANT_ID)).all()
+        assert [c.storage_consent for c in mine] == ["managed"] and mine[0].storage_consent_updated_at is not None
+        proof = mine[0].storage_consent_proof
+        assert proof["state"] == "managed" and proof["email"] == "admin@x.com" and proof["userId"]
+        assert proof["version"] == tenant_storage.CONSENT_VERSION and proof["wording"] == tenant_storage.CONSENT_WORDING
+        theirs = s.scalars(select(Consent).where(Consent.tenant_id == OTHER)).all()
+        assert [c.storage_consent for c in theirs] == [None]  # another company is untouched
+    stamp = body["consent"]["acceptedAt"]
     again = client.post("/api/organization/storage/managed", json={"accept": True}, headers=h["admin"])
-    assert again.status_code == 200
-    with maker() as s:
-        assert len(s.scalars(select(TenantStorageConsent)).all()) == 1  # no duplicate for the same state
+    assert again.status_code == 200 and again.json()["consent"]["acceptedAt"] == stamp  # the same state is not written again
 
 
-def test_choosing_managed_removes_saved_own_storage(env, on, connected):
+def test_choosing_managed_removes_saved_own_storage(env, connected):
     client, h, maker = env
     assert client.put("/api/organization/storage/custom", json=GOOD, headers=h["admin"]).status_code == 200
     assert client.post("/api/organization/storage/managed", json={"accept": True}, headers=h["admin"]).status_code == 200
@@ -291,21 +297,20 @@ def test_choosing_managed_removes_saved_own_storage(env, on, connected):
 
 # ---------------------------------------------------------------- reading a tenant's settings (hot path)
 
-def test_platform_storage_is_used_unless_the_tenant_chose_its_own(env, on, connected):
+def test_platform_storage_is_used_unless_the_tenant_chose_its_own(env, connected):
     client, h, _ = env
     assert tenant_storage.get_custom_storage(DEFAULT_TENANT_ID) is None
     assert tenant_storage.get_custom_storage(None) is None
     client.put("/api/organization/storage/custom", json=GOOD, headers=h["admin"])
     assert isinstance(tenant_storage.get_custom_storage(DEFAULT_TENANT_ID), CustomStorage)
-    settings.tenant_storage_enabled = False  # the switch off sends everyone back to the platform storage
-    assert tenant_storage.get_custom_storage(DEFAULT_TENANT_ID) is None
+    assert tenant_storage.get_choice(DEFAULT_TENANT_ID) == "custom" and tenant_storage.get_choice(OTHER) is None
 
 
-def test_a_tenant_on_its_own_storage_never_falls_back_to_the_platforms(env, on, connected, monkeypatch):
+def test_a_tenant_on_its_own_storage_never_falls_back_to_the_platforms(env, connected, monkeypatch):
     client, h, _ = env
     client.put("/api/organization/storage/custom", json=GOOD, headers=h["admin"])
     tenant_storage.invalidate()
-    monkeypatch.setattr(settings, "integrations_encryption_key", Fernet.generate_key().decode())  # the key was changed
+    monkeypatch.setattr(settings, "pii_encryption_master_key", "a-different-master-key")  # the key was changed
     with pytest.raises(TenantStorageError):
         tenant_storage.get_custom_storage(DEFAULT_TENANT_ID)
     with pytest.raises(TenantStorageError):
@@ -350,7 +355,7 @@ def test_a_tenant_on_its_own_storage_never_uses_the_local_disk_fallback(monkeypa
     monkeypatch.setattr(settings, "storage_dir", str(tmp_path))
     doc = uuid.uuid4()
     key = storage.save_kb_document(doc, "price list.pdf", b"data", tenant_id=tid)
-    assert key.startswith(f"{settings.s3_kb_documents_prefix}/")
+    assert key.startswith(f"voiceai-kb-documents/tenant_{tid.hex[-6:]}/files/")  # the company's own folder, in its own bucket
     client.put_object.assert_called_once()
     assert not list(tmp_path.rglob("*"))
     # A tenant without its own storage and no platform S3 still gets the old local-disk behaviour.

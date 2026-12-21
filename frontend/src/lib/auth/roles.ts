@@ -19,9 +19,55 @@ export function isAdmin(user: Pick<AuthUser, "role"> | null | undefined): boolea
   return !!user && user.role === "admin";
 }
 
+/** A restricted demo account (set up elsewhere, outside this app). Keeps every menu, tab and button exactly where an
+ *  Admin would see it — nothing is hidden. Only Dashboard, Agent Studio's Basic Settings tab, Telephony, Call History
+ *  and Contacts actually open; clicking anything else shows a "not available for a test account" popup instead of
+ *  navigating (see lib/auth/test-admin-gate.tsx) and stays on the current screen. */
+export function isTestAdmin(user: Pick<AuthUser, "role"> | null | undefined): boolean {
+  return !!user && user.role === "test_admin";
+}
+
+const TEST_ADMIN_PAGES: readonly PageKey[] = ["dashboard", "agent_studio", "telephony", "call_history", "contacts", "customer_support"];
+
+/** Paths with no PageKey at all — open to any signed-in person by design (pages.ts's pageForPath returns null for them,
+ *  same as the widgets demos), so they never go through testAdminAllowedKey. A test_admin account still must not use
+ *  them unless explicitly named here. */
+const TEST_ADMIN_BLOCKED_PATHS: readonly string[] = ["/usage"];
+
+/** Whether a test_admin account may actually open this page key ("dashboard") or sub-page key ("agent_studio.tools") —
+ *  inside Agent Studio only the Agents sub-page (Basic Settings) is open. This never hides anything by itself: it only
+ *  decides whether a click navigates or pops up "not available" (test-admin-gate.tsx) and whether a direct URL to it
+ *  is answered with the same message (PageGuard). */
+function testAdminAllowedKey(key: string): boolean {
+  const page = pageOfSub(key);
+  if (!TEST_ADMIN_PAGES.includes(page as PageKey)) return false;
+  if (page === "agent_studio") return key === "agent_studio" || key === "agent_studio.agents";
+  return true;
+}
+
+/** True when a test_admin account may not actually use this page or sub-page key — the caller still renders the menu
+ *  item, tab or button, but a click on it should pop up "not available" instead of acting. False for every other role. */
+export function isLockedForTestAdmin(user: Pick<AuthUser, "role"> | null | undefined, key: string | null | undefined): boolean {
+  return !!key && isTestAdmin(user) && !testAdminAllowedKey(key);
+}
+
+/** Same, for a URL path rather than a page/sub-page key — used by PageGuard (the safety net for a direct link or a typed
+ *  address, since there a click was never intercepted) and by the sidebar (to lock a path with no PageKey, like Usage,
+ *  which testAdminAllowedKey can never see since it only looks at page/sub-page keys). */
+export function isPathLockedForTestAdmin(user: Pick<AuthUser, "role"> | null | undefined, pathname: string | null | undefined): boolean {
+  if (!pathname || !isTestAdmin(user)) return false;
+  if (TEST_ADMIN_BLOCKED_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"))) return true;
+  const page = pageForPath(pathname);
+  if (page) return isLockedForTestAdmin(user, page);
+  const sub = subPageForPath(pathname);
+  return sub !== null && isLockedForTestAdmin(user, sub);
+}
+
 const RANK: Record<AccessLevel, number> = { view: 1, edit: 2 };
 
-/** What this person may do on a page ("agent_studio": the best of its sub-pages) or a sub-page ("agent_studio.tools"); null = No access. */
+/** What this person may do on a page ("agent_studio": the best of its sub-pages) or a sub-page ("agent_studio.tools"); null = No access.
+ *  test_admin is not special-cased here: that restriction is enforced by intercepting navigation (see isLockedForTestAdmin /
+ *  PageGuard), not by hiding what this says the account may do. */
 export function levelFor(user: Access | null | undefined, key: string): AccessLevel | null {
   if (!user) return null;
   const access = user.access;
@@ -71,6 +117,11 @@ export function settingsOpen(user: Access | null | undefined): boolean {
   return Object.keys(user.companyAccess).some((key) => key.startsWith("settings."));
 }
 
+/** The Audit Logs screen (Account section, after Settings). */
+export function isAuditLogsPath(pathname: string | null | undefined): boolean {
+  return !!pathname && (pathname === "/audit-logs" || pathname.startsWith("/audit-logs/"));
+}
+
 /** Can this person open this page (at least one of its sub-pages). */
 export function canOpenPage(user: Access | null | undefined, page: PageKey): boolean {
   if (!user) return false;
@@ -78,9 +129,12 @@ export function canOpenPage(user: Access | null | undefined, page: PageKey): boo
   return levelFor(user, page) !== null;
 }
 
-/** Can this person use the tenant app at all: at least one sub-page open (an Admin only if the company has pages). */
+/** Can this person use the tenant app at all: at least one sub-page open (an Admin only if the company has pages). A
+ *  test_admin account always can — its five pages are fixed by the role, not by whatever access record (if any) the
+ *  backend has on file for this particular account. */
 export function canUseApp(user: Access | null | undefined): boolean {
   if (!user) return false;
+  if (isTestAdmin(user)) return true;
   if (user.access !== undefined) return Object.keys(user.access).length > 0;
   if (isAdmin(user)) return true; // an older backend
   return (user.pages ?? []).length > 0;
@@ -90,7 +144,11 @@ export function canUseApp(user: Access | null | undefined): boolean {
  *  on). A path that belongs to no sub-page (the widgets demos) is open to anyone who can use the app. */
 export function canOpenPath(user: Access | null | undefined, pathname: string | null | undefined): boolean {
   if (!user) return false;
-  if (pageForPath(pathname) === "settings") return settingsOpen(user);
+  // Audit Logs is the company's own security record: an Admin only (the server refuses everyone else), and not a page the platform
+  // switches per company, so it has no sub-page key.
+  if (isAuditLogsPath(pathname)) return isAdmin(user) && canUseApp(user);
+  const page = pageForPath(pathname);
+  if (page === "settings") return settingsOpen(user);
   if (!canUseApp(user)) return false;
   const sub = subPageForPath(pathname);
   return sub === null || canOpenSub(user, sub);

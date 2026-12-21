@@ -49,29 +49,6 @@ export const organizations: Organization[] = [
   { id: "org-c5", name: "Client Pending — FMCG Brand", logoUrl: null, registrationNo: "", gstin: "", pan: "", registeredAddress: "", industryType: null, timezone: "Asia/Kolkata", region: "India — DPDP", status: "onboarding", createdAt: "2026-08-01" },
 ];
 
-export interface ActiveSession {
-  id: string;
-  device: string;
-  location: string;
-  lastActive: string;
-  isCurrent: boolean;
-}
-
-export const activeSessions: ActiveSession[] = [
-  { id: "s1", device: "Chrome — Windows 11", location: "Kolkata, IN", lastActive: "Active now", isCurrent: true },
-  { id: "s2", device: "Safari — iPhone 15", location: "Kolkata, IN", lastActive: "2 hr ago", isCurrent: false },
-  { id: "s3", device: "Chrome — macOS", location: "Bengaluru, IN", lastActive: "1 day ago", isCurrent: false },
-];
-
-export const securityConfig = {
-  mfaRequired: true,
-  ssoEnabled: false,
-  ssoProvider: "",
-  ssoMetadataUrl: "",
-  sessionTimeoutMinutes: 60,
-  ipAllowlist: ["203.0.113.4/32", "198.51.100.0/24"] as string[],
-};
-
 export const dataComplianceConfig = {
   recordingRetentionDays: 90,
   defaultConsentLanguage: "English (India)",
@@ -123,59 +100,3 @@ export const tabGroupOptions = [
 ];
 
 export const dateFormatOptions = ["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"];
-
-export type ConnectorType = "CRM" | "Omnichannel" | "Secondary Carrier" | "MCP";
-
-export interface ConnectorSummary {
-  name: string;
-  type: ConnectorType;
-  status: "connected" | "degraded" | "disconnected";
-  lastChecked: string;
-  manageHref: string;
-}
-
-export const connectorsSummary: ConnectorSummary[] = [
-  { name: "HubSpot CRM", type: "CRM", status: "connected", lastChecked: "3 min ago", manageHref: "/integrations" },
-  { name: "Salesforce", type: "CRM", status: "disconnected", lastChecked: "2 days ago", manageHref: "/integrations" },
-  { name: "WhatsApp Business", type: "Omnichannel", status: "connected", lastChecked: "1 min ago", manageHref: "/integrations" },
-  { name: "Email Channel", type: "Omnichannel", status: "connected", lastChecked: "5 min ago", manageHref: "/integrations" },
-  { name: "Secondary SIP Carrier — Airtel", type: "Secondary Carrier", status: "connected", lastChecked: "8 min ago", manageHref: "/telephony/phone-numbers" },
-  { name: "Knowledge Base MCP", type: "MCP", status: "connected", lastChecked: "2 min ago", manageHref: "/developers/mcp" },
-  { name: "CRM Sync MCP", type: "MCP", status: "degraded", lastChecked: "14 min ago", manageHref: "/developers/mcp" },
-];
-
-export const billingUsageStrip = {
-  totalMinutes: "28,410",
-  estimatedCost: "$4,286.90",
-  daysLeftInPeriod: 12,
-};
-
-export interface BillingUsageRow {
-  provider: string;
-  metric: "Minutes" | "Characters" | "Tokens";
-  usage: string;
-  estimatedCost: string;
-}
-
-export const billingUsageByProvider: BillingUsageRow[] = [
-  { provider: "Vobiz (Telephony)", metric: "Minutes", usage: "28,410", estimatedCost: "$1,704.60" },
-  { provider: "Sarvam (STT)", metric: "Minutes", usage: "26,980", estimatedCost: "$647.52" },
-  { provider: "ElevenLabs (TTS)", metric: "Characters", usage: "4,820,000", estimatedCost: "$1,205.00" },
-  { provider: "Gemini 2.5 Flash (LLM)", metric: "Tokens", usage: "18,240,000", estimatedCost: "$620.16" },
-  { provider: "GPT-4.1-mini (LLM fallback)", metric: "Tokens", usage: "1,120,000", estimatedCost: "$109.62" },
-];
-
-export interface Invoice {
-  id: string;
-  period: string;
-  amount: string;
-  status: "paid" | "due";
-  pdfUrl: string;
-}
-
-export const invoices: Invoice[] = [
-  { id: "inv-2026-07", period: "Jul 2026", amount: "$4,102.30", status: "paid", pdfUrl: "#" },
-  { id: "inv-2026-06", period: "Jun 2026", amount: "$3,884.15", status: "paid", pdfUrl: "#" },
-  { id: "inv-2026-05", period: "May 2026", amount: "$3,512.80", status: "paid", pdfUrl: "#" },
-  { id: "inv-2026-08", period: "Aug 2026 (in progress)", amount: "$4,286.90", status: "due", pdfUrl: "#" },
-];

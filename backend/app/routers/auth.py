@@ -6,7 +6,9 @@ and its first account, an Admin; nobody can log in until the Super Admin sets th
 is added by that Admin (POST /api/users, app/routers/users.py) as a User with no pages until the Admin gives them some.
 The tenant-aware helpers for the rest of the API (`get_context`, `require_page`, ...) are in app/services/tenancy.py."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+import logging
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -29,15 +31,35 @@ from app.schemas.auth import (
     UserOut,
     user_out,
 )
+from app.services import audit
 from app.services import auth as auth_service
 from app.services import consent as consent_service
 from app.services import email_service
-from app.services import login_limits, signup_limits
+from app.services import login_limits, signup_limits, tenant_folders
 from app.services import access as access_service
 from app.services.auth import AuthError, ConsentRequired, SignupConflict, TenantNotActive, get_current_user, get_current_user_even_if_blocked
 from app.services.consent import ConsentNotAllowed, ConsentStorageMissing
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+logger = logging.getLogger("auth")
+
+
+def _audit_login_refusal(db: Session, action: str, outcome: str, reason: str, tenant_text: str | None, email: str) -> None:
+    """One audit row for a sign-in that did not succeed. It goes in the company's own log only when the email really is an account of
+    the company that was typed (a person attacking a real account); anything else goes to the log with no company. The attempted email
+    and company name are kept in `details` (a security record, DPDP: needed to see a guessing attack). Never raises."""
+    tenant_id = None
+    try:
+        found = auth_service.resolve_tenant(db, tenant_text)
+        account = auth_service.get_user_by_email(db, email)
+        if found is not None and account is not None and account.tenant_id == found.id:
+            tenant_id = found.id
+    except Exception:
+        logger.exception("AUDIT_LOGIN_LOOKUP_FAILED")
+    audit.record_separately(
+        action, tenant_id=tenant_id, outcome=outcome, reason=reason,
+        details={"email": email[:320], "company": (tenant_text or "")[:120]},
+    )
 
 
 def _user(db: Session, user: User) -> UserOut:
@@ -76,7 +98,7 @@ def _client_ip(request: Request) -> str:
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=201)
-def register(body: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+def register(body: RegisterRequest, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)):
     """Company sign-up. Creates the tenant as `onboarding` ("on verification") and its first Admin, who has no password
     yet — a separate application (the Super Admin) activates the tenant and delivers that password, outside this
     codebase. Issues no tokens. The welcome email sent below is unrelated to that password delivery."""
@@ -89,6 +111,10 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
         tenant, admin = auth_service.register_company(
             db, company_name=body.company_name, name=body.name, email=body.email, gstin=body.gstin
         )
+        audit.record(
+            db, "tenant.signed_up", tenant_id=tenant.id, user=admin, entity_type="company", entity_id=tenant.id,
+            details={"companyName": tenant.name, "status": tenant.status},
+        )
         db.commit()
     except SignupConflict as e:
         db.rollback()
@@ -99,6 +125,9 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
     except IntegrityError:  # two sign-ups with the same name or email at the same moment
         db.rollback()
         raise HTTPException(status_code=409, detail="This company name, email or GSTIN is already registered.")
+    # Best-effort too: the tenant's ticket attachment folders in S3. The reconciler task would create them within minutes anyway.
+    # Run after the response is sent, so a slow S3 never delays sign-up.
+    background.add_task(tenant_folders.ensure_for_tenant, tenant.id)
     # Best-effort, same reasoning as create_member's new-account email: the tenant is already committed, a
     # flaky email provider must not undo it.
     email_service.send_admin_welcome_email(to_email=admin.email, to_name=admin.name, company_name=tenant.name)
@@ -115,9 +144,11 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
     try:
         user = auth_service.authenticate_password(db, body.email, body.password, body.tenant)
     except (TenantNotActive, ConsentRequired) as e:  # right credentials, but the company cannot be used yet: say why
+        _audit_login_refusal(db, "auth.login_refused", "refused", "tenant_not_active" if isinstance(e, TenantNotActive) else "consent_required", body.tenant, email)
         raise HTTPException(status_code=403, detail=str(e))
     except AuthError as e:
         login_limits.record_failure(email, ip)
+        _audit_login_refusal(db, "auth.login_failed", "failure", "invalid_credentials", body.tenant, email)
         raise HTTPException(status_code=401, detail=str(e))
     login_limits.record_success(email)
     # An Admin logging in for the first time keeps last_login_at NULL (left for requires_password_change to
@@ -125,6 +156,7 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
     if not auth_service.requires_password_change(user):
         user.last_login_at = auth_service.utcnow()
     pair = auth_service.issue_tokens(db, user, request=request)
+    audit.record(db, "auth.login", user=user, entity_type="user", entity_id=user.id)
     db.commit()
     return _response(db, user, pair)
 
@@ -143,7 +175,9 @@ def refresh(body: RefreshRequest, request: Request, db: Session = Depends(get_db
 
 @router.post("/logout", status_code=204)
 def logout(body: RefreshRequest, db: Session = Depends(get_db)):
-    auth_service.revoke_refresh_token(db, body.refresh_token)
+    owner = auth_service.revoke_refresh_token(db, body.refresh_token)
+    if owner is not None:
+        audit.record(db, "auth.logout", user=owner, entity_type="user", entity_id=owner.id)
     db.commit()
     return Response(status_code=204)
 
@@ -172,11 +206,13 @@ def change_password(body: ChangePasswordRequest, request: Request, user: User = 
         auth_service.check_password_strength(body.new_password)
     except AuthError as e:
         raise HTTPException(status_code=422, detail=str(e))
+    auth_service.sync_firebase_password(db, user, body.current_password, body.new_password)
     user.password_hash = auth_service.hash_password(body.new_password)
     if user.last_login_at is None:  # closes a first-time Admin's forced password-change gate (see requires_password_change)
         user.last_login_at = auth_service.utcnow()
     auth_service.revoke_all_for_user(db, user.id)
     pair = auth_service.issue_tokens(db, user, request=request)
+    audit.record(db, "auth.password_changed", user=user, entity_type="user", entity_id=user.id, details={"otherSessionsSignedOut": True})
     db.commit()
     return _response(db, user, pair)
 
@@ -198,6 +234,7 @@ def forgot_password(body: ForgotPasswordRequest, request: Request, db: Session =
         user = auth_service.get_user_by_email(db, body.email)
         if user is not None and user.is_active and user.password_hash is not None and user.role == auth_service.ROLE_ADMIN:
             token = auth_service.create_password_reset_token(db, user)
+            audit.record(db, "auth.password_reset_requested", user=user, entity_type="user", entity_id=user.id)
             db.commit()
             email_service.send_password_reset_email(to_email=user.email, to_name=user.name, token=token)
     return {"message": FORGOT_PASSWORD_GENERIC_MESSAGE}
@@ -222,6 +259,7 @@ def reset_password(body: ResetPasswordRequest, request: Request, db: Session = D
         user.last_login_at = auth_service.utcnow()
     auth_service.revoke_all_for_user(db, user.id)
     pair = auth_service.issue_tokens(db, user, request=request)
+    audit.record(db, "auth.password_reset", user=user, entity_type="user", entity_id=user.id, details={"otherSessionsSignedOut": True})
     db.commit()
     return _response(db, user, pair)
 
@@ -248,6 +286,10 @@ def accept_consent(body: ConsentRequest, request: Request, user: User = Depends(
         raise HTTPException(status_code=403, detail="Only an Admin can accept the agreement for the organisation.")
     except ConsentStorageMissing:
         raise HTTPException(status_code=503, detail=CONSENT_STORAGE_MISSING)
+    audit.record(
+        db, "consent.accepted", user=user, entity_type="agreement", entity_id=user.tenant_id,
+        details={"organisationName": organisation, "designation": designation, "version": consent_service.CONSENT_VERSION},
+    )
     db.commit()
     return _user(db, user)
 
@@ -257,10 +299,12 @@ def withdraw_consent(request: Request, user: User = Depends(get_current_user), d
     """Withdraws the agreement (an Admin only). The app asks the Admin for it again at the next sign-in (the frontend signs them
     out), and the company's Users are not allowed in until an Admin accepts again."""
     try:
-        consent_service.withdraw(db, user, request)
+        withdrew = consent_service.withdraw(db, user, request)
     except ConsentNotAllowed:
         raise HTTPException(status_code=403, detail="Only an Admin can withdraw the agreement for the organisation.")
     except ConsentStorageMissing:
         raise HTTPException(status_code=503, detail=CONSENT_STORAGE_MISSING)
+    if withdrew:
+        audit.record(db, "consent.withdrawn", user=user, entity_type="agreement", entity_id=user.tenant_id)
     db.commit()
     return _user(db, user)

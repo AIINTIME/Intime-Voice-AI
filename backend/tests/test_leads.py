@@ -436,6 +436,21 @@ def test_there_is_one_migration_head_and_it_follows_the_do_not_call_one():
     from alembic.script import ScriptDirectory
 
     scripts = ScriptDirectory.from_config(Config(str(Path(__file__).resolve().parents[1] / "alembic.ini")))
-    assert scripts.get_heads() == ["a1b7d3f9c024"]  # tools soft delete, the chain's current tip
+    assert scripts.get_heads() == ["q5e9a7c3b246"]  # sa_tenant_concurrent_calls (Super Admin), the chain's current tip
+    assert scripts.get_revision("q5e9a7c3b246").down_revision == "p4d8f6b2a135"  # phone_numbers.provider_id
+    assert scripts.get_revision("p4d8f6b2a135").down_revision == "o3c7e5a9f024"  # phone_number_purchase_details
+    assert scripts.get_revision("o3c7e5a9f024").down_revision == "m3d9f5b1c068"  # sa_audit_log: telephony_cred_viewed (Super Admin)
+    assert scripts.get_revision("m3d9f5b1c068").down_revision == "l2c8e4a0f957"  # sa_telephony_providers.concurrent_calls (Super Admin)
+    assert scripts.get_revision("l2c8e4a0f957").down_revision == "n2b6d4f8a913"  # sa_telephony_providers
+    assert scripts.get_revision("n2b6d4f8a913").down_revision == "k5a9c1e3b748"  # calls partial index for the data retention job
+    assert scripts.get_revision("k5a9c1e3b748").down_revision == "k1f7b3c5d924"  # users.role test_admin (Super Admin), on sa_tenant_data_retention
+    assert scripts.get_revision("h8c4e0f2d691").down_revision == "a8d2f6c4e193"  # calls.recording_storage on phone_numbers.deleted_at
+    assert scripts.get_revision("a8d2f6c4e193").down_revision == "f3c6b8a1d947"  # a deleted contact keeps its call/scheduled-call history
+    assert scripts.get_revision("f3c6b8a1d947").down_revision == "e2a7c4f9b315"  # recycle_bin_settings
+    assert scripts.get_revision("e2a7c4f9b315").down_revision == "g7b3d9e1c580"  # agent config limits widened (50 agents, 50 versions defaults)
+    assert scripts.get_revision("g7b3d9e1c580").down_revision == "f6a2c8d0b479"  # an agent deleted for good keeps its history
+    assert scripts.get_revision("f6a2c8d0b479").down_revision == "e5f1b7d4a368"  # the storage choice on consents
+    assert scripts.get_revision("e5f1b7d4a368").down_revision == "d4e0a6c3f257"  # application audit log
+    assert scripts.get_revision("d4e0a6c3f257").down_revision == "c3d9f5b2e146"  # consents retention proof
     assert scripts.get_revision("a1b7d3f9c024").down_revision == "e4c9a7b1d205"
     assert scripts.get_revision("e4c9a7b1d205").down_revision == "k3f8a2c9d716"

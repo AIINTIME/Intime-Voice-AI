@@ -12,6 +12,7 @@ import pytest
 
 pytest.importorskip("livekit.agents", reason="requires livekit-agents + plugins")
 from app.livekit import expressive as ex
+from llm_helpers import SP
 
 agent_session = pytest.importorskip("app.livekit.agent_session", reason="requires livekit-agents + plugins")
 provider_mapping = pytest.importorskip("app.livekit.provider_mapping", reason="requires livekit-agents + plugins")
@@ -185,7 +186,7 @@ def test_recorder_cleans_assistant_text_only():
 def test_inworld_tts2_leaf_uses_its_pinned_model_and_never_passes_temperature():
     with patch.object(provider_mapping.inworld, "TTS") as tts:
         provider_mapping._build_tts_leaf(
-            "inworld-tts-2", "Ashley", provider_mapping._TTSTuning(speaking_rate=1.1, temperature=0.9, language="hi")
+            SP("tts", "inworld-tts-2"), "Ashley", provider_mapping._TTSTuning(speaking_rate=1.1, temperature=0.9, language="hi")
         )
     kwargs = tts.call_args.kwargs
     assert kwargs["model"] == "inworld-tts-2" and kwargs["voice"] == "Ashley"
@@ -194,19 +195,19 @@ def test_inworld_tts2_leaf_uses_its_pinned_model_and_never_passes_temperature():
 
 def test_inworld_tts1_still_uses_1_5_max_with_temperature():
     with patch.object(provider_mapping.inworld, "TTS") as tts:
-        provider_mapping._build_tts_leaf("inworld-tts-1", "Ashley", provider_mapping._TTSTuning(temperature=0.9))
+        provider_mapping._build_tts_leaf(SP("tts", "inworld-tts-1"), "Ashley", provider_mapping._TTSTuning(temperature=0.9))
     assert tts.call_args.kwargs["model"] == "inworld-tts-1.5-max" and tts.call_args.kwargs["temperature"] == 0.9
 
 
 def test_steering_note_reaches_only_the_openai_mini_voice():
     with patch.object(provider_mapping.openai, "TTS") as tts:
-        provider_mapping._build_tts_leaf("openai-gpt-4o-mini-tts", "ash", provider_mapping._TTSTuning(instructions="warm"))
+        provider_mapping._build_tts_leaf(SP("tts", "openai-gpt-4o-mini-tts"), "ash", provider_mapping._TTSTuning(instructions="warm"))
         assert tts.call_args.kwargs["instructions"] == "warm"
-        provider_mapping._build_tts_leaf("openai-tts", "ash", provider_mapping._TTSTuning(instructions="warm"))
+        provider_mapping._build_tts_leaf(SP("tts", "openai-tts"), "ash", provider_mapping._TTSTuning(instructions="warm"))
         assert "instructions" not in tts.call_args.kwargs
-        provider_mapping._build_tts_leaf("openai-tts-hd", "ash", provider_mapping._TTSTuning(instructions="warm"))
+        provider_mapping._build_tts_leaf(SP("tts", "openai-tts-hd"), "ash", provider_mapping._TTSTuning(instructions="warm"))
         assert "instructions" not in tts.call_args.kwargs
-        provider_mapping._build_tts_leaf("openai-gpt-4o-mini-tts", "ash", provider_mapping._TTSTuning())
+        provider_mapping._build_tts_leaf(SP("tts", "openai-gpt-4o-mini-tts"), "ash", provider_mapping._TTSTuning())
         assert "instructions" not in tts.call_args.kwargs
 
 

@@ -18,7 +18,8 @@ from app.models.call import Call
 from app.models.contact import Contact
 from app.models.regression import RegressionRun
 from app.models.scheduled_call import ScheduledCall
-from app.services import contact_pii
+from app.services import contact_pii, retention_marker
+from app.services.contact_label import contact_label
 
 MAX_PAGE = 100
 
@@ -45,12 +46,12 @@ def call_summary(call: Call, agent: Agent | None, contact: Contact | None) -> di
         "agentId": str(agent.id) if agent else None,
         "agentName": agent.name if agent else None,
         "contactId": str(contact.id) if contact else None,
-        "contactName": contact_pii.plain_name(contact) if contact else call.ad_hoc_caller_name,
+        "contactName": contact_label(contact, contact_pii.plain_name(contact) if contact else None, call.ad_hoc_caller_name, call.ad_hoc_caller_phone),
         "contactPhone": contact_pii.plain_phone(contact) if contact else call.ad_hoc_caller_phone,
         "breachTags": list(call.breach_tags or []),
-        "extractedData": call.extracted_data,
-        "hasRecording": call.recording_url is not None,
-        "hasTranscript": call.transcript is not None,
+        "extractedData": retention_marker.visible(call.extracted_data),
+        "hasRecording": retention_marker.has_recording(call.recording_url),
+        "hasTranscript": call.transcript is not None and not retention_marker.is_marker(call.transcript),
     }
 
 
@@ -101,13 +102,13 @@ def get_call(db: Session, call_id: uuid.UUID, *, include_transcript: bool = True
         return None
     call, agent, contact = row
     out = call_summary(call, agent, contact)
-    out["evaluation"] = call.evaluation_result
+    out["evaluation"] = retention_marker.visible(call.evaluation_result)
     if include_transcript:
-        out["transcript"] = call.transcript
-    if include_recording and call.recording_url:
+        out["transcript"] = retention_marker.visible_transcript(call.transcript)
+    if include_recording and retention_marker.has_recording(call.recording_url):
         from app.services.s3_storage import presigned_recording_url
 
-        out["recordingUrl"] = presigned_recording_url(call.recording_url)  # short-lived presigned link, or None
+        out["recordingUrl"] = presigned_recording_url(call.recording_url, storage=call.recording_storage, tenant_id=call.tenant_id)  # short-lived presigned link, or None
     return out
 
 

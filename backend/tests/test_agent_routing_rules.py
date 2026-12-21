@@ -38,7 +38,7 @@ def _rule(**kw):
 
 
 def _phone(**kw):
-    defaults = dict(id=uuid.uuid4(), number="+15551234567", label="Test", enabled=True)
+    defaults = dict(id=uuid.uuid4(), number="+15551234567", label="Test", enabled=True, deleted_at=None)
     defaults.update(kw)
     phone = MagicMock()
     for k, v in defaults.items():

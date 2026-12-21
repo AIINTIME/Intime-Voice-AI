@@ -34,7 +34,8 @@ from app.models.call import Call
 from app.models.contact import Contact
 from app.models.integration import Integration
 from app.models.integration_delivery import IntegrationDelivery
-from app.services import contact_pii
+from app.services import contact_pii, retention_marker
+from app.services.contact_label import contact_label
 from app.services.webhook_security import WebhookUrlError, validate_webhook_url
 
 logger = logging.getLogger("integration_events")
@@ -112,8 +113,8 @@ def build_call_data(db: Session, call: Call, *, include_transcript: bool, previo
             "endedAt": _iso(call.ended_at),
             "durationSec": call.duration_sec,
             "breachTags": list(call.breach_tags or []),
-            "hasRecording": bool(call.recording_url),
-            "callerName": contact_pii.plain_name(contact) if contact else call.ad_hoc_caller_name,
+            "hasRecording": retention_marker.has_recording(call.recording_url),
+            "callerName": contact_label(contact, contact_pii.plain_name(contact) if contact else None, call.ad_hoc_caller_name, call.ad_hoc_caller_phone),
             "callerPhone": contact_pii.plain_phone(contact) if contact else call.ad_hoc_caller_phone,
         },
         "agent": {"id": str(agent.id), "name": agent.name} if agent else None,
@@ -130,8 +131,8 @@ def build_call_data(db: Session, call: Call, *, include_transcript: bool, previo
             if contact
             else None
         ),
-        "extractedData": call.extracted_data,
-        "evaluation": call.evaluation_result,
+        "extractedData": retention_marker.visible(call.extracted_data),
+        "evaluation": retention_marker.visible(call.evaluation_result),
     }
     campaign_id = getattr(call, "campaign_id", None)
     if campaign_id:
@@ -143,7 +144,7 @@ def build_call_data(db: Session, call: Call, *, include_transcript: bool, previo
     if previous_disposition is not None:
         data["previousDisposition"] = previous_disposition
     if include_transcript:
-        data["transcript"] = call.transcript
+        data["transcript"] = retention_marker.visible_transcript(call.transcript)
     return data
 
 
@@ -415,10 +416,10 @@ def _prepare(delivery_id: uuid.UUID) -> dict | None:
         envelope = dict(delivery.payload)
         if integration.include_recording and delivery.call_id:
             call = db.get(Call, delivery.call_id)
-            if call and call.recording_url:
+            if call and retention_marker.has_recording(call.recording_url):
                 from app.services.s3_storage import presigned_recording_url
 
-                url = presigned_recording_url(call.recording_url)
+                url = presigned_recording_url(call.recording_url, storage=call.recording_storage, tenant_id=call.tenant_id)
                 if url:
                     envelope["data"] = {**envelope["data"], "recordingUrl": url}
         if integration.kind != "webhook":

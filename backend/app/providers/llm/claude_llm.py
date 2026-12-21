@@ -6,12 +6,14 @@ from app.providers.llm.base import ChatMessage, LLMProvider
 
 
 class ClaudeLLM(LLMProvider):
-    def __init__(self, provider_id: str, label: str, model: str, api_key: str):
+    def __init__(self, provider_id: str, label: str, model: str, api_key: str, base_url: str | None = None):
+        """base_url lets this adapter serve any vendor that speaks the Anthropic protocol at a URL of its own (DeepSeek's /anthropic
+        endpoint). None keeps the SDK's own default, so real Anthropic calls are unchanged."""
         self.id = provider_id
         self.label = label
         self._model = model
-        self._client = Anthropic(api_key=api_key)
-        self._async_client = AsyncAnthropic(api_key=api_key)
+        self._client = Anthropic(api_key=api_key, base_url=base_url)
+        self._async_client = AsyncAnthropic(api_key=api_key, base_url=base_url)
 
     def generate_reply(
         self,

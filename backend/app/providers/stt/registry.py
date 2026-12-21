@@ -1,15 +1,8 @@
+# This module only keeps the old fixed catalog (GET /api/providers) and the list of version codes this application has code for.
+# It builds no client and reads no key for a call: STT and TTS clients are built from the Super Admin's registry
+# (app/services/speech_resolver.py, app/services/speech_text.py, app/livekit/provider_mapping.py).
+
 from app.config import settings
-from app.providers.errors import ProviderNotConfigured, ProviderUnknown
-from app.providers.stt.base import STTProvider
-from app.providers.stt.cartesia_stt import CartesiaSTT
-from app.providers.stt.deepgram_stt import DeepgramSTT
-from app.providers.stt.elevenlabs_stt import ElevenLabsSTT
-from app.providers.stt.google_stt import GoogleSTT
-from app.providers.stt.inworld_stt import InworldSTT
-from app.providers.stt.openai_stt import OpenAISTT
-from app.providers.stt.sarvam_stt import SarvamSTT
-from app.providers.stt.smallest_stt import SmallestSTT
-from app.providers.stt.soniox_stt import SonioxSTT
 
 _HAS_ADAPTER = {
     "sarvam-saaras-v3",
@@ -74,51 +67,6 @@ for _pid, _meta in CATALOG.items():
     _meta["streaming"] = _pid in _SUPPORTS_STREAMING
     _meta["livekit_compatible"] = _pid not in _LIVEKIT_UNSUPPORTED
 
-_instances: dict[str, STTProvider] = {}
-
 
 def list_providers() -> list[dict]:
     return [{"id": pid, **meta} for pid, meta in CATALOG.items()]
-
-
-def get_stt_provider(provider_id: str) -> STTProvider:
-    if provider_id not in CATALOG:
-        raise ProviderUnknown(provider_id)
-    if not CATALOG[provider_id]["configured"]:
-        raise ProviderNotConfigured(provider_id)
-
-    if provider_id in _instances:
-        return _instances[provider_id]
-
-    label = CATALOG[provider_id]["label"]
-    if provider_id == "sarvam-saaras-v3":
-        instance: STTProvider = SarvamSTT(provider_id, label, "saaras:v3", settings.sarvam_api_key)  # type: ignore[arg-type]
-    elif provider_id == "openai-gpt-4o-transcribe":
-        instance = OpenAISTT(provider_id, label, "gpt-4o-transcribe", settings.openai_api_key)  # type: ignore[arg-type]
-    elif provider_id == "openai-mini-transcribe":
-        instance = OpenAISTT(provider_id, label, "gpt-4o-mini-transcribe", settings.openai_api_key)  # type: ignore[arg-type]
-    elif provider_id == "openai-gpt-transcribe":
-        instance = OpenAISTT(provider_id, label, "gpt-transcribe", settings.openai_api_key)  # type: ignore[arg-type]
-    elif provider_id == "openai-whisper-1":
-        instance = OpenAISTT(provider_id, label, "whisper-1", settings.openai_api_key)  # type: ignore[arg-type]
-    elif provider_id == "google-stt":
-        instance = GoogleSTT(provider_id, label, settings.google_stt_api_key)  # type: ignore[arg-type]
-    elif provider_id == "inworld-stt-1":
-        instance = InworldSTT(provider_id, label, settings.inworld_api_key)  # type: ignore[arg-type]
-    elif provider_id == "deepgram-nova-3":
-        instance = DeepgramSTT(provider_id, label, "nova-3", settings.deepgram_api_key)  # type: ignore[arg-type]
-    elif provider_id == "cartesia-ink-whisper":
-        instance = CartesiaSTT(provider_id, label, "ink-whisper", settings.cartesia_api_key)  # type: ignore[arg-type]
-    elif provider_id == "cartesia-ink-2":
-        instance = CartesiaSTT(provider_id, label, "ink-2", settings.cartesia_api_key)  # type: ignore[arg-type]
-    elif provider_id == "elevenlabs-scribe":
-        instance = ElevenLabsSTT(provider_id, label, settings.elevenlabs_api_key)  # type: ignore[arg-type]
-    elif provider_id == "smallest-pulse":
-        instance = SmallestSTT(provider_id, label, "pulse", settings.smallest_api_key)  # type: ignore[arg-type]
-    elif provider_id == "soniox-realtime":
-        instance = SonioxSTT(provider_id, label, settings.soniox_api_key)  # type: ignore[arg-type]
-    else:
-        raise ProviderNotConfigured(provider_id)
-
-    _instances[provider_id] = instance
-    return instance

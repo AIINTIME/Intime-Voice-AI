@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.models.agent import Agent
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
-from app.providers.llm.registry import get_llm_provider
+from app.services.llm_text import get_llm_provider
 from app.services import agent_versions
 from app.services.test_reply import generate_test_reply
 
@@ -89,7 +89,7 @@ def judge_reply(effective_agent: Agent, caller_input: str, expected_outcome: str
         if not provider_id:
             continue
         try:
-            provider = get_llm_provider(provider_id)
+            provider = get_llm_provider(effective_agent.tenant_id, provider_id)
             raw = provider.generate_reply(
                 system_prompt=system_prompt,
                 messages=[{"role": "user", "content": user_content}],

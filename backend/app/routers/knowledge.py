@@ -18,11 +18,13 @@ from app.schemas.knowledge import (
     CollectionListResponse,
     CollectionOut,
     DocumentOut,
+    KbLimitsOut,
     RetrievalRequest,
     RetrievalResponse,
     RetrievedChunkOut,
 )
-from app.services import storage, vector_store
+from app.schemas.tenant_storage import StorageStatusOut
+from app.services import audit, kb_limits, kb_restore, recycle_bin, retention, storage, storage_choice, tenant_folder, tenant_storage, vector_store
 from app.services.chunking import chunk_text
 from app.services.kb_retrieval import search_collection
 from app.services.tenancy import Context, get_context, get_scoped, require_access, require_item, scope, stamp_new
@@ -105,10 +107,14 @@ def list_collections(
 
 @router.post("/collections", response_model=CollectionOut, status_code=201, dependencies=[Depends(require_item(ACTION_NEW_COLLECTION))])
 def create_collection(payload: CollectionCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    kb_limits.require_enabled(db, ctx.tenant_id)  # no permission to set up a Knowledge Base: no new collection
     collection = stamp_new(ctx, KnowledgeBase(name=payload.name, client=payload.client))
     db.add(collection)
+    db.flush()
+    audit.record(db, "knowledge.created", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection.id, details={"name": collection.name})
     db.commit()
     db.refresh(collection)
+    kb_restore.write_tag(ctx.tenant_id, collection)  # own accounts only: the name is also kept in the company's own bucket
     return _to_collection_out(db, collection)
 
 
@@ -133,13 +139,27 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), c
     """Moves the collection to the recycle bin (`deleted_at`) — not a real row delete. Its documents,
     agent attachments and Pinecone vectors are all left exactly as they are, so `restore_collection`
     below can bring it back whole. It drops out of `list_collections`' default list and out of a live
-    call's retrieval (prompt_context.get_agent_kb_collection_ids) the moment this commits."""
+    call's retrieval (prompt_context.get_agent_kb_collection_ids) the moment this commits.
+
+    Unless the company has turned the Knowledge Base recycle bin off (Settings > Recycle Bin): then this immediately
+    follows with the same purge `purge_collection` does, in one request."""
     collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
     if not collection or collection.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Collection not found")
 
+    # Read before any mutation: on a missing-table rollback (see app/services/recycle_bin.py) there is nothing yet
+    # in this transaction to lose.
+    skip_bin = not recycle_bin.enabled(db, ctx.tenant_id, recycle_bin.KIND_KB)
     collection.deleted_at = datetime.now(timezone.utc)
+    audit.record(db, "knowledge.deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection.id, details={"name": collection.name, "to": "recycle_bin"})
+    if skip_bin:
+        collection_key = collection.id
+        _purge_collection(db, ctx, collection)
+        db.commit()
+        kb_restore.remove_tag(ctx.tenant_id, collection_key)
+        return None
     db.commit()
+    kb_restore.write_tag(ctx.tenant_id, collection)
     return None
 
 
@@ -157,9 +177,31 @@ def restore_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), 
         raise HTTPException(status_code=404, detail="Collection not found in the recycle bin")
 
     collection.deleted_at = None
+    audit.record(db, "knowledge.restored", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection.id, details={"name": collection.name})
     db.commit()
     db.refresh(collection)
+    kb_restore.write_tag(ctx.tenant_id, collection)
     return _to_collection_out(db, collection)
+
+
+def _purge_collection(db: Session, ctx: Context, collection: KnowledgeBase) -> None:
+    """Shared by the recycle bin's own purge button and, when the company's Knowledge Base recycle bin is off, by
+    delete_collection itself. Caller commits (and, on success, removes the kb_restore tag).
+
+    What happens to the data follows the company's Knowledge base retention box (Settings > Personalization,
+    app/services/retention.py), read at this moment. On: the row, its documents and its Pinecone vectors are kept (`purged_at`), so the
+    Super Admin application can restore it. Off: all of it is deleted for real (row, documents, vectors, stored files)."""
+    kept = retention.keep_after_purge(db, ctx.tenant_id, retention.KIND_KB)
+    name, collection_key = collection.name, collection.id
+    if kept:
+        collection.purged_at = datetime.now(timezone.utc)
+    else:
+        try:
+            retention.delete_knowledge_base_for_good(db, collection, ctx.tenant_id)
+        except retention.RetentionDeleteFailed as exc:
+            db.rollback()
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+    audit.record(db, "knowledge.purged", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection_key, details={"name": name, "keptForSuperAdmin": kept, "destroyed": not kept})
 
 
 @router.delete(
@@ -168,17 +210,48 @@ def restore_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), 
     dependencies=[Depends(require_item(ACTION_DELETE_COLLECTION))],
 )
 def purge_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
-    """Deletes the collection from the recycle bin — the second, final layer of soft delete. The row,
-    its documents and its Pinecone vectors are still kept (nothing here touches them): a future Super
-    Admin screen is meant to be able to restore this for the user, which is out of scope here. From
-    this tenant's own side it is simply gone — it cannot list it, restore it or see it again."""
+    """Deletes the collection from the recycle bin — the second, final layer. From this tenant's own side it is simply gone: it cannot
+    list it, restore it or see it again."""
     collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
     if not collection or collection.deleted_at is None or collection.purged_at is not None:
         raise HTTPException(status_code=404, detail="Collection not found in the recycle bin")
 
-    collection.purged_at = datetime.now(timezone.utc)
+    collection_key = collection.id
+    _purge_collection(db, ctx, collection)
     db.commit()
+    kb_restore.remove_tag(ctx.tenant_id, collection_key)  # gone from the company's view: its name tag goes too (own accounts only)
     return None
+
+
+STORAGE_NOT_CHOSEN = {
+    "code": "storage_not_chosen",
+    "message": "Choose where your files are stored first: open Settings > Database Setup and pick Hi & Hello Managed Services or your own AWS and Pinecone.",
+}
+
+
+@router.get("/limits", response_model=KbLimitsOut)
+def knowledge_limits(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """What the platform allows this company (any person with this page may ask): whether a Knowledge Base may be set up, the largest
+    file, the most documents in total and how many are used. `enforced` is false on a database that has no limits table yet."""
+    limits = kb_limits.get_limits(db, ctx.tenant_id)
+    return KbLimitsOut(
+        enabled=limits.enabled,
+        enforced=limits.enforced,
+        max_file_size_mb=limits.max_file_mb,
+        max_number_of_files=limits.max_files,
+        files_used=kb_limits.count_files(db, ctx.tenant_id),
+    )
+
+
+@router.get("/storage-status", response_model=StorageStatusOut)
+def storage_status(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Has the organisation chosen where its Knowledge Base files and search data live? Any person with this page may ask (the
+    Admin-only Database Setup route holds the details). While not chosen, an upload is refused."""
+    try:
+        choice = storage_choice.get_choice(db, ctx.tenant_id)
+    except storage_choice.StorageChoiceMissing as exc:
+        raise HTTPException(status_code=503, detail="Choosing where files are stored is not available until the database update has been applied.") from exc
+    return StorageStatusOut(chosen=choice.value is not None, mode=choice.value)  # type: ignore[arg-type]
 
 
 @router.post("/collections/{collection_id}/documents", response_model=DocumentOut, status_code=201, dependencies=[Depends(require_item(ACTION_UPLOAD_DOCUMENTS))])
@@ -194,10 +267,33 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
     if not collection or collection.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Collection not found")
 
-    max_bytes = settings.kb_max_upload_mb * 1024 * 1024
+    # The platform's permission and limits for this company (table sa_kb_details, app/services/kb_limits.py): switched on, then at most
+    # `max_file_size_mb` per file and `max_number_of_files` documents in total across all its collections.
+    limits = kb_limits.require_enabled(db, ctx.tenant_id)
+    if limits.max_files is not None and kb_limits.count_files(db, ctx.tenant_id) >= limits.max_files:
+        raise HTTPException(status_code=409, detail=kb_limits.file_limit_reached(limits))  # refused before the file is even read
+
+    # No upload until the organisation has chosen where its files go. Read fresh from the database, and the cached storage settings of
+    # this process are dropped, so a choice made a moment ago on another server process can never send this file to the wrong place.
+    try:
+        chosen = storage_choice.get_choice(db, ctx.tenant_id).value
+    except storage_choice.StorageChoiceMissing as exc:
+        raise HTTPException(status_code=503, detail="Choosing where files are stored is not available until the database update has been applied.") from exc
+    if chosen is None:
+        raise HTTPException(status_code=409, detail=STORAGE_NOT_CHOSEN)
+    tenant_storage.invalidate(ctx.tenant_id)
+    if chosen != "custom":
+        # Our shared bucket: the company's folder is named by the last six characters of its id. If another company has the same six,
+        # nothing is written (their files would share a folder, and deleting one company's folder would delete the other's).
+        try:
+            tenant_folder.assert_unique(db, ctx.tenant_id)
+        except tenant_folder.TenantFolderClash as exc:
+            raise HTTPException(status_code=503, detail="Your storage folder could not be created safely. Contact Hi & Hello support.") from exc
+
+    max_bytes = limits.max_file_bytes
     data = await file.read(max_bytes + 1)  # one byte over the cap is enough to know it is too big
     if len(data) > max_bytes:
-        raise HTTPException(status_code=413, detail=f"This file is larger than the {settings.kb_max_upload_mb} MB limit.")
+        raise HTTPException(status_code=413, detail=f"This file is larger than the {limits.max_file_mb} MB limit.")
     filename = file.filename or "upload"
 
     try:
@@ -208,6 +304,13 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
     except UnreadableFile as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    # The count that counts: taken under a short per-company lock that lasts until this document's row is committed, so two uploads at the
+    # same moment cannot both take the last place.
+    if limits.max_files is not None:
+        kb_limits.lock_company(db, ctx.tenant_id)
+        if kb_limits.count_files(db, ctx.tenant_id) >= limits.max_files:
+            db.rollback()
+            raise HTTPException(status_code=409, detail=kb_limits.file_limit_reached(limits))
     document = KnowledgeDocument(
         collection_id=collection_id,
         filename=filename,
@@ -258,6 +361,10 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
             )
 
         document.status = "indexed"
+        audit.record(
+            db, "knowledge.document_uploaded", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_document", entity_id=document.id,
+            details={"fileName": filename, "knowledgeBaseId": collection_id},
+        )
         db.commit()
     except Exception as exc:
         logger.exception("KB_UPLOAD_FAILED document=%s collection=%s file=%s", document.id, collection_id, filename)
@@ -282,6 +389,10 @@ def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db), ctx: 
     except Exception:
         logger.exception("Pinecone delete failed for document %s — Postgres rows still removed", document_id)
     storage.delete_kb_document(document.storage_url, tenant_id=ctx.tenant_id)
+    audit.record(
+        db, "knowledge.document_deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_document", entity_id=document_id,
+        details={"fileName": document.filename, "knowledgeBaseId": document.collection_id},
+    )
     db.delete(document)
     db.commit()
     return None

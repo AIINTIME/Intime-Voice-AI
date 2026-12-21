@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Cpu } from "lucide-react";
+import { Cpu, Layers, Shield, Thermometer } from "lucide-react";
 import {
   Collapsible,
   Field,
   ModelNote,
   NumberField,
-  ProviderSelect,
+  ModelPickerCard,
+  ProviderModelSelect,
   SectionHeading,
   SliderField,
   TabPanel,
@@ -15,7 +15,7 @@ import {
 } from "./shared";
 import { DuplicateFallbackWarning, FallbackConflictDialog, useFallbackGuard } from "./fallback-guard";
 import { PROVIDER_NOTES } from "./provider-notes";
-import { getProviderCatalog, type ProviderInfo } from "@/features/agent-studio/api/providers";
+import { useAllocatedCatalog } from "./use-allocated-catalog";
 import { useT } from "@/lib/i18n/language-provider";
 import type { AgentRecord } from "@/features/agent-studio/api/agents";
 
@@ -27,14 +27,8 @@ export function LlmTab({
   onChange: (patch: Partial<AgentRecord>) => void;
 }) {
   const t = useT();
-  const [providers, setProviders] = useState<ProviderInfo[]>([]);
-  const { conflict, guard, dismiss, labelFor, duplicated } = useFallbackGuard(providers);
-
-  useEffect(() => {
-    getProviderCatalog()
-      .then((catalog) => setProviders(catalog.llm))
-      .catch(() => setProviders([]));
-  }, []);
+  const { catalog, flat, loaded } = useAllocatedCatalog("llm");
+  const { conflict, guard, dismiss, labelFor, duplicated } = useFallbackGuard(flat);
 
   const primaryNote = agent.llmPrimary ? PROVIDER_NOTES[agent.llmPrimary] : undefined;
   const fallbackNote = agent.llmFallback ? PROVIDER_NOTES[agent.llmFallback] : undefined;
@@ -54,24 +48,26 @@ export function LlmTab({
       <ModelPair
         primary={
           <>
-            <Field
-              label={t("agentStudio.builder.tabs.llm.primaryModel", "Primary LLM Model")}
-              hint={t("agentStudio.builder.tabs.llm.primaryModelHint", "The primary language model used for generating responses.")}
-            >
-              <ProviderSelect
+            <ModelPickerCard icon={Layers} title={t("agentStudio.builder.tabs.llm.primaryModel", "Primary LLM Model")} description={t("agentStudio.builder.tabs.llm.primaryModelHint", "The primary language model used for generating responses.")}>
+              <ProviderModelSelect
                 value={agent.llmPrimary}
-                onChange={guard(agent.llmFallback, "primary", (v) => onChange({ llmPrimary: v }))}
-                options={providers}
+                onChange={(v) => onChange(v === agent.llmFallback ? { llmPrimary: v, llmFallback: null } : { llmPrimary: v })}
+                catalog={catalog}
+                loaded={loaded}
+                ariaLabel="Primary LLM model"
               />
-            </Field>
+            </ModelPickerCard>
 
             <Collapsible
               label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}
               tag={t("agentStudio.builder.tabs.primaryTag", "Primary")}
+              rows
             >
               {primaryNote && <ModelNote title={primaryNote.title}>{primaryNote.body}</ModelNote>}
 
               <SliderField
+                icon={Thermometer}
+                hint={t("agentStudio.builder.tabs.llm.temperatureHint", "How random the replies are. Lower is steadier, higher is more varied.")}
                 label={t("agentStudio.builder.tabs.llm.temperature", "Temperature")}
                 value={agent.temperature}
                 onChange={(v) => onChange({ temperature: v })}
@@ -80,6 +76,7 @@ export function LlmTab({
                 step={0.05}
               />
               <NumberField
+                icon={Layers}
                 label={t("agentStudio.builder.tabs.llm.maxTokens", "Max output tokens")}
                 value={agent.maxTokens}
                 onChange={(v) => onChange({ maxTokens: v })}
@@ -93,14 +90,14 @@ export function LlmTab({
         }
         fallback={
           <>
-            <Field
-              label={t("agentStudio.builder.tabs.llm.fallbackModel", "Fallback LLM Model")}
-              hint={t("agentStudio.builder.tabs.llm.fallbackModelHint", "Optional fallback model if the primary model fails.")}
-            >
-              <ProviderSelect
+            <ModelPickerCard icon={Shield} title={t("agentStudio.builder.tabs.llm.fallbackModel", "Fallback LLM Model")} description={t("agentStudio.builder.tabs.llm.fallbackModelHint", "Optional fallback model if the primary model fails.")}>
+              <ProviderModelSelect
                 value={agent.llmFallback}
                 onChange={guard(agent.llmPrimary, "fallback", (v) => onChange({ llmFallback: v }))}
-                options={providers}
+                catalog={catalog}
+                loaded={loaded}
+                excludeId={agent.llmPrimary}
+                ariaLabel="Fallback LLM model"
               />
               {duplicated(agent.llmPrimary, agent.llmFallback) && (
                 <DuplicateFallbackWarning
@@ -110,15 +107,18 @@ export function LlmTab({
                   )}
                 />
               )}
-            </Field>
+            </ModelPickerCard>
 
             <Collapsible
               label={t("agentStudio.builder.tabs.advancedConfiguration", "Advanced Configuration")}
               tag={t("agentStudio.builder.tabs.fallbackTag", "Fallback")}
+              rows
             >
               {fallbackNote && <ModelNote title={fallbackNote.title}>{fallbackNote.body}</ModelNote>}
 
               <SliderField
+                icon={Thermometer}
+                hint={t("agentStudio.builder.tabs.llm.temperatureHint", "How random the replies are. Lower is steadier, higher is more varied.")}
                 label={t("agentStudio.builder.tabs.llm.fallbackTemperature", "Temperature")}
                 value={agent.llmFallbackTemperature}
                 onChange={(v) => onChange({ llmFallbackTemperature: v })}
@@ -127,6 +127,7 @@ export function LlmTab({
                 step={0.05}
               />
               <NumberField
+                icon={Layers}
                 label={t("agentStudio.builder.tabs.llm.fallbackMaxTokens", "Max completion tokens")}
                 value={agent.llmFallbackMaxTokens}
                 onChange={(v) => onChange({ llmFallbackMaxTokens: v })}

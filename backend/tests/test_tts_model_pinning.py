@@ -1,11 +1,13 @@
 """Every live TTS leaf names its model explicitly (a plugin update can't change a voice), and the preview
-adapters use the same model names as live calls."""
+adapters use the same model names as live calls. The name comes from the Super Admin's registry (the resolved model); the pinned name in
+app/providers/tts/models.py is used only for a row that gives no model name."""
 
 import pytest
 
-from app.config import settings
 from app.livekit import provider_mapping as pm
 from app.providers.tts import models
+from app.services.speech_text import build_tts_provider
+from llm_helpers import SP
 
 LIVE = {
     "openai-tts": models.OPENAI_TTS_MODEL,
@@ -24,16 +26,24 @@ LIVE = {
 }
 
 
-@pytest.fixture(autouse=True)
-def keys(monkeypatch):
-    for k in ("openai_api_key", "cartesia_api_key", "inworld_api_key", "elevenlabs_api_key", "sarvam_api_key", "soniox_api_key", "fish_api_key"):
-        monkeypatch.setattr(settings, k, "test-key")
+@pytest.mark.parametrize("pid,expected", LIVE.items())
+def test_live_leaf_uses_the_registry_model_name(pid, expected):
+    leaf = pm._build_tts_leaf(SP("tts", pid, model="the-registry-name"), None)
+    assert leaf.model == "the-registry-name"
 
 
 @pytest.mark.parametrize("pid,expected", LIVE.items())
-def test_live_leaf_uses_pinned_model(pid, expected):
-    leaf = pm._build_tts_leaf(pid, None)
+def test_live_leaf_uses_the_pinned_model_when_the_row_has_no_name(pid, expected):
+    leaf = pm._build_tts_leaf(SP("tts", pid, model=None), None)
     assert leaf.model == expected
+
+
+@pytest.mark.parametrize("pid,expected", LIVE.items())
+def test_preview_adapter_uses_the_same_model_as_live(pid, expected):
+    adapter = build_tts_provider(SP("tts", pid, model="the-registry-name"))
+    assert (getattr(adapter, "_model_id", None) or adapter._model) == "the-registry-name"
+    pinned = build_tts_provider(SP("tts", pid, model=None))
+    assert (getattr(pinned, "_model_id", None) or pinned._model) == expected
 
 
 def test_preview_adapters_match_live_models():

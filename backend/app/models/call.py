@@ -15,8 +15,8 @@ class Call(TenantMixin, Base):
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
     )
-    contact_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("contacts.id"), nullable=True)
-    agent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("agents.id"), nullable=True)
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True)
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("agents.id", ondelete="SET NULL"), nullable=True)
     # Set only for calls with no linked Contact (e.g. Bulk Call from CSV — deliberately never
     # saved as a Contact row). _to_call_out falls back to these so the Calls page still shows a
     # real name/phone instead of blanks when contact_id is None.
@@ -53,6 +53,9 @@ class Call(TenantMixin, Base):
     # boundary — those genuinely external consumers still get a short-lived presigned URL from
     # this key directly, since they can't carry this app's own session auth.
     recording_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Which bucket holds the file `recording_url` points at: "platform" (our bucket: every Managed call and every call recorded
+    # before the company storage choice applied to recordings) or "custom" (the company's own bucket, read with its saved AWS keys).
+    recording_storage: Mapped[str] = mapped_column(String, nullable=False, server_default="platform", default="platform")
     # Vobiz's own call identifier (place_call()'s response, e.g. request_uuid) — needed to hang
     # up a call programmatically via DELETE /Account/{auth_id}/Call/{call_uuid}/ (see
     # app/services/vobiz.py:hangup_call). Not captured before this — previously only logged once.

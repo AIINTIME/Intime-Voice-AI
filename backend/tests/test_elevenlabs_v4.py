@@ -13,7 +13,8 @@ from app.livekit import elevenlabs_compat as compat
 from app.livekit import expressive as ex
 from app.livekit import provider_mapping as pm
 from app.providers.tts import models
-from app.providers.tts.registry import CATALOG, _HAS_ADAPTER, _SUPPORTS_STREAMING, get_tts_provider
+from app.providers.tts.registry import CATALOG, _HAS_ADAPTER, _SUPPORTS_STREAMING
+from llm_helpers import SP, tts_adapter
 
 
 @pytest.fixture(autouse=True)
@@ -21,7 +22,6 @@ def keys(monkeypatch):
     monkeypatch.setattr(settings, "elevenlabs_api_key", "test-key")
     from app.providers.tts import registry
 
-    monkeypatch.setattr(registry, "_instances", {})
     monkeypatch.setitem(registry.CATALOG["elevenlabs-v4"], "configured", True)  # restored after each test
 
 
@@ -40,31 +40,31 @@ def test_the_model_is_pinned_explicitly():
 
 
 def test_preview_adapter_uses_the_same_model_as_live():
-    assert get_tts_provider("elevenlabs-v4")._model_id == models.ELEVENLABS_V4_TURBO_MODEL
+    assert tts_adapter("elevenlabs-v4")._model_id == models.ELEVENLABS_V4_TURBO_MODEL
 
 
 def test_existing_elevenlabs_items_are_unchanged():
-    assert get_tts_provider("elevenlabs")._model_id == models.ELEVENLABS_MODEL == "eleven_flash_v2_5"
-    assert get_tts_provider("elevenlabs-v3")._model_id == "eleven_v3_conversational"
+    assert tts_adapter("elevenlabs")._model_id == models.ELEVENLABS_MODEL == "eleven_flash_v2_5"
+    assert tts_adapter("elevenlabs-v3")._model_id == "eleven_v3_conversational"
 
 
 # ---------- live mapping ----------
 
 def test_the_live_leaf_passes_only_model_key_and_voice():
     with patch.object(pm.elevenlabs, "TTS") as tts:
-        pm._build_tts_leaf("elevenlabs-v4", "voiceX", pm._TTSTuning(speaking_rate=1.2, language="hi"))
+        pm._build_tts_leaf(SP("tts", "elevenlabs-v4"), "voiceX", pm._TTSTuning(speaking_rate=1.2, language="hi"))
     assert tts.call_args.kwargs == {"model": "eleven_v4_turbo", "api_key": "test-key", "voice_id": "voiceX"}
 
 
 def test_the_live_leaf_without_a_voice_omits_voice_id():
     with patch.object(pm.elevenlabs, "TTS") as tts:
-        pm._build_tts_leaf("elevenlabs-v4", None, pm._TTSTuning())
+        pm._build_tts_leaf(SP("tts", "elevenlabs-v4"), None, pm._TTSTuning())
     assert tts.call_args.kwargs == {"model": "eleven_v4_turbo", "api_key": "test-key"}
 
 
 def test_building_the_leaf_makes_sure_v4_is_routed_through_text_to_dialogue():
     with patch.object(pm.elevenlabs, "TTS"), patch.object(pm.elevenlabs_compat, "ensure_v4_dialogue_routing") as ensure:
-        pm._build_tts_leaf("elevenlabs-v4", "voiceX", pm._TTSTuning())
+        pm._build_tts_leaf(SP("tts", "elevenlabs-v4"), "voiceX", pm._TTSTuning())
     ensure.assert_called_once()
 
 

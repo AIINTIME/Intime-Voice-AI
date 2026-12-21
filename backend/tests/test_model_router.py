@@ -14,6 +14,7 @@ from app.config import settings
 from app.livekit import model_router as mr
 from app.livekit import provider_mapping as pm
 from app.schemas.agent import AgentUpdate
+from llm_helpers import OPENROUTER_URL, R
 
 # ---------------------------------------------------------------------------------------------
 # classify_turn
@@ -297,9 +298,9 @@ async def test_it_works_inside_livekits_fallback_adapter():
 def fake_leaves(monkeypatch):
     built = []
 
-    def leaf(provider_id, *, temperature=None, max_tokens=None, prompt_cache=False):
-        built.append(provider_id)
-        return _FakeLLM(provider_id)
+    def leaf(llm, *, temperature=None, max_tokens=None, prompt_cache=False):
+        built.append(llm.model_code)
+        return _FakeLLM(llm.model_code)
 
     monkeypatch.setattr(pm, "_build_llm_leaf", leaf)
     monkeypatch.setattr(settings, "llm_routing_enabled", True)
@@ -307,66 +308,156 @@ def fake_leaves(monkeypatch):
 
 
 def test_off_mode_returns_the_plain_model_exactly_as_before(fake_leaves):
-    llm = pm.build_llm("openai-gpt-4o", None, routing_mode="off")
-    assert isinstance(llm, _FakeLLM) and llm.model == "openai-gpt-4o"
+    llm = pm.build_llm(R("openai-gpt-4o"), None, routing_mode="off")
+    assert isinstance(llm, _FakeLLM) and llm.model == "gpt-4o"
 
 
 @pytest.mark.parametrize(
     "primary,light",
     [
-        ("openai-gpt-4o", "openai-gpt-4o-mini"),
-        ("claude-sonnet-5", "claude-haiku-4-5"),
+        ("openai-gpt-4o", "gpt-4o-mini"),
+        ("claude-sonnet-5", "claude-haiku-4-5-20251001"),
         ("claude-opus-5", "claude-sonnet-5"),
-        ("groq-gpt-oss-120b", "groq-gpt-oss-20b"),
+        ("groq-gpt-oss-120b", "openai/gpt-oss-20b"),
     ],
 )
 def test_each_family_routes_to_its_own_lighter_model(fake_leaves, primary, light):
-    llm = pm.build_llm(primary, None, routing_mode="on")
+    llm = pm.build_llm(R(primary), None, routing_mode="on")
     assert isinstance(llm, mr.RoutingLLM)
-    assert llm._standard.model == primary
+    assert llm._standard.model == R(primary).model_code
     assert isinstance(llm._light, lk_llm.FallbackAdapter)
-    assert [m.model for m in llm._light._llm_instances] == [light, primary]  # light first, the agent's own model as its backup
+    assert [m.model for m in llm._light._llm_instances] == [light, R(primary).model_code]  # light first, the agent's own model as its backup
 
 
 @pytest.mark.parametrize("lightest", ["openai-gpt-4o-mini", "claude-haiku-4-5", "groq-gpt-oss-20b"])
 def test_a_model_that_is_already_the_lightest_has_no_light_tier(fake_leaves, lightest):
-    llm = pm.build_llm(lightest, None, routing_mode="on")
+    llm = pm.build_llm(R(lightest), None, routing_mode="on")
     assert isinstance(llm, mr.RoutingLLM) and llm._light is None
 
 
-def test_gemini_light_model_comes_from_settings(fake_leaves, monkeypatch):
+def test_the_light_model_runs_on_the_same_provider_endpoint_and_key_as_the_agents_own(monkeypatch):
+    """Only the model name differs: the light leaf is the agent's own resolved model with another name."""
+    seen = []
+
+    def leaf(llm, *, temperature=None, max_tokens=None, prompt_cache=False):
+        seen.append((llm.provider_code, llm.model_code, llm.base_url, llm.api_key))
+        return _FakeLLM(llm.model_code)
+
+    monkeypatch.setattr(pm, "_build_llm_leaf", leaf)
+    monkeypatch.setattr(settings, "llm_routing_enabled", True)
+    pm.build_llm(R("groq-gpt-oss-120b", key="k-1"), None, routing_mode="on")
+    assert ("groq", "openai/gpt-oss-20b", R("groq-gpt-oss-120b").base_url, "k-1") in seen
+
+
+def test_deepseek_openai_endpoint_builds_the_openai_plugin_at_the_stored_url(monkeypatch):
+    created = []
+    monkeypatch.setattr(pm.openai, "LLM", lambda **kw: created.append(kw) or _FakeLLM(kw["model"]))
+    pm._build_llm_leaf(R("deepseek-chat", key="k-ds"), temperature=0.3, max_tokens=128)
+    # DeepSeek ignores max_completion_tokens, so the limit goes in the body as max_tokens (see _deepseek_llm_kwargs).
+    assert created == [{"model": "deepseek-chat", "api_key": "k-ds", "base_url": "https://api.deepseek.com", "temperature": 0.3,
+                        "extra_body": {"max_tokens": 128}}]
+    assert "max_completion_tokens" not in created[0]
+
+
+def test_deepseek_sends_max_tokens_on_the_wire_and_groq_still_sends_max_completion_tokens():
+    """What the request body really contains, through a local fake server: the field DeepSeek honours, and no change for Groq."""
+    import asyncio
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from app.services.llm_resolver import ResolvedLLM
+
+    bodies = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            bodies.append(json.loads(self.rfile.read(int(self.headers.get("content-length", 0)))))
+            chunk = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "m",
+                     "choices": [{"index": 0, "delta": {"role": "assistant", "content": "hi"}, "finish_reason": None}]}
+            end = {**chunk, "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+            out = f"data: {json.dumps(chunk)}\n\ndata: {json.dumps(end)}\n\ndata: [DONE]\n\n".encode()
+            self.send_response(200)
+            self.send_header("content-type", "text/event-stream")
+            self.send_header("content-length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    async def run(code):
+        leaf = pm._build_llm_leaf(ResolvedLLM("id", code, "m", f"http://127.0.0.1:{server.server_port}", "k"), temperature=0.7, max_tokens=100)
+        ctx = lk_llm.ChatContext()
+        ctx.add_message(role="user", content="hello")
+        async with leaf.chat(chat_ctx=ctx) as stream:
+            async for _ in stream:
+                pass
+        return bodies[-1]
+
+    try:
+        deepseek = asyncio.run(run("deepseek"))
+        groq = asyncio.run(run("groq"))
+    finally:
+        server.shutdown()
+    assert deepseek["max_tokens"] == 100 and "max_completion_tokens" not in deepseek and deepseek["temperature"] == 0.7
+    assert groq["max_completion_tokens"] == 100 and "max_tokens" not in groq
+
+
+def test_deepseek_anthropic_endpoint_builds_the_anthropic_plugin_with_no_prompt_cache(monkeypatch):
+    created = []
+    monkeypatch.setattr(pm.anthropic, "LLM", lambda **kw: created.append(kw) or _FakeLLM(kw["model"]))
+    pm._build_llm_leaf(R("deepseek-chat-anthropic", key="k-ds"), temperature=0.3, max_tokens=128, prompt_cache=True)
+    assert created == [{"model": "deepseek-chat", "api_key": "k-ds", "base_url": "https://api.deepseek.com/anthropic",
+                        "temperature": 0.3, "max_tokens": 128}]
+
+
+def test_deepseek_without_a_stored_url_cannot_run_on_the_livekit_engine():
+    with pytest.raises(pm.UnmappedProvider):
+        pm._build_llm_leaf(R("deepseek-no-url"))
+
+
+def test_gemini_light_model_is_built_with_the_agents_own_key(monkeypatch):
     monkeypatch.setattr(settings, "gemini_light_model", "gemini-lite-test")
-    monkeypatch.setattr(settings, "gemini_api_key", "k")
+    monkeypatch.setattr(settings, "llm_routing_enabled", True)
     created = []
     monkeypatch.setattr(pm.google, "LLM", lambda **kw: created.append(kw) or _FakeLLM(kw["model"]))
-    llm = pm.build_llm("gemini-2.5-flash", None, routing_mode="on", temperature=0.3, max_tokens=256)
-    assert created[0]["model"] == "gemini-lite-test" and created[0]["max_output_tokens"] == 256
+    llm = pm.build_llm(R("gemini-2.5-flash", key="k-gemini"), None, routing_mode="on", temperature=0.3, max_tokens=256)
+    light_calls = [kw for kw in created if kw["model"] == "gemini-lite-test"]
+    assert light_calls and light_calls[0]["max_output_tokens"] == 256 and light_calls[0]["api_key"] == "k-gemini"
     assert llm._light._llm_instances[0].model == "gemini-lite-test"
 
 
 def test_gemini_without_a_light_model_setting_is_classified_only(fake_leaves, monkeypatch):
     monkeypatch.setattr(settings, "gemini_light_model", "")
-    assert pm.build_llm("gemini-2.5-flash", None, routing_mode="on")._light is None
+    assert pm.build_llm(R("gemini-2.5-flash"), None, routing_mode="on")._light is None
 
 
-def test_openrouter_needs_a_slug_and_then_uses_the_openrouter_endpoint(fake_leaves, monkeypatch):
+def test_openrouter_without_a_slug_is_classified_only(fake_leaves, monkeypatch):
     monkeypatch.setattr(settings, "openrouter_light_model", "")
-    assert pm.build_llm("openrouter", None, routing_mode="on")._light is None
+    assert pm.build_llm(R("openrouter"), None, routing_mode="on")._light is None
+
+
+def test_openrouter_light_model_uses_the_stored_endpoint_and_the_agents_own_key(monkeypatch):
+    monkeypatch.setattr(settings, "llm_routing_enabled", True)
     monkeypatch.setattr(settings, "openrouter_light_model", "vendor/small-model")
-    monkeypatch.setattr(settings, "openrouter_api_key", "k")
     created = []
     monkeypatch.setattr(pm.openai, "LLM", lambda **kw: created.append(kw) or _FakeLLM(kw["model"]))
-    llm = pm.build_llm("openrouter", None, routing_mode="shadow")
-    assert created[0]["model"] == "vendor/small-model" and created[0]["base_url"] == pm.OPENROUTER_BASE_URL
+    llm = pm.build_llm(R("openrouter", key="k-or"), None, routing_mode="shadow")
+    light_calls = [kw for kw in created if kw["model"] == "vendor/small-model"]
+    assert light_calls and light_calls[0]["base_url"] == OPENROUTER_URL and light_calls[0]["api_key"] == "k-or"
     assert llm._light is not None and llm._mode == "shadow"
 
 
 def test_the_kill_switch_and_unknown_modes_mean_off(fake_leaves, monkeypatch):
     monkeypatch.setattr(settings, "llm_routing_enabled", False)
-    assert isinstance(pm.build_llm("openai-gpt-4o", None, routing_mode="on"), _FakeLLM)
+    assert isinstance(pm.build_llm(R("openai-gpt-4o"), None, routing_mode="on"), _FakeLLM)
     monkeypatch.setattr(settings, "llm_routing_enabled", True)
-    assert isinstance(pm.build_llm("openai-gpt-4o", None, routing_mode="bogus"), _FakeLLM)
-    assert isinstance(pm.build_llm("openai-gpt-4o", None, routing_mode=None), _FakeLLM)
+    assert isinstance(pm.build_llm(R("openai-gpt-4o"), None, routing_mode="bogus"), _FakeLLM)
+    assert isinstance(pm.build_llm(R("openai-gpt-4o"), None, routing_mode=None), _FakeLLM)
 
 
 def test_a_light_model_that_cannot_be_built_does_not_break_the_call(fake_leaves, monkeypatch):
@@ -374,12 +465,12 @@ def test_a_light_model_that_cannot_be_built_does_not_break_the_call(fake_leaves,
         raise RuntimeError("bad key")
 
     monkeypatch.setattr(pm, "_build_light_leaf", boom)
-    llm = pm.build_llm("openai-gpt-4o", None, routing_mode="on")
+    llm = pm.build_llm(R("openai-gpt-4o"), None, routing_mode="on")
     assert isinstance(llm, mr.RoutingLLM) and llm._light is None  # the agent still answers, on its own model
 
 
 def test_the_primary_and_fallback_pair_still_wraps_the_router(fake_leaves):
-    llm = pm.build_llm("openai-gpt-4o", "claude-sonnet-5", routing_mode="on")
+    llm = pm.build_llm(R("openai-gpt-4o"), R("claude-sonnet-5"), routing_mode="on")
     assert isinstance(llm, lk_llm.FallbackAdapter)
     first, second = llm._llm_instances
     assert isinstance(first, mr.RoutingLLM) and second.model == "claude-sonnet-5"

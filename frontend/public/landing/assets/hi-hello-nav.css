@@ -35,11 +35,58 @@ html.hh-authed .hh-mnav .hh-mlogout{display:list-item}
   header [style*="var(--pill)"][style*="transform"]{transform:none !important}
 }
 
+/* Mobile menu layout (hamburger menu only). The options scroll inside .hh-mscroll; the Log in / Log out row sits below it in normal
+   flow, on the panel's own frosted glass: no wrapper background, an inset divider, and one outlined pill button. */
+@media (max-width:1279px){
+  .hh-mnav{display:flex;flex-direction:column}
+  .hh-mnav>li.hh-mscroll{flex:1 1 auto;min-height:0;max-height:min(52svh,400px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+  .hh-mlist{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
+  .hh-mnav .hh-mitem:not(.hh-mlogout) a.button{height:40px !important;min-height:40px;font-size:14px}
+  .hh-mlist>li{animation:hh-mitem-in .36s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--i,0) * 30ms + 70ms)}
+  .hh-mnav>li.hh-mlogin,.hh-mnav>li.hh-mlogout{flex:none;position:relative;margin:16px 0 0;padding:16px 0 0;background:none;border:0;box-shadow:none;border-radius:0}
+  .hh-mnav>li.hh-mlogin::before,.hh-mnav>li.hh-mlogout::before{content:"";position:absolute;top:0;left:4px;right:4px;height:1px;background:rgba(20,43,85,.14)}
+  .hh-mnav>li.hh-mlogout{border:0}
+  .hh-mnav>li.hh-mlogin a,.hh-mnav>li.hh-mlogout a{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:48px !important;min-height:48px;margin:0;padding:0 16px;border:1px solid #142b55;border-radius:999px;background:#fff;color:#101626 !important;font-size:16px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(20,43,85,.10)}
+  .hh-mnav>li.hh-mlogin a:not(:has(svg))::before,.hh-mnav>li.hh-mlogout a::before{content:"";flex:none;width:22px;height:22px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4'/%3E%3Cpath d='M3 12h11'/%3E%3Cpath d='M10 8l4 4-4 4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4'/%3E%3Cpath d='M3 12h11'/%3E%3Cpath d='M10 8l4 4-4 4'/%3E%3C/svg%3E") center/contain no-repeat}
+  .hh-mnav>li.hh-mlogout a::before{transform:scaleX(-1)}
+}
+
 /* Mobile menu: the panel eases open and closed (set in hi-hello-navbar.js on inner pages, by the home page's own code there) and the
    options drop in one after another. The animation restarts every time the panel is shown again. */
 @keyframes hh-mitem-in{from{opacity:0;transform:translateY(-10px) scale(.98)}to{opacity:1;transform:none}}
 .hh-mnav>li{animation:hh-mitem-in .36s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--i,0) * 30ms + 70ms)}
 .hh-mnav>li:nth-child(1){--i:0}.hh-mnav>li:nth-child(2){--i:1}.hh-mnav>li:nth-child(3){--i:2}.hh-mnav>li:nth-child(4){--i:3}.hh-mnav>li:nth-child(5){--i:4}.hh-mnav>li:nth-child(6){--i:5}.hh-mnav>li:nth-child(7){--i:6}.hh-mnav>li:nth-child(8){--i:7}.hh-mnav>li:nth-child(9){--i:8}.hh-mnav>li:nth-child(10){--i:9}.hh-mnav>li:nth-child(11){--i:10}.hh-mnav>li:nth-child(12){--i:11}.hh-mnav>li:nth-child(13){--i:12}.hh-mnav>li:nth-child(14){--i:13}.hh-mnav>li:nth-child(15){--i:14}.hh-mnav>li:nth-child(16){--i:15}.hh-mnav>li:nth-child(17){--i:16}.hh-mnav>li:nth-child(18){--i:17}.hh-mnav>li:nth-child(19){--i:18}.hh-mnav>li:nth-child(20){--i:19}
+.hh-mlist>li:nth-child(1){--i:0}.hh-mlist>li:nth-child(2){--i:1}.hh-mlist>li:nth-child(3){--i:2}.hh-mlist>li:nth-child(4){--i:3}.hh-mlist>li:nth-child(5){--i:4}.hh-mlist>li:nth-child(6){--i:5}.hh-mlist>li:nth-child(7){--i:6}.hh-mlist>li:nth-child(8){--i:7}.hh-mlist>li:nth-child(9){--i:8}.hh-mlist>li:nth-child(10){--i:9}.hh-mlist>li:nth-child(11){--i:10}.hh-mlist>li:nth-child(12){--i:11}.hh-mlist>li:nth-child(13){--i:12}.hh-mlist>li:nth-child(14){--i:13}.hh-mlist>li:nth-child(15){--i:14}.hh-mlist>li:nth-child(16){--i:15}.hh-mlist>li:nth-child(17){--i:16}.hh-mlist>li:nth-child(18){--i:17}.hh-mlist>li:nth-child(19){--i:18}.hh-mlist>li:nth-child(20){--i:19}
 .hh-mnav>li:not(.hh-mitem):not(.hh-mlogout){--i:13}
 div:has(>ul.hh-mnav),[data-hh-panel]{transform-origin:top center}
 @media (prefers-reduced-motion:reduce){.hh-mnav>li{animation:none}}
+
+/* Mobile navbar (hamburger range): no white rim or shine on the top capsule, and a red "+" that rotates into the close cross. */
+@media (max-width:1279px){
+  html:not(#hh-x) nav header div.absolute.inset-0{box-shadow:none !important}
+  nav button[aria-label="Toggle menu"]{position:relative}
+  nav button[aria-label="Toggle menu"][aria-expanded="true"]{aspect-ratio:1/1;border-radius:50% !important;box-shadow:inset 0 0 0 1.5px #e5322d !important;background:rgba(229,50,45,.06) !important}
+  nav button[aria-label="Toggle menu"][aria-expanded="true"] svg{display:none !important}
+  nav button[aria-label="Toggle menu"][aria-expanded="true"]::before,
+  nav button[aria-label="Toggle menu"][aria-expanded="true"]::after{content:"";position:absolute;top:50%;left:50%;width:18px;height:2.5px;margin:-1.25px 0 0 -9px;border-radius:2px;background:#e5322d;transform:rotate(45deg);animation:hh-plus-spin .32s cubic-bezier(.22,1,.36,1) both}
+  nav button[aria-label="Toggle menu"][aria-expanded="true"]::after{transform:rotate(135deg);animation-name:hh-plus-spin-b}
+}
+@keyframes hh-plus-spin{from{transform:rotate(0deg) scale(.6)}to{transform:rotate(45deg) scale(1)}}
+@keyframes hh-plus-spin-b{from{transform:rotate(90deg) scale(.6)}to{transform:rotate(135deg) scale(1)}}
+@media (prefers-reduced-motion:reduce){nav button[aria-label="Toggle menu"][aria-expanded="true"]::before,nav button[aria-label="Toggle menu"][aria-expanded="true"]::after{animation:none}}
+
+/* Phones: "Contact Sales" back to the larger size it had before (the 32px / 14px override in hi-hello-navbar.css made it small). */
+@media (max-width:900px){
+  html:not(#hh-x) nav a[data-hh-request-demo]{height:38px;padding:0 18px;font-size:15px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+}
+
+/* Mobile navbar: a light frosted-glass bar (soft tint and blur, soft shadow, no border, no white rim); the shadow deepens slightly on hover or touch. */
+@media (max-width:1279px){
+  html:not(#hh-x)[data-hh-top] nav header div.absolute.inset-0{background:linear-gradient(135deg,rgba(255,255,255,.40),rgba(226,236,250,.28)) !important;-webkit-backdrop-filter:blur(14px) saturate(150%) !important;backdrop-filter:blur(14px) saturate(150%) !important}
+  html:not(#hh-x) nav header div.pointer-events-none.absolute.inset-y-0{border-color:transparent !important;box-shadow:0 6px 18px rgba(20,43,85,.09) !important;transition:box-shadow .25s ease,border-color .25s ease,transform .25s ease}
+  html:not(#hh-x) nav header:hover div.pointer-events-none.absolute.inset-y-0,html:not(#hh-x) nav header:focus-within div.pointer-events-none.absolute.inset-y-0{box-shadow:0 8px 22px rgba(20,43,85,.13) !important}
+}
+
+/* Contact Sales / Get Started gradient: the 1px transparent border showed the gradient tiling back on itself, which drew a thin
+   opposite-colour line down both edges. The gradient now paints under the border and does not repeat. */
+html:not(#hh-x) nav a[data-hh-request-demo],html:not(#hh-x) nav a[data-track-item="get_started_cta"]{background-origin:border-box !important;background-clip:border-box !important;background-repeat:no-repeat !important;border-color:transparent !important;border-width:0 !important}

@@ -96,7 +96,7 @@ export function ConsentScreen() {
         <div className="shrink-0 px-6 pt-6 sm:px-10 sm:pt-8">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <div className="relative h-11 w-[160px]">
-              <Image src="/brand/hi-hello-logo.png" alt="Hi & Hello" fill sizes="160px" className="object-contain object-left" priority />
+              <Image src="/brand/hi-hello-logo-nav.png" alt="Hi & Hello" fill sizes="160px" className="object-contain object-left" priority />
             </div>
             <p className="inline-flex items-center gap-2 rounded-full border border-white bg-white/80 px-3.5 py-1.5 text-[12.5px] font-semibold text-[#215e42] shadow-[0_4px_14px_rgba(41,123,85,0.1)]">
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />

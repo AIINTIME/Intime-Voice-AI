@@ -31,18 +31,22 @@ export function TextInput({
   placeholder,
   disabled,
   type = "text",
+  autoComplete,
 }: {
   value: string;
   onChange?: (v: string) => void;
   placeholder?: string;
   disabled?: boolean;
   type?: string;
+  /** Pass "new-password" on a field where someone sets a password, so the browser does not fill in their own saved login. */
+  autoComplete?: string;
 }) {
   return (
     <input
       type={type}
       value={value}
       disabled={disabled}
+      autoComplete={autoComplete}
       onChange={(e) => onChange?.(e.target.value)}
       placeholder={placeholder}
       className={cn(

@@ -30,6 +30,9 @@ export interface CallRecord {
    *  a bare `<a href>`/`<audio src>`. */
   recordingUrl: string | null;
   transcript: Record<string, unknown>[] | null;
+  /** Set when the data retention job cleaned this call's transcript or recording: the text it left, for example
+   *  "deleted_under30days_rule". Shown instead of "No transcript" / "No recording". Null otherwise. */
+  retentionNote?: string | null;
   sessionEvents: CallSessionEvent[] | null;
   sttProvider: string | null;
   llmProvider: string | null;

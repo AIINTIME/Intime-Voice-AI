@@ -17,7 +17,9 @@ from app.models.contact import Contact
 from app.models.scheduled_call import ScheduledCall
 from app.schemas.call import CallBreachUpdate, CallCreate, CallListResponse, CallOut, DispositionListResponse, ForceEndCallResponse
 from app.schemas.campaign_results import LeadUpdate
-from app.services import contact_pii, lead_scoring, livekit_dispatch
+from app.services import contact_pii, lead_scoring, livekit_dispatch, retention_marker
+from app.services.agent_label import agent_label
+from app.services.contact_label import contact_label
 from app.services.date_filters import ist_day_range_to_utc
 from app.services.integration_events import emit_call_ended, emit_disposition_change
 from app.services.s3_storage import stream_recording
@@ -40,7 +42,7 @@ def _recording_download_filename(call: Call, contact: Contact | None) -> str:
     """A human-readable name for the Download button's saved file, e.g. "Keshav_Choudhary-
     2026-10-14-a1b2c3d4.mp3" — the contact/caller name plus the call date disambiguates a folder
     of downloads better than the raw S3 object key (a bare UUID) ever could."""
-    name = contact_pii.plain_name(contact) if contact else call.ad_hoc_caller_name
+    name = contact_label(contact, contact_pii.plain_name(contact) if contact else None, call.ad_hoc_caller_name, call.ad_hoc_caller_phone)
     safe_name = "".join(c if c.isalnum() else "_" for c in name).strip("_") if name else "call"
     return f"{safe_name}-{call.started_at:%Y-%m-%d}-{str(call.id)[:8]}.mp3"
 
@@ -51,7 +53,8 @@ def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> Ca
     # URL of any kind (not even a short-lived presigned one, which is what this used to return) —
     # the browser gets a real line to this backend, authenticated the same way every other
     # request is, and never a direct line to the bucket. See get_call_recording below.
-    recording_playback_url = f"/api/calls/{call.id}/recording" if call.recording_url else None
+    # A recording or transcript the retention job cleaned holds text (app/services/retention_marker.py): there is nothing to play or show.
+    recording_playback_url = f"/api/calls/{call.id}/recording" if retention_marker.has_recording(call.recording_url) else None
     return CallOut(
         id=call.id,
         direction=call.direction,
@@ -61,13 +64,13 @@ def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> Ca
         disposition=call.disposition,
         breach_tags=call.breach_tags,
         recording_url=recording_playback_url,
-        transcript=call.transcript,
-        session_events=call.session_events,
+        transcript=retention_marker.visible_transcript(call.transcript),
+        session_events=retention_marker.visible(call.session_events),
         stt_provider=call.stt_provider,
         llm_provider=call.llm_provider,
         tts_provider=call.tts_provider,
-        extracted_data=call.extracted_data,
-        evaluation_result=call.evaluation_result,
+        extracted_data=retention_marker.visible(call.extracted_data),
+        evaluation_result=retention_marker.visible(call.evaluation_result),
         lead_temperature=call.lead_temperature,
         lead_reason=call.lead_reason,
         lead_source=call.lead_source,
@@ -76,13 +79,14 @@ def _to_call_out(call: Call, contact: Contact | None, agent: Agent | None) -> Ca
         created_at=call.created_at,
         updated_at=call.updated_at,
         contact_id=contact.id if contact else None,
-        contact_name=contact_pii.plain_name(contact) if contact else call.ad_hoc_caller_name,
+        contact_name=contact_label(contact, contact_pii.plain_name(contact) if contact else None, call.ad_hoc_caller_name, call.ad_hoc_caller_phone),
         contact_phone=contact_pii.plain_phone(contact) if contact else call.ad_hoc_caller_phone,
         client=contact.client if contact else None,
         agent_id=agent.id if agent else None,
-        agent_name=(f"{agent.name} (Deleted)" if agent.deleted_at else agent.name) if agent else None,
-        has_recording=call.recording_url is not None,
-        has_transcript=call.transcript is not None,
+        agent_name=agent_label(agent),
+        has_recording=retention_marker.has_recording(call.recording_url),
+        has_transcript=call.transcript is not None and not retention_marker.is_marker(call.transcript),
+        retention_note=retention_marker.note_for(call.transcript, call.recording_url),
         is_live=call.disposition == "in_progress" and call.ended_at is None,
         is_stale=(
             call.disposition == "in_progress"
@@ -118,11 +122,11 @@ def _scheduled_call_to_call_out(sc: ScheduledCall, contact: Contact | None, agen
         created_at=sc.created_at,
         updated_at=sc.updated_at,
         contact_id=contact.id if contact else None,
-        contact_name=contact_pii.plain_name(contact) if contact else sc.caller_name,
+        contact_name=contact_label(contact, contact_pii.plain_name(contact) if contact else None, sc.caller_name, sc.caller_phone),
         contact_phone=contact_pii.plain_phone(contact) if contact else sc.caller_phone,
         client=contact.client if contact else None,
         agent_id=agent.id if agent else None,
-        agent_name=(f"{agent.name} (Deleted)" if agent.deleted_at else agent.name) if agent else None,
+        agent_name=agent_label(agent),
         has_recording=False,
         has_transcript=False,
     )
@@ -251,7 +255,7 @@ def export_calls_csv(
     extraction_columns: list[str] = []
     seen: set[str] = set()
     for call in calls_rows:
-        if call.extracted_data:
+        if isinstance(call.extracted_data, dict):
             for key in call.extracted_data:
                 if key not in seen:
                     seen.add(key)
@@ -269,7 +273,7 @@ def export_calls_csv(
     for call in calls_rows:
         contact = db.get(Contact, call.contact_id) if call.contact_id else None
         agent_obj = db.get(Agent, call.agent_id) if call.agent_id else None
-        extracted = call.extracted_data or {}
+        extracted = call.extracted_data if isinstance(call.extracted_data, dict) else {}
         row = [
             str(call.id),
             call.started_at.isoformat() if call.started_at else "",
@@ -277,9 +281,9 @@ def export_calls_csv(
             call.duration_sec if call.duration_sec is not None else "",
             call.direction,
             call.disposition,
-            (contact_pii.plain_name(contact) if contact else call.ad_hoc_caller_name) or "",
+            (contact_label(contact, contact_pii.plain_name(contact) if contact else None, call.ad_hoc_caller_name, call.ad_hoc_caller_phone)) or "",
             (contact_pii.plain_phone(contact) if contact else call.ad_hoc_caller_phone) or "",
-            (f"{agent_obj.name} (Deleted)" if agent_obj.deleted_at else agent_obj.name) if agent_obj else "",
+            agent_label(agent_obj),
         ] + [extracted.get(col) if extracted.get(col) is not None else "" for col in extraction_columns]
         writer.writerow(row)
 
@@ -330,10 +334,10 @@ def get_call_recording(call_id: uuid.UUID, db: Session = Depends(get_db), ctx: C
     resulting blob — a bare <a href>/<audio src> can't carry that header, so neither of those talk
     to this route directly."""
     call = get_scoped(db, Call, call_id, ctx)
-    if not call or not call.recording_url:
+    if not call or not retention_marker.has_recording(call.recording_url):
         raise HTTPException(status_code=404, detail="Recording not found")
 
-    result = stream_recording(call.recording_url)
+    result = stream_recording(call.recording_url, call.recording_storage, call.tenant_id)
     if not result:
         raise HTTPException(status_code=404, detail="Recording not found")
     body, content_length, content_type = result
@@ -384,7 +388,8 @@ def update_call_lead(call_id: uuid.UUID, payload: LeadUpdate, db: Session = Depe
     if payload.temperature is not None:
         if call.disposition in ("in_progress", "no_answer", "failed"):
             raise HTTPException(status_code=409, detail="Only a call that reached a person can be rated as a lead.")
-        lead_scoring.apply_score(db, call, payload.temperature, (payload.reason or call.lead_reason or "").strip(), "manual", actor_user_id=ctx.user.id)
+        old_reason = "" if retention_marker.is_marker(call.lead_reason) else (call.lead_reason or "")
+        lead_scoring.apply_score(db, call, payload.temperature, (payload.reason or old_reason).strip(), "manual", actor_user_id=ctx.user.id)
     if payload.converted is not None:
         if call.lead_temperature is None:
             raise HTTPException(status_code=409, detail="Rate the lead first, then mark it converted.")

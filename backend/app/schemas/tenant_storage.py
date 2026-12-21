@@ -22,12 +22,18 @@ class CustomStorageIn(CamelModel):
     pinecone_host: str = Field(max_length=300)
     pinecone_index_name: str = Field(max_length=100)
     pinecone_namespace: str | None = Field(default=None, max_length=100)
+    # Set by the screen after the Admin read the warning. Moving from Hi & Hello Managed Services to own accounts deletes the
+    # company's Knowledge Base from our storage for good; without this the server answers 409 with the numbers and changes nothing.
+    confirm_delete: bool = False
 
 
 class ManagedStorageIn(CamelModel):
     model_config = ConfigDict(extra="forbid")
 
     accept: bool
+    # Not needed any more: moving from own accounts to Managed asks no confirmation (nothing of the company's is deleted). Still accepted
+    # and ignored, so an older screen that sends it keeps working.
+    confirm_delete: bool = False
 
 
 class ServiceCheckOut(CamelModel):
@@ -40,6 +46,35 @@ class StorageTestOut(CamelModel):
     pinecone: ServiceCheckOut
 
 
+class RestoreItemOut(CamelModel):
+    """One collection found in the company's own accounts that the app does not show yet. The name comes from its name tag."""
+
+    id: str
+    name: str
+    documents: int
+
+
+class RestoreScanOut(CamelModel):
+    """What the company's own accounts hold that the app does not show yet (read only)."""
+
+    collections: int
+    documents: int
+    unmatched_files: int
+    items: list[RestoreItemOut]
+
+
+class RestoreResultOut(CamelModel):
+    collections: int
+    documents: int
+
+
+class StorageStatusOut(CamelModel):
+    """For the Knowledge Base screen (any person with that page): has the organisation chosen where files are stored?"""
+
+    chosen: bool
+    mode: Literal["managed", "custom"] | None = None
+
+
 class StorageConsentOut(CamelModel):
     accepted: bool
     accepted_at: datetime | None = None
@@ -48,9 +83,7 @@ class StorageConsentOut(CamelModel):
 
 
 class StorageSettingsOut(CamelModel):
-    # False while the server switch (TENANT_STORAGE_ENABLED) is off: the screen is a preview and changes are refused.
-    enabled: bool
-    # None: nothing chosen yet, the platform storage is in use (the same as "managed" for where files go).
+    # None: the organisation has not chosen yet. A Knowledge Base upload is refused until it does.
     mode: Literal["managed", "custom"] | None = None
     aws_region: str | None = None
     s3_bucket: str | None = None

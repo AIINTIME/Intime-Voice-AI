@@ -52,6 +52,7 @@ class ContactOut(ContactBase):
     updated_at: datetime
     last_call_at: datetime | None = None
     last_call_disposition: str | None = None
+    deleted_at: datetime | None = None
 
 
 class ContactListResponse(CamelModel):

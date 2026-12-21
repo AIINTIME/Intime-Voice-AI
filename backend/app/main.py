@@ -1,9 +1,11 @@
 import logging
+import warnings
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic.warnings import UnsupportedFieldAttributeWarning
 from sqlalchemy import text
 
 from app.config import settings
@@ -34,7 +36,10 @@ from app.routers import (
     providers,
     public_demo,
     public_v1,
+    recycle_bin,
     regression,
+    retention,
+    audit_logs,
     scheduled_calls,
     stt,
     support_tickets,
@@ -43,6 +48,7 @@ from app.routers import (
     users,
 )
 from app.mcp_server.server import mcp, mcp_app
+from app.services.audit import AuditMiddleware
 from app.services.tenancy import AccessError
 
 # Without this, every module's logging.getLogger("telephony")/("conversation_turn")/etc. call has
@@ -53,6 +59,12 @@ from app.services.tenancy import AccessError
 # making live-call incidents undiagnosable from production logs alone. Confirmed missing, not
 # assumed, while debugging a real "no response after greeting" incident.
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+# FastAPI 0.115.6 with pydantic 2.12 warns on every request body about aliases (camelCase fields) that still work. Only these three
+# messages are hidden; every other warning stays visible. Remove this with the FastAPI upgrade.
+warnings.filterwarnings(
+    "ignore", message=r"The '(alias|validation_alias|serialization_alias)' attribute", category=UnsupportedFieldAttributeWarning
+)
 
 
 @asynccontextmanager
@@ -75,6 +87,7 @@ async def access_error_handler(request: Request, exc: AccessError) -> JSONRespon
     return JSONResponse(status_code=403, content={"detail": exc.detail, "code": exc.code}, headers=getattr(exc, "headers", None))
 
 
+app.add_middleware(AuditMiddleware)  # added before CORS, so CORS stays the outermost layer (app/services/audit.py)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_allow_origins,  # "*" by default (local dev); real origins in production — see app/config.py
@@ -111,6 +124,9 @@ app.include_router(campaigns.router)
 app.include_router(users.router)
 app.include_router(users.organization_router)
 app.include_router(organization_storage.router)
+app.include_router(retention.router)
+app.include_router(recycle_bin.router)
+app.include_router(audit_logs.router)
 app.include_router(ai_preferences.router)
 app.include_router(do_not_call.router)
 app.include_router(leads.router)

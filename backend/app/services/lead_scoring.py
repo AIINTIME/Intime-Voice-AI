@@ -14,8 +14,8 @@ from sqlalchemy.orm import Session
 from app.models.agent import Agent
 from app.models.call import Call
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
-from app.providers.llm.registry import get_llm_provider
 from app.services import leads
+from app.services.llm_text import get_llm_provider
 from app.services.integration_events import EVENT_LEAD_QUALIFIED, QUALIFIED_DISPOSITION, emit_call_event
 from app.services.post_call_analysis import _parse_json_object, _transcript_to_text
 
@@ -76,7 +76,7 @@ def score_transcript(agent: Agent | None, transcript: list[dict], rubric: str | 
         if not provider_id:
             continue
         try:
-            raw = get_llm_provider(provider_id).generate_reply(
+            raw = get_llm_provider(agent.tenant_id, provider_id).generate_reply(
                 system_prompt=system_prompt, messages=[{"role": "user", "content": text}], temperature=0.0, max_tokens=120
             )
             parsed = parse_result(raw)

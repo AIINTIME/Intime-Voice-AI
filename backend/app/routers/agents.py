@@ -1,6 +1,6 @@
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from livekit import api
@@ -11,6 +11,7 @@ from app.config import LIVEKIT_AGENT_NAME, settings
 from app.database import get_db
 from app.models.agent import Agent
 from app.models.agent_tabs import TAB_FIELDS, TAB_OF_FIELD
+from app.models.app_audit_log import AppAuditLog
 from app.models.call import Call
 from app.models.catalogue import (
     ACTION_DELETE_AGENT,
@@ -31,6 +32,7 @@ from app.schemas.agent import (
     AgentAnalyticsOut,
     AgentBase,
     AgentCreate,
+    AgentLimitsOut,
     AgentListResponse,
     AgentOut,
     AgentStatusUpdate,
@@ -50,7 +52,7 @@ from app.schemas.playground_session import (
     PlaygroundSessionOut,
     PlaygroundSessionSummary,
 )
-from app.services import agent_versions, livekit_dispatch
+from app.services import agent_limits, agent_purge, agent_versions, audit, livekit_dispatch, recycle_bin
 from app.models.access import PAGE_KEYS
 from app.services.tenancy import (
     Context,
@@ -103,11 +105,12 @@ def list_agents(
     search: str | None = None,
     client: str | None = None,
     status: str | None = None,
+    trash: bool = Query(default=False, description="true: the Recycle bin (agents deleted but not yet deleted permanently)"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=100),
     db: Session = Depends(get_db), ctx: Context = Depends(get_context),
 ):
-    stmt = scope(select(Agent), Agent, ctx).where(Agent.deleted_at.is_(None))
+    stmt = scope(select(Agent), Agent, ctx).where(Agent.deleted_at.is_not(None) if trash else Agent.deleted_at.is_(None))
     if client:
         stmt = stmt.where(Agent.client == client)
     if status:
@@ -116,7 +119,7 @@ def list_agents(
         stmt = stmt.where(Agent.name.ilike(f"%{search}%"))
 
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-    stmt = stmt.order_by(Agent.updated_at.desc()).offset((page - 1) * page_size).limit(page_size)
+    stmt = stmt.order_by(Agent.deleted_at.desc() if trash else Agent.updated_at.desc()).offset((page - 1) * page_size).limit(page_size)
     agents = db.scalars(stmt).all()
 
     return AgentListResponse(
@@ -125,6 +128,30 @@ def list_agents(
         page=page,
         page_size=page_size,
     )
+
+
+@router.get("/limits", response_model=AgentLimitsOut, dependencies=_ANY_PAGE)
+def get_agent_limits(db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """What the platform allows this company (all its users together) and how much it has used. `enforced` is false only on a
+    database without the Super Admin's limits table: then nothing is capped."""
+    limits = agent_limits.get_limits(db, ctx.tenant_id)
+    return AgentLimitsOut(
+        enforced=limits.enforced,
+        max_agents=limits.max_agents,
+        max_versions_per_agent=limits.max_versions_per_agent,
+        agents_used=agent_limits.count_agents(db, ctx.tenant_id),
+    )
+
+
+def _require_agent_slot(db: Session, ctx: Context) -> None:
+    """409 `agent_limit_reached` when the company already has its maximum of agents (the Recycle bin does not count). The company
+    lock makes two creations at the same moment wait for each other, so both cannot pass the count."""
+    limits = agent_limits.get_limits(db, ctx.tenant_id)
+    if not limits.enforced:
+        return
+    agent_limits.lock_company(db, ctx.tenant_id)
+    if agent_limits.count_agents(db, ctx.tenant_id) >= limits.max_agents:
+        raise HTTPException(status_code=409, detail=agent_limits.agent_limit_reached(limits))
 
 
 @router.get("/languages", response_model=list[str], dependencies=_ANY_PAGE)
@@ -220,6 +247,35 @@ def _refuse_capped_tab_changes(ctx: Context, agent: Agent, updates: dict) -> Non
     require_item_edit(ctx, *changed)
 
 
+_UPDATE_AUDIT_WINDOW = timedelta(minutes=10)
+
+
+def _audit_agent_update(db: Session, ctx: Context, agent: Agent, fields: set[str]) -> None:
+    """`agent.updated`: which settings a person changed, by FIELD NAME only (never the values: a prompt can be long and is business
+    information). The builder autosaves every few seconds, so a field is written once per person per agent per 10 minutes: a field already
+    named in that window is not named again. The caller passes only fields whose value really changed."""
+    if not audit.ENABLED or not fields:
+        return
+    already: set[str] = set()
+    try:
+        with db.begin_nested():  # a failed look-up must not poison the save
+            rows = db.execute(
+                select(AppAuditLog.details).where(
+                    AppAuditLog.action == "agent.updated",
+                    AppAuditLog.entity_id == str(agent.id),
+                    AppAuditLog.actor_user_id == ctx.user.id,
+                    AppAuditLog.occurred_at >= datetime.now(timezone.utc) - _UPDATE_AUDIT_WINDOW,
+                )
+            ).scalars().all()
+        for details in rows:
+            already.update((details or {}).get("fields") or [])
+    except Exception:
+        already = set()
+    new = sorted(fields - already)
+    if new:
+        audit.record(db, "agent.updated", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=agent.id, details={"name": agent.name, "fields": new})
+
+
 @router.post("", response_model=AgentOut, status_code=201, dependencies=[*_STUDIO, Depends(require_item(ACTION_NEW_AGENT))])
 def create_agent(payload: AgentCreate, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     data = payload.model_dump()
@@ -227,8 +283,11 @@ def create_agent(payload: AgentCreate, db: Session = Depends(get_db), ctx: Conte
     _reset_capped_tabs(ctx, data)
     data["realtime_engine"] = _auto_select_realtime_engine(data.get("stt_primary"), data.get("stt_fallback"))
     _check_references(db, ctx, data)
+    _require_agent_slot(db, ctx)
     agent = stamp_new(ctx, Agent(**data))
     db.add(agent)
+    db.flush()
+    audit.record(db, "agent.created", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=agent.id, details={"name": agent.name, "type": agent.type})
     db.commit()
     db.refresh(agent)
     return _to_agent_out(db, agent)
@@ -250,11 +309,13 @@ def update_agent(agent_id: uuid.UUID, payload: AgentUpdate, db: Session = Depend
     _refuse_capped_tab_changes(ctx, agent, updates)  # a tab the platform set to View cannot be changed, even by a direct call
     _check_references(db, ctx, updates)
 
+    changed = {field for field, value in updates.items() if getattr(agent, field, None) != value}  # the builder sends every field on each save
     for field, value in updates.items():
         setattr(agent, field, value)
 
     agent.realtime_engine = _auto_select_realtime_engine(agent.stt_primary, agent.stt_fallback)
 
+    _audit_agent_update(db, ctx, agent, changed)
     db.commit()
     db.refresh(agent)
     return _to_agent_out(db, agent)
@@ -267,7 +328,10 @@ def update_agent_status(agent_id: uuid.UUID, payload: AgentStatusUpdate, db: Ses
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
 
+    before = agent.status
     agent.status = payload.status
+    if before != payload.status:
+        audit.record(db, "agent.status_changed", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=agent.id, details={"name": agent.name, "from": before, "to": payload.status})
     db.commit()
     db.refresh(agent)
     return _to_agent_out(db, agent)
@@ -301,18 +365,59 @@ def get_agent_analytics(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx:
 
 
 @router.delete("/{agent_id}", status_code=204, dependencies=[*_STUDIO, Depends(require_item(ACTION_DELETE_AGENT))])
-def delete_agent(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+async def delete_agent(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Soft delete, not a real row delete — agents.id is referenced by agent_versions and
     agent_knowledge_collections (no ondelete, so a real DELETE would 500 on Postgres's FK
     constraint the moment either has a row for this agent, which every real/test agent does) and
     by calls/scheduled_calls, whose history should keep showing the agent's real name (see
     app/routers/calls.py::_to_call_out), not lose it to a nulled-out foreign key. list_agents
-    filters deleted_at IS NULL; get_agent 404s once this is set."""
+    filters deleted_at IS NULL; get_agent 404s once this is set.
+
+    Unless the company has turned the Agents recycle bin off (Settings > Recycle Bin): then this
+    does the same soft delete and immediately follows it with the same purge
+    `delete_agent_permanently` does, in one request."""
     agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent or agent.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Agent not found")
 
+    # Read before any mutation: on a missing-table rollback (see app/services/recycle_bin.py) there is nothing yet
+    # in this transaction to lose.
+    skip_bin = not recycle_bin.enabled(db, ctx.tenant_id, recycle_bin.KIND_AGENT)
     agent.deleted_at = datetime.now(timezone.utc)
+    audit.record(db, "agent.deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=agent.id, details={"name": agent.name})
+    if skip_bin:
+        name, key = agent.name, agent.id
+        counts = await agent_purge.purge_agent(db, agent)
+        audit.record(db, "agent.purged", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=key, details={"name": name, **counts})
+    db.commit()
+    return None
+
+
+@router.post("/{agent_id}/restore", response_model=AgentOut, dependencies=[*_STUDIO, Depends(require_item(ACTION_DELETE_AGENT))])
+def restore_agent(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Takes an agent out of the Recycle bin, with its versions, links and settings as they were. Refused (409 `agent_limit_reached`)
+    while the company is at its agent limit, because the agent counts again once it is back."""
+    agent = get_scoped(db, Agent, agent_id, ctx)
+    if not agent or agent.deleted_at is None:
+        raise HTTPException(status_code=404, detail="Agent not found in the Recycle bin")
+    _require_agent_slot(db, ctx)
+    agent.deleted_at = None
+    audit.record(db, "agent.restored", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=agent.id, details={"name": agent.name})
+    db.commit()
+    db.refresh(agent)
+    return _to_agent_out(db, agent)
+
+
+@router.delete("/{agent_id}/permanent", status_code=204, dependencies=[*_STUDIO, Depends(require_item(ACTION_DELETE_AGENT))])
+async def delete_agent_permanently(agent_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Deletes an agent that is in the Recycle bin from the database for good. It cannot be undone. Its calls, campaigns, scheduled calls
+    and Test Agent chats stay and show "Deleted agent" (app/services/agent_purge.py says exactly what goes and what stays)."""
+    agent = get_scoped(db, Agent, agent_id, ctx)
+    if not agent or agent.deleted_at is None:
+        raise HTTPException(status_code=404, detail="Agent not found in the Recycle bin")
+    name, key = agent.name, agent.id
+    counts = await agent_purge.purge_agent(db, agent)
+    audit.record(db, "agent.purged", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=key, details={"name": name, **counts})
     db.commit()
     return None
 
@@ -401,12 +506,45 @@ def publish_version(agent_id: uuid.UUID, payload: PublishVersionRequest, db: Ses
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
 
+    limits = agent_limits.get_limits(db, ctx.tenant_id)
+    if limits.enforced:
+        agent_limits.lock_company(db, ctx.tenant_id)
+        if agent_limits.count_versions(db, agent.id) >= limits.max_versions_per_agent:
+            raise HTTPException(status_code=409, detail=agent_limits.version_limit_reached(limits))
+
+    status_before = agent.status
     version = agent_versions.publish_version(db, agent, payload.notes)
     agent.status = "active"
+    audit.record(
+        db, "agent.published", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=agent.id,
+        details={"name": agent.name, "version": version.version_number, "notes": payload.notes, "statusBefore": status_before},
+    )
     db.commit()
     db.refresh(agent)
     db.refresh(version)
     return _to_version_summary(version, agent.live_version)
+
+
+@router.delete("/{agent_id}/versions/{version_number}", status_code=204, dependencies=_STUDIO)
+def delete_version(agent_id: uuid.UUID, version_number: int, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    """Frees a place under the company's versions-per-agent limit. The live version cannot be deleted (calls and Test Agent use it).
+    Needs the same access as Publish, because it is what lets a full agent publish again."""
+    require_item_edit(ctx, ACTION_PUBLISH)
+    agent = get_scoped(db, Agent, agent_id, ctx)
+    if not agent or agent.deleted_at is not None:
+        raise HTTPException(status_code=404, detail="Agent not found")
+    if version_number == agent.live_version:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "live_version_protected", "message": "The live version cannot be deleted. Publish or revert to another version first."},
+        )
+    version = agent_versions.get_version(db, agent.id, version_number)
+    if not version:
+        raise HTTPException(status_code=404, detail="Version not found")
+    db.delete(version)
+    audit.record(db, "agent.version_deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=agent.id, details={"name": agent.name, "version": version_number})
+    db.commit()
+    return None
 
 
 @router.post("/{agent_id}/versions/{version_number}/revert", response_model=AgentOut, dependencies=_STUDIO)
@@ -426,6 +564,7 @@ def revert_to_version(agent_id: uuid.UUID, version_number: int, db: Session = De
     if not version:
         raise HTTPException(status_code=404, detail="Version not found")
 
+    audit.record(db, "agent.reverted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=agent.id, details={"name": agent.name, "version": version_number})
     db.commit()
     db.refresh(agent)
     return _to_agent_out(db, agent)

@@ -23,6 +23,27 @@ class ProviderCatalogResponse(CamelModel):
     tts: list[ProviderInfo]
 
 
+class AllocatedModel(CamelModel):
+    # LLM: the model's id in the Super Admin's registry. STT and TTS: the version code (the text an agent saves).
+    id: str
+    label: str
+    # False = shown greyed out in the picker, with `reason` (no stored key, or not supported by this application yet).
+    configured: bool
+    reason: str | None = None
+
+
+class AllocatedProvider(CamelModel):
+    id: str
+    name: str
+    models: list[AllocatedModel]
+
+
+class AllocatedCatalogResponse(CamelModel):
+    llm: list[AllocatedProvider]
+    stt: list[AllocatedProvider]
+    tts: list[AllocatedProvider]
+
+
 class VoiceInfo(CamelModel):
     id: str
     name: str

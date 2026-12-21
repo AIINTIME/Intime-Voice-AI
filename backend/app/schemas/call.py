@@ -62,6 +62,9 @@ class CallOut(CamelModel):
 
     has_recording: bool
     has_transcript: bool
+    # Set when the data retention job cleaned this call's transcript or recording: the text it left (for example
+    # "deleted_under30days_rule"), so the screen can say why there is nothing to show. None otherwise.
+    retention_note: str | None = None
 
     # Derived, not stored — true only while a real call is still actively in progress right now
     # (disposition == "in_progress" is set at call start, worker.py, and cleared once the call

@@ -1,5 +1,6 @@
 """Lead temperature: parsing, rubric, manual lock, hot -> Qualified Lead, and the results maths. No database, no network."""
 
+import uuid
 from types import SimpleNamespace
 
 import pytest
@@ -100,14 +101,14 @@ def test_score_transcript_falls_back_to_second_provider(monkeypatch):
             return '{"temperature": "warm", "reason": "wants info"}'
 
     providers = {"a": Bad(), "b": Good()}
-    monkeypatch.setattr(ls, "get_llm_provider", lambda pid: providers[pid])
-    agent = SimpleNamespace(llm_primary="a", llm_fallback="b")
+    monkeypatch.setattr(ls, "get_llm_provider", lambda tenant_id, pid: providers[pid])
+    agent = SimpleNamespace(tenant_id=uuid.uuid4(), llm_primary="a", llm_fallback="b")
     assert ls.score_transcript(agent, TALKED, None) == ("warm", "wants info")
 
 
 def test_score_transcript_none_without_conversation_or_providers(monkeypatch):
-    monkeypatch.setattr(ls, "get_llm_provider", lambda pid: (_ for _ in ()).throw(AssertionError("must not be called")))
-    agent = SimpleNamespace(llm_primary="a", llm_fallback=None)
+    monkeypatch.setattr(ls, "get_llm_provider", lambda tenant_id, pid: (_ for _ in ()).throw(AssertionError("must not be called")))
+    agent = SimpleNamespace(tenant_id=uuid.uuid4(), llm_primary="a", llm_fallback=None)
     assert ls.score_transcript(agent, [{"role": "assistant", "content": "Hi"}], None) is None
     assert ls.score_transcript(None, TALKED, None) is None
 

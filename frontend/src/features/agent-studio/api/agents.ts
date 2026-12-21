@@ -240,6 +240,8 @@ export interface AgentRecord {
   publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Set only for an agent in the Recycle bin. */
+  deletedAt?: string | null;
 
   currentPublishedVersion: string | null;
   latestDraftVersion: string;
@@ -260,6 +262,8 @@ export interface AgentListParams {
   search?: string;
   client?: string;
   status?: AgentStatus;
+  /** true: the Recycle bin (agents deleted but not yet deleted permanently). */
+  trash?: boolean;
   page?: number;
   pageSize?: number;
 }
@@ -269,6 +273,7 @@ export function listAgents(params: AgentListParams = {}): Promise<AgentListRespo
   if (params.search) query.set("search", params.search);
   if (params.client) query.set("client", params.client);
   if (params.status) query.set("status", params.status);
+  if (params.trash) query.set("trash", "true");
   if (params.page) query.set("page", String(params.page));
   if (params.pageSize) query.set("page_size", String(params.pageSize));
 
@@ -405,6 +410,31 @@ export function hasUnsavedChanges(draft: AgentRecord, saved: AgentRecord): boole
       return JSON.stringify(a) !== JSON.stringify(b);
     }
     return true;
+  });
+}
+
+const toSnake = (key: string) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+
+/** One value in a form that two sides can compare: null and undefined are the same, a number sent as text equals the number,
+ *  and objects compare by content whatever the order of their keys. */
+function comparable(value: unknown): string {
+  if (value === undefined || value === null) return "null";
+  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return JSON.stringify(Number(value));
+  if (Array.isArray(value)) return `[${value.map(comparable).join(",")}]`;
+  if (typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${comparable(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/** True when the draft differs from a published version's stored snapshot (the snapshot uses snake_case keys, the draft camelCase).
+ *  Only the fields the builder can write are compared. When in doubt it answers true, so a real change is never mistaken for "no change". */
+export function differsFromSnapshot(draft: AgentRecord, snapshot: Record<string, unknown>): boolean {
+  return WRITABLE_AGENT_KEYS.some((key) => {
+    const snakeKey = toSnake(key);
+    if (!(snakeKey in snapshot)) return draft[key] !== null && draft[key] !== undefined;
+    return comparable(draft[key]) !== comparable(snapshot[snakeKey]);
   });
 }
 
@@ -558,6 +588,28 @@ export function deleteAgent(id: string) {
   return apiRequest<void>(`/api/agents/${id}`, { method: "DELETE" });
 }
 
+/** Takes an agent out of the Recycle bin. Refused (409) while the company is at its agent limit. */
+export function restoreAgent(id: string) {
+  return apiRequest<AgentRecord>(`/api/agents/${id}/restore`, { method: "POST" });
+}
+
+/** Deletes an agent that is in the Recycle bin for good. It cannot be undone. Calls, campaigns and test chats stay as "Deleted agent". */
+export function deleteAgentPermanently(id: string) {
+  return apiRequest<void>(`/api/agents/${id}/permanent`, { method: "DELETE" });
+}
+
+/** What the platform allows this company (all its users together) and how much it has used. Both maximums are null when `enforced` is false. */
+export interface AgentLimits {
+  enforced: boolean;
+  maxAgents: number | null;
+  maxVersionsPerAgent: number | null;
+  agentsUsed: number;
+}
+
+export function getAgentLimits() {
+  return apiRequest<AgentLimits>("/api/agents/limits");
+}
+
 export interface AgentAnalytics {
   totalCalls: number;
   answeredCalls: number;
@@ -607,6 +659,11 @@ export function publishAgentVersion(agentId: string, notes: string | null) {
     method: "POST",
     body: JSON.stringify({ notes }),
   });
+}
+
+/** Frees a place under the versions-per-agent limit. The live version cannot be deleted (409). */
+export function deleteAgentVersion(agentId: string, versionNumber: number) {
+  return apiRequest<void>(`/api/agents/${agentId}/versions/${versionNumber}`, { method: "DELETE" });
 }
 
 export function revertAgentVersion(agentId: string, versionNumber: number) {

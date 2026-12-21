@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   openGraph: { siteName: SITE_NAME, type: "website", locale: "en_IN", images: ["/og-image.png"] },
   // Installed-app (PWA) details for the product. The manifest itself comes from app/manifest.ts.
-  icons: { apple: "/pwa/apple-touch-icon.png" },
+  icons: { icon: "/brand/hi-hello-icon.png", apple: "/pwa/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "default" },
 };
 

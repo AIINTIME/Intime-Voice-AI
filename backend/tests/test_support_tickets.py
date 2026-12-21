@@ -299,5 +299,318 @@ def test_there_is_one_alembic_head_and_it_is_the_new_revision():
         downs.update(re.findall(r"[\"'](\w+)[\"']", re.search(r"^down_revision[^=]*=\s*(.+)", body, re.M).group(1)))
     assert downs <= revs, f"a migration points at a revision that has no file: {sorted(downs - revs)}"  # the chain must have no gap
     # y9f5b1d3e847 was the tip when this test was written; later migrations (knowledge_bases recycle bin,
-    # leads/follow-up, tools soft delete) have since extended the chain onto a1b7d3f9c024.
-    assert revs - downs == {"a1b7d3f9c024"}
+    # leads/follow-up, tools soft delete, consents retention, the application audit log, the storage choice, agent delete keeps history,
+    # agent config limits, recycle_bin_settings, a deleted contact keeping its history, phone_numbers.deleted_at) have since
+    # extended the chain onto h8c4e0f2d691, then the Super Admin's data retention tables and test_admin role, the calls retention
+    # index (k5a9c1e3b748), the Super Admin's telephony provider credentials (n2b6d4f8a913), and now the purchase details on
+    # phone_numbers (o3c7e5a9f024), then phone_numbers.provider_id (p4d8f6b2a135), then the Super Admin's per-tenant concurrent calls (q5e9a7c3b246).
+    assert revs - downs == {"q5e9a7c3b246"}  # sa_tenant_concurrent_calls (Super Admin)
+
+
+# ---- tenant-tree attachment layout: <prefix>/<tenant_id>/images|files/HH-0004_image1.jpeg ----------------------------------
+
+@pytest.mark.parametrize(
+    "name, category",
+    [("a.png", "images"), ("A.JPG", "images"), ("a.jpeg", "images"), ("a.gif", "images"), ("a.webp", "images"),
+     ("r.pdf", "files"), ("d.docx", "files"), ("x.xlsx", "files"), ("l.log", "files"), ("z.zip", "files"), ("c.csv", "files"), ("j.json", "files")],
+)
+def test_every_allowed_type_goes_to_images_or_files(name, category):
+    assert st.attachment_category(name) == category
+    assert name_is_allowed(name)
+
+
+def name_is_allowed(name):
+    return bool(st.check_attachment_type(name))
+
+
+@pytest.mark.parametrize("number, code", [(4, "HH-0004"), (1005, "HH-1005"), (12, "HH-0012"), (123456, "HH-123456")])
+def test_ticket_code_matches_what_the_ui_shows(number, code):
+    assert st.ticket_code(number) == code
+
+
+def test_tree_file_names_hold_no_user_text_and_lowercase_the_extension():
+    assert st.tree_file_name(4, "images", 1, "My Holiday Photo.JPEG") == "HH-0004_image1.jpeg"
+    assert st.tree_file_name(4, "files", 2, "../../Quarterly Report.XLSX") == "HH-0004_file2.xlsx"
+    assert "Holiday" not in st.tree_file_name(4, "images", 1, "My Holiday Photo.JPEG")
+
+
+def test_next_sequence_starts_at_one_per_category_and_never_reuses_a_number():
+    keys = [
+        "voiceai-ticket-attachments/T/images/HH-0004_image1.jpeg",
+        "voiceai-ticket-attachments/T/images/HH-0004_image3.png",  # image2 was deleted: 3 stays taken
+        "voiceai-ticket-attachments/T/files/HH-0004_file1.pdf",
+        "T_attachments/some-ticket/att_old-shape.png",  # other shapes are ignored
+        "storage/tickets/x/a.png",
+    ]
+    assert st.next_tree_sequence(keys, "images") == 4
+    assert st.next_tree_sequence(keys, "files") == 2
+    assert st.next_tree_sequence([], "images") == 1
+    assert st.next_tree_sequence(["a/images/HH-0004_file9.pdf"], "images") == 1  # an image folder only counts image names
+
+
+def test_tree_key_shape_and_unknown_category():
+    from app.config import settings
+    from app.services import s3_storage, storage
+    tenant = uuid.uuid4()
+    key = s3_storage.ticket_attachment_tree_key(tenant, "images", "HH-0004_image1.jpeg")
+    assert key == f"{settings.s3_ticket_attachments_prefix}/{tenant}/images/HH-0004_image1.jpeg"
+    assert storage.is_s3_ticket_key(key)
+    with pytest.raises(ValueError):
+        s3_storage.ticket_attachment_tree_key(tenant, "other", "x.png")
+
+
+def test_layout_defaults_to_legacy_so_deploying_changes_nothing():
+    from app.config import Settings
+    assert Settings.model_fields["ticket_attachment_layout"].default == "legacy"
+
+
+class _FakeS3:
+    """Just enough of a boto3 client: head_object/put_object/paginator, in memory."""
+    def __init__(self, keys=()):
+        self.keys = set(keys)
+        self.puts = []
+
+    def head_object(self, Bucket, Key):
+        from botocore.exceptions import ClientError
+        if Key not in self.keys:
+            raise ClientError({"Error": {"Code": "404", "Message": "Not Found"}}, "HeadObject")
+        return {}
+
+    def put_object(self, Bucket, Key, Body=b""):
+        self.keys.add(Key)
+        self.puts.append(Key)
+
+    def get_paginator(self, name):
+        assert name == "list_objects_v2"
+        outer = self
+
+        class _P:
+            def paginate(self, Bucket, Prefix, Delimiter):
+                prefixes = {Prefix + k[len(Prefix):].split("/", 1)[0] + "/" for k in outer.keys if k.startswith(Prefix) and "/" in k[len(Prefix):]}
+                yield {"CommonPrefixes": [{"Prefix": p} for p in sorted(prefixes)]}
+        return _P()
+
+
+@pytest.fixture
+def s3_configured(monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "s3_bucket", "bucket")
+    monkeypatch.setattr(settings, "s3_region", "ap-south-1")
+    monkeypatch.setattr(settings, "s3_access_key_id", "k")
+    monkeypatch.setattr(settings, "s3_secret_access_key", "s")
+
+
+def test_ensure_ticket_folders_creates_both_markers_and_is_idempotent(s3_configured):
+    from app.services import s3_storage
+    tenant, fake = uuid.uuid4(), _FakeS3()
+    assert s3_storage.ensure_ticket_folders(tenant, fake) == 2
+    assert sorted(fake.keys) == sorted(s3_storage.tenant_folder_markers(tenant))
+    assert all(k.endswith(("/images/", "/files/")) for k in fake.keys)
+    assert s3_storage.ensure_ticket_folders(tenant, fake) == 0 and len(fake.puts) == 2  # second call writes nothing
+
+
+def test_ensure_ticket_folders_fills_in_only_the_missing_marker(s3_configured):
+    from app.services import s3_storage
+    tenant = uuid.uuid4()
+    images, files = s3_storage.tenant_folder_markers(tenant)
+    fake = _FakeS3([images])
+    assert s3_storage.ensure_ticket_folders(tenant, fake) == 1 and fake.puts == [files]
+
+
+def test_ensure_ticket_folders_does_nothing_without_s3_and_raises_on_a_real_error(monkeypatch):
+    from app.config import settings
+    from app.services import s3_storage
+    monkeypatch.setattr(settings, "s3_bucket", None)
+    assert s3_storage.ensure_ticket_folders(uuid.uuid4(), _FakeS3()) == 0
+
+
+def test_a_real_s3_error_is_not_swallowed_by_ensure(s3_configured):
+    from botocore.exceptions import ClientError
+    from app.services import s3_storage
+
+    class Denied(_FakeS3):
+        def head_object(self, Bucket, Key):
+            raise ClientError({"Error": {"Code": "403", "Message": "Forbidden"}}, "HeadObject")
+
+    with pytest.raises(ClientError):
+        s3_storage.ensure_ticket_folders(uuid.uuid4(), Denied())
+
+
+def test_signup_wrapper_never_raises(monkeypatch):
+    from app.services import s3_storage, tenant_folders
+    monkeypatch.setattr(s3_storage, "ensure_ticket_folders", MagicMock(side_effect=RuntimeError("s3 down")))
+    assert tenant_folders.ensure_for_tenant(uuid.uuid4()) == 0
+
+
+def test_reconciler_creates_folders_only_for_tenants_that_have_none(s3_configured):
+    from app.services import s3_storage, tenant_folders
+    have, new1, new2 = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    fake = _FakeS3(s3_storage.tenant_folder_markers(have))
+    db = MagicMock()
+    db.scalars.return_value.all.return_value = [have, new1, new2]
+    result = tenant_folders.reconcile(db, fake)
+    assert result["markers_created"] == 4 and result["already_present"] == 1 and result["failed"] == 0
+    for t in (have, new1, new2):
+        assert set(s3_storage.tenant_folder_markers(t)) <= fake.keys
+    assert tenant_folders.reconcile(db, fake)["markers_created"] == 0  # nothing left to do
+
+
+def test_reconciler_keeps_going_when_one_tenant_fails(s3_configured, monkeypatch):
+    from app.services import s3_storage, tenant_folders
+    bad, good = uuid.uuid4(), uuid.uuid4()
+    real = s3_storage.ensure_ticket_folders
+
+    def flaky(tenant_id, client=None):
+        if tenant_id == bad:
+            raise RuntimeError("boom")
+        return real(tenant_id, client)
+
+    monkeypatch.setattr(s3_storage, "ensure_ticket_folders", flaky)
+    db = MagicMock()
+    db.scalars.return_value.all.return_value = [bad, good]
+    result = tenant_folders.reconcile(db, _FakeS3())
+    assert result["failed"] == 1 and result["markers_created"] == 2
+
+
+def test_reconciler_skips_when_s3_is_not_configured(monkeypatch):
+    from app.config import settings
+    from app.services import tenant_folders
+    monkeypatch.setattr(settings, "s3_bucket", None)
+    assert tenant_folders.reconcile(MagicMock()) == {"skipped": "s3_not_configured"}
+
+
+def test_the_reconciler_is_scheduled_every_five_minutes():
+    from app.celery_app import celery_app
+    entry = celery_app.conf.beat_schedule["ensure-tenant-attachment-folders"]
+    assert entry["task"] == "app.tasks.ensure_tenant_attachment_folders" and entry["schedule"] == 300.0
+
+
+def test_save_writes_the_tree_key_to_s3_and_still_works_for_the_legacy_shape(s3_configured, monkeypatch):
+    from app.services import s3_storage, storage
+    tenant, ticket, att = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    uploaded = {}
+    monkeypatch.setattr(s3_storage, "upload_ticket_attachment", lambda key, data: uploaded.update({key: data}))
+    monkeypatch.setattr(s3_storage, "ensure_ticket_folders", lambda t: 0)
+    key = storage.save_ticket_attachment(ticket, att, "Shot.PNG", b"x", tenant_id=tenant, tree=("images", "HH-0004_image1.png"))
+    assert key.endswith(f"/{tenant}/images/HH-0004_image1.png") and uploaded == {key: b"x"}
+    legacy = storage.save_ticket_attachment(ticket, att, "a.png", b"y", tenant_id=tenant)
+    assert legacy.startswith(f"{tenant}_attachments/{ticket}/")
+
+
+def test_a_failing_folder_marker_never_fails_the_upload(s3_configured, monkeypatch):
+    from app.services import s3_storage, storage
+    monkeypatch.setattr(s3_storage, "upload_ticket_attachment", lambda key, data: None)
+    monkeypatch.setattr(s3_storage, "ensure_ticket_folders", MagicMock(side_effect=RuntimeError("no list permission")))
+    key = storage.save_ticket_attachment(uuid.uuid4(), uuid.uuid4(), "a.pdf", b"x", tenant_id=uuid.uuid4(), tree=("files", "HH-0001_file1.pdf"))
+    assert key.endswith("/files/HH-0001_file1.pdf")
+
+
+def test_the_tree_layout_needs_a_tenant():
+    from app.services import storage
+    with pytest.raises(ValueError):
+        storage.save_ticket_attachment(uuid.uuid4(), uuid.uuid4(), "a.png", b"x", tenant_id=None, tree=("images", "HH-0001_image1.png"))
+
+
+def test_local_fallback_mirrors_the_tree_layout(monkeypatch, tmp_path):
+    from app.config import settings
+    from app.services import storage
+    monkeypatch.setattr(settings, "s3_bucket", None)
+    monkeypatch.setattr(settings, "storage_dir", str(tmp_path))
+    tenant = uuid.uuid4()
+    path = storage.save_ticket_attachment(uuid.uuid4(), uuid.uuid4(), "a.pdf", b"hello", tenant_id=tenant, tree=("files", "HH-0007_file1.pdf"))
+    assert path == str(tmp_path / "tickets" / str(tenant) / "files" / "HH-0007_file1.pdf")
+    assert (tmp_path / "tickets" / str(tenant) / "files" / "HH-0007_file1.pdf").read_bytes() == b"hello"
+
+
+# ---- the upload route in tenant_tree mode (db and storage mocked: no database needed) ----------------------------------------
+
+class _Upload:
+    def __init__(self, filename, data):
+        self.filename, self._data, self._read = filename, data, False
+
+    async def read(self, n=-1):
+        if self._read:
+            return b""
+        self._read = True
+        return self._data
+
+
+async def _run_upload(monkeypatch, files, existing_keys, layout="tenant_tree", number=4):
+    from app.config import settings
+    from app.routers import support_tickets as route
+    monkeypatch.setattr(settings, "ticket_attachment_layout", layout)
+    tenant = uuid.uuid4()
+    ticket = SimpleNamespace(id=uuid.uuid4(), tenant_id=tenant, number=number, updated_at=None)
+    monkeypatch.setattr(route, "_get_ticket", lambda db, tid, ctx: ticket)
+    monkeypatch.setattr(route, "_detail", lambda db, t: "detail")
+    monkeypatch.setattr(route.st, "record_event", lambda *a, **k: None)
+    saved = []
+
+    def fake_save(ticket_id, att_id, name, data, tenant_id=None, tree=None):
+        key = f"saved/{tree[0]}/{tree[1]}" if tree else f"legacy/{name}"
+        saved.append((key, tree))
+        return key
+
+    monkeypatch.setattr(route.storage, "save_ticket_attachment", fake_save)
+    db = MagicMock()
+    db.scalar.return_value = 0
+    db.scalars.return_value.all.return_value = existing_keys
+    added = []
+    db.add.side_effect = added.append
+    await route.upload_attachments(ticket.id, files=[_Upload(n, b"data") for n in files], comment_id=None, uploaded_by="Asha", db=db, ctx=MagicMock())
+    return saved, added, db
+
+
+async def test_upload_in_tree_mode_names_images_and_files_per_ticket(monkeypatch):
+    saved, added, db = await _run_upload(monkeypatch, ["Shot.PNG", "Report.PDF", "b.jpg", "Sheet.XLSX"], existing_keys=[])
+    assert [k for k, _ in saved] == [
+        "saved/images/HH-0004_image1.png", "saved/files/HH-0004_file1.pdf", "saved/images/HH-0004_image2.jpg", "saved/files/HH-0004_file2.xlsx",
+    ]
+    # the original name is kept in the row, not in the key
+    assert [a.filename for a in added if hasattr(a, "storage_key")] == ["Shot.PNG", "Report.PDF", "b.jpg", "Sheet.XLSX"]
+    assert [a.storage_key for a in added if hasattr(a, "storage_key")][0] == "saved/images/HH-0004_image1.png"
+
+
+async def test_upload_in_tree_mode_continues_after_the_highest_existing_number(monkeypatch):
+    existing = ["p/T/images/HH-0004_image1.jpeg", "p/T/images/HH-0004_image2.png", "p/T/files/HH-0004_file1.pdf"]
+    saved, _, _ = await _run_upload(monkeypatch, ["c.png", "d.docx"], existing_keys=existing)
+    assert [k for k, _ in saved] == ["saved/images/HH-0004_image3.png", "saved/files/HH-0004_file2.docx"]
+
+
+async def test_upload_in_tree_mode_locks_the_ticket_row_before_numbering(monkeypatch):
+    _, _, db = await _run_upload(monkeypatch, ["a.png"], existing_keys=[])
+    locked = [c for c in db.execute.call_args_list if "FOR UPDATE" in str(c.args[0]).upper()]
+    assert len(locked) == 1
+
+
+async def test_upload_in_legacy_mode_is_unchanged_and_takes_no_lock(monkeypatch):
+    saved, _, db = await _run_upload(monkeypatch, ["a.png", "b.pdf"], existing_keys=[], layout="legacy")
+    assert [k for k, tree in saved] == ["legacy/a.png", "legacy/b.pdf"] and all(tree is None for _, tree in saved)
+    assert db.execute.call_count == 0
+
+
+async def test_a_failed_save_deletes_what_was_already_written_and_commits_nothing(monkeypatch):
+    from app.routers import support_tickets as route
+    from fastapi import HTTPException
+    from app.config import settings
+    monkeypatch.setattr(settings, "ticket_attachment_layout", "tenant_tree")
+    ticket = SimpleNamespace(id=uuid.uuid4(), tenant_id=uuid.uuid4(), number=9, updated_at=None)
+    monkeypatch.setattr(route, "_get_ticket", lambda db, tid, ctx: ticket)
+    calls = {"n": 0, "deleted": []}
+
+    def flaky_save(ticket_id, att_id, name, data, tenant_id=None, tree=None):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("s3 down")
+        return f"k/{tree[1]}"
+
+    monkeypatch.setattr(route.storage, "save_ticket_attachment", flaky_save)
+    monkeypatch.setattr(route.storage, "delete_ticket_attachment", lambda key: calls["deleted"].append(key))
+    db = MagicMock()
+    db.scalar.return_value = 0
+    db.scalars.return_value.all.return_value = []
+    with pytest.raises(HTTPException) as e:
+        await route.upload_attachments(ticket.id, files=[_Upload("a.png", b"x"), _Upload("b.png", b"y")], comment_id=None, uploaded_by="A", db=db, ctx=MagicMock())
+    assert e.value.status_code == 500 and calls["deleted"] == ["k/HH-0009_image1.png"]
+    db.rollback.assert_called_once()
+    db.commit.assert_not_called()

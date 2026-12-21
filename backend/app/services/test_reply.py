@@ -8,7 +8,7 @@ import logging
 
 from app.models.agent import Agent
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
-from app.providers.llm.registry import get_llm_provider
+from app.services.llm_text import get_llm_provider
 from app.services.prompt_context import FALLBACK_REPLY, apply_known_context_vars, retrieve_kb_context_for_agent
 
 logger = logging.getLogger("test_reply")
@@ -32,7 +32,7 @@ def generate_test_reply(agent: Agent, user_message: str, history: list[dict]) ->
         if not provider_id:
             continue
         try:
-            provider = get_llm_provider(provider_id)
+            provider = get_llm_provider(agent.tenant_id, provider_id)
             reply = provider.generate_reply(
                 system_prompt=system_prompt,
                 messages=history,

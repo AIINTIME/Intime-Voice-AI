@@ -70,10 +70,10 @@
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 18px;
   border-radius: 14px; font-weight: 600; font-size: 13.5px; border: 1px solid var(--edge); color: var(--text-2);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.6));
-  box-shadow: 0 4px 12px rgba(41, 123, 85, 0.08), inset 0 1px 0 #fff;
+  box-shadow: 0 4px 12px rgba(41, 123, 85, 0.08);
   white-space: nowrap; transition: transform 0.2s var(--ease), box-shadow 0.25s, background 0.2s;
 }
-.dashboard-page .btn:hover { box-shadow: 0 10px 22px rgba(41, 123, 85, 0.14), inset 0 1px 0 #fff; transform: translateY(-1px); }
+.dashboard-page .btn:hover { box-shadow: 0 10px 22px rgba(41, 123, 85, 0.14); transform: translateY(-1px); }
 .dashboard-page .btn:active { transform: translateY(0) scale(0.98); }
 .dashboard-page .btn-sm { height: 34px; padding: 0 13px; font-size: 12.5px; border-radius: 12px; }
 .dashboard-page .btn-xs { height: 30px; padding: 0 10px; font-size: 12px; gap: 5px; border-radius: 11px; }
@@ -91,7 +91,7 @@
   display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 16px;
   font-size: 13px; color: var(--text-2); white-space: nowrap;
   background: var(--surface); border: 1px solid var(--edge);
-  box-shadow: 0 4px 14px rgba(41, 123, 85, 0.07), inset 0 1px 0 #fff;
+  box-shadow: 0 4px 14px rgba(41, 123, 85, 0.07);
   -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
   transition: transform 0.2s var(--ease), box-shadow 0.2s;
 }

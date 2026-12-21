@@ -71,10 +71,21 @@ class PurchaseResult:
 class NumberProvider(ABC):
     key: str
     label: str
+    # Field names (from the Super Admin's sa_telephony_providers row for this carrier) this adapter cannot work without.
+    # missing_config()'s default implementation checks these against `creds`; a carrier whose fields are all optional, or
+    # that overrides missing_config() itself (none currently do), can leave this empty.
+    required_fields: tuple[str, ...] = ()
 
-    @abstractmethod
+    def __init__(self, creds: dict[str, str] | None = None):
+        # The field values the Super Admin saved for this carrier (app/services/telephony_resolver.py), e.g. for Twilio
+        # {"account_sid": "...", "auth_token": "...", "sip_trunk_sid": "..."}. Empty when the carrier has no row, no
+        # credentials, or is switched off - missing_config() then reports every required field as missing.
+        self.creds = creds or {}
+
     def missing_config(self) -> list[str]:
-        """Names of the settings still unset; empty when the carrier is ready to use."""
+        """Names of the fields still unset on the Super Admin's Telephony Providers screen; empty when the carrier is
+        ready to use. Default: every name in `required_fields` not present (non-empty) in `creds`."""
+        return [name for name in self.required_fields if not self.creds.get(name)]
 
     @abstractmethod
     async def list_countries(self) -> list[Country]: ...

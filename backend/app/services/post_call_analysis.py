@@ -9,7 +9,7 @@ import logging
 
 from app.models.agent import Agent
 from app.providers.errors import ProviderNotConfigured, ProviderUnknown
-from app.providers.llm.registry import get_llm_provider
+from app.services.llm_text import get_llm_provider
 
 logger = logging.getLogger("post_call_analysis")
 
@@ -113,7 +113,7 @@ def extract_post_call_fields(agent: Agent, transcript: list[dict]) -> dict | Non
         if not provider_id:
             continue
         try:
-            provider = get_llm_provider(provider_id)
+            provider = get_llm_provider(agent.tenant_id, provider_id)
             raw = provider.generate_reply(
                 system_prompt=system_prompt,
                 messages=[{"role": "user", "content": transcript_text}],

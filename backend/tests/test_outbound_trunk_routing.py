@@ -260,7 +260,7 @@ def _fake_provider(warning=None):
 
 @pytest.mark.asyncio
 async def test_purchase_registers_the_number_on_livekit_and_merges_warnings(monkeypatch):
-    monkeypatch.setattr(pn, "get_provider", lambda key: _fake_provider(warning="Bought, but adding it to your Twilio SIP trunk failed."))
+    monkeypatch.setattr(pn, "get_provider", lambda key, db=None: _fake_provider(warning="Bought, but adding it to your Twilio SIP trunk failed."))
     register = AsyncMock(return_value="Couldn't add it to the LiveKit outbound trunk automatically.")
     monkeypatch.setattr(pn, "register_outbound_number", register)
 
@@ -273,7 +273,7 @@ async def test_purchase_registers_the_number_on_livekit_and_merges_warnings(monk
 
 @pytest.mark.asyncio
 async def test_purchase_has_no_warning_when_everything_worked(monkeypatch):
-    monkeypatch.setattr(pn, "get_provider", lambda key: _fake_provider())
+    monkeypatch.setattr(pn, "get_provider", lambda key, db=None: _fake_provider())
     monkeypatch.setattr(pn, "register_outbound_number", AsyncMock(return_value=None))
     result = await pn.purchase_phone_number(PurchaseRequest(number="+14155550100", provider="twilio"), db=_purchase_db())
     assert result.warning is None
@@ -287,7 +287,9 @@ async def test_deleting_a_bought_number_removes_it_from_the_trunk_but_a_manual_o
     for provider, expect_call in (("twilio", True), (None, False)):
         unregister.reset_mock()
         db = MagicMock()
-        db.get.return_value = SimpleNamespace(provider=provider, number="+14155550100")
+        # Same mock object answers db.get() for both the PhoneNumber lookup and the recycle-bin-settings lookup;
+        # telephony_enabled=False forces the immediate-purge path so this still exercises a real hard delete.
+        db.get.return_value = SimpleNamespace(provider=provider, number="+14155550100", deleted_at=None, telephony_enabled=False)
         db.scalar.return_value = None  # no agent mappings left
         await pn.delete_phone_number(uuid.uuid4(), db=db)
         db.delete.assert_called_once()

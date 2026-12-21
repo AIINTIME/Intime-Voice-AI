@@ -5,7 +5,6 @@ Carrier-neutral: only a number its carrier says is NOT ready is ever reported. F
 import pytest
 from fastapi import HTTPException
 
-from app.config import settings
 from app.routers import campaigns as campaigns_router
 from app.routers import phone_numbers as router
 from app.services import number_status
@@ -97,10 +96,8 @@ def _fake_vobiz_client(body, status=200):
 
 
 async def test_vobiz_reads_owned_numbers_and_the_for_sale_commitment(monkeypatch):
-    monkeypatch.setattr(vobiz_mod.settings, "vobiz_auth_id", "id")
-    monkeypatch.setattr(vobiz_mod.settings, "vobiz_auth_token", "tok")
     monkeypatch.setattr(vobiz_mod.httpx, "AsyncClient", _fake_vobiz_client([KYC_PENDING, FINE]))
-    provider = vobiz_mod.VobizProvider()
+    provider = vobiz_mod.VobizProvider({"auth_id": "id", "auth_token": "tok"})
     statuses = await provider.number_statuses()
     assert statuses["+919000000001"].state == STATE_VERIFICATION_REQUIRED and statuses["+918000000002"].state == STATE_READY
     found = await provider.search("IN", None, 10)
@@ -111,13 +108,12 @@ async def test_vobiz_reads_owned_numbers_and_the_for_sale_commitment(monkeypatch
 
 
 async def test_vobiz_null_list_and_http_error(monkeypatch):
-    monkeypatch.setattr(vobiz_mod.settings, "vobiz_auth_id", "id")
-    monkeypatch.setattr(vobiz_mod.settings, "vobiz_auth_token", "tok")
+    creds = {"auth_id": "id", "auth_token": "tok"}
     monkeypatch.setattr(vobiz_mod.httpx, "AsyncClient", _fake_vobiz_client({"items": None, "data": None}))
-    assert await vobiz_mod.VobizProvider().number_statuses() == {}
+    assert await vobiz_mod.VobizProvider(creds).number_statuses() == {}
     monkeypatch.setattr(vobiz_mod.httpx, "AsyncClient", _fake_vobiz_client({"message": "no"}, 500))
     with pytest.raises(NumberProviderError):
-        await vobiz_mod.VobizProvider().number_statuses()
+        await vobiz_mod.VobizProvider(creds).number_statuses()
 
 
 # ---------- the shared lookup ----------
@@ -236,8 +232,6 @@ async def test_carrier_status_lists_only_this_accounts_numbers_that_need_attenti
 
 
 async def test_a_purchase_warns_only_when_the_carrier_says_the_number_cannot_call_yet(monkeypatch):
-    monkeypatch.setattr(settings, "number_provider", "all")
-
     class Db:
         def scalar(self, *_):
             return None
@@ -267,7 +261,7 @@ async def test_a_purchase_warns_only_when_the_carrier_says_the_number_cannot_cal
     })
     _use(monkeypatch, carrier)
     monkeypatch.setattr(router, "register_outbound_number", no_trunk)
-    monkeypatch.setattr(router, "get_provider", lambda key: carrier)
+    monkeypatch.setattr(router, "get_provider", lambda key, db=None: carrier)
     flagged = await router.purchase_phone_number(router.PurchaseRequest(number="+919000000001", provider="a"), Db())
     assert flagged.warning and "cannot make calls yet" in flagged.warning and "KYC pending at the carrier." in flagged.warning
     fine = await router.purchase_phone_number(router.PurchaseRequest(number="+918000000002", provider="a"), Db())

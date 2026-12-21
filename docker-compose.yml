@@ -56,7 +56,10 @@ services:
       context: ./backend
     image: ${NAME_PREFIX:-}intime_voice_ai_bimg
     container_name: ${NAME_PREFIX:-}intime_voice_ai_celery
-    command: ["celery", "-A", "app.celery_app", "worker", "-B", "--loglevel=info"]
+    # -Q celery,maintenance: the default queue (every existing task) plus `maintenance`, where the data retention cleanup runs
+    # (app/services/call_retention.py). It stays idle until RETENTION_ENABLED=true in .env. To isolate it later, run a second
+    # worker with `-Q maintenance --concurrency=1 --prefetch-multiplier=1` (no -B, beat stays here) and change this one to `-Q celery`.
+    command: ["celery", "-A", "app.celery_app", "worker", "-B", "-Q", "celery,maintenance", "--loglevel=info"]
     restart: unless-stopped
     env_file:
       - .env

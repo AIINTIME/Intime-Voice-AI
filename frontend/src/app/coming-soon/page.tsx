@@ -50,7 +50,7 @@ export default function AccessNotGrantedPage() {
         <div className="relative z-10 mx-auto w-full max-w-[1040px]">
           <header className="flex items-center justify-between gap-4">
             <div className="relative h-11 w-[160px]">
-              <Image src="/brand/hi-hello-logo.png" alt="Hi & Hello" fill sizes="160px" className="object-contain object-left" priority />
+              <Image src="/brand/hi-hello-logo-nav.png" alt="Hi & Hello" fill sizes="160px" className="object-contain object-left" priority />
             </div>
             <button
               type="button"

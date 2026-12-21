@@ -23,8 +23,9 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
-import { saveCustomStorage, testStorage, type CustomStorageInput, type ServiceCheck, type StorageSettings } from "@/features/settings/api/storage";
+import { readSwitchConfirm, saveCustomStorage, testStorage, type CustomStorageInput, type ServiceCheck, type StorageSettings, type StorageSwitchConfirm } from "@/features/settings/api/storage";
 import { errorMessage } from "@/features/settings/api/users";
+import { StorageSwitchConfirmDialog } from "./storage-switch-confirm-dialog";
 import styles from "./custom-services-setup.module.css";
 
 export interface CustomServicesConfiguration {
@@ -170,6 +171,9 @@ export function CustomServicesSetup({ value, onChange, enabled, saved: savedSett
   const [saved, setSaved] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [checks, setChecks] = useState<Checks>({ aws: null, pinecone: null });
+  // Set when the server says this save would delete the Knowledge Base kept in Hi & Hello storage and waits for the Admin to confirm.
+  const [switchConfirm, setSwitchConfirm] = useState<StorageSwitchConfirm | null>(null);
+  const [switchError, setSwitchError] = useState<string | null>(null);
 
   const isSaved = (name: FieldName) => {
     const secret = SECRET_NAMES[name];
@@ -222,10 +226,11 @@ export function CustomServicesSetup({ value, onChange, enabled, saved: savedSett
     pineconeNamespace: value.namespace.trim() || null,
   });
 
-  const runAction = async (action: "test" | "save") => {
+  const runAction = async (action: "test" | "save", confirmDelete = false) => {
     if (busy || !enabled || !validate()) return;
     setBusy(action);
     setNotice(null);
+    setSwitchError(null);
     try {
       if (action === "test") {
         // Really connects to AWS and Pinecone with these details. Nothing is saved.
@@ -238,7 +243,8 @@ export function CustomServicesSetup({ value, onChange, enabled, saved: savedSett
         );
       } else {
         // The server tests again and saves only if both connections work, so "Saved" always means "connected".
-        const result = await saveCustomStorage(toInput());
+        const result = await saveCustomStorage({ ...toInput(), confirmDelete });
+        setSwitchConfirm(null);
         onSaved(result);
         setChecks({ aws: { ok: true, message: "" }, pinecone: { ok: true, message: "" } });
         setSaved(true);
@@ -247,7 +253,14 @@ export function CustomServicesSetup({ value, onChange, enabled, saved: savedSett
         setNotice({ kind: "ok", text: t("settings.customServices.savedLive", "Saved. New files and searches now use your own AWS and Pinecone.") });
       }
     } catch (err) {
-      setNotice({ kind: "error", text: errorMessage(err, t("settings.customServices.requestFailed", "Could not reach the server. Try again.")) });
+      const needsConfirm = action === "save" ? readSwitchConfirm(err) : null;
+      if (needsConfirm) {
+        setSwitchConfirm(needsConfirm); // nothing was deleted or saved: ask first
+      } else if (confirmDelete) {
+        setSwitchError(errorMessage(err, t("settings.customServices.requestFailed", "Could not reach the server. Try again.")));
+      } else {
+        setNotice({ kind: "error", text: errorMessage(err, t("settings.customServices.requestFailed", "Could not reach the server. Try again.")) });
+      }
     } finally {
       setBusy(null);
     }
@@ -299,6 +312,7 @@ export function CustomServicesSetup({ value, onChange, enabled, saved: savedSett
     ) : null;
 
   return (
+    <>
     <form ref={formRef} className={styles.form} onSubmit={submit} noValidate aria-busy={busy !== null}>
       <div className={styles.panels}>
         <section className={styles.panel} aria-labelledby="database-aws-title">
@@ -332,6 +346,12 @@ export function CustomServicesSetup({ value, onChange, enabled, saved: savedSett
             <div className={styles.providerCopy}>
               <h4 id="database-pinecone-title" className={styles.panelTitle}>{t("settings.customServices.pineconeTitle", "Pinecone Configuration")}</h4>
               <p className={styles.panelDescription}>{t("settings.customServices.pineconeDescription", "Connect your Pinecone account for vector search.")}</p>
+              <p className={styles.panelDescription}>
+                {t(
+                  "settings.customServices.pineconeIndexHelp",
+                  "Use an index with built-in embedding and a text field called chunk_text. A classic integrated index and a Documents index both work. For a Documents index, declare chunk_text as a text (string) field with embedding, and keep its text stored."
+                )}
+              </p>
             </div>
             <span className={cn(styles.connectionStatus, pineconeBadge.className)}>
               <span className={styles.statusDot} aria-hidden="true" />
@@ -367,5 +387,18 @@ export function CustomServicesSetup({ value, onChange, enabled, saved: savedSett
         </button>
       </div>
     </form>
+    {switchConfirm ? (
+      <StorageSwitchConfirmDialog
+        counts={switchConfirm}
+        busy={busy === "save"}
+        error={switchError}
+        onCancel={() => {
+          setSwitchConfirm(null);
+          setSwitchError(null);
+        }}
+        onConfirm={() => void runAction("save", true)}
+      />
+    ) : null}
+    </>
   );
 }

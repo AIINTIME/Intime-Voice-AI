@@ -301,7 +301,7 @@
   margin-left: auto;
   background: linear-gradient(110deg, #199867, #0a925d);
   color: #fff;
-  box-shadow: 0 3px 6px rgba(13, 131, 82, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  box-shadow: 0 3px 6px rgba(13, 131, 82, 0.2);
 }
 
 .saveButton:hover:not(:disabled) {
