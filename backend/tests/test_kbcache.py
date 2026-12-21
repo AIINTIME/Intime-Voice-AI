@@ -18,7 +18,7 @@ from app.kbcache import admin, crypto, keys, metrics, retrieval, revision, store
 from app.models.knowledge import KnowledgeBase
 from app.models.tenant import DEFAULT_TENANT_ID
 
-from test_tenant_storage import env  # noqa: F401  (a fixture used by name: in-memory SQLite and the real routes)
+from test_tenant_storage import _config, env  # noqa: F401  (fixtures used by name: in-memory SQLite and the real routes; _config sets JWT_SECRET, which CI has no .env for)
 
 T1, T2 = uuid.uuid4(), uuid.uuid4()
 C1, C2 = uuid.uuid4(), uuid.uuid4()
