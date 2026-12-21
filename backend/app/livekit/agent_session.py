@@ -43,6 +43,7 @@ from app.models.call import Call as CallModel
 from app.models.contact import Contact as ContactModel
 from app.models.tool import Tool as ToolModel
 from app.schemas.call_transfer import CallTransfer
+from app import kbcache
 from app.services import kb_retrieval, livekit_dispatch
 from app.services.llm_resolver import LLMResolveError, resolve_llm
 from app.services.speech_resolver import SpeechResolveError, resolve_stt, resolve_tts
@@ -163,11 +164,19 @@ def _cached_kb_search_texts(
     Setup) is searched there, and its answers must never be served from, or into, another tenant's entry.
     Thread-safe: functools.lru_cache serializes concurrent access internally, and this is called
     via asyncio.to_thread, possibly from more than one in-flight call at once."""
+    return tuple(r["text"] for r in _kb_search_results(query, top_k, collection_ids, tenant_id) if r.get("text"))
+
+
+def _kb_search_results(
+    query: str, top_k: int, collection_ids: tuple[uuid.UUID, ...], tenant_id: uuid.UUID | None = None
+) -> list[dict]:
+    """The real search, no cache: every collection in its own namespace, merged by score, best `top_k` first. Blocking (run in a
+    thread). Shared by the old lru_cache above and by the shared cache (app/kbcache/), which wraps it as its `fetch`."""
     results: list[dict] = []
     for collection_id in collection_ids:
         results.extend(kb_retrieval.search_collection(None, collection_id, query, top_k, tenant_id=tenant_id))
     results.sort(key=lambda r: r.get("score", 0), reverse=True)
-    return tuple(r["text"] for r in results[:top_k] if r.get("text"))
+    return results[:top_k]
 
 
 class OmniBoundAgent(agents.Agent):
@@ -220,6 +229,10 @@ class OmniBoundAgent(agents.Agent):
         self.bridge = bridge if bridge is not None else BridgeState()
         self._wake_words = wake_words(getattr(agent_row, "name", None))
         self._kb_collection_ids = tuple(kb_collection_ids)
+        # Shared KB search cache (app/kbcache/): this call's own memory and its counters. Unused while the cache is switched off,
+        # except that the counters still time every search (LIVEKIT_KB_SEARCH) so there is a baseline.
+        self._kb_call_cache = kbcache.CallCache()
+        self._kb_stats = kbcache.metrics.KbCacheStats()
         self._thinking_counter = 0
         self._spec_task: asyncio.Future | None = None
         self._spec_norm: str | None = None
@@ -253,16 +266,31 @@ class OmniBoundAgent(agents.Agent):
         with contextlib.suppress(Exception):
             self.session.off("user_input_transcribed", self._on_user_input_transcribed)
 
-    def _kb_search_task(self, query: str) -> "asyncio.Future[tuple[str, ...]]":
-        task = asyncio.ensure_future(
-            asyncio.to_thread(
-                _cached_kb_search_texts,
-                query,
-                KB_MAX_CHUNKS_IN_PROMPT,
-                self._kb_collection_ids,
-                getattr(self._agent_row, "tenant_id", None),
-            )
+    async def _legacy_kb_search(self, query: str, tenant_id) -> tuple[str, ...]:
+        """The search as it always was (per process lru_cache), timed so the log has a baseline."""
+        t0 = time.perf_counter()
+        texts = await asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT, self._kb_collection_ids, tenant_id)
+        self._kb_stats.record(
+            qhash=kbcache.keys.query_hash(query), source="legacy", ms=(time.perf_counter() - t0) * 1000, chunks=len(texts), result="ok" if texts else "empty"
         )
+        return texts
+
+    def _kb_search_task(self, query: str) -> "asyncio.Future[tuple[str, ...]]":
+        tenant_id = getattr(self._agent_row, "tenant_id", None)
+        if kbcache.active():
+            coro = kbcache.search_texts(
+                query=query,
+                top_k=KB_MAX_CHUNKS_IN_PROMPT,
+                collection_ids=self._kb_collection_ids,
+                tenant_id=tenant_id,
+                agent_id=getattr(self._agent_row, "id", None),
+                fetch=_kb_search_results,
+                state=self._kb_call_cache,
+                stats=self._kb_stats,
+            )
+        else:
+            coro = self._legacy_kb_search(query, tenant_id)
+        task = asyncio.ensure_future(coro)
         # Retrieve the exception of a task nobody awaits (a discarded speculation), so asyncio
         # never logs "exception was never retrieved".
         task.add_done_callback(lambda t: t.cancelled() or t.exception())

@@ -1,7 +1,8 @@
+import time
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, func, text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -29,6 +30,11 @@ class KnowledgeBase(TenantMixin, CreatedByMixin, Base):
     # them all for good (app/services/retention.py).
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # "The content of this collection changed", for the Knowledge Base search cache (app/kbcache/). Starts from the clock in
+    # milliseconds and only ever moves forward (app/kbcache/admin.py::bump), so a restored or recreated collection can never
+    # repeat a revision an old cache entry was saved under.
+    kb_revision: Mapped[int] = mapped_column(BigInteger, nullable=False, default=lambda: int(time.time() * 1000))
 
     documents: Mapped[list["KnowledgeDocument"]] = relationship(back_populates="collection")
 

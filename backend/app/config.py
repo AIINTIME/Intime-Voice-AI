@@ -291,6 +291,18 @@ class Settings(BaseSettings):
     kb_speculative_enabled: bool = True
     kb_speculative_min_words: int = 3
     kb_speculative_debounce_ms: int = 250
+    # Shared Knowledge Base search cache (app/kbcache/). Both switches must be true for the cache to be used; with either one
+    # false the live call behaves exactly as before. Entries hold company knowledge text only (never anything about the caller),
+    # are keyed by tenant, collections and each collection's `kb_revision`, and live in REDIS_URL, encrypted per tenant.
+    voice_cache_enabled: bool = False
+    voice_exact_cache_enabled: bool = False
+    voice_cache_metrics_enabled: bool = True  # one LIVEKIT_KB_SEARCH line per search and one summary per call, cache on or off
+    voice_cache_default_ttl_seconds: int = 600  # a backstop only: the revision in the key is what stops an old answer
+    voice_cache_lookup_timeout_ms: int = 150  # hard limit for any Redis call of the cache; over it counts as a miss
+    voice_cache_revision_ttl_seconds: int = 5  # how long a worker trusts a collection revision it has read
+    voice_cache_max_entries: int = 512  # per call memory
+    voice_cache_scope: str = "collections"  # "collections" (agents with the same collections share) or "agent"
+    voice_cache_encrypt_values: bool = True  # needs PII_ENCRYPTION_MASTER_KEY, otherwise the shared tier stays off
     # Retired (2026-09-30): moved to Agent.caller_silence_timeout_s, a real per-agent Agent
     # Studio setting, since one fixed platform-wide value didn't fit every agent's real STT/
     # LLM/TTS round-trip latency. Kept, unused, rather than removed — same established pattern

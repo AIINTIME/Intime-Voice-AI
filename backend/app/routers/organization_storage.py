@@ -32,6 +32,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.kbcache import admin as kb_cache
 from app.models.knowledge import KnowledgeDocument
 from app.models.tenant_storage import STORAGE_MODE_CUSTOM, STORAGE_MODE_MANAGED, TenantStorageSettings
 from app.schemas.tenant_storage import (
@@ -292,9 +293,11 @@ def save_custom_storage(payload: CustomStorageIn, request: Request, db: Session 
             db, "storage.choice_set", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="company", entity_id=ctx.tenant_id,
             details={"from": choice.value, "to": STORAGE_MODE_CUSTOM, "location": _audit_location(cfg), "fieldsSet": replaced, **({"removed": removed} if removed else {})},
         )
+    kb_cache.bump_tenant(db, ctx.tenant_id)  # search cache: the company's knowledge may now live somewhere else
     db.commit()
     db.refresh(row)
     tenant_storage.invalidate(ctx.tenant_id)
+    kb_cache.purge_tenant(ctx.tenant_id)  # clean up: the key already changed, this removes the old entries from Redis
     logger.info("TENANT_STORAGE_CUSTOM_SAVED tenant=%s user=%s bucket=%s index=%s", ctx.tenant_id, ctx.user.id, cfg.s3_bucket, cfg.pinecone_index_name)
     return _to_out(db, row, _choice(db, ctx))
 
@@ -328,9 +331,11 @@ def choose_managed_storage(
             db, "storage.choice_set", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="company", entity_id=ctx.tenant_id,
             details={"from": choice.value, "to": STORAGE_MODE_MANAGED, "consentVersion": tenant_storage.CONSENT_VERSION, **({"removed": removed} if removed else {})},
         )
+        kb_cache.bump_tenant(db, ctx.tenant_id)  # search cache: the company's knowledge may now live somewhere else
         db.commit()
         db.refresh(row)
         tenant_storage.invalidate(ctx.tenant_id)
+        kb_cache.purge_tenant(ctx.tenant_id)  # clean up: the key already changed, this removes the old entries from Redis
         logger.info("TENANT_STORAGE_MANAGED_ACCEPTED tenant=%s user=%s", ctx.tenant_id, ctx.user.id)
     return _to_out(db, row, _choice(db, ctx))
 

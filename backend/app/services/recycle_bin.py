@@ -170,6 +170,9 @@ async def _purge_one(db: Session, tenant_id: uuid.UUID, actor: User | None, kind
         name, key = item.name, item.id
         if kept:
             item.purged_at = datetime.now(timezone.utc)
+            from app.kbcache import admin as kb_cache
+
+            kb_cache.bump(db, item.id)  # search cache: kept for the Super Admin, but gone for the company
         else:
             retention.delete_knowledge_base_for_good(db, item, tenant_id)  # may raise RetentionDeleteFailed
         audit.record(db, "knowledge.purged", user=actor, tenant_id=tenant_id, entity_type="knowledge_base", entity_id=key, details={"name": name, "keptForSuperAdmin": kept, "destroyed": not kept})

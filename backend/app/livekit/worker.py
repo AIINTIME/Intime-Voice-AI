@@ -710,6 +710,12 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             with contextlib.suppress(Exception):  # H12 audio cache: one counters-only summary line per call (never affects the call)
                 if call_audio is not None:
                     call_audio.finish()
+            with contextlib.suppress(Exception):  # Knowledge Base search cache: one counters-only summary line per call (never affects the call)
+                kb_stats = getattr(agent, "_kb_stats", None)
+                if kb_stats is not None:
+                    kb_line = kb_stats.summary_line(call_id)
+                    if kb_line:
+                        logger.info(kb_line)
             with contextlib.suppress(Exception):  # cached-token summary: one line per model, then a total (never affects the call)
                 if cache_stats is not None:
                     for line in cache_stats.summary_lines(call_id):
