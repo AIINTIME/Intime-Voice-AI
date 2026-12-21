@@ -1460,6 +1460,7 @@ How this was worked out. Git history from 2026-12-03 (when `main` was last updat
 | Merge of three branches, name clash and missing import fixes | `dev-parna` directly | 3.92 |
 | Soudip's frontend log, 51 commits described (43 already in `dev-parna`, 8 code commits only on `soudip-dev`) | `soudip-dev` | 3.110 |
 | Settings at View: every Settings tab look-only | `dev-parna` | 3.111 |
+| STT language mapping: a saved language can no longer stop a call | `dev-parna` | 3.112 |
 
 Not in the table. Sections 3.86 to 3.88, 3.91 and 3.93 came in through merges of `DEV-FINAL` or earlier work; which branch built each is [TO CONFIRM].
 
@@ -1905,6 +1906,26 @@ New page `app/(app)/usage/page.tsx`, "Usage" ("Track monthly LLM tokens and STT 
 - A User whose own grant on a tab is View sees the same look-only tab. Their own profile stays editable unless the company page itself is at View.
 - Profile lock is on screen only. `PATCH /api/auth/me` and `POST /api/auth/change-password` have no Settings page check, so a direct call still works. A person at View cannot change a compromised password from Settings; Forgot password on the login page is the way [TO CONFIRM whether the server should refuse too].
 - Checked: `tsc` and `eslint` clean; backend `test_company_pages.py` 20 passed. Browser check against a mocked API (Chromium): at View no write control is enabled in any tab and clicking every enabled control sent no write request; at Edit the controls are enabled as before. Not run: `next build` (a dev server was running on the same folder), the full backend suite.
+
+### 3.112 STT language mapping: a saved language can no longer stop a call (2026-12-21; built on `dev-parna`, not committed)
+
+- Fault. A test call of agent HIT_OUTBOUND died with `LIVEKIT_JOB_FAILED: language english (india) is not supported for model saaras:v3`. The Primary language dropdown (`stt-tab.tsx`) saves a label such as "English (India)"; the backend passed it unchanged to the vendor. Sarvam only takes `xx-IN` codes and checks locally before any network call, so the agent never started. The Fallback dropdown saves codes (`en-IN`, `hi`, `unknown`), but only `en-IN` was valid for Sarvam, so a Fallback of Hindi on Sarvam crashed the same way.
+- Fix (backend only, no table change, nothing in `db_change.md`, no migration, no frontend change, saved agent values are not touched).
+  - New `backend/app/livekit/stt_language.py`: `resolve(provider_id, model_code, saved)` returns the value that vendor accepts, or `None` for "send no language". It never raises.
+  - `provider_mapping._build_stt_leaf` now calls it first (the old body is `_build_stt_leaf_raw`). Primary and Fallback both go through it, each with its own provider's table. If a vendor constructor still raises a language `ValueError`, the leg is rebuilt once with the safe value (Sarvam `unknown`, otherwise no language) and `STT_LANGUAGE_REJECTED` is logged.
+  - A language a vendor does not list is not sent: `STT_LANGUAGE_FALLBACK` is logged and the vendor detects the language (Sarvam `unknown`).
+- Three kinds of saved value. Unset (empty) behaves as before: Sarvam `en-IN`, every other vendor nothing, Smallest `en`. A language is looked up in the vendor table. "unknown", "auto" and "multi" mean automatic: Sarvam `unknown`, Deepgram `multi`, nothing for the rest (Smallest stays `en` until tested).
+- Change in behaviour to know about: the Fallback value "unknown" used to be turned into "nothing", which gave Sarvam `en-IN`. It now reaches the vendor as automatic detection, as the field's own hint says.
+- What each vendor gets (UI labels: English (India), English (US), Hindi, Hinglish; codes as in `STT_LANGUAGE_OPTIONS`):
+  - Sarvam (v3 and v4): `en-IN`, `hi-IN`, `bn-IN`, `mr-IN`, `ta-IN`, `te-IN`, `kn-IN`, `ml-IN`, `gu-IN`, `pa-IN`, `od-IN`, `as-IN`, `ur-IN`; English (US) also `en-IN`; Hinglish `hi-IN`; Arabic, Spanish, French, German `unknown`.
+  - Deepgram nova-3: `en`, `en-IN`, `en-US`, the base codes; Hinglish `multi`.
+  - Cartesia ink-whisper, ElevenLabs (batch), OpenAI (four models): base code only (`en`, `hi`, ...); Odia left out for ink-whisper and Whisper.
+  - Cartesia ink-2: never a language (it detects it, and sends none on the wire).
+  - Inworld: only en, hi, ar, es, fr, de. Smallest pulse: en, hi, bn, mr, ta, te, kn, ml, gu, or, es, fr, de; pulse-2: English only.
+  - Soniox: not touched, our code sends no language today.
+- Checked from the installed `livekit-plugins` 1.8.2 and vendor documentation (research review dated 2026-12-21). Not proven on a real call: OpenAI language lists for the GPT models, Hindi and the other Indian languages on those models, Inworld and Smallest behaviour on an invalid value, Cartesia ink-whisper on Hinglish, ElevenLabs batch with a regional code, Smallest regional host (`api.smallest.ai` serves India per the vendor page) [TO CONFIRM]. When Inworld gets no language, its plugin sends `en-US`.
+- Dates: OpenAI shuts down gpt-4o-transcribe, gpt-4o-mini-transcribe and whisper-1 on 26 February 2027; Soniox removes stt-rt-v5 on 1 February 2027 (routes to v6). Not changed here.
+- Tests: new `backend/tests/test_stt_language.py` (every saved language on every vendor builds the real plugin object, the exact failing case, Fallback `hi` on Sarvam, Fallback `unknown`, junk values, retry path). 279 passed with `test_stt_fallback_mode.py`; 1209 passed across every test that touches provider mapping or agent sessions.
 
 ## 4. Database Schema (Postgres; Pinecone for Knowledge Base vectors)
 

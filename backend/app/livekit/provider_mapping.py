@@ -35,7 +35,7 @@ import logging
 from livekit.agents import llm as lk_llm
 from livekit.agents import stt as lk_stt
 from livekit.agents import tts as lk_tts
-from app.livekit import elevenlabs_compat, model_router
+from app.livekit import elevenlabs_compat, model_router, stt_language
 from app.providers.tts import models
 from livekit.plugins import anthropic, cartesia, deepgram, elevenlabs, fishaudio, google, inworld, openai, sarvam, silero, soniox
 
@@ -147,6 +147,24 @@ def _model(speech: ResolvedSpeech, default: str) -> str:
 
 
 def _build_stt_leaf(speech: ResolvedSpeech, language: str | None, *, strict: bool = False, mode: str | None = None) -> lk_stt.STT:
+    """Builds one STT leg (Primary or Fallback). `language` is whatever the agent saved: a label such as
+    "English (India)", a short code, "unknown" or nothing. It is converted to the value this vendor accepts first
+    (app/livekit/stt_language.py), so a saved language can no longer stop the call from starting."""
+    resolved = stt_language.resolve(speech.version_code, speech.model_code, language)
+    try:
+        return _build_stt_leaf_raw(speech, resolved, strict=strict, mode=mode)
+    except ValueError as exc:
+        safe = stt_language.safe_default(speech.version_code)
+        if "language" not in str(exc).lower() or resolved == safe:
+            raise
+        logger.warning(
+            "STT_LANGUAGE_REJECTED provider=%s saved=%r sent=%r: %s. Retrying with %s",
+            speech.version_code, language, resolved, exc, "auto detect" if safe else "no language",
+        )
+        return _build_stt_leaf_raw(speech, safe, strict=strict, mode=mode)
+
+
+def _build_stt_leaf_raw(speech: ResolvedSpeech, language: str | None, *, strict: bool = False, mode: str | None = None) -> lk_stt.STT:
     provider_id, key = speech.version_code, speech.api_key
     if provider_id == "sarvam-saaras-v3":
         kwargs = {"model": _model(speech, "saaras:v3"), "language": language or "en-IN", "api_key": key}
@@ -543,9 +561,10 @@ def build_stt(
         return primary_leaf
     try:
         # fallback_language of "unknown" (the Agent Builder's own sentinel, meaning "automatic
-        # language detection" per that field's own hint text) or unset both mean "no override" —
-        # None here, not primary's language, so the vendor's own auto-detect/default applies.
-        resolved_fallback_language = fallback_language if fallback_language and fallback_language != "unknown" else None
+        # language detection" per that field's own hint text) is now passed on as it is: the leaf
+        # turns it into the vendor's own automatic value (Sarvam "unknown", Deepgram "multi", none
+        # for the rest). Unset stays None, not primary's language, so the old default applies.
+        resolved_fallback_language = fallback_language if fallback_language else None
         # `fallback_mode` (Agent.stt_fallback_mode) only applies to the FALLBACK leg — there is
         # no primary-STT equivalent field in the Agent Builder, by design (see stt-tab.tsx: it
         # lives in the Fallback STT's own "Advanced Configuration" block, next to
