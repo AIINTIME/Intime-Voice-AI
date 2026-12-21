@@ -177,7 +177,7 @@ export function VoiceTestPanel({ agentId }: { agentId: string }) {
 
   return (
     <div
-      className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden px-6 py-6"
+      className="relative flex flex-1 flex-col items-center justify-center gap-3 overflow-hidden rounded-b-[22px] px-6 pb-9 pt-6 max-sm:rounded-b-none"
       style={{ background: "linear-gradient(180deg,#f2f8ff 0%,#edf8f6 55%,#f3fbe9 100%)" }}
     >
       {/* Soft colour washes in the corners and a pair of waves along the bottom edge. */}
@@ -216,7 +216,7 @@ export function VoiceTestPanel({ agentId }: { agentId: string }) {
       {/* The orb sits on a frosted glass blob with a sound-wave on each side. While a call runs the bars move and rings spread out from the orb. */}
       <div className="relative z-10 flex items-center justify-center gap-3">
         <VoiceBars active={inCall} side="left" />
-        <div className="relative flex h-40 w-40 items-center justify-center">
+        <div className="relative flex h-32 w-32 items-center justify-center [@media(max-height:760px)]:h-28 [@media(max-height:760px)]:w-28">
           <span
             aria-hidden="true"
             className="absolute inset-0 rounded-[44%_56%_52%_48%/52%_44%_56%_48%] border border-white/80 bg-white/55 shadow-[0_18px_40px_rgba(30,111,240,0.16)] backdrop-blur-md"
@@ -225,12 +225,12 @@ export function VoiceTestPanel({ agentId }: { agentId: string }) {
           <span aria-hidden="true" data-active={inCall} className="voice-ring absolute inset-[28px] rounded-full border-2 border-[#3ddc97]/50 [animation-delay:1s]" />
           <div
             className={cn(
-              "relative flex h-[104px] w-[104px] items-center justify-center rounded-full border-4 border-white/80 text-white shadow-[0_10px_30px_rgba(30,140,240,0.40)] transition-transform duration-300",
+              "relative flex h-[84px] w-[84px] items-center justify-center rounded-full [@media(max-height:760px)]:h-[72px] [@media(max-height:760px)]:w-[72px] border-4 border-white/80 text-white shadow-[0_10px_30px_rgba(30,140,240,0.40)] transition-transform duration-300",
               agentSpeaking && status === "live" && "scale-110"
             )}
             style={{ background: "linear-gradient(140deg,#1e6ff0 0%,#19b5e8 42%,#3ddc97 78%,#c4ee4a 100%)" }}
           >
-            <Phone size={42} strokeWidth={2.2} />
+            <Phone size={34} strokeWidth={2.2} />
           </div>
         </div>
         <VoiceBars active={inCall} side="right" />
@@ -245,7 +245,7 @@ export function VoiceTestPanel({ agentId }: { agentId: string }) {
         )}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="pt-5 text-center">
+          <div className="pt-3 text-center">
             <p className="mx-auto max-w-[270px] font-display text-[22px] font-bold leading-tight text-[#0f2a5c]">
               {restingStatus === "idle" && t("agentStudio.builder.testAgent.voiceIdle", "Start a voice conversation with this agent")}
               {restingStatus === "ended" && t("agentStudio.builder.testAgent.voiceEnded", "Call ended")}
@@ -274,7 +274,7 @@ export function VoiceTestPanel({ agentId }: { agentId: string }) {
         )}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="pt-5 text-center">
+          <div className="pt-3 text-center">
             <p className="font-display text-xl font-bold leading-tight text-[#0f2a5c]">
               {callStatus === "connecting" && t("agentStudio.builder.testAgent.voiceConnecting", "Connecting…")}
               {callStatus === "waiting" && t("agentStudio.builder.testAgent.voiceWaiting", "Waiting for agent…")}
@@ -299,7 +299,7 @@ export function VoiceTestPanel({ agentId }: { agentId: string }) {
           </filter>
         </defs>
       </svg>
-      <div className="relative z-10 pt-5">
+      <div className="relative z-10 -mb-2 origin-top scale-[0.85] pt-3">
         <div
           className={cn(
             "relative h-14 w-[280px] max-w-full transition-transform duration-[380ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",

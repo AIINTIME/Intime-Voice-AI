@@ -133,7 +133,7 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
         role="dialog"
         aria-modal="true"
         aria-hidden={closing}
-        className="sheet-panel relative flex h-[70vh] w-full max-w-lg flex-col rounded-[22px] max-sm:h-[88dvh] max-sm:rounded-b-none bg-white/95 shadow-[0_24px_56px_rgba(41,123,85,0.20),0_6px_16px_rgba(41,123,85,0.09)] backdrop-blur-2xl"
+        className="sheet-panel relative flex h-[min(620px,88dvh)] w-full max-w-md flex-col rounded-[22px] max-sm:h-[88dvh] max-sm:rounded-b-none bg-white/95 shadow-[0_24px_56px_rgba(41,123,85,0.20),0_6px_16px_rgba(41,123,85,0.09)] backdrop-blur-2xl"
       >
         <div className="flex shrink-0 items-center justify-between gap-3 rounded-t-[22px] border-b border-ink/10 bg-[linear-gradient(120deg,rgba(45,180,110,0.30)_0%,rgba(41,123,85,0.14)_45%,rgba(255,255,255,0)_100%)] p-4">
           <div className="min-w-0">
@@ -198,7 +198,7 @@ export function TestAgentModal({ agentId, onClose }: { agentId: string; onClose:
         {/* The panel is re-created on every switch, so it plays its entrance: it slides in from the side of the tab that was picked. */}
         <div
           key={mode}
-          className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", dir === "fwd" ? "view-slide-fwd" : "view-slide-back")}
+          className={cn("flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-[22px] max-sm:rounded-b-none", dir === "fwd" ? "view-slide-fwd" : "view-slide-back")}
         >
         {mode === "voice" ? (
           <VoiceTestPanel agentId={agentId} />
