@@ -1076,7 +1076,8 @@ Tests. New: `tests/test_provider_key_crypto.py`, `tests/test_llm_resolver.py` (3
 
 Known consequences and open items:
 - Every existing agent has an old saved name, so its calls fail with "The saved LLM model is no longer available" until someone picks the model again.
-- Four rows carry a `model_code` that is not the vendor's own name (`openai-gpt-4o`, `openai-gpt-4o-mini`, `claude-haiku-4-5`, `gemini-2.5-flash`). Resolution works, but the vendor may reject the name until the Super Admin corrects them. [TO CONFIRM] against a real call.
+- Two OpenAI rows carried a `model_code` that is not OpenAI's own name (`openai-gpt-4o`, `openai-gpt-4o-mini`). OpenAI answered a live call with 404 `model_not_found` (confirmed 2026-12-21). The Super Admin corrected the rows to `gpt-4o` and `gpt-4o-mini`, and calls worked again. `claude-haiku-4-5` and `gemini-2.5-flash` are real vendor names and were never a problem.
+- Safety net (2026-12-21, built, tested, not committed): `llm_resolver.vendor_model_name()` drops a leading `openai-` from the stored code for provider `openai` only, and logs `LLM_MODEL_CODE_FIXED`, so a row that regresses still works and shows in the logs. Every other provider and every other name is sent as stored. A wrong name such as `gpt` is NOT corrected and still fails with 404. `ai_id_map.py` now maps `gpt-4o` and `gpt-4o-mini` as well as the old `openai-` spellings, so the Model & AI Preferences screen lists the renamed rows. Tests: 8 new cases in `tests/test_llm_resolver.py` (the file runs 43 and all pass). The full backend suite was not run; the LiveKit-dependent tests (`test_ai_preferences.py`, `test_model_router.py`) were not run on this machine.
 - The call record and usage log now store the model's id (a uuid) in `llm_primary`, not a readable name. A readable name is a follow-up.
 - Not tested: no real call, no real vendor request, the screen was not opened. STT and TTS were step 3 (section 3.80).
 

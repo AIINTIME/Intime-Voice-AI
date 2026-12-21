@@ -15,7 +15,11 @@ logger = logging.getLogger("ai_id_map")
 # ---------------------------------------------------------------- LLM: by model_code
 # Six of the Super Admin codes are already this application's ids. The two gpt-oss models are served by Groq, whose real model
 # names are "openai/gpt-oss-120b" and "openai/gpt-oss-20b", while this application calls them "groq-gpt-oss-*".
+# OpenAI's real names are "gpt-4o" and "gpt-4o-mini". The "openai-" spellings are what the registry held before it was corrected;
+# both are kept so the screen lists the row either way (llm_resolver.vendor_model_name fixes the name sent to OpenAI).
 _LLM_BY_CODE = {
+    "gpt-4o": "openai-gpt-4o",
+    "gpt-4o-mini": "openai-gpt-4o-mini",
     "openai-gpt-4o": "openai-gpt-4o",
     "openai-gpt-4o-mini": "openai-gpt-4o-mini",
     "gemini-2.5-flash": "gemini-2.5-flash",
