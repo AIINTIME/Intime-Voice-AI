@@ -23,7 +23,7 @@ function Detail({ label, children, muted }: { label: string; children: ReactNode
   );
 }
 
-export function ConsentPanel({ variant }: { variant: "glass" | "settings" | "settings-compact" }) {
+export function ConsentPanel({ variant, readOnly = false }: { variant: "glass" | "settings" | "settings-compact"; readOnly?: boolean }) {
   const { user, logout } = useAuth();
   const [viewOpen, setViewOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
@@ -34,7 +34,7 @@ export function ConsentPanel({ variant }: { variant: "glass" | "settings" | "set
   if (!user || !consent?.enabled || !consent.accepted) return null;
 
   const covered = !!consent.coveredByOrganisation;
-  const canWithdraw = isAdmin(user);
+  const canWithdraw = isAdmin(user) && !readOnly; // the Settings page at View: the agreement can be read, not withdrawn
   const glass = variant === "glass";
   const compact = variant === "settings-compact";
   const muted = glass || compact ? "text-slate-400" : "text-ink-muted";
