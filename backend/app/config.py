@@ -47,8 +47,9 @@ class Settings(BaseSettings):
     # Celery broker/result backend (app/celery_app.py) — the scheduler/campaign/integration-delivery
     # ticks that used to run as in-process asyncio loops (app/main.py) now run as Celery Beat
     # periodic tasks instead, so a Celery worker must be running alongside the API for calls to
-    # actually get dialed. Already provisioned as a real managed Redis (Upstash) in every .env that
-    # has one; defaults to a local Redis for a from-scratch dev setup.
+    # actually get dialed. Points at whatever Redis the deployment provisions — a managed one (e.g.
+    # Upstash, over rediss://) or a self-hosted one (e.g. on the app's own VPS, over redis://);
+    # defaults to a local Redis for a from-scratch dev setup.
     redis_url: str = "redis://localhost:6379/0"
 
     # AliasChoices also accepts the AWS_-prefixed names already present in this deployment's real

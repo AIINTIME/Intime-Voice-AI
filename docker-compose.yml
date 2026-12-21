@@ -13,6 +13,11 @@ services:
       - "127.0.0.1:${BACKEND_PORT:-8065}:8065"
     env_file:
       - .env
+    # Lets REDIS_URL point at host.docker.internal to reach a Redis installed on the host itself
+    # (not in a container) — Docker resolves this to the host's own address on the container's
+    # bridge network. Needs Docker 20.10+; host-gateway is the portable spelling (no hardcoded IP).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # The database hostname resolves to both an IPv4 and an IPv6 address, but this VPS/Docker's
     # default bridge network has no real outbound IPv6 route — glibc's getaddrinfo returns the
     # AAAA (IPv6) record first, psycopg tries it, and the connection fails with "Network is
@@ -37,6 +42,8 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - backend
     # Same real IPv6-unreachable issue as `backend` (see its comment above) — this worker also
@@ -63,6 +70,8 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - backend
     # Same real IPv6-unreachable issue as `backend` (see its comment above) — this worker also
