@@ -105,7 +105,6 @@ async def search_texts(
     state: CallCache,
     stats: metrics.KbCacheStats,
     call_id=None,
-    variant: str = "",
 ) -> tuple[str, ...]:
     """The chunk texts for `query`. `fetch(query, top_k, collection_ids, tenant_id)` is the real search (blocking, run in a
     thread) and returns the merged result dicts, best first."""
@@ -131,7 +130,7 @@ async def search_texts(
         return await _plain("bypass")
 
     digest = keys.digest(
-        tenant_id=tenant_id, collection_ids=collection_ids, revisions=revisions, top_k=top_k, query_norm=query_norm, mode=mode, agent_id=agent_id, variant=variant
+        tenant_id=tenant_id, collection_ids=collection_ids, revisions=revisions, top_k=top_k, query_norm=query_norm, mode=mode, agent_id=agent_id
     )
     key = keys.redis_key(tenant_id, digest)
     shared_ok = mode != "custom" and store.available()
@@ -148,7 +147,11 @@ async def search_texts(
             return hit
 
     async def _fetch_and_store():
+        t_fetch = time.perf_counter()
         results = await asyncio.to_thread(fetch, query, top_k, collection_ids, tenant_id)
+        # Logged here, inside the shared search, so a search whose caller gave up or was cancelled (a discarded early search, a
+        # turn that timed out) still reports how long it really took. Numbers only.
+        logger.info("LIVEKIT_KB_FETCH_DONE q=%s ms=%d chunks=%d", qhash, (time.perf_counter() - t_fetch) * 1000, len(results))
         texts = _texts(results, top_k)
         top, second = _scores(results)
         if texts:

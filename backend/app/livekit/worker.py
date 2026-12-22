@@ -121,15 +121,6 @@ def warm_database() -> int:
     return warmed
 
 
-def _pause_hold_args(agent) -> dict:
-    """Keyword arguments for watch_caller_silence: the pause check and the hold time, when the H17 controller exists. {} otherwise,
-    so an agent without the controller runs the watchdog exactly as before."""
-    dyn = getattr(agent, "dynamics", None)
-    if dyn is None:
-        return {}
-    return {"is_paused": dyn.is_paused, "pause_hold_s": dyn.pause_hold_seconds()}
-
-
 def is_bridge_human(participant) -> bool:
     """True for the SIP participant a bridge transfer dials into the room ("transfer-<call id>", see
     livekit_dispatch.build_transfer_dial_request): the human colleague, not the caller."""
@@ -518,6 +509,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
             turn_latency = TurnLatency(call_id) if settings.latency_logging_enabled else None
             attach_call_diagnostics(
                 session, call_id, events_log=None if is_test else events_log, cache_stats=cache_stats, usage_log=usage_log,
+                log_heard_words=is_test and settings.log_test_call_words,
                 turn_latency=turn_latency,
             )
             if parallel:
@@ -670,8 +662,7 @@ async def entrypoint(ctx: agents.JobContext) -> None:
 
             silence_watchdog = asyncio.create_task(
                 watch_caller_silence(
-                    session, ctx.room, call_id, agent_row.caller_silence_timeout_s, bridge=getattr(agent, "bridge", None),
-                    **_pause_hold_args(agent),
+                    session, ctx.room, call_id, agent_row.caller_silence_timeout_s, bridge=getattr(agent, "bridge", None)
                 )
             )
             try:

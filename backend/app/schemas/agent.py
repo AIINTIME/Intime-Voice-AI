@@ -110,13 +110,6 @@ class AgentBase(CamelModel):
     noise_cancellation_type: NoiseCancellationType = "none"
     noise_cancellation_level: int = 80
 
-    # Enhancements section (Advanced Settings tab). All off by default.
-    pause_resume_enabled: bool = False
-    acks_enabled: bool = False
-    interruption_recovery_enabled: bool = False
-    kb_min_score: float = Field(default=0.0, ge=0.0, le=10.0)  # 0 = off; the scale is the vector store's own score
-    kb_no_match_rule_enabled: bool = False
-
     # Delivery Style — no real LLM/TTS provider parameter exists for these (see app/models/
     # agent.py's comment); each level deterministically expands into a fixed coaching sentence
     # appended to the system prompt (app/livekit/agent_session.py::_apply_delivery_style).
@@ -250,11 +243,6 @@ class AgentUpdate(CamelModel):
     caller_silence_timeout_s: float | None = None
     noise_cancellation_type: NoiseCancellationType | None = None
     noise_cancellation_level: int | None = None
-    pause_resume_enabled: bool | None = None
-    acks_enabled: bool | None = None
-    interruption_recovery_enabled: bool | None = None
-    kb_min_score: float | None = Field(default=None, ge=0.0, le=10.0)
-    kb_no_match_rule_enabled: bool | None = None
     formality_level: DeliveryLevel | None = None
     assertiveness_level: DeliveryLevel | None = None
     verbosity_level: DeliveryLevel | None = None

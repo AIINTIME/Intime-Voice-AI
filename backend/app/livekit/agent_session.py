@@ -35,7 +35,6 @@ from app.livekit import escalation as escalation_mod
 from app.dynamics import flags as dyn_flags, session_hooks as dyn_hooks
 from app.dynamics.controller import build_dynamics
 from app.dynamics.lexicon import make_lexicon_transform
-from app.livekit.interruption import effective_interruption
 from app.livekit import expressive, kb_gate, provider_mapping, thinking_phrases, tts_normalizer
 from app.livekit.call_usage_log import CallUsageLog
 from app.livekit.turn_latency import TurnLatency
@@ -146,7 +145,7 @@ def _apply_spoken_style(system_prompt: str, agent: AgentModel) -> str:
 
 @functools.lru_cache(maxsize=256)
 def _cached_kb_search_texts(
-    query: str, top_k: int, collection_ids: tuple[uuid.UUID, ...], tenant_id: uuid.UUID | None = None, min_score: float = 0.0
+    query: str, top_k: int, collection_ids: tuple[uuid.UUID, ...], tenant_id: uuid.UUID | None = None
 ) -> tuple[str, ...]:
     """Exact-text KB cache — safe by construction: a cache miss (any query not seen verbatim
     before) always falls through to the real Pinecone search below, so a different question can
@@ -166,53 +165,19 @@ def _cached_kb_search_texts(
     Setup) is searched there, and its answers must never be served from, or into, another tenant's entry.
     Thread-safe: functools.lru_cache serializes concurrent access internally, and this is called
     via asyncio.to_thread, possibly from more than one in-flight call at once."""
-    return tuple(r["text"] for r in _kb_search_results(query, top_k, collection_ids, tenant_id, min_score) if r.get("text"))
+    return tuple(r["text"] for r in _kb_search_results(query, top_k, collection_ids, tenant_id) if r.get("text"))
 
 
 def _kb_search_results(
-    query: str, top_k: int, collection_ids: tuple[uuid.UUID, ...], tenant_id: uuid.UUID | None = None, min_score: float = 0.0
+    query: str, top_k: int, collection_ids: tuple[uuid.UUID, ...], tenant_id: uuid.UUID | None = None
 ) -> list[dict]:
     """The real search, no cache: every collection in its own namespace, merged by score, best `top_k` first. Blocking (run in a
-    thread). Shared by the old lru_cache above and by the shared cache (app/kbcache/), which wraps it as its `fetch`.
-
-    `min_score` (the agent's "Minimum knowledge base match score", 0 = off): chunks scoring below it are dropped after the merge, so
-    only good chunks are ever cached. The best score and the number dropped are logged (numbers only) to help choose the value."""
+    thread). Shared by the old lru_cache above and by the shared cache (app/kbcache/), which wraps it as its `fetch`."""
     results: list[dict] = []
     for collection_id in collection_ids:
         results.extend(kb_retrieval.search_collection(None, collection_id, query, top_k, tenant_id=tenant_id))
     results.sort(key=lambda r: r.get("score", 0), reverse=True)
-    results = results[:top_k]
-    if min_score and min_score > 0:
-        kept = [r for r in results if _score_of(r) >= min_score]
-        if len(kept) < len(results):
-            logger.info(
-                "LIVEKIT_KB_MIN_SCORE dropped=%d kept=%d min=%s top=%s",
-                len(results) - len(kept), len(kept), min_score, _score_of(results[0]) if results else "na",
-            )
-        results = kept
-    return results
-
-
-def _score_of(result: dict) -> float:
-    try:
-        return float(result.get("score") or 0.0)
-    except (TypeError, ValueError):
-        return 0.0
-
-
-def _kb_min_score(agent_row) -> float:
-    """The agent's score floor as a non-negative float. 0.0 (off) for anything unreadable."""
-    try:
-        return max(0.0, float(getattr(agent_row, "kb_min_score", 0.0) or 0.0))
-    except (TypeError, ValueError):
-        return 0.0
-
-
-# One-turn instruction added when the agent's "If nothing matches, do not guess" setting is on and the Knowledge Base search found nothing.
-_KB_NO_MATCH_TEXT = (
-    "No knowledge base match was found for what the caller just asked. Do not guess and do not invent details. "
-    "Say plainly that you do not have that detail, then offer to connect a person or to take a message."
-)
+    return results[:top_k]
 
 
 class OmniBoundAgent(agents.Agent):
@@ -305,13 +270,7 @@ class OmniBoundAgent(agents.Agent):
     async def _legacy_kb_search(self, query: str, tenant_id) -> tuple[str, ...]:
         """The search as it always was (per process lru_cache), timed so the log has a baseline."""
         t0 = time.perf_counter()
-        min_score = _kb_min_score(self._agent_row)
-        if min_score > 0:
-            texts = await asyncio.to_thread(
-                _cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT, self._kb_collection_ids, tenant_id, min_score
-            )
-        else:  # the call as it always was
-            texts = await asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT, self._kb_collection_ids, tenant_id)
+        texts = await asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT, self._kb_collection_ids, tenant_id)
         self._kb_stats.record(
             qhash=kbcache.keys.query_hash(query), source="legacy", ms=(time.perf_counter() - t0) * 1000, chunks=len(texts), result="ok" if texts else "empty"
         )
@@ -319,7 +278,6 @@ class OmniBoundAgent(agents.Agent):
 
     def _kb_search_task(self, query: str) -> "asyncio.Future[tuple[str, ...]]":
         tenant_id = getattr(self._agent_row, "tenant_id", None)
-        min_score = _kb_min_score(self._agent_row)
         if kbcache.active():
             coro = kbcache.search_texts(
                 query=query,
@@ -327,8 +285,7 @@ class OmniBoundAgent(agents.Agent):
                 collection_ids=self._kb_collection_ids,
                 tenant_id=tenant_id,
                 agent_id=getattr(self._agent_row, "id", None),
-                fetch=functools.partial(_kb_search_results, min_score=min_score) if min_score > 0 else _kb_search_results,
-                variant=f"min{min_score:g}" if min_score > 0 else "",
+                fetch=_kb_search_results,
                 state=self._kb_call_cache,
                 stats=self._kb_stats,
             )
@@ -482,22 +439,31 @@ class OmniBoundAgent(agents.Agent):
         self._observe_escalation(new_message, kb_searched_empty)
 
     async def _apply_dynamics(self, turn_ctx: agents.llm.ChatContext, new_message: agents.llm.ChatMessage) -> None:
-        """H17: acts on the controller's decision for this caller turn. An ack plays first (a cached clip, never live TTS), an
-        interruption adds a one-turn instruction (answer first, then offer to continue), the speaking rate may change. Skipped
-        while a human is bridged in. Never raises: a failure here must not cost the caller their reply."""
+        """H17: acts on the controller's decision for this caller turn. A barge-in that was only "wait" / "please listen" gets a short
+        "please go ahead" line (a cached clip of the agent's own voice, live TTS only if the clip is missing) and no model reply. An ack
+        plays first (a cached clip, never live TTS), a listening word that stopped the agent adds a one-turn "carry on" instruction, the
+        speaking rate may change. Skipped while a human is bridged in. Never raises: a failure here must not cost the caller their
+        reply (the StopResponse is raised outside the try on purpose)."""
         dyn = getattr(self, "dynamics", None)
         if dyn is None or self.bridge.active:
             return
+        stop_reply = False
         try:
             decision = dyn.on_user_turn_completed(new_message.text_content or "")
             if decision.add_instruction:
                 turn_ctx.add_message(role="system", content=decision.add_instruction)
             if decision.speaking_rate is not None:
                 self._rate_applier.apply(self.tts, decision.speaking_rate)
-            if decision.ack_text:
+            if decision.interrupt_line:
+                if not await dyn_hooks.play_cached_line(self.session, getattr(self, "call_audio", None), decision.interrupt_line, dyn.state.language):
+                    self.session.say(decision.interrupt_line, allow_interruptions=True, add_to_chat_ctx=False)
+                stop_reply = True
+            elif decision.ack_text:
                 await dyn_hooks.play_cached_line(self.session, getattr(self, "call_audio", None), decision.ack_text, dyn.state.language)
         except Exception:
             logger.exception("[agent=%s] LIVEKIT_DYNAMICS_TURN_FAILED", getattr(self._agent_row, "id", "?"))
+        if stop_reply:
+            raise agents.llm.StopResponse()
 
     def _observe_guard_turn(self, new_message: agents.llm.ChatMessage) -> None:
         """H19: a clean yes to the pending action confirms it for this turn only, and last turn's KB evidence is forgotten.
@@ -618,10 +584,6 @@ class OmniBoundAgent(agents.Agent):
             logger.exception("[agent=%s] LIVEKIT_KB_RETRIEVAL_FAILED", self._agent_row.id)
             return False
         if not texts:
-            if getattr(self._agent_row, "kb_no_match_rule_enabled", False):
-                # The search ran and found nothing usable: tell the model not to guess. One turn only. No caller words logged.
-                turn_ctx.add_message(role="system", content=_KB_NO_MATCH_TEXT)
-                logger.info("[agent=%s] LIVEKIT_KB_NO_MATCH_RULE", self._agent_row.id)
             return True
         guard = getattr(self, "guard", None)
         if guard is not None:
@@ -1403,7 +1365,7 @@ def _build_dynamics_for(agent_row: AgentModel, call_id):
             lexicon_getter = lambda: lexicon  # noqa: E731
         except Exception:
             logger.warning("[agent=%s] LIVEKIT_DYNAMICS_LEXICON_LOAD_FAILED — no lexicon for this call", getattr(agent_row, "id", "?"))
-    dyn_hooks.register_ack_lines()
+    dyn_hooks.register_dynamics_lines()
     return build_dynamics(agent_row, call_id=call_id, lexicon_getter=lexicon_getter)
 
 
@@ -1602,12 +1564,15 @@ def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession
         transforms.append(tts_normalizer.make_tts_transform(language))
     if transforms:
         session_kwargs["tts_text_transforms"] = ["filter_markdown", "filter_emoji", *transforms]
-    interruption_min_duration, interruption_min_words = effective_interruption(agent_row)
-    if getattr(agent_row, "barge_in_sensitivity", None) not in (None, 50):
-        logger.info(
-            "LIVEKIT_INTERRUPTION_EFFECTIVE agent=%s sens=%s min_duration=%s min_words=%s",
-            agent_row.id, agent_row.barge_in_sensitivity, interruption_min_duration, interruption_min_words,
-        )
+    if agent_row.adaptive_interruption:
+        # Smart interruption: the audio detector decides at once, the words decide what happens next (app/dynamics/). The saved Min
+        # Duration / Min Words are not used (the screen hides them): Sarvam sends words only after the caller stops, so a word count
+        # would hold the agent back until the caller finishes the sentence.
+        interruption_min_duration = settings.interrupt_min_duration_s
+        interruption_min_words = 0
+    else:
+        interruption_min_duration = agent_row.interruption_min_duration_sec
+        interruption_min_words = agent_row.interruption_min_words
     built_session = agents.AgentSession(
         vad=vad,
         **session_kwargs,
@@ -1777,6 +1742,7 @@ def attach_call_diagnostics(
     cache_stats: "LlmCacheStats | None" = None,
     usage_log: "CallUsageLog | None" = None,
     turn_latency: "TurnLatency | None" = None,
+    log_heard_words: bool = False,
 ) -> None:
     """Logs LiveKit's own real per-stage timing and interruption-decision events for one call —
     the LiveKit-engine equivalent of the custom engine's TurnTiming (conversation_turn.py). Not
@@ -1809,6 +1775,17 @@ def attach_call_diagnostics(
     agent_speaking_since: float | None = None
     user_speaking_since: float | None = None
     attach_error_diagnostics(session, call_id)
+
+    if log_heard_words:
+        # Debug aid for BROWSER TEST CALLS only (the worker passes True only for a test call and only when LOG_TEST_CALL_WORDS is on).
+        # Shows what the speech-to-text returned, so a cut-off with no visible cause can be explained. Never used for real calls.
+        @session.on("user_input_transcribed")
+        def _on_heard(ev) -> None:
+            try:
+                if getattr(ev, "is_final", False):
+                    logger.info("[call=%s] LIVEKIT_HEARD_TEST %r", call_id, (getattr(ev, "transcript", "") or "")[:200])
+            except Exception:
+                pass
 
     @session.on("metrics_collected")
     def _on_metrics(ev) -> None:
@@ -2174,8 +2151,6 @@ async def watch_caller_silence(
     call_id: uuid.UUID,
     silence_timeout_s: float,
     bridge: BridgeState | None = None,
-    is_paused=None,
-    pause_hold_s: float = 45.0,
 ) -> None:
     """LiveKit-engine port of the custom engine's caller-silence reprompt/hangup
     (app/routers/telephony.py's CALLER_SILENCE_TIMEOUT logic, app/services/call_session.py's
@@ -2243,16 +2218,7 @@ async def watch_caller_silence(
             continue
         if listening_since is None:
             continue
-        # Pause and resume (H17): the caller said "wait". Hold the "are you still there?" prompt for up to pause_hold_s, so a short
-        # pause is not answered with a nag. The call is not held forever: after the hold the normal prompt and hang-up apply.
-        limit = silence_timeout_s
-        if is_paused is not None:
-            try:
-                if is_paused():
-                    limit = max(silence_timeout_s, pause_hold_s)
-            except Exception:
-                limit = silence_timeout_s
-        if time.monotonic() - listening_since <= limit:
+        if time.monotonic() - listening_since <= silence_timeout_s:
             continue
 
         if consecutive_silence_timeouts == 0:

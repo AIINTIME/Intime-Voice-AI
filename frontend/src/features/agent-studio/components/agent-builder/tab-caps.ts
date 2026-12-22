@@ -75,7 +75,6 @@ export const TAB_FIELDS: Record<CappableTab, readonly WritableKey[]> = {
     "endpointingMinMs", "endpointingMaxMs", "waitForMoreInput", "adaptiveInterruption",
     "interruptionMinDurationSec", "interruptionMinWords", "callerSilenceTimeoutS",
     "noiseCancellationType", "noiseCancellationLevel",
-    "pauseResumeEnabled", "acksEnabled", "interruptionRecoveryEnabled", "kbMinScore", "kbNoMatchRuleEnabled",
     "formalityLevel", "assertivenessLevel", "verbosityLevel", "spokenStyleEnabled", "expressiveEnabled", "ttsStyleNote",
     "thinkingPhrasesEnabled", "thinkingPhrasesCustom",
     "callingHoursStart", "callingHoursEnd", "requireDndScrub", "restrictOutboundWindow", "outboundTimezone", "outboundHours",

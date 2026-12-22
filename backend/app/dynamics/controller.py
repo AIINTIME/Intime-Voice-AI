@@ -21,7 +21,7 @@ from app.dynamics.config import DynamicsConfig, get_config
 from app.dynamics.endpointing import CUTOFF, LONG_WAIT, EndpointAdapter, detect_cutoff, detect_long_wait
 from app.dynamics.fillers import FillerPolicy
 from app.dynamics.lexicon import Lexicon
-from app.dynamics import pause as pause_rules
+from app.dynamics import interrupt as interrupt_rules
 from app.dynamics.logging_events import log_event
 from app.dynamics.pacing import PacingPolicy
 from app.dynamics.state import CallerState
@@ -36,6 +36,7 @@ class TurnDecision:
     ack_text: Optional[str] = None  # play this cached line first, in the caller's language
     add_instruction: Optional[str] = None  # add to this turn's context, one turn only
     speaking_rate: Optional[float] = None  # 0.9 to 1.1, or None when pacing is off
+    interrupt_line: Optional[str] = None  # a barge-in that was only "wait" / "please listen": play this cached line and make no reply
 
 
 class DynamicsController:
@@ -53,7 +54,7 @@ class DynamicsController:
         from app.livekit import thinking_phrases
 
         self.cfg = config or get_config()
-        self._row = agent_row  # read by flags.behaviour_enabled for the per agent behaviours
+        self._row = agent_row  # read by flags.behaviour_enabled (smart interruption follows the agent's Adaptive Interruption switch)
         self.call_audio = call_audio
         self.agent_id = str(getattr(agent_row, "id", "?"))
         self.call_id = str(call_id) if call_id is not None else "?"
@@ -166,8 +167,8 @@ class DynamicsController:
             logger.warning("LIVEKIT_DYNAMICS_EVENT_FAILED where=agent_stop")
 
     def on_agent_interrupted(self, stop_ms: Optional[float] = None) -> None:
-        """The caller talked over the agent and the agent stopped. Counts it, and arms a one-turn instruction: answer first, then offer
-        to continue."""
+        """The caller talked over the agent and the agent stopped. Counts it and remembers it, so the caller's turn can be handled
+        as a barge-in (an interrupt phrase gets a short "please go ahead" line)."""
         try:
             if not flags.behaviour_enabled("bargein", self._row):
                 return
@@ -190,12 +191,12 @@ class DynamicsController:
         except Exception:
             logger.warning("LIVEKIT_DYNAMICS_EVENT_FAILED where=agent_text")
 
-    def is_paused(self) -> bool:
-        """True while the caller's "wait" is active. The caller-silence prompt reads this and holds back."""
-        return bool(self.state.paused)
-
-    def pause_hold_seconds(self) -> float:
-        return float(self.cfg.pause_hold_seconds)
+    def next_interrupt_line(self) -> Optional[str]:
+        """The next "please go ahead" line in the caller's language, rotating through the list. None when the language has none."""
+        lines = self.cfg.interrupt_lines.get(self.state.language or "") or []
+        if not lines:
+            return None
+        return lines[self.state.interrupt_lines % len(lines)]
 
     def is_backchannel(self, text: str, agent_speaking: bool) -> bool:
         try:
@@ -220,37 +221,33 @@ class DynamicsController:
                 if st.repeat_count > before:
                     log_event("LIVEKIT_DYNAMICS_REPEAT_REQUEST", agent=self.agent_id, call=self.call_id, n=st.repeat_count)
                 decision.speaking_rate = self.pacing.rate(st)
-            if flags.behaviour_enabled("pause", self._row):
-                kind = pause_rules.classify(text, self.cfg) if isinstance(text, str) else None
-                if kind == pause_rules.PAUSE:
-                    # "wait" / "ruko": one short human line, then silence. No ack and no recovery line on this turn.
-                    st.paused = True
-                    st.pauses += 1
-                    self._pending_interruption = False
-                    decision.add_instruction = self.cfg.instruction_pause or None
-                    log_event("LIVEKIT_DYNAMICS_PAUSE", agent=self.agent_id, call=self.call_id, n=st.pauses, language=st.language or "na")
-                    return decision
-                if kind == pause_rules.RESUME and st.paused:
-                    st.paused = False
-                    self._pending_interruption = False
-                    decision.add_instruction = self.cfg.instruction_resume or None
-                    log_event("LIVEKIT_DYNAMICS_RESUME", agent=self.agent_id, call=self.call_id, language=st.language or "na")
-                    return decision
-                if st.paused:
-                    st.paused = False  # the caller moved on with a real sentence: normal rules apply
+            if flags.behaviour_enabled("bargein", self._row) and self._pending_interruption:
+                # The caller cut the agent off with this turn. One of three things, decided by what was said:
+                #  1. only an interrupt phrase ("wait wait", "please listen", "sorry"): a short "please go ahead" line, no model reply;
+                #  2. only a listening word ("okay", "hmm") that stopped the agent by mistake: the model carries on where it stopped;
+                #  3. anything else: an ordinary turn, the model simply answers.
+                self._pending_interruption = False
+                st.recoveries += 1
+                if isinstance(text, str) and interrupt_rules.is_interrupt_phrase(text, self.cfg):
+                    line = self.next_interrupt_line()
+                    if line:
+                        st.interrupt_lines += 1
+                        decision.interrupt_line = line
+                        log_event("LIVEKIT_DYNAMICS_INTERRUPT_LINE", agent=self.agent_id, call=self.call_id, n=st.interrupt_lines, language=st.language or "na")
+                        return decision
+                elif isinstance(text, str) and self.is_backchannel(text, True):
+                    decision.add_instruction = self.cfg.instruction_resume_after_ack or None
+                    log_event("LIVEKIT_DYNAMICS_RECOVERY", agent=self.agent_id, call=self.call_id, n=st.recoveries, kind="ack")
+                else:
+                    log_event("LIVEKIT_DYNAMICS_RECOVERY", agent=self.agent_id, call=self.call_id, n=st.recoveries, kind="answer")
 
-            if flags.behaviour_enabled("acks", self._row) and self.acks.should_ack(st, turn_seconds, st.last_agent_kind, text, now):
+            if flags.behaviour_enabled("acks") and self.acks.should_ack(st, turn_seconds, st.last_agent_kind, text, now):
                 wording = self.acks.ack_text(st.language, st.acks_played)
                 if wording:
                     decision.ack_text = wording
                     st.last_ack_ts = now
                     st.acks_played += 1
                     log_event("LIVEKIT_DYNAMICS_ACK", agent=self.agent_id, call=self.call_id, language=st.language or "na", n=st.acks_played)
-            if flags.behaviour_enabled("bargein", self._row) and self._pending_interruption:
-                self._pending_interruption = False
-                st.recoveries += 1
-                decision.add_instruction = self.cfg.instruction_after_interruption
-                log_event("LIVEKIT_DYNAMICS_RECOVERY", agent=self.agent_id, call=self.call_id, n=st.recoveries)
         except Exception:
             logger.warning("LIVEKIT_DYNAMICS_EVENT_FAILED where=turn_completed")
         finally:

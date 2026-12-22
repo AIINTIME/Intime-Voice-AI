@@ -152,15 +152,6 @@ class Agent(TenantMixin, CreatedByMixin, Base):
     noise_cancellation_type: Mapped[str] = mapped_column(String, server_default="none", nullable=False)
     noise_cancellation_level: Mapped[int] = mapped_column(Integer, server_default="80", nullable=False)
 
-    # "Enhancements" section (Advanced Settings tab). Every one is off (or 0) by default: an agent that has not ticked them
-    # runs exactly as before. pause_resume / acks / interruption_recovery are read by app/dynamics/ (flags.behaviour_enabled);
-    # kb_min_score and kb_no_match_rule_enabled by app/livekit/agent_session.py (_kb_search_results, _ground_turn).
-    pause_resume_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
-    acks_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
-    interruption_recovery_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
-    kb_min_score: Mapped[float] = mapped_column(Float, server_default="0", nullable=False)  # 0 = off
-    kb_no_match_rule_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false", nullable=False)
-
     # Delivery Style — none of these map to a real LLM/TTS provider parameter (no vendor used in
     # provider_mapping.py exposes a "formality"/"assertiveness"/"verbosity" API knob, confirmed via
     # the same inspect.signature audit that documents each vendor's real kwargs there). Instead each

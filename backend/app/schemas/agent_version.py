@@ -54,6 +54,3 @@ class TestCallTokenResponse(CamelModel):
     url: str
     token: str
     room_name: str
-    # The agent's Echo Cancellation setting (Enhancements section). Only the browser microphone capture of the test panel uses it;
-    # phone calls are not affected. None (public demo) leaves the browser default.
-    echo_cancellation: bool | None = None

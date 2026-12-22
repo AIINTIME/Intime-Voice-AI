@@ -3,25 +3,19 @@
 Flag names are proposed [TO CONFIRM with Swapnil]. Same pattern as the guard (app/guard/state.py::effective_guard_mode): the master
 switch off means every behaviour is off, whatever the individual flag says.
 
-Three behaviours are chosen PER AGENT, with the toggles in the Advanced Settings tab, "Enhancements" section (db_change.md, migration
-s7a1c9e5d468): bargein (recover after an interruption), acks (small "hmm" while the caller talks) and pause (pause and resume). For those
-the env flags are only emergency off switches (default on) and the agent's own column decides: with no agent row, or a column that is
-false, the behaviour is off. The other behaviours (fillers, endpointing, pacing, lexicon) are still decided by the env flags alone,
-default off.
+"bargein" (smart interruption: an interrupt phrase gets a short "please go ahead" line) also needs the agent's own Adaptive Interruption
+switch (Agent Studio, Engine tab) to be on. The env flag is only an emergency off switch (default on). The other behaviours are decided
+by the env flags alone, default off.
 """
 
 from __future__ import annotations
 
 from app.config import settings
 
-BEHAVIOURS = ("bargein", "acks", "fillers", "endpointing", "pacing", "lexicon", "pause")
+BEHAVIOURS = ("bargein", "acks", "fillers", "endpointing", "pacing", "lexicon")
 
 # behaviour -> the agents column that switches it on for one agent
-PER_AGENT = {
-    "bargein": "interruption_recovery_enabled",
-    "acks": "acks_enabled",
-    "pause": "pause_resume_enabled",
-}
+PER_AGENT = {"bargein": "adaptive_interruption"}
 
 
 def behaviour_enabled(name: str, agent_row=None) -> bool:

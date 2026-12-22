@@ -252,12 +252,11 @@ class Settings(BaseSettings):
     audio_cache_enabled: bool = False
     # H17 conversation dynamics (app/dynamics/): master switch plus one flag per behaviour. All off by default. A behaviour runs
     # only when the master switch AND its own flag are on. Flag names are proposed [TO CONFIRM with Swapnil].
-    # bargein, acks and pause are chosen per agent (Advanced Settings, Enhancements section); their env flags below, and the master
-    # switch, are only emergency off switches and default on. Setting one to false turns that behaviour off for every agent.
+    # Smart interruption (bargein) follows each agent's own Adaptive Interruption switch; its env flag and the master switch are only
+    # emergency off switches and default on. The other behaviours stay off until their own flag is set.
     dynamics_enabled: bool = True
     dynamics_bargein_enabled: bool = True
-    dynamics_acks_enabled: bool = True
-    dynamics_pause_enabled: bool = True
+    dynamics_acks_enabled: bool = False
     dynamics_fillers_enabled: bool = False
     dynamics_endpointing_enabled: bool = False
     dynamics_pacing_enabled: bool = False
@@ -291,6 +290,11 @@ class Settings(BaseSettings):
     # Text-to-speech normalizer (numbers, currency, abbreviations, URLs -> speakable text).
     tts_normalize_enabled: bool = True
     # Speculative KB retrieval: start the search on the live (interim) transcript.
+    # Debug only, default off. When on, a BROWSER TEST CALL logs what the speech-to-text heard (LIVEKIT_HEARD_TEST). Never for real calls.
+    log_test_call_words: bool = False
+    # Smart interruption (app/dynamics/): with Adaptive Interruption on, the agent stops as soon as the audio detector sees a real
+    # interruption lasting this many seconds (LiveKit's own default is 0.5). The word count is not used (0).
+    interrupt_min_duration_s: float = 0.5
     kb_speculative_enabled: bool = True
     kb_speculative_min_words: int = 3
     kb_speculative_debounce_ms: int = 250

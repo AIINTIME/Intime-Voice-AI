@@ -19,8 +19,7 @@ class CallerState:
     cutoff_count: int = 0
     long_wait_count: int = 0
     talkovers: int = 0
-    paused: bool = False  # the caller asked the agent to wait ("wait", "ruko"); cleared by "go ahead" or by any other turn
-    pauses: int = 0
+    interrupt_lines: int = 0  # how many "please go ahead" lines were played after a barge-in
     recoveries: int = 0
     acks_played: int = 0
     fillers_played: int = 0
