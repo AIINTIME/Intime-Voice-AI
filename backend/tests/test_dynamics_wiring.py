@@ -39,6 +39,7 @@ def _row(**o):
         id="agent-1", tenant_id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", primary_language="Hindi", languages=[], stt_language=None,
         endpointing_timeout_ms=600, formality_level="medium", verbosity_level="medium", thinking_phrases_enabled=True,
         thinking_phrases_custom=[], tts_speaking_rate=1.0,
+        interruption_recovery_enabled=True, acks_enabled=True, pause_resume_enabled=True,  # the agent's Enhancements switches
     )
     base.update(o)
     return SimpleNamespace(**base)
@@ -454,8 +455,9 @@ def test_filler_flag_never_adds_a_filler_when_the_agent_has_thinking_phrases_off
 
 
 # ---- build helpers ---------------------------------------------------------------------------------------------------------------
-def test_build_dynamics_for_agent_is_none_when_off():
-    assert agent_session._build_dynamics_for(_row(), "call-1") is None
+def test_build_dynamics_for_agent_is_none_when_every_agent_switch_is_off():
+    row = _row(interruption_recovery_enabled=False, acks_enabled=False, pause_resume_enabled=False)
+    assert agent_session._build_dynamics_for(row, "call-1") is None
 
 
 def test_build_dynamics_for_agent_binds_the_tenants_lexicon(all_on):

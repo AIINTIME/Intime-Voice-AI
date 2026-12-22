@@ -52,6 +52,7 @@ TAB_FIELDS: dict[str, frozenset[str]] = {
         "endpointing_min_ms", "endpointing_max_ms", "wait_for_more_input", "adaptive_interruption",
         "interruption_min_duration_sec", "interruption_min_words", "caller_silence_timeout_s",
         "noise_cancellation_type", "noise_cancellation_level",
+        "pause_resume_enabled", "acks_enabled", "interruption_recovery_enabled", "kb_min_score", "kb_no_match_rule_enabled",
         "formality_level", "assertiveness_level", "verbosity_level", "spoken_style_enabled", "expressive_enabled", "tts_style_note",
         "thinking_phrases_enabled", "thinking_phrases_custom",
         "calling_hours_start", "calling_hours_end", "require_dnd_scrub", "restrict_outbound_window", "outbound_timezone", "outbound_hours",

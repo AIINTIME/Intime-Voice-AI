@@ -737,4 +737,7 @@ async def create_test_call_token(agent_id: uuid.UUID, db: Session = Depends(get_
     agent = get_scoped(db, Agent, agent_id, ctx)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
-    return await build_test_call_token(agent_id, user_id=ctx.user.id)
+    token = await build_test_call_token(agent_id, user_id=ctx.user.id)
+    # Echo Cancellation applies to the browser microphone of this test only. A missing value means the default (on).
+    token.echo_cancellation = True if agent.echo_cancellation is None else bool(agent.echo_cancellation)
+    return token

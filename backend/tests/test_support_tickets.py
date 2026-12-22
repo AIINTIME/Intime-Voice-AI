@@ -304,7 +304,7 @@ def test_there_is_one_alembic_head_and_it_is_the_new_revision():
     # extended the chain onto h8c4e0f2d691, then the Super Admin's data retention tables and test_admin role, the calls retention
     # index (k5a9c1e3b748), the Super Admin's telephony provider credentials (n2b6d4f8a913), and now the purchase details on
     # phone_numbers (o3c7e5a9f024), then phone_numbers.provider_id (p4d8f6b2a135), then the Super Admin's per-tenant concurrent calls (q5e9a7c3b246).
-    assert revs - downs == {"r6f0b8d4e357"}  # knowledge_bases.kb_revision, on the Super Admin's sa_tenant_concurrent_calls (q5e9a7c3b246)
+    assert revs - downs == {"s7a1c9e5d468"}  # agents Enhancements columns, on knowledge_bases.kb_revision (r6f0b8d4e357)
 
 
 # ---- tenant-tree attachment layout: <prefix>/<tenant_id>/images|files/HH-0004_image1.jpeg ----------------------------------

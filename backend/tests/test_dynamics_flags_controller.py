@@ -11,7 +11,8 @@ from app.config import settings
 from app.dynamics import flags
 from app.dynamics.controller import DynamicsController, build_dynamics
 
-BEHAVIOURS = ("bargein", "acks", "fillers", "endpointing", "pacing", "lexicon")
+BEHAVIOURS = ("bargein", "acks", "pause", "fillers", "endpointing", "pacing", "lexicon")
+PER_AGENT_COLUMNS = ("interruption_recovery_enabled", "acks_enabled", "pause_resume_enabled")
 
 
 class Clock:
@@ -26,9 +27,17 @@ def _row(**o):
     base = dict(
         id="agent-1", tenant_id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", primary_language="Hindi", languages=[], stt_language=None,
         endpointing_timeout_ms=600, formality_level="medium", verbosity_level="medium",
+        # The Enhancements switches of the agent. On here so the behaviour tests below exercise the behaviours; _row_off() is the default agent.
+        interruption_recovery_enabled=True, acks_enabled=True, pause_resume_enabled=True,
     )
     base.update(o)
     return SimpleNamespace(**base)
+
+
+def _row_off(**o):
+    off = dict(interruption_recovery_enabled=False, acks_enabled=False, pause_resume_enabled=False)
+    off.update(o)
+    return _row(**off)
 
 
 @pytest.fixture
@@ -39,11 +48,36 @@ def all_on(monkeypatch):
 
 
 # ---- Task 1: flags ----------------------------------------------------------------------------------------------------
-def test_everything_is_off_by_default():
-    assert settings.dynamics_enabled is False
-    for b in BEHAVIOURS:
+def test_env_defaults_are_kill_switches_on_for_the_per_agent_behaviours_and_off_for_the_rest():
+    assert settings.dynamics_enabled is True
+    for b in ("bargein", "acks", "pause"):
+        assert getattr(settings, f"dynamics_{b}_enabled") is True
+    for b in ("fillers", "endpointing", "pacing", "lexicon"):
         assert getattr(settings, f"dynamics_{b}_enabled") is False
         assert flags.behaviour_enabled(b) is False
+
+
+def test_the_per_agent_behaviours_are_off_without_the_agents_switch():
+    for b in ("bargein", "acks", "pause"):
+        assert flags.behaviour_enabled(b) is False  # no agent row
+        assert flags.behaviour_enabled(b, _row_off()) is False
+        assert flags.behaviour_enabled(b, _row()) is True
+    assert flags.any_enabled() is False
+    assert flags.any_enabled(_row_off()) is False
+    assert flags.any_enabled(_row()) is True
+
+
+def test_each_agent_switch_controls_only_its_own_behaviour():
+    for behaviour, column in zip(("bargein", "acks", "pause"), ("interruption_recovery_enabled", "acks_enabled", "pause_resume_enabled")):
+        row = _row_off(**{column: True})
+        for other in ("bargein", "acks", "pause"):
+            assert flags.behaviour_enabled(other, row) is (other == behaviour)
+
+
+def test_the_env_kill_switch_beats_the_agents_switch(monkeypatch):
+    for b in ("bargein", "acks", "pause"):
+        monkeypatch.setattr(settings, f"dynamics_{b}_enabled", False)
+        assert flags.behaviour_enabled(b, _row()) is False
 
 
 def test_master_off_turns_every_behaviour_off_whatever_the_individual_flag_says(monkeypatch):
@@ -56,24 +90,33 @@ def test_master_off_turns_every_behaviour_off_whatever_the_individual_flag_says(
 
 def test_master_on_but_an_individual_flag_off_keeps_that_behaviour_off(monkeypatch):
     monkeypatch.setattr(settings, "dynamics_enabled", True)
-    monkeypatch.setattr(settings, "dynamics_acks_enabled", True)
-    assert flags.behaviour_enabled("acks") is True
+    for b in BEHAVIOURS:
+        monkeypatch.setattr(settings, f"dynamics_{b}_enabled", b == "acks")
+    row = _row()
+    assert flags.behaviour_enabled("acks", row) is True
     for b in BEHAVIOURS:
         if b != "acks":
-            assert flags.behaviour_enabled(b) is False
-    assert flags.any_enabled() is True
+            assert flags.behaviour_enabled(b, row) is False
+    assert flags.any_enabled(row) is True
 
 
 def test_unknown_behaviour_is_off():
     assert flags.behaviour_enabled("nonsense") is False
 
 
-def test_build_dynamics_is_none_when_off():
+def test_build_dynamics_is_none_for_an_agent_with_every_switch_off():
+    assert build_dynamics(_row_off()) is None
+
+
+def test_build_dynamics_is_none_when_the_master_switch_is_off(monkeypatch):
+    monkeypatch.setattr(settings, "dynamics_enabled", False)
     assert build_dynamics(_row()) is None
 
 
 def test_build_dynamics_is_none_when_master_on_but_no_behaviour_on(monkeypatch):
     monkeypatch.setattr(settings, "dynamics_enabled", True)
+    for b in BEHAVIOURS:
+        monkeypatch.setattr(settings, f"dynamics_{b}_enabled", False)
     assert build_dynamics(_row()) is None
 
 

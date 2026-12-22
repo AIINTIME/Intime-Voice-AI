@@ -105,6 +105,7 @@ async def search_texts(
     state: CallCache,
     stats: metrics.KbCacheStats,
     call_id=None,
+    variant: str = "",
 ) -> tuple[str, ...]:
     """The chunk texts for `query`. `fetch(query, top_k, collection_ids, tenant_id)` is the real search (blocking, run in a
     thread) and returns the merged result dicts, best first."""
@@ -130,7 +131,7 @@ async def search_texts(
         return await _plain("bypass")
 
     digest = keys.digest(
-        tenant_id=tenant_id, collection_ids=collection_ids, revisions=revisions, top_k=top_k, query_norm=query_norm, mode=mode, agent_id=agent_id
+        tenant_id=tenant_id, collection_ids=collection_ids, revisions=revisions, top_k=top_k, query_norm=query_norm, mode=mode, agent_id=agent_id, variant=variant
     )
     key = keys.redis_key(tenant_id, digest)
     shared_ok = mode != "custom" and store.available()

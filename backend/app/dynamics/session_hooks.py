@@ -21,8 +21,8 @@ logger = logging.getLogger("livekit_dynamics")
 # ---------------------------------------------------------------------------------------------
 # Fixed lines for the audio cache (H12)
 # ---------------------------------------------------------------------------------------------
-def _ack_lines(_agent_row) -> dict:
-    if not flags.behaviour_enabled("acks"):
+def _ack_lines(agent_row) -> dict:
+    if not flags.behaviour_enabled("acks", agent_row):
         return {}
     return {lang: list(words) for lang, words in get_config().ack_wording.items()}
 

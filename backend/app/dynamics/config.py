@@ -21,6 +21,11 @@ def _nfc(word: str) -> str:
     return unicodedata.normalize("NFC", word).lower()
 
 
+def _phrase(text: str) -> str:
+    """A phrase as its words joined by one space (NFC, lower case), the same shape pause.classify builds from a caller turn."""
+    return " ".join(unicodedata.normalize("NFC", text).lower().split())
+
+
 @dataclass
 class DynamicsConfig:
     version: int
@@ -59,6 +64,13 @@ class DynamicsConfig:
     protected_line_kinds: frozenset
     no_ack_after_kinds: frozenset
     instruction_after_interruption: str
+    instruction_pause: str = ""
+    instruction_resume: str = ""
+    pause_phrases: frozenset = frozenset()  # each phrase as its words joined by one space, lower case, NFC
+    resume_phrases: frozenset = frozenset()
+    pause_softeners: frozenset = frozenset()  # words dropped at either end of a turn before it is matched ("okay", "please", "ji")
+    pause_max_tokens: int = 5
+    pause_hold_seconds: float = 45.0  # the caller-silence prompt waits this long while a pause is active
     extra: dict = field(default_factory=dict)
 
     def clamp_endpoint(self, ms: float) -> int:
@@ -77,6 +89,7 @@ class DynamicsConfig:
 def load_config(path: Optional[Path] = None) -> DynamicsConfig:
     raw = json.loads((path or _PATH).read_text(encoding="utf-8"))
     ep, ack, pace, bc = raw["endpointing"], raw["ack"], raw["pacing"], raw["backchannel"]
+    pause = raw.get("pause", {})
     digit_words = frozenset(_nfc(w) for group in raw["digit_words"].values() for w in group)
     patterns = {
         kind: [re.compile(p, re.IGNORECASE) for p in plist] for kind, plist in raw["line_kinds"].items()
@@ -118,6 +131,13 @@ def load_config(path: Optional[Path] = None) -> DynamicsConfig:
         protected_line_kinds=frozenset(raw["protected_line_kinds"]),
         no_ack_after_kinds=frozenset(raw["no_ack_after_kinds"]),
         instruction_after_interruption=raw["instructions"]["after_interruption"],
+        instruction_pause=raw["instructions"].get("pause", ""),
+        instruction_resume=raw["instructions"].get("resume", ""),
+        pause_phrases=frozenset(_phrase(p) for p in pause.get("pause_phrases", [])),
+        resume_phrases=frozenset(_phrase(p) for p in pause.get("resume_phrases", [])),
+        pause_softeners=frozenset(_nfc(w) for w in pause.get("softeners", [])),
+        pause_max_tokens=int(pause.get("max_tokens", 5)),
+        pause_hold_seconds=float(pause.get("hold_seconds", 45)),
     )
 
 

@@ -252,9 +252,12 @@ class Settings(BaseSettings):
     audio_cache_enabled: bool = False
     # H17 conversation dynamics (app/dynamics/): master switch plus one flag per behaviour. All off by default. A behaviour runs
     # only when the master switch AND its own flag are on. Flag names are proposed [TO CONFIRM with Swapnil].
-    dynamics_enabled: bool = False
-    dynamics_bargein_enabled: bool = False
-    dynamics_acks_enabled: bool = False
+    # bargein, acks and pause are chosen per agent (Advanced Settings, Enhancements section); their env flags below, and the master
+    # switch, are only emergency off switches and default on. Setting one to false turns that behaviour off for every agent.
+    dynamics_enabled: bool = True
+    dynamics_bargein_enabled: bool = True
+    dynamics_acks_enabled: bool = True
+    dynamics_pause_enabled: bool = True
     dynamics_fillers_enabled: bool = False
     dynamics_endpointing_enabled: bool = False
     dynamics_pacing_enabled: bool = False

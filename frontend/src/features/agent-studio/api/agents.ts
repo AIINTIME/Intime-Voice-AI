@@ -167,6 +167,13 @@ export interface AgentRecord {
   noiseCancellationType: NoiseCancellationType;
   noiseCancellationLevel: number;
 
+  // Enhancements section (Advanced Settings tab)
+  pauseResumeEnabled: boolean;
+  acksEnabled: boolean;
+  interruptionRecoveryEnabled: boolean;
+  kbMinScore: number;
+  kbNoMatchRuleEnabled: boolean;
+
   // Delivery Style — no real LLM/TTS provider has a "formality"/"assertiveness"/"verbosity" API
   // parameter; each level deterministically expands into a fixed coaching sentence appended to
   // the system prompt server-side (app/livekit/agent_session.py::_apply_delivery_style).
@@ -351,6 +358,11 @@ export const WRITABLE_AGENT_KEYS = [
   "callerSilenceTimeoutS",
   "noiseCancellationType",
   "noiseCancellationLevel",
+  "pauseResumeEnabled",
+  "acksEnabled",
+  "interruptionRecoveryEnabled",
+  "kbMinScore",
+  "kbNoMatchRuleEnabled",
   "formalityLevel",
   "assertivenessLevel",
   "verbosityLevel",
@@ -512,6 +524,11 @@ export function draftAgent(): AgentRecord {
 
     noiseCancellationType: "none",
     noiseCancellationLevel: 80,
+    pauseResumeEnabled: false,
+    acksEnabled: false,
+    interruptionRecoveryEnabled: false,
+    kbMinScore: 0,
+    kbNoMatchRuleEnabled: false,
 
     formalityLevel: "medium",
     assertivenessLevel: "medium",
@@ -717,6 +734,8 @@ export interface TestCallTokenResponse {
   url: string;
   token: string;
   roomName: string;
+  /** The agent's Echo Cancellation setting. Used only for the browser microphone of this test. Absent = browser default. */
+  echoCancellation?: boolean | null;
 }
 
 /** Real-time VOICE test of the agent's published config — connects the browser to a real

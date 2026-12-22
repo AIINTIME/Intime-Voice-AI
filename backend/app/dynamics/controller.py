@@ -21,6 +21,7 @@ from app.dynamics.config import DynamicsConfig, get_config
 from app.dynamics.endpointing import CUTOFF, LONG_WAIT, EndpointAdapter, detect_cutoff, detect_long_wait
 from app.dynamics.fillers import FillerPolicy
 from app.dynamics.lexicon import Lexicon
+from app.dynamics import pause as pause_rules
 from app.dynamics.logging_events import log_event
 from app.dynamics.pacing import PacingPolicy
 from app.dynamics.state import CallerState
@@ -52,6 +53,7 @@ class DynamicsController:
         from app.livekit import thinking_phrases
 
         self.cfg = config or get_config()
+        self._row = agent_row  # read by flags.behaviour_enabled for the per agent behaviours
         self.call_audio = call_audio
         self.agent_id = str(getattr(agent_row, "id", "?"))
         self.call_id = str(call_id) if call_id is not None else "?"
@@ -167,7 +169,7 @@ class DynamicsController:
         """The caller talked over the agent and the agent stopped. Counts it, and arms a one-turn instruction: answer first, then offer
         to continue."""
         try:
-            if not flags.behaviour_enabled("bargein"):
+            if not flags.behaviour_enabled("bargein", self._row):
                 return
             self.state.talkovers += 1
             self._pending_interruption = True
@@ -187,6 +189,13 @@ class DynamicsController:
             self._recent_agent_text = text[:600]
         except Exception:
             logger.warning("LIVEKIT_DYNAMICS_EVENT_FAILED where=agent_text")
+
+    def is_paused(self) -> bool:
+        """True while the caller's "wait" is active. The caller-silence prompt reads this and holds back."""
+        return bool(self.state.paused)
+
+    def pause_hold_seconds(self) -> float:
+        return float(self.cfg.pause_hold_seconds)
 
     def is_backchannel(self, text: str, agent_speaking: bool) -> bool:
         try:
@@ -211,14 +220,33 @@ class DynamicsController:
                 if st.repeat_count > before:
                     log_event("LIVEKIT_DYNAMICS_REPEAT_REQUEST", agent=self.agent_id, call=self.call_id, n=st.repeat_count)
                 decision.speaking_rate = self.pacing.rate(st)
-            if flags.behaviour_enabled("acks") and self.acks.should_ack(st, turn_seconds, st.last_agent_kind, text, now):
+            if flags.behaviour_enabled("pause", self._row):
+                kind = pause_rules.classify(text, self.cfg) if isinstance(text, str) else None
+                if kind == pause_rules.PAUSE:
+                    # "wait" / "ruko": one short human line, then silence. No ack and no recovery line on this turn.
+                    st.paused = True
+                    st.pauses += 1
+                    self._pending_interruption = False
+                    decision.add_instruction = self.cfg.instruction_pause or None
+                    log_event("LIVEKIT_DYNAMICS_PAUSE", agent=self.agent_id, call=self.call_id, n=st.pauses, language=st.language or "na")
+                    return decision
+                if kind == pause_rules.RESUME and st.paused:
+                    st.paused = False
+                    self._pending_interruption = False
+                    decision.add_instruction = self.cfg.instruction_resume or None
+                    log_event("LIVEKIT_DYNAMICS_RESUME", agent=self.agent_id, call=self.call_id, language=st.language or "na")
+                    return decision
+                if st.paused:
+                    st.paused = False  # the caller moved on with a real sentence: normal rules apply
+
+            if flags.behaviour_enabled("acks", self._row) and self.acks.should_ack(st, turn_seconds, st.last_agent_kind, text, now):
                 wording = self.acks.ack_text(st.language, st.acks_played)
                 if wording:
                     decision.ack_text = wording
                     st.last_ack_ts = now
                     st.acks_played += 1
                     log_event("LIVEKIT_DYNAMICS_ACK", agent=self.agent_id, call=self.call_id, language=st.language or "na", n=st.acks_played)
-            if flags.behaviour_enabled("bargein") and self._pending_interruption:
+            if flags.behaviour_enabled("bargein", self._row) and self._pending_interruption:
                 self._pending_interruption = False
                 st.recoveries += 1
                 decision.add_instruction = self.cfg.instruction_after_interruption
@@ -302,7 +330,7 @@ def build_dynamics(
 ) -> Optional[DynamicsController]:
     """None when the master switch is off or no behaviour is on: an agent in that state runs exactly as before."""
     try:
-        if not flags.any_enabled():
+        if not flags.any_enabled(agent_row):
             return None
         return DynamicsController(
             agent_row, call_audio=call_audio, clock=clock, tier=tier, lexicon_getter=lexicon_getter, call_id=call_id

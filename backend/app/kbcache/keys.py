@@ -37,12 +37,15 @@ def digest(
     query_norm: str,
     mode: str,
     agent_id: uuid.UUID | None,
+    variant: str = "",
 ) -> str:
     """Hex digest for one lookup. `revisions` maps str(collection_id) to its kb_revision and must hold every id."""
     ids = sorted(str(c) for c in collection_ids)
     collections = ",".join(f"{c}@{revisions[c]}" for c in ids)
     agent_part = str(agent_id) if scope_is_agent() else "-"
     parts = [KEY_VERSION, mode, str(tenant_id), collections, str(top_k), agent_part, query_norm]
+    if variant:  # a setting that changes what is stored (the agent's minimum match score); empty keeps every existing key as it was
+        parts.insert(6, "var=" + variant)
     return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
 
 

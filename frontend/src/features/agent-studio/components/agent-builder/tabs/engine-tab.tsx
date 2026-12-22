@@ -44,23 +44,6 @@ const NOISE_CANCELLATION_OPTIONS: { value: NoiseCancellationType; label: string 
 const msToSec = (ms: number) => Math.round((ms / 1000) * 100) / 100;
 const secToMs = (sec: number) => Math.round(sec * 1000);
 
-// Min Duration/Min Words are the two real values the LiveKit engine reads for interruption
-// strictness (app/livekit/agent_session.py::build_session reads them straight off the agent row).
-// They used to be locked to a value derived from Barge-in Sensitivity — reverted after real-call
-// feedback (2026-09-29: "needs to be interrupted multiple times before it works") showed a single
-// 0-100 dial wasn't precise enough. The slider below is now just a quick starting point: moving it
-// sets both fields to this formula's output, but they stay independently editable afterward — the
-// values actually saved (and used on the next call) are whatever ends up in the two fields, not
-// the slider position itself.
-function sensitivityToMinDuration(sensitivity: number): number {
-  const frac = Math.max(0, Math.min(100, sensitivity)) / 100;
-  return Math.round((1.5 - frac * 1.3) * 100) / 100;
-}
-function sensitivityToMinWords(sensitivity: number): number {
-  const frac = Math.max(0, Math.min(100, sensitivity)) / 100;
-  return Math.round(3 - frac * 3);
-}
-
 export function EngineTab({
   agent,
   onChange,
@@ -104,13 +87,7 @@ export function EngineTab({
           <SliderField
             label={t("agentStudio.builder.tabs.engine.bargeInSensitivity", "Barge-in Sensitivity")}
             value={agent.bargeInSensitivity}
-            onChange={(v) =>
-              onChange({
-                bargeInSensitivity: v,
-                interruptionMinDurationSec: sensitivityToMinDuration(v),
-                interruptionMinWords: sensitivityToMinWords(v),
-              })
-            }
+            onChange={(v) => onChange({ bargeInSensitivity: v })}
             min={0}
             max={100}
             unit="%"
@@ -118,7 +95,7 @@ export function EngineTab({
           <p className="-mt-2 text-xs text-ink-muted">
             {t(
               "agentStudio.builder.tabs.engine.bargeInSensitivityHint",
-              "Quick starting point for Min Duration/Min Words below — moving this sets both, but you can fine-tune them independently afterward."
+              "Higher = the agent stops sooner when the caller talks over it. At 50 it uses Min Duration and Min Words below exactly as set; above or below 50 it shortens or lengthens both for every call."
             )}
           </p>
 
@@ -270,6 +247,14 @@ export function EngineTab({
               max={100}
               unit="%"
             />
+          )}
+          {agent.noiseCancellationType === "ai_coustics_voice_focus" && (
+            <p className="-mt-2 text-xs text-ink-muted">
+              {t(
+                "agentStudio.builder.tabs.engine.noiseCancellationLevelHint",
+                "Applies to AI Coustics Voice Focus only. RNNoise has no level."
+              )}
+            </p>
           )}
         </section>
 

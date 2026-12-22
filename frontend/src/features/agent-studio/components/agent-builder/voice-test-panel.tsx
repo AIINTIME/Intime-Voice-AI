@@ -58,7 +58,7 @@ export function VoiceTestPanel({ agentId }: { agentId: string }) {
     setElapsedSec(0); // a second call starts from 00:00 instead of carrying on from the last one
     setStatus("connecting");
     try {
-      const { url, token } = await createTestCallToken(agentId);
+      const { url, token, echoCancellation } = await createTestCallToken(agentId);
       const room = new Room();
       roomRef.current = room;
 
@@ -80,7 +80,11 @@ export function VoiceTestPanel({ agentId }: { agentId: string }) {
 
       await room.connect(url, token);
       setStatus("waiting");
-      await room.localParticipant.setMicrophoneEnabled(true);
+      // Echo Cancellation (Enhancements section) applies to this browser microphone only. Absent = the browser default.
+      await room.localParticipant.setMicrophoneEnabled(
+        true,
+        typeof echoCancellation === "boolean" ? { echoCancellation } : undefined,
+      );
 
       timerRef.current = setInterval(() => setElapsedSec((s) => s + 1), 1000);
     } catch {

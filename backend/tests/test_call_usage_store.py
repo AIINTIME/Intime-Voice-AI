@@ -325,7 +325,8 @@ def test_the_migration_is_the_single_head_after_the_support_merge():
     # consents table (renamed from user_consents, with tenant_id and the retention choice), then agent config limits widened,
     # then the per-kind Recycle Bin setting, then a deleted contact keeping its call history, then phone_numbers.deleted_at,
     # then sa_telephony_providers, then the purchase details on phone_numbers (provider_ref, purchased_at, price).
-    assert scripts.get_heads() == ["r6f0b8d4e357"]  # knowledge_bases.kb_revision (Knowledge Base search cache), the chain's current tip
+    assert scripts.get_heads() == ["s7a1c9e5d468"]  # agents Enhancements columns, the chain's current tip
+    assert scripts.get_revision("s7a1c9e5d468").down_revision == "r6f0b8d4e357"  # knowledge_bases.kb_revision (Knowledge Base search cache)
     assert scripts.get_revision("r6f0b8d4e357").down_revision == "q5e9a7c3b246"  # sa_tenant_concurrent_calls (Super Admin)
     assert scripts.get_revision("q5e9a7c3b246").down_revision == "p4d8f6b2a135"  # phone_numbers.provider_id
     assert scripts.get_revision("p4d8f6b2a135").down_revision == "o3c7e5a9f024"  # phone_number_purchase_details
@@ -460,14 +461,18 @@ def test_the_logged_in_test_endpoint_passes_its_user(monkeypatch):
     person = uuid.uuid4()
     seen = {}
 
+    from app.schemas.agent_version import TestCallTokenResponse
+
     async def fake(agent_id, **kw):
         seen.update(kw)
-        return "token"
+        return TestCallTokenResponse(url="u", token="token", room_name="r")
 
     monkeypatch.setattr(agents, "build_test_call_token", fake)
-    monkeypatch.setattr(agents, "get_scoped", lambda db, model, rid, ctx: object())
+    monkeypatch.setattr(agents, "get_scoped", lambda db, model, rid, ctx: SimpleNamespace(echo_cancellation=False))
     ctx = SimpleNamespace(user=SimpleNamespace(id=person), is_view_only=lambda key: False)
-    assert asyncio.run(agents.create_test_call_token(uuid.uuid4(), db=MagicMock(), ctx=ctx)) == "token"
+    out = asyncio.run(agents.create_test_call_token(uuid.uuid4(), db=MagicMock(), ctx=ctx))
+    assert out.token == "token"
+    assert out.echo_cancellation is False  # the agent's Echo Cancellation setting goes to the browser test panel
     assert seen == {"user_id": person}
 
 
