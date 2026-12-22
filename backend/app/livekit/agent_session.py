@@ -98,6 +98,52 @@ DELIVERY_STYLE_INSTRUCTIONS: dict[str, dict[str, str]] = {
 }
 
 
+KB_INSTRUCTIONS_MAX_CHARS_EACH = 1500
+KB_INSTRUCTIONS_MAX_CHARS_TOTAL = 4000
+
+
+def _apply_kb_instructions(system_prompt: str, agent: AgentModel, kb_collection_ids) -> str:
+    """Adds the Tool description of each attached, enabled Knowledge Base (Agent Studio, Knowledge Base Tools card) to the
+    agent's instructions, word for word, so the model knows what the knowledge base holds and how to treat the passages it
+    is given. It does NOT change when the knowledge base is searched: the worker still searches on its own each turn
+    (`_ground_turn`). An entry is used only when it is enabled, its collection is attached to this call and its description is
+    not empty. Never raises: a bad `kb_tools` value leaves the prompt unchanged."""
+    try:
+        entries = agent.kb_tools
+        if not isinstance(entries, list) or not entries:
+            return system_prompt
+        attached = {str(c) for c in (kb_collection_ids or [])}
+        parts: list[str] = []
+        total = 0
+        for entry in entries:
+            if not isinstance(entry, dict) or entry.get("enabled") is False:
+                continue
+            if str(entry.get("collectionId") or "") not in attached:
+                continue
+            text = entry.get("toolDescription")
+            text = text.strip() if isinstance(text, str) else ""
+            if not text:
+                continue
+            text = text[:KB_INSTRUCTIONS_MAX_CHARS_EACH]
+            if total + len(text) > KB_INSTRUCTIONS_MAX_CHARS_TOTAL:
+                text = text[: max(0, KB_INSTRUCTIONS_MAX_CHARS_TOTAL - total)]
+            if not text:
+                break
+            parts.append(text)
+            total += len(text)
+        if not parts:
+            return system_prompt
+        logger.info("[agent=%s] LIVEKIT_KB_INSTRUCTIONS collections=%d chars=%d", getattr(agent, "id", "?"), len(parts), total)
+        header = (
+            "KNOWLEDGE BASE. It is searched for you on each caller turn; matching passages arrive in the message "
+            '"Relevant knowledge base context". Follow this description of what it holds:'
+        )
+        return f"{system_prompt}\n\n{header}\n" + "\n\n".join(parts)
+    except Exception:
+        logger.exception("[agent=%s] LIVEKIT_KB_INSTRUCTIONS_FAILED", getattr(agent, "id", "?"))
+        return system_prompt
+
+
 def _apply_delivery_style(system_prompt: str, agent: AgentModel) -> str:
     lines = []
     for field, levels in DELIVERY_STYLE_INSTRUCTIONS.items():
@@ -1231,6 +1277,7 @@ def build_agent(
     caller_name: str | None = None,
 ) -> OmniBoundAgent:
     system_prompt = _apply_guardrails(agent_row.system_prompt or "", agent_row)
+    system_prompt = _apply_kb_instructions(system_prompt, agent_row, kb_collection_ids)
     system_prompt = _apply_delivery_style(system_prompt, agent_row)
     system_prompt = _apply_spoken_style(system_prompt, agent_row)
     system_prompt = expressive.apply_to_prompt(system_prompt, agent_row)

@@ -1464,7 +1464,8 @@ How this was worked out. Git history from 2026-12-03 (when `main` was last updat
 | STT language mapping: a saved language can no longer stop a call | `dev-parna` | 3.112 |
 | Shared Knowledge Base search cache (kb_revision, Redis, off by default) | `dev-parna`, `DEV-FINAL` | 3.113 |
 | Per turn latency and consumption debugging blocks in the worker log (off by default, built, not committed) | `dev-parna` | 3.114 |
-| Smart interruption handling (interrupt phrase gets a cached "please go ahead" line) and removal of the Enhancements options (built, not committed, migration `t8b2d0f6a579` not applied) | `dev-parna` | 3.115 |
+| Smart interruption handling (interrupt phrase gets a cached "please go ahead" line) and removal of the Enhancements options (pushed to `dev-parna` and `DEV-FINAL` in `d95472d`; migration `t8b2d0f6a579` not applied by hand) | `dev-parna` | 3.115 |
+| Knowledge Base Tool description added to the agent's instructions (built, not committed) | `dev-parna` | 3.116 |
 
 Not in the table. Sections 3.86 to 3.88, 3.91 and 3.93 came in through merges of `DEV-FINAL` or earlier work; which branch built each is [TO CONFIRM].
 
@@ -1975,6 +1976,15 @@ New page `app/(app)/usage/page.tsx`, "Usage" ("Track monthly LLM tokens and STT 
 - Price guard (separate setting, no code change). Call a54755e6: the guard blocked 5 of 9 replies because fees written in the agent prompt did not count as evidence. Set `GUARD_TRUST_PROMPT_NUMBERS=true` when fees and durations are written in the prompt. The guard's second model run (about 1.4 s) is left as is.
 - Files. New `app/dynamics/interrupt.py`, `alembic/versions/t8b2d0f6a579_drop_agent_enhancement_columns.py`, `tests/test_interrupt_handling.py`. Deleted `app/dynamics/pause.py`, `app/livekit/interruption.py`, `tests/test_enhancements.py`, `enhancements-section.tsx`. Changed `app/config.py`, `app/dynamics/{flags,config,controller,state,session_hooks}.py`, `dynamics_config.json`, `app/livekit/{agent_session,worker}.py`, `app/kbcache/{keys,retrieval}.py`, `models/{agent,agent_tabs}.py`, `schemas/{agent,agent_version}.py`, `routers/agents.py`, `.env.example`, frontend `agents.ts`, `tab-caps.ts`, `engine-tab.tsx`, `advanced-settings-tab.tsx`, `voice-test-panel.tsx`; tests updated for the new defaults and the new migration head.
 - Not done. No real call has tested the new behaviour. Open: whether the line is fast enough (it plays when the caller's turn completes, about 0.6 to 1.3 s after the phrase ends), the false triggers while the caller is silent (needs the words log), the AI Coustics start error ("Parameter value is outside the acceptable range", noise cancellation off for the whole call; the code uses `EnhancerModel.QUAIL_L`, not the voice-focus model), dropping transcripts with no real words, and the KB timeout cause.
+
+### 3.116 Knowledge Base Tool description goes into the agent's instructions (2026-12-22; built on `dev-parna`, NOT committed)
+
+- What. The Tool description on the Knowledge Base Tools card (`agents.kb_tools[].toolDescription`) was saved but never read. `build_agent` now calls `_apply_kb_instructions` (`app/livekit/agent_session.py`) right after the guardrails: for each attached, enabled collection with a non-empty description it appends the text word for word under a short "KNOWLEDGE BASE" header, so the model reads it on every turn. Limits: 1,500 characters per description, 4,000 in total (`KB_INSTRUCTIONS_MAX_CHARS_EACH`, `KB_INSTRUCTIONS_MAX_CHARS_TOTAL`). A missing or malformed `kb_tools` leaves the prompt unchanged and never raises. Log: `LIVEKIT_KB_INSTRUCTIONS collections= chars=` (counts only, never the text). The greeting builder is not changed.
+- What it does not do. It does not change when the Knowledge Base is searched: `_ground_turn` still searches on its own each caller turn (pure fillers excepted). It does not reduce latency. The model gets a description of what the Knowledge Base holds and how to treat the passages. Results per search, Semantic weight, Keyword weight and Message before tool runs are still saved and not read.
+- Screen. The hint under the Tool description box now says it is added to the agent's instructions on every turn and does not change when the search runs (`knowledge-tab.tsx`).
+- Use. Test calls use the published version, so Publish the agent after editing the description. No database change.
+- Files. `app/livekit/agent_session.py`, `tests/test_kb_instructions.py` (18 tests), `knowledge-tab.tsx`.
+- Not done. No real call yet. Not built: model-decided search (tool calling), rolling memory of recent KB chunks, history-aware search query, skip rules.
 
 ## 4. Database Schema (Postgres; Pinecone for Knowledge Base vectors)
 
