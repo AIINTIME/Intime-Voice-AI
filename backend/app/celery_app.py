@@ -85,5 +85,11 @@ celery_app.conf.update(
             "schedule": float(max(1, settings.retention_interval_minutes) * 60),
             "options": {"queue": "maintenance", "expires": float(max(1, settings.retention_interval_minutes) * 60)},
         },
+        # Recycle Bin auto-purge: does nothing unless KB_RECYCLE_BIN_AUTO_PURGE_DAYS > 0 (app/services/recycle_bin.py::sweep_expired_kb).
+        "sweep-expired-kb-recycle-bin": {
+            "task": "app.tasks.sweep_expired_kb_recycle_bin",
+            "schedule": float(max(1, settings.kb_recycle_bin_auto_purge_interval_minutes) * 60),
+            "options": {"queue": "maintenance", "expires": float(max(1, settings.kb_recycle_bin_auto_purge_interval_minutes) * 60)},
+        },
     },
 )

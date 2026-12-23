@@ -227,6 +227,13 @@ class Settings(BaseSettings):
     # Skip the KB search for pure acknowledgement turns ("yes", "haan", "ok", ...) - see
     # app/livekit/kb_gate.py. Set false to restore searching on every turn.
     kb_skip_fillers: bool = True
+    # Before every KB search, re-check that each attached collection is still not sitting in the recycle bin
+    # (`deleted_at IS NULL` — app/services/prompt_context.py::live_collection_ids). Why: a call's attached
+    # collections are resolved once, at session start, and never refreshed otherwise — a collection recycle-binned
+    # mid-call would otherwise keep being searched against live Pinecone data for the rest of that call. Off by
+    # default: this adds one indexed Postgres lookup per search (negligible next to the ~1.4s Pinecone round trip
+    # it guards), but it is a new, not yet battle-tested code path — turn on deliberately.
+    kb_mid_call_revalidation_enabled: bool = False
     # How long a KB search may run before an enabled agent speaks a "thinking phrase"
     # (Agent.thinking_phrases_enabled). A search that finishes sooner plays nothing.
     thinking_phrase_delay_s: float = 0.6
@@ -501,6 +508,18 @@ class Settings(BaseSettings):
     # Seconds after which a run stops cleanly (no new batch starts), and after which Celery kills the task.
     retention_soft_time_limit: int = 120
     retention_hard_time_limit: int = 180
+
+    # --- Recycle Bin auto-purge (app/services/recycle_bin.py::sweep_expired_kb, app/tasks.py) ---
+    # A Knowledge Base sitting in a company's own recycle bin (Settings > Recycle Bin) longer than this many days
+    # is purged automatically — same code a human's own Purge button uses (app/services/recycle_bin.py::_purge_one),
+    # same retention.keep_after_purge check. 0 (the default) disables the sweep entirely: a deleted collection then
+    # stays in the bin, Pinecone vectors and S3 files untouched, until a human empties it, exactly as before this
+    # existed. Deliberately off by default and KB-only for now — the same recycle bin also holds agents, telephony
+    # numbers, tools and contacts, each a bigger thing to auto-delete without being asked; widen this later only if
+    # asked to.
+    kb_recycle_bin_auto_purge_days: int = 0
+    # How often the sweep runs (Celery Beat). Irrelevant while the line above is 0.
+    kb_recycle_bin_auto_purge_interval_minutes: int = 60
 
 
 settings = Settings()

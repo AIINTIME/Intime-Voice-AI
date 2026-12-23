@@ -22,7 +22,7 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError, ProgrammingError
@@ -110,18 +110,25 @@ def enabled(db: Session, tenant_id: uuid.UUID, kind: str) -> bool:
     return _on(row, kind)
 
 
-def _bin_items(db: Session, tenant_id: uuid.UUID, kind: str) -> list:
-    """Every item of this company currently sitting in this kind's own recycle bin (soft-deleted, not yet purged)."""
+def _bin_items(db: Session, tenant_id: uuid.UUID, kind: str, before: datetime | None = None) -> list:
+    """Every item of this company currently sitting in this kind's own recycle bin (soft-deleted, not yet purged).
+
+    `before`: only items deleted earlier than this (used by the auto-purge sweep below, to touch only what has
+    aged past the configured window — every other caller leaves it out and gets every item in the bin, same as
+    always)."""
     if kind == KIND_AGENT:
-        stmt = select(Agent).where(Agent.tenant_id == tenant_id, Agent.deleted_at.is_not(None))
+        model, extra = Agent, ()
     elif kind == KIND_TELEPHONY:
-        stmt = select(PhoneNumber).where(PhoneNumber.tenant_id == tenant_id, PhoneNumber.deleted_at.is_not(None))
+        model, extra = PhoneNumber, ()
     elif kind == KIND_TOOLS:
-        stmt = select(Tool).where(Tool.tenant_id == tenant_id, Tool.deleted_at.is_not(None), Tool.removed_at.is_(None))
+        model, extra = Tool, (Tool.removed_at.is_(None),)
     elif kind == KIND_KB:
-        stmt = select(KnowledgeBase).where(KnowledgeBase.tenant_id == tenant_id, KnowledgeBase.deleted_at.is_not(None), KnowledgeBase.purged_at.is_(None))
+        model, extra = KnowledgeBase, (KnowledgeBase.purged_at.is_(None),)
     else:
-        stmt = select(Contact).where(Contact.tenant_id == tenant_id, Contact.deleted_at.is_not(None))
+        model, extra = Contact, ()
+    stmt = select(model).where(model.tenant_id == tenant_id, model.deleted_at.is_not(None), *extra)
+    if before is not None:
+        stmt = stmt.where(model.deleted_at < before)
     return list(db.scalars(stmt).all())
 
 
@@ -194,6 +201,58 @@ async def _purge_all_in_bin(db: Session, tenant_id: uuid.UUID, actor: User | Non
         db.commit()
         done += 1
     return done
+
+
+async def sweep_expired_kb(now: datetime | None = None) -> dict[uuid.UUID, int]:
+    """Scheduled sweep (app/tasks.py, app/celery_app.py): every tenant's own Knowledge Base recycle-bin items older
+    than `settings.kb_recycle_bin_auto_purge_days`, purged through the exact same `_purge_one` a human's own Purge
+    click uses (same retention.keep_after_purge check, same Pinecone-vectors-then-S3-then-row order).
+
+    Why this exists: nothing before this ever emptied a recycle bin on its own — an item sat there, Pinecone
+    vectors and S3 files untouched, until a human clicked Purge or turned the kind off. `KB_RECYCLE_BIN_AUTO_PURGE_DAYS=0`
+    (the default) keeps that exact old behaviour; a positive value starts a real clock on how long a deleted
+    Knowledge Base's data can sit around.
+
+    Every tenant gets its own short DB session and its own try/except: one tenant's failure (or one item's — a
+    knowledge base whose Pinecone delete fails stays in the bin, same as a failed manual purge, and is retried by
+    the next sweep) never stops the rest of the run. Returns {tenant_id: purged_count} for tenants that had
+    something to purge, for the task's own log line."""
+    from app.config import settings
+    from app.database import SessionLocal
+    from app.models.tenant import Tenant
+
+    days = settings.kb_recycle_bin_auto_purge_days
+    if days <= 0:
+        return {}
+    cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=days)
+
+    db = SessionLocal()
+    try:
+        tenant_ids = list(db.scalars(select(Tenant.id)).all())
+    finally:
+        db.close()
+
+    purged: dict[uuid.UUID, int] = {}
+    for tenant_id in tenant_ids:
+        db = SessionLocal()
+        try:
+            items = _bin_items(db, tenant_id, KIND_KB, before=cutoff)
+            done = 0
+            for item in items:
+                try:
+                    await _purge_one(db, tenant_id, None, KIND_KB, item)
+                    db.commit()
+                    done += 1
+                except Exception:
+                    db.rollback()
+                    logger.exception("RECYCLE_BIN_AUTO_PURGE_ITEM_FAILED tenant=%s kb=%s", tenant_id, item.id)
+            if done:
+                purged[tenant_id] = done
+        except Exception:
+            logger.exception("RECYCLE_BIN_AUTO_PURGE_TENANT_FAILED tenant=%s", tenant_id)
+        finally:
+            db.close()
+    return purged
 
 
 async def set_all(
