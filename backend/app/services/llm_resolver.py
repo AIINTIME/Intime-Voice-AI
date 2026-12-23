@@ -78,6 +78,18 @@ class ResolvedLLM:
     __str__ = __repr__
 
 
+def vendor_model_name(provider_code: str, model_code: str) -> str:
+    """The name the vendor's API knows. The Super Admin once stored this application's own ids ("openai-gpt-4o-mini") as the model
+    code; OpenAI answers those with 404 model_not_found. For provider "openai" only, a leading "openai-" is dropped and the change is
+    logged, so a row that regresses still works and shows up in the logs. Any other provider, and any other name, is returned as stored
+    (Groq's "openai/gpt-oss-120b" and OpenRouter's "openai/gpt-4o" are real names)."""
+    if provider_code == "openai" and model_code.startswith("openai-"):
+        fixed = model_code[len("openai-"):]
+        logger.warning("LLM_MODEL_CODE_FIXED provider=openai stored=%r sent=%r: correct the model code in the Super Admin registry", model_code, fixed)
+        return fixed
+    return model_code
+
+
 def deepseek_protocol(base_url: str | None) -> str:
     """Which wire protocol a DeepSeek model speaks, from the URL stored on the model: "anthropic" when the path ends in /anthropic
     (https://api.deepseek.com/anthropic), otherwise "openai" (https://api.deepseek.com). One rule for the live call path and the text path."""
@@ -123,7 +135,7 @@ def resolve_llm(db: Session, tenant_id: uuid.UUID, model_id: str | None, now: da
     api_key = plaintext.decode("utf-8", errors="strict").strip()
     if not api_key:
         raise LLMNoKey(f"The stored API key for '{row.provider_code}' is empty.", str(model_id))
-    return ResolvedLLM(str(model_id), row.provider_code, row.model_code, (row.base_url or None), api_key)
+    return ResolvedLLM(str(model_id), row.provider_code, vendor_model_name(row.provider_code, row.model_code), (row.base_url or None), api_key)
 
 
 def resolve_llm_for_tenant(tenant_id: uuid.UUID, model_id: str | None) -> ResolvedLLM:

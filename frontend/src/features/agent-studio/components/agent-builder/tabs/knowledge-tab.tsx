@@ -158,7 +158,7 @@ export function KnowledgeTab({
                   rows={2}
                   hint={t(
                     "agentStudio.builder.tabs.knowledge.toolDescriptionHint",
-                    "This description helps the LLM decide when to search this knowledge base."
+                    "Added to the agent's instructions on every turn. Say what this knowledge base contains and when it is relevant. It does not change when the search runs."
                   )}
                 />
 

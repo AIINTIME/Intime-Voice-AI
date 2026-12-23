@@ -106,6 +106,25 @@ def test_each_saved_id_gets_its_own_model_and_key_when_several_are_allocated(db)
     assert (b.model_code, b.api_key, b.provider_code) == ("claude-sonnet-5", "key-two", "anthropic")
 
 
+@pytest.mark.parametrize("stored,sent", [("openai-gpt-4o-mini", "gpt-4o-mini"), ("openai-gpt-4o", "gpt-4o"), ("gpt-4o-mini", "gpt-4o-mini"), ("gpt-4o", "gpt-4o")])
+def test_an_openai_code_with_the_applications_prefix_is_sent_as_the_vendors_name(db, caplog, stored, sent):
+    """OpenAI answers `openai-gpt-4o-mini` with 404 model_not_found. The prefix is dropped (and logged); a correct code is untouched."""
+    mid = _model(db, code="openai", model=stored)
+    with caplog.at_level(logging.WARNING, logger="llm_resolver"):
+        got = lr.resolve_llm(db, TENANT, mid, NOW)
+    assert got.model_code == sent
+    assert (stored != sent) == any("LLM_MODEL_CODE_FIXED" in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.parametrize(
+    "code,model",
+    [("groq", "openai/gpt-oss-120b"), ("openrouter", "openai/gpt-4o"), ("anthropic", "claude-haiku-4-5"), ("google", "gemini-2.5-flash")],
+)
+def test_other_vendors_codes_are_never_touched(db, code, model):
+    mid = _model(db, code=code, model=model, url="https://example.test/v1")
+    assert lr.resolve_llm(db, TENANT, mid, NOW).model_code == model
+
+
 def test_a_model_with_no_stored_url_has_none(db):
     mid = _model(db, url=None)
     assert lr.resolve_llm(db, TENANT, mid, NOW).base_url is None

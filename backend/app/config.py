@@ -47,8 +47,9 @@ class Settings(BaseSettings):
     # Celery broker/result backend (app/celery_app.py) — the scheduler/campaign/integration-delivery
     # ticks that used to run as in-process asyncio loops (app/main.py) now run as Celery Beat
     # periodic tasks instead, so a Celery worker must be running alongside the API for calls to
-    # actually get dialed. Already provisioned as a real managed Redis (Upstash) in every .env that
-    # has one; defaults to a local Redis for a from-scratch dev setup.
+    # actually get dialed. Points at whatever Redis the deployment provisions — a managed one (e.g.
+    # Upstash, over rediss://) or a self-hosted one (e.g. on the app's own VPS, over redis://);
+    # defaults to a local Redis for a from-scratch dev setup.
     redis_url: str = "redis://localhost:6379/0"
 
     # AliasChoices also accepts the AWS_-prefixed names already present in this deployment's real
@@ -226,6 +227,13 @@ class Settings(BaseSettings):
     # Skip the KB search for pure acknowledgement turns ("yes", "haan", "ok", ...) - see
     # app/livekit/kb_gate.py. Set false to restore searching on every turn.
     kb_skip_fillers: bool = True
+    # Before every KB search, re-check that each attached collection is still not sitting in the recycle bin
+    # (`deleted_at IS NULL` — app/services/prompt_context.py::live_collection_ids). Why: a call's attached
+    # collections are resolved once, at session start, and never refreshed otherwise — a collection recycle-binned
+    # mid-call would otherwise keep being searched against live Pinecone data for the rest of that call. Off by
+    # default: this adds one indexed Postgres lookup per search (negligible next to the ~1.4s Pinecone round trip
+    # it guards), but it is a new, not yet battle-tested code path — turn on deliberately.
+    kb_mid_call_revalidation_enabled: bool = False
     # How long a KB search may run before an enabled agent speaks a "thinking phrase"
     # (Agent.thinking_phrases_enabled). A search that finishes sooner plays nothing.
     thinking_phrase_delay_s: float = 0.6
@@ -251,8 +259,10 @@ class Settings(BaseSettings):
     audio_cache_enabled: bool = False
     # H17 conversation dynamics (app/dynamics/): master switch plus one flag per behaviour. All off by default. A behaviour runs
     # only when the master switch AND its own flag are on. Flag names are proposed [TO CONFIRM with Swapnil].
-    dynamics_enabled: bool = False
-    dynamics_bargein_enabled: bool = False
+    # Smart interruption (bargein) follows each agent's own Adaptive Interruption switch; its env flag and the master switch are only
+    # emergency off switches and default on. The other behaviours stay off until their own flag is set.
+    dynamics_enabled: bool = True
+    dynamics_bargein_enabled: bool = True
     dynamics_acks_enabled: bool = False
     dynamics_fillers_enabled: bool = False
     dynamics_endpointing_enabled: bool = False
@@ -287,9 +297,26 @@ class Settings(BaseSettings):
     # Text-to-speech normalizer (numbers, currency, abbreviations, URLs -> speakable text).
     tts_normalize_enabled: bool = True
     # Speculative KB retrieval: start the search on the live (interim) transcript.
+    # Debug only, default off. When on, a BROWSER TEST CALL logs what the speech-to-text heard (LIVEKIT_HEARD_TEST). Never for real calls.
+    log_test_call_words: bool = False
+    # Smart interruption (app/dynamics/): with Adaptive Interruption on, the agent stops as soon as the audio detector sees a real
+    # interruption lasting this many seconds (LiveKit's own default is 0.5). The word count is not used (0).
+    interrupt_min_duration_s: float = 0.5
     kb_speculative_enabled: bool = True
     kb_speculative_min_words: int = 3
     kb_speculative_debounce_ms: int = 250
+    # Shared Knowledge Base search cache (app/kbcache/). Both switches must be true for the cache to be used; with either one
+    # false the live call behaves exactly as before. Entries hold company knowledge text only (never anything about the caller),
+    # are keyed by tenant, collections and each collection's `kb_revision`, and live in REDIS_URL, encrypted per tenant.
+    voice_cache_enabled: bool = False
+    voice_exact_cache_enabled: bool = False
+    voice_cache_metrics_enabled: bool = True  # one LIVEKIT_KB_SEARCH line per search and one summary per call, cache on or off
+    voice_cache_default_ttl_seconds: int = 600  # a backstop only: the revision in the key is what stops an old answer
+    voice_cache_lookup_timeout_ms: int = 150  # hard limit for any Redis call of the cache; over it counts as a miss
+    voice_cache_revision_ttl_seconds: int = 5  # how long a worker trusts a collection revision it has read
+    voice_cache_max_entries: int = 512  # per call memory
+    voice_cache_scope: str = "collections"  # "collections" (agents with the same collections share) or "agent"
+    voice_cache_encrypt_values: bool = True  # needs PII_ENCRYPTION_MASTER_KEY, otherwise the shared tier stays off
     # Retired (2026-09-30): moved to Agent.caller_silence_timeout_s, a real per-agent Agent
     # Studio setting, since one fixed platform-wide value didn't fit every agent's real STT/
     # LLM/TTS round-trip latency. Kept, unused, rather than removed — same established pattern
@@ -436,6 +463,11 @@ class Settings(BaseSettings):
     # turns the log lines on, which is how to check while debugging that the usage reports are coming.
     consumption_logging_enabled: bool = False
 
+    # Per turn delay and consumption, for debugging only (app/livekit/turn_latency.py). true: each reply prints one block between two star
+    # banners (LATENCY_TURN_BEGIN ... LATENCY_TURN_END) with the time of every step and the tokens, characters and audio it used, and each
+    # call ends with a LATENCY_CALL_SUMMARY block (p50, p95, max per step). Nothing is stored and nothing is shown in the app.
+    latency_logging_enabled: bool = False
+
     # Sample rate for outbound TTS audio sent to Vobiz's playAudio (both greeting and per-turn
     # replies). Was hardcoded at 24000 — Vobiz's own docs warn a 24kHz payload isn't guaranteed to
     # reach the handset at 24kHz (the phone-facing SIP/PSTN leg downsamples it), which is the
@@ -476,6 +508,18 @@ class Settings(BaseSettings):
     # Seconds after which a run stops cleanly (no new batch starts), and after which Celery kills the task.
     retention_soft_time_limit: int = 120
     retention_hard_time_limit: int = 180
+
+    # --- Recycle Bin auto-purge (app/services/recycle_bin.py::sweep_expired_kb, app/tasks.py) ---
+    # A Knowledge Base sitting in a company's own recycle bin (Settings > Recycle Bin) longer than this many days
+    # is purged automatically — same code a human's own Purge button uses (app/services/recycle_bin.py::_purge_one),
+    # same retention.keep_after_purge check. 0 (the default) disables the sweep entirely: a deleted collection then
+    # stays in the bin, Pinecone vectors and S3 files untouched, until a human empties it, exactly as before this
+    # existed. Deliberately off by default and KB-only for now — the same recycle bin also holds agents, telephony
+    # numbers, tools and contacts, each a bigger thing to auto-delete without being asked; widen this later only if
+    # asked to.
+    kb_recycle_bin_auto_purge_days: int = 0
+    # How often the sweep runs (Celery Beat). Irrelevant while the line above is 0.
+    kb_recycle_bin_auto_purge_interval_minutes: int = 60
 
 
 settings = Settings()

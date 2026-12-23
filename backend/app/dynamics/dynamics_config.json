@@ -106,7 +106,33 @@
   "protected_line_kinds": ["compliance", "price", "confirmation"],
   "no_ack_after_kinds": ["name", "number", "slot", "confirmation", "compliance", "price"],
 
+  "interrupt": {
+    "_review": "Hindi and Bengali wording needs a native speaker to check [TO CONFIRM]. A phrase counts only when it is the WHOLE turn (after the softeners at either end are dropped and repeated words such as wait wait wait are folded into one). It matters only when the caller cut the agent off.",
+    "max_tokens": 5,
+    "softeners": [
+      "okay", "ok", "please", "plz", "sir", "madam", "ji", "na", "haan", "han", "achha", "accha", "yes", "yeah", "hmm",
+      "हाँ", "हां", "जी", "अच्छा", "ना", "প্লিজ", "জি", "হ্যাঁ", "আচ্ছা"
+    ],
+    "phrases": [
+      "wait", "wait a minute", "wait a second", "wait a moment", "hold on", "hold on a second", "hold on a minute", "hold up",
+      "one minute", "one second", "one moment", "just a minute", "just a second", "just a moment", "give me a minute", "give me a second", "stop", "pause",
+      "listen", "listen to me", "just listen", "listen one second", "excuse me", "sorry", "no", "nope", "one sec", "hang on",
+      "ruko", "ruk jao", "ruk jaiye", "rukiye", "ek minute", "ek second", "ek minute ruko", "ruko ek minute", "ek minute rukiye", "ek second ruko", "thamo", "thaamo", "thehro", "ek minute thehriye",
+      "suno", "suniye", "suniyen", "meri suno", "meri baat suno", "meri baat suniye", "ek minute suniye", "zara suniye", "sorry", "maaf kijiye", "nahi", "nahin",
+      "रुको", "रुकिए", "रुक जाओ", "एक मिनट", "एक सेकंड", "एक मिनट रुको", "रुको एक मिनट", "एक मिनट रुकिए", "ठहरो", "ठहरिए", "थमो",
+      "सुनो", "सुनिए", "मेरी सुनो", "मेरी बात सुनो", "मेरी बात सुनिए", "एक मिनट सुनिए", "ज़रा सुनिए", "जरा सुनिए", "सॉरी", "माफ़ कीजिए", "माफ कीजिए", "नहीं",
+      "দাঁড়াও", "দাড়াও", "দাঁড়ান", "থামো", "থামুন", "এক মিনিট", "এক সেকেন্ড", "একটু দাঁড়াও", "একটু দাঁড়ান", "একটু থামো", "দাঁড়াও এক মিনিট",
+      "শুনুন", "শোনো", "আমার কথা শুনুন", "একটু শুনুন", "দুঃখিত", "সরি", "না", "নাহ"
+    ],
+    "lines": {
+      "english": ["Okay, sure. Please go ahead.", "Sure, I am listening.", "Yes, please go ahead."],
+      "hindi": ["जी, बोलिए।", "ठीक है, बोलिए।"],
+      "bengali": ["হ্যাঁ, বলুন।", "ঠিক আছে, বলুন।"]
+    }
+  },
+
   "instructions": {
-    "after_interruption": "The caller interrupted you. Answer what they just said first, then briefly offer to continue from where you stopped."
+    "after_interruption": "The caller interrupted you. Answer what they just said first, then briefly offer to continue from where you stopped.",
+    "resume_after_ack": "The caller only said a short word to show they are listening, but you had stopped. Carry on from exactly where you stopped, in the caller's language. Do not repeat what the caller already heard and do not ask whether to continue."
   }
 }

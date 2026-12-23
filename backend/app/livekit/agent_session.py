@@ -37,12 +37,14 @@ from app.dynamics.controller import build_dynamics
 from app.dynamics.lexicon import make_lexicon_transform
 from app.livekit import expressive, kb_gate, provider_mapping, thinking_phrases, tts_normalizer
 from app.livekit.call_usage_log import CallUsageLog
+from app.livekit.turn_latency import TurnLatency
 from app.livekit.llm_cache_stats import LlmCacheStats
 from app.models.agent import Agent as AgentModel
 from app.models.call import Call as CallModel
 from app.models.contact import Contact as ContactModel
 from app.models.tool import Tool as ToolModel
 from app.schemas.call_transfer import CallTransfer
+from app import kbcache
 from app.services import kb_retrieval, livekit_dispatch
 from app.services.llm_resolver import LLMResolveError, resolve_llm
 from app.services.speech_resolver import SpeechResolveError, resolve_stt, resolve_tts
@@ -59,7 +61,7 @@ from app.livekit.bridge import (
 )
 from app.livekit.human_listener import HumanWakeListener
 from app.services import call_context, clock, tool_names
-from app.services.prompt_context import FALLBACK_REPLY, apply_known_context_vars
+from app.services.prompt_context import FALLBACK_REPLY, apply_known_context_vars, live_collection_ids
 from app.services.tool_webhook import call_tool_webhook
 
 logger = logging.getLogger("livekit_agent_session")
@@ -94,6 +96,52 @@ DELIVERY_STYLE_INSTRUCTIONS: dict[str, dict[str, str]] = {
         "high": "Feel free to elaborate and add helpful detail in your responses.",
     },
 }
+
+
+KB_INSTRUCTIONS_MAX_CHARS_EACH = 1500
+KB_INSTRUCTIONS_MAX_CHARS_TOTAL = 4000
+
+
+def _apply_kb_instructions(system_prompt: str, agent: AgentModel, kb_collection_ids) -> str:
+    """Adds the Tool description of each attached, enabled Knowledge Base (Agent Studio, Knowledge Base Tools card) to the
+    agent's instructions, word for word, so the model knows what the knowledge base holds and how to treat the passages it
+    is given. It does NOT change when the knowledge base is searched: the worker still searches on its own each turn
+    (`_ground_turn`). An entry is used only when it is enabled, its collection is attached to this call and its description is
+    not empty. Never raises: a bad `kb_tools` value leaves the prompt unchanged."""
+    try:
+        entries = agent.kb_tools
+        if not isinstance(entries, list) or not entries:
+            return system_prompt
+        attached = {str(c) for c in (kb_collection_ids or [])}
+        parts: list[str] = []
+        total = 0
+        for entry in entries:
+            if not isinstance(entry, dict) or entry.get("enabled") is False:
+                continue
+            if str(entry.get("collectionId") or "") not in attached:
+                continue
+            text = entry.get("toolDescription")
+            text = text.strip() if isinstance(text, str) else ""
+            if not text:
+                continue
+            text = text[:KB_INSTRUCTIONS_MAX_CHARS_EACH]
+            if total + len(text) > KB_INSTRUCTIONS_MAX_CHARS_TOTAL:
+                text = text[: max(0, KB_INSTRUCTIONS_MAX_CHARS_TOTAL - total)]
+            if not text:
+                break
+            parts.append(text)
+            total += len(text)
+        if not parts:
+            return system_prompt
+        logger.info("[agent=%s] LIVEKIT_KB_INSTRUCTIONS collections=%d chars=%d", getattr(agent, "id", "?"), len(parts), total)
+        header = (
+            "KNOWLEDGE BASE. It is searched for you on each caller turn; matching passages arrive in the message "
+            '"Relevant knowledge base context". Follow this description of what it holds:'
+        )
+        return f"{system_prompt}\n\n{header}\n" + "\n\n".join(parts)
+    except Exception:
+        logger.exception("[agent=%s] LIVEKIT_KB_INSTRUCTIONS_FAILED", getattr(agent, "id", "?"))
+        return system_prompt
 
 
 def _apply_delivery_style(system_prompt: str, agent: AgentModel) -> str:
@@ -163,11 +211,19 @@ def _cached_kb_search_texts(
     Setup) is searched there, and its answers must never be served from, or into, another tenant's entry.
     Thread-safe: functools.lru_cache serializes concurrent access internally, and this is called
     via asyncio.to_thread, possibly from more than one in-flight call at once."""
+    return tuple(r["text"] for r in _kb_search_results(query, top_k, collection_ids, tenant_id) if r.get("text"))
+
+
+def _kb_search_results(
+    query: str, top_k: int, collection_ids: tuple[uuid.UUID, ...], tenant_id: uuid.UUID | None = None
+) -> list[dict]:
+    """The real search, no cache: every collection in its own namespace, merged by score, best `top_k` first. Blocking (run in a
+    thread). Shared by the old lru_cache above and by the shared cache (app/kbcache/), which wraps it as its `fetch`."""
     results: list[dict] = []
     for collection_id in collection_ids:
         results.extend(kb_retrieval.search_collection(None, collection_id, query, top_k, tenant_id=tenant_id))
     results.sort(key=lambda r: r.get("score", 0), reverse=True)
-    return tuple(r["text"] for r in results[:top_k] if r.get("text"))
+    return results[:top_k]
 
 
 class OmniBoundAgent(agents.Agent):
@@ -220,6 +276,10 @@ class OmniBoundAgent(agents.Agent):
         self.bridge = bridge if bridge is not None else BridgeState()
         self._wake_words = wake_words(getattr(agent_row, "name", None))
         self._kb_collection_ids = tuple(kb_collection_ids)
+        # Shared KB search cache (app/kbcache/): this call's own memory and its counters. Unused while the cache is switched off,
+        # except that the counters still time every search (LIVEKIT_KB_SEARCH) so there is a baseline.
+        self._kb_call_cache = kbcache.CallCache()
+        self._kb_stats = kbcache.metrics.KbCacheStats()
         self._thinking_counter = 0
         self._spec_task: asyncio.Future | None = None
         self._spec_norm: str | None = None
@@ -253,16 +313,42 @@ class OmniBoundAgent(agents.Agent):
         with contextlib.suppress(Exception):
             self.session.off("user_input_transcribed", self._on_user_input_transcribed)
 
-    def _kb_search_task(self, query: str) -> "asyncio.Future[tuple[str, ...]]":
-        task = asyncio.ensure_future(
-            asyncio.to_thread(
-                _cached_kb_search_texts,
-                query,
-                KB_MAX_CHUNKS_IN_PROMPT,
-                self._kb_collection_ids,
-                getattr(self._agent_row, "tenant_id", None),
-            )
+    async def _legacy_kb_search(self, query: str, tenant_id, collection_ids) -> tuple[str, ...]:
+        """The search as it always was (per process lru_cache), timed so the log has a baseline."""
+        t0 = time.perf_counter()
+        texts = await asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT, collection_ids, tenant_id)
+        self._kb_stats.record(
+            qhash=kbcache.keys.query_hash(query), source="legacy", ms=(time.perf_counter() - t0) * 1000, chunks=len(texts), result="ok" if texts else "empty"
         )
+        return texts
+
+    async def _run_kb_search(self, query: str, tenant_id) -> tuple[str, ...]:
+        """self._kb_collection_ids, re-checked against the recycle bin first when
+        settings.kb_mid_call_revalidation_enabled is on (off by default — see app/config.py), then searched."""
+        collection_ids = self._kb_collection_ids
+        if settings.kb_mid_call_revalidation_enabled and collection_ids:
+            collection_ids = await asyncio.to_thread(live_collection_ids, collection_ids, getattr(self, "_call_id", None))
+            if len(collection_ids) != len(self._kb_collection_ids):
+                logger.info(
+                    "[agent=%s] LIVEKIT_KB_COLLECTION_RECYCLED active=%d was=%d",
+                    getattr(self._agent_row, "id", "?"), len(collection_ids), len(self._kb_collection_ids),
+                )
+        if kbcache.active():
+            return await kbcache.search_texts(
+                query=query,
+                top_k=KB_MAX_CHUNKS_IN_PROMPT,
+                collection_ids=collection_ids,
+                tenant_id=tenant_id,
+                agent_id=getattr(self._agent_row, "id", None),
+                fetch=_kb_search_results,
+                state=self._kb_call_cache,
+                stats=self._kb_stats,
+            )
+        return await self._legacy_kb_search(query, tenant_id, collection_ids)
+
+    def _kb_search_task(self, query: str) -> "asyncio.Future[tuple[str, ...]]":
+        tenant_id = getattr(self._agent_row, "tenant_id", None)
+        task = asyncio.ensure_future(self._run_kb_search(query, tenant_id))
         # Retrieve the exception of a task nobody awaits (a discarded speculation), so asyncio
         # never logs "exception was never retrieved".
         task.add_done_callback(lambda t: t.cancelled() or t.exception())
@@ -410,22 +496,31 @@ class OmniBoundAgent(agents.Agent):
         self._observe_escalation(new_message, kb_searched_empty)
 
     async def _apply_dynamics(self, turn_ctx: agents.llm.ChatContext, new_message: agents.llm.ChatMessage) -> None:
-        """H17: acts on the controller's decision for this caller turn. An ack plays first (a cached clip, never live TTS), an
-        interruption adds a one-turn instruction (answer first, then offer to continue), the speaking rate may change. Skipped
-        while a human is bridged in. Never raises: a failure here must not cost the caller their reply."""
+        """H17: acts on the controller's decision for this caller turn. A barge-in that was only "wait" / "please listen" gets a short
+        "please go ahead" line (a cached clip of the agent's own voice, live TTS only if the clip is missing) and no model reply. An ack
+        plays first (a cached clip, never live TTS), a listening word that stopped the agent adds a one-turn "carry on" instruction, the
+        speaking rate may change. Skipped while a human is bridged in. Never raises: a failure here must not cost the caller their
+        reply (the StopResponse is raised outside the try on purpose)."""
         dyn = getattr(self, "dynamics", None)
         if dyn is None or self.bridge.active:
             return
+        stop_reply = False
         try:
             decision = dyn.on_user_turn_completed(new_message.text_content or "")
             if decision.add_instruction:
                 turn_ctx.add_message(role="system", content=decision.add_instruction)
             if decision.speaking_rate is not None:
                 self._rate_applier.apply(self.tts, decision.speaking_rate)
-            if decision.ack_text:
+            if decision.interrupt_line:
+                if not await dyn_hooks.play_cached_line(self.session, getattr(self, "call_audio", None), decision.interrupt_line, dyn.state.language):
+                    self.session.say(decision.interrupt_line, allow_interruptions=True, add_to_chat_ctx=False)
+                stop_reply = True
+            elif decision.ack_text:
                 await dyn_hooks.play_cached_line(self.session, getattr(self, "call_audio", None), decision.ack_text, dyn.state.language)
         except Exception:
             logger.exception("[agent=%s] LIVEKIT_DYNAMICS_TURN_FAILED", getattr(self._agent_row, "id", "?"))
+        if stop_reply:
+            raise agents.llm.StopResponse()
 
     def _observe_guard_turn(self, new_message: agents.llm.ChatMessage) -> None:
         """H19: a clean yes to the pending action confirms it for this turn only, and last turn's KB evidence is forgotten.
@@ -1193,6 +1288,7 @@ def build_agent(
     caller_name: str | None = None,
 ) -> OmniBoundAgent:
     system_prompt = _apply_guardrails(agent_row.system_prompt or "", agent_row)
+    system_prompt = _apply_kb_instructions(system_prompt, agent_row, kb_collection_ids)
     system_prompt = _apply_delivery_style(system_prompt, agent_row)
     system_prompt = _apply_spoken_style(system_prompt, agent_row)
     system_prompt = expressive.apply_to_prompt(system_prompt, agent_row)
@@ -1316,7 +1412,7 @@ def _build_dynamics_for(agent_row: AgentModel, call_id):
     """The H17 controller for one call, or None when every behaviour is off. Runs inside build_agent, which the worker already runs in
     a thread, so the tenant's lexicon (a short DB read, cached for a few seconds) is loaded here and never on the event loop. The lexicon
     is fixed for the life of the call; the next call sees any change. A failed load means no lexicon, never a failed call."""
-    if not dyn_flags.any_enabled():
+    if not dyn_flags.any_enabled(agent_row):
         return None
     lexicon_getter = None
     if dyn_flags.behaviour_enabled("lexicon"):
@@ -1327,7 +1423,7 @@ def _build_dynamics_for(agent_row: AgentModel, call_id):
             lexicon_getter = lambda: lexicon  # noqa: E731
         except Exception:
             logger.warning("[agent=%s] LIVEKIT_DYNAMICS_LEXICON_LOAD_FAILED — no lexicon for this call", getattr(agent_row, "id", "?"))
-    dyn_hooks.register_ack_lines()
+    dyn_hooks.register_dynamics_lines()
     return build_dynamics(agent_row, call_id=call_id, lexicon_getter=lexicon_getter)
 
 
@@ -1526,6 +1622,15 @@ def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession
         transforms.append(tts_normalizer.make_tts_transform(language))
     if transforms:
         session_kwargs["tts_text_transforms"] = ["filter_markdown", "filter_emoji", *transforms]
+    if agent_row.adaptive_interruption:
+        # Smart interruption: the audio detector decides at once, the words decide what happens next (app/dynamics/). The saved Min
+        # Duration / Min Words are not used (the screen hides them): Sarvam sends words only after the caller stops, so a word count
+        # would hold the agent back until the caller finishes the sentence.
+        interruption_min_duration = settings.interrupt_min_duration_s
+        interruption_min_words = 0
+    else:
+        interruption_min_duration = agent_row.interruption_min_duration_sec
+        interruption_min_words = agent_row.interruption_min_words
     built_session = agents.AgentSession(
         vad=vad,
         **session_kwargs,
@@ -1535,8 +1640,8 @@ def build_session(agent_row: AgentModel, vad: silero.VAD) -> agents.AgentSession
             interruption={
                 "enabled": True,
                 "mode": "adaptive" if agent_row.adaptive_interruption else "vad",
-                "min_duration": agent_row.interruption_min_duration_sec,
-                "min_words": agent_row.interruption_min_words,
+                "min_duration": interruption_min_duration,
+                "min_words": interruption_min_words,
                 "resume_false_interruption": False,
             },
         ),
@@ -1694,6 +1799,8 @@ def attach_call_diagnostics(
     events_log: list[dict] | None = None,
     cache_stats: "LlmCacheStats | None" = None,
     usage_log: "CallUsageLog | None" = None,
+    turn_latency: "TurnLatency | None" = None,
+    log_heard_words: bool = False,
 ) -> None:
     """Logs LiveKit's own real per-stage timing and interruption-decision events for one call —
     the LiveKit-engine equivalent of the custom engine's TurnTiming (conversation_turn.py). Not
@@ -1726,6 +1833,17 @@ def attach_call_diagnostics(
     agent_speaking_since: float | None = None
     user_speaking_since: float | None = None
     attach_error_diagnostics(session, call_id)
+
+    if log_heard_words:
+        # Debug aid for BROWSER TEST CALLS only (the worker passes True only for a test call and only when LOG_TEST_CALL_WORDS is on).
+        # Shows what the speech-to-text returned, so a cut-off with no visible cause can be explained. Never used for real calls.
+        @session.on("user_input_transcribed")
+        def _on_heard(ev) -> None:
+            try:
+                if getattr(ev, "is_final", False):
+                    logger.info("[call=%s] LIVEKIT_HEARD_TEST %r", call_id, (getattr(ev, "transcript", "") or "")[:200])
+            except Exception:
+                pass
 
     @session.on("metrics_collected")
     def _on_metrics(ev) -> None:
@@ -1780,6 +1898,8 @@ def attach_call_diagnostics(
                     logger.info(usage_line)
             except Exception:
                 logger.exception("[call=%s] CALL_USAGE_FAILED", call_id)
+        if turn_latency is not None:
+            turn_latency.feed(m)  # LATENCY_LOGGING_ENABLED: debugging blocks per turn; never raises
         if events_log is not None:
             events_log.append(
                 {"id": _new_event_id(), "type": kind, "lane": "delay", "start": _elapsed(), "data": data}

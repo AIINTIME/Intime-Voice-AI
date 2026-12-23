@@ -44,14 +44,11 @@ const NOISE_CANCELLATION_OPTIONS: { value: NoiseCancellationType; label: string 
 const msToSec = (ms: number) => Math.round((ms / 1000) * 100) / 100;
 const secToMs = (sec: number) => Math.round(sec * 1000);
 
-// Min Duration/Min Words are the two real values the LiveKit engine reads for interruption
-// strictness (app/livekit/agent_session.py::build_session reads them straight off the agent row).
-// They used to be locked to a value derived from Barge-in Sensitivity — reverted after real-call
-// feedback (2026-09-29: "needs to be interrupted multiple times before it works") showed a single
-// 0-100 dial wasn't precise enough. The slider below is now just a quick starting point: moving it
-// sets both fields to this formula's output, but they stay independently editable afterward — the
-// values actually saved (and used on the next call) are whatever ends up in the two fields, not
-// the slider position itself.
+// Min Duration/Min Words are the two values the LiveKit engine reads for interruption strictness
+// when Adaptive Interruption is OFF (app/livekit/agent_session.py::build_session). With Adaptive
+// Interruption ON the engine uses its own detector and fixed values, so the two fields are hidden.
+// The Barge-in Sensitivity slider is a quick starting point for them: moving it sets both, and they
+// stay independently editable afterward.
 function sensitivityToMinDuration(sensitivity: number): number {
   const frac = Math.max(0, Math.min(100, sensitivity)) / 100;
   return Math.round((1.5 - frac * 1.3) * 100) / 100;
@@ -118,7 +115,7 @@ export function EngineTab({
           <p className="-mt-2 text-xs text-ink-muted">
             {t(
               "agentStudio.builder.tabs.engine.bargeInSensitivityHint",
-              "Quick starting point for Min Duration/Min Words below — moving this sets both, but you can fine-tune them independently afterward."
+              "Quick starting point for Min Duration and Min Words (used when Adaptive Interruption is off). With Adaptive Interruption on, the agent's detector decides when to stop and this slider has no effect."
             )}
           </p>
 
@@ -190,10 +187,11 @@ export function EngineTab({
             onChange={(v) => onChange({ adaptiveInterruption: v })}
             description={t(
               "agentStudio.builder.tabs.engine.adaptiveInterruptionHint",
-              "Use ML-based interruption detection instead of VAD."
+              "Use ML-based interruption detection instead of VAD. When on, the agent stops at once on real speech and decides from the words what to do next. Min Duration and Min Words apply only when this is off."
             )}
           />
 
+          {!agent.adaptiveInterruption && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <NumberField
               label={t("agentStudio.builder.tabs.engine.interruptionMinDuration", "Min Duration (seconds)")}
@@ -220,6 +218,7 @@ export function EngineTab({
               )}
             />
           </div>
+          )}
         </section>
 
         <section className="flex min-w-0 flex-col gap-5">
@@ -270,6 +269,14 @@ export function EngineTab({
               max={100}
               unit="%"
             />
+          )}
+          {agent.noiseCancellationType === "ai_coustics_voice_focus" && (
+            <p className="-mt-2 text-xs text-ink-muted">
+              {t(
+                "agentStudio.builder.tabs.engine.noiseCancellationLevelHint",
+                "Applies to AI Coustics Voice Focus only. RNNoise has no level."
+              )}
+            </p>
           )}
         </section>
 

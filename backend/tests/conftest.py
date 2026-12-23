@@ -25,6 +25,19 @@ def _no_real_email(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _kb_cache_and_latency_switches_off(monkeypatch):
+    """backend/.env on a developer PC may switch the Knowledge Base cache on (VOICE_CACHE_ENABLED) or the latency debugging on
+    (LATENCY_LOGGING_ENABLED). Tests that patch the old search function then bypass their own patch and fail locally while CI, which has no
+    .env, passes. Forced off by default here, same pattern as _no_real_email; tests/test_kbcache*.py and tests/test_turn_latency.py set
+    what they need themselves (their own autouse fixture runs after this one)."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "voice_cache_enabled", False)
+    monkeypatch.setattr(settings, "voice_exact_cache_enabled", False)
+    monkeypatch.setattr(settings, "latency_logging_enabled", False)
+
+
+@pytest.fixture(autouse=True)
 def _no_real_firebase(monkeypatch):
     """app/services/firebase_auth.py talks to Firebase's real Identity Toolkit REST API, and
     backend/.env (loaded by Settings' own env_file=".env") carries a real FIREBASE_API_KEY for local
