@@ -2,7 +2,9 @@
 
 import { useMemo, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth/auth-context";
-import { canEditItem, canEditSub, canOpenSub, companyCapsOf, isAdmin, isLockedForTestAdmin, isTestAdmin, isViewOnlyItem } from "@/lib/auth/roles";
+import { Eye } from "lucide-react";
+import { useT } from "@/lib/i18n/language-provider";
+import { canEditItem, canEditSub, canOpenSub, companyCapsOf, isAdmin, isLockedForTestAdmin, isTestAdmin, isViewOnlyItem, settingsViewOnly } from "@/lib/auth/roles";
 
 /**
  * What the signed-in person may do on each page or sub-page ("agent_studio.tools"). An Admin may do everything; a User has
@@ -29,6 +31,8 @@ export function useAccess() {
       caps: companyCapsOf(user),
       /** Edit on the sub-page AND the tab or button is not View only. */
       canEditItem: (sub: string, key: string) => canEditItem(user, sub, key),
+      /** The platform has the Settings page at View for the company: every Settings tab, and the person's own profile, is look-only. */
+      settingsViewOnly: settingsViewOnly(user),
     }),
     [user],
   );
@@ -74,13 +78,33 @@ export function ItemGate({ sub, item, children, className = "inline-flex" }: { s
  * sees the screen, but every control inside it is switched off. Do not use it where a View person must still open details,
  * search or page through a list: hide the write buttons with `EditOnly` there instead.
  */
-export function ReadOnlyScope({ sub, item, children }: { sub: string; item?: string; children: ReactNode }) {
+export function ReadOnlyScope({ sub, item, note = false, children }: { sub: string; item?: string; note?: boolean; children: ReactNode }) {
   const { canEdit, canEditItem } = useAccess();
   // `item`: a tab or button the platform may have lowered to View for the company, on top of the sub-page level.
-  if (item ? canEditItem(sub, item) : canEdit(sub)) return <>{children}</>;
+  return <LockedScope locked={!(item ? canEditItem(sub, item) : canEdit(sub))} note={note}>{children}</LockedScope>;
+}
+
+/** The short line at the top of a screen or tab that a person may read but not change. */
+export function ViewOnlyNote({ className = "" }: { className?: string }) {
+  const t = useT();
   return (
-    <fieldset disabled className="contents [&_:disabled]:cursor-not-allowed [&_button:disabled]:opacity-60" aria-label="View only">
-      {children}
-    </fieldset>
+    <p role="status" className={`flex shrink-0 items-center gap-2 rounded-xl border border-[#bcd5ff] bg-[#eef4ff] px-3 py-2 text-xs font-medium text-[#1f4fb0] ${className}`}>
+      <Eye size={14} aria-hidden="true" className="shrink-0" />
+      {t("common.viewOnlyNote", "View only. You can read this page but not change it.")}
+    </p>
+  );
+}
+
+/** Switches off every button and field inside it when `locked` (with `note`, says why at the top). Use for what a fieldset cannot
+ *  reach (a clickable card) together with a `readOnly` prop on the component. */
+export function LockedScope({ locked, note = false, children }: { locked: boolean; note?: boolean; children: ReactNode }) {
+  if (!locked) return <>{children}</>;
+  return (
+    <>
+      {note && <ViewOnlyNote className="mb-3" />}
+      <fieldset disabled className="contents [&_:disabled]:cursor-not-allowed [&_button:disabled]:opacity-60" aria-label="View only">
+        {children}
+      </fieldset>
+    </>
   );
 }

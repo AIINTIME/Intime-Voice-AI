@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.kbcache import admin as kb_cache
 from app.models.knowledge import KnowledgeBase, KnowledgeDocument
 from app.services import audit, s3_storage, tenant_folder, vector_store
 from app.services.tenancy import Context, stamp_new
@@ -194,6 +195,9 @@ def restore(db: Session, ctx: Context) -> dict:
             )
             db.add(document)
             made_documents += 1
+        if item.documents:
+            db.flush()
+            kb_cache.bump(db, item.id)  # search cache: documents were added to this collection
     counts = {"collections": made_collections, "documents": made_documents}
     audit.record(db, "storage.restored", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="company", entity_id=ctx.tenant_id, details=counts)
     db.commit()

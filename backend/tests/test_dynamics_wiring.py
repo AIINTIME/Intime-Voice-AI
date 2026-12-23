@@ -39,6 +39,7 @@ def _row(**o):
         id="agent-1", tenant_id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", primary_language="Hindi", languages=[], stt_language=None,
         endpointing_timeout_ms=600, formality_level="medium", verbosity_level="medium", thinking_phrases_enabled=True,
         thinking_phrases_custom=[], tts_speaking_rate=1.0,
+        adaptive_interruption=True,  # smart interruption follows the agent's Adaptive Interruption switch
     )
     base.update(o)
     return SimpleNamespace(**base)
@@ -125,12 +126,12 @@ def test_stt_language_is_used_when_the_turn_gives_none(all_on):
     assert c.state.language == "bengali" and d.ack_text
 
 
-def test_on_agent_interrupted_counts_one_talkover_and_arms_the_instruction_once(all_on):
+def test_on_agent_interrupted_counts_one_talkover_and_arms_the_flag_once(all_on):
     c = build_dynamics(_row())
     c.on_agent_interrupted()
     assert c.state.talkovers == 1
-    assert c.on_user_turn_completed("parking hai kya", language="hi").add_instruction
-    assert c.on_user_turn_completed("theek hai", language="hi").add_instruction is None
+    assert c.on_user_turn_completed("ruko ruko", language="hi").interrupt_line  # an interrupt phrase after a talkover
+    assert c.on_user_turn_completed("ruko ruko", language="hi").interrupt_line is None  # the flag is spent
 
 
 # ---- session listeners ------------------------------------------------------------------------------------------------------
@@ -332,14 +333,53 @@ def test_no_clip_cached_means_the_ack_is_skipped(all_on):
     session.say.assert_not_called()
 
 
-def test_the_interruption_instruction_is_added_to_this_turns_context(all_on):
+def test_a_listening_word_that_stopped_the_agent_adds_a_carry_on_instruction(all_on):
+    clock = Clock()
+    dyn = build_dynamics(_row(), clock=clock)
+    dyn.on_agent_text("The hostel fee is paid every term")
+    dyn.on_agent_interrupted()
+    _session_, turn_ctx = _turn(_agent(_row(), dyn, FakeCallAudio()), text="okay", clock=clock, seconds=1.0, language="en")
+    turn_ctx.add_message.assert_called_once()
+    kwargs = turn_ctx.add_message.call_args.kwargs
+    assert kwargs["role"] == "system" and "carry on" in kwargs["content"].lower()
+
+
+def test_an_interrupt_phrase_plays_the_cached_line_and_stops_the_model_reply(all_on):
     clock = Clock()
     dyn = build_dynamics(_row(), clock=clock)
     dyn.on_agent_interrupted()
-    _session_, turn_ctx = _turn(_agent(_row(), dyn, FakeCallAudio()), text="parking hai kya", clock=clock, seconds=1.0)
-    turn_ctx.add_message.assert_called_once()
-    kwargs = turn_ctx.add_message.call_args.kwargs
-    assert kwargs["role"] == "system" and "continue" in kwargs["content"].lower()
+    ca = FakeCallAudio(clip=_wav())
+    agent = _agent(_row(), dyn, ca)
+    with pytest.raises(agent_session.agents.llm.StopResponse):
+        _turn(agent, text="Wait, wait, wait.", clock=clock, seconds=1.0, language="en")
+    assert ca.asked and ca.asked[0][0] in dyn.cfg.interrupt_lines["english"] and ca.asked[0][1] == "english"
+
+
+def test_an_interrupt_phrase_with_no_cached_clip_says_the_line_with_the_live_voice(all_on):
+    clock = Clock()
+    dyn = build_dynamics(_row(primary_language="English"), clock=clock)
+    dyn.on_agent_interrupted()
+    agent = _agent(_row(primary_language="English"), dyn, FakeCallAudio(clip=None))
+    session = MagicMock()
+    turn_ctx = MagicMock()
+
+    async def go():
+        with patch.object(agent_session.OmniBoundAgent, "session", new_callable=PropertyMock, return_value=session):
+            await agent._apply_dynamics(turn_ctx, SimpleNamespace(text_content="please listen"))
+
+    with pytest.raises(agent_session.agents.llm.StopResponse):
+        asyncio.run(go())
+    args, kwargs = session.say.call_args
+    assert args[0] in dyn.cfg.interrupt_lines["english"] and kwargs["add_to_chat_ctx"] is False and kwargs["allow_interruptions"] is True
+
+
+def test_a_content_turn_after_a_talkover_is_answered_by_the_model(all_on):
+    clock = Clock()
+    dyn = build_dynamics(_row(), clock=clock)
+    dyn.on_agent_interrupted()
+    session, turn_ctx = _turn(_agent(_row(), dyn, FakeCallAudio(clip=_wav())), text="Wait, what is the hostel fee?", clock=clock, seconds=1.0, language="en")
+    session.say.assert_not_called()
+    turn_ctx.add_message.assert_not_called()
 
 
 def test_the_speaking_rate_is_applied_after_two_repeat_requests(all_on):
@@ -454,8 +494,8 @@ def test_filler_flag_never_adds_a_filler_when_the_agent_has_thinking_phrases_off
 
 
 # ---- build helpers ---------------------------------------------------------------------------------------------------------------
-def test_build_dynamics_for_agent_is_none_when_off():
-    assert agent_session._build_dynamics_for(_row(), "call-1") is None
+def test_build_dynamics_for_agent_is_none_when_nothing_is_on_for_the_agent():
+    assert agent_session._build_dynamics_for(_row(adaptive_interruption=False), "call-1") is None
 
 
 def test_build_dynamics_for_agent_binds_the_tenants_lexicon(all_on):
@@ -471,16 +511,21 @@ def test_a_failing_lexicon_load_still_gives_a_controller_with_no_lexicon(all_on)
     assert dyn is not None and dyn.tts_transform("a 3 BHK flat") == "a 3 BHK flat"
 
 
-def test_ack_wording_is_registered_for_the_audio_cache_only_when_acks_are_on(all_on, monkeypatch):
+def test_dynamics_wording_is_registered_for_the_audio_cache_by_switch(all_on, monkeypatch):
     from app.tts import call_audio
 
+    row = _row(thinking_phrases_enabled=False)
     call_audio.clear_line_providers()
     try:
-        agent_session._build_dynamics_for(_row(thinking_phrases_enabled=False), "call-1")
-        lines = call_audio.fixed_lines_for_agent(_row(thinking_phrases_enabled=False))
-        assert "haan ji" in lines.get("hindi", [])
+        agent_session._build_dynamics_for(row, "call-1")
+        lines = call_audio.fixed_lines_for_agent(row)
+        assert "haan ji" in lines.get("hindi", [])  # acks (env flag)
+        assert "Okay, sure. Please go ahead." in lines.get("english", [])  # interrupt lines (agent has Adaptive Interruption on)
         monkeypatch.setattr(settings, "dynamics_acks_enabled", False)
-        assert call_audio.fixed_lines_for_agent(_row(thinking_phrases_enabled=False)) == {}
+        lines = call_audio.fixed_lines_for_agent(row)
+        assert "haan ji" not in lines.get("hindi", []) and "Okay, sure. Please go ahead." in lines.get("english", [])
+        # an agent with Adaptive Interruption off gets neither
+        assert call_audio.fixed_lines_for_agent(_row(thinking_phrases_enabled=False, adaptive_interruption=False)) == {}
     finally:
         call_audio.clear_line_providers()
 
@@ -517,6 +562,31 @@ def test_the_lexicon_transform_is_added_before_the_normaliser_and_follows_the_li
         return "".join([c async for c in transforms[lex_idx](src())])
 
     assert asyncio.run(run()) == "a 3 bee aitch kay flat "
+
+
+def _interruption_options(**row_over):
+    captured = {}
+    row = SimpleNamespace(
+        id="a1", primary_language="English", languages=[], stt_language=None, expressive_enabled=False,
+        turn_detection_model="multilingual_vad", endpointing_mode="fixed", endpointing_timeout_ms=500, endpointing_min_ms=500,
+        endpointing_max_ms=3000, adaptive_interruption=False, interruption_min_duration_sec=0.9, interruption_min_words=2,
+    )
+    for k, v in row_over.items():
+        setattr(row, k, v)
+    with patch.object(agent_session.agents, "AgentSession", lambda **kw: captured.update(kw) or MagicMock()):
+        agent_session.build_session(row, object())
+    return captured["turn_handling"]["interruption"]
+
+
+def test_adaptive_interruption_uses_the_fixed_detector_values_not_the_saved_ones():
+    opts = _interruption_options(adaptive_interruption=True)
+    assert opts["mode"] == "adaptive" and opts["min_words"] == 0
+    assert opts["min_duration"] == settings.interrupt_min_duration_s
+
+
+def test_without_adaptive_interruption_the_saved_min_duration_and_words_are_used():
+    opts = _interruption_options(adaptive_interruption=False)
+    assert opts["mode"] == "vad" and opts["min_duration"] == 0.9 and opts["min_words"] == 2
 
 
 def test_no_lexicon_transform_when_the_flag_is_off():

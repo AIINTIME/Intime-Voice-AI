@@ -21,19 +21,27 @@ logger = logging.getLogger("livekit_dynamics")
 # ---------------------------------------------------------------------------------------------
 # Fixed lines for the audio cache (H12)
 # ---------------------------------------------------------------------------------------------
-def _ack_lines(_agent_row) -> dict:
-    if not flags.behaviour_enabled("acks"):
-        return {}
-    return {lang: list(words) for lang, words in get_config().ack_wording.items()}
+def _dynamics_lines(agent_row) -> dict:
+    """The fixed lines this agent may play from the cache: the acknowledgements (only if that behaviour is on) and the "please go
+    ahead" lines for a barge-in (only if smart interruption is on for this agent)."""
+    merged: dict = {}
+    cfg = get_config()
+    if flags.behaviour_enabled("acks"):
+        for lang, words in cfg.ack_wording.items():
+            merged.setdefault(lang, []).extend(words)
+    if flags.behaviour_enabled("bargein", agent_row):
+        for lang, lines in cfg.interrupt_lines.items():
+            merged.setdefault(lang, []).extend(lines)
+    return merged
 
 
-def register_ack_lines() -> None:
-    """Tell the audio cache which acknowledgement lines to pre-render, keyed by language. Idempotent. Rendering still needs
-    AUDIO_CACHE_ENABLED. [TO CONFIRM wording with the conversation design lead]"""
+def register_dynamics_lines() -> None:
+    """Tell the audio cache which fixed lines to pre-render, keyed by language. Idempotent. Rendering still needs
+    AUDIO_CACHE_ENABLED. [TO CONFIRM wording with the conversation design lead and a native speaker per language]"""
     from app.tts import call_audio
 
-    if not call_audio.line_provider_registered(_ack_lines):
-        call_audio.register_line_provider(_ack_lines)
+    if not call_audio.line_provider_registered(_dynamics_lines):
+        call_audio.register_line_provider(_dynamics_lines)
 
 
 # ---------------------------------------------------------------------------------------------

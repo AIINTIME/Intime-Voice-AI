@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
+from app.kbcache import admin as kb_cache
 from app.models.catalogue import ACTION_DELETE_COLLECTION, ACTION_DELETE_DOCUMENTS, ACTION_NEW_COLLECTION, ACTION_UPLOAD_DOCUMENTS
 from app.models.knowledge import KnowledgeBase, KnowledgeDocument
 from app.providers.errors import ProviderNotConfigured
@@ -151,6 +152,7 @@ def delete_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), c
     # in this transaction to lose.
     skip_bin = not recycle_bin.enabled(db, ctx.tenant_id, recycle_bin.KIND_KB)
     collection.deleted_at = datetime.now(timezone.utc)
+    kb_cache.bump(db, collection.id)  # search cache: the collection left the live set
     audit.record(db, "knowledge.deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection.id, details={"name": collection.name, "to": "recycle_bin"})
     if skip_bin:
         collection_key = collection.id
@@ -177,6 +179,7 @@ def restore_collection(collection_id: uuid.UUID, db: Session = Depends(get_db), 
         raise HTTPException(status_code=404, detail="Collection not found in the recycle bin")
 
     collection.deleted_at = None
+    kb_cache.bump(db, collection.id)  # search cache: the collection is back
     audit.record(db, "knowledge.restored", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_base", entity_id=collection.id, details={"name": collection.name})
     db.commit()
     db.refresh(collection)
@@ -195,6 +198,7 @@ def _purge_collection(db: Session, ctx: Context, collection: KnowledgeBase) -> N
     name, collection_key = collection.name, collection.id
     if kept:
         collection.purged_at = datetime.now(timezone.utc)
+        kb_cache.bump(db, collection.id)  # search cache: kept for the Super Admin, but gone for the company
     else:
         try:
             retention.delete_knowledge_base_for_good(db, collection, ctx.tenant_id)
@@ -361,6 +365,7 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
             )
 
         document.status = "indexed"
+        kb_cache.bump(db, collection_id)  # search cache: this collection's content changed
         audit.record(
             db, "knowledge.document_uploaded", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_document", entity_id=document.id,
             details={"fileName": filename, "knowledgeBaseId": collection_id},
@@ -369,6 +374,7 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
     except Exception as exc:
         logger.exception("KB_UPLOAD_FAILED document=%s collection=%s file=%s", document.id, collection_id, filename)
         document.status = "failed"
+        kb_cache.bump(db, collection_id)  # a half indexed upload may have written some chunks: never serve an older view
         db.commit()
         raise _store_error("upload", exc) from exc
 
@@ -393,6 +399,7 @@ def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db), ctx: 
         db, "knowledge.document_deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="knowledge_document", entity_id=document_id,
         details={"fileName": document.filename, "knowledgeBaseId": document.collection_id},
     )
+    kb_cache.bump(db, document.collection_id)  # search cache: this collection's content changed
     db.delete(document)
     db.commit()
     return None

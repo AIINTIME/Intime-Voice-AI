@@ -32,9 +32,9 @@ celery_app.conf.update(
     accept_content=["json"],
     timezone="UTC",
     enable_utc=True,
-    # Without this, a rediss:// broker (TLS — e.g. the managed Upstash Redis this points at in
-    # production) connects with certificate verification silently OFF by default (kombu's own
-    # behaviour, confirmed via its logged warning): fine for redis:// (ignored, no TLS involved),
+    # Without this, a rediss:// broker (TLS — e.g. a managed Redis such as Upstash) connects with
+    # certificate verification silently OFF by default (kombu's own behaviour, confirmed via its
+    # logged warning): fine for redis:// (ignored, no TLS involved — e.g. a self-hosted Redis),
     # required for rediss:// to actually mean something.
     broker_use_ssl={"ssl_cert_reqs": ssl.CERT_REQUIRED},
     # Every task here is fire-and-forget (periodic side-effecting work, nothing awaits a return
@@ -84,6 +84,12 @@ celery_app.conf.update(
             "task": "retention.cleanup_expired_records",
             "schedule": float(max(1, settings.retention_interval_minutes) * 60),
             "options": {"queue": "maintenance", "expires": float(max(1, settings.retention_interval_minutes) * 60)},
+        },
+        # Recycle Bin auto-purge: does nothing unless KB_RECYCLE_BIN_AUTO_PURGE_DAYS > 0 (app/services/recycle_bin.py::sweep_expired_kb).
+        "sweep-expired-kb-recycle-bin": {
+            "task": "app.tasks.sweep_expired_kb_recycle_bin",
+            "schedule": float(max(1, settings.kb_recycle_bin_auto_purge_interval_minutes) * 60),
+            "options": {"queue": "maintenance", "expires": float(max(1, settings.kb_recycle_bin_auto_purge_interval_minutes) * 60)},
         },
     },
 )

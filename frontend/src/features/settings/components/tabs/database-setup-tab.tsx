@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
 import { chooseManagedStorage, getStorageSettings, readSwitchConfirm, type StorageSettings, type StorageSwitchConfirm } from "@/features/settings/api/storage";
 import { errorMessage } from "@/features/settings/api/users";
+import { ViewOnlyNote } from "@/lib/auth/use-access";
 import { CustomServiceIllustration, ManagedServiceIllustration } from "./database-service-illustrations";
 import { CustomServicesSetup, EMPTY_CUSTOM_CONFIGURATION } from "./custom-services-setup";
 import { StorageSwitchConfirmDialog } from "./storage-switch-confirm-dialog";
@@ -72,7 +73,60 @@ function UseBadge({ active, label, idleLabel }: { active: boolean; label: string
   );
 }
 
-export function DatabaseSetupTab() {
+/** Database Setup for a person who may only look: what is saved and in use, and nothing to click. */
+function DatabaseSetupReadOnly({ storage }: { storage: StorageSettings | null }) {
+  const t = useT();
+  const details: Array<[string, string | null]> =
+    storage?.mode === "custom"
+      ? [
+          [t("settings.databaseSetup.region", "AWS region"), storage.awsRegion],
+          [t("settings.databaseSetup.bucket", "S3 bucket"), storage.s3Bucket],
+          [t("settings.databaseSetup.pineconeHost", "Pinecone host"), storage.pineconeHost],
+          [t("settings.databaseSetup.pineconeIndex", "Pinecone index"), storage.pineconeIndexName],
+          [t("settings.databaseSetup.pineconeNamespace", "Pinecone namespace"), storage.pineconeNamespace],
+        ]
+      : [];
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto scrollbar-thin">
+      <ViewOnlyNote />
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/70 text-accent-blue-500 shadow-neu-raised-sm">
+          <Plug className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h3 className="font-display text-lg font-bold text-ink">{t("settings.integrationSetup.title", "Integration Setup")}</h3>
+          <p className="text-xs text-ink-muted">{t("settings.databaseSetup.readOnlySubtitle", "Where your files and vector search are kept.")}</p>
+        </div>
+      </div>
+      <div role="status" className="flex items-start gap-2 rounded-xl border border-white/60 bg-white/50 px-4 py-3 text-xs text-ink max-sm:text-[13px]">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>
+          {storage === null
+            ? t("settings.databaseSetup.readOnlyLoading", "Loading what is saved.")
+            : storage.mode === "custom"
+              ? t("settings.databaseSetup.readOnlyCustom", "Using your own services (AWS and Pinecone).")
+              : storage.mode === "managed"
+                ? t("settings.databaseSetup.usingManaged", "Using Hi & Hello Managed Services. Accepted by {who} on {when}.")
+                    .replace("{who}", storage.consent?.acceptedByEmail ?? "an Admin")
+                    .replace("{when}", storage.consent?.acceptedAt ? new Date(storage.consent.acceptedAt).toLocaleString() : "")
+                : t("settings.databaseSetup.readOnlyNone", "No choice has been saved yet.")}
+        </span>
+      </div>
+      {details.length > 0 && (
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-2 rounded-2xl border border-white/70 bg-white/70 p-4 text-sm shadow-neu-raised-sm sm:grid-cols-2">
+          {details.map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-xs text-ink-muted">{label}</dt>
+              <dd className="truncate font-medium text-ink">{value || "-"}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
+export function DatabaseSetupTab({ readOnly = false }: { readOnly?: boolean }) {
   const t = useT();
   const [choice, setChoice] = useState<Choice | null>(null);
   const [consent, setConsent] = useState(false);
@@ -149,6 +203,8 @@ export function DatabaseSetupTab() {
     hasNavigated.current = true;
     setNextView(destination);
   };
+
+  if (readOnly) return <DatabaseSetupReadOnly storage={storage} />;
 
   return (
     <div

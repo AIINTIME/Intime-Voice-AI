@@ -307,3 +307,32 @@ def test_the_pages_answer_lists_only_what_the_admin_can_give(env):
     assert "contacts" in body["available"] and "agent_studio" in body["available"] and "dashboard" not in body["available"]
     assert "contacts.main" in body["availableSubPages"] and "dashboard.main" not in body["availableSubPages"]
     assert "settings.users_access" not in body["availableSubPages"]  # still Admin only
+
+def test_settings_at_view_refuses_every_settings_change_but_still_reads(env):
+    """The Super Admin switched Settings on at View: the Admin may read the Settings tabs and change none of them. (The screens
+    switch their controls off too; this is the wall behind them.)"""
+    client, headers, company, user_id, _, _ = env
+    company({"settings": "view"})
+    h = headers("admin@x.com")
+    ann = user_id("ann@x.com")
+    writes = [
+        ("POST", "/api/users"),
+        ("PATCH", f"/api/users/{ann}"),
+        ("POST", f"/api/users/{ann}/password"),
+        ("PUT", f"/api/users/{ann}/pages"),
+        ("POST", "/api/organization/storage/managed"),
+        ("PUT", "/api/organization/storage/custom"),
+        ("POST", "/api/organization/storage/test"),
+        ("POST", "/api/organization/storage/restore"),
+        ("PUT", "/api/settings/retention"),
+        ("PUT", "/api/settings/recycle-bin"),
+    ]
+    for method, path in writes:
+        r = client.request(method, path, json={}, headers=h)
+        assert r.status_code == 403, f"{method} {path} answered {r.status_code} at View"
+    assert client.get("/api/users", headers=h).status_code == 200  # reading the Users & Access tab still works
+    # the same Settings page at Edit: the same calls get past the page check (they may fail later on the empty body)
+    company({"settings": "edit"})
+    for method, path in writes:
+        assert client.request(method, path, json={}, headers=h).status_code != 403, f"{method} {path} refused at Edit"
+

@@ -84,6 +84,21 @@ def check_vobiz_phone_lapses() -> None:
         db.close()
 
 
+@celery_app.task(name="app.tasks.sweep_expired_kb_recycle_bin")
+def sweep_expired_kb_recycle_bin() -> None:
+    """Auto-purges Knowledge Bases that have sat in a company's own recycle bin longer than
+    KB_RECYCLE_BIN_AUTO_PURGE_DAYS (app/services/recycle_bin.py::sweep_expired_kb). A no-op while that setting is
+    0 (the default)."""
+    from app.services import recycle_bin
+
+    try:
+        purged = asyncio.run(recycle_bin.sweep_expired_kb())
+        if purged:
+            logger.info("RECYCLE_BIN_AUTO_PURGE_SWEEP purged=%s", purged)
+    except Exception:
+        logger.error("RECYCLE_BIN_AUTO_PURGE_SWEEP_CRASHED", exc_info=True)
+
+
 @celery_app.task(
     name="retention.cleanup_expired_records",
     bind=True,

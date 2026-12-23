@@ -26,6 +26,7 @@ def _row(**o):
     base = dict(
         id="agent-1", tenant_id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", primary_language="Hindi", languages=[], stt_language=None,
         endpointing_timeout_ms=600, formality_level="medium", verbosity_level="medium",
+        adaptive_interruption=True,  # smart interruption follows the agent's Adaptive Interruption switch
     )
     base.update(o)
     return SimpleNamespace(**base)
@@ -39,11 +40,25 @@ def all_on(monkeypatch):
 
 
 # ---- Task 1: flags ----------------------------------------------------------------------------------------------------
-def test_everything_is_off_by_default():
-    assert settings.dynamics_enabled is False
-    for b in BEHAVIOURS:
+def test_env_defaults_smart_interruption_is_on_and_the_rest_are_off():
+    assert settings.dynamics_enabled is True
+    assert settings.dynamics_bargein_enabled is True
+    for b in ("acks", "fillers", "endpointing", "pacing", "lexicon"):
         assert getattr(settings, f"dynamics_{b}_enabled") is False
         assert flags.behaviour_enabled(b) is False
+
+
+def test_smart_interruption_needs_the_agents_adaptive_interruption_switch():
+    assert flags.behaviour_enabled("bargein") is False  # no agent row
+    assert flags.behaviour_enabled("bargein", _row(adaptive_interruption=False)) is False
+    assert flags.behaviour_enabled("bargein", _row()) is True
+    assert flags.any_enabled(_row(adaptive_interruption=False)) is False
+    assert flags.any_enabled(_row()) is True
+
+
+def test_the_env_kill_switch_beats_the_agents_switch(monkeypatch):
+    monkeypatch.setattr(settings, "dynamics_bargein_enabled", False)
+    assert flags.behaviour_enabled("bargein", _row()) is False
 
 
 def test_master_off_turns_every_behaviour_off_whatever_the_individual_flag_says(monkeypatch):
@@ -68,12 +83,18 @@ def test_unknown_behaviour_is_off():
     assert flags.behaviour_enabled("nonsense") is False
 
 
-def test_build_dynamics_is_none_when_off():
+def test_build_dynamics_is_none_for_an_agent_without_adaptive_interruption():
+    assert build_dynamics(_row(adaptive_interruption=False)) is None
+
+
+def test_build_dynamics_is_none_when_the_master_switch_is_off(monkeypatch):
+    monkeypatch.setattr(settings, "dynamics_enabled", False)
     assert build_dynamics(_row()) is None
 
 
 def test_build_dynamics_is_none_when_master_on_but_no_behaviour_on(monkeypatch):
     monkeypatch.setattr(settings, "dynamics_enabled", True)
+    monkeypatch.setattr(settings, "dynamics_bargein_enabled", False)
     assert build_dynamics(_row()) is None
 
 
@@ -195,29 +216,95 @@ def test_acks_flag_off_gives_no_ack(all_on, monkeypatch):
 
 
 # ---- controller: barge-in -----------------------------------------------------------------------------------------------------
-def test_an_interruption_adds_an_answer_then_offer_to_continue_instruction(all_on):
-    clock = Clock()
-    c = build_dynamics(_row(), clock=clock)
+def _talk_over(c, clock):
+    """The caller starts talking while the agent speaks and the agent stops."""
     c.on_agent_audio_started()
     clock.t += 3.0
     c.on_user_speech_start()
     c.on_agent_audio_stopped(interrupted=True)
-    d = c.on_user_turn_completed("haan wait parking hai kya", language="hi")
-    assert d.add_instruction and "interrupt" in d.add_instruction.lower() and "continue" in d.add_instruction.lower()
+
+
+def test_an_interrupt_phrase_after_a_talkover_gets_the_cached_line_and_no_reply(all_on):
+    clock = Clock()
+    c = build_dynamics(_row(), clock=clock)
+    _talk_over(c, clock)
+    d = c.on_user_turn_completed("Wait, wait, wait.", language="en")
+    assert d.interrupt_line in c.cfg.interrupt_lines["english"]
+    assert d.add_instruction is None
+    assert c.state.talkovers == 1 and c.state.interrupt_lines == 1
+
+
+def test_hindi_and_bengali_interrupt_phrases_get_a_line_in_their_language(all_on):
+    clock = Clock()
+    c = build_dynamics(_row(), clock=clock)
+    _talk_over(c, clock)
+    d = c.on_user_turn_completed("ruko ruko", language="hi")
+    assert d.interrupt_line in c.cfg.interrupt_lines["hindi"]
+    c = build_dynamics(_row(primary_language="Bengali"), clock=clock)
+    _talk_over(c, clock)
+    d = c.on_user_turn_completed("দাঁড়ান", language="bn")
+    assert d.interrupt_line in c.cfg.interrupt_lines["bengali"]
+
+
+def test_the_interrupt_line_rotates(all_on):
+    clock = Clock()
+    c = build_dynamics(_row(), clock=clock)
+    seen = []
+    for _ in range(3):
+        _talk_over(c, clock)
+        seen.append(c.on_user_turn_completed("please listen", language="en").interrupt_line)
+    lines = c.cfg.interrupt_lines["english"]
+    assert seen == [lines[i % len(lines)] for i in range(3)]
+
+
+def test_a_content_turn_after_a_talkover_is_answered_normally(all_on):
+    clock = Clock()
+    c = build_dynamics(_row(), clock=clock)
+    _talk_over(c, clock)
+    d = c.on_user_turn_completed("Wait, what is the hostel fee?", language="en")
+    assert d.interrupt_line is None and d.add_instruction is None
     assert c.state.talkovers == 1
-    # the instruction is for one turn only
-    assert c.on_user_turn_completed("theek hai", language="hi").add_instruction is None
 
 
-def test_no_instruction_when_bargein_flag_is_off(all_on, monkeypatch):
+def test_a_listening_word_that_stopped_the_agent_by_mistake_makes_it_carry_on(all_on):
+    clock = Clock()
+    c = build_dynamics(_row(), clock=clock)
+    c.on_agent_text("The hostel fee is paid every term")
+    _talk_over(c, clock)
+    d = c.on_user_turn_completed("okay", language="en")
+    assert d.interrupt_line is None
+    assert d.add_instruction and "carry on" in d.add_instruction.lower()
+
+
+def test_the_flag_is_for_one_turn_only(all_on):
+    clock = Clock()
+    c = build_dynamics(_row(), clock=clock)
+    _talk_over(c, clock)
+    assert c.on_user_turn_completed("wait wait", language="en").interrupt_line
+    assert c.on_user_turn_completed("wait wait", language="en").interrupt_line is None  # no new talkover
+
+
+def test_no_talkover_means_no_line_even_for_an_interrupt_phrase(all_on):
+    c = build_dynamics(_row(), clock=Clock())
+    d = c.on_user_turn_completed("wait wait", language="en")
+    assert d.interrupt_line is None and d.add_instruction is None
+
+
+def test_nothing_happens_when_the_agent_has_adaptive_interruption_off(all_on):
+    clock = Clock()
+    c = build_dynamics(_row(adaptive_interruption=False), clock=clock)
+    assert c is not None  # other behaviours (all_on) still build it
+    _talk_over(c, clock)
+    d = c.on_user_turn_completed("wait wait", language="en")
+    assert d.interrupt_line is None and d.add_instruction is None and c.state.talkovers == 0
+
+
+def test_no_line_when_bargein_env_flag_is_off(all_on, monkeypatch):
     monkeypatch.setattr(settings, "dynamics_bargein_enabled", False)
     clock = Clock()
     c = build_dynamics(_row(), clock=clock)
-    c.on_agent_audio_started()
-    clock.t += 3.0
-    c.on_user_speech_start()
-    c.on_agent_audio_stopped(interrupted=True)
-    assert c.on_user_turn_completed("parking hai kya", language="hi").add_instruction is None
+    _talk_over(c, clock)
+    assert c.on_user_turn_completed("wait wait", language="en").interrupt_line is None
 
 
 def test_a_backchannel_is_not_counted_as_a_talkover(all_on):
