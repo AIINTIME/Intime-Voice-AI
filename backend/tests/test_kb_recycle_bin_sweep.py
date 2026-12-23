@@ -47,6 +47,14 @@ def _kb_aged(env, days_ago: float, tenant=None, name="kb", purged_at=None, docs=
 
 
 @pytest.fixture(autouse=True)
+def _jwt_secret_for_ci(monkeypatch):
+    """CI has no backend/.env, so settings.jwt_secret is None there; the shared `env` fixture issues a JWT for its
+    seeded admin as part of its own setup (same gap test_ai_preferences.py and friends work around). Declared with
+    no dependency of its own so it is ready before `env` (requested below) ever builds."""
+    monkeypatch.setattr(settings, "jwt_secret", "x" * 48)
+
+
+@pytest.fixture(autouse=True)
 def _auto_purge_off_by_default(monkeypatch):
     monkeypatch.setattr(settings, "kb_recycle_bin_auto_purge_days", 0)
 
