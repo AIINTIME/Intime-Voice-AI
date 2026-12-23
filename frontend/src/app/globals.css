@@ -670,3 +670,17 @@ a[class*="shadow-neu-raised"]:active {
   .bin-lid { transition: none; }
   .photo-btn-cam:hover .cam-body, .photo-btn-cam:hover .cam-lens, .photo-btn-cam:hover .cam-flash { animation: none; }
 }
+
+/* Virtual agents: the website's agent orb, sized by its className (same textures, grain and movement as public/landing/assets/hi-hello-agents-platform.css). */
+.va-agent-orb { position: relative; display: block; isolation: isolate; overflow: hidden; border-radius: 50%; background: var(--va-bg) var(--va-tex) center/100% 100% no-repeat; box-shadow: 0 5px 10px -5px rgba(25, 40, 80, 0.4); }
+.va-agent-orb::before { content: ""; position: absolute; inset: 0; border-radius: inherit; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.9' intercept='-.45'/%3E%3CfeFuncG type='linear' slope='1.9' intercept='-.45'/%3E%3CfeFuncB type='linear' slope='1.9' intercept='-.45'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/180px 180px; }
+.va-agent-orb::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3), inset 0 -6px 14px -8px rgba(0, 0, 0, 0.18); }
+.va-agent-orb-live { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; border-radius: inherit; pointer-events: none; }
+/* The big call orb on /talk/[id] breathes a little while a call runs. */
+.va-orb { animation: va-orb-breathe 5s ease-in-out infinite; }
+.va-orb[data-live="true"] { animation-duration: 2.4s; }
+.va-orb[data-paused="true"] { animation-play-state: paused; }
+@keyframes va-orb-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+@media (prefers-reduced-motion: reduce) {
+  .va-orb { animation: none !important; }
+}

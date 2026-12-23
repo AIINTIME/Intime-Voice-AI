@@ -18,6 +18,7 @@ import {
   TrendingUp,
   Gauge,
   ScrollText,
+  BotMessageSquare,
 } from "lucide-react";
 
 export interface NavChild {
@@ -125,6 +126,11 @@ export const navItems: NavItem[] = [
     icon: KanbanSquare,
   },
   {
+    label: "Virtual Agents",
+    href: "/virtual-agents",
+    icon: BotMessageSquare,
+  },
+  {
     label: "Customer Support",
     href: "/campaigns/customer-support",
     icon: Headset,
@@ -165,6 +171,7 @@ export const navSections: NavSection[] = [
       { label: "Outbound Campaigns", href: "/calls/campaigns", icon: Megaphone },
       { label: "Campaign Results", href: "/calls/campaigns/results", icon: TrendingUp },
       { label: "Campaign Management", href: "/campaigns/management", icon: KanbanSquare },
+      { label: "Virtual Agents", href: "/virtual-agents", icon: BotMessageSquare, matchPrefix: "/virtual-agents" },
     ],
   },
   {
