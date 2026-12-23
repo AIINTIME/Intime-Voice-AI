@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 import pytest
 
+from app.config import settings
 from app.services import prompt_context
 from test_retention import _kb, _tables, env  # noqa: F401  (fixtures/helpers reused by name)
 
@@ -23,6 +24,14 @@ agent_session = pytest.importorskip("app.livekit.agent_session", reason="require
 
 
 # ---------------------------------------------------------------- live_collection_ids, against a real DB
+@pytest.fixture(autouse=True)
+def _jwt_secret_for_ci(monkeypatch):
+    """CI has no backend/.env, so settings.jwt_secret is None there; the shared `env` fixture issues a JWT for its
+    seeded admin as part of its own setup (same gap test_ai_preferences.py and friends work around). Declared with
+    no dependency of its own so it is ready before `env` (requested below) ever builds."""
+    monkeypatch.setattr(settings, "jwt_secret", "x" * 48)
+
+
 @pytest.fixture(autouse=True)
 def _redirect_session(env, monkeypatch):  # noqa: F811  (env is a fixture name, not a redefinition)
     monkeypatch.setattr(prompt_context, "SessionLocal", env.maker)
