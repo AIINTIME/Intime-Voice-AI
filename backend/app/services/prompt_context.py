@@ -116,6 +116,31 @@ def get_agent_kb_collection_ids(
             db.close()
 
 
+def live_collection_ids(collection_ids: "list[uuid.UUID] | tuple[uuid.UUID, ...]", call_id: uuid.UUID | None = None) -> tuple[uuid.UUID, ...]:
+    """Of these ids, the ones still attached and not sitting in the recycle bin right now (`deleted_at IS NULL`).
+
+    Only needed because a live call's own `collection_ids` is resolved once, at session start (see
+    get_agent_kb_collection_ids's own docstring on why), and never re-read for the rest of that call. Without this,
+    a collection someone recycle-bins mid-call keeps being searched against live Pinecone data until the call ends
+    — see app/config.py::kb_mid_call_revalidation_enabled, off by default.
+
+    Fails open (returns every id unchanged) on any DB error: this guards an existing search, and a bug or outage
+    here must never silently stop every call's KB search from running, which failing closed would do."""
+    if not collection_ids:
+        return tuple(collection_ids)
+    db = None
+    try:
+        db = SessionLocal()
+        live = set(db.scalars(select(KnowledgeBase.id).where(KnowledgeBase.id.in_(list(collection_ids)), KnowledgeBase.deleted_at.is_(None))).all())
+        return tuple(c for c in collection_ids if c in live)
+    except Exception:
+        logger.exception("[call=%s] KB liveness check failed — assuming every attached collection is still live", call_id)
+        return tuple(collection_ids)
+    finally:
+        if db is not None:
+            db.close()
+
+
 def retrieve_kb_context(
     query: str, collection_ids: list[uuid.UUID], call_id: uuid.UUID | None = None, tenant_id: uuid.UUID | None = None
 ) -> tuple[str, int]:

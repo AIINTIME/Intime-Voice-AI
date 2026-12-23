@@ -61,7 +61,7 @@ from app.livekit.bridge import (
 )
 from app.livekit.human_listener import HumanWakeListener
 from app.services import call_context, clock, tool_names
-from app.services.prompt_context import FALLBACK_REPLY, apply_known_context_vars
+from app.services.prompt_context import FALLBACK_REPLY, apply_known_context_vars, live_collection_ids
 from app.services.tool_webhook import call_tool_webhook
 
 logger = logging.getLogger("livekit_agent_session")
@@ -313,31 +313,42 @@ class OmniBoundAgent(agents.Agent):
         with contextlib.suppress(Exception):
             self.session.off("user_input_transcribed", self._on_user_input_transcribed)
 
-    async def _legacy_kb_search(self, query: str, tenant_id) -> tuple[str, ...]:
+    async def _legacy_kb_search(self, query: str, tenant_id, collection_ids) -> tuple[str, ...]:
         """The search as it always was (per process lru_cache), timed so the log has a baseline."""
         t0 = time.perf_counter()
-        texts = await asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT, self._kb_collection_ids, tenant_id)
+        texts = await asyncio.to_thread(_cached_kb_search_texts, query, KB_MAX_CHUNKS_IN_PROMPT, collection_ids, tenant_id)
         self._kb_stats.record(
             qhash=kbcache.keys.query_hash(query), source="legacy", ms=(time.perf_counter() - t0) * 1000, chunks=len(texts), result="ok" if texts else "empty"
         )
         return texts
 
-    def _kb_search_task(self, query: str) -> "asyncio.Future[tuple[str, ...]]":
-        tenant_id = getattr(self._agent_row, "tenant_id", None)
+    async def _run_kb_search(self, query: str, tenant_id) -> tuple[str, ...]:
+        """self._kb_collection_ids, re-checked against the recycle bin first when
+        settings.kb_mid_call_revalidation_enabled is on (off by default — see app/config.py), then searched."""
+        collection_ids = self._kb_collection_ids
+        if settings.kb_mid_call_revalidation_enabled and collection_ids:
+            collection_ids = await asyncio.to_thread(live_collection_ids, collection_ids, getattr(self, "_call_id", None))
+            if len(collection_ids) != len(self._kb_collection_ids):
+                logger.info(
+                    "[agent=%s] LIVEKIT_KB_COLLECTION_RECYCLED active=%d was=%d",
+                    getattr(self._agent_row, "id", "?"), len(collection_ids), len(self._kb_collection_ids),
+                )
         if kbcache.active():
-            coro = kbcache.search_texts(
+            return await kbcache.search_texts(
                 query=query,
                 top_k=KB_MAX_CHUNKS_IN_PROMPT,
-                collection_ids=self._kb_collection_ids,
+                collection_ids=collection_ids,
                 tenant_id=tenant_id,
                 agent_id=getattr(self._agent_row, "id", None),
                 fetch=_kb_search_results,
                 state=self._kb_call_cache,
                 stats=self._kb_stats,
             )
-        else:
-            coro = self._legacy_kb_search(query, tenant_id)
-        task = asyncio.ensure_future(coro)
+        return await self._legacy_kb_search(query, tenant_id, collection_ids)
+
+    def _kb_search_task(self, query: str) -> "asyncio.Future[tuple[str, ...]]":
+        tenant_id = getattr(self._agent_row, "tenant_id", None)
+        task = asyncio.ensure_future(self._run_kb_search(query, tenant_id))
         # Retrieve the exception of a task nobody awaits (a discarded speculation), so asyncio
         # never logs "exception was never retrieved".
         task.add_done_callback(lambda t: t.cancelled() or t.exception())
