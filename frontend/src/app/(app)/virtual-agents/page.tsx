@@ -7,7 +7,9 @@ import { headerPrimaryButtonCls } from "@/features/calls/components/calls-glass"
 import { useT } from "@/lib/i18n/language-provider";
 import { themeOptions } from "@mock/virtual-agents/create-form";
 import { AgentOrb } from "@/features/virtual-agents/components/agent-orb";
+import { CategoryFilter, FILTER_ALL, FILTER_OTHER } from "@/features/virtual-agents/components/category-filter";
 import { categoryView } from "@/features/virtual-agents/lib/category-view";
+import { findCategory } from "@mock/agent-studio/categories";
 import { CreateAgentDrawer } from "@/features/virtual-agents/components/create-agent-drawer";
 import { virtualAgents as initialAgents, type VirtualAgent } from "@mock/virtual-agents/virtual-agents";
 
@@ -37,6 +39,7 @@ export default function VirtualAgentsPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [rows, setRows] = useState<VirtualAgent[]>(initialAgents); // the list on screen; Save in the edit form updates it
+  const [filter, setFilter] = useState(FILTER_ALL);
   const [editing, setEditing] = useState<VirtualAgent | null>(null);
 
   /** Copies the agent's talk page link. */
@@ -52,15 +55,24 @@ export default function VirtualAgentsPage() {
       done();
     }
   }
+  // Which filter group an agent belongs to: its Agent Studio category, or Other (no category, or one the user typed).
+  const groupOf = (a: VirtualAgent) => findCategory(a.category)?.label ?? FILTER_OTHER;
+  const counts: Record<string, number> = { [FILTER_ALL]: rows.length };
+  for (const a of rows) counts[groupOf(a)] = (counts[groupOf(a)] ?? 0) + 1;
+  const shown = filter === FILTER_ALL ? rows : rows.filter((a) => groupOf(a) === filter);
+
   return (
     <>
       <TopBar
         title={t("sidebar.nav.virtualAgents", "Virtual Agents")}
         subtitle={t("virtualAgents.subtitle", "Virtual agents for your organization.")}
         actions={
-          <button type="button" onClick={() => setCreateOpen(true)} className={headerPrimaryButtonCls}>
-            <Plus size={16} /> {t("virtualAgents.create", "Create Virtual Agent")}
-          </button>
+          <>
+            <CategoryFilter value={filter} onChange={setFilter} counts={counts} />
+            <button type="button" onClick={() => setCreateOpen(true)} className={headerPrimaryButtonCls}>
+              <Plus size={16} /> {t("virtualAgents.create", "Create Virtual Agent")}
+            </button>
+          </>
         }
       />
 
@@ -91,7 +103,7 @@ export default function VirtualAgentsPage() {
           </div>
 
           <ul>
-            {rows.map((agent, i) => {
+            {shown.map((agent, i) => {
               const { Icon, label, tile } = categoryView(agent.category);
               return (
                 <li key={agent.id} style={COLUMNS_STYLE} className={`${COLUMNS} border-t border-ink/5 bg-white/60 px-2 py-3 transition-colors hover:bg-white/90`}>
@@ -154,6 +166,9 @@ export default function VirtualAgentsPage() {
               );
             })}
           </ul>
+          {shown.length === 0 && (
+            <p className="px-4 py-14 text-center text-sm text-ink-muted">{t("virtualAgents.emptyFilter", "No virtual agents in this category.")}</p>
+          )}
         </div>
       </div>
     </>
