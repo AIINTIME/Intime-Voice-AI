@@ -5,10 +5,13 @@ import { cn } from "@/lib/utils";
 
 export function SettingsTabs({
   tabs,
+  initialId,
 }: {
-  tabs: { label: string; content: ReactNode; icon?: ReactNode }[];
+  tabs: { id?: string; label: string; content: ReactNode; icon?: ReactNode }[];
+  /** The tab to open first (from a link such as /settings?tab=database-setup). Unknown or missing: the first tab. */
+  initialId?: string | null;
 }) {
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(() => Math.max(0, initialId ? tabs.findIndex((tab) => tab.id === initialId) : 0));
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const current = Math.min(active, tabs.length - 1);

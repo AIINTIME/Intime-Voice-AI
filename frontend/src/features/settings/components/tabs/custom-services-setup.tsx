@@ -5,7 +5,6 @@ import Image from "next/image";
 import {
   Check,
   CheckCircle2,
-  ChevronDown,
   CircleAlert,
   Cylinder,
   Eye,
@@ -23,6 +22,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
+import { FormSelect } from "@/components/ui/form-select";
 import { readSwitchConfirm, saveCustomStorage, testStorage, type CustomStorageInput, type ServiceCheck, type StorageSettings, type StorageSwitchConfirm } from "@/features/settings/api/storage";
 import { errorMessage } from "@/features/settings/api/users";
 import { StorageSwitchConfirmDialog } from "./storage-switch-confirm-dialog";
@@ -92,7 +92,7 @@ function ConfigurationField({
     required: !optional,
     "aria-invalid": Boolean(error),
     "aria-describedby": error ? `${id}-error` : undefined,
-    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onChange(name, event.target.value),
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => onChange(name, event.target.value),
   };
 
   return (
@@ -102,15 +102,21 @@ function ConfigurationField({
         {!optional && <span className={styles.required} aria-hidden="true"> *</span>}
       </label>
       <div className={cn(styles.inputShell, error && styles.invalid)}>
-        <Icon className={styles.fieldIcon} size={17} strokeWidth={1.8} aria-hidden="true" />
+        {name !== "region" && <Icon className={styles.fieldIcon} size={17} strokeWidth={1.8} aria-hidden="true" />}
         {name === "region" ? (
-          <>
-            <select {...inputProps} className={cn(styles.input, styles.select, !value && styles.placeholder)}>
-              <option value="" disabled>{placeholder}</option>
-              {REGIONS.map(([code, region]) => <option key={code} value={code}>{region} — {code}</option>)}
-            </select>
-            <ChevronDown className={styles.selectChevron} size={16} aria-hidden="true" />
-          </>
+          // The app's own dropdown, not the browser's: it can be styled. The icon sits inside it, so the list is as wide as the field.
+          <FormSelect
+            id={id}
+            value={value}
+            onChange={(next) => onChange(name, next)}
+            options={REGIONS.map(([code, region]) => ({ value: code, label: `${region} — ${code}` }))}
+            ariaLabel={label}
+            placeholder={placeholder}
+            disabled={disabled}
+            tone="graphite"
+            leading={<Icon className={styles.selectIcon} size={17} strokeWidth={1.8} aria-hidden="true" />}
+            className={cn(styles.input, styles.selectTrigger)}
+          />
         ) : (
           <input
             {...inputProps}

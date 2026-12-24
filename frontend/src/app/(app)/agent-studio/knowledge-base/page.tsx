@@ -4,12 +4,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  ArrowRight,
   Clock,
   Database,
   EllipsisVertical,
   FilePlus2,
   FileText,
+  Info,
   Layers,
+  Lock,
   Plus,
   RotateCcw,
   Search,
@@ -38,6 +41,7 @@ import { RecycleBinIcon } from "@/components/ui/recycle-bin-icon";
 import { CollectionsEmptyArt } from "@/features/agent-studio/components/collections-empty-art";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
+import { useAuth } from "@/lib/auth/auth-context";
 import { NewCollectionModal } from "@/features/agent-studio/components/new-collection-modal";
 import { TestRetrievalModal } from "@/features/agent-studio/components/test-retrieval-modal";
 import { PageLoader, Spinner } from "@/components/ui/loader";
@@ -123,10 +127,13 @@ export default function KnowledgeBasePage() {
 
   // What the platform allows this organization (permission, largest file, most files in total). null until known; the server decides anyway.
   const [limits, setLimits] = useState<KnowledgeLimits | null>(null);
+  // True once the server has answered (or failed), so no notice is shown before the first layer is known.
+  const [limitsLoaded, setLimitsLoaded] = useState(false);
   const refreshLimits = useCallback(() => {
     getLimits()
       .then(setLimits)
-      .catch(() => setLimits(null));
+      .catch(() => setLimits(null))
+      .finally(() => setLimitsLoaded(true));
   }, []);
 
   const refresh = useCallback(() => {
@@ -147,6 +154,32 @@ export default function KnowledgeBasePage() {
 
   useEffect(refresh, [refresh]);
   useEffect(refreshTrash, [refreshTrash]);
+
+  // Has the company chosen where its files are stored? undefined: still asking; null: could not be read. Neither locks the page.
+  const [storageChosen, setStorageChosen] = useState<boolean | null | undefined>(undefined);
+  useEffect(() => {
+    let cancelled = false;
+    getStorageStatus()
+      .then((status) => {
+        if (!cancelled) setStorageChosen(status.chosen);
+      })
+      .catch(() => {
+        if (!cancelled) setStorageChosen(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  // The platform (Super Admin) decides per company whether it may use Settings > Database Setup. Without Database Setup at Edit, a company that has not chosen its storage has no way to configure it.
+  const { user } = useAuth();
+  const databaseSetupOff = user?.companyAccess !== undefined && user.companyAccess["settings.database_setup"] !== "edit";
+  // Three layers, checked in this order: (1) the Knowledge Base is activated for the company, (2) it may use Database Setup,
+  // (3) it has chosen its storage. The first two lock the page; the third only asks the Admin to finish the setup.
+  const notEnabled = limits?.enabled === false;
+  const needsStorage = storageChosen === false;
+  const setupUnavailable = needsStorage && databaseSetupOff;
+  const locked = notEnabled || setupUnavailable;
+  const { isAdmin } = useAccess();
 
   const filtered = useMemo(
     () => collections.filter((c) => !search || c.name.toLowerCase().includes(search.toLowerCase())),
@@ -219,24 +252,73 @@ export default function KnowledgeBasePage() {
 
   const showDetail = view === "active" && mobileDetail && activeId !== null;
 
+  // One notice for the whole page, for the first layer that is not met. `blocked`: only Hi & Hello can resolve it.
+  const notice = !limitsLoaded
+    ? null
+    : notEnabled
+      ? {
+          blocked: true,
+          canConfigure: false,
+          title: t("agentStudio.knowledgeBase.notice.inactiveTitle", "Knowledge Base is not activated"),
+          body: t("agentStudio.knowledgeBase.notice.inactiveBody", "Contact Hi & Hello to activate it for your organization."),
+        }
+      : setupUnavailable
+        ? {
+            blocked: true,
+            canConfigure: false,
+            title: t("agentStudio.knowledgeBase.notice.lockedTitle", "Database configuration is unavailable"),
+            body: t("agentStudio.knowledgeBase.notice.lockedBody", "Database Setup is not enabled for your organization. Contact Hi & Hello to enable it."),
+          }
+        : needsStorage
+          ? {
+              blocked: false,
+              canConfigure: isAdmin,
+              title: t("agentStudio.knowledgeBase.notice.setupTitle", "Database setup required"),
+              body: isAdmin
+                ? t("agentStudio.knowledgeBase.notice.setupBody", "Choose where your files are stored to start using the Knowledge Base.")
+                : t("agentStudio.knowledgeBase.notice.setupBodyUser", "Ask your organization's Admin to complete Database Setup in Settings."),
+            }
+          : null;
+
   return (
     <>
       <AgentStudioPageHeader
         title={t("agentStudio.header.knowledgeBase.title", "Knowledge Base")}
         subtitle={t("agentStudio.header.knowledgeBase.subtitle", "Manage collections and documents in one workspace.")}
       />
-      {limits && !limits.enabled ? (
-        <p role="status" className="mx-3 mt-3 shrink-0 rounded-[12px] border border-accent-violet-500/25 bg-accent-violet-500/[0.08] px-4 py-2.5 text-[13px] text-ink sm:mx-4">
-          {t("agentStudio.knowledgeBase.notEnabled", "The Knowledge Base is not enabled for your organization. Contact Hi & Hello to have it switched on.")}
-        </p>
-      ) : limits && limits.maxNumberOfFiles !== null ? (
+      {notice && (
+        <div
+          role="status"
+          className={cn(
+            "mx-3 mt-3 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 rounded-[14px] border border-l-4 bg-white px-4 py-3 shadow-[0_2px_10px_rgba(19,43,32,0.06)] sm:mx-4",
+            notice.blocked ? "border-[#e2e8f0] border-l-[#b45309]" : "border-[#e2e8f0] border-l-[#1d4ed8]"
+          )}
+        >
+          <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", notice.blocked ? "bg-[#fef3c7] text-[#b45309]" : "bg-[#dbeafe] text-[#1d4ed8]")}>
+            {notice.blocked ? <Lock size={17} aria-hidden="true" /> : <Info size={18} aria-hidden="true" />}
+          </span>
+          <div className="min-w-0 flex-1 basis-[240px]">
+            <p className="text-[13.5px] font-semibold text-[#0f172a]">{notice.title}</p>
+            <p className="mt-0.5 text-[13px] text-[#475569]">{notice.body}</p>
+          </div>
+          {notice.canConfigure && (
+            <Link
+              href="/settings?tab=database-setup"
+              className="flex h-10 shrink-0 items-center gap-2 rounded-[10px] bg-[#1d4ed8] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#1e40af] max-sm:w-full max-sm:justify-center"
+            >
+              {t("agentStudio.knowledgeBase.notice.configureAction", "Configure database")} <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          )}
+        </div>
+      )}
+      {!notEnabled && !needsStorage && limits && limits.maxNumberOfFiles !== null && (
         <p role="status" className="mx-3 mt-3 shrink-0 text-[12.5px] text-ink-muted sm:mx-4">
           {t("agentStudio.knowledgeBase.filesUsed", "{used} of {max} files used across all collections. Up to {mb} MB each.")
             .replace("{used}", String(limits.filesUsed))
             .replace("{max}", String(limits.maxNumberOfFiles))
             .replace("{mb}", String(limits.maxFileSizeMb))}
         </p>
-      ) : null}
+      )}
       {deleteError && (
         <p role="alert" className="mx-3 mt-3 shrink-0 rounded-[12px] sm:mx-4 border border-[#ef4444]/30 bg-[#fff1f1] px-4 py-2.5 text-[13px] text-status-danger-text">
           {deleteError}
@@ -248,7 +330,12 @@ export default function KnowledgeBasePage() {
         </p>
       )}
 
-      <div className="flex min-h-0 flex-1 gap-4 p-4 max-lg:flex-col max-lg:gap-3 max-sm:p-3">
+      {/* `inert`: while locked, nothing in either panel can be clicked, focused or typed into. */}
+      <div
+        inert={locked}
+        aria-disabled={locked}
+        className={cn("flex min-h-0 flex-1 gap-4 p-4 max-lg:flex-col max-lg:gap-3 max-sm:p-3", locked && "select-none opacity-50 grayscale")}
+      >
         {/* ---- collections ---- */}
         <aside
           className={cn(
@@ -517,6 +604,7 @@ export default function KnowledgeBasePage() {
                   key={activeId}
                   collectionId={activeId}
                   limits={limits}
+                  storageChosen={storageChosen}
                   onChanged={refresh}
                   onDelete={() => setDeleteTargetId(activeId)}
                 />
@@ -575,16 +663,18 @@ export default function KnowledgeBasePage() {
 function CollectionDetail({
   collectionId,
   limits,
+  storageChosen,
   onChanged,
   onDelete,
 }: {
   collectionId: string;
   limits: KnowledgeLimits | null;
+  storageChosen: boolean | null | undefined;
   onChanged: () => void;
   onDelete: () => void;
 }) {
   const t = useT();
-  const { canEdit: canEditSub, canEditItem, isAdmin } = useAccess();
+  const { canEdit: canEditSub, canEditItem } = useAccess();
   const canEdit = canEditSub(KNOWLEDGE_SUB);
   // Upload documents and Delete documents are two buttons the platform can lower to View for the company.
   const canUpload = canEditItem(KNOWLEDGE_SUB, ACTION_CAP.uploadDocuments);
@@ -596,21 +686,6 @@ function CollectionDetail({
   const [dragging, setDragging] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
-  // Has the organization chosen where its files are stored (Settings > Database Setup)? null: not known yet, and the server decides anyway.
-  const [storageChosen, setStorageChosen] = useState<boolean | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    getStorageStatus()
-      .then((status) => {
-        if (!cancelled) setStorageChosen(status.chosen);
-      })
-      .catch(() => {
-        if (!cancelled) setStorageChosen(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
   const mustChoose = storageChosen === false;
   // The platform's permission and limits (table sa_kb_details). The server enforces them; this only explains and saves a round trip.
   const notEnabled = limits?.enabled === false;
@@ -725,31 +800,14 @@ function CollectionDetail({
       </header>
 
       <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 max-md:p-3">
-        {canEdit && mustChoose && (
+        {canEdit && full && !notEnabled && (
           <div role="status" className="flex shrink-0 items-start gap-3 rounded-[14px] border border-accent-violet-500/25 bg-accent-violet-500/[0.08] px-4 py-3 text-[13.5px] text-ink">
             <Database size={18} className="mt-0.5 shrink-0 text-accent-violet-600" aria-hidden="true" />
             <p>
-              {t("agentStudio.knowledgeBase.detail.chooseStorage", "Choose where your files are stored before you upload documents.")}{" "}
-              {isAdmin ? (
-                <Link href="/settings" className="font-semibold text-accent-violet-600 underline">
-                  {t("agentStudio.knowledgeBase.detail.chooseStorageLink", "Open Settings > Database Setup")}
-                </Link>
-              ) : (
-                t("agentStudio.knowledgeBase.detail.chooseStorageAsk", "Ask your organization's Admin to choose it in Settings > Database Setup.")
+              {t("agentStudio.knowledgeBase.limitReached", "Your organization has reached its limit of {max} files across all collections. Delete a file, or ask Hi & Hello to raise the limit.").replace(
+                "{max}",
+                String(limits?.maxNumberOfFiles ?? "")
               )}
-            </p>
-          </div>
-        )}
-        {canEdit && (notEnabled || full) && (
-          <div role="status" className="flex shrink-0 items-start gap-3 rounded-[14px] border border-accent-violet-500/25 bg-accent-violet-500/[0.08] px-4 py-3 text-[13.5px] text-ink">
-            <Database size={18} className="mt-0.5 shrink-0 text-accent-violet-600" aria-hidden="true" />
-            <p>
-              {notEnabled
-                ? t("agentStudio.knowledgeBase.notEnabled", "The Knowledge Base is not enabled for your organization. Contact Hi & Hello to have it switched on.")
-                : t("agentStudio.knowledgeBase.limitReached", "Your organization has reached its limit of {max} files across all collections. Delete a file, or ask Hi & Hello to raise the limit.").replace(
-                    "{max}",
-                    String(limits?.maxNumberOfFiles ?? "")
-                  )}
             </p>
           </div>
         )}

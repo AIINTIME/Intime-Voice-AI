@@ -10,7 +10,7 @@
 .panels {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
+  align-items: stretch;
   gap: 14px;
   container-type: inline-size;
 }
@@ -189,22 +189,15 @@
   opacity: 0.7;
 }
 
-.select {
-  appearance: none;
-  padding-right: 34px;
+.selectTrigger {
+  padding-left: 0;
   cursor: pointer;
 }
 
-.select option {
-  background: #fff;
-  color: #253e43;
-}
-
-.selectChevron {
-  position: absolute;
-  right: 12px;
-  color: #416c64;
-  pointer-events: none;
+.selectIcon {
+  flex-shrink: 0;
+  margin-left: 12px;
+  color: #5b7077;
 }
 
 .visibilityButton {
