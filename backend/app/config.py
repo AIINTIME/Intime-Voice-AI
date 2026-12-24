@@ -18,7 +18,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # can't find the Call row in its own database, logs LIVEKIT_JOB_NO_AGENT, and the caller gets a
 # connected call with no voice at all. Read directly from os.environ (not Settings) for the same
 # reason this stayed a plain constant: no heavy pydantic/livekit-agents coupling required.
-LIVEKIT_AGENT_NAME = f"{os.environ.get('NAME_PREFIX', '')}omnibound-agent"
+LIVEKIT_AGENT_NAME = f"{os.environ.get('NAME_PREFIX', '')}omnibound-agent-v2"
 
 
 class Settings(BaseSettings):
