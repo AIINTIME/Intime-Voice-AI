@@ -2,11 +2,15 @@ import uuid
 from datetime import datetime
 from typing import Any
 
+from pydantic import Field
+
 from app.schemas.base import CamelModel
 
 
 class PublishVersionRequest(CamelModel):
-    notes: str | None = None
+    notes: str | None = Field(default=None, max_length=300)  # older, longer notes still read back: only new ones are limited
+    # At the version limit: the oldest version number(s) the person confirmed may be permanently deleted to make room.
+    replace_versions: list[int] | None = None
 
 
 class AgentVersionSummary(CamelModel):

@@ -428,6 +428,22 @@ function comparable(value: unknown): string {
   return JSON.stringify(value);
 }
 
+const toCamel = (key: string) => key.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+
+/** The agent as a published version holds it: the stored snapshot (snake_case keys) laid over the current record, for display. */
+export function applySnapshot(base: AgentRecord, snapshot: Record<string, unknown>): AgentRecord {
+  const out: Record<string, unknown> = { ...base };
+  for (const key of WRITABLE_AGENT_KEYS) {
+    const snakeKey = toSnake(key);
+    if (snakeKey in snapshot) out[key] = snapshot[snakeKey];
+  }
+  // Call transfers are the one nested list a snapshot stores in snake_case.
+  if (Array.isArray(out.callTransfers)) {
+    out.callTransfers = out.callTransfers.map((item: Record<string, unknown>) => Object.fromEntries(Object.entries(item).map(([k, v]) => [toCamel(k), v])));
+  }
+  return out as unknown as AgentRecord;
+}
+
 /** True when the draft differs from a published version's stored snapshot (the snapshot uses snake_case keys, the draft camelCase).
  *  Only the fields the builder can write are compared. When in doubt it answers true, so a real change is never mistaken for "no change". */
 export function differsFromSnapshot(draft: AgentRecord, snapshot: Record<string, unknown>): boolean {
@@ -654,10 +670,11 @@ export function getAgentVersion(agentId: string, versionNumber: number) {
   return apiRequest<AgentVersionDetail>(`/api/agents/${agentId}/versions/${versionNumber}`);
 }
 
-export function publishAgentVersion(agentId: string, notes: string | null) {
+/** `replaceVersions`: the oldest version(s) confirmed for permanent deletion when the agent is at its version limit. */
+export function publishAgentVersion(agentId: string, notes: string | null, replaceVersions?: number[]) {
   return apiRequest<AgentVersionSummary>(`/api/agents/${agentId}/versions`, {
     method: "POST",
-    body: JSON.stringify({ notes }),
+    body: JSON.stringify({ notes, replaceVersions }),
   });
 }
 

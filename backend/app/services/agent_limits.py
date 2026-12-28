@@ -89,6 +89,13 @@ def version_limit_reached(limits: AgentLimits) -> dict:
     }
 
 
+def version_list_changed() -> dict:
+    return {
+        "code": "version_list_changed",
+        "message": "The version list changed since you confirmed, so nothing was deleted or published. Press Publish again.",
+    }
+
+
 def lock_company(db: Session, tenant_id: uuid.UUID) -> None:
     """Two requests at the same moment must not both pass the count: one waits for the other's commit. PostgreSQL only (the lock lasts
     to the end of the transaction); the SQLite of the unit tests has one writer at a time anyway."""

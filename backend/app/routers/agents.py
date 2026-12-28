@@ -506,15 +506,30 @@ def publish_version(agent_id: uuid.UUID, payload: PublishVersionRequest, db: Ses
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found")
 
+    # At the limit the oldest version(s) make room (first in, first out), but only the ones the person confirmed. The delete and the
+    # publish are one transaction, so a failed publish deletes nothing. The oldest may be the live one: the new version replaces it.
+    replaced = []
     limits = agent_limits.get_limits(db, ctx.tenant_id)
     if limits.enforced:
         agent_limits.lock_company(db, ctx.tenant_id)
-        if agent_limits.count_versions(db, agent.id) >= limits.max_versions_per_agent:
-            raise HTTPException(status_code=409, detail=agent_limits.version_limit_reached(limits))
+        oldest_first = agent_versions.list_versions(db, agent.id)[::-1]
+        excess = len(oldest_first) - limits.max_versions_per_agent + 1
+        if excess > 0:
+            if not payload.replace_versions:
+                raise HTTPException(status_code=409, detail=agent_limits.version_limit_reached(limits))
+            replaced = oldest_first[:excess]
+            if sorted(payload.replace_versions) != [v.version_number for v in replaced]:
+                raise HTTPException(status_code=409, detail=agent_limits.version_list_changed())
 
     status_before = agent.status
     version = agent_versions.publish_version(db, agent, payload.notes)
     agent.status = "active"
+    for old in replaced:
+        db.delete(old)
+        audit.record(
+            db, "agent.version_deleted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=agent.id,
+            details={"name": agent.name, "version": old.version_number, "replacedBy": version.version_number},
+        )
     audit.record(
         db, "agent.published", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=agent.id,
         details={"name": agent.name, "version": version.version_number, "notes": payload.notes, "statusBefore": status_before},
@@ -550,7 +565,7 @@ def delete_version(agent_id: uuid.UUID, version_number: int, db: Session = Depen
 @router.post("/{agent_id}/versions/{version_number}/revert", response_model=AgentOut, dependencies=_STUDIO)
 def revert_to_version(agent_id: uuid.UUID, version_number: int, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
     """Restores a past version's config onto the live draft row and makes it the published
-    version again — both the builder and real calls go back to exactly that state."""
+    version again — both the builder and real calls go back to exactly that state, and the agent is Active."""
     require_item_edit(ctx, ACTION_REVERT)
     # A revert rewrites every tab from the old version, so it cannot run while any tab is View only.
     capped_tabs = [t for t in TAB_KEYS if ctx.is_view_only(t)]
@@ -564,6 +579,10 @@ def revert_to_version(agent_id: uuid.UUID, version_number: int, db: Session = De
     if not version:
         raise HTTPException(status_code=404, detail="Version not found")
 
+    # A live version means Active. Not when Publish and Unpublish is View only: that lock covers the status too.
+    if agent.status != "active" and not ctx.is_view_only(ACTION_PUBLISH):
+        audit.record(db, "agent.status_changed", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=agent.id, details={"name": agent.name, "from": agent.status, "to": "active"})
+        agent.status = "active"
     audit.record(db, "agent.reverted", user=ctx.user, tenant_id=ctx.tenant_id, entity_type="agent", entity_id=agent.id, details={"name": agent.name, "version": version_number})
     db.commit()
     db.refresh(agent)

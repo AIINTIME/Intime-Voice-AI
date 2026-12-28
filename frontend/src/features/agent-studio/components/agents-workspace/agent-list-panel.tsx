@@ -4,12 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { EllipsisVertical, PhoneIncoming, PhoneOutgoing, Plus, Search, Trash2 } from "lucide-react";
-import { AgentStatusPill } from "@/features/agent-studio/components/badges";
+import { StatusPill } from "@/components/ui/status-pill";
 import { useAgents } from "@/features/agent-studio/components/agents-workspace/agents-context";
-import { deleteAgent as deleteAgentApi, getAgentLimits, updateAgentStatus, type AgentLimits, type AgentRecord, type AgentStatus } from "@/features/agent-studio/api/agents";
+import { deleteAgent as deleteAgentApi, getAgentLimits, type AgentLimits, type AgentRecord, type AgentStatus } from "@/features/agent-studio/api/agents";
 import { AgentRecycleBin } from "@/features/agent-studio/components/agents-workspace/agent-recycle-bin";
-import { findCategory, tintStyles } from "@mock/agent-studio/categories";
-import { clients } from "@mock/calls/calls";
+import { agentCategories, findCategory, tintStyles } from "@mock/agent-studio/categories";
+import { FormSelect } from "@/components/ui/form-select";
 import { useT } from "@/lib/i18n/language-provider";
 import { cn } from "@/lib/utils";
 import { PageLoader } from "@/components/ui/loader";
@@ -20,13 +20,24 @@ import { RecycleBinNotice } from "@/features/settings/components/recycle-bin/rec
 
 type StatusFilter = "all" | AgentStatus;
 
-const STATUS_LABELS: Record<AgentStatus, string> = { draft: "Draft", active: "Active", paused: "Inactive" };
 
-function RowMenu({ agent, onStatus, onDelete }: { agent: AgentRecord; onStatus: (s: AgentStatus) => void; onDelete: () => void }) {
+/** The bin, drawn here so that its lid can swing open while the button is hovered or has keyboard focus. */
+function BinIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="overflow-visible" aria-hidden="true">
+      <g className="origin-[3px_6px] transition-transform duration-300 ease-out group-hover:-rotate-[28deg] group-focus-visible:-rotate-[28deg] motion-reduce:transition-none">
+        <path d="M3 6h18" />
+        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+      </g>
+      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+      <path d="M10 11v6M14 11v6" />
+    </svg>
+  );
+}
+
+function RowMenu({ agent, onDelete }: { agent: AgentRecord; onDelete: () => void }) {
   const t = useT();
-  // The platform can lower Publish and Unpublish to View for the company: the status entries go, Delete stays.
   const { canEditItem } = useAccess();
-  const canSetStatus = canEditItem(AGENTS_SUB, ACTION_CAP.publish);
   const canDelete = canEditItem(AGENTS_SUB, ACTION_CAP.deleteAgent);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -65,23 +76,6 @@ function RowMenu({ agent, onStatus, onDelete }: { agent: AgentRecord; onStatus: 
           role="menu"
           className="absolute right-0 top-full z-30 mt-1.5 min-w-[170px] rounded-[14px] border border-white bg-white/90 p-1.5 shadow-glass-lg backdrop-blur-2xl"
         >
-          {canSetStatus && (Object.keys(STATUS_LABELS) as AgentStatus[])
-            .filter((s) => s !== agent.status)
-            .map((s) => (
-              <li key={s} role="none">
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={itemCls}
-                  onClick={() => {
-                    setOpen(false);
-                    onStatus(s);
-                  }}
-                >
-                  {t("agentStudio.agents.list.setStatus", "Set as")} {t(`agentStudio.agents.list.statusLabel.${s}`, STATUS_LABELS[s])}
-                </button>
-              </li>
-            ))}
           <li role="none">
             <button
               type="button"
@@ -110,9 +104,9 @@ export function AgentListPanel({ hiddenOnPhone = false }: { hiddenOnPhone?: bool
   const t = useT();
   const router = useRouter();
   const pathname = usePathname();
-  const { agents, loading, error, refresh, patchAgent, removeAgent, listCollapsed: collapsed } = useAgents();
+  const { agents, loading, error, refresh, removeAgent, listCollapsed: collapsed } = useAgents();
   const [filter, setFilter] = useState<StatusFilter>("all");
-  const [client, setClient] = useState("all");
+  const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
   const [showBin, setShowBin] = useState(false);
   const [limits, setLimits] = useState<AgentLimits | null>(null);
@@ -142,9 +136,18 @@ export function AgentListPanel({ hiddenOnPhone = false }: { hiddenOnPhone?: bool
     return c;
   }, [agents]);
 
+  // The preset categories, then any a person typed under "Other" on one of these agents.
+  const categoryOptions = [
+    { value: "all", label: t("agentStudio.agents.list.allCategories", "All Categories") },
+    ...agentCategories.map((c) => ({ value: c.label, label: c.label, icon: <c.icon size={14} /> })),
+    ...[...new Set(agents.map((a) => a.industry?.trim()).filter((name): name is string => Boolean(name) && !findCategory(name as string)))]
+      .sort()
+      .map((name) => ({ value: name, label: name })),
+  ];
+
   const visible = agents.filter((a) => {
     if (filter !== "all" && a.status !== filter) return false;
-    if (client !== "all" && a.client !== client) return false;
+    if (category !== "all" && a.industry?.trim().toLowerCase() !== category.toLowerCase()) return false;
     const q = query.trim().toLowerCase();
     return !q || a.name.toLowerCase().includes(q) || (a.client ?? "").toLowerCase().includes(q) || (a.industry ?? "").toLowerCase().includes(q);
   });
@@ -155,11 +158,6 @@ export function AgentListPanel({ hiddenOnPhone = false }: { hiddenOnPhone?: bool
     { key: "draft", label: t("agentStudio.agents.list.status.draft", "Draft") },
     { key: "paused", label: t("agentStudio.agents.list.statusLabel.paused", "Inactive") },
   ];
-
-  const changeStatus = (agent: AgentRecord, status: AgentStatus) => {
-    patchAgent(agent.id, { status });
-    updateAgentStatus(agent.id, status).catch(() => refresh());
-  };
 
   const remove = (agent: AgentRecord) => {
     setDeleteTarget(null);
@@ -186,7 +184,7 @@ export function AgentListPanel({ hiddenOnPhone = false }: { hiddenOnPhone?: bool
       {/* Fixed width, so the contents slide out of view instead of re-wrapping while the panel narrows. */}
       <div className="flex min-h-0 w-full flex-1 flex-col gap-3 md:w-[270px] lg:w-[318px]">
         <div className="flex items-center justify-between gap-2 px-1">
-          <div className="min-w-0">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
             <h2 className="text-[17px] font-bold tracking-[-0.015em] text-ink">
               {showBin ? t("agentStudio.agents.bin.title", "Recycle bin") : t("agentStudio.agents.list.panelTitle", "All Agents")}
             </h2>
@@ -203,11 +201,11 @@ export function AgentListPanel({ hiddenOnPhone = false }: { hiddenOnPhone?: bool
             aria-label={t("agentStudio.agents.bin.title", "Recycle bin")}
             title={t("agentStudio.agents.bin.title", "Recycle bin")}
             className={cn(
-              "ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border transition-colors max-md:h-11 max-md:w-11",
-              showBin ? "border-accent-violet-500 bg-accent-violet-500/10 text-accent-violet-600" : "border-accent-violet-500/25 bg-white/60 text-[#345746] hover:border-accent-violet-500"
+              "group ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] border text-[#dc2626] transition-colors max-md:h-11 max-md:w-11",
+              showBin ? "border-[#dc2626] bg-[#dc2626]/10" : "border-[#dc2626]/60 bg-white/60 hover:border-[#dc2626] hover:bg-[#dc2626]/5"
             )}
           >
-            <Trash2 size={16} />
+            <BinIcon />
           </button>
           <ItemGate sub={AGENTS_SUB} item={ACTION_CAP.newAgent}>
             <Link
@@ -237,14 +235,15 @@ export function AgentListPanel({ hiddenOnPhone = false }: { hiddenOnPhone?: bool
           />
         </label>
 
-        <div className="flex flex-nowrap gap-[5px] max-md:flex-wrap max-md:gap-2">
+        <div className="flex flex-nowrap justify-between gap-[5px] max-md:flex-wrap max-md:gap-2">
           {filters.map((f) => (
             <button
               key={f.key}
               type="button"
               onClick={() => setFilter(f.key)}
               className={cn(
-                "flex-none whitespace-nowrap rounded-full border px-[9px] py-[5px] text-xs transition-all duration-200 hover:-translate-y-px max-md:min-h-10 max-md:px-3.5",
+                // The font would draw "(1)" as a small circled digit; ligatures off keeps it the same size as "(0)".
+                "[font-feature-settings:'liga'_0,'calt'_0] [font-variant-ligatures:none] flex-none whitespace-nowrap rounded-full border px-[9px] py-[5px] text-xs transition-all duration-200 hover:-translate-y-px max-md:min-h-10 max-md:px-3.5",
                 filter === f.key
                   ? "border-accent-violet-500 bg-accent-violet-500/10 font-semibold text-accent-violet-600 shadow-[0_4px_12px_rgba(41,123,85,0.16)]"
                   : "border-accent-violet-500/25 bg-white/60 text-[#345746] hover:border-accent-violet-500"
@@ -255,24 +254,14 @@ export function AgentListPanel({ hiddenOnPhone = false }: { hiddenOnPhone?: bool
           ))}
         </div>
 
-        <div className="relative">
-          <select
-            value={client}
-            onChange={(e) => setClient(e.target.value)}
-            aria-label={t("agentStudio.agents.list.allClients", "All Clients")}
-            className="glass-pill h-9 w-full appearance-none rounded-xl px-3 pr-8 text-xs font-medium text-[#345746] outline-none max-md:h-11"
-          >
-            <option value="all">{t("agentStudio.agents.list.allClients", "All Clients")}</option>
-            {clients.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-          <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </div>
+        <FormSelect
+          value={category}
+          onChange={setCategory}
+          options={categoryOptions}
+          ariaLabel={t("agentStudio.agents.list.allCategories", "All Categories")}
+          maxPanelHeight={280}
+          className="glass-pill h-9 shrink-0 rounded-xl px-3 text-xs font-medium text-[#345746] max-md:h-11"
+        />
 
         <ul className="scrollbar-thin -mx-1.5 min-h-0 flex-1 list-none overflow-y-auto px-1.5">
           {loading && (
@@ -327,9 +316,14 @@ export function AgentListPanel({ hiddenOnPhone = false }: { hiddenOnPhone?: bool
                       </small>
                     </span>
                   </Link>
-                  <AgentStatusPill status={a.status} />
+                  {/* Only whether calls reach this agent, and with which version. Unsaved edits do not change it. */}
+                  <StatusPill status={a.status === "active" ? "success" : "neutral"}>
+                    {a.status === "active"
+                      ? `${t("agentStudio.builder.liveBadge", "LIVE")}${a.currentPublishedVersion ? ` v${a.liveVersion}` : ""}`
+                      : t("agentStudio.agents.list.notLive", "Not live")}
+                  </StatusPill>
                   <EditOnly sub="agent_studio.agents">
-                    <RowMenu agent={a} onStatus={(s) => changeStatus(a, s)} onDelete={() => setDeleteTarget(a)} />
+                    <RowMenu agent={a} onDelete={() => setDeleteTarget(a)} />
                   </EditOnly>
                 </div>
               </li>
