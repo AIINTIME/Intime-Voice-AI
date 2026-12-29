@@ -288,7 +288,7 @@ def test_the_migration_adds_and_validates_each_constraint_and_downgrade_drops_th
     assert [c.args[0] for c in fake_op.drop_constraint.call_args_list] == [f"ck_support_tickets_{c}" for c in ("category", "priority", "status")]
 
 
-def test_there_is_one_alembic_head_and_it_is_the_new_revision():
+def test_migration_chain_has_one_head_and_no_missing_revisions():
     import re
     from pathlib import Path
     versions = Path(__file__).resolve().parents[1] / "alembic" / "versions"
@@ -298,13 +298,8 @@ def test_there_is_one_alembic_head_and_it_is_the_new_revision():
         revs.add(re.search(r"^revision[^=]*=\s*[\"'](\w+)", body, re.M).group(1))
         downs.update(re.findall(r"[\"'](\w+)[\"']", re.search(r"^down_revision[^=]*=\s*(.+)", body, re.M).group(1)))
     assert downs <= revs, f"a migration points at a revision that has no file: {sorted(downs - revs)}"  # the chain must have no gap
-    # y9f5b1d3e847 was the tip when this test was written; later migrations (knowledge_bases recycle bin,
-    # leads/follow-up, tools soft delete, consents retention, the application audit log, the storage choice, agent delete keeps history,
-    # agent config limits, recycle_bin_settings, a deleted contact keeping its history, phone_numbers.deleted_at) have since
-    # extended the chain onto h8c4e0f2d691, then the Super Admin's data retention tables and test_admin role, the calls retention
-    # index (k5a9c1e3b748), the Super Admin's telephony provider credentials (n2b6d4f8a913), and now the purchase details on
-    # phone_numbers (o3c7e5a9f024), then phone_numbers.provider_id (p4d8f6b2a135), then the Super Admin's per-tenant concurrent calls (q5e9a7c3b246).
-    assert revs - downs == {"t8b2d0f6a579"}  # drops the five Enhancements columns, on s7a1c9e5d468
+    assert "y9f5b1d3e847" in revs  # support ticket constraints
+    assert len(revs - downs) == 1
 
 
 # ---- tenant-tree attachment layout: <prefix>/<tenant_id>/images|files/HH-0004_image1.jpeg ----------------------------------
