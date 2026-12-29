@@ -18,7 +18,7 @@ import { BuyNumbersDialog } from "@/features/telephony/components/buy-numbers-di
 import { MappingTable } from "@/features/telephony/components/mapping-table";
 import { PhoneNumberRecycleBin } from "@/features/telephony/components/phone-number-recycle-bin";
 import { RoutingRuleModal } from "@/features/telephony/components/routing-rule-modal";
-import { RecycleBinNotice } from "@/features/settings/components/recycle-bin/recycle-bin-notice";
+import { RecycleBinNotice, usePreloadRecycleBinNotice } from "@/features/settings/components/recycle-bin/recycle-bin-notice";
 import {
   DialogFooter,
   FlagTile,
@@ -40,6 +40,7 @@ import { EditOnly, useAccess } from "@/lib/auth/use-access";
 type StatusFilter = "all" | "enabled" | "disabled";
 
 export default function PhoneNumbersPage() {
+  usePreloadRecycleBinNotice();
   const t = useT();
   const { canView, canEdit } = useAccess();
   const canViewMapping = canView("telephony.agent_mapping");

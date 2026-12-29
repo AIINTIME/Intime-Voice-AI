@@ -14,7 +14,7 @@ import { TighteningWrench } from "@/components/ui/tightening-wrench";
 import { EditOnly, ItemGate } from "@/lib/auth/use-access";
 import { ACTION_CAP, TOOLS_SUB } from "@/features/agent-studio/components/agent-builder/tab-caps";
 import { DialogFooter, GlassDialog } from "@/features/telephony/components/telephony-ui";
-import { RecycleBinNotice } from "@/features/settings/components/recycle-bin/recycle-bin-notice";
+import { RecycleBinNotice, usePreloadRecycleBinNotice } from "@/features/settings/components/recycle-bin/recycle-bin-notice";
 
 const SWITCH_OUT_MS = 200;
 
@@ -23,6 +23,7 @@ function fmtDate(iso: string) {
 }
 
 export default function ToolsPage() {
+  usePreloadRecycleBinNotice();
   const t = useT();
   const [tools, setTools] = useState<ToolRecord[]>([]);
   const [loading, setLoading] = useState(true);

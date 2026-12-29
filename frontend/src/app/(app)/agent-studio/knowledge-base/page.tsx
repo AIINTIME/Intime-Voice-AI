@@ -48,7 +48,7 @@ import { PageLoader, Spinner } from "@/components/ui/loader";
 import { ItemGate, VIEW_ONLY_TIP, useAccess } from "@/lib/auth/use-access";
 import { ACTION_CAP, KNOWLEDGE_SUB } from "@/features/agent-studio/components/agent-builder/tab-caps";
 import { DialogFooter, GlassDialog } from "@/features/telephony/components/telephony-ui";
-import { RecycleBinNotice } from "@/features/settings/components/recycle-bin/recycle-bin-notice";
+import { RecycleBinNotice, usePreloadRecycleBinNotice } from "@/features/settings/components/recycle-bin/recycle-bin-notice";
 
 /** The file types the server reads (backend app/services/text_extraction.py). Keep the two lists in step. */
 const ACCEPTED_FILE_TYPES = ".pdf,.docx,.txt,.md,.markdown,.html,.htm,.json,.csv,.xlsx,.xls,.pptx";
@@ -101,6 +101,7 @@ function RowMenu({ label, deleteLabel, onDelete }: { label: string; deleteLabel:
 }
 
 export default function KnowledgeBasePage() {
+  usePreloadRecycleBinNotice();
   const t = useT();
   const [collections, setCollections] = useState<KnowledgeCollectionRecord[]>([]);
   const [loading, setLoading] = useState(true);
