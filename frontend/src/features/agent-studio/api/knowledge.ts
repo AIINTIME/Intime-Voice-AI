@@ -34,6 +34,11 @@ export interface RetrievedChunk {
   text: string;
   source: string;
   score: number;
+  fields?: Record<string, unknown> | null;
+  path?: string | null;
+  sheet?: string | null;
+  rowNumber?: number | null;
+  parent?: Record<string, unknown> | null;
 }
 
 export function listCollections(client?: string, opts?: { trash?: boolean }) {
@@ -127,4 +132,20 @@ export function retrieveChunks(collectionId: string, query: string, topK = 5) {
     method: "POST",
     body: JSON.stringify({ query, topK }),
   });
+}
+
+export function retrieveStructured(collectionId: string, input: {
+  mode: "structured" | "combined";
+  filters: Record<string, unknown>;
+  query?: string;
+  topK?: number;
+}) {
+  return apiRequest<{ results: RetrievedChunk[] }>(`/api/kb/collections/${collectionId}/retrieve`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function getKnowledgeSchema(collectionId: string) {
+  return apiRequest<{ fields: string[] }>(`/api/kb/collections/${collectionId}/schema`);
 }

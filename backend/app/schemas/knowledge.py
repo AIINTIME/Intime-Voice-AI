@@ -50,8 +50,10 @@ class CollectionDetailOut(CollectionOut):
 
 
 class RetrievalRequest(CamelModel):
-    query: str
+    query: str = ""
     top_k: int = 5
+    mode: Literal["semantic", "structured", "combined"] = "semantic"
+    filters: dict | None = None
 
 
 class RetrievedChunkOut(CamelModel):
@@ -62,6 +64,11 @@ class RetrievedChunkOut(CamelModel):
     text: str
     source: str
     score: float
+    fields: dict | None = None
+    path: str | None = None
+    sheet: str | None = None
+    row_number: int | None = None
+    parent: dict | None = None
 
 
 class RetrievalResponse(CamelModel):

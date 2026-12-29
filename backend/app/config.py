@@ -372,6 +372,7 @@ class Settings(BaseSettings):
     tenant_storage_cache_seconds: int = 60
     # Largest Knowledge Base file accepted, in MB. Keep it at or below nginx's client_max_body_size for /api/.
     kb_max_upload_mb: int = 20
+    kb_structured_enabled: bool = False  # enable only after the additive kb_structured_records migration
 
     # --- Blended model routing (app/livekit/model_router.py) ---
     # Per agent (agents.llm_routing_mode column, set by engineering; there is no screen for it): off | shadow | on. Shadow only LOGS the tier each caller turn would

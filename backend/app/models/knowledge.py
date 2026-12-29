@@ -2,8 +2,8 @@ import time
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, func, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Index, Integer, String, Text, func, text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -61,6 +61,31 @@ class KnowledgeDocument(TenantMixin, Base):
     # No chunk relationship by design: chunks exist only in Pinecone, keyed by an id derived from
     # this document (see routers/knowledge.py::_chunk_id_prefix). The knowledge_chunks table that
     # used to mirror them was dropped once it no longer held content or embeddings.
+
+
+class StructuredKnowledgeRecord(TenantMixin, Base):
+    """Exact, typed counterpart of one structured Pinecone text record.
+
+    The id uses the same document#ordinal prefix as ordinary chunks. Cascading
+    from knowledge_documents covers every existing document/collection delete path.
+    """
+
+    __tablename__ = "kb_structured_records"
+    __table_args__ = (
+        Index("ix_kb_structured_tenant_collection", "tenant_id", "collection_id"),
+        Index("ix_kb_structured_values_gin", "values", postgresql_using="gin", postgresql_ops={"values": "jsonb_path_ops"}),
+    )
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("knowledge_documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    collection_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("knowledge_bases.id", ondelete="CASCADE"), nullable=False)
+    values: Mapped[dict] = mapped_column(JSON().with_variant(JSONB, "postgresql"), nullable=False)
+    parent_values: Mapped[dict | None] = mapped_column(JSON().with_variant(JSONB, "postgresql"), nullable=True)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(String, nullable=False)
+    path: Mapped[str] = mapped_column(String, nullable=False)
+    sheet: Mapped[str | None] = mapped_column(String, nullable=True)
+    row_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class AgentKnowledgeBase(TenantMixin, Base):
