@@ -9,6 +9,7 @@ import {
   Layers,
   Check,
   Plug,
+  RefreshCw,
   ShieldCheck,
   Settings,
   SlidersHorizontal,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/language-provider";
+import { useAccess } from "@/lib/auth/use-access";
 import { chooseManagedStorage, getStorageSettings, readSwitchConfirm, type StorageSettings, type StorageSwitchConfirm } from "@/features/settings/api/storage";
 import { errorMessage } from "@/features/settings/api/users";
 import { CustomServiceIllustration, ManagedServiceIllustration } from "./database-service-illustrations";
@@ -74,6 +76,7 @@ function UseBadge({ active, label, idleLabel }: { active: boolean; label: string
 
 export function DatabaseSetupTab() {
   const t = useT();
+  const { settingsViewOnly } = useAccess();
   const [choice, setChoice] = useState<Choice | null>(null);
   const [consent, setConsent] = useState(false);
   const [view, setView] = useState<SetupView>("choices");
@@ -150,6 +153,29 @@ export function DatabaseSetupTab() {
     setNextView(destination);
   };
 
+  // Shown in the card of the service in use, in place of its "Continue" button.
+  const inUseDetails = (items: { label: string; value: string }[], note?: string) => (
+    <div className="relative mt-auto overflow-hidden rounded-[12px] border border-[#e2e8f0] bg-white shadow-[0_2px_8px_rgba(15,23,42,0.05)]">
+      <p className="border-b border-[#e2e8f0] bg-[#f8fafc] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#475569]">
+        {t("settings.databaseSetup.activeConfiguration", "Active configuration")}
+      </p>
+      <dl className="divide-y divide-[#f1f5f9] px-4">
+        {items.map((item) => (
+          <div key={item.label} className="flex items-baseline justify-between gap-4 py-2.5">
+            <dt className="shrink-0 text-[12.5px] text-[#64748b]">{item.label}</dt>
+            <dd className="min-w-0 break-all text-right text-[12.5px] font-semibold text-[#0f172a]">{item.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {note ? (
+        <p className="flex items-start gap-2 border-t border-[#e2e8f0] bg-[#f8fafc] px-4 py-2.5 text-[12px] text-[#475569]">
+          <Info size={14} className="mt-0.5 shrink-0 text-[#1d4ed8]" aria-hidden="true" />
+          {note}
+        </p>
+      ) : null}
+    </div>
+  );
+
   return (
     <div
       key={view}
@@ -194,29 +220,17 @@ export function DatabaseSetupTab() {
         </div>
       </div>
 
-      {enabled ? (
-        <div role="status" className="flex items-start gap-2 rounded-xl border border-white/60 bg-white/50 px-4 py-3 text-xs text-ink max-sm:text-[13px]">
-          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
-            {storage?.mode === "custom"
-              ? t("settings.databaseSetup.usingCustom", "Using your own services: S3 bucket {bucket} and Pinecone index {index}.")
-                  .replace("{bucket}", storage.s3Bucket ?? "")
-                  .replace("{index}", storage.pineconeIndexName ?? "")
-              : storage?.mode === "managed"
-                ? t("settings.databaseSetup.usingManaged", "Using Hi & Hello Managed Services. Accepted by {who} on {when}.")
-                    .replace("{who}", storage.consent?.acceptedByEmail ?? "an Admin")
-                    .replace("{when}", storage.consent?.acceptedAt ? new Date(storage.consent.acceptedAt).toLocaleString() : "")
-                : t("settings.databaseSetup.usingDefault", "No choice saved yet. Choose where your files are stored before you upload Knowledge Base documents.")}
-            {storage?.mode === "custom" && storage.hasDocuments ? (
-              <>
-                {" "}
-                {t(
-                  "settings.databaseSetup.hasDocuments",
-                  "Your Knowledge Base files are in your own services. To use different own services, switch to Hi & Hello Managed Services first."
-                )}
-              </>
-            ) : null}
+      {enabled && !storage?.mode && !settingsViewOnly ? (
+        <div role="status" className="flex shrink-0 items-center gap-4 rounded-[14px] border border-l-4 border-[#e2e8f0] border-l-[#1d4ed8] bg-white px-4 py-3 shadow-[0_2px_10px_rgba(19,43,32,0.06)]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#dbeafe] text-[#1d4ed8]">
+            <Info size={18} aria-hidden="true" />
           </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13.5px] font-semibold text-[#0f172a]">{t("settings.databaseSetup.pendingTitle", "Storage not configured")}</p>
+            <p className="mt-0.5 text-[13px] text-[#475569]">
+              {t("settings.databaseSetup.selectOption", "Select a storage option below to start uploading Knowledge Base documents.")}
+            </p>
+          </div>
         </div>
       ) : null}
 
@@ -230,7 +244,10 @@ export function DatabaseSetupTab() {
           onChange={setCustomConfiguration}
           enabled={enabled}
           saved={storage}
-          onSaved={setStorage}
+          onSaved={(settings) => {
+            setStorage(settings);
+            openView("choices"); // saved: back to service selection, where the card shows these details as in use
+          }}
         />
       ) : view === "managed" ? (
         <section className="flex flex-col gap-5 rounded-2xl border border-white/70 bg-white/70 p-4 shadow-neu-raised-sm sm:p-6" aria-labelledby="managed-consent-title">
@@ -353,18 +370,28 @@ export function DatabaseSetupTab() {
                   <Settings className="h-5 w-5" />
                 </Feature>
               </ul>
-              <button
-                type="button"
-                onClick={() => {
-                  setChoice("managed");
-                  openView("managed");
-                }}
-                aria-pressed={choice === "managed"}
-                className={cn(styles.button, choice === "managed" ? styles.buttonActive : styles.buttonIdle)}
-              >
-                {t("settings.integrationSetup.managedCta", "Continue with Managed Services")}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
+              {storage?.mode === "managed" ? (
+                inUseDetails([
+                  { label: t("settings.databaseSetup.field.acceptedBy", "Accepted by"), value: storage.consent?.acceptedByEmail ?? "an Admin" },
+                  {
+                    label: t("settings.databaseSetup.field.acceptedOn", "Accepted on"),
+                    value: storage.consent?.acceptedAt ? new Date(storage.consent.acceptedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "",
+                  },
+                ])
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChoice("managed");
+                    openView("managed");
+                  }}
+                  aria-pressed={choice === "managed"}
+                  className={cn(styles.button, choice === "managed" ? styles.buttonActive : styles.buttonIdle)}
+                >
+                  {t("settings.integrationSetup.managedCta", "Continue with Managed Services")}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
             </article>
 
             {/* Custom */}
@@ -408,44 +435,46 @@ export function DatabaseSetupTab() {
                   <SlidersHorizontal className="h-5 w-5" />
                 </Feature>
               </ul>
-              <button
-                type="button"
-                onClick={() => {
-                  setChoice("custom");
-                  openView("custom");
-                }}
-                aria-pressed={choice === "custom"}
-                className={cn(styles.button, choice === "custom" ? styles.buttonActive : styles.buttonIdle)}
-              >
-                {t("settings.integrationSetup.customCta", "Continue with Custom Services")}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
+              {storage?.mode === "custom" ? (
+                inUseDetails(
+                  [
+                    { label: t("settings.databaseSetup.field.bucket", "S3 bucket"), value: storage.s3Bucket ?? "" },
+                    { label: t("settings.databaseSetup.field.index", "Pinecone index"), value: storage.pineconeIndexName ?? "" },
+                  ],
+                  storage.hasDocuments
+                    ? t(
+                        "settings.databaseSetup.hasDocuments",
+                        "Your Knowledge Base files are in your own services. To use different own services, switch to Hi & Hello Managed Services first."
+                      )
+                    : undefined
+                )
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChoice("custom");
+                    openView("custom");
+                  }}
+                  aria-pressed={choice === "custom"}
+                  className={cn(styles.button, choice === "custom" ? styles.buttonActive : styles.buttonIdle)}
+                >
+                  {t("settings.integrationSetup.customCta", "Continue with Custom Services")}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
             </article>
           </div>
 
-          <div className="flex items-center gap-2 rounded-xl border border-white/60 bg-white/40 px-4 py-3 text-xs text-ink-muted">
-            <Info className="h-4 w-4 shrink-0" />
-            {t("settings.integrationSetup.note", "You can update these settings later from Integrations.")}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setChoice(null)}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/60 bg-white/60 px-4 py-2.5 text-sm font-medium text-ink shadow-neu-raised-sm max-sm:min-h-11"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              {t("common.back", "Back")}
-            </button>
-            <button
-              type="button"
-              disabled={!choice}
-              onClick={() => openView(choice === "custom" ? "custom" : "managed")}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-settings px-5 py-2.5 text-sm font-medium text-white shadow-neu-raised-sm transition-all duration-200 ease-soft disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-11"
-            >
-              {t("settings.integrationSetup.continue", "Continue to Integrations")}
-              <ArrowRight className="h-4 w-4" />
-            </button>
+          <div className="flex shrink-0 items-center gap-4 rounded-[14px] border border-[#e2e8f0] bg-white px-4 py-3.5 shadow-[0_4px_14px_rgba(21,128,61,0.08)]">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] bg-[#e8f7ef] text-[#1d7a52]">
+              <RefreshCw size={18} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[13.5px] font-semibold text-[#14422e]">{t("settings.integrationSetup.flexibleTitle", "Your configuration stays flexible")}</p>
+              <p className="mt-0.5 text-[12.5px] text-[#47685a]">
+                {t("settings.integrationSetup.flexibleNote", "You can change your database service later from this page, as your organization's needs evolve.")}
+              </p>
+            </div>
           </div>
         </>
       )}

@@ -378,6 +378,48 @@ def test_a_full_agent_cannot_publish_until_an_old_version_is_deleted(env):
     assert nums == [4, 3, 2]
 
 
+def _numbers(client, h, agent_id):
+    return [v["versionNumber"] for v in client.get(f"{A}/{agent_id}/versions", headers=h["admin"]).json()["versions"]]
+
+
+def _replace(client, h, agent_id, numbers):
+    return client.post(f"{A}/{agent_id}/versions", json={"replaceVersions": numbers}, headers=h["admin"])
+
+
+def test_a_confirmed_publish_at_the_limit_replaces_the_oldest_version(env):
+    client, h, maker = env
+    _limits(maker, versions=3)
+    aid = _new_agent(client, h)
+    for _ in range(3):
+        _publish(client, h, aid)
+    r = _replace(client, h, aid, [2])  # not the oldest: nothing happens
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "version_list_changed"
+    assert _numbers(client, h, aid) == [3, 2, 1]
+    r = _replace(client, h, aid, [1])
+    assert r.status_code == 201 and r.json()["versionNumber"] == 4 and r.json()["isLive"]
+    assert _numbers(client, h, aid) == [4, 3, 2]
+    assert "agent.version_deleted" in _audit_actions(maker)
+
+
+def test_the_oldest_version_is_replaced_even_when_it_is_live(env):
+    client, h, maker = env
+    _limits(maker, versions=1)
+    aid = _new_agent(client, h)
+    _publish(client, h, aid)
+    r = _replace(client, h, aid, [1])
+    assert r.status_code == 201 and r.json()["versionNumber"] == 2 and r.json()["isLive"]
+    assert _numbers(client, h, aid) == [2]
+
+
+def test_nothing_is_deleted_when_the_agent_is_under_the_limit(env):
+    client, h, maker = env
+    _limits(maker, versions=3)
+    aid = _new_agent(client, h)
+    _publish(client, h, aid)
+    assert _replace(client, h, aid, [1]).status_code == 201
+    assert _numbers(client, h, aid) == [2, 1]
+
+
 def test_the_live_version_cannot_be_deleted_and_a_missing_one_is_404(env):
     client, h, maker = env
     aid = _new_agent(client, h)

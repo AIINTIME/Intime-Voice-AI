@@ -6,6 +6,44 @@ import { Info } from "lucide-react";
 import { getRecycleBin, type RecycleBinKind } from "@/features/settings/api/recycle-bin";
 import { useT } from "@/lib/i18n/language-provider";
 
+// The last answer, kept so the notice is there the moment a delete dialog opens. It is read again each time
+// (the choice can be changed on the settings page); calls made while one is on the way share it.
+let cached: Awaited<ReturnType<typeof getRecycleBin>> | null = null;
+let pending: ReturnType<typeof getRecycleBin> | null = null;
+
+function load() {
+  pending ??= getRecycleBin()
+    .then((settings) => (cached = settings))
+    .finally(() => {
+      pending = null;
+    });
+  return pending;
+}
+
+/** Call from a page that has a delete dialog, so the setting is already read before the dialog is opened. */
+export function usePreloadRecycleBinNotice() {
+  useEffect(() => {
+    load().catch(() => undefined);
+  }, []);
+}
+
+/** Whether a deleted item of this kind goes to the Recycle Bin. null until the setting has been read. */
+export function useRecycleBinEnabled(kind: RecycleBinKind) {
+  const [settings, setSettings] = useState(cached);
+
+  useEffect(() => {
+    let cancelled = false;
+    load()
+      .then((next) => !cancelled && setSettings(next))
+      .catch(() => undefined); // advisory only: say nothing rather than block the delete
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return settings?.available ? settings[kind].enabled : null;
+}
+
 /**
  * Dropped into a delete-confirmation dialog for one of the five recyclable kinds (agent, telephony, tools, kb,
  * contact). Reads the company's current Recycle Bin choice for that kind and says, in one line, what this
@@ -14,20 +52,7 @@ import { useT } from "@/lib/i18n/language-provider";
  */
 export function RecycleBinNotice({ kind }: { kind: RecycleBinKind }) {
   const t = useT();
-  const [enabled, setEnabled] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    getRecycleBin()
-      .then((settings) => {
-        if (!cancelled && settings.available) setEnabled(settings[kind].enabled);
-      })
-      .catch(() => undefined); // advisory only: say nothing rather than block the delete
-    return () => {
-      cancelled = true;
-    };
-  }, [kind]);
-
+  const enabled = useRecycleBinEnabled(kind);
   if (enabled === null) return null;
 
   return (
