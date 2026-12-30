@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Ban,
   BarChart3,
@@ -115,9 +115,6 @@ type Company = "view" | "edit" | null | undefined;
 const ceiling = (level: Company): Choice => (level === undefined ? "edit" : level === null ? "none" : level);
 
 /** Is this choice above what the company has? ("No access" never is.) */
-/** True inside an AccessTree shown look-only: the level buttons are switched off, the page rows can still be opened. */
-const TreeReadOnly = createContext(false);
-
 function pastCompany(choice: Choice, company: Company): boolean {
   const rank = { none: 0, view: 1, edit: 2 } as const;
   return rank[choice] > rank[ceiling(company)];
@@ -141,7 +138,6 @@ function Segmented({
   /** The pill look with icons, used in the Manage Access panel. */
   rich?: boolean;
 }) {
-  const readOnly = useContext(TreeReadOnly);
   return (
     <div
       role="radiogroup"
@@ -162,7 +158,6 @@ function Segmented({
             type="button"
             role="radio"
             aria-checked={on}
-            disabled={readOnly}
             onClick={() => onChange(c.value)}
             className={cn(
               rich
@@ -345,7 +340,6 @@ export function AccessTree({
   rich,
   openPages,
   onTogglePage,
-  readOnly = false,
 }: {
   catalogue: AccessCatalogue | null;
   value: AccessMap;
@@ -353,12 +347,9 @@ export function AccessTree({
   rich?: boolean;
   openPages?: ReadonlySet<string>;
   onTogglePage?: (key: string) => void;
-  /** Look-only: the levels are shown and cannot be changed. */
-  readOnly?: boolean;
 }) {
   if (!catalogue) return <p className="text-xs text-ink-muted">Loading...</p>;
   return (
-    <TreeReadOnly.Provider value={readOnly}>
     <ul className={cn("flex max-h-[26rem] flex-col overflow-y-auto pr-1 scrollbar-thin [&>li]:shrink-0", rich ? "gap-1" : "divide-y divide-ink/5")}>
       {catalogue.pages
         .filter((p) => !p.adminOnly)
@@ -374,6 +365,5 @@ export function AccessTree({
           />
         ))}
     </ul>
-    </TreeReadOnly.Provider>
   );
 }

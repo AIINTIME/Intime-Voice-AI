@@ -5,7 +5,7 @@ from app.models.agent import Agent
 from app.models.agent_routing_rule import AgentRoutingRule
 from app.models.phone_number import PhoneNumber
 from app.models.tool import Tool
-from app.models.knowledge import KnowledgeBase, KnowledgeDocument, AgentKnowledgeBase
+from app.models.knowledge import KnowledgeBase, KnowledgeDocument, AgentKnowledgeBase, StructuredKnowledgeRecord
 from app.models.call import Call
 from app.models.call_usage import CallUsage, CallUsageItem
 from app.models.scheduled_call import ScheduledCall
@@ -61,6 +61,7 @@ __all__ = [
     "Agent",
     "KnowledgeBase",
     "KnowledgeDocument",
+    "StructuredKnowledgeRecord",
     "AgentKnowledgeBase",
     "Call",
     "CallUsage",

@@ -28,6 +28,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.database import SessionLocal
+from app.tenant_guard import bind_session
 from app.guard import events as guard_events, output_guard
 from app.guard import tools as guard_tools
 from app.guard.state import GuardState, effective_guard_mode
@@ -42,10 +44,11 @@ from app.livekit.llm_cache_stats import LlmCacheStats
 from app.models.agent import Agent as AgentModel
 from app.models.call import Call as CallModel
 from app.models.contact import Contact as ContactModel
+from app.models.knowledge import KnowledgeBase
 from app.models.tool import Tool as ToolModel
 from app.schemas.call_transfer import CallTransfer
 from app import kbcache
-from app.services import kb_retrieval, livekit_dispatch
+from app.services import kb_retrieval, livekit_dispatch, structured_retrieval
 from app.services.llm_resolver import LLMResolveError, resolve_llm
 from app.services.speech_resolver import SpeechResolveError, resolve_stt, resolve_tts
 from app.livekit.bridge import (
@@ -326,6 +329,15 @@ class OmniBoundAgent(agents.Agent):
         """self._kb_collection_ids, re-checked against the recycle bin first when
         settings.kb_mid_call_revalidation_enabled is on (off by default — see app/config.py), then searched."""
         collection_ids = self._kb_collection_ids
+        if settings.kb_structured_enabled and kb_retrieval.parse_structured_request(query) is not None:
+            # Structured JSON keeps its punctuation, types and operators. The
+            # semantic cache normalises those away, so bypass both cache tiers.
+            def exact_query():
+                with SessionLocal() as db:
+                    bind_session(db, tenant_id)
+                    return kb_retrieval.search_request(db, list(collection_ids), tenant_id, query)
+            rows = await asyncio.to_thread(exact_query)
+            return tuple(f"Structured record {i + 1}: {row['text']}" for i, row in enumerate(rows)) or ("No matching structured record.",)
         if settings.kb_mid_call_revalidation_enabled and collection_ids:
             collection_ids = await asyncio.to_thread(live_collection_ids, collection_ids, getattr(self, "_call_id", None))
             if len(collection_ids) != len(self._kb_collection_ids):
@@ -333,6 +345,11 @@ class OmniBoundAgent(agents.Agent):
                     "[agent=%s] LIVEKIT_KB_COLLECTION_RECYCLED active=%d was=%d",
                     getattr(self._agent_row, "id", "?"), len(collection_ids), len(self._kb_collection_ids),
                 )
+        identifier = kb_retrieval.identifier_candidate(query)
+        if identifier:
+            exact = await asyncio.to_thread(kb_retrieval.exact_identifier_context, identifier, collection_ids, tenant_id)
+            if exact:
+                return (exact,)
         if kbcache.active():
             return await kbcache.search_texts(
                 query=query,
@@ -368,6 +385,8 @@ class OmniBoundAgent(agents.Agent):
             if not (settings.kb_speculative_enabled and self._kb_collection_ids):
                 return
             text = getattr(ev, "transcript", "") or ""
+            if settings.kb_structured_enabled and (text.lstrip().startswith("{") or kb_retrieval.identifier_candidate(text)):
+                return  # Run exact lookups against the final transcript.
             norm = kb_gate.normalize(text)
             if norm == self._spec_norm and self._spec_task is not None:
                 return  # already searching for exactly this text
@@ -426,7 +445,11 @@ class OmniBoundAgent(agents.Agent):
         reused speculative one, so speculation can never make a turn slower than before."""
         loop = asyncio.get_running_loop()
         deadline = loop.time() + settings.kb_timeout_s
-        search = self._take_speculation(query) or self._kb_search_task(query)
+        if settings.kb_structured_enabled and (query.lstrip().startswith("{") or kb_retrieval.identifier_candidate(query)):
+            self._cancel_speculation()
+            search = self._kb_search_task(query)
+        else:
+            search = self._take_speculation(query) or self._kb_search_task(query)
         # H17 fillers: only when a span is really running and has already run past the minimum (700 ms), so the wait is evidence
         # that it is slow. The older delay still applies when it is longer. Off: exactly the old behaviour.
         controller = getattr(self, "dynamics", None)
@@ -1198,6 +1221,101 @@ def build_clock_tools() -> list[agents.llm.RawFunctionTool]:
     ]
 
 
+def build_kb_query_tools(collection_ids: list[uuid.UUID], tenant_id: uuid.UUID,
+                         used_names: set[str] | None = None, *,
+                         guard: GuardState | None = None) -> list[agents.llm.RawFunctionTool]:
+    """On-demand schema and exact lookup; no full dataset goes into the prompt."""
+    if not settings.kb_structured_enabled or not collection_ids:
+        return []
+    taken = set(used_names or ())
+    def unique(base: str) -> str:
+        name, number = base, 1
+        while name in taken:
+            number += 1
+            name = f"{base}_{number}"
+        taken.add(name)
+        return name
+    query_name = unique("query_knowledge_base")
+    schema_name = unique("get_knowledge_schema")
+    structured_lookup_generation = 0
+
+    def _lookup(request: str | dict) -> list[dict]:
+        with SessionLocal() as db:
+            bind_session(db, tenant_id)
+            active = list(db.scalars(select(KnowledgeBase.id).where(
+                KnowledgeBase.id.in_(collection_ids), KnowledgeBase.tenant_id == tenant_id,
+                KnowledgeBase.deleted_at.is_(None), KnowledgeBase.purged_at.is_(None),
+            )).all())
+            if not active:
+                logger.info("LIVEKIT_KB_TOOL_SKIPPED reason=no_active_collections")
+                return []
+            return kb_retrieval.search_request(db, active, tenant_id, request)
+
+    async def query(raw_arguments: dict[str, object]) -> str:
+        nonlocal structured_lookup_generation
+        logger.info("LIVEKIT_KB_TOOL_CALLED tool=%s", query_name)
+        raw = raw_arguments.get("request")
+        if not isinstance(raw, str) or not raw.strip():
+            logger.info("LIVEKIT_KB_TOOL_REJECTED reason=invalid_request_argument")
+            raise agents.llm.ToolError("Provide a plain question or a structured JSON request string.")
+        generation = None
+        try:
+            payload = kb_retrieval.parse_structured_request(raw)
+            if guard is not None and payload is not None:
+                structured_lookup_generation += 1
+                generation = structured_lookup_generation
+                guard.evidence.replace_structured_kb_fields(None)
+            results = await asyncio.to_thread(_lookup, payload if payload is not None else raw)
+        except (structured_retrieval.InvalidFilter, structured_retrieval.CombinedUnavailable) as exc:
+            logger.info("LIVEKIT_KB_TOOL_REJECTED reason=%s", type(exc).__name__)
+            raise agents.llm.ToolError(str(exc)) from exc
+        logger.info("LIVEKIT_KB_TOOL_RESULT matches=%d", len(results))
+        if guard is not None and (generation is None or generation == structured_lookup_generation):
+            record_fields = None
+            if (payload is not None and payload["mode"] == "structured"
+                    and payload.get("topK") != 1 and len(results) == 1):
+                record_fields = results[0].get("fields")
+            if isinstance(record_fields, dict):
+                guard.evidence.replace_structured_kb_fields(record_fields)
+            else:
+                guard.evidence.add_kb_chunks(row["text"] for row in results if row.get("text"))
+        return json.dumps({"results": results, "noMatch": not bool(results)}, ensure_ascii=False)
+
+    async def fields(raw_arguments: dict[str, object]) -> str:
+        prefix = raw_arguments.get("prefix")
+        if prefix is not None and not isinstance(prefix, str):
+            raise agents.llm.ToolError("prefix must be text.")
+        def load():
+            with SessionLocal() as db:
+                bind_session(db, tenant_id)
+                names = structured_retrieval.schema(db, collection_ids, tenant_id)
+                if prefix:
+                    names = [name for name in names if name.startswith(prefix)]
+                return names
+        names = await asyncio.to_thread(load)
+        return json.dumps({"fields": names[:30], "more": len(names) > 30}, ensure_ascii=False)
+
+    return [
+        agents.llm.function_tool(query, raw_schema={
+            "name": query_name,
+            "description": (
+                "Search attached knowledge bases. Use a plain question for semantic search. "
+                f"For exact field lookup first call {schema_name}, then pass a JSON string such as "
+                "{\"mode\":\"structured\",\"filters\":{\"field\":\"value\"}}. "
+                "Do not invent a field name. An empty results array means no exact match. "
+                "Keep all returned fields from the same exact record available for follow-up questions. "
+                "Run a new lookup when the caller asks about a different record or needs current information."
+            ),
+            "parameters": {"type": "object", "properties": {"request": {"type": "string"}}, "required": ["request"]},
+        }),
+        agents.llm.function_tool(fields, raw_schema={
+            "name": schema_name,
+            "description": "List exact searchable field names in the attached structured knowledge bases. Returns names, never record values.",
+            "parameters": {"type": "object", "properties": {"prefix": {"type": "string", "description": "Optional field-name prefix to narrow a large schema"}}},
+        }),
+    ]
+
+
 def build_escalation_state(agent_row: AgentModel, session: agents.AgentSession) -> escalation_mod.EscalationState | None:
     """The call's EscalationState, with its session listeners attached, or None when blended routing is off for this agent
     (the agent's own setting, or the master kill switch `llm_routing_enabled`)."""
@@ -1330,6 +1448,14 @@ def build_agent(
             bridge=bridge,
         ),
     ]
+    kb_tools = build_kb_query_tools(
+        kb_collection_ids, agent_row.tenant_id,
+        {tool.info.name for tool in tools if isinstance(tool, agents.llm.RawFunctionTool)},
+        guard=guard_state,
+    )
+    tools.extend(kb_tools)
+    logger.info("[call=%s] LIVEKIT_KB_TOOLS_STATUS enabled=%s collections=%d offered=%d",
+                call_id, settings.kb_structured_enabled, len(kb_collection_ids), len(kb_tools))
     # The LLM comes from the Super Admin's registry: the model name, endpoint and API key of the model this agent saved, for THIS company
     # (app/services/llm_resolver.py). A primary that cannot be resolved stops the call from starting, with a clear error and no fallback to
     # the server's own keys. A fallback that cannot be resolved is skipped: the agent runs on the primary alone, and the log says why.

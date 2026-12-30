@@ -1,0 +1,53 @@
+@font-face {
+  font-family: TalkInter;
+  src: url("../../../fonts/Inter-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.page {
+  font-family: TalkInter, Arial, sans-serif;
+}
+
+.transcriptScroll {
+  scrollbar-width: thin;
+  scrollbar-color: #c5cdd6 #f2f4f6;
+}
+
+.transcriptScroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.transcriptScroll::-webkit-scrollbar-track {
+  background: #f2f4f6;
+  border-radius: 999px;
+}
+
+.transcriptScroll::-webkit-scrollbar-thumb {
+  background: #c5cdd6;
+  border: 2px solid #f2f4f6;
+  border-radius: 999px;
+}
+
+/* Opening and closing the transcript. The call column slides between the middle of the screen (transcript closed) and its place beside
+   the card (open); the card fades and slides in from the right. 100cqw is the width of .stage; the card is 1/1.95 of it minus the gap. */
+.stage {
+  container-type: inline-size;
+}
+
+.callSection {
+  transition: transform 700ms cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+@media (min-width: 1024px) {
+  .callSectionCentered {
+    transform: translateX(calc(((100cqw - 24px) / 1.95 + 24px) / 2));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .callSection {
+    transition: none;
+  }
+}

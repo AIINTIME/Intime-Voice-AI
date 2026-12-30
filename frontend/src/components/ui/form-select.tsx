@@ -133,6 +133,7 @@ export function DropdownPanel({
  * when there's no room below.
  */
 export function FormSelect({
+  id,
   value,
   onChange,
   options,
@@ -144,6 +145,8 @@ export function FormSelect({
   leading,
   disabled = false,
 }: {
+  /** Set it when a <label htmlFor> points at the field, or a form looks the field up by name. */
+  id?: string;
   value: string;
   onChange: (v: string) => void;
   options: FormSelectOption[];
@@ -241,6 +244,7 @@ export function FormSelect({
     <>
       <button
         ref={triggerRef}
+        id={id}
         type="button"
         aria-label={ariaLabel}
         aria-haspopup="listbox"

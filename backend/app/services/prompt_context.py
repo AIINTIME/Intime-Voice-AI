@@ -17,7 +17,7 @@ from sqlalchemy import select
 from app.database import SessionLocal
 from app.services.call_context import apply_context_placeholders, sanitize_value
 from app.models.knowledge import AgentKnowledgeBase, KnowledgeBase
-from app.services import vector_store
+from app.services import kb_retrieval, vector_store
 from app.models.agent import Agent
 from app.tenant_guard import bind_session
 
@@ -156,6 +156,11 @@ def retrieve_kb_context(
     search (the real bug this replaced, see PRD §namespace isolation)."""
     if not collection_ids:
         return "", 0
+    identifier = kb_retrieval.identifier_candidate(query)
+    if identifier:
+        exact = kb_retrieval.exact_identifier_context(identifier, collection_ids, tenant_id)
+        if exact:
+            return exact, 1
     results: list[dict] = []
     for collection_id in collection_ids:
         try:

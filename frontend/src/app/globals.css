@@ -263,6 +263,41 @@
   to { opacity: 0; transform: translateY(12px) scale(0.98); }
 }
 
+/* Publish dialog: the form cross-fades into the save progress view (create-version-modal.tsx). */
+.publish-card { --publish-ease: cubic-bezier(0.23, 1, 0.32, 1); transition: transform 0.3s var(--publish-ease); }
+@media (min-width: 640px) {
+  .publish-card[data-saving="true"] { transform: scale(0.97); }
+}
+.publish-form { transition: opacity 0.18s var(--publish-ease), transform 0.18s var(--publish-ease), visibility 0s; }
+.publish-card[data-saving="true"] .publish-form { opacity: 0; transform: scale(0.97); visibility: hidden; transition: opacity 0.18s var(--publish-ease), transform 0.18s var(--publish-ease), visibility 0s 0.18s; }
+.publish-progress { visibility: hidden; pointer-events: none; }
+.publish-card[data-saving="true"] .publish-progress { visibility: visible; pointer-events: auto; }
+.publish-item { opacity: 0; transform: translateY(8px); transition: opacity 0.24s var(--publish-ease), transform 0.24s var(--publish-ease); }
+.publish-card[data-saving="true"] .publish-item { opacity: 1; transform: none; }
+.publish-card[data-saving="true"] .publish-item:nth-child(2) { transition-delay: 40ms; }
+.publish-card[data-saving="true"] .publish-item:nth-child(3) { transition-delay: 80ms; }
+.publish-card[data-saving="true"] .publish-item:nth-child(4) { transition-delay: 120ms; }
+.publish-card[data-saving="true"] .publish-item:nth-child(5) { transition-delay: 160ms; }
+.publish-ring { stroke-dasharray: 28 100; transform-origin: center; transition: stroke-dasharray 0.3s var(--publish-ease); }
+.publish-card[data-saving="true"] .publish-ring { animation: publish-spin 1s linear infinite; }
+.publish-card[data-saving="true"] [data-done="true"] .publish-ring { stroke-dasharray: 100 100; animation: none; }
+.publish-tick { stroke-dasharray: 100 100; stroke-dashoffset: 100; opacity: 0; transition: stroke-dashoffset 0.3s var(--publish-ease) 0.12s, opacity 0s 0.12s; }
+[data-done="true"] .publish-tick { stroke-dashoffset: 0; opacity: 1; }
+.publish-step { opacity: 0.45; transition: opacity 0.2s ease; }
+.publish-step[data-state="active"] { opacity: 1; font-weight: 600; }
+.publish-step[data-state="complete"] { opacity: 0.8; }
+.publish-dot { border: 2px solid currentColor; transition: background-color 0.2s ease, color 0.2s ease; }
+.publish-step[data-state="active"] .publish-dot { animation: loader-pulse 1.2s ease-in-out infinite; }
+.publish-step[data-state="complete"] .publish-dot { border-color: #297b55; background: #297b55; color: #fff; }
+.publish-bar { transform-origin: left; transition: transform 0.3s var(--publish-ease); }
+@keyframes publish-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .publish-card, .publish-card[data-saving="true"], .publish-card .publish-form, .publish-card .publish-item { transform: none; }
+  .publish-card[data-saving="true"] .publish-ring { animation: loader-pulse 1.6s ease-in-out infinite; }
+  .publish-card[data-saving="true"] [data-done="true"] .publish-ring { animation: none; }
+  .publish-bar { transition: none; }
+}
+
 /* Voice test: the sound-wave bars beside the call orb pulse while a call is running. */
 @keyframes voice-wave {
   0%, 100% { transform: scaleY(0.35); }
@@ -669,4 +704,18 @@ a[class*="shadow-neu-raised"]:active {
 @media (prefers-reduced-motion: reduce) {
   .bin-lid { transition: none; }
   .photo-btn-cam:hover .cam-body, .photo-btn-cam:hover .cam-lens, .photo-btn-cam:hover .cam-flash { animation: none; }
+}
+
+/* Virtual agents: the website's agent orb, sized by its className (same textures, grain and movement as public/landing/assets/hi-hello-agents-platform.css). */
+.va-agent-orb { position: relative; display: block; isolation: isolate; overflow: hidden; border-radius: 50%; background: var(--va-bg) var(--va-tex) center/100% 100% no-repeat; box-shadow: 0 5px 10px -5px rgba(25, 40, 80, 0.4); }
+.va-agent-orb::before { content: ""; position: absolute; inset: 0; border-radius: inherit; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.9' intercept='-.45'/%3E%3CfeFuncG type='linear' slope='1.9' intercept='-.45'/%3E%3CfeFuncB type='linear' slope='1.9' intercept='-.45'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/180px 180px; }
+.va-agent-orb::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3), inset 0 -6px 14px -8px rgba(0, 0, 0, 0.18); }
+.va-agent-orb-live { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; border-radius: inherit; pointer-events: none; }
+/* The big call orb on /talk/[id] breathes a little while a call runs. */
+.va-orb { animation: va-orb-breathe 5s ease-in-out infinite; }
+.va-orb[data-live="true"] { animation-duration: 2.4s; }
+.va-orb[data-paused="true"] { animation-play-state: paused; }
+@keyframes va-orb-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+@media (prefers-reduced-motion: reduce) {
+  .va-orb { animation: none !important; }
 }

@@ -11,7 +11,7 @@ from app.config import settings
 from app.database import get_db
 from app.kbcache import admin as kb_cache
 from app.models.catalogue import ACTION_DELETE_COLLECTION, ACTION_DELETE_DOCUMENTS, ACTION_NEW_COLLECTION, ACTION_UPLOAD_DOCUMENTS
-from app.models.knowledge import KnowledgeBase, KnowledgeDocument
+from app.models.knowledge import KnowledgeBase, KnowledgeDocument, StructuredKnowledgeRecord
 from app.providers.errors import ProviderNotConfigured
 from app.schemas.knowledge import (
     CollectionCreate,
@@ -25,7 +25,7 @@ from app.schemas.knowledge import (
     RetrievedChunkOut,
 )
 from app.schemas.tenant_storage import StorageStatusOut
-from app.services import audit, kb_limits, kb_restore, recycle_bin, retention, storage, storage_choice, tenant_folder, tenant_storage, vector_store
+from app.services import audit, kb_limits, kb_restore, recycle_bin, retention, storage, storage_choice, structured_ingestion, structured_retrieval, tenant_folder, tenant_storage, vector_store
 from app.services.chunking import chunk_text
 from app.services.kb_retrieval import search_collection
 from app.services.tenancy import Context, get_context, get_scoped, require_access, require_item, scope, stamp_new
@@ -260,13 +260,12 @@ def storage_status(db: Session = Depends(get_db), ctx: Context = Depends(get_con
 
 @router.post("/collections/{collection_id}/documents", response_model=DocumentOut, status_code=201, dependencies=[Depends(require_item(ACTION_UPLOAD_DOCUMENTS))])
 async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...), db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
-    """Real upload → extract → chunk → embed pipeline (synchronous — Phase 1 has no background
-    job queue, so this request blocks until indexing finishes or fails). Pinecone embeds the text
-    itself (llama-text-embed-v2, see vector_store.py).
+    """Synchronous upload and indexing. Text documents use extract → sentence-aware chunk;
+    structured files use one record per logical row/object when the feature flag is on.
+    Both paths send text to Pinecone for integrated embedding (see vector_store.py).
 
     A file that cannot be read (wrong type, damaged, scanned PDF, too big) is refused up front with a
-    clear message and leaves no row behind. Only a failure of the search service itself leaves a
-    "failed" row."""
+    clear message and leaves no row behind. Storage or indexing failure leaves a "failed" row."""
     collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
     if not collection or collection.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Collection not found")
@@ -300,9 +299,13 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
         raise HTTPException(status_code=413, detail=f"This file is larger than the {limits.max_file_mb} MB limit.")
     filename = file.filename or "upload"
 
+    structured = bool(settings.kb_structured_enabled and structured_ingestion.is_structured(filename))
     try:
-        # CPU-bound (PDF, spreadsheets), so off the event loop: other requests keep being served meanwhile.
-        pages = await asyncio.to_thread(extract_pages, filename, file.content_type or "", data)
+        # Parsing and document extraction are CPU-bound; keep them off the event loop.
+        if structured:
+            records = await asyncio.to_thread(structured_ingestion.parse_structured, filename, data)
+        else:
+            pages = await asyncio.to_thread(extract_pages, filename, file.content_type or "", data)
     except UnsupportedFileType as exc:
         raise HTTPException(status_code=415, detail=str(exc)) from exc
     except UnreadableFile as exc:
@@ -329,26 +332,31 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
     try:
         document.storage_url = storage.save_kb_document(document.id, filename, data, tenant_id=ctx.tenant_id)
     except Exception as exc:
-        logger.exception("KB_UPLOAD_STORAGE_FAILED document=%s file=%s", document.id, filename)
+        if structured:
+            logger.error("KB_STRUCTURED_UPLOAD_STORAGE_FAILED document=%s error_type=%s", document.id, type(exc).__name__)
+        else:
+            logger.exception("KB_UPLOAD_STORAGE_FAILED document=%s file=%s", document.id, filename)
         document.status = "failed"
         db.commit()
         reason = " ".join(str(exc).split())[:200] or type(exc).__name__
         raise HTTPException(status_code=502, detail=f"The file could not be saved to storage: {reason}") from exc
 
+    saved_storage_url = document.storage_url
     try:
         chunk_records: list[tuple[str, int | None]] = []
-        for page_index, page_text in enumerate(pages):
-            for chunk in chunk_text(page_text):
-                chunk_records.append((chunk, page_index + 1 if len(pages) > 1 else None))
+        if not structured:
+            for page_index, page_text in enumerate(pages):
+                for chunk in chunk_text(page_text):
+                    chunk_records.append((chunk, page_index + 1 if len(pages) > 1 else None))
 
-        if chunk_records:
+        if chunk_records or structured:
             # Text + vector live in Pinecone (server-side embedding, see vector_store.py) and
             # nothing about a chunk is mirrored into Postgres. Ids are derived from the owning
             # document rather than random, so a document's chunks can be found again (and deleted)
             # by id prefix alone — that is what replaces the old knowledge_chunks ledger table.
             # `page` rides along as metadata since there is no longer a row to hold it.
             pinecone_records = []
-            for chunk_index, (content, page) in enumerate(chunk_records):
+            for chunk_index, (content, page) in enumerate(chunk_records if not structured else [(r.text, None) for r in records]):
                 record = {
                     "_id": f"{_chunk_id_prefix(document.id)}{chunk_index}",
                     "text": content,
@@ -364,6 +372,18 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
                 vector_store.upsert, pinecone_records, namespace=str(collection_id), tenant_id=ctx.tenant_id
             )
 
+        if structured:
+            # The database lookup is the exact source of truth. Only publish it after
+            # every Pinecone batch succeeds; a partial upsert cannot become indexed.
+            db.add_all([
+                StructuredKnowledgeRecord(
+                    id=f"{_chunk_id_prefix(document.id)}{i}", tenant_id=ctx.tenant_id,
+                    document_id=document.id, collection_id=collection_id,
+                    values=record.values, parent_values=record.parent, text=record.text,
+                    source=filename, path=record.path, sheet=record.sheet, row_number=record.row_number,
+                ) for i, record in enumerate(records)
+            ])
+
         document.status = "indexed"
         kb_cache.bump(db, collection_id)  # search cache: this collection's content changed
         audit.record(
@@ -372,10 +392,24 @@ async def upload_document(collection_id: uuid.UUID, file: UploadFile = File(...)
         )
         db.commit()
     except Exception as exc:
-        logger.exception("KB_UPLOAD_FAILED document=%s collection=%s file=%s", document.id, collection_id, filename)
+        if structured:
+            logger.error("KB_STRUCTURED_UPLOAD_FAILED document=%s collection=%s error_type=%s", document.id, collection_id, type(exc).__name__)
+        else:
+            logger.exception("KB_UPLOAD_FAILED document=%s collection=%s file=%s", document.id, collection_id, filename)
+        if structured:
+            db.rollback()
+            try:
+                await asyncio.to_thread(vector_store.delete_by_prefix, _chunk_id_prefix(document.id), namespace=str(collection_id), tenant_id=ctx.tenant_id)
+            except Exception:
+                logger.exception("KB_UPLOAD_PARTIAL_CLEANUP_FAILED document=%s", document.id)
+            db.query(StructuredKnowledgeRecord).filter(StructuredKnowledgeRecord.document_id == document.id).delete()
+            document = db.get(KnowledgeDocument, document.id)
+            document.storage_url = saved_storage_url
         document.status = "failed"
         kb_cache.bump(db, collection_id)  # a half indexed upload may have written some chunks: never serve an older view
         db.commit()
+        if structured:
+            raise HTTPException(status_code=502, detail="Structured indexing failed. The file was marked failed; retry or delete it.") from exc
         raise _store_error("upload", exc) from exc
 
     db.refresh(document)
@@ -405,17 +439,42 @@ def delete_document(document_id: uuid.UUID, db: Session = Depends(get_db), ctx: 
     return None
 
 
-@router.post("/collections/{collection_id}/retrieve", response_model=RetrievalResponse)
+@router.post("/collections/{collection_id}/retrieve", response_model=RetrievalResponse, response_model_exclude_none=True)
 def retrieve(collection_id: uuid.UUID, payload: RetrievalRequest, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
-    """Real vector similarity search — replaces the old mockRetrieval() which returned the
-    same 4 hardcoded chunks regardless of query."""
+    """Semantic search by default; optional exact or combined structured search."""
     collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
     if not collection or collection.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Collection not found")
 
+    mode = getattr(payload, "mode", "semantic")
+    if mode != "semantic" and not settings.kb_structured_enabled:
+        raise HTTPException(status_code=409, detail="Structured Knowledge Base retrieval is not enabled.")
+    if mode == "semantic" and not payload.query.strip():
+        return RetrievalResponse(results=[])
+    if mode == "combined" and not payload.query.strip():
+        raise HTTPException(status_code=422, detail="Combined retrieval requires a query.")
     try:
-        results = search_collection(db, collection_id, payload.query, top_k=payload.top_k, tenant_id=ctx.tenant_id)
+        if mode == "semantic":
+            results = search_collection(db, collection_id, payload.query, top_k=payload.top_k, tenant_id=ctx.tenant_id)
+        elif mode == "structured":
+            results = structured_retrieval.exact(db, [collection_id], ctx.tenant_id, payload.filters, top_k=payload.top_k)
+        else:
+            results = structured_retrieval.combined(db, [collection_id], ctx.tenant_id, payload.filters, payload.query, top_k=payload.top_k)
+    except structured_retrieval.InvalidFilter as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except structured_retrieval.CombinedUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         logger.exception("KB_RETRIEVE_FAILED collection=%s", collection_id)
         raise _store_error("search", exc) from exc
     return RetrievalResponse(results=[RetrievedChunkOut(**r) for r in results])
+
+
+@router.get("/collections/{collection_id}/schema")
+def collection_schema(collection_id: uuid.UUID, db: Session = Depends(get_db), ctx: Context = Depends(get_context)):
+    collection = get_scoped(db, KnowledgeBase, collection_id, ctx)
+    if not collection or collection.deleted_at is not None:
+        raise HTTPException(status_code=404, detail="Collection not found")
+    if not settings.kb_structured_enabled:
+        raise HTTPException(status_code=409, detail="Structured Knowledge Base retrieval is not enabled.")
+    return {"fields": structured_retrieval.schema(db, [collection_id], ctx.tenant_id)}

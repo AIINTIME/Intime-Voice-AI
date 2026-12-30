@@ -25,7 +25,7 @@ import { ContactRecycleBin } from "@/features/calls/components/contact-recycle-b
 import { avatarTone, tagTone } from "@/features/calls/lib/tones";
 import { fmtDateTime } from "@mock/calls/calls";
 import { listContacts, deleteContact, type Contact } from "@/features/calls/api/contacts";
-import { RecycleBinNotice } from "@/features/settings/components/recycle-bin/recycle-bin-notice";
+import { RecycleBinNotice, usePreloadRecycleBinNotice } from "@/features/settings/components/recycle-bin/recycle-bin-notice";
 import { PageLoader } from "@/components/ui/loader";
 import { useT } from "@/lib/i18n/language-provider";
 import { useAccess } from "@/lib/auth/use-access";
@@ -58,6 +58,7 @@ async function fetchAllContacts(): Promise<Contact[]> {
 }
 
 export default function ContactsPage() {
+  usePreloadRecycleBinNotice();
   const t = useT();
   const { canEdit } = useAccess();
   const canEditContacts = canEdit("contacts.main");

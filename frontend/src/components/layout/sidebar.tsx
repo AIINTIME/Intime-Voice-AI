@@ -26,6 +26,7 @@ const NAV_LABEL_KEYS: Record<string, string> = {
   "Evaluations": "sidebar.nav.evaluations",
   "Integrations": "sidebar.nav.integrations",
   "Developers": "sidebar.nav.developers",
+  "Virtual Agents": "sidebar.nav.virtualAgents",
   "Second Brain": "sidebar.nav.secondBrain",
   "Widgets": "sidebar.nav.widgets",
   "Campaign Management": "sidebar.nav.campaignManagement",

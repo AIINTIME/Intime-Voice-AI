@@ -39,7 +39,6 @@ import {
   SettingsTableRow,
 } from "@/features/settings/components/settings-table";
 import { initials } from "@/lib/auth/auth-context";
-import { ViewOnlyNote } from "@/lib/auth/use-access";
 import { AccessTree, expandablePageKeys } from "@/features/settings/components/access-tree";
 import {
   RESOURCE_TYPES,
@@ -261,14 +260,11 @@ function MemberDrawer({
   onClose,
   onChanged,
   catalogue,
-  readOnly,
 }: {
   member: TeamMember | null;
   onClose: () => void;
   onChanged: () => void;
   catalogue: AccessCatalogue | null;
-  /** The Settings page is at View: the person's details and access are shown and nothing can be changed. */
-  readOnly: boolean;
 }) {
   // The open panel reports whether there is anything to save, and how to save it.
   const [bar, setBar] = useState<SaveBar | null>(null);
@@ -281,7 +277,7 @@ function MemberDrawer({
       title={member?.name ?? ""}
       subtitle={member?.email}
       width="w-[620px]"
-      footer={readOnly ? undefined : (
+      footer={
         <div className="flex w-full flex-wrap items-center gap-3">
           {bar?.dirty && (
             <p
@@ -312,7 +308,7 @@ function MemberDrawer({
             </button>
           </div>
         </div>
-      )}
+      }
     >
       {/* keyed so the form state resets for each person */}
       {member && (
@@ -322,7 +318,6 @@ function MemberDrawer({
           onChanged={onChanged}
           catalogue={catalogue}
           onBar={setBar}
-          readOnly={readOnly}
         />
       )}
     </Drawer>
@@ -395,13 +390,11 @@ function MemberDetail({
   onChanged,
   catalogue,
   onBar,
-  readOnly,
 }: {
   member: TeamMember;
   onChanged: () => void;
   catalogue: AccessCatalogue | null;
   onBar: (bar: SaveBar | null) => void;
-  readOnly: boolean;
 }) {
   const [access, setAccess] = useState<AccessMap>(member.access ?? {});
   // What the server holds now. Save is on only while the ticks differ from it.
@@ -553,7 +546,7 @@ function MemberDetail({
         icon={<Power size={17} />}
         title="Account"
         hint="Switch it off to stop them signing in."
-        right={<Toggle checked={active} onChange={changeActive} disabled={readOnly} />}
+        right={<Toggle checked={active} onChange={changeActive} />}
       />
 
       {/* While the account is off, nothing below can be changed: a disabled fieldset turns off every field and button inside it. */}
@@ -564,7 +557,6 @@ function MemberDetail({
           !active && "opacity-50",
         )}
       >
-      {!readOnly && (
       <PanelCard
         icon={<KeyRound size={17} />}
         title="New password"
@@ -599,7 +591,6 @@ function MemberDetail({
           </button>
         </div>
       </PanelCard>
-      )}
 
       <PanelCard
         banner="mint"
@@ -626,7 +617,6 @@ function MemberDetail({
           rich
           openPages={openPages}
           onTogglePage={togglePage}
-          readOnly={readOnly}
         />
       </PanelCard>
 
@@ -660,7 +650,6 @@ function MemberDetail({
                     <input
                       type="checkbox"
                       checked={recordEdits[`${typeKey}|${record.id}`]?.checked ?? record.assigneeIds.includes(member.id)}
-                      disabled={readOnly}
                       onChange={() => toggleRecord(record)}
                       className="h-4 w-4 accent-[#1b4d35]"
                     />
@@ -740,7 +729,7 @@ function StatusBadge({ active }: { active: boolean }) {
   );
 }
 
-export function UsersAccessTab({ readOnly = false }: { readOnly?: boolean }) {
+export function UsersAccessTab() {
   const [members, setMembers] = useState<TeamMember[] | null>(null);
   const [catalogue, setCatalogue] = useState<AccessCatalogue | null>(null);
   const [emailDomains, setEmailDomains] = useState<string[]>([]);
@@ -876,7 +865,6 @@ export function UsersAccessTab({ readOnly = false }: { readOnly?: boolean }) {
         />
       </svg>
 
-      {readOnly && <ViewOnlyNote className="relative z-10 mx-4 mt-3 sm:mx-6" />}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 border-b border-[#e3f1ea] px-4 py-4 sm:px-6">
         <div className="flex min-w-0 shrink-0 items-center gap-4">
           <span className="glass-tile flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl">
@@ -949,7 +937,6 @@ export function UsersAccessTab({ readOnly = false }: { readOnly?: boolean }) {
           >
             <RefreshCw size={16} />
           </button>
-          {!readOnly && (
           <button
             type="button"
             onClick={() => setAdding(true)}
@@ -957,7 +944,6 @@ export function UsersAccessTab({ readOnly = false }: { readOnly?: boolean }) {
           >
             <Plus size={16} /> Add User
           </button>
-          )}
         </div>
       </div>
 
@@ -1139,7 +1125,6 @@ export function UsersAccessTab({ readOnly = false }: { readOnly?: boolean }) {
         onClose={() => setOpenId(null)}
         onChanged={reload}
         catalogue={catalogue}
-        readOnly={readOnly}
       />
     </section>
   );
