@@ -242,7 +242,7 @@ def exact(db: Session, collection_ids: list[uuid.UUID], tenant_id: uuid.UUID, fi
     for row in _query(db, collection_ids, tenant_id, filters):
         available.update(_field_names(row.values))
         if matches(row.values, filters) and len(hits) < top_k:
-            hits.append({"id": row.id, "text": row.text, "source": row.source, "score": 1.0,
+            hits.append({"id": row.id, "text": row.text, "source": row.source, "score": 1.0, "score_type": "exact",
                          "fields": row.values, "path": row.path, "sheet": row.sheet, "row_number": row.row_number,
                          "parent": row.parent_values})
     def used(expr: dict) -> set[str]:
@@ -269,7 +269,8 @@ def combined(db: Session, collection_ids: list[uuid.UUID], tenant_id: uuid.UUID,
              query: str, top_k: int = 5) -> list[dict]:
     """Rank the exact result set with Pinecone, never substitute an unfiltered hit.
 
-    Both supported Pinecone backends accept our existing text-search operation,
+    A single exact match is already the only eligible result. With multiple
+    matches, both Pinecone backends accept our existing text-search operation,
     but their arbitrary metadata-filter support differs. We therefore widen a
     normal search until every exact candidate has a similarity score. If the
     index cannot return the complete candidate set, fail explicitly instead of
@@ -280,8 +281,8 @@ def combined(db: Session, collection_ids: list[uuid.UUID], tenant_id: uuid.UUID,
     if not 1 <= top_k <= 100:
         raise InvalidFilter("topK must be between 1 and 100.")
     candidates = exact(db, collection_ids, tenant_id, filters, top_k=1001)
-    if not candidates:
-        return []
+    if len(candidates) <= 1:
+        return candidates
     if len(candidates) > 1000:
         raise CombinedUnavailable("Combined retrieval has more than 1000 exact matches. Narrow the filters.")
     wanted = {item["id"] for item in candidates}
@@ -299,5 +300,6 @@ def combined(db: Session, collection_ids: list[uuid.UUID], tenant_id: uuid.UUID,
         size = min(1000, size * 2)
     for item in candidates:
         item["score"] = found[item["id"]]
+        item["score_type"] = "semantic"
     candidates.sort(key=lambda item: item["score"], reverse=True)
     return candidates[:top_k]

@@ -208,12 +208,17 @@ def test_exact_query_is_tenant_and_collection_scoped_and_ignores_failed_or_delet
 
 
 def test_combined_never_returns_a_semantically_similar_nonmatch(monkeypatch):
-    candidate = {"id": "doc#0", "text": "the exact row", "source": "a.csv", "score": 1.0}
-    monkeypatch.setattr(retrieval, "exact", lambda *a, **k: [dict(candidate)])
+    candidates = [
+        {"id": "doc#0", "text": "first exact row", "source": "a.csv", "score": 1.0, "score_type": "exact"},
+        {"id": "doc#1", "text": "second exact row", "source": "a.csv", "score": 1.0, "score_type": "exact"},
+    ]
+    monkeypatch.setattr(retrieval, "exact", lambda *a, **k: [dict(row) for row in candidates])
     monkeypatch.setattr(retrieval.vector_store, "search", lambda *a, **k: [
-        {"id": "other#0", "score": 0.99}, {"id": "doc#0", "score": 0.2}])
+        {"id": "other#0", "score": 0.99}, {"id": "doc#1", "score": 0.3}, {"id": "doc#0", "score": 0.2}])
     out = retrieval.combined(MagicMock(), [uuid.uuid4()], uuid.uuid4(), {"id": "1"}, "question")
-    assert len(out) == 1 and out[0]["id"] == "doc#0" and out[0]["score"] == 0.2
+    assert [row["id"] for row in out] == ["doc#1", "doc#0"]
+    assert [row["score"] for row in out] == [0.3, 0.2]
+    assert all(row["score_type"] == "semantic" for row in out)
     monkeypatch.setattr(retrieval.vector_store, "search", lambda *a, **k: [{"id": "other#0", "score": 0.99}])
     with pytest.raises(retrieval.CombinedUnavailable):
         retrieval.combined(MagicMock(), [uuid.uuid4()], uuid.uuid4(), {"id": "1"}, "question")
@@ -233,10 +238,16 @@ def test_retrieval_api_adds_optional_fields_without_changing_semantic_shape(monk
     db = MagicMock()
     db.get.return_value = SimpleNamespace(id=uuid.uuid4(), deleted_at=None)
     hit = {"id": "doc#0", "text": '{"fields":{"code":"001"}}', "source": "a.csv", "score": 1.0,
-           "fields": {"code": "001"}, "path": "/rows/2"}
+           "score_type": "exact", "fields": {"code": "001"}, "path": "/rows/2"}
     monkeypatch.setattr(kb.structured_retrieval, "exact", lambda *a, **k: [hit])
     result = kb.retrieve(uuid.uuid4(), RetrievalRequest(mode="structured", filters={"code": "001"}), db=db)
     assert result.results[0].model_dump(by_alias=True, exclude_none=True)["fields"] == {"code": "001"}
+    semantic_search = MagicMock(side_effect=AssertionError("a single exact row needs no Pinecone search"))
+    monkeypatch.setattr(retrieval.vector_store, "search", semantic_search)
+    combined = kb.retrieve(uuid.uuid4(), RetrievalRequest(mode="combined", filters={"code": "001"}, query="find code 001"), db=db)
+    assert combined.results[0].model_dump(by_alias=True, exclude_none=True)["scoreType"] == "exact"
+    assert combined.results[0].fields == {"code": "001"}
+    semantic_search.assert_not_called()
     monkeypatch.setattr(kb, "search_collection", lambda *a, **k: [{"id": "old#0", "text": "plain", "source": "a.txt", "score": 0.8}])
     legacy = kb.retrieve(uuid.uuid4(), RetrievalRequest(query="question"), db=db)
     assert legacy.results[0].model_dump(by_alias=True, exclude_none=True) == {
@@ -268,7 +279,7 @@ async def test_voice_plain_question_uses_exact_identifier_before_semantic_search
     assert result == (lookup.return_value,)
 
 
-async def test_voice_lookup_gives_price_guard_the_retrieved_amount(monkeypatch, caplog):
+async def test_voice_lookup_reuses_all_exact_record_fields_on_follow_up(monkeypatch, caplog):
     from app.guard.evidence import Evidence
     from app.guard.output_guard import check_reply
     from app.livekit import agent_session
@@ -278,16 +289,21 @@ async def test_voice_lookup_gives_price_guard_the_retrieved_amount(monkeypatch, 
     db.scalars.return_value.all.return_value = [collection]
     monkeypatch.setattr(agent_session, "SessionLocal", lambda: nullcontext(db))
     monkeypatch.setattr(agent_session.agents.llm, "function_tool", lambda fn, **kwargs: fn)
-    monkeypatch.setattr(retrieval, "exact", lambda *args, **kwargs: [
-        {"text": '{"fields":{"outstanding":90000}}', "fields": {"outstanding": 90000}},
+    record = {"outstanding": 90000, "previous": 21250, "details": {"credit": 1200}, "state": "open"}
+    other_record = {"outstanding": 15000}
+    lookup = MagicMock(side_effect=[
+        [{"text": json.dumps(record), "fields": record}],
+        [{"text": json.dumps(other_record), "fields": other_record}],
+        [],
     ])
+    monkeypatch.setattr(retrieval, "exact", lookup)
     evidence = Evidence()
     query, _ = agent_session.build_kb_query_tools([collection], tenant, guard=SimpleNamespace(evidence=evidence))
     assert not check_reply("Your outstanding amount is 90000 rupees.", evidence).allowed
 
     with caplog.at_level("INFO"):
         response = await query({"request": '{"mode":"structured","filters":{"code":"000001"}}'})
-    assert json.loads(response)["results"][0]["fields"]["outstanding"] == 90000
+    assert json.loads(response)["results"][0]["fields"] == record
     assert "LIVEKIT_KB_TOOL_CALLED tool=query_knowledge_base" in caplog.messages
     assert "KB_REQUEST_RESULT mode=structured backend=postgresql matches=1" in caplog.messages
     assert "LIVEKIT_KB_TOOL_RESULT matches=1" in caplog.messages
@@ -295,7 +311,16 @@ async def test_voice_lookup_gives_price_guard_the_retrieved_amount(monkeypatch, 
     assert check_reply("Your outstanding amount is 90000 rupees.", evidence).allowed
     assert not check_reply("Your outstanding amount is 95000 rupees.", evidence).allowed
     evidence.begin_turn()
+    assert check_reply("Your previous balance was 21250 rupees and your credit was 1200 rupees.", evidence).allowed
+    assert lookup.call_count == 1
+
+    await query({"request": '{"mode":"structured","filters":{"code":"000002"}}'})
+    assert check_reply("The outstanding amount is 15000 rupees.", evidence).allowed
     assert not check_reply("Your outstanding amount is 90000 rupees.", evidence).allowed
+    assert not check_reply("Your previous balance was 21250 rupees.", evidence).allowed
+
+    await query({"request": '{"mode":"structured","filters":{"code":"000003"}}'})
+    assert not check_reply("The outstanding amount is 15000 rupees.", evidence).allowed
 
 
 @pytest.mark.usefixtures("legacy_tenancy")

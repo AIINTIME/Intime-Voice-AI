@@ -166,7 +166,7 @@ export function TestRetrievalModal({
                     <p className="truncate text-[11px] text-ink-muted">{r.source}</p>
                   </div>
                   <span className="shrink-0 rounded-full bg-accent-violet-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-accent-violet-700">
-                    {mode === "structured" ? "exact match" : `${t("agentStudio.knowledgeBase.detail.score", "score")} ${r.score.toFixed(2)}`}
+                    {mode === "structured" || r.scoreType === "exact" ? "exact match" : `${t("agentStudio.knowledgeBase.detail.score", "score")} ${r.score.toFixed(2)}`}
                   </span>
                 </div>
                 {r.fields ? <pre className="whitespace-pre-wrap break-words text-xs text-ink">{JSON.stringify(r.fields, null, 2)}{r.parent ? `\nParent: ${JSON.stringify(r.parent, null, 2)}` : ""}{r.sheet ? `\nSheet: ${r.sheet}` : ""}{r.rowNumber ? `\nRow: ${r.rowNumber}` : ""}</pre> : <p className="break-words text-sm text-ink">{r.text}</p>}

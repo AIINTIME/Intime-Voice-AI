@@ -112,6 +112,6 @@ def search_request(db: Session, collection_ids: list[uuid.UUID], tenant_id: uuid
     if not isinstance(query, str):
         raise structured_retrieval.InvalidFilter("Combined retrieval query must be text.")
     results = structured_retrieval.combined(db, collection_ids, tenant_id, payload["filters"], query, top_k=limit)
-    backend = "postgresql+pinecone" if results else "postgresql"
+    backend = "postgresql+pinecone" if results and results[0]["score_type"] == "semantic" else "postgresql"
     logger.info("KB_REQUEST_RESULT mode=combined backend=%s matches=%d", backend, len(results))
     return results

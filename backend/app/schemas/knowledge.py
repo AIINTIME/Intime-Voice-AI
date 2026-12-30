@@ -64,6 +64,7 @@ class RetrievedChunkOut(CamelModel):
     text: str
     source: str
     score: float
+    score_type: Literal["exact", "semantic"] | None = None
     fields: dict | None = None
     path: str | None = None
     sheet: str | None = None

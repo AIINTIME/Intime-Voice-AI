@@ -1237,8 +1237,9 @@ def build_kb_query_tools(collection_ids: list[uuid.UUID], tenant_id: uuid.UUID,
         return name
     query_name = unique("query_knowledge_base")
     schema_name = unique("get_knowledge_schema")
+    structured_lookup_generation = 0
 
-    def _lookup(raw: str) -> list[dict]:
+    def _lookup(request: str | dict) -> list[dict]:
         with SessionLocal() as db:
             bind_session(db, tenant_id)
             active = list(db.scalars(select(KnowledgeBase.id).where(
@@ -1248,23 +1249,36 @@ def build_kb_query_tools(collection_ids: list[uuid.UUID], tenant_id: uuid.UUID,
             if not active:
                 logger.info("LIVEKIT_KB_TOOL_SKIPPED reason=no_active_collections")
                 return []
-            return kb_retrieval.search_request(db, active, tenant_id, raw)
+            return kb_retrieval.search_request(db, active, tenant_id, request)
 
     async def query(raw_arguments: dict[str, object]) -> str:
+        nonlocal structured_lookup_generation
         logger.info("LIVEKIT_KB_TOOL_CALLED tool=%s", query_name)
         raw = raw_arguments.get("request")
         if not isinstance(raw, str) or not raw.strip():
             logger.info("LIVEKIT_KB_TOOL_REJECTED reason=invalid_request_argument")
             raise agents.llm.ToolError("Provide a plain question or a structured JSON request string.")
+        generation = None
         try:
-            results = await asyncio.to_thread(_lookup, raw)
+            payload = kb_retrieval.parse_structured_request(raw)
+            if guard is not None and payload is not None:
+                structured_lookup_generation += 1
+                generation = structured_lookup_generation
+                guard.evidence.replace_structured_kb_fields(None)
+            results = await asyncio.to_thread(_lookup, payload if payload is not None else raw)
         except (structured_retrieval.InvalidFilter, structured_retrieval.CombinedUnavailable) as exc:
             logger.info("LIVEKIT_KB_TOOL_REJECTED reason=%s", type(exc).__name__)
             raise agents.llm.ToolError(str(exc)) from exc
         logger.info("LIVEKIT_KB_TOOL_RESULT matches=%d", len(results))
-        if guard is not None:
-            # Apply the same turn-scoped evidence rule as automatic KB retrieval.
-            guard.evidence.add_kb_chunks(row["text"] for row in results if row.get("text"))
+        if guard is not None and (generation is None or generation == structured_lookup_generation):
+            record_fields = None
+            if (payload is not None and payload["mode"] == "structured"
+                    and payload.get("topK") != 1 and len(results) == 1):
+                record_fields = results[0].get("fields")
+            if isinstance(record_fields, dict):
+                guard.evidence.replace_structured_kb_fields(record_fields)
+            else:
+                guard.evidence.add_kb_chunks(row["text"] for row in results if row.get("text"))
         return json.dumps({"results": results, "noMatch": not bool(results)}, ensure_ascii=False)
 
     async def fields(raw_arguments: dict[str, object]) -> str:
@@ -1288,7 +1302,9 @@ def build_kb_query_tools(collection_ids: list[uuid.UUID], tenant_id: uuid.UUID,
                 "Search attached knowledge bases. Use a plain question for semantic search. "
                 f"For exact field lookup first call {schema_name}, then pass a JSON string such as "
                 "{\"mode\":\"structured\",\"filters\":{\"field\":\"value\"}}. "
-                "Do not invent a field name. An empty results array means no exact match."
+                "Do not invent a field name. An empty results array means no exact match. "
+                "Keep all returned fields from the same exact record available for follow-up questions. "
+                "Run a new lookup when the caller asks about a different record or needs current information."
             ),
             "parameters": {"type": "object", "properties": {"request": {"type": "string"}}, "required": ["request"]},
         }),

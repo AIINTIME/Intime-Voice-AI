@@ -34,6 +34,7 @@ export interface RetrievedChunk {
   text: string;
   source: string;
   score: number;
+  scoreType?: "exact" | "semantic";
   fields?: Record<string, unknown> | null;
   path?: string | null;
   sheet?: string | null;
