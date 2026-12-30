@@ -11,11 +11,42 @@ session along even though this function itself has no DB query of its own to mak
 """
 
 import json
+import logging
+import re
 import uuid
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.config import settings
+from app.database import SessionLocal
 from app.services import vector_store
+
+logger = logging.getLogger(__name__)
+_LEADING_ZERO_ID = re.compile(r"(?<![\w.,+\-])0[0-9]{4,}(?!\w|[.,][0-9])")
+
+
+def identifier_candidate(query: str) -> str | None:
+    if not settings.kb_structured_enabled:
+        return None
+    identifiers = set(_LEADING_ZERO_ID.findall(query))
+    return identifiers.pop() if len(identifiers) == 1 else None
+
+
+def exact_identifier_context(identifier: str, collection_ids: list[uuid.UUID], tenant_id: uuid.UUID | None) -> str | None:
+    """Ground a plain question in one unique leading-zero identifier match."""
+    if tenant_id is None or not collection_ids:
+        return None
+    from app.services.structured_retrieval import unique_identifier_record
+
+    try:
+        with SessionLocal() as db:
+            record = unique_identifier_record(db, collection_ids, tenant_id, identifier)
+            if record:
+                return f"Exact identifier match from the knowledge base: {record.text}"
+    except SQLAlchemyError as exc:
+        logger.warning("KB exact identifier lookup unavailable: %s", type(exc).__name__)
+    return None
 
 
 def search_collection(

@@ -15,8 +15,8 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from sqlalchemy import cast, select
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import bindparam, cast, func, select
+from sqlalchemy.dialects.postgresql import JSONB, JSONPATH
 from sqlalchemy.orm import Session
 
 from app.models.knowledge import (
@@ -163,8 +163,8 @@ def _equality_prefilter(filters: dict) -> dict:
     return result
 
 
-def _query(db: Session, collection_ids: list[uuid.UUID], tenant_id: uuid.UUID, filters: dict | None = None):
-    stmt = (
+def _scoped_records(collection_ids: list[uuid.UUID], tenant_id: uuid.UUID):
+    return (
         select(StructuredKnowledgeRecord)
         .join(KnowledgeDocument, KnowledgeDocument.id == StructuredKnowledgeRecord.document_id)
         .join(KnowledgeBase, KnowledgeBase.id == StructuredKnowledgeRecord.collection_id)
@@ -179,13 +179,38 @@ def _query(db: Session, collection_ids: list[uuid.UUID], tenant_id: uuid.UUID, f
         )
         .order_by(StructuredKnowledgeRecord.id)
     )
+
+
+def _query(db: Session, collection_ids: list[uuid.UUID], tenant_id: uuid.UUID, filters: dict | None = None):
+    stmt = _scoped_records(collection_ids, tenant_id)
     if filters and db.get_bind().dialect.name == "postgresql":
         equality = _equality_prefilter(filters)
         if equality:
             # The GIN index narrows common exact searches. Full Python validation
             # below still checks every operator, type, and nested path exactly.
-            stmt = stmt.where(StructuredKnowledgeRecord.values.op("@>")(cast(json.dumps(equality), JSONB)))
+            stmt = stmt.where(StructuredKnowledgeRecord.values.op("@>")(bindparam("equality", equality, type_=JSONB)))
     return db.scalars(stmt).yield_per(500)
+
+
+def unique_identifier_record(db: Session, collection_ids: list[uuid.UUID], tenant_id: uuid.UUID,
+                             identifier: str) -> StructuredKnowledgeRecord | None:
+    """Find a unique top-level string value without guessing a dataset field name."""
+    stmt = _scoped_records(collection_ids, tenant_id)
+    if db.get_bind().dialect.name == "postgresql":
+        stmt = stmt.where(func.jsonb_path_exists(
+            StructuredKnowledgeRecord.values,
+            cast("strict $.* ? (@ == $identifier)", JSONPATH),
+            bindparam("identifier_vars", {"identifier": identifier}, type_=JSONB),
+        )).limit(2)
+    rows = db.scalars(stmt).yield_per(500)
+    match = None
+    for row in rows:
+        if identifier not in row.values.values():
+            continue
+        if match is not None:
+            return None
+        match = row
+    return match
 
 
 def _field_names(values: dict, prefix: str = "") -> set[str]:

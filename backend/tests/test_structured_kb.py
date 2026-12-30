@@ -3,15 +3,11 @@
 import io
 import json
 import uuid
+from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
-from fastapi import UploadFile
-from sqlalchemy import create_engine
-from sqlalchemy.dialects import postgresql
-from sqlalchemy.orm import Session
-
 from app.config import settings
 from app.database import Base
 from app.models.knowledge import (
@@ -26,6 +22,10 @@ from app.services import kb_retrieval
 from app.services import structured_ingestion as ingestion
 from app.services import structured_retrieval as retrieval
 from app.services.text_extraction import UnreadableFile
+from fastapi import UploadFile
+from sqlalchemy import create_engine
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.orm import Session
 
 
 @pytest.fixture(autouse=True)
@@ -134,9 +134,15 @@ def test_postgres_equality_uses_indexable_jsonb_containment_without_field_interp
     db.get_bind.return_value.dialect.name = "postgresql"
     retrieval._query(db, [uuid.uuid4()], uuid.uuid4(), {"arbitrary field": "001"})
     statement = db.scalars.call_args.args[0]
-    compiled = str(statement.compile(dialect=postgresql.dialect()))
-    assert "@>" in compiled and "kb_structured_records.tenant_id" in compiled
-    assert "arbitrary field" not in compiled  # value is bound, never SQL syntax
+    compiled = statement.compile(dialect=postgresql.dialect())
+    assert "@>" in str(compiled) and "kb_structured_records.tenant_id" in str(compiled)
+    assert "arbitrary field" not in str(compiled)  # value is bound, never SQL syntax
+    assert compiled.params["equality"] == {"arbitrary field": "001"}
+
+    retrieval.unique_identifier_record(db, [uuid.uuid4()], uuid.uuid4(), "000001")
+    compiled = db.scalars.call_args.args[0].compile(dialect=postgresql.dialect())
+    assert "jsonb_path_exists" in str(compiled)
+    assert compiled.params["identifier_vars"] == {"identifier": "000001"}
 
 
 def _database():
@@ -154,7 +160,9 @@ def _database():
     return engine
 
 
-def test_exact_query_is_tenant_and_collection_scoped_and_ignores_failed_or_deleted_documents():
+def test_exact_query_is_tenant_and_collection_scoped_and_ignores_failed_or_deleted_documents(monkeypatch):
+    from app.services import prompt_context
+
     engine = _database()
     tenant_a, tenant_b = uuid.uuid4(), uuid.uuid4()
     collection_a, collection_b = uuid.uuid4(), uuid.uuid4()
@@ -169,18 +177,33 @@ def test_exact_query_is_tenant_and_collection_scoped_and_ignores_failed_or_delet
             db.add(KnowledgeDocument(id=doc_id, tenant_id=tenant_id, collection_id=collection_id,
                                      filename="a.json", size_bytes=12, storage_url="x", status=status))
             db.add(StructuredKnowledgeRecord(id=f"{doc_id}#0", tenant_id=tenant_id, document_id=doc_id,
-                collection_id=collection_id, values={"code": "001", "amount": 3}, text='{"code":"001"}',
+                collection_id=collection_id, values={"code": "000001", "amount": 3}, text='{"code":"000001","amount":3}',
                 source="a.json", path="/0"))
         db.commit()
-        hits = retrieval.exact(db, [collection_a, collection_b], tenant_a, {"code": "001"}, top_k=5)
+        hits = retrieval.exact(db, [collection_a, collection_b], tenant_a, {"code": "000001"}, top_k=5)
         assert len(hits) == 1 and hits[0]["id"].startswith(str(documents[0][0]))
         assert retrieval.exact(db, [collection_a], tenant_a, {"code": "999"}) == []
         with pytest.raises(retrieval.InvalidFilter, match="Unknown structured field"):
             retrieval.exact(db, [collection_a], tenant_a, {"unknown": "x"})
         assert retrieval.schema(db, [collection_a], tenant_a) == ["/amount", "/code", "amount", "code"]
+        monkeypatch.setattr(kb_retrieval, "SessionLocal", lambda: nullcontext(db))
+        semantic = MagicMock(return_value=[{"text": "semantic result", "score": 0.5}])
+        monkeypatch.setattr(prompt_context.vector_store, "search", semantic)
+        question = "What is the amount for code: 000001?"
+        context, count = prompt_context.retrieve_kb_context(question, [collection_a], tenant_id=tenant_a)
+        assert count == 1 and '"code":"000001","amount":3' in context
+        semantic.assert_not_called()
+        duplicate = StructuredKnowledgeRecord(id=f"{documents[0][0]}#1", tenant_id=tenant_a,
+            document_id=documents[0][0], collection_id=collection_a, values={"other": "000001"},
+            text='{"other":"000001"}', source="a.json", path="/1")
+        db.add(duplicate)
+        db.flush()
+        context, _ = prompt_context.retrieve_kb_context(question, [collection_a], tenant_id=tenant_a)
+        assert "semantic result" in context
+        semantic.assert_called_once()
         db.get(KnowledgeBase, collection_a).deleted_at = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
         db.commit()
-        assert retrieval.exact(db, [collection_a], tenant_a, {"code": "001"}) == []
+        assert retrieval.exact(db, [collection_a], tenant_a, {"code": "000001"}) == []
     engine.dispose()
 
 
@@ -230,6 +253,19 @@ def test_voice_tool_is_only_offered_with_feature_and_attached_collection(monkeyp
     assert build_kb_query_tools([], tenant) == []
     monkeypatch.setattr(settings, "kb_structured_enabled", False)
     assert build_kb_query_tools([collection], tenant) == []
+
+
+async def test_voice_plain_question_uses_exact_identifier_before_semantic_search(monkeypatch):
+    from app.livekit.agent_session import OmniBoundAgent
+
+    tenant, collection = uuid.uuid4(), uuid.uuid4()
+    lookup = MagicMock(return_value='Exact identifier match: {"code":"000001","amount":3}')
+    monkeypatch.setattr(kb_retrieval, "exact_identifier_context", lookup)
+    monkeypatch.setattr(settings, "kb_mid_call_revalidation_enabled", False)
+    agent = SimpleNamespace(_kb_collection_ids=(collection,))
+    result = await OmniBoundAgent._run_kb_search(agent, "What is the amount for code 000001?", tenant)
+    lookup.assert_called_once_with("000001", (collection,), tenant)
+    assert result == (lookup.return_value,)
 
 
 @pytest.mark.usefixtures("legacy_tenancy")

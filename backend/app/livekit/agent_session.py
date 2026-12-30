@@ -345,6 +345,11 @@ class OmniBoundAgent(agents.Agent):
                     "[agent=%s] LIVEKIT_KB_COLLECTION_RECYCLED active=%d was=%d",
                     getattr(self._agent_row, "id", "?"), len(collection_ids), len(self._kb_collection_ids),
                 )
+        identifier = kb_retrieval.identifier_candidate(query)
+        if identifier:
+            exact = await asyncio.to_thread(kb_retrieval.exact_identifier_context, identifier, collection_ids, tenant_id)
+            if exact:
+                return (exact,)
         if kbcache.active():
             return await kbcache.search_texts(
                 query=query,
@@ -380,8 +385,8 @@ class OmniBoundAgent(agents.Agent):
             if not (settings.kb_speculative_enabled and self._kb_collection_ids):
                 return
             text = getattr(ev, "transcript", "") or ""
-            if settings.kb_structured_enabled and text.lstrip().startswith("{"):
-                return  # exact JSON must never be reused by a punctuation-normalised speculative key
+            if settings.kb_structured_enabled and (text.lstrip().startswith("{") or kb_retrieval.identifier_candidate(text)):
+                return  # Run exact lookups against the final transcript.
             norm = kb_gate.normalize(text)
             if norm == self._spec_norm and self._spec_task is not None:
                 return  # already searching for exactly this text
@@ -440,7 +445,7 @@ class OmniBoundAgent(agents.Agent):
         reused speculative one, so speculation can never make a turn slower than before."""
         loop = asyncio.get_running_loop()
         deadline = loop.time() + settings.kb_timeout_s
-        if settings.kb_structured_enabled and query.lstrip().startswith("{"):
+        if settings.kb_structured_enabled and (query.lstrip().startswith("{") or kb_retrieval.identifier_candidate(query)):
             self._cancel_speculation()
             search = self._kb_search_task(query)
         else:
