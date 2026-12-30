@@ -268,6 +268,36 @@ async def test_voice_plain_question_uses_exact_identifier_before_semantic_search
     assert result == (lookup.return_value,)
 
 
+async def test_voice_lookup_gives_price_guard_the_retrieved_amount(monkeypatch, caplog):
+    from app.guard.evidence import Evidence
+    from app.guard.output_guard import check_reply
+    from app.livekit import agent_session
+
+    tenant, collection = uuid.uuid4(), uuid.uuid4()
+    db = MagicMock()
+    db.scalars.return_value.all.return_value = [collection]
+    monkeypatch.setattr(agent_session, "SessionLocal", lambda: nullcontext(db))
+    monkeypatch.setattr(agent_session.agents.llm, "function_tool", lambda fn, **kwargs: fn)
+    monkeypatch.setattr(retrieval, "exact", lambda *args, **kwargs: [
+        {"text": '{"fields":{"outstanding":90000}}', "fields": {"outstanding": 90000}},
+    ])
+    evidence = Evidence()
+    query, _ = agent_session.build_kb_query_tools([collection], tenant, guard=SimpleNamespace(evidence=evidence))
+    assert not check_reply("Your outstanding amount is 90000 rupees.", evidence).allowed
+
+    with caplog.at_level("INFO"):
+        response = await query({"request": '{"mode":"structured","filters":{"code":"000001"}}'})
+    assert json.loads(response)["results"][0]["fields"]["outstanding"] == 90000
+    assert "LIVEKIT_KB_TOOL_CALLED tool=query_knowledge_base" in caplog.messages
+    assert "KB_REQUEST_RESULT mode=structured backend=postgresql matches=1" in caplog.messages
+    assert "LIVEKIT_KB_TOOL_RESULT matches=1" in caplog.messages
+    assert "000001" not in caplog.text and "90000" not in caplog.text
+    assert check_reply("Your outstanding amount is 90000 rupees.", evidence).allowed
+    assert not check_reply("Your outstanding amount is 95000 rupees.", evidence).allowed
+    evidence.begin_turn()
+    assert not check_reply("Your outstanding amount is 90000 rupees.", evidence).allowed
+
+
 @pytest.mark.usefixtures("legacy_tenancy")
 async def test_structured_upload_uses_one_record_per_row_and_keeps_document_prefix(monkeypatch):
     monkeypatch.setattr(kb.storage_choice, "get_choice", lambda *a: kb.storage_choice.Choice("managed"))

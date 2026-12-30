@@ -42,10 +42,11 @@ def exact_identifier_context(identifier: str, collection_ids: list[uuid.UUID], t
     try:
         with SessionLocal() as db:
             record = unique_identifier_record(db, collection_ids, tenant_id, identifier)
+            logger.info("KB_IDENTIFIER_LOOKUP backend=postgresql outcome=%s", "matched" if record else "no_unique_match")
             if record:
                 return f"Exact identifier match from the knowledge base: {record.text}"
     except SQLAlchemyError as exc:
-        logger.warning("KB exact identifier lookup unavailable: %s", type(exc).__name__)
+        logger.warning("KB_IDENTIFIER_LOOKUP backend=postgresql outcome=error error_type=%s", type(exc).__name__)
     return None
 
 
@@ -95,15 +96,22 @@ def search_request(db: Session, collection_ids: list[uuid.UUID], tenant_id: uuid
         results = [hit for collection_id in collection_ids for hit in search_collection(
             db, collection_id, request, top_k=top_k, tenant_id=tenant_id
         )]
-        return sorted(results, key=lambda hit: hit.get("score", 0), reverse=True)[:top_k]
+        results = sorted(results, key=lambda hit: hit.get("score", 0), reverse=True)[:top_k]
+        logger.info("KB_REQUEST_RESULT mode=semantic backend=pinecone matches=%d", len(results))
+        return results
     if not isinstance(payload, dict) or payload.get("mode") not in ("structured", "combined") or not isinstance(payload.get("filters"), dict):
         raise structured_retrieval.InvalidFilter("Invalid structured knowledge base request.")
     limit = payload.get("topK", top_k)
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
         raise structured_retrieval.InvalidFilter("topK must be between 1 and 100.")
     if payload["mode"] == "structured":
-        return structured_retrieval.exact(db, collection_ids, tenant_id, payload["filters"], top_k=limit)
+        results = structured_retrieval.exact(db, collection_ids, tenant_id, payload["filters"], top_k=limit)
+        logger.info("KB_REQUEST_RESULT mode=structured backend=postgresql matches=%d", len(results))
+        return results
     query = payload.get("query") or ""
     if not isinstance(query, str):
         raise structured_retrieval.InvalidFilter("Combined retrieval query must be text.")
-    return structured_retrieval.combined(db, collection_ids, tenant_id, payload["filters"], query, top_k=limit)
+    results = structured_retrieval.combined(db, collection_ids, tenant_id, payload["filters"], query, top_k=limit)
+    backend = "postgresql+pinecone" if results else "postgresql"
+    logger.info("KB_REQUEST_RESULT mode=combined backend=%s matches=%d", backend, len(results))
+    return results

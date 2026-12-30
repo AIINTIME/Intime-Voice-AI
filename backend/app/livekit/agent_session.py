@@ -1222,7 +1222,8 @@ def build_clock_tools() -> list[agents.llm.RawFunctionTool]:
 
 
 def build_kb_query_tools(collection_ids: list[uuid.UUID], tenant_id: uuid.UUID,
-                         used_names: set[str] | None = None) -> list[agents.llm.RawFunctionTool]:
+                         used_names: set[str] | None = None, *,
+                         guard: GuardState | None = None) -> list[agents.llm.RawFunctionTool]:
     """On-demand schema and exact lookup; no full dataset goes into the prompt."""
     if not settings.kb_structured_enabled or not collection_ids:
         return []
@@ -1237,24 +1238,34 @@ def build_kb_query_tools(collection_ids: list[uuid.UUID], tenant_id: uuid.UUID,
     query_name = unique("query_knowledge_base")
     schema_name = unique("get_knowledge_schema")
 
-    def _lookup(raw: str) -> str:
+    def _lookup(raw: str) -> list[dict]:
         with SessionLocal() as db:
             bind_session(db, tenant_id)
             active = list(db.scalars(select(KnowledgeBase.id).where(
                 KnowledgeBase.id.in_(collection_ids), KnowledgeBase.tenant_id == tenant_id,
                 KnowledgeBase.deleted_at.is_(None), KnowledgeBase.purged_at.is_(None),
             )).all())
-            results = kb_retrieval.search_request(db, active, tenant_id, raw) if active else []
-            return json.dumps({"results": results, "noMatch": not bool(results)}, ensure_ascii=False)
+            if not active:
+                logger.info("LIVEKIT_KB_TOOL_SKIPPED reason=no_active_collections")
+                return []
+            return kb_retrieval.search_request(db, active, tenant_id, raw)
 
     async def query(raw_arguments: dict[str, object]) -> str:
+        logger.info("LIVEKIT_KB_TOOL_CALLED tool=%s", query_name)
         raw = raw_arguments.get("request")
         if not isinstance(raw, str) or not raw.strip():
+            logger.info("LIVEKIT_KB_TOOL_REJECTED reason=invalid_request_argument")
             raise agents.llm.ToolError("Provide a plain question or a structured JSON request string.")
         try:
-            return await asyncio.to_thread(_lookup, raw)
+            results = await asyncio.to_thread(_lookup, raw)
         except (structured_retrieval.InvalidFilter, structured_retrieval.CombinedUnavailable) as exc:
+            logger.info("LIVEKIT_KB_TOOL_REJECTED reason=%s", type(exc).__name__)
             raise agents.llm.ToolError(str(exc)) from exc
+        logger.info("LIVEKIT_KB_TOOL_RESULT matches=%d", len(results))
+        if guard is not None:
+            # Apply the same turn-scoped evidence rule as automatic KB retrieval.
+            guard.evidence.add_kb_chunks(row["text"] for row in results if row.get("text"))
+        return json.dumps({"results": results, "noMatch": not bool(results)}, ensure_ascii=False)
 
     async def fields(raw_arguments: dict[str, object]) -> str:
         prefix = raw_arguments.get("prefix")
@@ -1421,10 +1432,14 @@ def build_agent(
             bridge=bridge,
         ),
     ]
-    tools.extend(build_kb_query_tools(
+    kb_tools = build_kb_query_tools(
         kb_collection_ids, agent_row.tenant_id,
         {tool.info.name for tool in tools if isinstance(tool, agents.llm.RawFunctionTool)},
-    ))
+        guard=guard_state,
+    )
+    tools.extend(kb_tools)
+    logger.info("[call=%s] LIVEKIT_KB_TOOLS_STATUS enabled=%s collections=%d offered=%d",
+                call_id, settings.kb_structured_enabled, len(kb_collection_ids), len(kb_tools))
     # The LLM comes from the Super Admin's registry: the model name, endpoint and API key of the model this agent saved, for THIS company
     # (app/services/llm_resolver.py). A primary that cannot be resolved stops the call from starting, with a clear error and no fallback to
     # the server's own keys. A fallback that cannot be resolved is skipped: the agent runs on the primary alone, and the log says why.
